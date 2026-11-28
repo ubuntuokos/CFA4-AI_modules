@@ -19,6 +19,11 @@
   másolható és nem portolható, és nem lehet alapértelmezés. A worker licence a jegyzékben
   szerepel, és a worker, valamint minden AGPL-es modell- vagy adatkészlet-komponens megfelelő
   forrása vele együtt elérhető (AGPL-3.0 13. pont), és a felület megnevezi a licencet.
+- **Fejlesztői eszköz, nem szállított (tulajdonosi döntés, 2026-11-28; CFA4-DEV-CONTEXT-MODE-001, D-CM1):**
+  forrás-hozzáférhető, de nem szabad licencű program (pl. az Elastic License 2.0 alatti Context Mode)
+  a fejlesztői munkamenetben külön folyamatként, pilotként futtatható, ha nincs a CFA4 csomagjaiban,
+  nem függősége a CFA4-nek, nem módosítjuk és nem hosztoljuk szolgáltatásként. A kódja a CFA4-be nem
+  másolható, nem portolható és nem módosítva sem terjeszthető; a képességét saját kóddal valósítjuk meg.
 - **Nincs fizetős rész** (a tulajdonos döntése, 2026-11-08; felváltja a 2026-10-24-i „ingyenes
   alap, fizetős kiegészítők” modellt): a CFA4 minden része ingyenes és szabadon terjeszthető.
   Nincs fizetős kiegészítő, fizetős LTS-ág vagy csomag, licenckulcs, vízjel, próbaidő vagy
@@ -127,6 +132,16 @@ External programs (ffmpeg, HandBrakeCLI, …) started as separate processes and 
 through files, pipes or command-line arguments are not part of CFA4's code and do not change its
 licence. If such a program is bundled in a package, its own licence text and source offer must
 ship with it.
+
+**Developer-only tools (not shipped)** (owner decision 2026-11-28, CFA4-DEV-CONTEXT-MODE-001, D-CM1): a
+source-available or otherwise non-free program (for example Context Mode, Elastic License 2.0) may be run by a
+developer or an agent session as a separate process, only as a pilot or aid for development, and only if all of
+these hold: it is not part of any CFA4 package or release; it is not a build, test or runtime dependency of CFA4
+(`Cargo.toml`, `pyproject.toml`, `deny.toml` stay untouched); it is pinned to an exact version and hash; it is not
+modified, redistributed or offered as a hosted or managed service; it makes no network call and sends no CFA4
+data to the vendor or any account or service of the vendor; and it is never part of what a CFA4 gate or evidence
+depends on. This does **not** relax the table above: none of its code, tests, prompts or text may be copied,
+ported or adapted into CFA4; the capability is reimplemented from public documentation as CFA4's own code.
 
 ## 4. Free of charge, supported by donations
 
