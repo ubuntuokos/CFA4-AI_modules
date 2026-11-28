@@ -29,6 +29,7 @@ pub mod checks;
 pub mod expect;
 pub mod hash;
 pub mod inspect;
+pub mod patterns;
 pub mod picture;
 pub mod profile;
 pub mod report;
