@@ -74,6 +74,7 @@ pub mod project_panel;
 pub mod project_tools;
 pub mod proxies;
 pub mod qc;
+mod raw_adapter;
 pub mod relink;
 pub mod remix;
 pub mod render_job;
