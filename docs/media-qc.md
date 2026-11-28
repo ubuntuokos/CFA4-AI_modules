@@ -145,6 +145,12 @@ Built-in: [`delivery-web`](../crates/qc/profiles/delivery-web.toml) (v1): online
 loudness −15…−13 LUFS (warn to −16…−12), true peak ≤ −1 dBTP (warn to 0), frame count exact,
 duration and A/V end within one frame at 23.976 fps.
 
+[`broadcast-ebu-r128`](../crates/qc/profiles/broadcast-ebu-r128.toml) (v1): broadcast delivery by
+EBU R 128. Programme loudness −23 LUFS ±0.5 (warn to ±1), true peak ≤ −1 dBTP (no warning band),
+no clipped samples, loudness range reported (optional), frame count exact, duration and A/V end
+within one frame at 25 fps (40 ms). The bounds are the owner's decision (2026-11-28); copy the file
+for a broadcaster's own spec.
+
 ## Report (`cfa4-qc-report/1`)
 
 JSON with: the profile reference; the checked file (`output`: path, SHA-256, size) and
