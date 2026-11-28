@@ -5016,3 +5016,8 @@
 	DNx Coding	DNx のエンコード
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg 互換 (FFmpeg ベースのツール向け)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	オフ: SMPTE ST 2019-1 に従ってエンコードします。オン: FFmpeg が DNx を書き出す方法でエンコードします (FFmpeg ベースのツール向け)。
+	Repair…	修復…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	まずこのパッケージの完全なコピーを、ハッシュのマニフェストと修復ログとともに {snapshot} に保存します。その後、現在のプロジェクトを {package} として再度書き出します。パッケージとそのレポートは変更されません。続行しますか?
+	Repair started: {package} (exact copy: {snapshot})	修復を開始しました: {package}(完全なコピー: {snapshot})
+	Repair failed: {error}	修復に失敗しました: {error}
+	the engine sent no plan	エンジンから計画が届きませんでした

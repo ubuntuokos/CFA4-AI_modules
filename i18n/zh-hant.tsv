@@ -5006,3 +5006,8 @@ export.summary	Low	低
 	DNx Coding	DNx 編碼
 	FFmpeg-compatible (for FFmpeg-based tools)	相容於 FFmpeg（供以 FFmpeg 為基礎的工具使用）
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	關：依 SMPTE ST 2019-1 編碼。開：依 FFmpeg 寫入 DNx 的方式編碼，供以 FFmpeg 為基礎的工具使用。
+	Repair…	修復…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	首先會將此套件的精確副本連同雜湊清單與修復記錄儲存到 {snapshot}。接著目前的專案會重新匯出為 {package}。套件及其報告不會被更改。要繼續嗎?
+	Repair started: {package} (exact copy: {snapshot})	修復已開始:{package}(精確副本:{snapshot})
+	Repair failed: {error}	修復失敗:{error}
+	the engine sent no plan	引擎沒有傳送計畫

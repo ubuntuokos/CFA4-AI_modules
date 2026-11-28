@@ -5008,3 +5008,8 @@ export.summary	Low	düşük
 	DNx Coding	DNx kodlama
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg uyumlu (FFmpeg tabanlı araçlar için)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Kapalı: SMPTE ST 2019-1'e göre kodlanır. Açık: FFmpeg'in DNx yazdığı biçimde kodlanır, FFmpeg tabanlı araçlar için.
+	Repair…	Onar…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Önce bu paketin birebir kopyası, karma değer manifestosu ve onarım günlüğüyle birlikte {snapshot} içine saklanır. Ardından geçerli proje {package} adıyla yeniden dışa aktarılır. Paket ve raporu değiştirilmez. Devam edilsin mi?
+	Repair started: {package} (exact copy: {snapshot})	Onarım başladı: {package} (birebir kopya: {snapshot})
+	Repair failed: {error}	Onarım başarısız oldu: {error}
+	the engine sent no plan	motor plan göndermedi

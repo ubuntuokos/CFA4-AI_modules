@@ -5009,3 +5009,8 @@ export.summary	Low	madal
 	DNx Coding	DNx-i kodeerimine
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpegiga ühilduv (FFmpegil põhinevatele tööriistadele)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Väljas: kodeeritud SMPTE ST 2019-1 järgi. Sees: kodeeritud nii, nagu FFmpeg DNx-i kirjutab, FFmpegil põhinevatele tööriistadele.
+	Repair…	Paranda…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Esmalt salvestatakse selle paketi täpne koopia kausta {snapshot}, koos räsimanifesti ja paranduslogiga. Seejärel eksporditakse praegune projekt uuesti nimega {package}. Pakett ja selle aruanne ei muutu. Kas jätkata?
+	Repair started: {package} (exact copy: {snapshot})	Parandus algas: {package} (täpne koopia: {snapshot})
+	Repair failed: {error}	Parandus ebaõnnestus: {error}
+	the engine sent no plan	mootor ei saatnud plaani

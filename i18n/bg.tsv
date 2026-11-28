@@ -5010,3 +5010,8 @@ export.summary	Low	ниско
 	DNx Coding	Кодиране на DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Съвместимо с FFmpeg (за инструменти на базата на FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Изкл.: кодиране по SMPTE ST 2019-1. Вкл.: кодиране както FFmpeg записва DNx, за инструменти, изградени върху FFmpeg.
+	Repair…	Поправка…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Първо се запазва точно копие на този пакет в {snapshot}, с манифест с хешове и дневник на поправките. След това текущият проект се експортира отново като {package}. Пакетът и отчетът му не се променят. Продължаване?
+	Repair started: {package} (exact copy: {snapshot})	Поправката започна: {package} (точно копие: {snapshot})
+	Repair failed: {error}	Поправката не успя: {error}
+	the engine sent no plan	модулът не изпрати план

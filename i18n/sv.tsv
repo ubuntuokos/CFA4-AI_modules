@@ -5009,3 +5009,8 @@ export.summary	Low	låg
 	DNx Coding	DNx-kodning
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-kompatibel (för FFmpeg-baserade verktyg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Av: kodas enligt SMPTE ST 2019-1. På: kodas så som FFmpeg skriver DNx, för verktyg byggda på FFmpeg.
+	Repair…	Reparera…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Först sparas en exakt kopia av paketet i {snapshot}, med ett hashmanifest och en reparationslogg. Därefter exporteras det aktuella projektet igen som {package}. Paketet och dess rapport ändras inte. Fortsätta?
+	Repair started: {package} (exact copy: {snapshot})	Reparationen har startat: {package} (exakt kopia: {snapshot})
+	Repair failed: {error}	Reparationen misslyckades: {error}
+	the engine sent no plan	motorn skickade ingen plan

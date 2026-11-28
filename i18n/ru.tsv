@@ -4990,3 +4990,8 @@
 	DNx Coding	Кодирование DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Совместимо с FFmpeg (для инструментов на основе FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Выкл.: кодирование по SMPTE ST 2019-1. Вкл.: кодирование так, как FFmpeg записывает DNx, для инструментов на основе FFmpeg.
+	Repair…	Исправить…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Сначала точная копия этого пакета сохраняется в {snapshot} вместе с манифестом хэшей и журналом исправлений. Затем текущий проект экспортируется заново как {package}. Пакет и его отчёт не изменяются. Продолжить?
+	Repair started: {package} (exact copy: {snapshot})	Исправление начато: {package} (точная копия: {snapshot})
+	Repair failed: {error}	Исправление не удалось: {error}
+	the engine sent no plan	движок не прислал план

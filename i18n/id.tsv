@@ -5015,3 +5015,8 @@
 	DNx Coding	Pengodean DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Kompatibel dengan FFmpeg (untuk alat berbasis FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Mati: dienkode menurut SMPTE ST 2019-1. Nyala: dienkode seperti FFmpeg menulis DNx, untuk alat yang dibangun di atas FFmpeg.
+	Repair…	Perbaiki…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Pertama, salinan persis paket ini disimpan di {snapshot}, dengan manifes hash dan log perbaikan. Lalu proyek saat ini diekspor ulang sebagai {package}. Paket dan laporannya tidak diubah. Lanjutkan?
+	Repair started: {package} (exact copy: {snapshot})	Perbaikan dimulai: {package} (salinan persis: {snapshot})
+	Repair failed: {error}	Perbaikan gagal: {error}
+	the engine sent no plan	mesin tidak mengirim rencana

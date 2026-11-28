@@ -5001,3 +5001,8 @@
 	DNx Coding	DNx 인코딩
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg 호환(FFmpeg 기반 도구용)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	끔: SMPTE ST 2019-1에 따라 인코딩합니다. 켬: FFmpeg가 DNx를 쓰는 방식으로 인코딩합니다(FFmpeg 기반 도구용).
+	Repair…	복구…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	먼저 이 패키지의 정확한 사본을 해시 매니페스트와 복구 로그와 함께 {snapshot}에 보관합니다. 그런 다음 현재 프로젝트를 {package}(으)로 다시 내보냅니다. 패키지와 그 보고서는 변경되지 않습니다. 계속할까요?
+	Repair started: {package} (exact copy: {snapshot})	복구를 시작했습니다: {package} (정확한 사본: {snapshot})
+	Repair failed: {error}	복구에 실패했습니다: {error}
+	the engine sent no plan	엔진이 계획을 보내지 않았습니다

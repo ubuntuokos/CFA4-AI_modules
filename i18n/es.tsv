@@ -5014,3 +5014,8 @@
 	DNx Coding	Codificación DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Compatible con FFmpeg (para herramientas basadas en FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Desactivado: codificado según SMPTE ST 2019-1. Activado: codificado como FFmpeg escribe DNx, para herramientas basadas en FFmpeg.
+	Repair…	Reparar…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Primero se guarda una copia exacta de este paquete en {snapshot}, con un manifiesto de hashes y un registro de reparaciones. Después el proyecto actual se exporta de nuevo como {package}. El paquete y su informe no se modifican. ¿Continuar?
+	Repair started: {package} (exact copy: {snapshot})	Reparación iniciada: {package} (copia exacta: {snapshot})
+	Repair failed: {error}	La reparación falló: {error}
+	the engine sent no plan	el motor no envió ningún plan

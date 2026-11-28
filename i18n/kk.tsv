@@ -5009,3 +5009,8 @@ export.summary	Low	төмен
 	DNx Coding	DNx кодтау
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-пен үйлесімді (FFmpeg негізіндегі құралдар үшін)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Өшірулі: SMPTE ST 2019-1 бойынша кодталады. Қосулы: FFmpeg DNx-ті қалай жазса, солай кодталады, FFmpeg негізіндегі құралдар үшін.
+	Repair…	Жөндеу…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Алдымен осы пакеттің нақты көшірмесі хэш манифесімен және жөндеу журналымен бірге {snapshot} ішінде сақталады. Содан кейін ағымдағы жоба {package} ретінде қайта экспортталады. Пакет пен оның есебі өзгермейді. Жалғастыру керек пе?
+	Repair started: {package} (exact copy: {snapshot})	Жөндеу басталды: {package} (нақты көшірме: {snapshot})
+	Repair failed: {error}	Жөндеу сәтсіз аяқталды: {error}
+	the engine sent no plan	қозғалтқыш жоспарды жіберген жоқ

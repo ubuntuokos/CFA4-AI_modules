@@ -5009,3 +5009,8 @@ export.summary	Low	తక్కువ
 	DNx Coding	DNx ఎన్‌కోడింగ్
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg అనుకూలం (FFmpeg ఆధారిత సాధనాల కోసం)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	ఆఫ్: SMPTE ST 2019-1 ప్రకారం ఎన్‌కోడ్ అవుతుంది. ఆన్: FFmpeg DNx ను రాసే విధంగా ఎన్‌కోడ్ అవుతుంది, FFmpeg ఆధారిత సాధనాల కోసం.
+	Repair…	మరమ్మతు…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	ముందుగా ఈ ప్యాకేజీ యొక్క ఖచ్చితమైన కాపీని హ్యాష్ మానిఫెస్ట్ మరియు మరమ్మతు లాగ్‌తో {snapshot}లో భద్రపరుస్తారు. ఆ తర్వాత ప్రస్తుత ప్రాజెక్ట్‌ను {package}గా మళ్లీ ఎగుమతి చేస్తారు. ప్యాకేజీ మరియు దాని నివేదిక మారవు. కొనసాగించాలా?
+	Repair started: {package} (exact copy: {snapshot})	మరమ్మతు ప్రారంభమైంది: {package} (ఖచ్చితమైన కాపీ: {snapshot})
+	Repair failed: {error}	మరమ్మతు విఫలమైంది: {error}
+	the engine sent no plan	ఇంజిన్ ప్రణాళికను పంపలేదు

@@ -5010,3 +5010,8 @@ export.summary	Low	დაბალი
 	DNx Coding	DNx-ის კოდირება
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-თან თავსებადი (FFmpeg-ზე დაფუძნებული ხელსაწყოებისთვის)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	გამორთული: კოდირება SMPTE ST 2019-1-ის მიხედვით. ჩართული: კოდირება ისე, როგორც FFmpeg წერს DNx-ს, FFmpeg-ზე აგებული ხელსაწყოებისთვის.
+	Repair…	შეკეთება…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	ჯერ ამ პაკეტის ზუსტი ასლი ინახება {snapshot}-ში ჰეშების მანიფესტითა და შეკეთების ჟურნალით. შემდეგ მიმდინარე პროექტი ხელახლა ექსპორტდება როგორც {package}. პაკეტი და მისი ანგარიში არ იცვლება. გაგრძელება?
+	Repair started: {package} (exact copy: {snapshot})	შეკეთება დაიწყო: {package} (ზუსტი ასლი: {snapshot})
+	Repair failed: {error}	შეკეთება ვერ მოხერხდა: {error}
+	the engine sent no plan	ძრავმა გეგმა არ გამოგზავნა

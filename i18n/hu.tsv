@@ -5039,3 +5039,8 @@ export.summary	Low	alacsony
 	DNx Coding	DNx-kódolás
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-kompatibilis (FFmpeg-alapú eszközökhöz)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Ki: SMPTE ST 2019-1 szerinti kódolás. Be: úgy kódol, ahogy az FFmpeg írja a DNx-et, FFmpeg-re épülő eszközökhöz.
+	Repair…	Javítás…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Először pontos másolat készül erről a csomagról ide: {snapshot}, hash-jegyzékkel és javítási naplóval. Ezután a jelenlegi projekt újra exportálódik {package} néven. A csomag és a jelentése nem változik. Folytatja?
+	Repair started: {package} (exact copy: {snapshot})	A javítás elindult: {package} (pontos másolat: {snapshot})
+	Repair failed: {error}	A javítás nem sikerült: {error}
+	the engine sent no plan	a motor nem küldött tervet
