@@ -42,6 +42,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("mxf", 0),
     ("cfb", 0),
     ("mpegts", 0),
+    ("dvd", 0),
     ("st2110", 0),
     ("mpeg2v", 0),
     ("dv", 0),
@@ -131,6 +132,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("media", 1),
     ("project", 1),
     ("audio-dsp", 1),
+    ("hrtf", 1),
     ("text", 1),
     ("route", 1),
     ("audit", 1),
@@ -147,6 +149,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("store", 5),
     ("edit", 2),
     ("objtrack", 2),
+    ("mi", 2),
     ("codecs", 2),
     ("keyframe", 2),
     ("effects", 2),
@@ -158,6 +161,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("tts-text", 2),
     ("interchange", 2),
     ("render", 3),
+    ("render-contracts", 3),
     ("gpu", 3),
     ("golden", 3),
     ("cinema-acceptance", 3),
@@ -189,6 +193,7 @@ const L0_FOUNDATION: &[&str] = &["time", "geom", "color", "bitstream", "testkit"
 
 /// Allowed same-layer edges (from, to).
 const SAME_LAYER: &[(&str, &str)] = &[
+    ("hrtf", "audio-dsp"),
     ("dcp-inspect", "dcp-validate"),
     ("vdb", "sandbox"),
     ("media", "frame"),

@@ -5,8 +5,8 @@
 //! The core reads the dialect-independent part of the format: profile, clock-time values,
 //! producers and chains, playlists (`entry` and `blank`), tractors and their tracks. The
 //! dialect parts (`kdenlive:*`, `shotcut:*` properties) only decide how tracks are typed. What
-//! the importer does not map yet (effects, compositions, nested sequences, unknown generators)
-//! is listed in the [`Report`]; it never makes the import fail.
+//! the importer does not map yet (effects other than Kdenlive's Volume, compositions, nested
+//! sequences, unknown generators) is listed in the [`Report`]; it never makes the import fail.
 //!
 //! Facts about the format are those confirmed in
 //! `docs/plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001-SC5-0-REPORT.md`:
@@ -19,10 +19,10 @@
 //! The XML is parsed with the shared safe parser ([`crate::xml::parse`]): no internal DTD
 //! subsets, no external entities.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use cfa4_media::Generator;
-use cfa4_project::{ClipId, ItemId, Label, Marker, MarkerId, MarkerKind, Sequence, TrackKind};
+use cfa4_project::{ClipId, Interpolation, ItemId, Keyframe, Label, Marker, MarkerId, MarkerKind, Param, ParamValue, Sequence, TrackItem, TrackKind};
 use cfa4_time::{FrameRate, Tick};
 use roxmltree::Node;
 
@@ -96,6 +96,8 @@ struct Imp<'a, 'd, 'r> {
     ids: HashMap<&'a str, Node<'a, 'd>>,
     /// Media items already made, by producer id.
     media: HashMap<String, Option<(ItemId, f64)>>,
+    /// Network resources already reported (KDN-46), so each is warned about once.
+    remote_seen: HashSet<String>,
     entries: usize,
     /// The MLT track (index in the sequence tractor, the background track being 0) being read.
     cur_mlt: usize,
@@ -160,6 +162,7 @@ pub(crate) fn import(text: &str, opts: &ImportOptions, report: &mut Report) -> R
         root: root.attribute("root").map(str::trim).filter(|r| !r.is_empty()).map(str::to_string),
         ids,
         media: HashMap::new(),
+        remote_seen: HashSet::new(),
         entries: 0,
         cur_mlt: 0,
         placed: Vec::new(),
@@ -421,7 +424,7 @@ impl<'a, 'd> Imp<'a, 'd, '_> {
                     if (speed - 1.0).abs() > 1e-9 {
                         ti.speed = speed;
                     }
-                    self.effects(e, prod);
+                    self.effects(e, prod, &mut ti);
                     let clip = ti.id;
                     match self.b.place(seq, kind, at, ti) {
                         None => self.report.warn("a clip past the supported track count was not imported"),
@@ -469,7 +472,7 @@ impl<'a, 'd> Imp<'a, 'd, '_> {
         let spec = MediaSpec { duration: Some(self.rate.tick_of(length)), ..Default::default() };
         match service.as_str() {
             "avformat" | "avformat-novalidate" | "qimage" | "pixbuf" | "" if !resource.is_empty() => {
-                let path = self.path(&resource);
+                let path = self.media_path(&resource);
                 let name = file_name(&path).to_string();
                 Some((self.b.file_media(&path, &name, &path, &spec, None), 1.0))
             }
@@ -479,7 +482,7 @@ impl<'a, 'd> Imp<'a, 'd, '_> {
                     prop(prod, "warp_resource").map(str::to_string).or_else(|| resource.split_once(':').map(|(_, r)| r.to_string())).filter(|r| !r.is_empty());
                 match (speed, source) {
                     (Some(speed), Some(source)) => {
-                        let path = self.path(&source);
+                        let path = self.media_path(&source);
                         let name = file_name(&path).to_string();
                         let full = MediaSpec { duration: Some(self.rate.tick_of((length as f64 * speed.abs()).round() as i64)), ..Default::default() };
                         Some((self.b.file_media(&path, &name, &path, &full, None), speed.abs()))
@@ -509,6 +512,22 @@ impl<'a, 'd> Imp<'a, 'd, '_> {
         }
     }
 
+    /// The path of a producer's media (KDN-46): a network resource (`http://`, `rtsp://`, …) is never
+    /// opened or joined to the document's directory; it is kept verbatim (so the clip stays offline until
+    /// it is relinked to a local file) and reported once.
+    fn media_path(&mut self, resource: &str) -> String {
+        if is_remote(resource) {
+            let url = resource.trim().to_string();
+            if self.remote_seen.insert(url.clone()) {
+                self.report.warn(format!(
+                    "the media {url:?} is a network resource that CFA4 does not open: its clip stays offline until it is relinked to a local file"
+                ));
+            }
+            return url;
+        }
+        self.path(resource)
+    }
+
     /// A media path as the program stores it: absolute, or relative to the `root` attribute or the
     /// document's directory.
     fn path(&self, resource: &str) -> String {
@@ -516,15 +535,82 @@ impl<'a, 'd> Imp<'a, 'd, '_> {
         resolve_path(resource, base)
     }
 
-    /// Report the effects of a clip: none are mapped yet.
-    fn effects(&mut self, entry: Node<'a, 'd>, prod: Node<'a, 'd>) {
+    /// The effects of a clip: Kdenlive's Volume is mapped ([`Self::volume`]), the rest is reported.
+    fn effects(&mut self, entry: Node<'a, 'd>, prod: Node<'a, 'd>, ti: &mut TrackItem) {
         for f in children(entry, "filter").chain(children(prod, "filter")) {
             if prop(f, "disable") == Some("1") || prop(f, "internal_added").is_some() {
                 continue;
             }
             let service = prop(f, "kdenlive_id").or_else(|| prop(f, "shotcut:filter")).or_else(|| prop(f, "mlt_service")).unwrap_or("?");
+            if self.dialect == Dialect::Kdenlive && service == "volume" && self.volume(f, ti) {
+                continue;
+            }
             self.report.warn(format!("the effect {service:?} is not imported yet"));
         }
+    }
+
+    /// Kdenlive's Volume effect (`kdenlive_id` `volume`, animated `level` in dB; the effect
+    /// description is `data/effects/volume.xml`, CC0) as the audio clip's Volume level. `false`
+    /// when it cannot be mapped (the caller reports it).
+    fn volume(&mut self, f: Node<'a, 'd>, ti: &mut TrackItem) -> bool {
+        if ti.effect("volume").is_none() {
+            return false;
+        }
+        let Some(level) = prop(f, "level") else { return false };
+        let Some(keys) = self.animation(level) else { return false };
+        // CFA4's Volume level runs from -287.5 to +15 dB
+        let clamp = |v: f64| v.clamp(-287.5, 15.0);
+        if keys.iter().any(|(_, v, _)| *v > 15.0) {
+            self.report.warn("a Volume gain above +15 dB was limited to +15 dB");
+        }
+        let first = keys.first().map(|k| clamp(k.1)).unwrap_or(0.0);
+        let mut param = Param::new(ParamValue::Float(first));
+        if keys.len() > 1 {
+            for (frame, v, interp) in &keys {
+                let mut kf = Keyframe::new(self.rate.tick_of(*frame), ParamValue::Float(clamp(*v)));
+                kf.interp = *interp;
+                param.keyframes.push(kf);
+            }
+            param.keyframes.sort_by_key(|k| k.time);
+        }
+        crate::common::set_param(ti, "volume", "level", param);
+        true
+    }
+
+    /// An MLT animation string (`0=1;00:00:01.000~=2;50|=0`: a position (frames or a clock value),
+    /// the operator and the value, separated by `;`) or a plain number, as `(frame, value,
+    /// interpolation)` in position order. `=` is linear, `|=` a hold, `~=` a smooth curve; other
+    /// operators read as linear. `None` for anything else, a negative position (counted from the
+    /// end) included, or more than 10 000 keyframes.
+    fn animation(&mut self, s: &str) -> Option<Vec<(i64, f64, Interpolation)>> {
+        let num = |v: &str| v.trim().trim_end_matches("dB").trim().parse::<f64>().ok().filter(|f| f.is_finite());
+        if let Some(v) = num(s) {
+            return Some(vec![(0, v, Interpolation::Linear)]);
+        }
+        let mut out = Vec::new();
+        for part in s.split(';').map(str::trim).filter(|p| !p.is_empty()) {
+            if out.len() >= 10_000 {
+                return None;
+            }
+            let (pos, interp, value) = if let Some((p, v)) = part.split_once("~=") {
+                (p, Interpolation::AutoBezier, v)
+            } else if let Some((p, v)) = part.split_once("|=") {
+                (p, Interpolation::Hold, v)
+            } else if let Some((p, v)) = part.split_once('=') {
+                // an operator other than `=` (`$=`, `-=`, …) ends the position with that character
+                let p = p.trim_end_matches(['$', '-', '+', '*', '/', '%']);
+                (p, Interpolation::Linear, v)
+            } else {
+                return None;
+            };
+            let frame = self.frames(pos.trim())?;
+            if frame < 0 {
+                return None;
+            }
+            out.push((frame, num(value)?, interp));
+        }
+        out.sort_by_key(|k| k.0);
+        (!out.is_empty()).then_some(out)
     }
 
     /// Report the compositions and transitions of a sequence: none are mapped yet.
@@ -562,6 +648,18 @@ fn collect_leaves(g: &serde_json::Value, out: &mut Vec<(usize, i64)>, depth: usi
 }
 
 /// A colour producer's resource (`#rrggbb`, `#aarrggbb`, `0xrrggbbaa`, a few names) as a generator.
+/// Whether a producer resource is a network or other non-file URL (`scheme://…`, a scheme of at least two
+/// letters so a Windows drive such as `C://` is not one; `file://` is a local file).
+fn is_remote(resource: &str) -> bool {
+    let r = resource.trim();
+    let Some((scheme, rest)) = r.split_once("://") else { return false };
+    scheme.len() >= 2
+        && !rest.is_empty()
+        && scheme.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+        && !scheme.eq_ignore_ascii_case("file")
+}
+
 fn color_generator(resource: &str) -> Generator {
     let r = resource.trim();
     let hex = r.strip_prefix('#').or_else(|| r.strip_prefix("0x")).or_else(|| r.strip_prefix("0X"));
@@ -625,6 +723,7 @@ mod tests {
             root: None,
             ids: HashMap::new(),
             media: HashMap::new(),
+            remote_seen: HashSet::new(),
             entries: 0,
             cur_mlt: 0,
             placed: Vec::new(),
