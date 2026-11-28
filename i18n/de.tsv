@@ -3045,6 +3045,8 @@
 	CBR	CBR
 	Cancel Dynamic Trim	Dynamisches Trimmen abbrechen
 	Cancel Queued Export	Export in Warteschlange abbrechen
+	Pause Queued Export	Export in Warteschlange pausieren
+	Resume Queued Export	Export in Warteschlange fortsetzen
 	Center Left	Mitte links
 	Center Right	Mitte rechts
 	Center align text	Text zentrieren
@@ -4606,6 +4608,12 @@
 	software backend: {reason}	Software-Backend: {reason}
 	Start studio	Studio starten
 	Stop studio	Studio anhalten
+	Live Studio	Live-Studio
+	Live Studio…	Live-Studio…
+	Scenes	Szenen
+	Sources	Quellen
+	Visible	Sichtbar
+	Add a scene, then a source to it.	Füge eine Szene hinzu, dann eine Quelle.
 	Add Studio Scene	Studioszene hinzufügen
 	Live	Live
 # Credits: title, opening, chapter and lower-third pages filled from a graphics template (F10-C16)

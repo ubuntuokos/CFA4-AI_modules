@@ -3033,6 +3033,8 @@
 	CBR	CBR
 	Cancel Dynamic Trim	Batalkan Pangkas Dinamis
 	Cancel Queued Export	Batalkan Ekspor dalam Antrean
+	Pause Queued Export	Jeda Ekspor dalam Antrean
+	Resume Queued Export	Lanjutkan Ekspor dalam Antrean
 	Center Left	Kiri Tengah
 	Center Right	Kanan Tengah
 	Center align text	Rata tengah teks
@@ -4607,6 +4609,12 @@
 	software backend: {reason}	backend perangkat lunak: {reason}
 	Start studio	Mulai studio
 	Stop studio	Hentikan studio
+	Live Studio	Studio Langsung
+	Live Studio…	Studio Langsung…
+	Scenes	Adegan
+	Sources	Sumber
+	Visible	Terlihat
+	Add a scene, then a source to it.	Tambahkan adegan, lalu sumber ke dalamnya.
 	Add Studio Scene	Tambah Adegan Studio
 	Live	Langsung
 # Credits: title, opening, chapter and lower-third pages filled from a graphics template (F10-C16)

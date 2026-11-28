@@ -3484,6 +3484,8 @@
 	Broadcast	ప్రసారం
 	Cancel Dynamic Trim	డైనమిక్ ట్రిమ్‌ను రద్దు చేయి
 	Cancel Queued Export	క్యూలోని ఎగుమతిని రద్దు చేయి
+	Pause Queued Export	క్యూలోని ఎగుమతిని పాజ్ చేయి
+	Resume Queued Export	క్యూలోని ఎగుమతిని కొనసాగించు
 	Center align text	టెక్స్ట్‌ను మధ్యకు సమలేఖనం చేయి
 	Change Mask	మాస్క్‌ను మార్చు
 	Clear All Events	అన్ని ఈవెంట్‌లను తొలగించు
@@ -4605,6 +4607,12 @@ export.summary	Low	తక్కువ
 	software backend: {reason}	సాఫ్ట్‌వేర్ బ్యాకెండ్: {reason}
 	Start studio	స్టూడియోను ప్రారంభించు
 	Stop studio	స్టూడియోను ఆపు
+	Live Studio	లైవ్ స్టూడియో
+	Live Studio…	లైవ్ స్టూడియో…
+	Scenes	సన్నివేశాలు
+	Sources	మూలాలు
+	Visible	కనిపిస్తుంది
+	Add a scene, then a source to it.	ఒక సన్నివేశాన్ని, ఆపై దానికి ఒక మూలాన్ని జోడించండి.
 	Add Studio Scene	స్టూడియో దృశ్యాన్ని జోడించు
 	Live	ప్రత్యక్షం
 # Credits: title, opening, chapter and lower-third pages filled from a graphics template (F10-C16)

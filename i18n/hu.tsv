@@ -3714,6 +3714,8 @@ export.summary	Low	alacsony
 	Broadcast	Műsorszórás
 	Cancel Dynamic Trim	Dinamikus vágáspont-igazítás megszakítása
 	Cancel Queued Export	Sorban álló exportálás megszakítása
+	Pause Queued Export	Sorban álló exportálás szüneteltetése
+	Resume Queued Export	Sorban álló exportálás folytatása
 	Center align text	Szöveg középre igazítása
 	Change Mask	Maszk módosítása
 	Clear All Events	Minden esemény törlése
@@ -4652,6 +4654,12 @@ export.summary	Low	alacsony
 	software backend: {reason}	szoftveres háttér: {reason}
 	Start studio	Stúdió indítása
 	Stop studio	Stúdió leállítása
+	Live Studio	Élő stúdió
+	Live Studio…	Élő stúdió…
+	Scenes	Jelenetek
+	Sources	Források
+	Visible	Látható
+	Add a scene, then a source to it.	Adj hozzá egy jelenetet, majd egy forrást.
 	Task Manager	Feladatkezelő
 	Background jobs	Háttérfeladatok
 	Exports	Exportálások

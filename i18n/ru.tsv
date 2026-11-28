@@ -3041,6 +3041,8 @@
 	CBR	CBR
 	Cancel Dynamic Trim	Отменить динамическую подрезку
 	Cancel Queued Export	Отменить экспорт в очереди
+	Pause Queued Export	Приостановить экспорт в очереди
+	Resume Queued Export	Возобновить экспорт в очереди
 	Center Left	Слева по центру
 	Center Right	Справа по центру
 	Center align text	Выровнять текст по центру
@@ -4586,6 +4588,12 @@
 	software backend: {reason}	программный бэкенд: {reason}
 	Start studio	Запустить студию
 	Stop studio	Остановить студию
+	Live Studio	Живая студия
+	Live Studio…	Живая студия…
+	Scenes	Сцены
+	Sources	Источники
+	Visible	Видимый
+	Add a scene, then a source to it.	Добавьте сцену, а затем источник.
 	Add Studio Scene	Добавить сцену студии
 	Live	Прямой эфир
 # Credits: title, opening, chapter and lower-third pages filled from a graphics template (F10-C16)

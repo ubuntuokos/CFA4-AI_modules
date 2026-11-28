@@ -3303,6 +3303,8 @@
 	Broadcast	Lähetys
 	Cancel Dynamic Trim	Peruuta dynaaminen trimmaus
 	Cancel Queued Export	Peruuta jonossa oleva vienti
+	Pause Queued Export	Keskeytä jonossa oleva vienti
+	Resume Queued Export	Jatka jonossa olevaa vientiä
 	Center align text	Keskitä teksti
 	Change Mask	Vaihda maski
 	Clear All Events	Tyhjennä kaikki tapahtumat
@@ -4601,6 +4603,12 @@ export.summary	Low	matala
 	software backend: {reason}	ohjelmistotaustaosa: {reason}
 	Start studio	Käynnistä studio
 	Stop studio	Pysäytä studio
+	Live Studio	Live-studio
+	Live Studio…	Live-studio…
+	Scenes	Kohtaukset
+	Sources	Lähteet
+	Visible	Näkyvissä
+	Add a scene, then a source to it.	Lisää kohtaus ja sitten lähde siihen.
 	Add Studio Scene	Lisää studiokohtaus
 	Live	Suora
 # Credits: title, opening, chapter and lower-third pages filled from a graphics template (F10-C16)

@@ -3197,6 +3197,8 @@
 	Broadcast	Емитовање
 	Cancel Dynamic Trim	Откажи динамичко скраћивање
 	Cancel Queued Export	Откажи извоз у реду
+	Pause Queued Export	Паузирај извоз у реду
+	Resume Queued Export	Настави извоз у реду
 	Center align text	Поравнај текст по средини
 	Change Mask	Промени маску
 	Clear All Events	Обриши све догађаје
@@ -4599,6 +4601,12 @@ export.summary	Low	низак
 	software backend: {reason}	софтверска позадина: {reason}
 	Start studio	Покрени студио
 	Stop studio	Заустави студио
+	Live Studio	Студио уживо
+	Live Studio…	Студио уживо…
+	Scenes	Сцене
+	Sources	Извори
+	Visible	Видљиво
+	Add a scene, then a source to it.	Додајте сцену, а затим извор.
 	Add Studio Scene	Додај сцену студија
 	Live	Уживо
 # Credits: title, opening, chapter and lower-third pages filled from a graphics template (F10-C16)

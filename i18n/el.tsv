@@ -3154,6 +3154,8 @@
 	Broadcast	Μετάδοση
 	Cancel Dynamic Trim	Ακύρωση δυναμικού ψαλιδίσματος
 	Cancel Queued Export	Ακύρωση εξαγωγής στην ουρά
+	Pause Queued Export	Παύση εξαγωγής στην ουρά
+	Resume Queued Export	Συνέχιση εξαγωγής στην ουρά
 	Center align text	Στοίχιση κειμένου στο κέντρο
 	Change Mask	Αλλαγή μάσκας
 	Clear All Events	Εκκαθάριση όλων των συμβάντων
@@ -4601,6 +4603,12 @@ export.summary	Low	χαμηλή
 	software backend: {reason}	λογισμικό υποστήριξης: {reason}
 	Start studio	Έναρξη στούντιο
 	Stop studio	Διακοπή στούντιο
+	Live Studio	Ζωντανό στούντιο
+	Live Studio…	Ζωντανό στούντιο…
+	Scenes	Σκηνές
+	Sources	Πηγές
+	Visible	Ορατό
+	Add a scene, then a source to it.	Προσθέστε μια σκηνή και μετά μια πηγή σε αυτήν.
 	Add Studio Scene	Προσθήκη σκηνής στούντιο
 	Live	Ζωντανά
 # Credits: title, opening, chapter and lower-third pages filled from a graphics template (F10-C16)

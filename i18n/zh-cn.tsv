@@ -3016,6 +3016,8 @@
 	CBR	CBR
 	Cancel Dynamic Trim	取消动态修剪
 	Cancel Queued Export	取消排队的导出
+	Pause Queued Export	暂停排队的导出
+	Resume Queued Export	继续排队的导出
 	Center Left	中心左侧
 	Center Right	中心右侧
 	Center align text	居中对齐文本
@@ -4597,6 +4599,12 @@
 	software backend: {reason}	软件后端：{reason}
 	Start studio	启动演播室
 	Stop studio	停止演播室
+	Live Studio	直播工作室
+	Live Studio…	直播工作室…
+	Scenes	场景
+	Sources	来源
+	Visible	可见
+	Add a scene, then a source to it.	先添加场景，再向其中添加来源。
 	Add Studio Scene	添加演播室场景
 	Live	直播
 # Credits: title, opening, chapter and lower-third pages filled from a graphics template (F10-C16)
