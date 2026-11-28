@@ -40,6 +40,7 @@ mod deflate;
 mod hls_out;
 mod imf_out;
 mod job;
+pub mod mkv_source;
 mod mpeg_out;
 mod mxf_out;
 mod opus_out;
@@ -50,6 +51,8 @@ pub mod presets;
 mod raster;
 pub mod settings;
 pub mod smart_cut;
+pub mod smart_cut_cross;
+pub mod smart_cut_mkv;
 pub mod smart_cut_mpeg;
 pub mod still;
 pub mod timeline_audio;
@@ -1188,6 +1191,8 @@ pub struct Progress {
     pub done: AtomicU64,
     pub total: AtomicU64,
     pub cancel: AtomicBool,
+    /// Set to hold the job between batches (KDN-61); cleared to continue. Cancelling ends a pause.
+    pub pause: AtomicBool,
     pub finished: AtomicBool,
     pub status: Mutex<String>,
     pub error: Mutex<Option<String>>,
@@ -1198,6 +1203,15 @@ pub struct Progress {
 }
 
 impl Progress {
+    /// Blocks while the job is paused (checked between batches), until it is resumed or cancelled.
+    /// Never blocks on wasm32, which has no threads or clock: the host drives the steps there.
+    pub fn wait_while_paused(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        while self.pause.load(Ordering::Relaxed) && !self.cancel.load(Ordering::Relaxed) {
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+    }
+
     pub fn fraction(&self) -> f32 {
         let t = self.total.load(Ordering::Relaxed).max(1);
         self.done.load(Ordering::Relaxed) as f32 / t as f32
@@ -1303,6 +1317,9 @@ pub struct MpegVideoInfo {
     pub closed_gop: bool,
     /// The bit rate the sequence header signals (bit/s).
     pub bit_rate: u64,
+    /// The vbv_buffer_size the sequence header signals (bits): the decoder's EB in the T-STD,
+    /// the P-STD buffer of a program stream.
+    pub vbv_buffer_bits: u64,
 }
 
 /// Audio encoder (AAC) plugged in by codec crates; PCM is built in.
@@ -1684,6 +1701,7 @@ impl VideoEncoder for Mpeg2Encoder {
             b_frames: self.gop.1,
             closed_gop: self.gop.2,
             bit_rate: self.enc.signalled_bit_rate(),
+            vbv_buffer_bits: self.enc.signalled_buffer(),
         })
     }
     fn encode(&mut self, f: &EncoderFrame<'_>) -> Result<Vec<EncodedPacket>> {
@@ -3745,6 +3763,8 @@ mod settings_tests;
 mod surround_tests;
 
 #[cfg(test)]
+mod audio_copy_bitstream_tests;
+#[cfg(test)]
 mod audio_copy_tests;
 #[cfg(test)]
 mod boundary_reencode_tests;
@@ -3759,9 +3779,15 @@ mod mxf_tests;
 #[cfg(test)]
 mod smart_cut_av1_tests;
 #[cfg(test)]
+mod smart_cut_cross_tests;
+#[cfg(test)]
 mod smart_cut_edge_tests;
 #[cfg(test)]
 mod smart_cut_hevc_tests;
+#[cfg(test)]
+mod smart_cut_mkv_copy_tests;
+#[cfg(test)]
+mod smart_cut_mkv_tests;
 #[cfg(test)]
 mod smart_cut_mpeg_tests;
 #[cfg(test)]
