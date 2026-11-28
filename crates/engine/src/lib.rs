@@ -1514,8 +1514,9 @@ mod presets_tests;
 #[cfg(test)]
 mod previews_tests;
 #[cfg(test)]
-mod project_check_tests;
 mod project_archive_tests;
+#[cfg(test)]
+mod project_check_tests;
 #[cfg(test)]
 mod project_manager_tests;
 #[cfg(test)]
