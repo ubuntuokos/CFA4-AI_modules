@@ -39,7 +39,7 @@ alatt áll (`LICENSE`, `package.json`: `Elastic-2.0`), amely nem GPL-3.0-or-late
    adhat át; a redaktor fail-closed, a méretkorlát fail-open (hiba esetén az eredeti válasz megy). Felhős modell
    felé a `ctx` nem küld semmit (D5).
 9. **Átfedések (D9, `docs/coordination.md` §2.8):** a `ctx` nem módosítja a `CFA4-DATA-PG-001` és a
-   `CFA4-MEDIA-INTELLIGENCE-001` szövegét. A javaslatot a tulajdonos előbb `.md` fájlban hagyja jóvá (nem PR-ben), és csak utána kerül a repóba; azután
+   `CFA4-MEDIA-INTELLIGENCE-001` szövegét. A [javaslatot](../plans/CFA4-APP-CONTEXT-MODE-001-DATA-PG-JAVASLAT.md) a tulajdonos `.md` fájlban jóváhagyta (2026-11-29), azért került a repóba; az átvezetésről
    a tulajdonos és a gazda dönt; a döntés a `docs/coordination-log.md`-be kerül, és a C2 addig nem indul.
    A magyar keresési minőséget a MI magyar benchmarkja (DEV-17) dönti el; a `ctx` addig `simple` + `pg_trgm`.
 
