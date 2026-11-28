@@ -15,6 +15,7 @@ PR- és beolvasztási szabályok, gazda: [`docs/coordination.md`](../coordinatio
 | Dokumentum | Miről szól |
 |---|---|
 | [F9 kiadási döntés](F9-RELEASE-DECISION-2026-10-23.md) + [`f9-release-readiness.json`](f9-release-readiness.json) | **Összesítő:** minden kapu állapota (PASS/OPEN), PR-onként. Kiadás: HOLD |
+| [Kimenet-költségvetés és munkanapló terv 1.0](../plans/CFA4-APP-CONTEXT-MODE-001-1.0.md) + [ADR 0017](../adr/ADR-0017-context-budget.md) + [C0 mérés](CTX-C0-MEASUREMENTS-2026-11-28.md) + [DATA-PG-javaslat](../plans/CFA4-APP-CONTEXT-MODE-001-DATA-PG-JAVASLAT.md) | Jóváhagyva (2026-11-28): `CFA4-APP-CONTEXT-MODE-001`, Context Mode-szerű elvek saját Rust-kóddal (a donor ELv2, kód nem kerül be): MCP-kimenet-költségvetés (C1), tartós munkanapló (C2–C3). A C0 kész, a C1 a mérés szerint indokolt |
 | [ADR F8 – Qt6 / Rust motor](../adr/ADR-F8-QT6-RUST-ENGINE-2026-10-23.md) | A Qt6-felület architektúrája és 7 lépéses átállási terve |
 | [OpenTimelineIO integrációs terv](../plans/OTIO-INTEGRATION-2026-10-24.md) | Jóváhagyva: a meglévő Rust OTIO-kód fejlesztése 6 fázisban, a hivatalos `opentimelineio` csomag tesztorákulumként |
 | [Feliratozó terv FINAL 1.2](../plans/SUBTITLE-STUDIO-PLAN-001-FINAL-1.2.md) | Jóváhagyva (2026-10-30): a [FINAL 1.1](../plans/SUBTITLE-STUDIO-PLAN-001-FINAL-1.1.md) és a CFA3-összevetés egyesítése a meglévő `cfa4-captions`/`cfa4-project` kódra építve; a D1–D4 tulajdonosi döntések (2026-10-30) beépítve |
