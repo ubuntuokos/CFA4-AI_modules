@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from cfa4_devtools.ctx_archive import EVIDENCE, WORK, Archive, ArchiveError, classify, redact
-from cfa4_devtools.ctx_archive import cli, store
+from cfa4_devtools.ctx_archive import cli, handoff, policy, store
 
 META = {"task": "T1", "session": "s1", "agent": "claude", "tool": "grep", "label": "demo"}
 
@@ -151,10 +151,70 @@ class ArchiveTests(unittest.TestCase):
             self.assertNotIn(banned, source)
 
 
+def _policy(tmp: str, enabled: bool, extra: str = "") -> Path:
+    path = Path(tmp) / "policy.toml"
+    path.write_text(
+        f"schema = 1\n[ctx_archive]\nenabled = {str(enabled).lower()}\nnetwork = false\nauto_inject = false\n"
+        f"[limits]\nretention_days = 14\n{extra}", encoding="utf-8")
+    return path
+
+
+class PolicyTests(unittest.TestCase):
+    def test_repo_policy_is_disabled_by_default_and_valid(self) -> None:
+        pol = policy.load(policy.DEFAULT_POLICY)
+        self.assertFalse(pol.enabled)
+        self.assertEqual(pol.retention_days, 14.0)
+        with self.assertRaises(policy.PolicyError):
+            policy.require_enabled(policy.DEFAULT_POLICY)
+
+    def test_invalid_policies_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "p.toml"
+            for text in ("", "schema = 2", "schema = 1\n[ctx_archive]\nenabled = true\nnetwork = true\nauto_inject = false\n[limits]\nretention_days = 1",
+                         "schema = 1\n[ctx_archive]\nenabled = \"yes\"\nnetwork = false\nauto_inject = false\n[limits]\nretention_days = 1",
+                         "schema = 1\n[ctx_archive]\nenabled = true\nnetwork = false\nauto_inject = false\n[limits]\nretention_days = 0",
+                         "not toml ["):
+                bad.write_text(text, encoding="utf-8")
+                with self.assertRaises(policy.PolicyError):
+                    policy.load(bad)
+            with self.assertRaises(policy.PolicyError):
+                policy.load(Path(tmp) / "missing.toml")
+
+
+class HandoffTests(unittest.TestCase):
+    def _h(self, **kw: object) -> handoff.Handoff:
+        base: dict[str, object] = dict(
+            task_id="CM6", project="CFA4-DEV-CONTEXT-MODE-001", goal="átadási blokk", next_step="review",
+            last_validation="pytest: 30 passed", done=["modul"], open_issues=["licenc"], files=["a.py"],
+            decisions=["D-CM1"], failed=["-"], links=["https://github.com/ubuntuokos/CinemaFundArchitecture4/pull/1994"])
+        base.update(kw)
+        return handoff.Handoff(**base)  # type: ignore[arg-type]
+
+    def test_render_is_bounded_valid_and_round_trips(self) -> None:
+        block = handoff.render(self._h())
+        self.assertLessEqual(len(block.encode()), handoff.MAX_BLOCK_BYTES)
+        self.assertEqual(handoff.check(block), [])
+        self.assertEqual(handoff.extract("intro\n" + block + "\ntail"), block)
+
+    def test_missing_fields_and_oversize_are_errors_not_cuts(self) -> None:
+        with self.assertRaises(handoff.HandoffError):
+            handoff.render(self._h(goal="  ", links=[]))
+        with self.assertRaises(handoff.HandoffError) as ctx:
+            handoff.render(self._h(done=["x" * 100] * 40))
+        self.assertIn("nothing was cut", str(ctx.exception))
+
+    def test_secret_is_redacted_and_check_flags_secret_in_existing_block(self) -> None:
+        gh = "ghp_" + "C" * 36
+        self.assertNotIn(gh, handoff.render(self._h(goal=f"token {gh}")))
+        manual = handoff.render(self._h()).replace("licenc", gh)
+        self.assertIn("contains a secret-like value", handoff.check(manual))
+        self.assertIn("missing markers", handoff.check("no block"))
+
+
 class CliTests(unittest.TestCase):
     def test_cli_round_trip_and_error_exit_code(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            base = ["--project", "p", "--dir", tmp]
+            base = ["--project", "p", "--dir", tmp, "--policy", str(_policy(tmp, True))]
             idx = ["index", "--task", "T", "--session", "s", "--agent", "a", "--tool", "grep", "--label", "l"]
             with mock.patch.object(sys, "stdin", mock.Mock(buffer=io.BytesIO(b"hello archive\n"))):
                 with mock.patch.object(sys, "stdout", io.StringIO()) as out:
@@ -163,9 +223,33 @@ class CliTests(unittest.TestCase):
             with mock.patch.object(sys, "stdout", io.StringIO()) as out:
                 self.assertEqual(cli.main(base + ["search", "archive"]), 0)
             self.assertIn("hello archive", out.getvalue())
+            with mock.patch.object(sys, "stdout", io.StringIO()) as out:
+                self.assertEqual(cli.main(base + ["prune"]), 0)
+            self.assertIn('"purged": 0', out.getvalue())
             with mock.patch.object(sys, "stderr", io.StringIO()) as err:
                 self.assertEqual(cli.main(base + ["purge"]), 2)
             self.assertIn("ctx_archive:", err.getvalue())
+
+    def test_disabled_policy_blocks_use_but_never_blocks_purge_or_handoff(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = ["--project", "p", "--dir", tmp, "--policy", str(_policy(tmp, False))]
+            with mock.patch.object(sys, "stderr", io.StringIO()) as err:
+                self.assertEqual(cli.main(base + ["search", "x"]), 2)
+            self.assertIn("disabled by policy", err.getvalue())
+            with mock.patch.object(sys, "stdout", io.StringIO()) as out:
+                self.assertEqual(cli.main(base + ["purge", "--all"]), 0)  # rollback must always work
+            self.assertIn('"purged": 0', out.getvalue())
+            data = '{"task_id":"T","project":"p","goal":"g","next_step":"n","last_validation":"v","links":["l"]}'
+            with mock.patch.object(sys, "stdin", mock.Mock(buffer=io.BytesIO(data.encode()))):
+                with mock.patch.object(sys, "stdout", io.StringIO()) as out:
+                    self.assertEqual(cli.main(base + ["handoff", "render"]), 0)
+            block = out.getvalue()
+            with mock.patch.object(sys, "stdin", mock.Mock(buffer=io.BytesIO(("PR\n" + block).encode()))):
+                with mock.patch.object(sys, "stdout", io.StringIO()):
+                    self.assertEqual(cli.main(base + ["handoff", "check"]), 0)
+            with mock.patch.object(sys, "stdin", mock.Mock(buffer=io.BytesIO(b"{bad json"))):
+                with mock.patch.object(sys, "stderr", io.StringIO()):
+                    self.assertEqual(cli.main(base + ["handoff", "render"]), 2)
 
 
 if __name__ == "__main__":

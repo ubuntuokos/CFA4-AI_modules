@@ -11,6 +11,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import handoff, policy
 from .store import MAX_INPUT_BYTES, Archive, ArchiveError, render
 
 
@@ -18,6 +19,7 @@ def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ctx_archive", description=__doc__)
     p.add_argument("--project", required=True)
     p.add_argument("--dir", type=Path, default=None, help="archive directory (default: ~/.cache/cfa4-ctx-archive)")
+    p.add_argument("--policy", type=Path, default=None, help="policy file (default: config/dev/ctx-archive.toml)")
     sub = p.add_subparsers(dest="cmd", required=True)
     i = sub.add_parser("index")
     for name in ("task", "session", "agent", "tool", "label"):
@@ -35,6 +37,9 @@ def _parser() -> argparse.ArgumentParser:
     f.add_argument("source", type=int)
     f.add_argument("seq", type=int)
     sub.add_parser("stats")
+    sub.add_parser("prune", help="delete everything older than the policy retention")
+    h = sub.add_parser("handoff", help="T2 handoff block: 'render' (JSON on stdin) or 'check' (PR text on stdin)")
+    h.add_argument("action", choices=["render", "check"])
     g = sub.add_parser("purge")
     g.add_argument("--session")
     g.add_argument("--source", type=int)
@@ -54,6 +59,9 @@ def _read(path: Path | None) -> bytes:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.cmd == "handoff":
+            return _handoff(args.action)
+        pol = policy.load(args.policy) if args.cmd in ("purge", "prune") else policy.require_enabled(args.policy)
         archive = Archive(args.project, args.dir)
         try:
             if args.cmd == "index":
@@ -67,12 +75,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(render_one(archive.fetch(args.source, args.seq)))
             elif args.cmd == "stats":
                 print(json.dumps(archive.stats()))
+            elif args.cmd == "prune":
+                print(json.dumps({"purged": archive.purge(older_than_days=pol.retention_days)}))
             else:
                 print(json.dumps({"purged": archive.purge(session=args.session, source=args.source,
                                                           older_than_days=args.older_than_days, everything=args.all)}))
         finally:
             archive.close()
-    except (ArchiveError, OSError) as exc:
+    except (ArchiveError, policy.PolicyError, handoff.HandoffError, OSError) as exc:
         print(f"ctx_archive: {exc}", file=sys.stderr)
         return 2
     return 0
@@ -81,3 +91,23 @@ def main(argv: list[str] | None = None) -> int:
 def render_one(text: str) -> str:
     from .store import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
     return UNTRUSTED_OPEN + text + UNTRUSTED_CLOSE
+
+
+def _handoff(action: str) -> int:
+    raw = sys.stdin.buffer.read(65537).decode("utf-8", errors="replace")
+    if action == "render":
+        try:
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise TypeError("JSON object required")
+            print(handoff.render(handoff.Handoff(**data)))
+        except (TypeError, ValueError) as exc:  # includes JSONDecodeError and HandoffError
+            raise handoff.HandoffError(str(exc)) from exc
+        return 0
+    block = handoff.extract(raw)
+    problems = handoff.check(block) if block is not None else ["no handoff block found"]
+    if problems:
+        print("ctx_archive: handoff invalid: " + "; ".join(problems), file=sys.stderr)
+        return 2
+    print("handoff ok")
+    return 0
