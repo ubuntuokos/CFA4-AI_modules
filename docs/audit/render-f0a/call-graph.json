@@ -481,6 +481,10 @@
    "to": "cfa4-testkit"
   },
   {
+   "from": "cfa4-qc",
+   "to": "cfa4-testkit"
+  },
+  {
    "from": "cfa4-smart-edit",
    "to": "cfa4-testkit"
   }
@@ -1676,6 +1680,13 @@
    "kind": "struct",
    "module": "psnr.rs",
    "name": "PlaneDiff"
+  },
+  {
+   "class": "frame",
+   "crate": "cfa4-qc",
+   "kind": "type",
+   "module": "patterns.rs",
+   "name": "Planes"
   },
   {
    "class": "frame",
@@ -5561,6 +5572,20 @@
    "kind": "enum",
    "module": "lib.rs",
    "name": "Error"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-qc",
+   "kind": "struct",
+   "module": "patterns.rs",
+   "name": "Picture"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-qc",
+   "kind": "struct",
+   "module": "patterns.rs",
+   "name": "RgbPicture"
   },
   {
    "class": "other",
@@ -12745,6 +12770,11 @@
    "from": "cfa4-qc/inspect.rs",
    "item": "reader",
    "to": "cfa4-media"
+  },
+  {
+   "from": "cfa4-qc/patterns.rs",
+   "item": "loudness",
+   "to": "cfa4-audio-dsp"
   },
   {
    "from": "cfa4-qc/picture.rs",
