@@ -68,6 +68,7 @@ pub mod perf;
 pub mod presets;
 pub mod previews;
 pub mod program_overlay;
+pub mod project_check;
 pub mod project_archive;
 pub mod project_manager;
 pub mod project_panel;
@@ -1513,6 +1514,7 @@ mod presets_tests;
 #[cfg(test)]
 mod previews_tests;
 #[cfg(test)]
+mod project_check_tests;
 mod project_archive_tests;
 #[cfg(test)]
 mod project_manager_tests;
