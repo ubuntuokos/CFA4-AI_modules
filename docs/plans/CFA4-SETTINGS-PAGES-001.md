@@ -1,8 +1,8 @@
 # CFA4-SETTINGS-PAGES-001 – Helyek, Projekt-alapértelmezések, Proxy és előnézet, Átkódolás, Külső programok, Egyszerű mód
 
-**Állapot:** TERVEZET 0.1 – jóváhagyásra vár. Kódot csak a tulajdonos jóváhagyása után írok
-([`docs/coordination.md`](../coordination.md) §2.10).
-**Dátum:** 2026-11-28 · **Tulajdonos:** ubuntuokos
+**Állapot:** FINAL 1.0 – a tulajdonos 2026-11-28-án jóváhagyta; a D1–D5 a javaslat szerint. A terv minden
+további módosítása után a munka a tulajdonos újabb jóváhagyásáig áll ([`docs/coordination.md`](../coordination.md) §2.10).
+**Dátum:** 2026-11-28 (véglegesítve 2026-11-28) · **Tulajdonos:** ubuntuokos
 **Projekt:** „CFA4 hardver beállítása” (a Beállítások ablak menüterve).
 **Előzmény:** a közös menüterv [`CFA4-SETTINGS-MENU-001.md`](CFA4-SETTINGS-MENU-001.md) (FINAL 1.0, a tulajdonos
 2026-11-28-án jóváhagyta), „Menüfa”, „Átvétel a Kdenlive-ból és az OpenShotból” és „Ütemezés” 5. szakasz.
@@ -157,9 +157,9 @@ Kapuk minden PR előtt: `cargo xtask ci`, `cargo test --workspace --exclude cfa4
   egy valódi proxy-ingest és egy Edit Original futás GIMP-pel vagy Audacityvel, ha telepítve van. Ha nem fut le, sort kap a
   [`docs/development/deferred-physical-tests.md`](../development/deferred-physical-tests.md) listában.
 
-## 7. Döntések, amiket kérek
+## 7. Döntések (eldöntve 2026-11-28, a javaslat szerint)
 
-| # | Kérdés | Javaslat |
+| # | Kérdés | Döntés |
 |---|---|---|
 | D1 | Jó-e a hat oldal, és a Modellek, Napló, Frissítések külön tervben jöjjön? | Igen. |
 | D2 | A Külső programok új „Rendszer” csoportba kerüljön (a menüfa szerint), vagy az Általános csoportba? | Új Rendszer csoport, a menüfa szerint. |
