@@ -7,7 +7,8 @@
 //! - `assets`: every asset file (image, icon, font, LUT, audio, video…) has a complete
 //!   `<file>.attribution` sidecar and an entry in `ATTRIBUTION.md` (AGENTS.md §1).
 //! - `fixtures [crate…]`: pre-generate the ffmpeg fixture matrix of the oracle tests (runs each
-//!   crate's ignored `generate_fixtures` test, i.e. the same generators the tests use) and print
+//!   crate's ignored `generate_fixtures` test, i.e. the same generators the tests use; the `qc`
+//!   patterns need no ffmpeg) and print
 //!   what was made, reused or skipped.
 //! - `parity [--area menus|commands|panels|effects|transitions|menus-egui|all] [--reference FILE|--committed] [--out FILE] [--min PERCENT] [--min-exact COUNT]`:
 //!   measured parity of the Qt 6 GUI menu bar or panels (the frozen egui menu bar as
@@ -405,7 +406,11 @@ const FIXTURE_GENERATORS: &[(&str, &str)] = &[
     ("mpa", "oracle"),
     ("codecs", "ogg_oracle"),
     ("codecs", "dv_oracle"),
+    ("qc", "patterns"),
 ];
+
+/// Generators that need no ffmpeg (the patterns are written by CFA4 code).
+const NO_FFMPEG: &[&str] = &["qc"];
 
 fn fixtures(only: &[String]) -> Result<(), String> {
     let unknown: Vec<&String> = only.iter().filter(|o| !FIXTURE_GENERATORS.iter().any(|(c, _)| *c == short(o))).collect();
@@ -413,10 +418,13 @@ fn fixtures(only: &[String]) -> Result<(), String> {
         let known: Vec<&str> = FIXTURE_GENERATORS.iter().map(|(c, _)| *c).collect();
         return Err(format!("no fixture generator for {unknown:?} (known: {})", known.join(", ")));
     }
-    let Some(ff) = cfa4_testkit::ffmpeg() else {
-        return Err("ffmpeg not found: set CFA4_FFMPEG=/path/to/ffmpeg or put ffmpeg on PATH".into());
-    };
-    println!("ffmpeg:   {}", ff.display());
+    let selected = |c: &str| only.is_empty() || only.iter().any(|o| short(o) == c);
+    if FIXTURE_GENERATORS.iter().any(|(c, _)| selected(c) && !NO_FFMPEG.contains(c)) {
+        let Some(ff) = cfa4_testkit::ffmpeg() else {
+            return Err("ffmpeg not found: set CFA4_FFMPEG=/path/to/ffmpeg or put ffmpeg on PATH".into());
+        };
+        println!("ffmpeg:   {}", ff.display());
+    }
     println!("fixtures: {}", cfa4_testkit::fixtures::fixtures_root().display());
     let (mut made, mut cached, mut skipped) = (0, 0, 0);
     let mut failed = Vec::new();
