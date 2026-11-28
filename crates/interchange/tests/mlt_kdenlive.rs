@@ -223,6 +223,7 @@ fn table_effects_become_default_cfa4_effects() {
     assert!(text.contains("\"shape\" has no CFA4 equivalent"), "{text}");
     assert!(text.contains("\"no-such-effect\" is not imported yet"), "{text}");
     assert!(text.contains("\"avfilter.highpass\" is not imported yet"), "{text}");
+}
 
 /// KDN-46: a network resource is never opened or joined to the project folder; it is kept verbatim
 /// (the clip stays offline) and reported once, even when two clips use it.
