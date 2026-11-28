@@ -38,7 +38,7 @@ What `--install` does, and nothing more:
 - installs exactly `racc 1.8.1`, `nokogiri 1.19.4`, `bigdecimal 3.3.1`, `ttfunk 1.8.0` (and
   `base64 0.2.0` on Ruby ≥ 3.4) into `<commit>/gems` with `--ignore-dependencies`;
 - writes the wrapper `<commit>/bin/cfa4-dcp-inspect`, which clears `RUBYOPT`, `RUBYLIB` and
-  `BUNDLE_GEMFILE`, uses only that gem directory, and puts the pinned FFmpeg 9.0.2 oracle and an
+  `BUNDLE_GEMFILE`, uses only that gem directory, and puts the pinned FFmpeg oracle and an
   optional asdcplib prefix first on its own `PATH`.
 
 It never runs `apt`, `sudo` or a global `gem install`, and never changes the user's Ruby, gem or
@@ -50,7 +50,7 @@ FFmpeg setup. Remove the cache directory to uninstall.
 |---|---|---|
 | Ruby ≥ 3.0 and headers | `sudo apt install ruby ruby-dev build-essential` | `racc` and `bigdecimal` build native extensions |
 | git, sha256sum, mkfifo | base system | |
-| FFmpeg 9.0.2 | `bash scripts/ci/install-ffmpeg-9.0.2.sh` | the existing pinned oracle in `~/.cache/cfa4/`; the system FFmpeg stays untouched |
+| FFmpeg (version: `packaging/ffmpeg-version.env`) | `bash scripts/ci/install-ffmpeg.sh` | the existing pinned oracle in `~/.cache/cfa4/`; the system FFmpeg stays untouched |
 | asdcplib CLI (`asdcp-info`, `asdcp-unwrap`) | `cargo xtask cinema-oracles --install asdcplib` builds the pinned 2.13.2 into its own prefix ([cinema-oracles.md](cinema-oracles.md)); `--print-env` gives `CFA4_ASDCPLIB_PREFIX` | BSD-3-Clause (CineCert). Without it the engine's deep MXF and audio checks report missing tools |
 | fd (optional) | `sudo apt install fd-find` | faster discovery; the engine has a Ruby fallback |
 
@@ -114,6 +114,34 @@ Plan DCP-F20. A DCP export goes through the export queue (`export.queue.add`, th
 Not covered: a direct `file.exportMedia` of a DCP is not validated (queue only); validation does not say
 that CFA4 writes complete DCPs (encryption, signing and KDMs are other projects).
 
+## Package structure (DCP-22)
+
+`dcp.package.info {root}` is the read-only model behind the Qt6 package views (plan DCP-F19), schema
+`cfa4-dcp-package/1`: the asset map with the state of every file (`file`, `missing`, `notAFile`, `unsafe`,
+size), the packing lists (each asset with `inAssetMap`), the compositions with their reels, assets, markers and
+the file of every reel asset, and `security` (signed documents; encrypted assets by `KeyId` only, never key
+material). It reads only the XML documents under the `cfa4-dcp` limits, opens no track file, writes nothing and
+runs no program, so it answers at once and is not a job. Not in it yet: the certificate chain of the
+signatures (DCP-23 follows with the Qt tabs; the chain view needs its own step).
+
+Qt6 (DCP-23): after a check the window reads `dcp.package.info` and fills the **Package** (asset map, files with
+their state), **Composition** (reels, assets, markers) and **Security** (signed documents, encrypted assets by
+KeyId) tabs; double-clicking a finding that names a file shows it in the Package tree; **Save HTML…** writes the
+HTML report. The window only shows what the engine sends; it never reads the package itself.
+
+## Snapshot, manifest and repair log (DCP-24)
+
+Every repair starts from an exact, traceable copy (owner decision 2026-11-25). `dcp.snapshot {root, dest, wait}` copies the
+package byte for byte to the **new** folder `dest` outside it (`dest/package/`), writes `dest/manifest.json`
+(`cfa4-dcp-manifest/1`: path, size, SHA-256, SHA-1 and modification time of every file; links and devices are listed
+as `skipped`, never copied), reads the copy back against the manifest, and starts `dest/repair-log.jsonl`
+(`cfa4-dcp-repair-log/1`, JSON lines, append only: time, action, rule, the manifest's SHA-256, the SHA-256 of the report
+before and after, the result). A `dest` inside the package, one that exists, or one with `..` is refused; a cancelled or
+failed snapshot removes what it made. `dcp.manifest.verify {root, manifest, wait}` compares a package with a manifest
+(`same`, `changed`, `missing`, `extra`), so it can be shown that a package is the same before and after.
+`dcp.repair.job {job}` reads the answer of either background job, `dcp.repair.log {path}` the log. The re-export that
+uses this (DCP-25) and the Qt dialog (DCP-26) follow.
+
 ## Repair proposals (DCP-14)
 
 `dcp.repair.plan {root}` turns the latest report of a package into `cfa4-dcp-repair/1`: every failure or
@@ -156,7 +184,7 @@ The plan's §12 list is covered elsewhere for: subtitle timing, fonts and PNG re
 (`tests/subtitles.rs`), signatures and certificate identity (`tests/signatures.rs`), audio channels and
 format (`src/tests.rs`), a cancelled run and bad paths (`src/tests.rs`), and a valid Interop package
 (`src/tests.rs`). **Not covered yet:** an encrypted DCP, a package with several composition or packing lists
-(a stray PKL and CPL the asset map does not list change nothing in the result; whether that should be a finding is open),
+(a stray PKL or CPL the asset map does not list is now a warning, `DCP.AM.007`, in `full-integrity` v2 and the cinema and preflight profiles v3; older versions stay as they were),
 a very large DCP, and the host-application, packaging and leak checks of the plan's
 second list.
 
