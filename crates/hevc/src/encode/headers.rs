@@ -16,6 +16,8 @@ pub struct SeqParams {
     pub log2_max_tb: u32,
     pub log2_max_poc_lsb: u32,
     pub max_dec_pic_buffering: u32,
+    /// sps_max_num_reorder_pics: pictures that precede any picture in decoding order and follow it in output order.
+    pub num_reorder: u32,
     pub level_idc: u8,
     pub fps: (u32, u32),
     pub sar: (u16, u16),
@@ -93,7 +95,7 @@ pub fn vps(p: &SeqParams) -> Vec<u8> {
     profile_tier_level(&mut w, p);
     w.write_bit(true); // vps_sub_layer_ordering_info_present_flag
     w.write_ue(p.max_dec_pic_buffering - 1);
-    w.write_ue(0); // vps_max_num_reorder_pics
+    w.write_ue(p.num_reorder); // vps_max_num_reorder_pics
     w.write_ue(0); // vps_max_latency_increase_plus1
     w.write_bits(0, 6); // vps_max_layer_id
     w.write_ue(0); // vps_num_layer_sets_minus1
@@ -134,7 +136,7 @@ pub fn sps(p: &SeqParams) -> Vec<u8> {
     w.write_ue(p.log2_max_poc_lsb - 4);
     w.write_bit(true); // sps_sub_layer_ordering_info_present_flag
     w.write_ue(p.max_dec_pic_buffering - 1);
-    w.write_ue(0); // sps_max_num_reorder_pics
+    w.write_ue(p.num_reorder); // sps_max_num_reorder_pics
     w.write_ue(0); // sps_max_latency_increase_plus1
     w.write_ue(p.log2_min_cb - 3);
     w.write_ue(p.log2_ctb - p.log2_min_cb);
@@ -231,15 +233,30 @@ pub fn pps(p: &SeqParams) -> Vec<u8> {
 /// What the slice header of one picture says.
 pub struct SliceParams {
     pub idr: bool,
-    pub intra: bool,
+    /// slice_type: 0 B, 1 P, 2 I.
+    pub slice_type: u32,
     pub poc: i32,
-    /// Negative POC deltas of the reference pictures (closest first); all used by the picture.
+    /// POC deltas (picture POC minus current POC) of the pictures of the short-term reference picture
+    /// set that precede the current picture in output order (negative, closest first) and follow it
+    /// (positive, closest first); all are used by the current picture.
     pub ref_deltas: Vec<i32>,
+    pub ref_deltas_after: Vec<i32>,
+    /// Active entries of reference picture lists 0 and 1 (list 1 only in a B slice).
+    pub num_ref: [u32; 2],
+    /// collocated_from_l0_flag and collocated_ref_idx of the temporal motion vector prediction.
+    pub col_from_l0: bool,
+    pub col_ref_idx: u32,
     pub qp: i32,
     pub max_merge_cand: u32,
     /// slice_segment_address (the first CTB of the slice) and its width in bits.
     pub address: u32,
     pub address_bits: u32,
+}
+
+impl SliceParams {
+    pub fn intra(&self) -> bool {
+        self.slice_type == 2
+    }
 }
 
 /// Slice segment header RBSP up to and including byte_alignment(); slice data follows.
@@ -254,18 +271,24 @@ pub fn slice_header(p: &SeqParams, s: &SliceParams) -> Vec<u8> {
         // dependent slice segments are off, so no dependent_slice_segment_flag
         w.write_bits(s.address, s.address_bits);
     }
-    w.write_ue(if s.intra { 2 } else { 1 }); // slice_type
+    w.write_ue(s.slice_type);
     if !s.idr {
         let lsb_mask = (1i64 << p.log2_max_poc_lsb) - 1;
         w.write_bits((s.poc as i64 & lsb_mask) as u32, p.log2_max_poc_lsb);
         w.write_bit(false); // short_term_ref_pic_set_sps_flag
         // st_ref_pic_set(0): num_negative_pics, num_positive_pics, then the deltas
         w.write_ue(s.ref_deltas.len() as u32);
-        w.write_ue(0);
+        w.write_ue(s.ref_deltas_after.len() as u32);
         let mut prev = 0;
         for &d in &s.ref_deltas {
             w.write_ue((prev - d - 1) as u32); // delta_poc_s0_minus1
             w.write_bit(true); // used_by_curr_pic_s0_flag
+            prev = d;
+        }
+        let mut prev = 0;
+        for &d in &s.ref_deltas_after {
+            w.write_ue((d - prev - 1) as u32); // delta_poc_s1_minus1
+            w.write_bit(true); // used_by_curr_pic_s1_flag
             prev = d;
         }
         if p.tmvp {
@@ -276,12 +299,22 @@ pub fn slice_header(p: &SeqParams, s: &SliceParams) -> Vec<u8> {
         w.write_bit(true); // slice_sao_luma_flag
         w.write_bit(true); // slice_sao_chroma_flag
     }
-    if !s.intra {
-        let n = s.ref_deltas.len() as u32;
+    if !s.intra() {
+        let b = s.slice_type == 0;
         w.write_bit(true); // num_ref_idx_active_override_flag
-        w.write_ue(n - 1);
-        if p.tmvp && n > 1 {
-            w.write_ue(0); // collocated_ref_idx
+        w.write_ue(s.num_ref[0] - 1);
+        if b {
+            w.write_ue(s.num_ref[1] - 1);
+            w.write_bit(false); // mvd_l1_zero_flag
+        }
+        if p.tmvp {
+            if b {
+                w.write_bit(s.col_from_l0); // collocated_from_l0_flag
+            }
+            let n = if b && !s.col_from_l0 { s.num_ref[1] } else { s.num_ref[0] };
+            if n > 1 {
+                w.write_ue(s.col_ref_idx); // collocated_ref_idx
+            }
         }
         w.write_ue(5 - s.max_merge_cand);
     }

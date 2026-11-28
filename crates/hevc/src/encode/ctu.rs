@@ -109,6 +109,8 @@ pub struct Coder<'a, S> {
     pub fast_intra: bool,
     /// Address of the first CTB of the slice being coded.
     pub slice_addr: u32,
+    /// No reference picture follows the current one in output order (NoBackwardPredFlag).
+    pub no_backward_pred: bool,
     pub refs_buf: Refs,
     pub mc: crate::inter::McScratch,
     pub pred0: Vec<i16>,
@@ -125,7 +127,16 @@ impl<'a, S: Sample> Coder<'a, S> {
     }
 
     fn mv_ctx(&self) -> MvCtx<'_, S> {
-        MvCtx { pic: self.pic, sh: self.sh, pps: self.pps, sps: self.sps, refs: self.refs, col: self.col, no_backward_pred: true, slice_addr: self.slice_addr }
+        MvCtx {
+            pic: self.pic,
+            sh: self.sh,
+            pps: self.pps,
+            sps: self.sps,
+            refs: self.refs,
+            col: self.col,
+            no_backward_pred: self.no_backward_pred,
+            slice_addr: self.slice_addr,
+        }
     }
 
     fn bit_depth(&self, c: usize) -> u32 {
@@ -755,6 +766,14 @@ impl<'a, S: Sample> Coder<'a, S> {
             }
             Mode::Amvp { ref_idx, mvd, mvp } => {
                 b.decision(MERGE_FLAG, 0);
+                if self.sh.is_b() {
+                    // inter_pred_idc: PRED_L0 (the encoder predicts from list 0 only for now)
+                    let depth = (self.sps.log2_ctb - leaf.log2) as usize;
+                    if (1usize << leaf.log2) * 2 != 12 {
+                        b.decision(INTER_PRED_IDC + depth, 0);
+                    }
+                    b.decision(INTER_PRED_IDC + 4, 0);
+                }
                 let nref = self.sh.num_ref_idx[0];
                 if nref > 1 {
                     let ri = ref_idx as u32;

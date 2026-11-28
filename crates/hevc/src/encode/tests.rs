@@ -294,3 +294,33 @@ fn parameter_set_ids_are_configurable() {
         assert!(matches!(Encoder::new(bad), Err(EncodeError::InvalidConfig(_))));
     }
 }
+
+/// B pictures: the decoder outputs the pictures in display order with the encoder's recon quality, DTS
+/// never exceeds PTS and grows, and the picture types follow the mini-GOP.
+#[test]
+fn b_pictures_round_trip_and_timestamps() {
+    for (bframes, hierarchical) in [(1u8, true), (2, true), (3, true), (3, false)] {
+        let mut cfg = EncoderConfig::new(176, 144, 25, 1);
+        cfg.rate = RateControl::Qp(24);
+        cfg.keyint = 0;
+        cfg.bframes = bframes;
+        cfg.hierarchical = hierarchical;
+        let frames = 11;
+        let (packets, src) = encode_clip(cfg, frames);
+        assert_eq!(packets.len(), frames, "bframes {bframes}");
+        assert!(packets[0].keyframe && packets[0].frame_type == FrameType::Idr);
+        assert!(packets.iter().any(|p| matches!(p.frame_type, FrameType::B | FrameType::BNonRef)), "bframes {bframes}: no B picture");
+        assert!(packets.iter().all(|p| p.dts <= p.pts), "bframes {bframes}: DTS after PTS");
+        assert!(packets.windows(2).all(|w| w[0].dts < w[1].dts), "bframes {bframes}: DTS not increasing");
+        let mut pts: Vec<i64> = packets.iter().map(|p| p.pts).collect();
+        pts.sort_unstable();
+        assert_eq!(pts, (0..frames as i64).collect::<Vec<_>>());
+        let pics = decode(&packets);
+        assert_eq!(pics.len(), frames, "bframes {bframes}");
+        for (i, (p, s)) in pics.iter().zip(&src).enumerate() {
+            let py = psnr(&plane16(&p.y), &s[0], 0);
+            assert!(py > 33.0, "bframes {bframes} hierarchical {hierarchical} picture {i}: PSNR Y {py:.2}");
+        }
+        check_ffmpeg(&format!("bframes{bframes}{}", if hierarchical { "h" } else { "f" }), &stream(&packets), &pics, 8);
+    }
+}
