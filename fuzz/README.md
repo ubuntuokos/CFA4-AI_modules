@@ -35,7 +35,7 @@ crate without a target never stops the fuzzing of the others.
 A crash, overflow, timeout (10 s) or out-of-memory (2 GiB) input lands in `fuzz/artifacts/<target>/`.
 Reproduce it with `cargo +nightly fuzz run <target> <file>`, fix the parser, and add the input (or a
 synthetic minimal one) as a regression test in the crate that panicked, one that fails before the fix
-(AGENTS.md §0.8). Never commit the artifact or corpus files themselves.
+(docs/rules/never-crash.md §0.8). Never commit the artifact or corpus files themselves.
 
 ## Adding a target
 

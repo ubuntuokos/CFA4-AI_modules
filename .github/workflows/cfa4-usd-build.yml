@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     name: OpenUSD build (${{ matrix.os }})
-    if: ${{ github.repository == 'ubuntuokos/CinemaFundArchitecture4' }}
+    if: ${{ github.repository == 'CFA4-video-editor/CinemaFundArchitecture4' }}
     strategy:
       fail-fast: false
       matrix:

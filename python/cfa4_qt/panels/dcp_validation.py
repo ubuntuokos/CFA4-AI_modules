@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QTableWidget,
@@ -194,6 +195,12 @@ class DcpValidationDialog(QDialog):
         self.save_html = QPushButton(tr("Save HTML…"), self)
         self.save_html.setObjectName("dcpval.saveHtml")
         self.save_html.clicked.connect(lambda: self.save_report("html"))
+        # DCP-26: a package with bad content is never edited; an exact copy is kept and the project is
+        # exported again under a new name (engine: dcp.repair.reexport).
+        self.repair_button = QPushButton(tr("Repair…"), self)
+        self.repair_button.setObjectName("dcpval.repair")
+        self.repair_button.setEnabled(False)
+        self.repair_button.clicked.connect(self.repair)
         self.message = QLabel(self)
         self.message.setObjectName("dcpval.message")
         self.message.setWordWrap(True)
@@ -210,6 +217,7 @@ class DcpValidationDialog(QDialog):
         top.addWidget(self.cancel_button)
         bottom = QHBoxLayout()
         bottom.addWidget(self.message, 1)
+        bottom.addWidget(self.repair_button)
         bottom.addWidget(self.save_json)
         bottom.addWidget(self.save_md)
         bottom.addWidget(self.save_html)
@@ -310,6 +318,7 @@ class DcpValidationDialog(QDialog):
         self.verdict.setStyleSheet("")
         self.summary.setText("")
         self.findings.setRowCount(0)
+        self.repair_button.setEnabled(False)
         self.rules.setRowCount(0)
         for tree in (self.package, self.composition, self.security):
             tree.clear()
@@ -393,6 +402,10 @@ class DcpValidationDialog(QDialog):
         self._show_rules(profile, report.get("findings"))
         self.text.setPlainText(self.markdown)
         self._set_saveable(True)
+        # only a package with something to answer (a failure or a warning) is offered a repair
+        self.repair_button.setEnabled(
+            any(isinstance(f, dict) and f.get("status") in ("FAIL", "WARNING") for f in report.get("findings") or [])
+        )
         self.message.setText(self.root)
         self.engine.execute(
             "dcp.package.info",
@@ -400,6 +413,61 @@ class DcpValidationDialog(QDialog):
             on_reply=self._current(self._on_package),
             on_error=self._current(self._package_failed),
         )
+
+    # ----- repair (DCP-26) -----
+    def _confirm_repair(self, text: str) -> bool:
+        """Ask before anything is written; a test replaces this."""
+        box = QMessageBox(QMessageBox.Icon.Question, tr("Repair…"), text, parent=self)
+        box.setObjectName("dialog.dcpRepairConfirm")
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
+    def repair(self) -> None:
+        """Ask the engine where the copy and the new package would go, show it, and only then run."""
+        if not self.root or not self.engine.running:
+            return
+        self.repair_button.setEnabled(False)
+        self.engine.execute(
+            "dcp.repair.reexport",
+            {"root": self.root, "plan": True},
+            on_reply=self._current(self._on_repair_plan),
+            on_error=self._current(self._repair_failed),
+        )
+
+    def _on_repair_plan(self, result: Any, _b: bytes | None) -> None:
+        snapshot = result.get("snapshot") if isinstance(result, dict) else None
+        package = result.get("newPackage") if isinstance(result, dict) else None
+        if not isinstance(snapshot, str) or not isinstance(package, str):
+            self._repair_failed(tr("the engine sent no plan"))
+            return
+        text = fmt(
+            "An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. "
+            "The current project is then exported again as {package}. The package and its report are not changed. Continue?",
+            snapshot=snapshot,
+            package=package,
+        )
+        if not self._confirm_repair(text):
+            self.repair_button.setEnabled(True)
+            return
+        # the copy goes exactly where the dialog said; the export is queued and started by the engine
+        self.engine.execute(
+            "dcp.repair.reexport",
+            {"root": self.root, "dest": snapshot, "start": True},
+            on_reply=self._current(self._on_repaired),
+            on_error=self._current(self._repair_failed),
+        )
+
+    def _on_repaired(self, result: Any, _b: bytes | None) -> None:
+        self.repair_button.setEnabled(True)
+        info = result if isinstance(result, dict) else {}
+        self.message.setText(
+            fmt("Repair started: {package} (exact copy: {snapshot})", package=info.get("newPackage", ""), snapshot=info.get("snapshot", ""))
+        )
+
+    def _repair_failed(self, message: str) -> None:
+        self.repair_button.setEnabled(True)
+        self.message.setText(fmt("Repair failed: {error}", error=message))
 
     # ----- structure views -----
     def _package_failed(self, message: str) -> None:

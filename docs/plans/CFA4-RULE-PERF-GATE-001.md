@@ -3,7 +3,7 @@
 **Állapot:** FINAL 1.0 – a tulajdonos jóváhagyta 2026-11-28-án („jóváhagyom és véglegesítsd!”), D1–D4 a javaslat szerint
 **Dátum:** 2026-11-28
 **Alap:** `main` @ `fde0fa08` (`AGENTS.md`, `docs/licensing.md`, ellenőrizve az eredeti, aktuális változaton)
-**Végrehajtás:** egy PR: a szabály az `AGENTS.md` CFA4-szakaszába, ez a terv a `docs/plans/` mappába kerül. A gazda olvasztja be.
+**Végrehajtás:** egy PR: a szabály a `docs/rules/platform.md`-be, ez a terv a `docs/plans/` mappába kerül. A gazda olvasztja be.
 
 ---
 
@@ -53,9 +53,9 @@ teljesítménye elsőbbséget élvez a kiegészítő technológiák bevezetésé
 
 ## 2. Hová kerül, és mihez kapcsolódik
 
-`AGENTS.md` CFA4-szakasz, új pontként közvetlenül a **„Non-Rust components”** pont után.
+`docs/rules/platform.md`, új pontként közvetlenül a **„Non-Rust components”** pont után.
 A szabályfájlok nyelve angol, és minden szabály csak egy helyen él (2026-11-01-i döntés), ezért
-az angol szöveg kerül az `AGENTS.md`-be; a fenti magyar szöveg ennek a tervnek a része marad.
+az angol szöveg kerül a `docs/rules/platform.md`-be; a fenti magyar szöveg ennek a tervnek a része marad.
 
 A meglévő szabályokkal való viszony:
 
@@ -69,7 +69,7 @@ A meglévő szabályokkal való viszony:
 
 ---
 
-## 3. Javasolt `AGENTS.md`-szöveg (angol)
+## 3. Javasolt szabályszöveg (angol)
 
 ```markdown
 - **Conditionally excluded technologies: the performance gate** (owner decision, 2026-11-28;
@@ -128,7 +128,7 @@ A meglévő szabályokkal való viszony:
   conda-forge-környezetek), a termékben, a csomagokban, a CI-ben, a fejlesztői eszközökben és az
   AI-workerekben egyaránt. Eddig csak 9 tervben szerepelt külön-külön (pl.
   CFA4-SMART-CUT-RENDER-R1, CFA4-AI-MODEL-TRAINING-001, CFA4-DEV-AI-ORCHESTRATION-001 13. pont),
-  az `AGENTS.md`-ben nem; ezek a tervek változatlanok maradnak, mert egyeznek az új szabállyal.
+  a szabályfájlokban nem; ezek a tervek változatlanok maradnak, mert egyeznek az új szabállyal.
   Elfogadva: a teljes családra vonatkozik.
 - **D3 – Magyar összefoglaló a `docs/licensing.md`-ben (elfogadva: nem).** A szabály nem
   licencszabály, és egy helyen kell élnie; a magyar szöveg ebben a tervben megmarad.
@@ -137,11 +137,11 @@ A meglévő szabályokkal való viszony:
 
 ## 5. Elfogadási feltételek
 
-- Az `AGENTS.md` CFA4-szakaszában a „Non-Rust components” után ott a fenti pont, a Conda-kizárással
+- A `docs/rules/platform.md`-ben a „Non-Rust components” után ott a fenti pont, a Conda-kizárással
   együtt; a terv a `docs/plans/CFA4-RULE-PERF-GATE-001.md` fájlban.
-- Más fájl nem módosul. Az érvényes szabály csak az `AGENTS.md`-ben él; az e tervben álló magyar
-  és angol szöveg a jóváhagyás archív rögzítése, nem második szabályforrás. Eltérés esetén az
-  `AGENTS.md` az irányadó.
+- Más fájl nem módosul. Az érvényes szabály csak a `docs/rules/platform.md`-ben él; az e tervben álló magyar
+  és angol szöveg a jóváhagyás archív rögzítése, nem második szabályforrás. Eltérés esetén a
+  `docs/rules/platform.md` az irányadó.
 - A PR leírása hivatkozik erre a tervre; a beolvasztás a gazdán keresztül megy. A PR a
   szabályfájlt érinti, ezért a CodeRabbit-szabály (D5) szerint kockázatosnak számít, hacsak nem
   adsz rá kivételt.

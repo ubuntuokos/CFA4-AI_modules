@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "ubuntuokos/CinemaFundArchitecture4")
+REPO = os.environ.get("GITHUB_REPOSITORY", "CFA4-video-editor/CinemaFundArchitecture4")
 OWNER_LABEL = "tulajdonosi-commit"
 
 SESSION = r"session_[A-Za-z0-9]+"
