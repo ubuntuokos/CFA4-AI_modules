@@ -3,7 +3,7 @@
 //! OpenUSD is C++ (TOST-1.0). The probe runs in the separate process `cfa4-usd-probe` (`workers/usd-probe/`),
 //! one command per process, and this crate only starts it, bounds its time and output, and parses the JSON it
 //! prints. A worker that is missing, crashes, hangs, prints garbage or reports an error becomes an [`Error`];
-//! nothing here can panic on worker output (AGENTS.md §0). No `unsafe`, no OpenUSD linkage in any Rust crate.
+//! nothing here can panic on worker output (docs/rules/never-crash.md §0). No `unsafe`, no OpenUSD linkage in any Rust crate.
 //! This is the G-USD-1 probe, not the U2 worker: it answers only what the sandbox and fuzz gate need.
 
 use std::io::Read;

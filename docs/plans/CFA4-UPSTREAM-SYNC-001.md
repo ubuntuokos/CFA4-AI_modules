@@ -209,7 +209,7 @@ Ezt egy külön fejlesztő munkamenet végzi, ugyanazokkal a szabályokkal, köt
 | U0-E | Fordítások | E | `i18n/*.tsv` |
 
 **Sorrend és prioritás:** A `VISION.md` szerint a Qt6 az első. Az A-kötegek mégis előre jönnek, mert a
-„soha ne omoljon össze” szabály az `AGENTS.md` §0 szerint minden funkciómunka felett áll, és ezek csak
+„soha ne omoljon össze” szabály az `docs/rules/never-crash.md` §0 szerint minden funkciómunka felett áll, és ezek csak
 motorkódot érintenek, a Qt6-munkát nem akasztják meg. Az U0-D közvetlenül a Qt6 GUI-t bővíti. Az U0
 végén a nyilvántartás „utolsó átvett címke” mezője `v0.15.0` lesz, és onnan indul az első havi futás
 (2026-12-01).

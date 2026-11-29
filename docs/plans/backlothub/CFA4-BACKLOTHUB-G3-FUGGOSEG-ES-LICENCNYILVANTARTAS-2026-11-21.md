@@ -1,7 +1,7 @@
 # BacklotHub G3: függőség- és licencnyilvántartás (javaslat, jóváhagyásra vár)
 
 Dátum: 2026-11-21. Forrás: a 26 G2 „Licenc (G3-ra előre)" szakasza, a CFA4 `main` (`pyproject.toml`, `requirements/`).
-Ez még elemzés, implementáció nincs. A CFA4 licence GPL-3.0-or-later (CLAUDE.md, AGENTS.md CFA4 szakasz).
+Ez még elemzés, implementáció nincs. A CFA4 licence GPL-3.0-or-later (CLAUDE.md, docs/rules/platform.md).
 
 ## 1. A repó mai állapota (ellenőrizve)
 - `pyproject.toml`: `requires-python >= 3.12`, a `dependencies` üres, az `qt` extra `PySide6>=6.10,<7`, az `otio` extra csak tesztorákulum.

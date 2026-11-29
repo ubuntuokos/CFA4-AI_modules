@@ -151,7 +151,12 @@ parameters (`sequence`, `preset`, `settings`, `range`, `start`, `wait`) go to `e
 report are not touched; the log gets a `reexport` entry that names the new package (its report is
 `<new>.cfa4dcp.json`). If the export is refused (preflight) the copy stays and the entry says `not queued: …`. With no
 project open the command says so and writes nothing. The copy is made inside the command, so a very large package
-blocks the engine for the time it takes to read it.
+blocks the engine for the time it takes to read it. With `plan: true` the command only answers `{snapshot, newPackage}`
+(the places it would use) and writes nothing.
+
+**Qt (DCP-26).** The DCP Validation window has a **Repair…** button, enabled when the report has a failure or a warning. It
+asks the engine for the plan, shows the copy folder and the new package name in a confirmation, and only after a yes runs
+`dcp.repair.reexport` with that copy folder and `start: true`. Nothing is edited in the package or the project.
 
 ## Repair proposals (DCP-14)
 

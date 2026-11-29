@@ -96,7 +96,7 @@ Kódot csak GPL-3.0-kompatibilis licencű projektből vehet át, forrásmegjelö
 Zárt programok (Adobe Premiere, DaVinci Resolve) és GPL-2.0-only projektek (pl. HandBrake) kódja
 nem vehető át: ezek képességét saját kóddal kell megvalósítani. A kodekek és konténerek a CFA4
 saját kódjai: alapból nyilvános specifikációból készülnek, de engedélyezett licencű megvalósítás
-portolható, ha bekerül a nyilvántartásba ([`AGENTS.md`](AGENTS.md) §2); külső kodek-crate
+portolható, ha bekerül a nyilvántartásba ([`docs/rules/assets.md`](docs/rules/assets.md) §2); külső kodek-crate
 függőségként használható. A szabályok:
 [`docs/licensing.md`](docs/licensing.md).
 

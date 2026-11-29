@@ -3,7 +3,7 @@
 //! [`TaskBackend`] is what the scheduler and the workers call. [`TaskStore`](crate::TaskStore)
 //! implements it on PostgreSQL; [`MemoryTaskStore`] implements it on a [`cfa4_tasks::Queue`] held
 //! in memory, with exactly the same rules. The memory store needs no server: cutting and playback
-//! never depend on the database (`AGENTS.md` §0), tests run without PostgreSQL, and a machine
+//! never depend on the database (`docs/rules/never-crash.md` §0), tests run without PostgreSQL, and a machine
 //! without the CFA4 cluster still has a working queue (it just does not survive a restart).
 
 use std::future::Future;

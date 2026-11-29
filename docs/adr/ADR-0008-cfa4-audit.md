@@ -39,7 +39,7 @@ auditnaplót kell megtervezni és megvalósítani.
 8. **Minden egy parancs:** `audit.list`, `audit.verify`, `audit.export` CFA4-parancsként (CLI, MCP, felület).
 9. **Hatásköri határ:** az auditnapló nem jogosultsági hatóság, nem munkafolyamat-motor, nem eseménybusz és
    nem biztonsági mentés. Az Event Fabric nem auditnapló, és az auditnapló sem eseménybusz.
-10. **Never crash** (`AGENTS.md` §0): sérült lánc, hiányzó partíció vagy teli lemez kezelhető hibát ad angol
+10. **Never crash** (`docs/rules/never-crash.md` §0): sérült lánc, hiányzó partíció vagy teli lemez kezelhető hibát ad angol
     hibakóddal (`AUDIT_CHAIN_BROKEN`, `AUDIT_WRITE_DENIED`, …); a felület fordít.
 
 ## Fázisok

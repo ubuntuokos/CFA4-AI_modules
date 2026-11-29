@@ -22,6 +22,7 @@ pub mod graphic_clip;
 pub mod graphics;
 pub mod homography;
 pub mod image;
+pub mod lumas;
 pub mod lumetri_presets;
 pub mod luts;
 pub mod mask;
@@ -843,3 +844,5 @@ mod key_measure_tests;
 mod key_synth;
 #[cfg(test)]
 mod key_tests;
+#[cfg(test)]
+mod spill_tests;
