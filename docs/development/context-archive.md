@@ -40,8 +40,8 @@ Nothing is injected into an agent automatically.
 
 ## Opt-in policy and rollback (CM7)
 
-`config/dev/ctx-archive.toml` ships with `enabled = false`: `index`, `search`, `fetch` and `stats` refuse to run until
-the owner sets `enabled = true` (the policy also fixes `network = false` and `auto_inject = false`; any other value is
+`config/dev/ctx-archive.toml` is `enabled = true` (owner decision, 2026-11-29). With `enabled = false`, `index`, `search`,
+`fetch` and `stats` refuse to run (the policy also fixes `network = false` and `auto_inject = false`; any other value is
 rejected). Override the file with `--policy` or `CFA4_CTX_ARCHIVE_POLICY`. A missing or invalid policy fails closed.
 `handoff`, `purge` and `prune` always work, so rollback never depends on the policy:
 

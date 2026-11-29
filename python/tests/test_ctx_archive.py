@@ -160,12 +160,14 @@ def _policy(tmp: str, enabled: bool, extra: str = "") -> Path:
 
 
 class PolicyTests(unittest.TestCase):
-    def test_repo_policy_is_disabled_by_default_and_valid(self) -> None:
+    def test_repo_policy_is_valid_enabled_and_keeps_the_fixed_properties(self) -> None:
         pol = policy.load(policy.DEFAULT_POLICY)
-        self.assertFalse(pol.enabled)
+        self.assertTrue(pol.enabled)  # owner decision 2026-11-29; the disabled path is covered with a temp policy below
         self.assertEqual(pol.retention_days, 14.0)
-        with self.assertRaises(policy.PolicyError):
-            policy.require_enabled(policy.DEFAULT_POLICY)
+        self.assertEqual(policy.require_enabled(policy.DEFAULT_POLICY), pol)
+        text = policy.DEFAULT_POLICY.read_text(encoding="utf-8")
+        self.assertIn("network = false", text)
+        self.assertIn("auto_inject = false", text)
 
     def test_invalid_policies_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
