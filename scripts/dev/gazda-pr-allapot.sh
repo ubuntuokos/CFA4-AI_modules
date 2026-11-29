@@ -13,7 +13,7 @@
 # Feltétel:   gh (bejelentkezve), jq, xargs
 set -euo pipefail
 
-REPO="${1:-ubuntuokos/CinemaFundArchitecture4}"
+REPO="${1:-CFA4-video-editor/CinemaFundArchitecture4}"
 GATE="full-validation-gate"
 ACTIVE_HOURS=3
 JOBS="${GAZDA_JOBS:-8}"
