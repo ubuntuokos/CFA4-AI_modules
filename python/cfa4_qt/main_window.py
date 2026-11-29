@@ -36,12 +36,14 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__, crash, dock_commands, theme
+from .gesture_hud import GestureLayer
 from .commands import Command, CommandRegistry, qt_shortcut
 from .dialogs import ErrorDialog, InterpretFootageDialog, ParamDialog, path_params
 from .dock_gutters import DockGutters
 from .engine import EngineClient, EngineError
 from .i18n import LANGUAGES, N_, TR, fmt, tr
 from .i18n import system_language as i18n_system_language
+from .render_notices import new_notices
 from .media_backends import MediaBackendsDialog
 from .panels.about import AboutDialog
 from .panels.clip_dialogs import DIALOGS as CLIP_DIALOGS
@@ -62,6 +64,7 @@ from .panels.info import InfoPanel, MarkersPanel, MetadataPanel, NotesPanel
 from .panels.dcp_validation import DcpValidationDialog
 from .panels.kdm_dialog import KdmDialog
 from .panels.live import LiveDialog
+from .panels.live_studio_workspace import StudioWorkspace
 from .panels.lumetri import LumetriColorPanel
 from .panels.media_browser import MediaBrowserPanel
 from .panels.media_dialogs import (
@@ -145,7 +148,7 @@ LAYOUT_VERSION = 21  # 2: Source monitor; 3: Effect Controls; 4: Properties (egu
 # commands that can change which media an item shows, done or undone
 SOURCE_COMMANDS = frozenset({
     "media.relink", "media.replaceFootage", "media.makeOffline", "media.offlineAll", "media.autoRelink", "media.linkMedia",
-    "media.findMissing", "media.refreshChanged", "media.refreshGrowingFiles", "media.attachProxies", "media.detachProxies",
+    "media.findMissing", "media.refreshChanged", "media.refreshGrowingFiles", "media.attachProxies", "media.findCameraProxies", "media.detachProxies",
     "media.toggleProxies", "media.enableProxies", "media.reconnectFullRes", "clip.interpretFootage", "edit.undo", "edit.redo",
     "dcp.loadKdm", "dcp.clearKeys",
 })
@@ -302,6 +305,7 @@ class MainWindow(QMainWindow):
         self.mode = "Edit"
         self.credits_dialog: CreditsDialog | None = None
         self.live_dialog: LiveDialog | None = None
+        self.live_studio: StudioWorkspace | None = None
         self.credits_refresh: CreditsRefreshDialog | None = None
         self.credits_fit: CreditsFitDialog | None = None
         # the monitor that keyboard commands with a `target` act on (the focused panel, as egui)
@@ -471,6 +475,7 @@ class MainWindow(QMainWindow):
         self.job_watch.timeout.connect(self.watch_jobs)
         self._watched_render: tuple[int, int] | None = None  # (job, where playback starts after it)
         self._new_jobs: set[int] = set()
+        self._render_seen: set[tuple[str, str, str]] = set()  # warning/fallback events already announced
 
         for panel in (
             self.monitor,
@@ -575,6 +580,7 @@ class MainWindow(QMainWindow):
 
         engine.started.connect(self._on_started)
         engine.event.connect(self._on_event)
+        self.gestures = GestureLayer(self, engine)
         engine.job.connect(self._job_started)
         engine.failure.connect(lambda m: self.events.log(m, error=True))
         engine.stopped.connect(self._on_engine_stopped)
@@ -2170,6 +2176,10 @@ class MainWindow(QMainWindow):
             # Graphics and Titles ▸ Live Graphics…: the Live window
             self.open_live()
             return True
+        if cid == "live.studio.window" and not params:
+            # Graphics and Titles ▸ Live Studio…: the Live Studio workspace (scenes, sources, program)
+            self.open_live_studio()
+            return True
         if cid == "graphics.credits.import" and not params:
             # from the menu or a key, the Credits window; an agent's parameters import directly
             self.open_credits()
@@ -2502,7 +2512,7 @@ class MainWindow(QMainWindow):
     def interpret_footage(self, cid: str, params: dict[str, Any]) -> bool:
         """Interpret Footage without settings opens its dialog (egui's), for the items given or
         the Project panel's selection. True when it did."""
-        if cid != "clip.interpretFootage" or "colorSpace" in params or "pixelAspect" in params:
+        if cid != "clip.interpretFootage" or any(k in params for k in ("colorSpace", "pixelAspect", "dnxConventions")):
             return False
         items = [i for i in params.get("items") or self.project_panel.selected_items() or self.selected_clip_items() if isinstance(i, int)]
         dialog = InterpretFootageDialog(self, self.engine, items, self.execute)
@@ -2744,6 +2754,7 @@ class MainWindow(QMainWindow):
             self.metadata.set_fields(it, data)
             self.item_info = data
             self.info.update_info(data, self.sequence, self.monitor.playhead)
+            self._update_voxels(it, data)
 
         if item is None:
             got(None, None)
@@ -2757,6 +2768,23 @@ class MainWindow(QMainWindow):
         self.update_clip_mixer()
         for editor in list(self.fx_editors.values()):
             editor.refresh()
+
+    def _update_voxels(self, item: int | None, data: dict[str, Any] | None) -> None:
+        """N1-10: a selected OpenVDB volume shows its grids in the Info panel (``vdb.inspect``)."""
+        volume = (data or {}).get("volume")
+        if item is None or not isinstance(volume, dict) or not volume.get("path"):
+            self.info.update_voxels(None)
+            return
+
+        def got(result: Any, _b: bytes | None) -> None:
+            if item == self.target_item and isinstance(result, dict):
+                self.info.update_voxels(result.get("inspection"))
+
+        def failed(message: str) -> None:
+            if item == self.target_item:
+                self.info.update_voxels(None, str(message))
+
+        self.engine.execute("vdb.inspect", {"path": volume["path"]}, on_reply=got, on_error=failed)
 
     def show_error(self, summary: str) -> None:
         """egui's error window: playback stops, the error is shown with its log file, the
@@ -3046,6 +3074,13 @@ class MainWindow(QMainWindow):
             got(jobs, b)
 
         self.engine.execute("jobs.list", {}, on_reply=got_all, on_error=lambda _m: self.job_watch.stop())
+        # warning and fallback events of the render job API (A4: nothing degrades quietly)
+        self.engine.execute("render.list", {}, on_reply=self._render_notices, on_error=lambda _m: None)
+
+    def _render_notices(self, reply: Any, _b: bytes | None) -> None:
+        for text, error in new_notices(reply, self._render_seen):
+            self.events.log(text, error=error, source="render")
+            self.statusBar().showMessage(text, 8000)
 
     def _after_render(self, jobs: Any) -> None:
         if self._watched_render is None or not isinstance(jobs, list):
@@ -3156,6 +3191,7 @@ class MainWindow(QMainWindow):
             self.export_dialog = ExportDialog(self.engine, self)
             self.export_dialog.finished_export.connect(self._export_finished)
         path = (self.project or {}).get("path")
+        self.export_dialog.set_project_sequences(sequences_of((self.project or {}).get("root")))
         self.export_dialog.open_for(self.sequence, path if isinstance(path, str) else None)
 
     def _media_backends(self) -> MediaBackendsDialog:
@@ -3209,6 +3245,17 @@ class MainWindow(QMainWindow):
         if self.live_dialog is None:
             self.live_dialog = LiveDialog(self.engine, self, selected_clips=lambda: [c for c in (self.sequence or {}).get("selection") or [] if isinstance(c, int)])
         self.live_dialog.open_window()
+
+    def open_live_studio(self) -> None:
+        """Graphics and Titles ▸ Live Studio…: scenes, sources and the program picture of the live
+        studio (CFA4-LIVE-STUDIO-001 S1c), in a window of its own."""
+        if self.live_studio is None:
+            self.live_studio = StudioWorkspace(self.engine, self)
+            self.live_studio.setWindowFlag(Qt.WindowType.Window, True)
+            self.live_studio.resize(1100, 720)
+        self.live_studio.show()
+        self.live_studio.raise_()
+        self.live_studio.activateWindow()
 
     def open_credits_file(self, path: str) -> None:
         """A credits file, template or spreadsheet opened from the file manager or the command

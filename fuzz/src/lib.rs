@@ -301,10 +301,15 @@ pub fn vp8(data: &[u8]) {
     }
 }
 
+/// A key frame larger than `MAX_SIDE` is skipped, as for VP8: an 824-byte packet may ask for a
+/// 3841 × 12336 picture, valid but slow to decode (a 10 s timeout under the sanitizer, not a bug).
 pub fn vp9(data: &[u8]) {
     let _ = cfa4_vp9::keyframe_info(data);
     let mut dec = cfa4_vp9::Decoder::new();
     for p in packets(data) {
+        if cfa4_vp9::keyframe_info(p).is_some_and(|k| k.width > MAX_SIDE || k.height > MAX_SIDE) {
+            continue;
+        }
         let _ = dec.decode(p, 0);
     }
 }
@@ -959,6 +964,87 @@ pub fn smacker(data: &[u8]) {
     }
 }
 
+pub fn avs2(data: &[u8]) {
+    let _ = (cfa4_avs2::probe(data), cfa4_avs2::stream_info(data));
+    let _ = cfa4_avs2::SequenceHeader::parse(data);
+    let mut d = cfa4_avs2::Decoder::new();
+    for (tag, p) in cfa4_avs2::split_packets(data).into_iter().take(16).enumerate() {
+        let _ = d.decode(p, tag as i64);
+    }
+    let _ = d.flush();
+}
+
+pub fn avs3(data: &[u8]) {
+    let _ = (cfa4_avs3::probe(data), cfa4_avs3::stream_info(data));
+    let _ = cfa4_avs3::SequenceHeader::parse(data);
+    let mut d = cfa4_avs3::Decoder::new();
+    for (tag, p) in cfa4_avs3::split_packets(data).into_iter().take(16).enumerate() {
+        let _ = d.decode(p, tag as i64);
+    }
+    let _ = d.flush();
+}
+
+pub fn cinepak(data: &[u8]) {
+    let mut i = Input::new(data);
+    let (w, h) = (i.side(), i.side());
+    let bits = [8u16, 24][usize::from(i.byte() & 1)];
+    if let Ok(mut d) = cfa4_cinepak::Decoder::new(w, h, bits) {
+        d.set_palette_bgr0(&data[..data.len().min(1024)]);
+        for pkt in packets(i.rest()) {
+            if let Ok(p) = d.decode(pkt) {
+                std::hint::black_box(p.to_rgba());
+            }
+        }
+    }
+}
+
+/// `cfa4_dvd::author` reads a VOB (2048-byte packs) written by our muxer and rewrites its navigation
+/// packs in place; the first bytes of the input pick the title set so every audio kind, both video
+/// systems and chapter lists are reached.
+pub fn dvd(data: &[u8]) {
+    use cfa4_dvd::{Audio, AudioKind, Timing, TitleSetSpec};
+    let mut i = Input::new(data);
+    let (a, b) = (i.byte(), i.byte());
+    let audio = (0..usize::from(a & 3))
+        .map(|n| Audio {
+            kind: [AudioKind::Ac3, AudioKind::Lpcm, AudioKind::Mpeg][(usize::from(b) + n) % 3],
+            channels: 1 + (b >> 4) % 8,
+            language: if b & 1 == 0 { Some(*b"en") } else { None },
+            lpcm_bits: [16, 20, 24][usize::from(b >> 2) % 3],
+            lpcm_rate: [48_000, 96_000][usize::from(b >> 3) & 1],
+        })
+        .collect();
+    let spec = TitleSetSpec {
+        timing: if a & 4 == 0 { Timing::Pal } else { Timing::Ntsc },
+        widescreen: a & 8 != 0,
+        width: [720, 704, 352][usize::from(a >> 4) % 3],
+        audio,
+        chapters: vec![0, u64::from(b) * 90_000, u64::from(a) * 900_000],
+    };
+    let mut vob = std::io::Cursor::new(i.rest().to_vec());
+    let _ = cfa4_dvd::author(&mut vob, &spec);
+}
+
+pub fn flic(data: &[u8]) {
+    let _ = cfa4_flic::probe(data);
+    let Ok(h) = cfa4_flic::Header::parse(data) else { return };
+    let Ok(mut d) = cfa4_flic::Decoder::new(&h) else { return };
+    for pkt in packets(data.get(128..).unwrap_or_default()) {
+        let _ = d.decode(pkt);
+        std::hint::black_box(d.rgba());
+    }
+}
+
+pub fn indeo(data: &[u8]) {
+    let mut i = Input::new(data);
+    let (w, h) = (i.side(), i.side());
+    if let Ok(mut d) = cfa4_indeo::ir2::Decoder::new(w, h) {
+        for pkt in packets(i.rest()) {
+            let _ = d.decode(pkt);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- projects and interchange (B5)
 
 pub fn project(data: &[u8]) {
@@ -1077,6 +1163,12 @@ pub const TARGETS: &[(&str, &str, Target)] = &[
     ("hca", "cfa4-hca", hca),
     ("tak", "cfa4-tak", tak),
     ("smacker", "cfa4-smacker", smacker),
+    ("avs2", "cfa4-avs2", avs2),
+    ("avs3", "cfa4-avs3", avs3),
+    ("cinepak", "cfa4-cinepak", cinepak),
+    ("dvd", "cfa4-dvd", dvd),
+    ("flic", "cfa4-flic", flic),
+    ("indeo", "cfa4-indeo", indeo),
     ("project", "cfa4-project", project),
     ("interchange", "cfa4-interchange", interchange),
     ("captions", "cfa4-captions", captions),

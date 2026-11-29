@@ -51,6 +51,7 @@ cfa4-g729 = { workspace = true }
 cfa4-mace = { workspace = true }
 cfa4-truespeech = { workspace = true }
 cfa4-ilbc = { workspace = true }
+cfa4-qcelp = { workspace = true }
 cfa4-dts = { workspace = true }
 cfa4-truehd = { workspace = true }
 cfa4-mpa = { workspace = true }
@@ -91,6 +92,8 @@ cfa4-ffv1 = { workspace = true }
 cfa4-dirac = { workspace = true }
 cfa4-sstp = { workspace = true }
 cfa4-evc = { workspace = true }
+cfa4-avs2 = { workspace = true }
+cfa4-avs3 = { workspace = true }
 cfa4-cavs = { workspace = true }
 cfa4-aac = { workspace = true }
 cfa4-opus = { workspace = true }

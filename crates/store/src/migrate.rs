@@ -17,7 +17,7 @@ pub struct Step {
 
 /// Every component and its steps, in the order they are applied.
 pub fn components() -> &'static [(&'static str, &'static [Step])] {
-    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE)]
+    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE), ("mi", MI)]
 }
 
 const TASKS: &[Step] = &[
@@ -88,6 +88,93 @@ ALTER TABLE tasks.transition ALTER COLUMN at TYPE timestamptz USING to_timestamp
 ALTER TABLE tasks.task ALTER COLUMN start_at TYPE bigint USING (extract(epoch from start_at) * 1000)::bigint;
 ALTER TABLE tasks.task ALTER COLUMN lease_until TYPE bigint USING (extract(epoch from lease_until) * 1000)::bigint;
 ALTER TABLE tasks.transition ALTER COLUMN at TYPE bigint USING (extract(epoch from at) * 1000)::bigint;",
+    },
+    Step {
+        version: 4,
+        // PG-001 §4.3: the start rule, finished stages, estimates and finished runs of a task
+        up: r#"
+CREATE TABLE tasks.schedule (
+    task_id text PRIMARY KEY REFERENCES tasks.task (id) ON DELETE CASCADE,
+    mode text NOT NULL CHECK (mode IN ('now', 'resource', 'at', 'at_resource')),
+    start_at timestamptz,
+    time_zone text CHECK (length(time_zone) <= 64),
+    if_missed text NOT NULL CHECK (if_missed IN ('delay', 'next_slot', 'ask'))
+);
+INSERT INTO tasks.schedule (task_id, mode, start_at, time_zone, if_missed)
+    SELECT id,
+           CASE doc #>> '{start,mode}' WHEN 'whenResources' THEN 'resource' WHEN 'at' THEN 'at' WHEN 'atWithResources' THEN 'at_resource' ELSE 'now' END,
+           start_at, doc ->> 'timeZone',
+           CASE doc ->> 'missed' WHEN 'nextSlot' THEN 'next_slot' WHEN 'askUser' THEN 'ask' ELSE 'delay' END
+    FROM tasks.task;
+CREATE TABLE tasks.checkpoint (
+    task_id text NOT NULL REFERENCES tasks.task (id) ON DELETE CASCADE,
+    stage bigint NOT NULL CHECK (stage >= 0),
+    cache_key text CHECK (length(cache_key) BETWEEN 1 AND 256),
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (task_id, stage)
+);
+CREATE TABLE tasks.estimate (
+    id bigserial PRIMARY KEY,
+    task_id text NOT NULL REFERENCES tasks.task (id) ON DELETE CASCADE,
+    min_s bigint NOT NULL CHECK (min_s >= 0),
+    max_s bigint NOT NULL CHECK (max_s >= min_s),
+    confidence text NOT NULL CHECK (confidence IN ('low', 'medium')),
+    basis text NOT NULL CHECK (basis IN ('measurement', 'history', 'manifest')),
+    at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX estimate_task ON tasks.estimate (task_id, id DESC);
+-- what finished runs really cost; the estimator learns from it
+CREATE TABLE tasks.run_history (
+    id bigserial PRIMARY KEY,
+    task_id text NOT NULL,
+    implementation text NOT NULL CHECK (length(implementation) BETWEEN 1 AND 128),
+    path text NOT NULL CHECK (length(path) <= 128),
+    hardware text NOT NULL CHECK (length(hardware) <= 256),
+    input_bytes bigint NOT NULL CHECK (input_bytes >= 0),
+    duration_ms bigint NOT NULL CHECK (duration_ms >= 0),
+    peak_ram_bytes bigint NOT NULL CHECK (peak_ram_bytes >= 0),
+    peak_vram_bytes bigint NOT NULL CHECK (peak_vram_bytes >= 0),
+    finished_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX run_history_impl ON tasks.run_history (implementation, hardware, id DESC);
+"#,
+        down: "DROP TABLE tasks.run_history, tasks.estimate, tasks.checkpoint, tasks.schedule;",
+    },
+    Step {
+        version: 5,
+        // D-3: the outbox row carries the whole Event Fabric Canonical Envelope with a UUIDv7
+        // `event_id` that never changes on a repeat (EF §5.3); `tasks.uuid7()` makes one in SQL
+        up: r#"
+CREATE FUNCTION tasks.uuid7() RETURNS uuid LANGUAGE sql VOLATILE AS $f$
+    SELECT encode(
+        set_bit(set_bit(
+            overlay(uuid_send(gen_random_uuid()) PLACING substring(int8send((extract(epoch FROM clock_timestamp()) * 1000)::bigint) FROM 3) FROM 1 FOR 6),
+            52, 1), 53, 1),
+        'hex')::uuid
+$f$;
+ALTER TABLE tasks.outbox ADD COLUMN event_id uuid NOT NULL DEFAULT tasks.uuid7();
+ALTER TABLE tasks.outbox ADD CONSTRAINT outbox_event_id_key UNIQUE (event_id);
+"#,
+        down: "ALTER TABLE tasks.outbox DROP COLUMN event_id;
+DROP FUNCTION tasks.uuid7();",
+    },
+    Step {
+        version: 6,
+        // the engine's in-memory queue, written behind by the application: one row per task of a
+        // session, never read by the scheduler (`tasks.task` stays the queue of the database)
+        up: r#"
+CREATE TABLE tasks.session_task (
+    session text NOT NULL CHECK (length(session) BETWEEN 1 AND 64),
+    id text NOT NULL CHECK (length(id) BETWEEN 1 AND 256),
+    state text NOT NULL CHECK (length(state) BETWEEN 1 AND 32),
+    version bigint NOT NULL CHECK (version >= 0),
+    doc jsonb NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (session, id)
+);
+CREATE INDEX session_task_updated ON tasks.session_task (updated_at);
+"#,
+        down: "DROP TABLE tasks.session_task;",
     },
 ];
 
@@ -163,6 +250,133 @@ CREATE TABLE cache.entry (
 CREATE INDEX entry_lru ON cache.entry (last_used_at, key);
 "#,
     down: "DROP SCHEMA cache CASCADE;",
+}];
+
+/// The Media Intelligence index (CFA4-MEDIA-INTELLIGENCE-001 F1, DATA-PG 4.5, F0.4). Purely derived
+/// data (P9): the `.fcproj` wins, and the whole schema can be dropped and rebuilt. No foreign key
+/// leaves the schema (one migration owner per schema); `model_id` and `weight_sha256` name rows of
+/// `ai.model` by value. Time is `cfa4_time::Tick` as `bigint`. `mi.embedding` needs pgvector and is
+/// created by a later step that tolerates a cluster without the extension.
+const MI: &[Step] = &[Step {
+    version: 1,
+    up: r#"
+CREATE SCHEMA mi;
+-- one row per media file, identified by its content hash, never by its path (R1: `sha256s1`);
+-- until the background indexer has computed the hash the asset is `pending_hash` and has none
+CREATE TABLE mi.asset (
+    id uuid PRIMARY KEY,
+    hash_alg text CHECK (hash_alg IN ('sha256s1', 'sha256')),
+    content_hash bytea CHECK (length(content_hash) = 32),
+    last_path text CHECK (length(last_path) BETWEEN 1 AND 4096),
+    duration_ticks bigint CHECK (duration_ticks >= 0),
+    index_state text NOT NULL CHECK (index_state IN ('pending_hash', 'pending', 'indexing', 'indexed', 'failed')),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (hash_alg, content_hash),
+    CHECK ((hash_alg IS NULL) = (content_hash IS NULL)),
+    CHECK (index_state = 'pending_hash' OR content_hash IS NOT NULL)
+);
+-- which project files use an asset; `project_id` stays empty until the `.fcproj` has a stable id
+CREATE TABLE mi.project_link (
+    asset_id uuid NOT NULL REFERENCES mi.asset (id) ON DELETE CASCADE,
+    project_path text NOT NULL CHECK (length(project_path) BETWEEN 1 AND 4096),
+    project_id uuid,
+    media_item_ref text NOT NULL CHECK (length(media_item_ref) BETWEEN 1 AND 256),
+    seen_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (asset_id, project_path, media_item_ref)
+);
+-- a rebuild writes a new generation next to the active one and swaps them in one transaction
+-- (AC-09): the old generation stays searchable until the new one is complete
+CREATE TABLE mi.index_generation (
+    asset_id uuid NOT NULL REFERENCES mi.asset (id) ON DELETE CASCADE,
+    generation bigint NOT NULL CHECK (generation >= 1),
+    state text NOT NULL CHECK (state IN ('building', 'active', 'retired')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (asset_id, generation)
+);
+CREATE UNIQUE INDEX index_generation_active ON mi.index_generation (asset_id) WHERE state = 'active';
+CREATE TABLE mi.segment (
+    id uuid PRIMARY KEY,
+    asset_id uuid NOT NULL,
+    generation bigint NOT NULL,
+    start_tick bigint NOT NULL CHECK (start_tick >= 0),
+    end_tick bigint NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('shot', 'scene', 'speech', 'silence', 'music')),
+    provenance text NOT NULL CHECK (provenance IN ('HUMAN', 'AI_GENERATED', 'AI_TRANSFORMED', 'AI_DERIVED_HUMAN_EDITED', 'SOURCE_DERIVED', 'MACHINE_EXTRACTED', 'MIXED', 'UNKNOWN')),
+    CHECK (start_tick < end_tick),
+    FOREIGN KEY (asset_id, generation) REFERENCES mi.index_generation (asset_id, generation) ON DELETE CASCADE
+);
+CREATE INDEX segment_asset ON mi.segment (asset_id, generation, start_tick);
+-- the text is derived (P8); the language-neutral `simple` configuration, because one film mixes languages
+CREATE TABLE mi.transcript (
+    segment_id uuid PRIMARY KEY REFERENCES mi.segment (id) ON DELETE CASCADE,
+    text text NOT NULL CHECK (length(text) <= 65536),
+    lang text CHECK (length(lang) BETWEEN 2 AND 35),
+    speaker integer CHECK (speaker >= 0),
+    speaker_name text CHECK (length(speaker_name) <= 256),
+    confidence real CHECK (confidence BETWEEN 0 AND 1),
+    source_rev text CHECK (length(source_rev) <= 256),
+    tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', text)) STORED
+);
+CREATE INDEX transcript_tsv ON mi.transcript USING gin (tsv);
+CREATE TABLE mi.tag (
+    id bigserial PRIMARY KEY,
+    segment_id uuid NOT NULL REFERENCES mi.segment (id) ON DELETE CASCADE,
+    label text NOT NULL CHECK (length(label) BETWEEN 1 AND 256),
+    confidence real CHECK (confidence BETWEEN 0 AND 1),
+    implementation text NOT NULL CHECK (length(implementation) BETWEEN 1 AND 128),
+    model_id uuid,
+    provenance text NOT NULL CHECK (provenance IN ('HUMAN', 'AI_GENERATED', 'AI_TRANSFORMED', 'AI_DERIVED_HUMAN_EDITED', 'SOURCE_DERIVED', 'MACHINE_EXTRACTED', 'MIXED', 'UNKNOWN'))
+);
+CREATE INDEX tag_label ON mi.tag (label);
+CREATE INDEX tag_segment ON mi.tag (segment_id);
+-- the proof behind every machine finding (AC-08); a score is never shown as fact
+CREATE TABLE mi.evidence (
+    id bigserial PRIMARY KEY,
+    segment_id uuid NOT NULL REFERENCES mi.segment (id) ON DELETE CASCADE,
+    kind text NOT NULL CHECK (length(kind) BETWEEN 1 AND 64),
+    model_id uuid,
+    confidence real CHECK (confidence BETWEEN 0 AND 1),
+    provenance_class text NOT NULL CHECK (provenance_class IN ('HUMAN', 'AI_GENERATED', 'AI_TRANSFORMED', 'AI_DERIVED_HUMAN_EDITED', 'SOURCE_DERIVED', 'MACHINE_EXTRACTED', 'MIXED', 'UNKNOWN')),
+    review_state text NOT NULL DEFAULT 'unreviewed' CHECK (review_state IN ('unreviewed', 'confirmed', 'rejected')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX evidence_segment ON mi.evidence (segment_id);
+-- an embedding model; `vector` indexes up to 2000 dimensions, `halfvec` up to 4000 (pgvector 0.8 HNSW, P10)
+CREATE TABLE mi.embedding_model (
+    id uuid PRIMARY KEY,
+    implementation text NOT NULL CHECK (length(implementation) BETWEEN 1 AND 128),
+    weight_sha256 text NOT NULL CHECK (weight_sha256 ~ '^[0-9a-f]{64}$'),
+    dims integer NOT NULL CHECK (dims >= 1),
+    metric text NOT NULL CHECK (metric IN ('cosine', 'l2', 'ip')),
+    storage text NOT NULL CHECK (storage IN ('vector', 'halfvec')),
+    modality text NOT NULL CHECK (modality IN ('image', 'text', 'audio')),
+    index_name text CHECK (length(index_name) <= 63),
+    state text NOT NULL CHECK (state IN ('new', 'indexing', 'ready', 'failed')),
+    CHECK ((storage = 'vector' AND dims <= 2000) OR (storage = 'halfvec' AND dims <= 4000)),
+    UNIQUE (implementation, weight_sha256, modality)
+);
+-- face embeddings only after the person switched them on for the project
+CREATE TABLE mi.face_consent (
+    project_ref text PRIMARY KEY CHECK (length(project_ref) BETWEEN 1 AND 4096),
+    enabled boolean NOT NULL DEFAULT false,
+    enabled_at timestamptz,
+    enabled_by text CHECK (length(enabled_by) <= 256),
+    CHECK (NOT enabled OR (enabled_at IS NOT NULL AND enabled_by IS NOT NULL))
+);
+-- where an `index` task stopped: one row per finished stage; the queue's own `tasks.checkpoint`
+-- stays in the `tasks` schema (one schema, one migration owner)
+CREATE TABLE mi.job_checkpoint (
+    task_id text NOT NULL CHECK (length(task_id) BETWEEN 1 AND 256),
+    stage bigint NOT NULL CHECK (stage >= 0),
+    asset_id uuid NOT NULL,
+    generation bigint NOT NULL,
+    detail jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (pg_column_size(detail) <= 65536),
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (task_id, stage),
+    FOREIGN KEY (asset_id, generation) REFERENCES mi.index_generation (asset_id, generation) ON DELETE CASCADE
+);
+"#,
+    down: "DROP SCHEMA mi CASCADE;",
 }];
 
 const LEDGER: &str = "CREATE SCHEMA IF NOT EXISTS cfa4_store;

@@ -25,5 +25,6 @@ sha2 = "0.11"
 toml = "1"
 
 [dev-dependencies]
+cfa4-testkit = { workspace = true }
 cfa4-aac = { workspace = true }
 cfa4-h264enc = { workspace = true }

@@ -45,9 +45,17 @@ attribution and original copyright/licence requirements remain in force.
     FFmpeg (LGPL-2.1-or-later, optional GPL-2.0-or-later parts) and x264/x265 (GPL-2.0-or-later)
     still need a per-file header check before anything is reused.
   - NEVER reuse GPL-2.0-only (e.g. HandBrake), AGPL, unlicensed or proprietary code (Adobe,
-    DaVinci Resolve). Reimplement the capability or call the program as an external process.
+    DaVinci Resolve) in CFA4's own code. Reimplement the capability or call the program as an external process.
+  - **AGPL-3.0 as an optional worker** (owner decision 2026-11-22, lifts the blanket AGPL ban):
+    AGPL-3.0 code and models (e.g. Ultralytics YOLO) may run as a separately downloaded, optional
+    worker in its own sandboxed process, like non-commercial workers (CFA4-AI_modules ADR 0008 §8).
+    Never in the CFA4 process, never copied or ported into CFA4's code, and never a default.
+    The worker records its licence; its source, and the corresponding source of each AGPL-licensed
+    model or dataset component, is offered with it (AGPL-3.0 §13); the UI names
+    the licence. Details: [`docs/licensing.md`](docs/licensing.md) §3.
   - Dependencies must use GPL-3.0-compatible licences and pass `cargo deny check licenses`
-    (`deny.toml`); GPL-2.0-only and AGPL dependencies are not allowed.
+    (`deny.toml`); GPL-2.0-only and AGPL dependencies are not allowed in CFA4's own crates
+    (an AGPL worker is a separate program, not a dependency).
   - **No paid or commercial part** (owner decision 2026-11-08, replaces the 2026-10-24 paid-extras
     model): never add paid extras or editions, licence keys, trials, usage or resolution limits,
     watermarks or paid support tiers, in the core, AI workers, packages or plans. CFA4 is supported
@@ -62,14 +70,14 @@ attribution and original copyright/licence requirements remain in force.
   (`python/tests/test_independence.py` guards this). Retain the upstream MIT/Apache copyright
   notices in `LICENSE-MIT`, `NOTICE`, `vendor/*/*/NOTICE` and the `ATTRIBUTION.md` author columns.
 - **Media backends** ([ADR 0005](docs/adr/ADR-0005-media-backends.md)): our own Rust engine is the base. Supplementary
-  backends (FFmpeg ≥ 9.0.2, linked and shipped only through the `cfa4-ffmpeg` crate (`crates/ffmpeg`, no `unsafe`),
+  backends (FFmpeg ≥ `CFA4_FFMPEG_MIN_VERSION` (`packaging/ffmpeg-version.env`), linked and shipped only through the `cfa4-ffmpeg` crate (`crates/ffmpeg`, no `unsafe`),
   GPL-3 build only, never `--enable-nonfree`, no copied FFmpeg source; the GStreamer that Ubuntu ships in its repositories as the default, plus an
   isolated CFA4-owned runtime (`cfa4-gstreamer-runtime`, `/opt/cfa4/gstreamer`, no patent-restricted
   elements) only when a feature needs a newer version, never replacing the system one; further engines later)
   are registered with the automatic task router (`cfa4-route`, ADR 0004) and picked by its table,
   default order own hardware paths → own software codecs → FFmpeg → GStreamer (`crates/route/routing.toml`). Callers use only the engine's
   interfaces through the router, never a backend directly; order changes need tests and measurement.
-  The pinned ffmpeg/ffprobe 9.0.2 CLI stays a separate external test oracle and fixture generator.
+  The pinned ffmpeg/ffprobe CLI (version in `packaging/ffmpeg-version.env`) stays a separate external test oracle and fixture generator.
 - **GStreamer** ([ADR 0002](docs/adr/ADR-0002-gstreamer-backend.md)) is an optional supplementary
   backend in `crates/gstreamer` (`cfa4-gstreamer`, feature `gstreamer`, off by default in dev builds;
   release packages build with it and depend on Ubuntu's GStreamer packages: Depends for the core
@@ -88,6 +96,41 @@ attribution and original copyright/licence requirements remain in force.
   (§0), the licence rules above, the media-backend routing (`cfa4-route`), vendor neutrality, and the
   `cfa4-restricted-extras` model for patent-encumbered components
   ([docs/licensing.md](docs/licensing.md) §7).
+- **Conditionally excluded technologies: the performance gate** (owner decision, 2026-11-28;
+  [CFA4-RULE-PERF-GATE-001](docs/plans/CFA4-RULE-PERF-GATE-001.md)). A technology CFA4 earlier
+  excluded or did not prefer is not banned outright: it may be used if it provably does not degrade CFA4's operation, performance,
+  stability or user experience. An excluded technology is not an automatically rejected donor:
+  the agent must examine whether integration, optimisation, isolation or optional background
+  processing makes it usable without slowing CFA4 down.
+  - **Check before bringing it in:** performance (no measurable slow-down of core operation);
+    resources (no unjustified CPU, RAM, VRAM, storage or I/O load); responsiveness (GUI,
+    timeline, preview, media import, search and interactive work stay as fast); concurrency (it
+    does not block CFA4's concurrent modules and jobs); stability (no unacceptable rise in errors,
+    hangs, crashes or data loss, §0); integration (no needless new processes, services,
+    dependencies or separate infrastructure); scalability (no unacceptable bottleneck with large
+    projects, long videos, several concurrent jobs or large media libraries); fallback (where
+    reasonable, an alternative mode for when it overloads or underperforms).
+  - **Decision:** it may be used if its effect on CFA4 is acceptable and its benefits justify it.
+    If it slows CFA4 down: (1) optimise the integration; (2) if needed, move it to isolated,
+    background or scheduled processing; (3) where possible, use adaptive resource management;
+    (4) if the slow-down cannot be brought to an acceptable level, it does not go into that
+    operating path.
+  - **Evidence:** performance claims rest on measurement, benchmarks, profiling or other
+    verifiable technical evidence, taken on the reference machine
+    ([`docs/development/reference-machine.md`](docs/development/reference-machine.md)) and
+    recorded in the plan or ADR that brings the technology in. Without measured evidence,
+    suitability may only be marked as a preliminary proposal, never as verified compliance.
+  - **Priority:** the performance of CFA4's core operation comes before adding supplementary
+    technologies.
+  - **Scope:** this gate decides performance only. It does not lift the licence rules above
+    (GPL-2.0-only, AGPL in-process, proprietary code and plug-ins, closed protocols), vendor
+    neutrality, the `cfa4-restricted-extras` model, the security layer (CFA4-SECURITY-001) or
+    §0–§2; a technology excluded for one of those reasons stays excluded unless the owner
+    decides otherwise.
+  - **Excluded outright, the gate does not apply** (owner decision, 2026-11-28): Conda and its
+    family (Anaconda, Miniconda, Miniforge, Mamba, micromamba, conda-forge environments) are never
+    used in CFA4: not in the product, the packages, CI, development tooling or AI workers. Python
+    dependencies come from Ubuntu's packages or a `venv`/`pip` environment.
 - **Translations live in `i18n/`** (owner decision, 2026-11-09). Every interface translation of
   every CFA4 part (the Qt GUI, engine command and menu labels, credits, live graphics and the live
   studio, and every part still to come) goes in the top-level `i18n/` directory, one catalog per

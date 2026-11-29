@@ -7,12 +7,16 @@
 //! - `assets`: every asset file (image, icon, font, LUT, audio, video…) has a complete
 //!   `<file>.attribution` sidecar and an entry in `ATTRIBUTION.md` (AGENTS.md §1).
 //! - `fixtures [crate…]`: pre-generate the ffmpeg fixture matrix of the oracle tests (runs each
-//!   crate's ignored `generate_fixtures` test, i.e. the same generators the tests use) and print
+//!   crate's ignored `generate_fixtures` test, i.e. the same generators the tests use; the `qc`
+//!   patterns need no ffmpeg) and print
 //!   what was made, reused or skipped.
-//! - `parity [--area menus|commands|panels|effects|transitions|menus-egui] [--reference FILE] [--out FILE] [--min PERCENT]`:
+//! - `parity [--area menus|commands|panels|effects|transitions|menus-egui|all] [--reference FILE|--committed] [--out FILE] [--min PERCENT] [--min-exact COUNT]`:
 //!   measured parity of the Qt 6 GUI menu bar or panels (the frozen egui menu bar as
 //!   `menus-egui`), of the engine's commands, or of the effects / transitions the Effects panel lists, against a reference list (default: the local `plan/premiere/<area>.json`), presence and
-//!   placement reported separately (`parity.rs`, docs/gaps.md G7).
+//!   placement reported separately (`parity/`, docs/gaps.md G7); `parity --check-reference` (part of
+//!   `ci`) checks the committed references in `xtask/parity/reference/` against their source docs;
+//!   `parity --ci` adds the thresholds, `--check-ratchet --base REF` forbids lowering them and `--check-checklist`
+//!   keeps `docs/parity-checklist.md` current (`parity/thresholds.rs`).
 //! - `fuzz-targets`: every L0 parser crate (containers and decoders; not the encoder-only ones in
 //!   `NO_PARSER`) has a fuzz target in `fuzz/src/lib.rs`, and every target has its
 //!   `fuzz/fuzz_targets/<name>.rs` and `[[bin]]` (CFA4-SECURITY-001 B2).
@@ -39,6 +43,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("mxf", 0),
     ("cfb", 0),
     ("mpegts", 0),
+    ("dvd", 0),
     ("st2110", 0),
     ("mpeg2v", 0),
     ("dv", 0),
@@ -77,6 +82,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("mace", 0),
     ("truespeech", 0),
     ("ilbc", 0),
+    ("qcelp", 0),
     ("tta", 0),
     ("twinvq", 0),
     ("yamaha-oki", 0),
@@ -104,6 +110,8 @@ const LAYERS: &[(&str, u8)] = &[
     ("sstp", 0),
     ("evc", 0),
     ("cavs", 0),
+    ("avs2", 0),
+    ("avs3", 0),
     ("musepack", 0),
     ("vp9", 0),
     ("prores", 0),
@@ -127,6 +135,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("media", 1),
     ("project", 1),
     ("audio-dsp", 1),
+    ("hrtf", 1),
     ("text", 1),
     ("route", 1),
     ("audit", 1),
@@ -138,10 +147,13 @@ const LAYERS: &[(&str, u8)] = &[
     ("cinema-pkg", 1),
     ("live", 1),
     ("sandbox", 1),
+    ("vdb", 1),
+    ("usd-probe", 1),
     ("tasks", 2),
     ("store", 5),
     ("edit", 2),
     ("objtrack", 2),
+    ("mi", 2),
     ("codecs", 2),
     ("keyframe", 2),
     ("effects", 2),
@@ -153,6 +165,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("tts-text", 2),
     ("interchange", 2),
     ("render", 3),
+    ("render-contracts", 3),
     ("gpu", 3),
     ("golden", 3),
     ("cinema-acceptance", 3),
@@ -184,7 +197,10 @@ const L0_FOUNDATION: &[&str] = &["time", "geom", "color", "bitstream", "testkit"
 
 /// Allowed same-layer edges (from, to).
 const SAME_LAYER: &[(&str, &str)] = &[
+    ("hrtf", "audio-dsp"),
     ("dcp-inspect", "dcp-validate"),
+    ("vdb", "sandbox"),
+    ("usd-probe", "sandbox"),
     ("media", "frame"),
     ("io-core", "frame"),
     ("project", "media"),
@@ -394,7 +410,11 @@ const FIXTURE_GENERATORS: &[(&str, &str)] = &[
     ("mpa", "oracle"),
     ("codecs", "ogg_oracle"),
     ("codecs", "dv_oracle"),
+    ("qc", "patterns"),
 ];
+
+/// Generators that need no ffmpeg (the patterns are written by CFA4 code).
+const NO_FFMPEG: &[&str] = &["qc"];
 
 fn fixtures(only: &[String]) -> Result<(), String> {
     let unknown: Vec<&String> = only.iter().filter(|o| !FIXTURE_GENERATORS.iter().any(|(c, _)| *c == short(o))).collect();
@@ -402,10 +422,13 @@ fn fixtures(only: &[String]) -> Result<(), String> {
         let known: Vec<&str> = FIXTURE_GENERATORS.iter().map(|(c, _)| *c).collect();
         return Err(format!("no fixture generator for {unknown:?} (known: {})", known.join(", ")));
     }
-    let Some(ff) = cfa4_testkit::ffmpeg() else {
-        return Err("ffmpeg not found: set CFA4_FFMPEG=/path/to/ffmpeg or put ffmpeg on PATH".into());
-    };
-    println!("ffmpeg:   {}", ff.display());
+    let selected = |c: &str| only.is_empty() || only.iter().any(|o| short(o) == c);
+    if FIXTURE_GENERATORS.iter().any(|(c, _)| selected(c) && !NO_FFMPEG.contains(c)) {
+        let Some(ff) = cfa4_testkit::ffmpeg() else {
+            return Err("ffmpeg not found: set CFA4_FFMPEG=/path/to/ffmpeg or put ffmpeg on PATH".into());
+        };
+        println!("ffmpeg:   {}", ff.display());
+    }
     println!("fixtures: {}", cfa4_testkit::fixtures::fixtures_root().display());
     let (mut made, mut cached, mut skipped) = (0, 0, 0);
     let mut failed = Vec::new();
@@ -456,7 +479,9 @@ fn ci() -> Result<(), String> {
     run(Command::new(cargo).args(["clippy", "--workspace", "--exclude", "cfa4-ui", "--all-targets", "--release", "--", "-D", "warnings"]))?;
     // Full optimized release tests (including FFmpeg oracles) run in the dedicated CI job.
     layers()?;
-    assets()
+    assets()?;
+    parity::run(&root(), &["--check-reference"])?;
+    parity::run(&root(), &["--check-checklist"])
 }
 
 /// The headless playback benchmark (`crates/ui-egui/examples/bench_playback.rs`); extra
@@ -556,7 +581,7 @@ fn main() -> ExitCode {
             parity::run(&root(), &rest.iter().map(String::as_str).collect::<Vec<_>>())
         }
         _ => Err(
-            "usage: cargo xtask <layers|assets|wasm|fuzz-targets|fixtures [crate…]|parity [--area menus|commands|panels|effects|transitions|menus-egui] [--reference FILE] [--out FILE] [--min PERCENT]|version [set X.Y.Z]|ci|bench [args]|bench-playback [args]|cinema-oracles [--check|--install …|--corpus|--print-env]>"
+            "usage: cargo xtask <layers|assets|wasm|fuzz-targets|fixtures [crate…]|parity [--area menus|commands|panels|effects|transitions|menus-egui] [--reference FILE] [--out FILE] [--min PERCENT] [--min-exact COUNT]|parity --area all [--committed]|parity --ci|parity --check-reference|parity --check-ratchet --base REF|parity --check-checklist|parity --write-checklist|version [set X.Y.Z]|ci|bench [args]|bench-playback [args]|cinema-oracles [--check|--install …|--corpus|--print-env]>"
                 .into(),
         ),
     };
