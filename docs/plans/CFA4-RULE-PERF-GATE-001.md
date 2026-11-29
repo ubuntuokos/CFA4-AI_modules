@@ -55,7 +55,7 @@ teljesítménye elsőbbséget élvez a kiegészítő technológiák bevezetésé
 
 `docs/rules/platform.md`, új pontként közvetlenül a **„Non-Rust components”** pont után.
 A szabályfájlok nyelve angol, és minden szabály csak egy helyen él (2026-11-01-i döntés), ezért
-az angol szöveg kerül az `AGENTS.md`-be; a fenti magyar szöveg ennek a tervnek a része marad.
+az angol szöveg kerül a `docs/rules/platform.md`-be; a fenti magyar szöveg ennek a tervnek a része marad.
 
 A meglévő szabályokkal való viszony:
 
@@ -69,7 +69,7 @@ A meglévő szabályokkal való viszony:
 
 ---
 
-## 3. Javasolt `AGENTS.md`-szöveg (angol)
+## 3. Javasolt szabályszöveg (angol)
 
 ```markdown
 - **Conditionally excluded technologies: the performance gate** (owner decision, 2026-11-28;
@@ -128,7 +128,7 @@ A meglévő szabályokkal való viszony:
   conda-forge-környezetek), a termékben, a csomagokban, a CI-ben, a fejlesztői eszközökben és az
   AI-workerekben egyaránt. Eddig csak 9 tervben szerepelt külön-külön (pl.
   CFA4-SMART-CUT-RENDER-R1, CFA4-AI-MODEL-TRAINING-001, CFA4-DEV-AI-ORCHESTRATION-001 13. pont),
-  az `AGENTS.md`-ben nem; ezek a tervek változatlanok maradnak, mert egyeznek az új szabállyal.
+  a szabályfájlokban nem; ezek a tervek változatlanok maradnak, mert egyeznek az új szabállyal.
   Elfogadva: a teljes családra vonatkozik.
 - **D3 – Magyar összefoglaló a `docs/licensing.md`-ben (elfogadva: nem).** A szabály nem
   licencszabály, és egy helyen kell élnie; a magyar szöveg ebben a tervben megmarad.
