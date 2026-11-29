@@ -78,6 +78,7 @@ pub mod qc;
 mod raw_adapter;
 pub mod relink;
 pub mod remix;
+pub mod render_events;
 pub mod render_job;
 pub mod scene_detect;
 pub mod scopes;

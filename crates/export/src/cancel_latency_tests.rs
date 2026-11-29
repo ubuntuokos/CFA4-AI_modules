@@ -73,6 +73,7 @@ fn cancel_latency_is_measured() {
     let (max, median, p95) = (latencies[19], latencies[10], latencies[18]);
     // run with --nocapture to read the measurement
     println!("AC-09 cancel latency over 20 runs ({cancelled} cancelled, {left} left a file under the final name): median {median:?}, p95 {p95:?}, max {max:?}");
+    assert_eq!(left, 0, "{left} cancelled exports left a file under the final name");
     assert!(cancelled >= 10, "only {cancelled} of 20 exports were cancelled: the meter did not hit a running export");
 }
 
