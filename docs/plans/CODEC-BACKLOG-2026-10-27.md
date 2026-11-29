@@ -13,7 +13,7 @@ Heti ütemterv (legalább 2 tétel hetente): [CODEC-BACKLOG-PLAN-2026-10-27.md](
 tartalék háttér ([ADR 0005](../adr/ADR-0005-media-backends.md)) már megnyit, nem számít
 megoldottnak; a backlog tétele a saját, pure-Rust dekóder.
 
-Minden tételre érvényesek a szokásos szabályok ([AGENTS.md](../../AGENTS.md) §2): pure Rust,
+Minden tételre érvényesek a szokásos szabályok ([`docs/rules/assets.md`](../../docs/rules/assets.md) §2): pure Rust,
 alapból nyilvános leírásból; engedélyezett licencű megvalósítás ([licensing.md](../licensing.md)
 §3) portolható, ha a port bekerül a nyilvántartásba (§5). Az ffmpeg tesztorákulum. Ahol nincs
 nyilvános specifikáció, vagy szabadalmi / licencdöntés kell, ott **tulajdonosi döntés** szükséges,
@@ -175,7 +175,7 @@ nem codec ID, tétel nem lesz belőle.
 |---|---|---|
 | 2026-11-21 | minor | Matroska-lefedettségi kiegészítés: CB-M.1 (hiányzó MKV-leképezések kész dekóderekre), új dekóderek nyílt specifikációból és FFmpeg-portból, 📄 tételek döntésre. Az ütemterv hetei nem változtak |
 | 2026-11-14 | minor | Tulajdonosi döntés: az OptimFROG, a Sony SR Codec és a Bink 2 kimarad (nincs nyilvános leírás és nyílt dekóder sem). A forráskeresésre váró tételek az ütemtervben (🔎) |
-| 2026-11-13 | minor | A szabályszöveg az AGENTS.md §2-höz igazítva: alapból nyilvános leírás, engedélyezett és nyilvántartott port megengedett. A döntési kapuk nem változtak |
+| 2026-11-13 | minor | A szabályszöveg az docs/rules/assets.md §2-höz igazítva: alapból nyilvános leírás, engedélyezett és nyilvántartott port megengedett. A döntési kapuk nem változtak |
 | 2026-11-09 | minor | A H.266 / VVC átkerült a „máshol tervben” táblába: saját, jóváhagyott terve van (CFA4-VVC-PLAN-001, #721) |
 | 2026-11-08 | major | Áthelyezve a CFA4-AI_modules tárolóból (ott: PR #9) a CinemaFundArchitecture4-be, a tulajdonos döntésére. Összevetve az itteni kodekekkel: kimaradt a CineForm, a DTS / DTS-HD MA, a TrueHD és a JPEG XL (saját dekóder van), az AVIF (G10). A „máshol tervben” tábla ehhez a tárolóhoz igazítva. Saját dekóder a cél, az FFmpeg-tartalék nem számít megoldásnak |
 | 2026-10-27 | major | Létrehozva a tulajdonos 2026-10-27-i kodeklistájából (a CFA4-AI_modules tárolóban) |

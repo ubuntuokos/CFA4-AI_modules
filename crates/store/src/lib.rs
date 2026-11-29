@@ -7,7 +7,7 @@
 //!
 //! - [`Store::connect`] opens the pool and checks one connection. A missing or stopped server is
 //!   [`StoreError::Unavailable`] with how to install it: editing, playback and saving never
-//!   depend on the database, only the queue and the AI do (`AGENTS.md` §0).
+//!   depend on the database, only the queue and the AI do (`docs/rules/never-crash.md` §0).
 //! - [`Store::migrate`] brings every component's schema up to date, [`Store::rollback`] takes
 //!   one step back; each step runs in its own transaction.
 //! - [`tasks::TaskStore`] keeps the `cfa4-tasks` queue in the `tasks` schema. The queue's rules

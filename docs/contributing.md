@@ -126,7 +126,7 @@ Run them with `CFA4_FONTS_DIR` set too when you change font code ([extra-fonts](
 ### Never crash
 
 Production code must never crash: a crash loses someone's work, so this outranks feature work. The rules
-are in [AGENTS.md](../AGENTS.md) §0. In short: return `Result<T, E>` instead of `unwrap()` / `expect()` /
+are in [`docs/rules/never-crash.md`](../docs/rules/never-crash.md) §0. In short: return `Result<T, E>` instead of `unwrap()` / `expect()` /
 `panic!` / `unreachable!` / `todo!` / `unimplemented!`; no `unsafe`; use `get()`, `checked_*` /
 `saturating_*` and validated bounds on anything that came from a file, a command parameter or the UI;
 bound recursion; tolerate lock poisoning; catch panics in background threads and report them as errors.
@@ -229,7 +229,7 @@ stream is cut into blocks (there are tests for this).
    published container specs) by default. Porting an existing implementation is allowed when its
    licence is permitted by [licensing.md](licensing.md) §3 (GPL-3.0-compatible, file headers
    checked) and the port is recorded in the reused-code register (§5) in the same commit
-   ([AGENTS.md](../AGENTS.md) §2). Name the spec edition, or the ported source and revision, in
+   ([`docs/rules/assets.md`](../docs/rules/assets.md) §2). Name the spec edition, or the ported source and revision, in
    the crate README.
 2. Create `crates/<name>` as an L0 crate that depends only on `cfa4-bitstream` (plus
    `thiserror` and optional `rayon` behind a `threads` feature). Add `[lints] workspace = true`, add
@@ -262,13 +262,13 @@ describes it for such fixes.
 - UI state that should survive or be scriptable goes in `crates/ui-egui/src/state.rs` (serde), so
   `ui.inspect` and `ui.set` can reach it.
 - Project changes go through `session.execute(…)`, never by mutating the project directly.
-- Icons are drawn in code in `crates/ui-egui/src/icons.rs`, from scratch (AGENTS.md §1).
+- Icons are drawn in code in `crates/ui-egui/src/icons.rs`, from scratch (docs/rules/assets.md §1).
 - Look at the result: run with `--control`, drive it, take `ui.screenshot`
   ([agents.md](agents.md#3-verifying-ui-work)).
 
 ### An asset
 
-The rules are in [AGENTS.md §1](../AGENTS.md#1-assets-no-adobe-artwork-every-asset-licensed-and-attributed).
+The rules are in [docs/rules/assets.md §1](../docs/rules/assets.md#1-assets-no-adobe-artwork-every-asset-licensed-and-attributed).
 In short:
 
 - No Adobe iconography, images, fonts, LUTs, presets or other Adobe assets, in any form, including

@@ -8,7 +8,7 @@ Video and audio codecs, decode and encode, with fidelity and how each is tested.
 project and interchange files are in [file-format-parity.md](file-format-parity.md); hardware
 paths per platform in [hardware-parity.md](hardware-parity.md). Our codecs are pure Rust, written
 from public specifications or ported from licence-compatible projects (the catalog's Origin column,
-[AGENTS.md](../AGENTS.md) §2); ffmpeg is a test oracle only.
+[`docs/rules/assets.md`](../docs/rules/assets.md) §2); ffmpeg is a test oracle only.
 
 Premiere's list comes from Adobe's published supported-formats pages and the names of the
 installed bundle's `MediaIO/systempresets` and `Frameworks` entries (listings only, never their

@@ -6,7 +6,7 @@ name: CFA4 DCP validation
 # the engine), the engine's DCP commands and the Linux packaging rules (no Ruby, no global gems).
 # Offline after the crates are fetched, CPU only, no network service, no host change.
 #
-# Not an automatic check (AGENTS.md CI rule): it runs on workflow_dispatch or the PR
+# Not an automatic check (docs/rules/platform.md, CI rule): it runs on workflow_dispatch or the PR
 # `cfa4-full-validation` label event. Non-blocking at first, like the other validation workflows.
 on:
   workflow_dispatch:

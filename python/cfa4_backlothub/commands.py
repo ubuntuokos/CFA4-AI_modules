@@ -538,7 +538,7 @@ def run_command(engine: Engine, command_id: str, params: Mapping[str, Any] | Non
         return {"ok": False, "code": exc.code, "detail": exc.detail}
     except AuditError as exc:
         return {"ok": False, "code": exc.code, "detail": exc.detail}
-    except Exception as exc:  # never crash the service on a bug; report it with a stable code (AGENTS.md section 0)
+    except Exception as exc:  # never crash the service on a bug; report it with a stable code (AGENTS.md R2.5)
         error = DatabaseUnavailable(str(exc).splitlines()[0] if str(exc) else type(exc).__name__)
         return {"ok": False, "code": "INTERNAL_ERROR" if not _is_db(exc) else error.code, "detail": type(exc).__name__}
 

@@ -60,4 +60,4 @@ C++/Python, SCons. Fájlszám modulonként (`.cpp`, `.h`, `.py`): `GafferScene` 
 2. A segédkönyvtárak licenc- és eredetauditja (VFX-0b).
 3. Effekt-szintű besorolás a render-terv F1/F2 szerint, soronként forrással és a `G-xx` sorokkal való duplikáció-ellenőrzéssel.
 4. A Lumit-modulok mélyebb vizsgálata (API-k, tesztek, függőségek), különösen `lumit-eval`, `lumit-flow`, `lumit-import`.
-5. Az AE-referencialeltár (stabil és béta) – a tulajdonos által megadott tervekből; ehhez nincs hozzáférésem Adobe-forráshoz, és nem is használható (`AGENTS.md` §1: tiszta szoba).
+5. Az AE-referencialeltár (stabil és béta) – a tulajdonos által megadott tervekből; ehhez nincs hozzáférésem Adobe-forráshoz, és nem is használható (`docs/rules/assets.md` §1: tiszta szoba).

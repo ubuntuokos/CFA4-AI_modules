@@ -366,7 +366,7 @@ renderelőjében, Chrome nélkül, a stáblistában, a címekben és az élő gr
 - **Átvétel:** a projekt függőség nélküli mozgásmatematikája (lépésmegoldó, rugók és ingák, szél,
   napszak szerinti színpaletta) Rustra átírva. Az MIT a `docs/licensing.md` §3 szerint
   engedélyezett; az átvétel a reused-code registerbe kerül, a szerzői megjegyzéssel
-  (`AGENTS.md` §2).
+  (`docs/rules/assets.md` §2).
 - **Elem:** új grafikus réteg (vonalrajzos figura vagy jelenet paraméterekkel), a grafikus klipek
   közös renderelőjével; a stáblista oldalstílusa háttérként vagy rétegként használhatja.
 - **Vezérlés:** motorparancsok és Qt6-felület, mint minden grafikánál.

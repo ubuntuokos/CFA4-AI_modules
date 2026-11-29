@@ -37,7 +37,7 @@ Whatever the route, each format must keep:
 - **Settings:** debayer quality, white balance, exposure / ISO and full resolution or proxy, as clip settings that
   the Source Settings command (`project_tools.rs`) can show once a RAW decoder exists.
 - **Safety:** no automatic SDK download, no vendor library loaded into the CFA4 process (the BRAW adapter is a
-  separate process too), and an adapter or tool crash must not bring CFA4 down ([`../AGENTS.md`](../AGENTS.md) §0).
+  separate process too), and an adapter or tool crash must not bring CFA4 down ([`docs/rules/never-crash.md`](../docs/rules/never-crash.md) §0).
 - **Tests:** vendor sample clips are downloaded by a script into `target/fixtures/` with a pinned sha256, never
   committed; the vendor tool (REDline, `art-cmd`) or FFmpeg is the oracle where one exists.
 

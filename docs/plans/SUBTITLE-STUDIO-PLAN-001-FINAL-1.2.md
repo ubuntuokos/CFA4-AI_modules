@@ -63,7 +63,7 @@ rögzített, visszakeresett kivonatokra támaszkodnak, és nem pótolhatók kita
 | Média | Saját Rust-motor az alap, FFmpeg (≥ 9.0.2) és GStreamer kiegészítő háttér az útválasztón keresztül (ADR 0005, ADR 0004) | Hivatkozás pontosítva |
 | AI | Helyi, CPU-s tartalékkal; gyorsítás **gyártófüggetlenül** (VA-API/Vulkan/NPU mellett NVIDIA), ADR 0004 útválasztón és ADR 0006 rétegen keresztül | Bővítés: gyártófüggetlenség és ADR 0006 |
 | Licenc | GPL-3.0-or-later; GPL-3-kompatibilis kód átvehető fejléccel és nyilvántartási sorral (`docs/licensing.md` §3, §5); GPL-2.0-only, AGPL, licenc nélküli és zárt kód tilos | Új kifejezett szabály |
-| Hibatűrés | `AGENTS.md` §0: minden fájl, paraméter és állapot ellenséges bemenet; nincs `unwrap`/`panic`; minden parser mutációs fuzz-tesztet kap | Új kifejezett szabály |
+| Hibatűrés | `docs/rules/never-crash.md` §0: minden fájl, paraméter és állapot ellenséges bemenet; nincs `unwrap`/`panic`; minden parser mutációs fuzz-tesztet kap | Új kifejezett szabály |
 | OxiMedia | Kísérleti jelölt; az alapműködés nem függhet tőle | — |
 
 ## 3. A CFA4 mai állapota (S3) és az 1.1 céljainak összevetése
@@ -303,7 +303,7 @@ Az AC-01–AC-12 (1.1 §13) és az 1.2 AC-13–AC-22 feltételei érvényesek, a
 | AC-21 | Az átadási csomag visszanyitható, a hivatkozott assetek és revíziók feloldhatók |
 | AC-22 | A CFA3 → CFA4 követelményeredet tételesen nyomon követhető; hiányzó forrást nem pótol kitalált követelmény |
 | **AC-23** (új) | A régi (mai sémájú) `.fcproj` feliratsávjai a bővített modellben változatlan tartalommal nyílnak meg és menthetők vissza |
-| **AC-24** (új) | Minden új olvasó (ASS, iTT, PGS, VobSub) mutációs fuzz-tesztje `catch_unwind` alatt összeomlás nélkül fut (`AGENTS.md` §0.8) |
+| **AC-24** (új) | Minden új olvasó (ASS, iTT, PGS, VobSub) mutációs fuzz-tesztje `catch_unwind` alatt összeomlás nélkül fut (`docs/rules/never-crash.md` §0.8) |
 | **AC-25** (új) | Minden feliratozó művelet parancs, és a CLI-ről, a vezérlőcsatornáról és MCP-ről is elérhető, automatizálási azonosítókkal a Qt-felületen |
 | **AC-26** (D5) | Az örökölt feliratozó minden képessége (a `docs/captions.md` parancsai, formátumai, beégetés, sync lock) elérhető az új feliratozóban, tételes összevetéssel igazolva, mielőtt az örökölt felület megszűnik |
 

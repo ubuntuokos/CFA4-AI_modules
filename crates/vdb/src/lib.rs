@@ -3,7 +3,7 @@
 //! OpenVDB is C++ (Apache-2.0). It runs in the separate process `cfa4-vdb-worker` (`workers/vdb/`), one command
 //! per process, and this crate only starts it, bounds its time and output, and parses the JSON it prints.
 //! A worker that is missing, crashes, hangs, prints garbage or reports an error becomes an [`Error`]; nothing
-//! here can panic on worker output (AGENTS.md §0). No `unsafe`, no OpenVDB linkage in any Rust crate.
+//! here can panic on worker output (docs/rules/never-crash.md §0). No `unsafe`, no OpenVDB linkage in any Rust crate.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};

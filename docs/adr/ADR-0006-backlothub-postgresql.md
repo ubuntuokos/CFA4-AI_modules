@@ -36,7 +36,7 @@ tesztelést hoz.
    GStreamer-szabály mintája (`ADR-0005`: alapból az Ubuntué).
    - A `.deb` függőségként hozza.
    - Az AppImage, a Flatpak és a `tar.gz` a rendszerre telepített PostgreSQL-t használja. Ha hiányzik,
-     kezelhető hibaüzenetet ad a telepítés módjával, és nem omlik össze (`AGENTS.md` §0).
+     kezelhető hibaüzenetet ad a telepítés módjával, és nem omlik össze (`docs/rules/never-crash.md` §0).
    - A BacklotHub saját adatbázis-klasztert használ, nem a rendszer alapértelmezett példányát. A
      telepítés és az indítás pontos módja (rendszer- vagy felhasználói szolgáltatás) a BacklotHub első
      lépcsőjének G2 kapuján dől el.
@@ -100,7 +100,7 @@ Ez lezárja a fenti 2. és 6. pontot:
 
 ## Kapcsolódó dokumentumok
 
-- `VISION.md` – irányadó; `AGENTS.md` §0 – never crash
+- `VISION.md` – irányadó; `docs/rules/never-crash.md` §0 – never crash
 - `docs/adr/ADR-0005-media-backends.md` – a rendszercsomag-minta (GStreamer)
 - `docs/kdenlive-parity.md` – KDN-17 nyilvántartás (nem érintett)
 - A BacklotHub-elemzések (SQL/offline elemzés, NFR-javaslat, döntési lista) a projekt munkaanyagai. A

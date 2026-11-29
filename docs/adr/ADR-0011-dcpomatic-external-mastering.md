@@ -28,9 +28,9 @@ a licenc egyik bekötési módot sem zárja ki.
 
 | Lehetőség | Értékelés |
 |---|---|
-| A libdcp / DCP-o-matic könyvtár linkelése a CFA4-folyamatba (FFI) | Licenc szerint megengedett, de C++ kódot hozna az editorfolyamatba: `unsafe` FFI, egy összeomlás a CFA4-et is leállítaná (AGENTS.md §0), és a C++ API nem stabil. **Elvetve.** |
-| A DCP-o-matic Rustra portolása | Több százezer sor; aránytalanul hosszú (AGENTS.md „Port or keep the original language”). **Most nem.** |
-| **A DCP-o-matic parancssori eszközeinek futtatása külön folyamatként** | Az AGENTS.md „Port or keep…” és „Non-Rust components” szabályának elsődleges formája; a `cfa4-dcp-inspect` már így köti be a dcp_inspect motort. Egy összeomlás csak hiba, a CFA4 nem lassul. **Elfogadva.** |
+| A libdcp / DCP-o-matic könyvtár linkelése a CFA4-folyamatba (FFI) | Licenc szerint megengedett, de C++ kódot hozna az editorfolyamatba: `unsafe` FFI, egy összeomlás a CFA4-et is leállítaná (docs/rules/never-crash.md §0), és a C++ API nem stabil. **Elvetve.** |
+| A DCP-o-matic Rustra portolása | Több százezer sor; aránytalanul hosszú (`docs/rules/platform.md`, „Port or keep the original language”). **Most nem.** |
+| **A DCP-o-matic parancssori eszközeinek futtatása külön folyamatként** | A `docs/rules/platform.md` „Port or keep…” és „Non-Rust components” szabályának elsődleges formája; a `cfa4-dcp-inspect` már így köti be a dcp_inspect motort. Egy összeomlás csak hiba, a CFA4 nem lassul. **Elfogadva.** |
 
 ## Döntés
 

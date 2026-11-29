@@ -12,7 +12,7 @@
 //!   tracks, random frame data), for `cfa4-smacker` and `cfa4-codecs`.
 //!
 //! ffmpeg/ffprobe are external test oracles and fixture generators only; they are never linked
-//! or shipped (AGENTS.md §2).
+//! or shipped (docs/rules/assets.md §2).
 
 pub mod av2;
 pub mod deadline;
