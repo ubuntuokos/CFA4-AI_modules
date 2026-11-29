@@ -5035,4 +5035,77 @@ export.summary	Low	matala
 	DNx Coding	DNx-koodaus
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-yhteensopiva (FFmpeg-pohjaisille työkaluille)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Pois: koodattu SMPTE ST 2019-1:n mukaan. Päällä: koodattu niin kuin FFmpeg kirjoittaa DNx:n, FFmpegiin perustuville työkaluille.
+	Average	Keskiarvo
+	Preserve Luminance	Säilytä luminanssi
+	Spill Suppress	Värivuodon vaimennus
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Kiihdytys tehtävittäin
+	Accelerators (GPU / NPU)	Kiihdyttimet (GPU / NPU)
+	Accelerators (GPU / NPU)…	Kiihdyttimet (GPU / NPU)…
+	Codec	Koodekki
+	Decode	Purku
+	Decoding & Encoding	Purku ja koodaus
+	Decoding & Encoding…	Purku ja koodaus…
+	Detect Again	Tunnista uudelleen
+	Detecting…	Tunnistetaan…
+	Detection failed: {error}	Tunnistus epäonnistui: {error}
+	Driver	Ajuri
+	Encode	Koodaus
+	Export ▸ {format}	Vienti ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer-taustaosa: ei käytettävissä ({reason})
+	GStreamer backend: not part of this build	GStreamer-taustaosa: ei mukana tässä koostuksessa
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer-taustaosa: {version} (varakeino tiedostoille, joita CFA4 ei itse avaa)
+	General compute	Yleinen laskenta
+	Hardware & Devices	Laitteisto ja laitteet
+	Hardware decode	Laitteistopurku
+	Hardware decoder: {name}	Laitteistopurkain: {name}
+	Hardware only	Vain laitteisto
+	Local AI	Paikallinen tekoäly
+	Local AI (speech, voices)	Paikallinen tekoäly (puhe, äänet)
+	Media & Playback	Media ja toisto
+	No GPU or NPU found: everything runs on the CPU.	GPU:ta tai NPU:ta ei löytynyt: kaikki ajetaan suorittimella.
+	Node	Solmu
+	Not used	Ei käytössä
+	Notes	Huomautukset
+	On this machine	Tällä koneella
+	PCI ID	PCI-tunnus
+	Preview, compositing and effects	Esikatselu, koostaminen ja tehosteet
+	Software	Ohjelmisto
+	Tried in this order	Kokeiltu tässä järjestyksessä
+	Unknown device	Tuntematon laite
+	Vendor	Valmistaja
+	Video decoding	Videon purku
+	Video encoding	Videon koodaus
+	failed while running	epäonnistui ajon aikana
+	left out by the preference	jätetty pois asetuksen vuoksi
+	no answer	ei vastausta
+	no suitable device	ei sopivaa laitetta
+	not found	ei löytynyt
+	not implemented yet	ei vielä toteutettu
+	not in this build	ei mukana tässä koostuksessa
+	switched off in the settings	poistettu käytöstä asetuksissa
+	vendor-locked backends are switched off	valmistajaan sidotut taustaosat on poistettu käytöstä
+	Bi Linear X	Bilineaarinen X
+	Bi Linear Y	Bilineaarinen Y
+	Burst	Purkaus
+	Checkerboard Small	Pieni shakkilauta
+	Clock	Kello
+	Cloud	Pilvi
+	Curtain	Verho
+	Diagonal (built in)	Viisto (sisäänrakennettu)
+	Horizontal Blinds	Vaakalamellit
+	Linear X	Lineaarinen X
+	Linear Y	Lineaarinen Y
+	Luma Mask	Luminanssimaski
+	Radial Bars	Säteittäiset palkit
+	Spiral	Spiraali
+	Spiral2	Spiraali 2
+	Square2	Neliö 2
+	Square2 Bars	Neliö 2 palkit
+	Symmetric Clock	Symmetrinen kello
 	Check Project…	Tarkista projekti…
+	Repair…	Korjaa…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Ensin tästä paketista tallennetaan tarkka kopio kohteeseen {snapshot} tiivistemanifestin ja korjausloki kanssa. Sen jälkeen nykyinen projekti viedään uudelleen nimellä {package}. Pakettia ja sen raporttia ei muuteta. Jatketaanko?
+	Repair started: {package} (exact copy: {snapshot})	Korjaus alkoi: {package} (tarkka kopio: {snapshot})
+	Repair failed: {error}	Korjaus epäonnistui: {error}
+	the engine sent no plan	moottori ei lähettänyt suunnitelmaa

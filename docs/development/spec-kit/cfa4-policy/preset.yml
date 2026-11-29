@@ -6,7 +6,7 @@ preset:
   version: "1.1.0"
   description: "CFA4: reference-only constitution, SK-02 requirement block, specify wrap, SK-07 blocking stubs (CFA4-DEV-SPEC-KIT-001 SK-F2, SK-F4)"
   author: "CFA4 (ubuntuokos)"
-  repository: "https://github.com/ubuntuokos/CinemaFundArchitecture4"
+  repository: "https://github.com/CFA4-video-editor/CinemaFundArchitecture4"
   license: "GPL-3.0-or-later"
 
 requires:

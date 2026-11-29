@@ -12,6 +12,8 @@ work, CFA4 only reads their state through `pmc` ([`crates/io-core`](../crates/io
 # Never become the PTP leader (ST 2110-10:2022 7.2). Without this line a CFA4 machine with the best
 # clock on the network would take over and move every other device.
 slaveOnly               1
+# linuxptp 4.0 prints "slaveOnly is deprecated, please use clientOnly"; both work, and `pmc` still reports the
+# field as `slaveOnly` (checked against a real ptp4l 4.0 and pmc on Ubuntu). Newer linuxptp: `clientOnly 1`.
 # ST 2059-2 default domain; CFA4_PTP_DOMAIN must match.
 domainNumber            127
 # ST 2059-2: 4 announce messages per second, 8 sync messages per second.

@@ -175,7 +175,7 @@ A két terület csak `DeviceProvider`-ként csatlakozik: fájlt, kódolást és 
 
 ## 5. API-szerződések és FFI-határ
 
-A szerződés lényege: a hardveres szolgáltató csak ad és vesz (kép, hang, időkód, ANC, HDR, órák, események), minden puffer, kódolás, fájl és projekt a `cfa4-ingest`-é és a motoré (a spec 3.3 pontja). Az alábbi vázlatot az F0.5 véglegesíti; minden publikus függvény `Result`-ot ad, pánik nincs (`AGENTS.md` §0).
+A szerződés lényege: a hardveres szolgáltató csak ad és vesz (kép, hang, időkód, ANC, HDR, órák, események), minden puffer, kódolás, fájl és projekt a `cfa4-ingest`-é és a motoré (a spec 3.3 pontja). Az alábbi vázlatot az F0.5 véglegesíti; minden publikus függvény `Result`-ot ad, pánik nincs (`docs/rules/never-crash.md` §0).
 
 ### 5.1 Eszközfüggetlen HAL (`cfa4-capture`, L1)
 
@@ -451,7 +451,7 @@ Kategóriák (a spec 4.5 pontja, egy kiegészítéssel): **1** alap, **2** kód-
 Szabályok:
 
 - SDK-másolatot tartalmazó tárolóból SDK-fájlt nem veszünk át, csak a Blackmagictől letöltött, rögzített verzióból (D1).
-- GPL-2.0-only, AGPL vagy licenc nélküli kód: csak külső programként vagy egyáltalán nem; a forrását kódátvétel céljából nem olvassuk (`AGENTS.md` §2).
+- GPL-2.0-only, AGPL vagy licenc nélküli kód: csak külső programként vagy egyáltalán nem; a forrását kódátvétel céljából nem olvassuk (`docs/rules/assets.md` §2).
 - Windows-központú részek (DirectShow, Media Foundation) kizárva (spec 2.1).
 - A tesztdonor fejlesztői gépen, külső folyamatként fut, nem kerül a csomagba.
 - Ami más CFA4-projektben már elkészült, az közös réteg, nem donorfeladat (D4).

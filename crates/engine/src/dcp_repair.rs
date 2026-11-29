@@ -187,7 +187,10 @@ fn next_name(s: &Session, dir: &Path, name: &str) -> String {
         .unwrap_or_default()
 }
 
-/// `dcp.repair.reexport {root, path?, dest?, …export params}`: the package at `root` has bad content, so
+/// With `plan: true` nothing is written or queued: the answer is `{plan, snapshot, newPackage}`, the places the
+/// run would use (give `snapshot` back as `dest` to get exactly that copy).
+///
+/// `dcp.repair.reexport {root, path?, dest?, plan?, …export params}`: the package at `root` has bad content, so
 /// export the current project again as a new package `<name>_rN` (in the folder `path`, default: next to
 /// `root`). First an exact copy of `root` is made (`dest`, default `<root>.cfa4repair-<UTC time>`), as
 /// `dcp.snapshot` does; the package and its report are never changed. The repair log in the copy gets a
@@ -210,6 +213,10 @@ fn reexport_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let stamp = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).format("%Y%m%dT%H%M%SZ");
     let dest = str_p(p, "dest").map_or_else(|| parent.join(format!("{name}.cfa4repair-{stamp}")), PathBuf::from);
 
+    if bool_p(p, "plan").unwrap_or(false) {
+        // only say what would be made, so that a dialog can show it before anything is written
+        return Ok(json!({"plan": true, "snapshot": dest.to_string_lossy(), "newPackage": new_path.to_string_lossy()}));
+    }
     // 1. the exact copy, with its manifest and log (the package is only read)
     let before = crate::dcp_validation::latest_report_json(s, &root).map(|j| snapshot::report_id(&j));
     let never = std::sync::atomic::AtomicBool::new(false);
@@ -222,7 +229,7 @@ fn reexport_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     // 2. the new export of the current project, always a DCP into a new place
     let mut q = p.clone();
     let Some(obj) = q.as_object_mut() else { return Err(bad(cmd, "parameters must be an object")) };
-    for k in ["root", "dest"] {
+    for k in ["root", "dest", "plan"] {
         obj.remove(k);
     }
     obj.insert("format".into(), json!("dcp"));
@@ -266,7 +273,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec(
             "dcp.repair.reexport",
             "Re-export DCP Under a New Name",
-            r#"{"root":str,"path":str?,"dest":str?,"sequence":id?,"preset":str?,"settings":object?,"range":range?,"dcpValidate":str|bool?,"start":bool?,"wait":bool?}"#,
+            r#"{"root":str,"path":str?,"dest":str?,"plan":bool=false,"sequence":id?,"preset":str?,"settings":object?,"range":range?,"dcpValidate":str|bool?,"start":bool?,"wait":bool?}"#,
             reexport_cmd,
         ),
         spec("dcp.repair.job", "Get DCP Repair Job Result", r#"{"job":int}"#, job_cmd),

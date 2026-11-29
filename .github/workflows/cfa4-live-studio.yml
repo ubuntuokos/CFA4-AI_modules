@@ -3,7 +3,7 @@ name: CFA4 live studio (libobs 33.0.1 build and studio host)
 # CFA4-LIVE-STUDIO-001 S0: builds the pinned libobs (source checked against its SHA-256, licence
 # and checksums installed next to it) on top of CFA4's FFmpeg (packaging/ffmpeg-version.env), then runs the cfa4-obs and
 # cfa4-studio-host tests with libobs itself in the host under Xvfb (empty scene frames, crash and
-# restart). Manual only, like the other full-validation jobs (AGENTS.md CFA4 section): run it with
+# restart). Manual only, like the other full-validation jobs (docs/rules/platform.md): run it with
 # workflow_dispatch or the PR `cfa4-full-validation` label (remove and re-add to repeat).
 on:
   pull_request:

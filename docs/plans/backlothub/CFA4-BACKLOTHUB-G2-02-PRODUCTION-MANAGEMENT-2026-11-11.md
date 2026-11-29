@@ -25,7 +25,7 @@ Megvalósítani (G4) csak az 1. lépcső AU-3 után lehet: minden produkciós v�
 
 - **Folyamat:** `cfa4-backlothub` Python-szolgáltatás (`python/cfa4_backlothub/`), a szerkesztőtől külön
   folyamat. A Qt6-felület (PySide6) és a CLI/MCP a vezérlőcsatornán át éri el. Hiba vagy kivétel a
-  szolgáltatásban angol hibakóddal tér vissza, a felületet és a szerkesztőt nem dönti le (AGENTS.md §0).
+  szolgáltatásban angol hibakóddal tér vissza, a felületet és a szerkesztőt nem dönti le (docs/rules/never-crash.md §0).
 - **Csomagszerkezet:**
   ```
   python/cfa4_backlothub/

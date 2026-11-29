@@ -1,7 +1,7 @@
 # CFA4 F1 — Linux identity and upstream independence
 
 Status: **in development, not approved for redistribution**. F1 is tracked in
-[issue #4](https://github.com/ubuntuokos/CinemaFundArchitecture4/issues/4).
+[issue #4](https://github.com/CFA4-video-editor/CinemaFundArchitecture4/issues/4).
 The base engine remains CFA4, version 0.10.0, and retains upstream notices and
 MIT OR Apache-2.0 license. This is a further-developed derivative, not a claim of
 original authorship of the inherited code.
@@ -10,7 +10,7 @@ original authorship of the inherited code.
 
 | Property | CFA4 |
 |---|---|
-| Repository | https://github.com/ubuntuokos/CinemaFundArchitecture4 |
+| Repository | https://github.com/CFA4-video-editor/CinemaFundArchitecture4 |
 | Desktop/Flatpak/AppStream ID | `io.github.ubuntuokos.cfa4` |
 | Package name | `cfa4` |
 | Installed app binary | `cfa4` (temporarily built from existing Rust `cfa4` target) |

@@ -13,7 +13,7 @@
 //!
 //! Clean-room implementation from public descriptions of the LTC format (bit layout, biphase-mark
 //! coding, sync word) and of MIDI Timecode in the MIDI 1.0 specification; no code is taken from
-//! other timecode libraries. Every input is treated as hostile (`AGENTS.md` §0): no panics,
+//! other timecode libraries. Every input is treated as hostile (`docs/rules/never-crash.md` §0): no panics,
 //! bounded state, non-finite samples are read as silence.
 
 #![forbid(unsafe_code)]

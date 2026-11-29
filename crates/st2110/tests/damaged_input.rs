@@ -1,4 +1,4 @@
-//! Damaged-input fuzzing: network data is untrusted (AGENTS.md §0). Truncated, bit-flipped and
+//! Damaged-input fuzzing: network data is untrusted (docs/rules/never-crash.md §0). Truncated, bit-flipped and
 //! random datagrams and SDP texts must give errors, never panics, and never an image larger
 //! than the format allows.
 

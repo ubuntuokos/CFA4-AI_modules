@@ -230,7 +230,7 @@ milliszekundumait érinti. Mérés: AU-3, L-profil, CFA4-MIN.
 Hibakódok (angol, a felület fordít, #16): `AUDIT_WRITE_DENIED`, `AUDIT_CHAIN_CONFLICT`, `AUDIT_CHAIN_BROKEN`,
 `AUDIT_CHECKPOINT_MISMATCH`, `AUDIT_APPEND_ONLY`, `AUDIT_FLOAT_FORBIDDEN`, `AUDIT_SCHEMA_VERSION_UNKNOWN`,
 `AUDIT_PARTITION_DEFAULT_USED`, `DB_SERVER_MISSING`, `DB_UNAVAILABLE`. Sérült lánc, hiányzó partíció, teli lemez
-vagy elérhetetlen adatbázis: kezelt hiba, összeomlás nincs (AGENTS.md §0).
+vagy elérhetetlen adatbázis: kezelt hiba, összeomlás nincs (docs/rules/never-crash.md §0).
 
 **Nyitott (#51):** a „minden egy parancs” elv a Rust `crates/engine` parancsregiszterére épül. A BacklotHub
 üzleti parancsai Python-folyamatban futnak. Javaslat: a BacklotHub-szolgáltatás **saját parancsregisztert** kap

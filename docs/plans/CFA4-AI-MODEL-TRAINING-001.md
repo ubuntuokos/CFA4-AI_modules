@@ -68,7 +68,7 @@ a tanítási folyamatot, a tanítóadat-kezelést és a kiértékelést teszi ho
 11. Modell vagy adapter csak független kiértékelés és a felhasználó jóváhagyása után használható;
     a regisztráció nem aktivál.
 12. Natív Qt6 felület (nincs Streamlit); csak Ubuntu 26.04, amd64; Conda és Miniforge nem.
-13. Soha ne omoljon össze ([`AGENTS.md`](../../AGENTS.md) §0): a Rust Training Core ugyanazokat a
+13. Soha ne omoljon össze ([`docs/rules/never-crash.md`](../../docs/rules/never-crash.md) §0): a Rust Training Core ugyanazokat a
     szabályokat követi, a Python worker hibája a worker-folyamatban marad.
 
 ## 3. Architektúra
