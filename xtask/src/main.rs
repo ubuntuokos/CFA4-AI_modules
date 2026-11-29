@@ -146,6 +146,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("cinema-pkg", 1),
     ("live", 1),
     ("sandbox", 1),
+    ("expr", 1),
     ("vdb", 1),
     ("usd-probe", 1),
     ("tasks", 2),

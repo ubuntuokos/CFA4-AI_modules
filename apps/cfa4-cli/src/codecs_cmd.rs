@@ -204,6 +204,7 @@ static ROWS: &[Row] = &[
 const NOT_CODECS: &[&str] = &[
     "usd-probe",
     "vdb",
+    "expr",
     "audio-dsp",
     "hrtf",
     "audit",
