@@ -4069,6 +4069,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::silence::commands());
     v.extend(crate::social::commands());
     v.extend(crate::delivery_check::commands());
+    v.extend(crate::project_check::commands());
     v.extend(crate::variants::commands());
     v.extend(crate::voiceover::commands());
     v.extend(crate::narration::commands());
@@ -5389,7 +5390,17 @@ pub fn preview_transition(s: &Session, p: &Value, kind: TrackKind) -> Result<(Tr
     } else {
         cut - dur
     };
-    let tr = Transition { id: TransitionId(0), effect: instance, start: rate.snap(start), duration: dur, from, to, align: Default::default(), reverse };
+    let tr = Transition {
+        id: TransitionId(0),
+        effect: instance,
+        start: rate.snap(start),
+        duration: dur,
+        from,
+        to,
+        align: Default::default(),
+        reverse,
+        interchange: Default::default(),
+    };
     Ok((track, tr))
 }
 

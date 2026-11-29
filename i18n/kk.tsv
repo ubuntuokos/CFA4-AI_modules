@@ -3533,6 +3533,8 @@
 	Broadcast	Хабар тарату
 	Cancel Dynamic Trim	Динамикалық кесуден бас тарту
 	Cancel Queued Export	Кезектегі экспорттан бас тарту
+	Pause Queued Export	Кезектегі экспортты кідірту
+	Resume Queued Export	Кезектегі экспортты жалғастыру
 	Center align text	Мәтінді ортаға туралау
 	Change Mask	Масканы өзгерту
 	Clear All Events	Барлық оқиғаларды тазалау
@@ -4601,6 +4603,12 @@ export.summary	Low	төмен
 	software backend: {reason}	бағдарламалық бэкенд: {reason}
 	Start studio	Студияны іске қосу
 	Stop studio	Студияны тоқтату
+	Live Studio	Тікелей студия
+	Live Studio…	Тікелей студия…
+	Scenes	Көріністер
+	Sources	Көздер
+	Visible	Көрінетін
+	Add a scene, then a source to it.	Көрініс қосып, оған көз қосыңыз.
 	Add Studio Scene	Студия сахнасын қосу
 	Live	Тікелей
 # Credits: title, opening, chapter and lower-third pages filled from a graphics template (F10-C16)
@@ -5001,3 +5009,4 @@ export.summary	Low	төмен
 	DNx Coding	DNx кодтау
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-пен үйлесімді (FFmpeg негізіндегі құралдар үшін)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Өшірулі: SMPTE ST 2019-1 бойынша кодталады. Қосулы: FFmpeg DNx-ті қалай жазса, солай кодталады, FFmpeg негізіндегі құралдар үшін.
+	Check Project…	Жобаны тексеру…
