@@ -5009,4 +5009,77 @@ export.summary	Low	niska
 	DNx Coding	DNx kodiranje
 	FFmpeg-compatible (for FFmpeg-based tools)	Kompatibilno s FFmpegom (za alate temeljene na FFmpegu)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Isključeno: kodirano prema SMPTE ST 2019-1. Uključeno: kodirano kako FFmpeg zapisuje DNx, za alate izgrađene na FFmpegu.
+	Average	Prosjek
+	Preserve Luminance	Sačuvaj osvjetljenje
+	Spill Suppress	Potiskivanje prelijevanja
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Ubrzanje po zadatku
+	Accelerators (GPU / NPU)	Akceleratori (GPU / NPU)
+	Accelerators (GPU / NPU)…	Akceleratori (GPU / NPU)…
+	Codec	Kodek
+	Decode	Dekodiranje
+	Decoding & Encoding	Dekodiranje i kodiranje
+	Decoding & Encoding…	Dekodiranje i kodiranje…
+	Detect Again	Ponovno otkrij
+	Detecting…	Otkrivanje…
+	Detection failed: {error}	Otkrivanje nije uspjelo: {error}
+	Driver	Upravljački program
+	Encode	Kodiranje
+	Export ▸ {format}	Izvoz ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer pozadina: nije dostupna ({reason})
+	GStreamer backend: not part of this build	GStreamer pozadina: nije dio ove verzije
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer pozadina: {version} (zamjena za datoteke koje CFA4 ne otvara sam)
+	General compute	Opće računanje
+	Hardware & Devices	Hardver i uređaji
+	Hardware decode	Hardversko dekodiranje
+	Hardware decoder: {name}	Hardverski dekoder: {name}
+	Hardware only	Samo hardverski
+	Local AI	Lokalna UI
+	Local AI (speech, voices)	Lokalna UI (govor, glasovi)
+	Media & Playback	Mediji i reprodukcija
+	No GPU or NPU found: everything runs on the CPU.	Nije pronađen GPU ni NPU: sve radi na procesoru.
+	Node	Čvor
+	Not used	Nije korišteno
+	Notes	Napomene
+	On this machine	Na ovom računalu
+	PCI ID	PCI ID
+	Preview, compositing and effects	Pregled, kompozicija i efekti
+	Software	Softver
+	Tried in this order	Isprobano ovim redoslijedom
+	Unknown device	Nepoznat uređaj
+	Vendor	Proizvođač
+	Video decoding	Dekodiranje videa
+	Video encoding	Kodiranje videa
+	failed while running	nije uspjelo tijekom rada
+	left out by the preference	izostavljeno zbog postavke
+	no answer	nema odgovora
+	no suitable device	nema prikladnog uređaja
+	not found	nije pronađeno
+	not implemented yet	još nije implementirano
+	not in this build	nije dio ove verzije
+	switched off in the settings	isključeno u postavkama
+	vendor-locked backends are switched off	pozadine vezane uz proizvođača su isključene
+	Bi Linear X	Bilinearno X
+	Bi Linear Y	Bilinearno Y
+	Burst	Prasak
+	Checkerboard Small	Mala šahovnica
+	Clock	Sat
+	Cloud	Oblak
+	Curtain	Zavjesa
+	Diagonal (built in)	Dijagonala (ugrađena)
+	Horizontal Blinds	Vodoravne žaluzine
+	Linear X	Linearno X
+	Linear Y	Linearno Y
+	Luma Mask	Maska luminancije
+	Radial Bars	Radijalne trake
+	Spiral	Spirala
+	Spiral2	Spirala 2
+	Square2	Kvadrat 2
+	Square2 Bars	Kvadrat 2 trake
+	Symmetric Clock	Simetrični sat
 	Check Project…	Provjeri projekt…
+	Repair…	Popravi…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Prvo se čuva točna kopija ovog paketa u {snapshot}, s manifestom sažetaka i zapisnikom popravaka. Zatim se trenutni projekt ponovno izvozi kao {package}. Paket i njegovo izvješće ne mijenjaju se. Nastaviti?
+	Repair started: {package} (exact copy: {snapshot})	Popravak je pokrenut: {package} (točna kopija: {snapshot})
+	Repair failed: {error}	Popravak nije uspio: {error}
+	the engine sent no plan	mehanizam nije poslao plan

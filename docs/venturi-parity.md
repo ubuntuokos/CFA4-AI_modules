@@ -41,7 +41,7 @@ CFA4-gyel. A Kdenlive-tervben már szereplő tételeket **nem ismétli**, csak h
 **Átvételi szabályok (kötelező):** a Venturi kódja nem felel meg változtatás nélkül a CFA4
 szabályainak, ezért minden átvett részt át kell dolgozni:
 
-1. **Soha ne omoljon össze** (AGENTS.md §0): a Venturi nem tesztkódjában ~180 `unwrap`/`expect`
+1. **Soha ne omoljon össze** (docs/rules/never-crash.md §0): a Venturi nem tesztkódjában ~180 `unwrap`/`expect`
   van. Átvételkor `Result` + `?`, `get()`, telített aritmetika.
 2. **`unsafe` csak `crates/platform`-ban:** a Venturi `unsafe`-et használ a dekóderben, a
   kódolóban, a VST3-hosztban és a Wayland drag-and-dropban. Ezek nem vehetők át így.

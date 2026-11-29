@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
-# A binding of a non-Rust component (libobs, C; owner decision 2026-11-07, AGENTS.md §0.3,
+# A binding of a non-Rust component (libobs, C; owner decision 2026-11-07, docs/rules/never-crash.md §0.3,
 # docs/adr/0001-platform-ffi.md addendum of the same date). The workspace lints, except that
 # `unsafe_code` is `deny` instead of `forbid`: only `libobs::sys` opts in with
 # `#[allow(unsafe_code)]`, and every `unsafe` block carries a `// SAFETY:` comment. libobs itself

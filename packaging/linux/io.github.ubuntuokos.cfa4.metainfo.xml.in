@@ -22,9 +22,9 @@
   <launchable type="desktop-id">io.github.ubuntuokos.cfa4.desktop</launchable>
   <icon type="stock">io.github.ubuntuokos.cfa4</icon>
   <!-- Use portable AppStream URL types; CFA4 validation targets Ubuntu 26.04. -->
-  <url type="homepage">https://github.com/ubuntuokos/CinemaFundArchitecture4</url>
-  <url type="bugtracker">https://github.com/ubuntuokos/CinemaFundArchitecture4/issues</url>
-  <url type="help">https://github.com/ubuntuokos/CinemaFundArchitecture4</url>
+  <url type="homepage">https://github.com/CFA4-video-editor/CinemaFundArchitecture4</url>
+  <url type="bugtracker">https://github.com/CFA4-video-editor/CinemaFundArchitecture4/issues</url>
+  <url type="help">https://github.com/CFA4-video-editor/CinemaFundArchitecture4</url>
   <categories>
     <category>AudioVideo</category>
     <category>Video</category>

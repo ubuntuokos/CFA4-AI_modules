@@ -46,7 +46,7 @@ zárja ki. A B később külön döntéssel jöhet, ha a mérés szerint az FFmp
 
 | # | Követelmény | Ellenőrzés |
 |---|-------------|------------|
-| N1 | A CUDA Array-kimenet csak akkor fut, ha a meghajtó ≥ 610 és a dekóder képessége megvan; különben a mai út, hibaüzenet nélkül. A „never crash” szabály (AGENTS.md §0) szerint semmilyen meghajtóhiba nem állítja le az alkalmazást. | Egységtesztek a döntésre (álmeghajtó-verziókkal); a meglévő NVDEC-tesztek változatlanul zöldek. |
+| N1 | A CUDA Array-kimenet csak akkor fut, ha a meghajtó ≥ 610 és a dekóder képessége megvan; különben a mai út, hibaüzenet nélkül. A „never crash” szabály (docs/rules/never-crash.md §0) szerint semmilyen meghajtóhiba nem állítja le az alkalmazást. | Egységtesztek a döntésre (álmeghajtó-verziókkal); a meglévő NVDEC-tesztek változatlanul zöldek. |
 | N2 | Az FFI-szerkezetek bájtra egyeznek az SDK 13.1 fejléceivel. | `abi_tests.rs` bővítése (méret, mezőeltolás), mint a mostani NVDEC/NVENC-kötéseknél. |
 | N3 | A kép bitre ugyanaz, mint a mai úton. | Teszt: ugyanaz a H.264/HEVC minta a két úton, bitazonos kimenet (NVIDIA-gépen; CI-ben kihagyva, a halasztott fizikai tesztek közé). |
 | N4 | Mérés a referenciagépen (RTX A4000, a számítási kártya): dekódolási idő és CPU-terhelés a két úton, 1080p és 4K, H.264 és HEVC 10 bit. A meghajtó verziója a jelentésbe kerül, és a [`reference-machine.md`](../development/reference-machine.md)-be is. | Mérési jelentés a `docs/audit/` alatt; ha a fizikai mérés kimarad, sor a [`deferred-physical-tests.md`](../development/deferred-physical-tests.md) listában. |

@@ -36,7 +36,7 @@ Javítás az előző leltárhoz: a `lumit-eval` sor „kifejezésmotor” besoro
 | Veremmélység | A donor a verem helyi változójának címéből méri a mélységet (`stack_here`); `unsafe` nincs (statikus keresés: nincs találat), de a módszer platform- és fordítófüggő | determinisztikus, explicit mélységszámlálóra érdemes cserélni (V-E3 miatt) |
 | Márka | A donor `prelude.js` és a crate a donor márkanevét hordozhatja a fájlfejlécekben | átvételkor semleges név, eredetfejléc a VFX-0b szabálya szerint |
 | Platform | A webes (`wasm32`) ág a donor `Cargo.toml`-jában külön szakaszban van | **nem** vesszük át (csak Linux) |
-| Eredet | Az AE-kompatibilitás viselkedési referencia; a csatolt `prelude.js` Adobe-kódot nem tartalmazhat | átvétel előtt soronkénti eredetnézés (`AGENTS.md` §1 tiszta szoba) |
+| Eredet | Az AE-kompatibilitás viselkedési referencia; a csatolt `prelude.js` Adobe-kódot nem tartalmazhat | átvétel előtt soronkénti eredetnézés (`docs/rules/assets.md` §1 tiszta szoba) |
 
 ## 5. Javaslat (a VFX-1 audit előzetes döntése, tulajdonosi jóváhagyásra)
 

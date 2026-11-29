@@ -1,320 +1,95 @@
-# CFA4 — developer rules (Linux x86_64/AMD64 only; Rust / Cargo / Python / Qt 6)
+# CFA4 – kötelező szabályok (mag)
 
-> **CFA4 PR rules (owner decision, 2026-10-27): read [`docs/coordination.md`](docs/coordination.md).**
-> Only the designated merge coordinator merges into `main`. Every other session: branch from a
-> fresh `main`, one topic per PR, never build on another open PR, never merge, and never push to,
-> rebase or close another session's PR or branch (no collector/integration PRs).
+Ez a fájl minden munkamenetben automatikusan betöltődik (Claude: a `CLAUDE.md` importálja; Codex: magától).
+Minden ember és MI-ügynök számára kötelező. A részletek a hivatkozott dokumentumokban vannak; ütközésnél ez a fájl nyer.
+Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[kézi]** = neked kell betartanod.
 
-This CFA4-specific section takes priority over inherited upstream platform and frontend
-instructions below. Existing engine safety, clean-room codec implementation, open-asset
-attribution and original copyright/licence requirements remain in force.
+## 0. Hogyan olvasd ezeket a szabályokat
 
-- Sole supported build and release target: **Linux x86_64 / AMD64**
-  (`x86_64-unknown-linux-gnu`). Do not add Android, AArch64/ARM64, RISC-V,
-  Windows, macOS, FreeBSD or WebAssembly build/release workflows.
-  Historical source and cross-platform Cargo.lock entries can remain until
-  an audited refactor; do not manually delete transitive lockfile dependencies.
-- CI: automatic PR/push checks must stay quick. The only automatic compile step
-  is the required `cargo-check` gate (`.github/workflows/pr-check.yml`: type-check
-  of libraries and binaries, no tests; owner decision 2026-10-31). Full Rust,
-  Python, Qt6, vendored-library and FFmpeg tests require an explicit GitHub
-  Actions workflow_dispatch or PR `cfa4-full-validation` label event (remove
-  then re-add the label for a repeat). Verify all jobs before merge.
-- Keep the existing Rust media engine. Python is permitted for development tooling and a
-  separate Qt 6/PySide6 frontend; do not duplicate codecs in Python or break the Rust workspace.
-- **BacklotHub business logic in Python** (owner decision, 2026-11-02, BacklotHub #21): in the
-  BacklotHub (CFA4-BACKLOTHUB-001) and its shared libraries (`cfa4_audit`, ADR 0008; the `cfa4_files`
-  catalogue, ADR 0009), a component is written in Python when its reliable operation is more reasonably
-  guaranteed there. It runs outside the editor process (BacklotHub service), never in the media path,
-  and the "Non-Rust components" rule below applies to it unchanged.
-- **Port or keep the original language** (owner decision, 2026-11-03): reusable code is ported to
-  Rust by default. When a port would take disproportionately long, the code may stay in its original
-  language (C++, Python, …) **if it does not slow CFA4 down**. In practice it then runs outside the
-  editor process, as a supervised worker or external program behind a Rust interface (for AI: the
-  ADR 0006 worker protocol), so a crash is an error and never a CFA4 crash; "does not slow down" is
-  measured on the reference machine (playback and render frame times unchanged while it runs). The
-  licence rules below still apply (headers kept, reused-code register row), and the in-process
-  rules (pure Rust, no `unsafe`, layering) are unchanged. Record the port-vs-keep reason in the plan
-  or ADR that brings the code in.
-- **Licence: GPL-3.0-or-later** (`LICENSE`; policy in [docs/licensing.md](docs/licensing.md)).
-  This overrides every inherited "MIT OR Apache-2.0 only" / "no GPL/LGPL" rule below.
-  - Code MAY be reused from GPL-3.0-compatible projects (GPL-2.0-or-later, GPL-3.0, LGPL,
-    MIT/BSD/Apache-2.0/MPL-2.0…), e.g. Kdenlive, OpenShot, Audacity, Krita, Subtitle Edit, MLT,
-    Shotcut, LAME (docs/licensing.md §3): check every file header, keep the original copyright/licence
-    headers and add a row to the reused-code register (docs/licensing.md §5) in the same commit.
-    FFmpeg (LGPL-2.1-or-later, optional GPL-2.0-or-later parts) and x264/x265 (GPL-2.0-or-later)
-    still need a per-file header check before anything is reused.
-  - NEVER reuse GPL-2.0-only (e.g. HandBrake), AGPL, unlicensed or proprietary code (Adobe,
-    DaVinci Resolve) in CFA4's own code. Reimplement the capability or call the program as an external process.
-  - **AGPL-3.0 as an optional worker** (owner decision 2026-11-22, lifts the blanket AGPL ban):
-    AGPL-3.0 code and models (e.g. Ultralytics YOLO) may run as a separately downloaded, optional
-    worker in its own sandboxed process, like non-commercial workers (CFA4-AI_modules ADR 0008 §8).
-    Never in the CFA4 process, never copied or ported into CFA4's code, and never a default.
-    The worker records its licence; its source, and the corresponding source of each AGPL-licensed
-    model or dataset component, is offered with it (AGPL-3.0 §13); the UI names
-    the licence. Details: [`docs/licensing.md`](docs/licensing.md) §3.
-  - Dependencies must use GPL-3.0-compatible licences and pass `cargo deny check licenses`
-    (`deny.toml`); GPL-2.0-only and AGPL dependencies are not allowed in CFA4's own crates
-    (an AGPL worker is a separate program, not a dependency).
-  - **No paid or commercial part** (owner decision 2026-11-08, replaces the 2026-10-24 paid-extras
-    model): never add paid extras or editions, licence keys, trials, usage or resolution limits,
-    watermarks or paid support tiers, in the core, AI workers, packages or plans. CFA4 is supported
-    only by voluntary donations, which unlock nothing. No proprietary (non-GPL) code extras,
-    in-process or separate, and no proprietary plug-ins (docs/licensing.md §4).
-  - Inherited upstream code keeps its MIT/Apache notices (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`).
-  - PySide6/Qt6 (LGPLv3) is compatible. The .deb and the tarball use Ubuntu's `python3-pyside6.*`;
-    the AppImage and the Flatpak carry PySide6 / Qt 6 unmodified and replaceable (owner decision
-    2026-11-09; rules in [docs/development/linux.md](docs/development/linux.md), "Python / Qt license
-    and origin requirements").
-- Upstream brand names, marks and icons are removed from CFA4 and must not be reintroduced
-  (`python/tests/test_independence.py` guards this). Retain the upstream MIT/Apache copyright
-  notices in `LICENSE-MIT`, `NOTICE`, `vendor/*/*/NOTICE` and the `ATTRIBUTION.md` author columns.
-- **Media backends** ([ADR 0005](docs/adr/ADR-0005-media-backends.md)): our own Rust engine is the base. Supplementary
-  backends (FFmpeg ≥ `CFA4_FFMPEG_MIN_VERSION` (`packaging/ffmpeg-version.env`), linked and shipped only through the `cfa4-ffmpeg` crate (`crates/ffmpeg`, no `unsafe`),
-  GPL-3 build only, never `--enable-nonfree`, no copied FFmpeg source; the GStreamer that Ubuntu ships in its repositories as the default, plus an
-  isolated CFA4-owned runtime (`cfa4-gstreamer-runtime`, `/opt/cfa4/gstreamer`, no patent-restricted
-  elements) only when a feature needs a newer version, never replacing the system one; further engines later)
-  are registered with the automatic task router (`cfa4-route`, ADR 0004) and picked by its table,
-  default order own hardware paths → own software codecs → FFmpeg → GStreamer (`crates/route/routing.toml`). Callers use only the engine's
-  interfaces through the router, never a backend directly; order changes need tests and measurement.
-  The pinned ffmpeg/ffprobe CLI (version in `packaging/ffmpeg-version.env`) stays a separate external test oracle and fixture generator.
-- **GStreamer** ([ADR 0002](docs/adr/ADR-0002-gstreamer-backend.md)) is an optional supplementary
-  backend in `crates/gstreamer` (`cfa4-gstreamer`, feature `gstreamer`, off by default in dev builds;
-  release packages build with it and depend on Ubuntu's GStreamer packages: Depends for the core
-  libraries, Recommends for the plugins; never bundled; ADR 0002 step 6), dynamically
-  linked from the system (LGPL-2.1-or-later) through the safe gstreamer-rs API: no `unsafe`, no
-  copied GStreamer code, no `ugly`/`libav` plugin sets in the plan. The Rust engine stays primary and
-  is always the fallback; GStreamer and FFmpeg (ADR 0005) are the exceptions to the inherited "pure
-  Rust in the product" rule.
-- **Non-Rust components** (owner decision, 2026-11-07; [ADR 0001](docs/adr/0001-platform-ffi.md)
-  addendum of the same date). A component written in another language (C, C++ or other: codec
-  libraries, tools, runtimes) conflicts with CFA4's rules **only if it slows CFA4 down**
-  (playback, seek, UI responsiveness, export, start-up), as measured on the reference machine
-  ([`docs/development/reference-machine.md`](docs/development/reference-machine.md)). Step-by-step
-  implementation is allowed: large components may stay in their own language for now and are
-  rewritten in Rust over later releases. The other rules still apply to them unchanged: never crash
-  (§0), the licence rules above, the media-backend routing (`cfa4-route`), vendor neutrality, and the
-  `cfa4-restricted-extras` model for patent-encumbered components
-  ([docs/licensing.md](docs/licensing.md) §7).
-- **Conditionally excluded technologies: the performance gate** (owner decision, 2026-11-28;
-  [CFA4-RULE-PERF-GATE-001](docs/plans/CFA4-RULE-PERF-GATE-001.md)). A technology CFA4 earlier
-  excluded or did not prefer is not banned outright: it may be used if it provably does not degrade CFA4's operation, performance,
-  stability or user experience. An excluded technology is not an automatically rejected donor:
-  the agent must examine whether integration, optimisation, isolation or optional background
-  processing makes it usable without slowing CFA4 down.
-  - **Check before bringing it in:** performance (no measurable slow-down of core operation);
-    resources (no unjustified CPU, RAM, VRAM, storage or I/O load); responsiveness (GUI,
-    timeline, preview, media import, search and interactive work stay as fast); concurrency (it
-    does not block CFA4's concurrent modules and jobs); stability (no unacceptable rise in errors,
-    hangs, crashes or data loss, §0); integration (no needless new processes, services,
-    dependencies or separate infrastructure); scalability (no unacceptable bottleneck with large
-    projects, long videos, several concurrent jobs or large media libraries); fallback (where
-    reasonable, an alternative mode for when it overloads or underperforms).
-  - **Decision:** it may be used if its effect on CFA4 is acceptable and its benefits justify it.
-    If it slows CFA4 down: (1) optimise the integration; (2) if needed, move it to isolated,
-    background or scheduled processing; (3) where possible, use adaptive resource management;
-    (4) if the slow-down cannot be brought to an acceptable level, it does not go into that
-    operating path.
-  - **Evidence:** performance claims rest on measurement, benchmarks, profiling or other
-    verifiable technical evidence, taken on the reference machine
-    ([`docs/development/reference-machine.md`](docs/development/reference-machine.md)) and
-    recorded in the plan or ADR that brings the technology in. Without measured evidence,
-    suitability may only be marked as a preliminary proposal, never as verified compliance.
-  - **Priority:** the performance of CFA4's core operation comes before adding supplementary
-    technologies.
-  - **Scope:** this gate decides performance only. It does not lift the licence rules above
-    (GPL-2.0-only, AGPL in-process, proprietary code and plug-ins, closed protocols), vendor
-    neutrality, the `cfa4-restricted-extras` model, the security layer (CFA4-SECURITY-001) or
-    §0–§2; a technology excluded for one of those reasons stays excluded unless the owner
-    decides otherwise.
-  - **Excluded outright, the gate does not apply** (owner decision, 2026-11-28): Conda and its
-    family (Anaconda, Miniconda, Miniforge, Mamba, micromamba, conda-forge environments) are never
-    used in CFA4: not in the product, the packages, CI, development tooling or AI workers. Python
-    dependencies come from Ubuntu's packages or a `venv`/`pip` environment.
-- **Translations live in `i18n/`** (owner decision, 2026-11-09). Every interface translation of
-  every CFA4 part (the Qt GUI, engine command and menu labels, credits, live graphics and the live
-  studio, and every part still to come) goes in the top-level `i18n/` directory, one catalog per
-  language in the shared TSV format, with its `.attribution` sidecar where one is needed. No part
-  keeps its own translation directory, and no frontend's source tree (`crates/ui-egui`, which is
-  being retired) owns them. The catalogs have moved there (`crates/ui-egui/src/i18n/` now holds only
-  the loader code, and `python/cfa4_qt/i18n.py` reads `i18n/`); add new or changed strings only to
-  `i18n/<code>.tsv` and create no catalog directory anywhere else.
-- **GPU/accelerator vendor neutrality:** features must not depend on one GPU vendor. NVIDIA paths
-  (NVDEC/NVENC, CUDA) are allowed only next to an AMD/Intel path (VA-API, Vulkan, NPU where
-  available) or the CPU fallback.
-- **Qt 6 GUI** (`python/cfa4_qt/`, [docs/qt-gui.md](docs/qt-gui.md)) is the CFA4 editor frontend;
-  every new UI feature goes there. The migration is not complete: the egui editor stays, frozen (bug
-  and security fixes only), until the Qt 6 GUI does point by point everything it does
-  ([docs/qt-parity.md](docs/qt-parity.md)) and the owner approves its removal.
-- Primary setup reference: [docs/development/linux.md](docs/development/linux.md).
+- **R0.1** Ha egy szabály kétféleképp érthető, a **szűkebb, szigorúbb** olvasat érvényes. Ha ez megakasztja a munkát, állj meg, és a PR-odban kérdezz; ne dönts magad. [kézi]
+- **R0.2** Tulajdonosi döntést nem nyitsz újra, és nem kérdezel rá újra. Ha egy kérdésre van dokumentált döntés (ADR, `docs/coordination-log.md`, ez a fájl), azt követed. [kézi]
+  - Ez NEM jelenti, hogy egy régebbi döntést követhetsz, ha egy újabb felülírta: mindig a legutóbbi dátumú döntés érvényes.
+- **R0.3** Ami itt nem szerepel, de a `VISION.md`-vel ellentétes, azt nem csinálod meg: jelzed a tulajdonosnak. [kézi]
+- **R0.4** A gép adatait a [`docs/development/reference-machine.md`](docs/development/reference-machine.md)-ből veszed, a tulajdonostól soha nem kérdezed meg. [kézi]
+- **R0.5** **A hivatkozott részletes dokumentumok minden szabálya ugyanúgy kötelező, mint ez a fájl.** A mag összefoglal és sorrendet ad, de nem írja felül a részleteket. Mielőtt egy területen dolgozol (licenc, asset, CI, PR-kezelés, háttérmotor), elolvasod a hozzá tartozó részletes dokumentumot. [kézi]
+  - Ez NEM jelenti, hogy ami csak a részletekben szerepel, az ajánlás: az is szabály.
+- **R0.6** Új „meglepetés” után a tulajdonos döntése egy új R-sorként és egy „Ez NEM jelenti” sorként kerül ide, nem új bekezdésként. [kézi]
 
----
+## 1. Munkamenet, ág, PR (részletek: [`docs/coordination.md`](docs/coordination.md))
 
-# CFA4 — rules for agents and contributors
+- **R1.1** Fejlesztés (kód, teszt, CI, csomagolás) csak tulajdonos által jóváhagyott terv alapján indul. [kézi]
+  - Ez NEM jelenti, hogy egy általános „folytasd” vagy „haladj” engedély jóváhagyott terv nélküli munkára is vonatkozik.
+- **R1.2** Ha a munka eltérne a terv lépéseitől, sorrendjétől vagy átvételi feltételeitől, **megállsz**, leírod a javasolt módosítást, és jóváhagyást kérsz. [kézi]
+- **R1.3** Csak a saját projekteden dolgozol (a terv, ADR vagy issue, amellyel a munkamenet indult). Másik projektből feladatot nem veszel át. [kézi]
+  - Ez NEM jelenti, hogy egy „logikus következő lépés” átnyúlhat más projektbe, akkor sem, ha az a projekt áll.
+- **R1.4** Átfedést vagy ütközést más projekttel a PR-odban jelzed, és az érintett részen nem dolgozol tovább. A tulajdonos és a gazda döntése végleges. [kézi]
+- **R1.5** Új ágat mindig friss `main`-ből nyitsz; nyitott PR ágára nem építesz. [kézi]
+- **R1.6** Egy PR = egy téma. [kézi]
+- **R1.7** **A `main`-be csak a beolvasztási gazda olvaszt be, és csak a tulajdonos ugyanabban a gazda-hívásban adott jóváhagyásával.** [kézi]
+  - Ez NEM jelenti, hogy beolvaszthatsz, ha a tulajdonos fiókjával dolgozol, ha magadat gazdának nevezed, vagy ha a tulajdonos egy másik PR-ra vagy korábban adott engedélyt.
+- **R1.8** Más munkamenet PR-jához és ágához nem nyúlsz: nem pusholsz rá, nem rebase-eled, nem zárod le, nem gyűjtöd be egy saját PR-ba. Gyűjtő-PR-t csak a gazda nyithat (köteg, coordination §3a). [CI: a push-t a `cfa4-branch-ownership` fogja; a lezárás és a gyűjtés kézi]
+  - Ez NEM jelenti, hogy egy ütközés miatt „segítségképpen” megoldhatod a másik PR-t.
+- **R1.9** Minden PR leírásában: `Munkamenet: https://claude.ai/code/session_…`; minden commit végén `Claude-Session:` sor. [CI: `cfa4-branch-ownership`]
+- **R1.10** Közös fájlokban (kodek-regiszter, effektlisták, `i18n/*.tsv`, `docs/*-parity.md`, `Cargo.toml`, `Cargo.lock`) csak a saját soraidat adod hozzá; nem rendezed át, nem formázod újra. [kézi]
+- **R1.11** Új témát csak akkor kezdesz, ha 30-nál kevesebb nyitott PR van, vagy a tulajdonos kifejezetten kéri. [kézi]
+- **R1.12** Kész PR-t „Ready for review”-nak jelölsz; magad nem olvasztod be. Munka végén nem marad PR nélküli vagy ideiglenes ágad. [kézi]
+- **R1.13** Kockázatos PR-on (coordination §2.9 listája) CodeRabbit-ellenőrzést kérsz, és csak hibátlanul adod át; máshol nem kérsz. [kézi]
+- **R1.14** Minden terv, jelentés és felmérés Markdown-fájlként a `docs/plans/` mappába kerül, PR-ral; nem maradhat a beszélgetésben vagy külső felületen. [kézi]
+- **R1.15** Kihagyott fizikai tesztről sort írsz a [`docs/development/deferred-physical-tests.md`](docs/development/deferred-physical-tests.md)-be. [kézi]
+- **R1.16** A saját PR-od ágára csak addig pusholsz, amíg az a tiéd. Ha a tulajdonos másik munkamenetnek adta át (`Átadva:`), vagy a gazda átvette (`Gazda átvette:`), nem pusholsz rá többet, csak megjegyzést írsz (coordination §2.12–2.13). [CI: `cfa4-branch-ownership`]
+- **R1.17** A gazdát csak a tulajdonos jelöli ki (`/gazda`). Fejlesztő munkamenet nem lép gazda szerepbe, a gazda pedig csak a tulajdonos utasítására cselekszik. [kézi]
 
-> **CFA4: read [`VISION.md`](VISION.md) first.** It defines the project goal (Qt6 GUI on every graphical Ubuntu flavour, combined media tools, local AI) and the priority order. If a plan, PR or audit contradicts it, report the conflict to the owner instead of resolving it silently.
+## 2. Soha ne omoljon össze (részletek: [`docs/rules/never-crash.md`](docs/rules/never-crash.md))
 
-> **Always read [`docs/development/reference-machine.md`](docs/development/reference-machine.md) too** (owner decision, 2026-11-02). It records the owner's reference machine (hardware, OS, GPUs) and how to measure on it (minimum-spec limits, CPU-only runs). Take machine data from there; never ask the owner for it again.
+Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön, mint új funkció.
 
-> **Skipped physical tests are recorded** (owner decision, 2026-11-22): every physical test the owner decides to skip (reference-machine measurement, real hardware, camera, display or network trial) gets a row in [`docs/development/deferred-physical-tests.md`](docs/development/deferred-physical-tests.md), with what to measure, the command, the substitute result and the reason ([`docs/coordination.md`](docs/coordination.md) §2.14).
+- **R2.1** Hibát `Result<T, E>`-vel adsz vissza, `?`-lel továbbítod; a UI jelzi a hibát és fut tovább. [kézi]
+- **R2.2** Teszten kívül nincs `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`. [CI: clippy a „tiszta” crate-ekben; a többiben kézi, amíg mindegyik tiszta nem lesz]
+- **R2.3** Nincs `unsafe`, kivéve a `crates/platform` és a jóváhagyott nem-Rust komponensek kötéseit, `// SAFETY:` megjegyzéssel. [CI: `unsafe_code = "forbid"`]
+- **R2.4** Minden bemenetből származó szám ellenséges: `get()` indexelés, `checked_*`/`saturating_*`, nincs nullával osztás, korlátos foglalás, korlátos rekurzió. [kézi]
+- **R2.5** Minden szál és háttérmunka `catch_unwind` alatt fut; a lock-mérgezés nem végzetes. [kézi]
+- **R2.6** Minden összeomlás-javításhoz regressziós teszt jár, amely a javítás előtt elbukott volna. [kézi]
 
-These rules apply to every human and AI contributor. `CLAUDE.md` holds the working instructions; this
-file holds the rules that must never be broken. When the two disagree, this file wins.
+## 3. Licenc (részletek: [`docs/licensing.md`](docs/licensing.md))
 
-## 0. Never crash
+- **R3.1** A CFA4 GPL-3.0-or-later. Kód GPL-3-kompatibilis forrásból átvehető, ha a fájlfejlécet megtartod, és ugyanabban a commitban sort írsz az átvett-kód nyilvántartásba (licensing §5). [kézi]
+- **R3.2** **Soha** nem veszel át GPL-2.0-only (pl. HandBrake), AGPL, licenc nélküli vagy zárt kódot (Adobe, DaVinci Resolve) a CFA4 saját kódjába. [kézi]
+  - Ez NEM jelenti, hogy AGPL egyáltalán nem használható: külön letöltött, opcionális, saját sandboxolt folyamatban futó workerként igen (licensing §3).
+- **R3.3** Függőség csak GPL-3-kompatibilis licenccel. [CI: `cargo deny check licenses`]
+- **R3.4** Nincs fizetős vagy kereskedelmi rész: nincs licenckulcs, próbaidő, korlát, vízjel, fizetős támogatás, zárt kiegészítő vagy plugin. [kézi]
+- **R3.5** A felső projekt márkanevei és jelei nem kerülhetnek vissza; a felső MIT/Apache szerzői jogi közleményei maradnak. [CI: `test_independence.py`]
 
-People trust CFA4 with hours of work. A malformed file, a bad command or MCP parameter, a corrupt
-preset or project, an odd keystroke or a full disk must give an error the user (or agent) can act on,
-never a crash and never lost work. **This rule outranks feature work:** don't ship a feature by adding a
-panic path, and fix a crash before building on top of it. 
+## 4. Assetek (részletek: [`docs/rules/assets.md`](docs/rules/assets.md))
 
-1. **Fail with `Result<T, E>`.** Return the crate's error type and propagate with `?`; add context
-   (`map_err`, an error variant) instead of discarding it. In the UI, report the error (status bar, error
-   dialog) and carry on.
-2. **No panicking shortcuts outside tests:** no `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!`
-   or `unimplemented!`. Use `?`, `ok_or(..)?`, `let Some(x) = .. else { return Err(..) }`, `if let`, or a
-   fallback that is truly correct (never one that silently corrupts a project). An unfinished feature
-   returns an "unsupported" error. The only exception is a call that is provably infallible from local
-   code alone (a literal that always parses): a single-item `#[allow(clippy::expect_used)]` with the reason.
-3. **No `unsafe`** (`unsafe_code = "forbid"` for the workspace). The exceptions are
-   the bindings of non-Rust components allowed by the owner decision of 2026-11-07 (CFA4 section
-   above; [ADR 0001](docs/adr/0001-platform-ffi.md) addendum), which follow the same containment
-   rules as `crates/platform`, and
-   `crates/platform`, which needs `unsafe` to call the operating system's media APIs (hardware
-   video decoding through VA-API and NVDEC; NVENC hardware encoding) and does nothing else. It
-   uses `unsafe_code = "deny"` with `#[allow(unsafe_code)]` only on its FFI modules, a
-   `// SAFETY:` comment on every `unsafe` block, a safe `Result`-returning public API, and the
-   pure-Rust decoder as the tested fallback ([ADR 0001](docs/adr/0001-platform-ffi.md)).
-4. **Every input-derived number is hostile.** Media files, project and interchange files, presets, fonts,
-   CLI / MCP / control-channel parameters and UI state are untrusted. Index and slice with `get()` (or
-   validate bounds once, up front, for a hot loop); slice strings only at char boundaries; use
-   `checked_*` / `saturating_*` for lengths, offsets and counts; never divide by a value that can be zero
-   (frame rates, timescales, sample rates, sizes); don't cast negative or NaN values to integers; don't
-   call `clamp` with bounds that can cross; cap allocations sized by input.
-5. **Bound recursion and loops.** Projects can be cyclic (nested sequences) or deeply nested: walk them
-   with seen-sets or depth limits.
-6. **Don't cascade.** Lock poisoning is not fatal: `lock().unwrap_or_else(PoisonError::into_inner)`.
-   Every thread or job (export, previews, proxies, decoding workers…) runs under `catch_unwind` and
-   reports a failure as an error: a dead worker leaves monitors blank or jobs "running" forever.
-7. **Last-resort guard.** The panic hook (`crates/ui-egui/src/crash.rs`) logs every panic, and the UI pass
-   runs under `catch_unwind`, so an escaped panic becomes an error window and the session (and unsaved
-   project) survives. It is a safety net, not a substitute for rules 1–6. Keep `panic = "unwind"`.
-8. **Prove it.** Every crash fix comes with a small synthetic regression test that panicked before the
-   fix. Parsers and decoders get mutation-fuzz tests (truncation, bit flips, corrupt sizes) run under
-   `catch_unwind`; new commands get hostile-parameter tests. Fuzzer findings become tests.
-9. **Enforced:** clean crates carry `#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic,
-   clippy::unimplemented, clippy::todo, clippy::unreachable)]` (moving to `[workspace.lints.clippy]` once
-   every crate is clean). `clippy.toml` allows them in tests: a failing test should fail loudly.
+- **R4.1** **Soha semmilyen Adobe-asset**: ikon, kép, betűtípus, LUT, preset, sablon, hang, képernyőkép, és ezek átrajzolt vagy „ihletett” másolata sem. [kézi]
+- **R4.2** Minden asset nyílt licencű (vagy saját munka, GPL alatt), és van `X.attribution` kísérőfájlja és `ATTRIBUTION.md`-sora. [CI: `cargo xtask assets`]
+- **R4.3** Ha egy asset licence ismeretlen vagy bizonytalan, nem kerül be. [kézi]
+- **R4.4** A CFA4-logó (`assets/cfa4/`) a tulajdonos saját jele, nem GPL: csak változatlanul használható. [kézi]
+- **R4.5** Új betűtípus-fájl nem kerül a repóba (extra-fonts, `CFA4_FONTS_DIR`); a `plan/premiere/` anyaga soha nem kerül commitba. [kézi]
+- **R4.6** Adobe-alkalmazáscsomag tartalmát nem olvasod, nem bontod szét, nem másolod; kodeket nyilvános specifikációból valósítasz meg. [kézi]
 
-## 1. Assets: no Adobe artwork, every asset licensed and attributed
+## 5. Platform és architektúra (részletek: [`docs/rules/platform.md`](docs/rules/platform.md))
 
-This rule is absolute. Breaking it is the most serious mistake a contributor can make on this project.
+- **R5.1** Egyetlen cél: Linux x86_64 (`x86_64-unknown-linux-gnu`). Más platformra build- vagy kiadási workflow nem kerül be. [kézi]
+- **R5.2** A saját Rust-motor az alap. FFmpeg és GStreamer csak kiegészítő háttér, kizárólag a `cfa4-route` routeren át; hívó soha nem hív hátteret közvetlenül. [kézi]
+- **R5.3** Nincs GPU-gyártóhoz kötött funkció: NVIDIA-út csak AMD/Intel-út vagy CPU-tartalék mellett. [kézi]
+- **R5.4** Nem-Rust komponens akkor engedett, ha nem lassítja a CFA4-et (mérés a referenciagépen); a többi szabály rá is vonatkozik. Átvett kódot alapból Rustra portolsz; eredeti nyelven csak akkor maradhat, ha a portolás aránytalanul hosszú, és szerkesztőfolyamaton kívül, Rust-interfész mögött fut. Az okot a tervbe vagy ADR-be írod. [kézi]
+- **R5.4a** A BacklotHub és közös könyvtárai (`cfa4_audit`, `cfa4_files`) Pythonban készülhetnek, de csak szerkesztőfolyamaton kívül, soha a médiaútban. [kézi]
+- **R5.5** Kizárt vagy nem preferált technológia csak mért bizonyítékkal használható, hogy nem rontja a működést (teljesítménykapu, CFA4-RULE-PERF-GATE-001). [kézi]
+  - Ez NEM jelenti, hogy a teljesítménykapu feloldja a licenc-, biztonsági vagy gyártósemlegességi tilalmat.
+- **R5.6** Conda és rokonai (Anaconda, Miniconda, Mamba…) soha, sehol. [kézi]
+- **R5.7** Minden új felület a Qt6 GUI-ba (`python/cfa4_qt/`) kerül; az egui csak hiba- és biztonsági javítást kap. [kézi]
+- **R5.8** Minden fordítás az `i18n/<nyelv>.tsv`-be kerül; máshol nincs fordítási könyvtár. [kézi]
+- **R5.9** Rétegezés: L5 alatt nincs egui/eframe/winit/rfd/cpal függőség. [CI: `cargo xtask layers`]
+- **R5.10** Minden idő `cfa4_time::Tick`; naptári idő csak `chrono`-val. [kézi]
 
-**What counts as an asset:** any image, icon, cursor, logo, illustration, screenshot, font, colour LUT,
-preset, template, sound, music, video, 3D model, or other non-code media. This covers files in the
-repository, bytes embedded in code (`include_bytes!`, base64, data URIs), and data hard-coded to
-reproduce an image (for example, point lists traced from someone else's icon).
+## 6. Minőségi kapuk és CI
 
-1. **Never use Adobe iconography, images or other Adobe assets**, in any form:
-   - no icons, cursors, logos, splash screens, UI artwork or screenshots from any Adobe product;
-   - no Adobe fonts, LUTs, presets, templates, sound effects, stock media or sample projects;
-   - no traced, redrawn, recoloured or "inspired-by" copies of Adobe icons. Our icons may follow generic
-     conventions (a play triangle, a razor blade, a stopwatch), but each must be drawn from scratch
-     without reference to Adobe's artwork.
-2. **Every asset must be open**: open-source licensed (MIT, Apache-2.0, BSD, ISC, zlib, SIL OFL…),
-   public domain / CC0, or Creative Commons (CC BY or CC BY-SA; no NC/ND licences), **or** created by a
-   contributor who owns it and licenses it to the project under the project licence (GPL-3.0-or-later;
-   inherited upstream assets keep MIT OR Apache-2.0).
-   If the licence is unknown or unclear, the asset does not go in.
-3. **Every asset needs an attribution sidecar.** Next to each asset file `X`, add `X.attribution` with:
-   ```text
-   asset:        <file name>
-   title:        <what it is>
-   author:       <creator / copyright holder>
-   source:       <URL, or "original work" for contributor-made assets>
-   license:      <SPDX id or licence name>
-   license-file: <path to the licence text, if the licence requires shipping it>
-   added:        <YYYY-MM-DD> by <contributor>
-   notes:        <how it was made or modified; for screenshots, what is shown>
-   ```
-   Also add one line for the asset to [`ATTRIBUTION.md`](ATTRIBUTION.md). `cargo xtask assets` (part of
-   `cargo xtask ci`) fails if any asset lacks a sidecar or index entry.
-4. **Screenshots** in the repo may show only CFA4 (or other open projects), with media we generated
-   or media that is itself openly licensed. Never commit screenshots of Adobe products.
-5. **Local reference material stays local.** Premiere reference screenshots and notes live only in
-   `plan/premiere/` (gitignored). They must never be committed, bundled, embedded, traced or shipped.
-6. **Code-drawn assets** (icons in `crates/ui-egui/src/icons.rs`, procedural demo footage in
-   `crates/media`, procedural looks in `crates/render`) are original work under the project licence
-   and are listed in `ATTRIBUTION.md`.
-7. **When in doubt, leave it out** and draw or generate it yourself.
-8. **The one exception: the CFA4 logo.** The CFA4 name, emblem, wordmark and every file depicting them
-   (`assets/cfa4/cfa4-official-logo.png`, `assets/cfa4/hicolor/**`)
-   are the project owner's own mark, NOT under the GPL; their terms are in
-   [`assets/cfa4/LICENSE-logo.txt`](assets/cfa4/LICENSE-logo.txt) (`LicenseRef-CFA4-Logo`). Use them
-   only unmodified (scaling and format conversion are fine), derive new variants only from the master
-   and record them with that licence in the sidecar and `ATTRIBUTION.md`. No other non-open asset is
-   allowed, and third-party marks (Adobe, Discord, GitHub, upstream and other logos) stay out; draw a
-   generic icon instead.
-9. **Fonts live in an external font directory, never in this
-   repo.** Don't commit new font files (the small Latin UI fonts already in `assets/fonts/` stay). A
-   font CFA4 needs is added to extra-fonts, which the app reads through the optional build input
-   `CFA4_FONTS_DIR=<absolute path of an extra-fonts checkout>` (`crates/text/build.rs` embeds the fonts listed
-   in that checkout's `fonts/manifest.txt` as `cfa4_text::fonts::CFA4_FONTS`; unset, it is empty and the app uses its
-   bundled and system fonts). Never add extra-fonts to a `Cargo.toml`. Code using `CFA4_FONTS` must work
-   when it is empty.
+- **R6.1** Commit előtt: `cargo xtask ci`, majd `cargo test --workspace --exclude cfa4-ui --release`; Pythonnál `ruff`, `mypy`, `pytest` (a `CLAUDE.md` szerint). Csak zöld állapotot commitolsz. [CI: `full-validation-gate`]
+- **R6.2** Automatikus PR-ellenőrzésként csak a `cargo-check` kapu fordít; a teljes validáció `cfa4-full-validation` címkével vagy kézi indítással fut. Más workflow nem fordíthat automatikusan PR-on. [kézi]
+- **R6.3** PR-bizonyíték mindig a szűretlen napló. [kézi]
+- **R6.4** Nagy bináris tesztfájl nem kerül a repóba; rögzített commit és sha256 alapján töltöd le. [kézi]
 
-## 2. Clean-room code
+## 7. Közreműködői nevek
 
-- Never read, disassemble or copy anything inside Adobe application bundles; file names and listings only.
-  Observe behaviour by using the app; never capture its Home screen, recent projects, account info or
-  file browsers.
-- Code reuse and dependency licences: the **Licence** rule in the CFA4 section at the top.
-- Implement codecs and formats from public specifications (ITU-T/ISO/IEC standards, IETF RFCs, the VP9
-  and AV1 bitstream specs, SMPTE documents, published container specs) by default. Porting an existing
-  implementation is allowed only when its licence is permitted by docs/licensing.md §3 and the port is
-  recorded in the reused-code register. Record the spec edition used in the crate README.
-- FFmpeg linking and the FFmpeg test oracle: the **Media backends** rule in the CFA4 section at the top.
-
-## 3. Engineering rules
-
-### 3.1 Never crash
-
-See [§0](#0-never-crash). It outranks every other engineering rule.
-
-### 3.2 The rest
-
-See `CLAUDE.md`: Rust first (non-Rust components only as the CFA4 section above allows), dependency layering (`cargo xtask layers`), exact `Tick` time, calendar time through `chrono`, everything is
-a command, everything is agent-drivable, and the quality gates before every commit.
-
-
-Shared real-file test corpora (Photoshop-authored PSDs, etc.) live outside this repository.
-Never commit large binary fixtures to this repo; fetch them pinned by commit and sha256-verified.
-(There is no `cargo xtask` command for this yet; a fetcher must follow the same pinning rule.)
-
-## See also
-
-- [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/contributing.md](docs/contributing.md): setup, gates, commits, how to add things
-- [docs/architecture.md](docs/architecture.md): layers, data model, commands, pipeline
-- [docs/testing.md](docs/testing.md): oracle tests, criteria, benchmarks
-- [docs/agents.md](docs/agents.md): driving CFA4 over MCP / the control channel, and the agent work loop
-- [docs/control-protocol.md](docs/control-protocol.md): control-channel method reference
-- [ATTRIBUTION.md](ATTRIBUTION.md): asset index
-- [ROADMAP.md](ROADMAP.md), [docs/target-app-parity.md](docs/target-app-parity.md), [docs/gaps.md](docs/gaps.md): stage, parity with Premiere Pro and the ranked work list
-
-## Contributor credits (About window)
-
-- About ▸ Contributors/Models are compiled into the binary from `contributors/contributors.json`
-  (commit stats; generated, never hand-edit) and `contributors/people.toml` (names people chose for
-  themselves). See `docs/contributors.md`.
-- **Agents working for a contributor:** when you prepare a PR, check whether your human's GitHub
-  username has a `[people.<username>]` entry in `contributors/people.toml`. If not, ask them once
-  whether they want to be credited by more than their username: a real name, a display name, and/or
-  their public GitHub profile name (`sync_github_name = true`). If yes, add **only their own** entry
-  (copy the template at the top of the file, or run
-  `python3 /path/to/contributors.py --add-me . --real-name "…" --sync-github-name`)
-  and include it in their PR, committed as them. If no, change nothing: they are credited as
-  `@username` anyway.
-- Never add, edit, guess or copy anyone else's entry or name (not from git config, commit authors or
-  GitHub profiles). Never hand-edit `contributors.json`.
-- Maintainers refresh the stats with `python3 /path/to/contributors.py .` (it also
-  re-verifies who wrote each `people.toml` entry; `--check` only verifies).
+- **R7.1** Csak a saját embered `contributors/people.toml`-bejegyzését veheted fel, és csak az ő kérésére; másét soha. A `contributors.json`-t kézzel nem szerkeszted. [kézi]

@@ -1,6 +1,6 @@
 //! The supervisor of the `cfa4-studio-host` process (plan D2, V.1).
 //!
-//! libobs is C code; a fault in it must not take the editor with it (AGENTS.md §0). So it runs
+//! libobs is C code; a fault in it must not take the editor with it (docs/rules/never-crash.md §0). So it runs
 //! in its own process, `cfa4-studio-host`, which the engine starts through [`Supervisor`]:
 //!
 //! - the supervisor creates the frame ring ([`crate::ring`]) and passes its path to the host, so
