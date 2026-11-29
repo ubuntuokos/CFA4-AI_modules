@@ -10641,6 +10641,11 @@
    "to": "cfa4-time"
   },
   {
+   "from": "cfa4-engine/render_events.rs",
+   "item": "Progress",
+   "to": "cfa4-export"
+  },
+  {
    "from": "cfa4-engine/render_job.rs",
    "item": "ExportError",
    "to": "cfa4-export"
@@ -11783,6 +11788,11 @@
   {
    "from": "cfa4-export/smart_cut.rs",
    "item": "timestamp",
+   "to": "cfa4-smart-edit"
+  },
+  {
+   "from": "cfa4-export/smart_cut_cross.rs",
+   "item": "audio_index",
    "to": "cfa4-smart-edit"
   },
   {
