@@ -24,7 +24,7 @@ ADR-t ír elő. Az AV2-00 mérései (AVM v1.0.0 `966a7d7` orákulum, 8 vektoros 
 Tanulság: a legjobb jelölt (dav2d) C-kód, kiadása nincs, és egy hete még összeomlott konform
 bitfolyamon.
 
-**Szabályváltozás a terv v1.2 óta:** a tulajdonos 2026-11-07-i döntése (AGENTS.md CFA4-szakasz,
+**Szabályváltozás a terv v1.2 óta:** a tulajdonos 2026-11-07-i döntése (docs/rules/platform.md,
 [ADR 0001 kiegészítés](0001-platform-ffi.md#addendum-2026-11-07-non-rust-components-owner-decision))
 szerint nem Rust komponens (például a C nyelvű dav2d) csak akkor ütközik a CFA4 szabályaival, ha
 lassítja a CFA4-et; kötése az ADR 0001 elszigetelési szabályait követi, és a külön folyamat

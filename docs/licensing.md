@@ -19,6 +19,11 @@
   másolható és nem portolható, és nem lehet alapértelmezés. A worker licence a jegyzékben
   szerepel, és a worker, valamint minden AGPL-es modell- vagy adatkészlet-komponens megfelelő
   forrása vele együtt elérhető (AGPL-3.0 13. pont), és a felület megnevezi a licencet.
+- **Fejlesztői eszköz, nem szállított (tulajdonosi döntés, 2026-11-28; CFA4-DEV-CONTEXT-MODE-001, D-CM1):**
+  forrás-hozzáférhető, de nem szabad licencű program (pl. az Elastic License 2.0 alatti Context Mode)
+  a fejlesztői munkamenetben külön folyamatként, pilotként futtatható, ha nincs a CFA4 csomagjaiban,
+  nem függősége a CFA4-nek, nem módosítjuk és nem hosztoljuk szolgáltatásként. A kódja a CFA4-be nem
+  másolható, nem portolható és nem módosítva sem terjeszthető; a képességét saját kóddal valósítjuk meg.
 - **Nincs fizetős rész** (a tulajdonos döntése, 2026-11-08; felváltja a 2026-10-24-i „ingyenes
   alap, fizetős kiegészítők” modellt): a CFA4 minden része ingyenes és szabadon terjeszthető.
   Nincs fizetős kiegészítő, fizetős LTS-ág vagy csomag, licenckulcs, vízjel, próbaidő vagy
@@ -39,7 +44,7 @@
   nyelvén, **ha nem lassítja a CFA4-et**: ilyenkor a szerkesztő folyamatán kívül, felügyelt
   workerként vagy külső programként fut, Rust-interfész mögött, és a lassulásmentességet a
   referenciagépen mérjük. A licencszabályok (fejlécek, 5. pont regisztere) ugyanúgy érvényesek.
-  Részletek: [`AGENTS.md`](../AGENTS.md) CFA4-szakasz.
+  Részletek: [`docs/rules/platform.md`](../docs/rules/platform.md).
 
 *Ez a dokumentum projektszabályzat, nem jogi tanácsadás. Kiadás előtt érdemes jogásszal
 átnézetni.*
@@ -128,6 +133,16 @@ through files, pipes or command-line arguments are not part of CFA4's code and d
 licence. If such a program is bundled in a package, its own licence text and source offer must
 ship with it.
 
+**Developer-only tools (not shipped)** (owner decision 2026-11-28, CFA4-DEV-CONTEXT-MODE-001, D-CM1): a
+source-available or otherwise non-free program (for example Context Mode, Elastic License 2.0) may be run by a
+developer or an agent session as a separate process, only as a pilot or aid for development, and only if all of
+these hold: it is not part of any CFA4 package or release; it is not a build, test or runtime dependency of CFA4
+(`Cargo.toml`, `pyproject.toml`, `deny.toml` stay untouched); it is pinned to an exact version and hash; it is not
+modified, redistributed or offered as a hosted or managed service; it makes no network call and sends no CFA4
+data to the vendor or any account or service of the vendor; and it is never part of what a CFA4 gate or evidence
+depends on. This does **not** relax the table above: none of its code, tests, prompts or text may be copied,
+ported or adapted into CFA4; the capability is reimplemented from public documentation as CFA4's own code.
+
 ## 4. Free of charge, supported by donations
 
 **Owner decision, 2026-11-08** (replaces the 2026-10-24 "free core, paid extras" model): CFA4 has
@@ -139,7 +154,7 @@ no paid or commercial part. Everything the project makes is free software under
 - no paid long-term-support branches, paid packages or paid services; LTS branches, packages and
   updates, when they exist, are free for everyone;
 - non-code content made by the project (templates, presets, sample media) is openly licensed
-  like every other asset (`AGENTS.md` §1).
+  like every other asset (`docs/rules/assets.md` §1).
 
 **Voluntary support:** anyone who wants to may support development with a donation. A donation
 never unlocks a feature, a build or priority support, and the program never nags for one. Where
@@ -155,7 +170,7 @@ section on 2026-11-11, [CFA4-PROCODEC-002](plans/CFA4-PROCODEC-002-2026-11-11.md
 GPL-3 section 7 to link the Blackmagic RAW SDK. CFA4 never ships, downloads or installs the SDK:
 the user installs it from Blackmagic Design, and without it the adapter reports BRAW as
 unsupported. The adapter runs as a separate process, so an SDK crash is an error and never a
-CFA4 crash (`AGENTS.md` §0). The exact permission text goes into the adapter's source headers and
+CFA4 crash (`docs/rules/never-crash.md` §0). The exact permission text goes into the adapter's source headers and
 `LICENSE` note when the adapter is written. No other proprietary library gets this exception;
 R3D and ARRIRAW are handled by calling the vendors' own command-line programs (REDline,
 `art-cmd`) as external processes.
@@ -255,6 +270,7 @@ that adds them names the source and revision.
 | `crates/dirac/src/` (the ST 2042-1 pseudocode re-expressed in Rust: `bits.rs`, `header.rs`, `picture.rs`, `lib.rs`; `tables.rs` holds the data tables) | BBC VC-2 conformance software `vc2_conformance` 2.0.0, <https://github.com/bbc/vc2_conformance>, commit `2a280349d4b9fd870ca6c0d92d301bbc22612adc`, `vc2_conformance/decoder/` and `vc2_conformance/pseudocode/`; `vc2_data_tables`, <https://github.com/bbc/vc2_data_tables>, commit `176290aef17c33cc2fb39cd075f550bec6163f85`, `vc2_data_tables/__init__.py` and `csv/` | British Broadcasting Corporation | GPL-3.0-only (compatible, §3); the Fidelity filter tap and the rounding of the final shift were checked against the BBC `vc2-reference` codec (Apache-2.0, <https://github.com/bbc/vc2-reference>, commit `46639dcf`), not copied |
 | `crates/media/src/still/exr/piz.rs` (OpenEXR PIZ compression: value lookup tables, 14- and 16-bit wavelet, canonical Huffman code with packed code lengths and run code; decoder and encoder re-expressed in Rust, the Huffman tree built with a binary heap; no files copied) | OpenEXR 3.1.13, <https://github.com/AcademySoftwareFoundation/openexr>, Ubuntu `openexr_3.1.13.orig.tar.gz` (sha256 `26d265d8cf8df4dad115b066ba209118ca8832cda076ec704ce1a57f827c75c6`), `src/lib/OpenEXRCore/internal_piz.c`, `internal_huf.c` (the classic table decoder) | Contributors to the OpenEXR Project | BSD-3-Clause (`crates/media/src/still/exr/LICENSE-OpenEXR.md`) |
 | `crates/cinema-pkg/tests/data/imf-vtfp/` (the five test compositions, copied unchanged), `crates/cinema-pkg/src/vtfp.rs` (the stereoscopic duration rule checked against the reference script, `imf_vtfp.py`, consulted; no code copied) | IMF virtual track fingerprint memo, <https://github.com/cinecert/imf-vtfp>, commit `3528343079a5ec9565a4bf4aa17674c6cdbb1955`, `test/vt-fp-test-{1..5}.cpl.xml`, `imf_vtfp.py` | Hollywood Professional Association (2018) | BSD-2-Clause (`crates/cinema-pkg/tests/data/imf-vtfp/LICENSE.md`) |
+| `crates/expr/src/noise.rs`, `rewrite.rs` (as ported, tests included), `crates/expr/src/prelude.js` (the object model and global functions, re-written from the public Expression Language Reference; the guard and freeze sections follow the donor's), `crates/expr/src/runtime.rs` (changed: poll-count work budget instead of wall clock, a `Host` trait instead of the donor's project model) | EC-donor (#11) `expr` crate (read-only fork of the upstream application, fork point `171e92b0772019357fa3bea724067a32c5875ad7` = donor `HEAD`, 2026-11-22), `crates/expr/src/noise.rs`, `rewrite.rs`, `runtime.rs`, `prelude.js`; static reading only, the donor was never built or run for this port (CFA4-VFX-001 VFX-0a, VFX-4; `docs/plans/CFA4-VFX-001-VFX-4-EXPRESSION-CORE-AUDIT.md`) | the upstream application's contributors (`crates/expr/LICENSE-MIT`) | MIT OR Apache-2.0 (`crates/expr/LICENSE-MIT`, `crates/expr/LICENSE-APACHE`); CFA4 changes GPL-3.0-or-later. Owner-approved port (2026-11-23, PORT_CODE, #1566). Dependency `boa_engine` 0.22 (crates.io), `Unlicense OR MIT` per its `Cargo.toml` |
 
 **File formats read, no code copied.** CFA4 code written independently to read another
 program's file format, from its documentation and published source:

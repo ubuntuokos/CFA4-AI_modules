@@ -4,7 +4,7 @@ OS media integration for CFA4 (layer L5): hardware video decoding through the op
 system's drivers (NVDEC, VA-API), behind `cfa4_codecs::VideoDecoder`, and hardware H.264 and
 H.265 (HEVC) encoding (NVENC), behind `cfa4_export::VideoEncoder`. It holds OS media FFI and
 nothing else. It is the one crate of the workspace allowed to contain `unsafe`, under the rules of
-[ADR 0001](../../docs/adr/0001-platform-ffi.md) and [AGENTS.md](../../AGENTS.md) §0.3.
+[ADR 0001](../../docs/adr/0001-platform-ffi.md) and [`docs/rules/never-crash.md`](../../docs/rules/never-crash.md) §0.3.
 
 ```rust
 // at startup (the desktop app, cfa4-cli, the bench)

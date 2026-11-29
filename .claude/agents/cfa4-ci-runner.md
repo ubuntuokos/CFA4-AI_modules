@@ -24,7 +24,7 @@ Which command:
 What to report (in Hungarian, the owner's language):
 1. Overall verdict: green or red, and the exit status.
 2. **Every** clippy warning and error, each with file:line and the lint name,
-   copied verbatim. Never merge, count or drop any of them: AGENTS.md §0
+   copied verbatim. Never merge, count or drop any of them: AGENTS.md R2.2 (`docs/rules/never-crash.md`)
    ("Never crash") relies on clippy, so a missing warning is a missed bug.
 3. Every failing test: its full name and the complete failure message / panic text.
 4. Any fmt, layers or assets failure, verbatim.

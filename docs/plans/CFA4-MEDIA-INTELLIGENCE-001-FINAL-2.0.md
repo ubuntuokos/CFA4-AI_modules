@@ -110,7 +110,7 @@ A CFA3 Document Manager / Document Fabric / Source Manager / Knowledge Fabric te
 | Adatbázis | PostgreSQL 18 + pgvector a `cfa4` klaszterben (`cfa4-store`, ADR 0006) | Tranzakciók, méretezés |
 | ANN opció | FAISS | Csak mért szükség esetén |
 
-**Futtatók:** Rust-first. Nem Rust (pl. Python) komponens akkor maradhat, ha nem lassítja a CFA4-et; külön folyamatban fut, és később lépésenként Rustra portolható (AGENTS.md CFA4-szakasz). Ahol a CFA4-ben már van képesség (`cfa4-speech`, `scene_detect`, `cfa4-objtrack`), az az alap, és a külső jelölt csak mért előnnyel váltja le.
+**Futtatók:** Rust-first. Nem Rust (pl. Python) komponens akkor maradhat, ha nem lassítja a CFA4-et; külön folyamatban fut, és később lépésenként Rustra portolható (docs/rules/platform.md). Ahol a CFA4-ben már van képesség (`cfa4-speech`, `scene_detect`, `cfa4-objtrack`), az az alap, és a külső jelölt csak mért előnnyel váltja le.
 
 **Modellek és licenc (2026-11-08 óta nincs fizetős rész):** a modelleket az ADR 0008 modellkezelője kezeli, a kapuk (AI-F3–F6) szerint. A CFA4 modellt nem szállít: a felhasználó tölti le, egyszeri licencelfogadással. A súly és a tanítóadat licence a felhasználó felelőssége, de rögzíteni és megjeleníteni kell (a jegyzék négy licencmezője: `code`, `dependencies`, `weights`, `dataset`). Nem kereskedelmi súly ezért nem kizáró ok. Nem kereskedelmi vagy AGPL-es *kód* csak külön letöltött, külön folyamatban futó, választható workerként jöhet, a felület jelzésével. Nem kereskedelmi kódnál ehhez tételenként tulajdonosi döntés is kell (ADR 0008 §8). Automatikus licencfeltételezés tilos. A konkrét modellverziók F0 során választandók ki.
 
@@ -253,7 +253,7 @@ A tulajdonos 2026-11-22-én adta át az eredeti szöveget, és azt kérte, hogy 
 | 4, 5, 10 | „CFA4 FFmpeg Engine”, FFmpeg 9.0.2 célbaseline | Saját Rust motor elsődleges; FFmpeg ≥ 9.0.2 és GStreamer kiegészítő a routeren át; a 9.0.2 CLI tesztorákulum | ADR 0005; tulajdonos, 2026-10-24/25 |
 | 4 | 15 `cfa4-mi-*` modul | Logikai felosztás; a crate-határokat az F0 dönti el, meglévő crate-ekre építve | `cargo xtask layers`; meglévő crate-ek |
 | 4 | — | Indexelés a `cfa4-tasks` sorban, workerek homokozóban | CFA4-TASKSTORE-PG-001; CFA4-SECURITY-001 |
-| 5 | Python-jelöltek elsődlegesen | Meglévő Rust képességek az alap; nem Rust komponens csak akkor maradhat, ha nem lassít | AGENTS.md CFA4-szakasz (2026-11-03, 2026-11-07) |
+| 5 | Python-jelöltek elsődlegesen | Meglévő Rust képességek az alap; nem Rust komponens csak akkor maradhat, ha nem lassít | docs/rules/platform.md (2026-11-03, 2026-11-07) |
 | 5 | YOLO-család jelölt | Apache/MIT detektor az alap; AGPL-es YOLO külön folyamatban futó, választható workerként | AGPL-feloldás: tulajdonos, 2026-11-22 (külön szabály-PR) |
 | 5 | Kerülendő a nem kereskedelmi súlyok alapcsomagba foglalása | Modellt a CFA4 nem szállít; súly- és adatlicenc a felhasználó felelőssége, rögzítve és megjelenítve; nem kereskedelmi kód tételenkénti döntéssel | „Nincs fizetős rész”: tulajdonos, 2026-11-08; ADR 0008 §8 |
 | 5 | PostgreSQL + pgvector | PostgreSQL 18, `cfa4` klaszter, `cfa4-store` | ADR 0006; CFA4-DATA-PG-001 |

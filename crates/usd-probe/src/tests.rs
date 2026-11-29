@@ -105,7 +105,7 @@ fn real_probe_limits_depth_and_cycles() {
     w.write_deep(&deep, 300).unwrap();
     let i = w.inspect(&deep).unwrap();
     assert_eq!((i.prim_count, i.max_depth, i.truncated), (300, 300, false));
-    // Past the worker's depth limit it stops and says so (AGENTS.md §0.5).
+    // Past the worker's depth limit it stops and says so (docs/rules/never-crash.md §0.5).
     w.write_deep(&deep, 700).unwrap();
     let i = w.inspect(&deep).unwrap();
     assert!(i.truncated && i.max_depth <= 512, "{i:?}");

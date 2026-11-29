@@ -57,7 +57,7 @@
 | R9 | **Markerek és szövegek:** ahol a Shotcut ezeket a fájlban tárolja, markerként, illetve CFA4-címként; a nem leképezhető kijelölés/jelölés jelentve |
 | R10 | **Nem támogatott elem:** minden elem **besorolva** (támogatott / átalakított / nem támogatott / kihagyott), a jelentés **elem-szintű** (sáv, klip, szűrő neve, pozíció), és az import **nem áll meg** egy ismeretlen elemen |
 | R11 | **Egy lépés:** az import egy undo-lépés, az eredmény új szekvencia (nem írja felül a meglévőt); mentés/újratöltés megőrzi |
-| R12 | **Nem crash (AGENTS.md §0):** hibás, csonka, mutált vagy ellenséges XML hibát ad, nem pánikot (4. pont) |
+| R12 | **Nem crash (docs/rules/never-crash.md §0):** hibás, csonka, mutált vagy ellenséges XML hibát ad, nem pánikot (4. pont) |
 | R13 | **Nincs külső folyamat és nincs MLT-függőség** a termékben: az olvasó tiszta Rust; a `melt` csak tesztorákulum (E11) |
 | R14 | **Az eredeti fájl érintetlen**; a `.mlt` csak olvasva nyílik, nem íródik vissza (5. pont) |
 
@@ -85,7 +85,7 @@
 
 - Az MLT idő lehet képkockaszám vagy óra-formátum (órák:percek:másodpercek.ezredmásodperc). Az ezredmásodperces forma **kerekítési kockázat**: a CFA4 `Tick`-pontos, ezért az olvasó a profil racionális képkockasebességéből számol, és a kerekítést a jelentésben jelzi, ha az érték nem esik képkockahatárra.
 - Az MLT `out` **a kivágás utolsó, benne lévő** képkockája (hossz = `out − in + 1`); a `<blank length>` viszont **képkockaszám** (hossz = `length`); a két mező szemantikája eltér, az olvasó külön kezeli (C2). Igazolva: a Shotcut 26.2.16 mintán az `out="00:00:03.967"` 30 fps-en a 119. képkocka, a klip 120 képkockás.
-- Tilos az `f64` másodperc (`CLAUDE.md`: pontos idő = `Tick`); minden in/out/hossz `checked_*`/`saturating_*` művelettel számolódik (AGENTS.md §0.4).
+- Tilos az `f64` másodperc (`CLAUDE.md`: pontos idő = `Tick`); minden in/out/hossz `checked_*`/`saturating_*` művelettel számolódik (docs/rules/never-crash.md §0.4).
 
 ### 3.3 Átmenetek (R6)
 
@@ -142,15 +142,15 @@ Minden beolvasott elem négy osztály egyikébe kerül: **támogatott** (hűen �
 - A nem támogatott szűrőt viselő klipen az import **klipmarkert** hagy (`Marker`, megjegyzés-előtaggal, a `markers.addBeats` mintájára), hogy a felhasználó az idővonalon is lássa, hol hiányzik valami; az újrafuttatás a saját markereket cseréli, mást nem bánt. (D3: ez a javaslat.)
 - A jelentés **összegző sora** kimondja, ha az eredmény **nem azonos** a Shotcut-kimenettel (például nem támogatott szűrő miatt a kép eltérhet).
 
-### 4.2 Ellenséges bemenet (AGENTS.md §0.4–0.8)
+### 4.2 Ellenséges bemenet (docs/rules/never-crash.md §0.4–0.8)
 
 A `.mlt` fájl nem megbízható bemenet. Kötelező:
 
 - **XML-biztonság:** külső entitás (XXE) és DTD-feloldás **tiltva**; entitás-bővítési korlát; a fájlméret, az elemmélység, az elemszám és az attribútumhossz korlátos.
 - **Hivatkozási ciklus:** a producer/tractor/playlist hivatkozások egymásra mutathatnak; a bejárás látott-halmazzal és mélységkorláttal (a beágyazás mélysége korlátos, `nest_cycle`-védelem a projektmodellben).
-- **Számok:** képkockasebesség 0 vagy negatív, `out < in`, óriási hossz/blank, túlcsordulás, NaN a kulcskockákban → hibajelentés, nem pánik, nem osztás nullával (AGENTS.md §0.4).
+- **Számok:** képkockasebesség 0 vagy negatív, `out < in`, óriási hossz/blank, túlcsordulás, NaN a kulcskockákban → hibajelentés, nem pánik, nem osztás nullával (docs/rules/never-crash.md §0.4).
 - **Utak:** a médiahivatkozás nem léphet ki a megengedett gyökérből csendben (a meglévő `resolve_path`/relink szabályai szerint), és az olvasó **nem nyit meg** hálózati erőforrást (a távoli hivatkozás figyelmeztetés, KDN-46 mintájára).
-- **Mutációs fuzz-teszt** (csonkolás, bitfordítás, hibás méretek, `catch_unwind` alatt), a talált hibák regressziós tesztté válnak (AGENTS.md §0.8). Az importer a `fuzz/` mappa meglévő mintájához csatlakozik.
+- **Mutációs fuzz-teszt** (csonkolás, bitfordítás, hibás méretek, `catch_unwind` alatt), a talált hibák regressziós tesztté válnak (docs/rules/never-crash.md §0.8). Az importer a `fuzz/` mappa meglévő mintájához csatlakozik.
 
 ---
 
@@ -227,7 +227,7 @@ Minden fázis **külön tulajdonosi engedélyt** igényel, és csak a terv jóv�
 
 - **Függőség:** új függőség nem kell; az olvasó tiszta Rust, a meglévő XML-eszközökre vagy a `crates/interchange`-ben már használt megoldásra épül (SC-5.0 dönti el). MLT-könyvtár nem kerül a termékbe (R13, E11).
 - **Licenc:** a CFA4 GPL-3.0-or-later. A Shotcut (GPL-3.0) és az MLT (LGPL-2.1-or-later) kódja az `AGENTS.md` szerint átvehető volna fájlonkénti fejlécellenőrzéssel és a `docs/licensing.md` §5 nyilvántartás sorával, **de a javaslat: CFA4-natív megvalósítás**, a Shotcut/MLT csak viselkedési és formátum-referencia (az F0-terv 8. pontjával egyezően). Ha mégis átvételre kerülne sor, az külön döntés: fájl, fejléc, SPDX, nyilvántartási sor ugyanabban a commitban.
-- **Tesztminták:** csak saját készítésű, általunk kiadott (CC0) projektfájlok és generált média; idegen vagy jogilag nem tisztázott Shotcut-projektet nem teszünk a repóba (AGENTS.md §1: ha a licenc nem tiszta, nem kerül be).
+- **Tesztminták:** csak saját készítésű, általunk kiadott (CC0) projektfájlok és generált média; idegen vagy jogilag nem tisztázott Shotcut-projektet nem teszünk a repóba (docs/rules/assets.md §1: ha a licenc nem tiszta, nem kerül be).
 - **Kockázatok:** (1) a formátum szerkezete az SC-5.0-ban igazolt, de a több sávos, vágott, szűrős valódi minták még hiányoznak, ezért a szűrőtábla és a mix B-oldalának forrástartománya feltételes; (2) a mix-bejegyzés és az `out` jelentése képkocka-eltolódást okozhat, ha rosszul kezeljük, ezért az elfogadás (a) pontja `melt`-orákulummal ellenőriz; (3) a Shotcut új verziói új szűrőket és tulajdonságokat hozhatnak, ezért a tábla bővíthető és az ismeretlen elem mindig jelentés, soha nem hiba; (4) a szűrőskálák (fényerő, kontraszt, telítettség) nem egyeznek a Lumetri skáláival, a leképezés közelítő, ezért a jelentés „átalakított” minősítése kötelező; (5) a KDN-1-gyel való átfedés kettős munkát okozna, ha nem egyeztetjük (D1).
 
 ---

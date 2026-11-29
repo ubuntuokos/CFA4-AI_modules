@@ -277,7 +277,7 @@ def monitor_gl_available() -> bool:
                         ctx.doneCurrent()
                         _GL_OK = True
                     surface.destroy()
-        except Exception:  # noqa: BLE001 - any GL failure means the raster path (AGENTS.md §0)
+        except Exception:  # noqa: BLE001 - any GL failure means the raster path (docs/rules/never-crash.md §0)
             _GL_OK = False
     return _GL_OK
 

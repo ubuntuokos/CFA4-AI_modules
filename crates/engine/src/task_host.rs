@@ -15,7 +15,7 @@
 //! `cfa4_tasks::plan` instead, where unknown is never enough.
 //!
 //! The queue lives in memory here: editing, playback and saving never depend on the database
-//! (`AGENTS.md` §0). The PostgreSQL store (`cfa4-store`, L5) is wired in by the application as a
+//! (`docs/rules/never-crash.md` §0). The PostgreSQL store (`cfa4-store`, L5) is wired in by the application as a
 //! write-behind [`TaskJournal`] ([`TaskHost::set_journal`]): every change of a task is handed to
 //! it after the fact, and the engine never waits for it.
 

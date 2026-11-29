@@ -75,7 +75,7 @@ venni a `LAYERS` táblába és a `docs/architecture.md` §1-be, és wasm-hordozh
 **Eredmény: a CFA4 termék ma nem linkel FFmpeg-et.** Az alábbi felsorolás az audit idején
 olvasott szabályszöveget rögzíti; a jelenlegi szabályt lásd a szakasz végén, az utóiratban.
 
-- `AGENTS.md` §2: „ffmpeg/ffprobe may be used only as external test oracles and fixture
+- Az akkori `AGENTS.md` 2. szakasza: „ffmpeg/ffprobe may be used only as external test oracles and fixture
   generators. They are never linked, bundled or shipped.” Ugyanez a `CLAUDE.md` „Clean-room”
   pontjában.
 - `docs/adr/ADR-0003` (157., 223. sor): az FFmpeg a termékbe csak saját ADR-rel kerülhet; addig
@@ -114,7 +114,7 @@ HEVC Smart Render addig csak hardveres encoderrel, képességvizsgálat után), 
 elfogadott [ADR 0005](../adr/ADR-0005-media-backends.md) szerint az FFmpeg ≥ 9.0.2 (GPL-3-as build,
 `nonfree` nélkül) a tervezett `cfa4-ffmpeg` crate-en át **engedélyezett kiegészítő háttér**. A
 hívó kód nem éri el közvetlenül, csak a `cfa4-route` útválasztón keresztül, és a saját motor mindig
-tartalék. A fenti, „tiltja” értelmű pontok (AGENTS.md §2, ADR 0003/0004 korábbi szövege) ezért ma
+tartalék. A fenti, „tiltja” értelmű pontok (az akkori `AGENTS.md` 2. szakasza, ADR 0003/0004 korábbi szövege) ezért ma
 nem tárolószintű akadályok, és új ADR sem kell hozzájuk. A Smart Cut / Smart Render végrehajtására
 ettől függetlenül a tulajdonos 2026-10-27-i döntése érvényes: saját Rust út, az FFmpeg 9 validációs
 orákulum. Az FFmpeg-háttér a capability registrybe (`Backend::Ffmpeg`) csak a tulajdonos újabb
