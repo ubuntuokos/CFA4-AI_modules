@@ -56,7 +56,7 @@ from .settings_hardware import ACCELERATORS_PAGE, DECODING_PAGE, QT_ONLY_PAGES, 
 LIST_W = 216
 LABEL_W = 250
 PAGE_W = 900 - LIST_W - 60
-HELP_URL = "https://github.com/ubuntuokos/CinemaFundArchitecture4/blob/main/docs/project-files.md#settings"
+HELP_URL = "https://github.com/CFA4-video-editor/CinemaFundArchitecture4/blob/main/docs/project-files.md#settings"
 LIGHT_THEMES = (("light", "Light"),)
 DARK_THEMES = (("darkest", "Darkest"), ("dark", "Dark"))
 APPEARANCE_MODES = (("auto", "Sync with system"), ("dark", "Dark"), ("light", "Light"))
