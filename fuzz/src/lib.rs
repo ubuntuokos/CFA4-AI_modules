@@ -3,7 +3,7 @@
 //! One function per parser that reads untrusted bytes: every L0 container and codec crate, and the
 //! project, interchange, caption, credits and graphics-template readers above them. Each takes the
 //! fuzzer's bytes and drives the parser as the engine would; it must return (with `Ok` or `Err`)
-//! and never panic, overflow, hang or allocate without bound (AGENTS.md §0).
+//! and never panic, overflow, hang or allocate without bound (docs/rules/never-crash.md §0).
 //!
 //! The functions are plain Rust so they run in two ways:
 //! - `cargo +nightly fuzz run <target>`: libFuzzer, coverage-guided (`fuzz_targets/<target>.rs`);

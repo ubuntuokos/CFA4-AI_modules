@@ -3,7 +3,7 @@
 The names of the effects and transitions the target video editor's Effects panel lists, by folder. They are
 the reference of `cargo xtask parity --area effects` and `--area transitions`
 (`xtask/parity/reference/effects.json`, `transitions.json`; owner decision 2026-11-25, G7). Names are functional
-facts; no icon, preset, LUT, font or other asset of that application is copied (AGENTS.md §1, §2).
+facts; no icon, preset, LUT, font or other asset of that application is copied (docs/rules/assets.md §1, §2).
 
 How the list was checked: the video effects are the table in `premiere_26_video_effects_catalogue`
 (`crates/project/src/effect/vfx.rs`), the Legacy video effects the table `LEGACY_NAMES` next to it, the audio

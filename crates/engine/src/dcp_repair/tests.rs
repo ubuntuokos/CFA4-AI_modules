@@ -116,7 +116,18 @@ fn reexport_keeps_the_old_package_and_writes_a_new_validated_one() {
     let range = json!({"range": "custom", "startSeconds": 1.0, "endSeconds": 1.25});
     let mut params = json!({"root": root, "start": true, "wait": true});
     params.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
+    // the plan names the places and writes nothing; its copy place is the one a run then uses
+    let mut asked = params.clone();
+    asked["plan"] = json!(true);
+    let plan = out(s.execute("dcp.repair.reexport", asked).unwrap());
+    assert_eq!(plan["plan"], true);
+    assert_eq!(plan["newPackage"], json!(dir.join("Pkg_r2").to_string_lossy()));
+    assert!(!dir.join("Pkg_r2").exists() && !std::path::Path::new(plan["snapshot"].as_str().unwrap()).exists());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "the plan wrote nothing");
+    params["dest"] = plan["snapshot"].clone();
     let r = out(s.execute("dcp.repair.reexport", params.clone()).unwrap());
+    assert_eq!(r["snapshot"], plan["snapshot"]);
+    params.as_object_mut().unwrap().remove("dest");
 
     // a new name next to the old package, never the same place
     let new = dir.join("Pkg_r2");

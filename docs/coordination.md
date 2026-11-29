@@ -1,7 +1,6 @@
 # CFA4 – beolvasztási gazda és PR-szabályok
 
-**Tulajdonosi döntés, 2026-10-27; módosítva 2026-11-01 (a gazda csak a tulajdonos hívására
-dolgozik).** Ez a dokumentum minden munkamenetre (Claude, ChatGPT/Codex, más MI-ügynök vagy
+**Tulajdonosi döntés (2026-10-27, 2026-11-01).** Ez a dokumentum minden munkamenetre (Claude, ChatGPT/Codex, más MI-ügynök vagy
 ember) kötelező. A cél: ne keletkezzenek egymásra épülő, egymással ütköző, soha be nem
 olvasztott PR-ok és ágak.
 
@@ -42,7 +41,7 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
    `i18n/*.tsv`, `docs/*-parity.md`, `Cargo.toml`, `Cargo.lock`): csak a saját sorodat add hozzá,
    ne rendezd át és ne formázd újra a fájlt.
 6. **Új téma indítása előtt** nézd meg a nyitott PR-okat. Ha 30-nál több van, új munkát csak
-   a tulajdonos kérésére kezdj. (Tulajdonosi döntés, 2026-11-07: a korábbi 20-as határ 30-ra nőtt.)
+   a tulajdonos kérésére kezdj. (Tulajdonosi döntés, 2026-11-07.)
 7. Munka végén **hagyd tisztán**: ne maradjon PR nélküli ág, ideiglenes (`tmp/`, `ci-debug/`) ág.
 8. **Projekthatár** (tulajdonosi döntés, 2026-10-31). A saját projekteden (a tulajdonos által
    jóváhagyott terv, ADR vagy issue, amellyel a munkamenet indult) belül logikus sorrendben magad
@@ -61,7 +60,7 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
    - **kodek és konténer:** `crates/codecs/`, `crates/ffmpeg/`, `crates/gstreamer/`, valamint
      minden olyan crate, amelyet a [`architecture.md`](architecture.md) §1 kodek- vagy
      konténer-crate-ként sorol fel;
-   - **CI** (szűkítve, tulajdonosi döntés D6, 2026-11-20): a PR akkor kockázatos, ha
+   - **CI** (tulajdonosi döntés D6, 2026-11-20): a PR akkor kockázatos, ha
      - a beolvasztás kötelező vagy biztonsági kapuit adó workflowt módosítja: `pr-check.yml`
        (`cargo-check`), `ci-linux.yml` (`full-validation-gate`), `cfa4-gate.yml`,
        `cfa4-security.yml`, `codeql.yml`;
@@ -81,7 +80,7 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
      módosított workflow-fájl teljes `permissions:` blokkját (a felső szintűt és a jobokét is)
      vesd össze a közös ős (`git merge-base origin/main HEAD`) változatával, így csak a PR saját
      változása számít, a `main` közbeni változása nem;
-   - **szabályfájlok:** `AGENTS.md`, `CLAUDE.md`, `docs/coordination.md`, `.coderabbit.yaml`,
+   - **szabályfájlok:** `AGENTS.md`, `docs/rules/`, `CLAUDE.md`, `docs/coordination.md`, `.coderabbit.yaml`,
      `.claude/`.
 
    Kockázatos PR-on, amikor „Ready for review”-nak jelölöd, írd a PR-ba megjegyzésként:
@@ -239,12 +238,22 @@ személyes fiók alatti tárolóban nem érhető el, ezért a kötegelést a gaz
    köteg-PR van, nem olvaszt be a `main`-be (az a köteg validációját érvénytelenítené); a PR-ját
    a következő kötegbe kéri a leírásában, vagy a köteg beolvasztása után olvaszt be.
 
+## 3b. Merge queue (tulajdonosi döntés, 2026-11-29)
+
+A repó szervezet alatt van, a `main` szabálysorában a GitHub merge queue be van kapcsolva. Egy jóváhagyott PR-t
+a gazda a **„Merge when ready" / auto-merge** paranccsal sorba állít, a beolvasztást a queue végzi: a PR-t a friss
+`main` és a sorban előtte álló PR-ok tetején, egyszer validálja (`merge_group`), és több PR egy csoportban olvad be.
+
+1. A `full-validation-gate` ordinary `pull_request` eseményen címke nélkül zöld (a teljes validáció elhalasztva),
+   `merge_group` eseményen, `workflow_dispatch`-en és a címkés korai futáson szigorú.
+2. A `cfa4-full-validation` címke ezért **opcionális korai ellenőrzés**, nem feltétele a beolvasztásnak.
+3. A beolvasztáshoz továbbra is István jóváhagyása kell (§3.4); a queue nem helyettesíti. Csak jóváhagyott PR kerül sorba.
+4. A köteg-PR (§3a) tartalék marad arra az esetre, ha a queue nem elérhető.
+
 ## 4. Ágak
 
-A GitHubon be van kapcsolva az „Automatically delete head branches”. 2026-10-27-én mégis
-54 olyan ág volt, ami már teljesen benne van a `main`-ben (42-nek a PR-ja ugyanazzal a fejjel
-lett beolvasztva). Ennek oka még nincs kiderítve; a gazda a tulajdonos kérésére megnézi,
-a következő beolvasztás után törlődik-e az ág.
+A GitHubon be van kapcsolva az „Automatically delete head branches”. Ha egy beolvasztott PR ága
+mégis megmarad, a gazda felveszi a tulajdonosnak átadott törölhető ágak listájára (§3.7).
 
 ## 5. A gazda hívása
 

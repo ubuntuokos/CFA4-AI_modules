@@ -2,7 +2,7 @@ name: CFA4 security scanning (Semgrep, OSV)
 
 # Complements codeql.yml; nothing here compiles CFA4 code.
 # - Semgrep: CFA4 project rules in .semgrep/ (blocking): network listeners only on loopback,
-#   no shell command execution, no `unsafe` outside crates/platform (AGENTS.md §0).
+#   no shell command execution, no `unsafe` outside crates/platform (docs/rules/never-crash.md §0).
 # - OSV-Scanner: lockfile vulnerability report for every ecosystem (report-only;
 #   the blocking Rust advisory check is cargo-deny).
 # Results go to GitHub code scanning (Security tab and PR annotations) as SARIF.

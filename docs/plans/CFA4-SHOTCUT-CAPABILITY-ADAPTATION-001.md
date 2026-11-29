@@ -221,14 +221,14 @@ Qt6 (python/cfa4_qt)  ──parancsok/lekérdezések──►  crates/engine (pa
 | SC-3 | `timeline_media.py` peak-cache + klip-rajzolás csatornánként | a `media.peaks` kiegészítése `channels` paraméterrel (a kezelő helyének azonosítása az első lépés) | nincs projektmező; megjelenítési beállítás a munkaterületben/preferenciában | a meglévő dekódolás, csatornánkénti csúcsszámítás (`cfa4-audio-dsp`) | Qt6 idővonal, KDN-59 |
 | SC-4 | Effect Controls többszörös kijelölés, legutóbbi lista | `effects.toggleEnabled` kibővítése `clips`/`indices` listával; „recent” a felhasználói preferenciákban | preferencia, projektformátum-változás nélkül | – | KDN-55 |
 
-**Erőforrások és tartalék (6. pont 6–8.):** mind a négy CPU-n fut (nincs GPU-igény); SC-3 megnövelt csúcs-gyorsítótárat igényel (csatornák × vödrök), ezért csatornaszám-korlát és lusta számítás kell; kis erőforrású gépen a csatornánkénti nézet kikapcsolható marad. Hibakezelés: ismeretlen/hiányzó csatorna esetén a mostani egyesített nézet marad (nincs panic, `AGENTS.md` §0).
+**Erőforrások és tartalék (6. pont 6–8.):** mind a négy CPU-n fut (nincs GPU-igény); SC-3 megnövelt csúcs-gyorsítótárat igényel (csatornák × vödrök), ezért csatornaszám-korlát és lusta számítás kell; kis erőforrású gépen a csatornánkénti nézet kikapcsolható marad. Hibakezelés: ismeretlen/hiányzó csatorna esetén a mostani egyesített nézet marad (nincs panic, `docs/rules/never-crash.md` §0).
 **Visszafelé kompatibilitás (9.):** egyik tétel sem módosítja a `.fcproj` sémát, így nincs migráció. **Együttélés a Shotcuttal (10.):** a tételek nem hoznak létre fájlt, portot, MIME-t vagy konfigurációt; az XDG-elkülönítést a meglévő `docs/audit/F6-XDG-SOURCE-2026-10-23.md` auditálja (ebben az auditban újra nem ellenőriztem).
 
 ---
 
 ## 8. Licenc- és donorértékelés (9. szállítandó)
 
-- A CFA4 licence **GPL-3.0-or-later** (`LICENSE`, `docs/licensing.md`). Az `AGENTS.md` CFA4-szakasza a **Shotcutot** is nevesíti mint átvehető GPL-kompatibilis forrást, **fájlonkénti fejlécellenőrzéssel**, az eredeti szerzői jogi fejléc megtartásával és a `docs/licensing.md` §5 átvett-kód-nyilvántartás sorával, ugyanabban a commitban. GPL-2.0-only, AGPL, jogtisztázatlan és zárt kód **soha** nem vehető át.
+- A CFA4 licence **GPL-3.0-or-later** (`LICENSE`, `docs/licensing.md`). A `docs/rules/platform.md` a **Shotcutot** is nevesíti mint átvehető GPL-kompatibilis forrást, **fájlonkénti fejlécellenőrzéssel**, az eredeti szerzői jogi fejléc megtartásával és a `docs/licensing.md` §5 átvett-kód-nyilvántartás sorával, ugyanabban a commitban. GPL-2.0-only, AGPL, jogtisztázatlan és zárt kód **soha** nem vehető át.
 - A Shotcut maga (megbízás szerint) GPLv3: elvben a CFA4-be kód átvehető, **de nem javaslom**: a Shotcut UI-ja Qt Quick/QML + MLT-szűrőtulajdonságokhoz kötött (C++/QML/MLT), a CFA4 pedig Rust-motor + Python/PySide6 Qt Widgets felület, saját parancs- és időmodellel (`Tick`). A logika átírása kisebb kockázat, mint egy QML/MLT-réteg adaptálása.
 - **Javasolt döntés minden SC-tételre: CFA4-natív megvalósítás**, Shotcut csak viselkedési referencia. Donorkód átvétele csak külön F3 (megbízás-szerinti) felülvizsgálat után: pontos fájl, fejléc, SPDX, függőségek licence (`cargo deny check licenses`), karbantartottság, Ubuntu 26.04/amd64, Qt6-illeszkedés, nyelvi átjárhatóság, biztonság.
 - Új függőség egyik tételhez sem kell; automatikus telepítés tilos marad.
@@ -254,7 +254,7 @@ Minden fázis **külön tulajdonosi engedélyt** igényel. Az ütemezést nem é
 
 ### Közös előfeltételek (a Kdenlive-terv és az `AGENTS.md` szerint)
 - Tulajdonosi jóváhagyás a tervre, majd a terv bekerülése `docs/plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001.md` néven a `main`-re (**ez repo-módosítás, itt nem engedélyezett**; a tulajdonos engedélye kell).
-- Parancsok a `crates/engine` regiszterében, automatizálási azonosító minden új vezérlőn, `Tick`-idő, nincs `f64` másodperc, nincs pánik (`AGENTS.md` §0).
+- Parancsok a `crates/engine` regiszterében, automatizálási azonosító minden új vezérlőn, `Tick`-idő, nincs `f64` másodperc, nincs pánik (`docs/rules/never-crash.md` §0).
 - Kapuk: `cargo xtask ci`, `cargo test --workspace --exclude cfa4-ui --release`, Python: `ruff`, `mypy` (új fájl átmegy), `pytest`; a Qt GUI-tesztek (`test_qt_gui.py`) futnak, de a Qt6-befejezésig nem blokkolnak.
 
 ### SC-1 Vágókeret a Program monitoron (A)

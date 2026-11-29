@@ -70,7 +70,7 @@ A rétegszabály teljesül: a tiszta logika L1-ben (az L0 kodekcrate-ekre vonatk
 - Olvasáskor a 27., 43., 58. és 59. bitet maszkoljuk, íráskor nullázzuk (Phil Rees). A
   drop-frame (10.) és color-frame (11.) jelzőt egyes generátorok nem töltik ki (ETC), ezért a ráta
   automatikus felismerése a mért bitsebességre és a képkockaszám-sorozatra épül, nem csak a jelzőre.
-- Minden bemenet ellenséges (AGENTS.md §0.4): korlátos pufferek, `get()`, nincs `unwrap`.
+- Minden bemenet ellenséges (docs/rules/never-crash.md §0.4): korlátos pufferek, `get()`, nincs `unwrap`.
 
 ### 3.2 MTC (`cfa4-tcsync::mtc`)
 

@@ -8,7 +8,7 @@ strategy: wrap
 Mielőtt bármit írsz, olvasd be a `main` aktuális állapotából, **teljes egészében, nem csak a címsorokat**:
 
 1. `.specify/memory/constitution.md`;
-2. az `AGENTS.md` CFA4-szakaszát (a fájl elejétől a „CFA4 — rules for agents and contributors” címig) és a 0. pontját („Never crash”);
+2. a `docs/rules/platform.md`-t (a fájl elejétől a „CFA4 — rules for agents and contributors” címig) és a `docs/rules/never-crash.md` 0. pontját („Never crash”);
 3. a `VISION.md` 2. („Alapelvek”) és 6. („Prioritási sorrend”) pontját;
 4. a `docs/coordination.md` 2. pontját (szabályok minden fejlesztő munkamenetnek).
 
