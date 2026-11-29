@@ -1283,8 +1283,10 @@ dependencies = [
  "cfa4-export",
  "cfa4-ffmpeg",
  "cfa4-format",
+ "cfa4-frame",
  "cfa4-gpu",
  "cfa4-gstreamer",
+ "cfa4-hrtf",
  "cfa4-media",
  "cfa4-mpegts",
  "cfa4-mxf",
@@ -1374,6 +1376,7 @@ dependencies = [
  "cfa4-ogg",
  "cfa4-opus",
  "cfa4-prores",
+ "cfa4-qcelp",
  "cfa4-qdm2",
  "cfa4-realaudio",
  "cfa4-realmedia",
@@ -1476,6 +1479,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "thiserror 2.0.21",
 ]
 
@@ -1576,6 +1580,7 @@ dependencies = [
  "cfa4-dcp-validate",
  "cfa4-dcpomatic",
  "cfa4-dng",
+ "cfa4-dnx",
  "cfa4-docpath",
  "cfa4-edit",
  "cfa4-export",
@@ -1641,6 +1646,7 @@ dependencies = [
  "cfa4-codecs",
  "cfa4-color",
  "cfa4-dnx",
+ "cfa4-dvd",
  "cfa4-flac",
  "cfa4-frame",
  "cfa4-geom",
@@ -1900,6 +1906,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-hrtf"
+version = "0.10.0"
+dependencies = [
+ "cfa4-audio-dsp",
+ "cfa4-iab",
+ "cfa4-truehd",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-huffyuv"
 version = "0.10.0"
 dependencies = [
@@ -2068,6 +2084,7 @@ dependencies = [
  "cfa4-realaudio",
  "cfa4-testkit",
  "cfa4-time",
+ "cfa4-truehd",
  "cfa4-truespeech",
  "cfa4-twinvq",
  "cfa4-yamaha-oki",
@@ -2084,6 +2101,17 @@ name = "cfa4-metrics"
 version = "0.10.0"
 dependencies = [
  "cfa4-color",
+]
+
+[[package]]
+name = "cfa4-mi"
+version = "0.10.0"
+dependencies = [
+ "cfa4-time",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2259,6 +2287,7 @@ dependencies = [
  "cfa4-h264enc",
  "cfa4-isobmff",
  "cfa4-media",
+ "cfa4-testkit",
  "cfa4-time",
  "png",
  "serde",
@@ -2266,6 +2295,14 @@ dependencies = [
  "sha2 0.11.1",
  "thiserror 2.0.21",
  "toml",
+]
+
+[[package]]
+name = "cfa4-qcelp"
+version = "0.10.0"
+dependencies = [
+ "cfa4-testkit",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2458,6 +2495,7 @@ dependencies = [
 name = "cfa4-store"
 version = "0.10.0"
 dependencies = [
+ "cfa4-mi",
  "cfa4-route",
  "cfa4-tasks",
  "deadpool-postgres",
@@ -2709,6 +2747,16 @@ dependencies = [
  "toml",
  "unicode-bidi",
  "web-time",
+]
+
+[[package]]
+name = "cfa4-usd-probe"
+version = "0.10.0"
+dependencies = [
+ "cfa4-sandbox",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
