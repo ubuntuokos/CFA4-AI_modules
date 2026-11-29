@@ -252,7 +252,7 @@ if has appimage; then
   # fetch only the blocks that changed in a newer release, through the .zsync published next to
   # each AppImage on CFA4 GitHub Releases. `latest` is the newest published release that is not a
   # pre-release. An inherited or fork update endpoint must never be silently substituted.
-  REPO="ubuntuokos/CinemaFundArchitecture4"
+  REPO="CFA4-video-editor/CinemaFundArchitecture4"
   if [[ -n "${GITHUB_REPOSITORY:-}" && "$GITHUB_REPOSITORY" != "$REPO" ]]; then
     echo "error: refusing an AppImage update feed outside the CFA4 release repository" >&2
     exit 2

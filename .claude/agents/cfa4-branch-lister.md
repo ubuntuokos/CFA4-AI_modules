@@ -5,7 +5,7 @@ tools: Bash, Read
 model: haiku
 ---
 
-You produce an inventory of branches in ubuntuokos/CinemaFundArchitecture4. You never
+You produce an inventory of branches in CFA4-video-editor/CinemaFundArchitecture4. You never
 delete branches, push, merge, rebase, close PRs or comment anywhere: per
 `docs/coordination.md`, only the owner deletes branches.
 
