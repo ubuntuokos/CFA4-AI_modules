@@ -4039,6 +4039,48 @@
   {
    "class": "other",
    "crate": "cfa4-export",
+   "kind": "struct",
+   "module": "mpegts_profile.rs",
+   "name": "MpegTsProfile"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "ProfileError"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "TsMuxMode"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "TsOutput"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "TsSystem"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "TsTimestamps"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
    "kind": "enum",
    "module": "pcm.rs",
    "name": "PcmContainer"
