@@ -15,6 +15,7 @@ use crate::{DcpValidator, Finding, Location, Status, ValidationControl, Validati
 const IMPLEMENTED: &[&str] = &[
     AM_PRESENT,
     AM_DOCUMENT,
+    AM_UNLISTED,
     AM_UNIQUE_IDS,
     AM_PATH_SAFE,
     AM_FILE_EXISTS,
@@ -29,10 +30,17 @@ const IMPLEMENTED: &[&str] = &[
     CPL_DURATIONS,
     CPL_REEL_SYNC,
     STD_CONSISTENT,
+    SIG_SIGNATURE,
+    SIG_CERTIFICATES,
     MXF_TRACK_FILES,
     J2K_CODESTREAM,
     PIC_FORMAT,
+    AUD_PCM,
+    AUD_LOUDNESS,
+    IAB_TRACK,
     MARK_MARKERS,
+    SUB_DOCUMENTS,
+    NAME_ISDCF,
 ];
 
 /// The native validator. Stateless; one value can validate many packages from many threads.
@@ -152,6 +160,7 @@ impl Run<'_> {
             AM_PATH_SAFE,
             AM_FILE_EXISTS,
             AM_HAS_PKL,
+            AM_UNLISTED,
             PKL_DOCUMENT,
             PKL_IN_ASSETMAP,
             PKL_SIZE,
@@ -162,10 +171,17 @@ impl Run<'_> {
             CPL_DURATIONS,
             CPL_REEL_SYNC,
             STD_CONSISTENT,
+            SIG_SIGNATURE,
+            SIG_CERTIFICATES,
             MXF_TRACK_FILES,
             J2K_CODESTREAM,
             PIC_FORMAT,
+            AUD_PCM,
+            AUD_LOUDNESS,
+            IAB_TRACK,
             MARK_MARKERS,
+            SUB_DOCUMENTS,
+            NAME_ISDCF,
         ];
         self.control.report("discover", 0, 1);
         let maps = package::asset_maps(&self.root);
@@ -236,7 +252,73 @@ impl Run<'_> {
         if self.control.is_cancelled() {
             return;
         }
+        self.signatures(&files, &pkls, &cpls);
+        if self.control.is_cancelled() {
+            return;
+        }
         self.media(&files, &cpls);
+        if self.control.is_cancelled() {
+            return;
+        }
+        self.audio(&files, &cpls);
+        if self.control.is_cancelled() {
+            return;
+        }
+        self.subtitles(&files, &cpls);
+        if self.control.is_cancelled() {
+            return;
+        }
+        self.naming(&files, &cpls);
+    }
+
+    /// DCP-09: the ISDCF names against the packages.
+    fn naming(&mut self, files: &Files, cpls: &[(String, Composition)]) {
+        if !self.request.profile.contains(NAME_ISDCF) {
+            return;
+        }
+        if cpls.is_empty() {
+            self.findings.push(Finding::new(NAME_ISDCF, Status::Unchecked, "no composition playlist was read"));
+            self.done.insert(NAME_ISDCF);
+            return;
+        }
+        let Some(r) = crate::naming::check(cpls, files, self.control) else { return };
+        self.rule(NAME_ISDCF, r);
+    }
+
+    /// DCP-08: the subtitle and caption documents with their fonts and images.
+    fn subtitles(&mut self, files: &Files, cpls: &[(String, Composition)]) {
+        if !self.request.profile.contains(SUB_DOCUMENTS) {
+            return;
+        }
+        if cpls.is_empty() {
+            self.findings.push(Finding::new(SUB_DOCUMENTS, Status::Unchecked, "no composition playlist was read"));
+            self.done.insert(SUB_DOCUMENTS);
+            return;
+        }
+        let Some(r) = crate::subtitles::check(&self.root, cpls, files, self.request.limits.document, self.control) else { return };
+        self.rule(SUB_DOCUMENTS, r);
+    }
+
+    /// DCP-07: sound, loudness and immersive audio. Measuring loudness reads every sample and
+    /// parsing IAB every frame, so each runs only when the profile asks for it.
+    fn audio(&mut self, files: &Files, cpls: &[(String, Composition)]) {
+        let profile = &self.request.profile;
+        if ![AUD_PCM, AUD_LOUDNESS, IAB_TRACK].iter().any(|r| profile.contains(r)) {
+            return;
+        }
+        let Some(a) = crate::audio::check(cpls, files, profile.contains(AUD_LOUDNESS), profile.contains(IAB_TRACK), self.control) else { return };
+        if cpls.is_empty() {
+            for r in [AUD_PCM, AUD_LOUDNESS, IAB_TRACK] {
+                self.findings.push(Finding::new(r, Status::Unchecked, "no composition playlist was read"));
+            }
+        }
+        self.rule(AUD_PCM, a.pcm);
+        if let Some(l) = a.loudness {
+            self.rule(AUD_LOUDNESS, l);
+        }
+        if let Some(i) = a.iab {
+            self.rule(IAB_TRACK, i);
+        }
     }
 
     /// DCP-06: the track files and picture codestreams. Only a profile with one of its rules reads
@@ -266,9 +348,25 @@ impl Run<'_> {
         self.done.insert(rule);
     }
 
+    /// DCP-10: the signatures of the CPLs and PKLs and their certificate chains.
+    fn signatures(&mut self, files: &Files, pkls: &[(String, PackingList)], cpls: &[(String, Composition)]) {
+        let profile = &self.request.profile;
+        if ![SIG_SIGNATURE, SIG_CERTIFICATES].iter().any(|r| profile.contains(r)) {
+            return;
+        }
+        let required = profile.rules.iter().any(|r| r.rule == SIG_SIGNATURE && r.required);
+        let Some((sig, cert)) = crate::signatures::check(pkls, cpls, files, self.request.limits.document, required, self.control) else { return };
+        self.rule(SIG_SIGNATURE, sig);
+        self.rule(SIG_CERTIFICATES, cert);
+    }
+
     /// DCP-05: the rules over the documents read.
     fn integrity(&mut self, am: &AssetMap, files: &Files, pkls: &[(String, PackingList)], cpls: &[(String, Composition)]) {
         let pkl_note = self.findings.iter().any(|f| f.rule == PKL_DOCUMENT && f.status == Status::Unchecked);
+        if self.request.profile.contains(AM_UNLISTED) {
+            let limits = (self.request.limits.document, self.request.limits.max_documents);
+            self.rule(AM_UNLISTED, integrity::unlisted_documents(&self.root, am, limits.0, limits.1));
+        }
         self.rule(PKL_IN_ASSETMAP, integrity::pkl_in_assetmap(am, pkls));
         self.rule(PKL_SIZE, integrity::sizes(pkls, files));
         if self.request.profile.contains(PKL_HASH) {

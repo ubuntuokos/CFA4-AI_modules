@@ -11,7 +11,8 @@
 //! - Audio: every PCM sound track (Broadcast Wave / AES3, ST 382; ST 331 AES3 elements in D-10)
 //!   is presented as one multichannel stream, sample-exact. Without PCM, an Immersive Audio
 //!   (IAB, ST 2098-2) track of a DCP or IMF package is decoded with `cfa4-iab` and rendered to
-//!   7.1 (L R C LFE Lrs Rrs Lss Rss).
+//!   7.1 (L R C LFE Lrs Rrs Lss Rss). Without either, an AAC track (ST 381-4: ADTS or LATM/LOAS
+//!   frames; not ADIF) is decoded whole on first use with our AAC decoder.
 //! - Start timecode: the material package's timecode track.
 //! - OP-Atom clips over several files (Avid, P2): [`MxfSource::open_group`] opens the picture
 //!   file and the sound files of one clip as one source (the engine finds them by material package).
@@ -57,10 +58,14 @@ pub struct MxfSource {
     /// The black picture shown in edit list gaps (made on first use).
     blank: std::sync::OnceLock<Arc<VideoFrame>>,
     video: GopCache,
+    /// Interpret Footage ▸ DNx conventions.
+    dnx: crate::video::DnxChoice,
     /// Why the video cannot be decoded (no decoder for the coding).
     unsupported: Option<String>,
     /// MPEG-2: the first sequence header (primes decoders that start without one).
     mpeg2_header: Vec<u8>,
+    /// MPEG-4 Simple Studio Profile: the headers before the first picture (prime every decoder).
+    sstp_header: Vec<u8>,
     /// How the JPEG 2000 picture track's components are read.
     j2k_hints: crate::j2k::J2kHints,
     /// Uncompressed pictures (ST 384): the stored layout, the descriptor and the frames' colour.
@@ -75,6 +80,61 @@ pub struct MxfSource {
     aframes: u64,
     /// An IAB track rendered to loudspeakers, when there is no PCM.
     iab: Option<IabAudio>,
+    /// An AAC track (ST 381-4), when there is neither PCM nor IAB.
+    aac: Option<AacAudio>,
+}
+
+/// Most essence bytes of an AAC track read for decoding (a few hours at broadcast bit rates).
+const MAX_AAC_ESSENCE: u64 = 1 << 30;
+
+/// An AAC sound track (ST 381-4), decoded whole on first use: its audio frames, in whatever
+/// wrapper they came (ADTS or LATM/LOAS), follow each other through the elements.
+struct AacAudio {
+    track: usize,
+    /// Output sample rate (HE-AAC: twice the core rate) and channels.
+    rate: u32,
+    channels: u32,
+    /// Sample frames of the whole stream.
+    frames: u64,
+    pcm: std::sync::OnceLock<std::result::Result<Arc<Vec<Vec<f32>>>, String>>,
+}
+
+impl AacAudio {
+    /// The essence of the track's elements, back to back.
+    fn essence(file: &MxfFile, bytes: &crate::Src, track: usize) -> std::result::Result<Vec<u8>, String> {
+        let t = file.tracks.get(track).ok_or("no AAC track")?;
+        let total = t.samples.iter().fold(0u64, |n, s| n.saturating_add(u64::from(s.size)));
+        if total > MAX_AAC_ESSENCE {
+            return Err(format!("{total} bytes of AAC essence is over the {MAX_AAC_ESSENCE} bytes read"));
+        }
+        let mut out = Vec::with_capacity(usize::try_from(total).unwrap_or(0));
+        for i in 0..t.samples.len() {
+            out.extend(file.read_sample(bytes, track, i).map_err(|e| e.to_string())?);
+        }
+        Ok(out)
+    }
+
+    /// The stream's rate, channels and length from its first frames; `None` without AAC frames
+    /// (an ADIF stream, or damaged essence).
+    fn probe(file: &MxfFile, bytes: &crate::Src, track: usize) -> std::result::Result<Option<AacAudio>, String> {
+        let units = crate::audio::aac_units(&Self::essence(file, bytes, track)?);
+        let probe = 8.min(units.len());
+        let Some((rate, pcm)) = crate::audio::decode_aac_units(&units, probe).map_err(|e| e.to_string())? else { return Ok(None) };
+        let per_unit = pcm.first().map_or(0, Vec::len) / probe.max(1);
+        let channels = u32::try_from(pcm.len()).unwrap_or(0);
+        Ok(Some(AacAudio { track, rate, channels, frames: (units.len() * per_unit) as u64, pcm: std::sync::OnceLock::new() }))
+    }
+
+    /// The decoded stream (decoded on first use; a damaged stream decodes to silence).
+    fn pcm(&self, file: &MxfFile, bytes: &crate::Src) -> std::result::Result<Arc<Vec<Vec<f32>>>, String> {
+        self.pcm
+            .get_or_init(|| {
+                let units = crate::audio::aac_units(&Self::essence(file, bytes, self.track)?);
+                let (_, pcm) = crate::audio::decode_aac_units(&units, usize::MAX).map_err(|e| e.to_string())?.ok_or("no AAC frame decodes")?;
+                Ok(Arc::new(pcm))
+            })
+            .clone()
+    }
 }
 
 /// An Immersive Audio Bitstream track, rendered frame by frame.
@@ -90,9 +150,114 @@ struct IabAudio {
     layout: cfa4_iab::Layout,
     /// The last rendered frame (stored index).
     cache: Mutex<Option<(usize, Arc<Vec<Vec<f32>>>)>>,
+    /// The MetaID of each object slot of [`IabAudio::objects`] past the beds, in the order met.
+    slots: Mutex<Vec<u32>>,
 }
 
+/// Object slots of [`IabAudio::objects`] the beds take (the 7.1.4 feeds).
+const IAB_BED_SLOTS: usize = 12;
+/// Most object slots (beds and objects; a DCP carries at most 128 objects).
+const IAB_MAX_SLOTS: usize = IAB_BED_SLOTS + 128;
+
 impl IabAudio {
+    /// The unrendered objects of `frames` samples from `start` (`MediaSource::object_audio`, the
+    /// headphone monitor): the Beds, with their activation and BedRemaps, rendered to the 12
+    /// feeds of 7.1.4 (slots 0 … 11, each a point at its loudspeaker's place, the LFE a bed), and
+    /// every activated Object in a slot of its own (by MetaID, kept for the file's life) with an
+    /// update per sub-block that ramps across it. A frame that does not read is an error.
+    fn objects(&self, file: &MxfFile, bytes: &crate::Src, start: i64, frames: usize) -> Result<cfa4_media::ObjectAudio, String> {
+        use cfa4_truehd::render::{Event, ObjectState, Source};
+        let layout = cfa4_iab::Layout::surround_7_1_4();
+        let rate = if self.rate96 { 96_000 } else { 48_000 };
+        let a = u64::try_from(start.max(0)).unwrap_or(0);
+        let b = a.saturating_add(frames as u64);
+        let mut objects: Vec<Vec<f32>> = Vec::new();
+        let mut current: Vec<Option<Event>> = Vec::new();
+        let mut events: Vec<Event> = Vec::new();
+        let mut slots = self.slots.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut k = self.frame_of(a);
+        while k < self.count && self.start_of(k) < b {
+            let at = self.start_of(k);
+            let len = self.start_of(k + 1).saturating_sub(at);
+            let j = self.first + k;
+            let frame = file.read_sample(bytes, self.track, j).map_err(|e| e.to_string()).and_then(|b| cfa4_iab::parse(&b).map_err(|e| e.to_string()))?;
+            if frame.frame_rate != self.rate || frame.rate96() != self.rate96 {
+                return Err(format!("IAB frame {j}: frame rate {:?} differs from the track's {:?}", frame.frame_rate, self.rate));
+            }
+            let mut take = |slot: usize, signal: &mut dyn Iterator<Item = f32>, updates: Vec<Event>| {
+                if objects.len() <= slot {
+                    objects.resize(slot + 1, vec![0.0; frames]);
+                }
+                for (i, x) in signal.take(usize::try_from(len).unwrap_or(0)).enumerate() {
+                    let t = at + i as u64;
+                    if t >= a && t < b {
+                        objects[slot][(t - a) as usize] = x;
+                    }
+                }
+                for e in updates {
+                    if e.offset < a {
+                        if current.len() <= slot {
+                            current.resize(slot + 1, None);
+                        }
+                        current[slot] = Some(e);
+                    } else if e.offset < b {
+                        events.push(e);
+                    }
+                }
+            };
+            let beds = cfa4_iab::render_beds(&frame, &layout).map_err(|e| format!("IAB frame {j}: {e:?}"))?;
+            for (i, (speaker, feed)) in layout.speakers.iter().zip(&beds).enumerate().take(IAB_BED_SLOTS) {
+                let source = if speaker.lfe {
+                    Source::Bed(cfa4_truehd::structs::oamd::SpeakerLabels::LFE)
+                } else {
+                    Source::Point { position: speaker.position, size: 0.0, zone: 0, snap: false, elevation: true }
+                };
+                let state = ObjectState { source, gain: 1.0 };
+                take(i, &mut feed.iter().copied(), vec![Event { offset: at, object: i, state, ramp: 0 }]);
+            }
+            let sizes = frame.frame_rate.sub_block_sizes(frame.rate96(), frame.frame_index);
+            const SCALE: f32 = 1.0 / 2_147_483_648.0;
+            for o in cfa4_iab::rendered_objects_of(&frame, &layout) {
+                let index = match slots.iter().position(|&m| m == o.meta_id) {
+                    Some(i) => i,
+                    None => {
+                        slots.push(o.meta_id);
+                        slots.len() - 1
+                    }
+                };
+                let slot = IAB_BED_SLOTS + index;
+                if slot >= IAB_MAX_SLOTS {
+                    continue;
+                }
+                let mut updates = Vec::new();
+                let mut t = at;
+                for (sb, &n) in sizes.iter().enumerate() {
+                    if let Some(Some(p)) = o.pan.get(sb) {
+                        let ext = p.spread.extent();
+                        let source = Source::Point {
+                            position: p.position(),
+                            size: (ext[0] + ext[1] + ext[2]) / 3.0,
+                            zone: 0,
+                            snap: matches!(p.snap, cfa4_iab::Snap::On(_)),
+                            elevation: true,
+                        };
+                        // IAB ramps each sub-block's gain across it
+                        let ramp = if sb == 0 { 0 } else { n as u64 };
+                        updates.push(Event { offset: t, object: slot, state: ObjectState { source, gain: p.gain.linear() }, ramp });
+                    }
+                    t += n as u64;
+                }
+                match frame.audio_data(o.audio_id) {
+                    Some(d) => take(slot, &mut d.samples.iter().map(|&x| x as f32 * SCALE), updates),
+                    None => take(slot, &mut std::iter::empty(), updates),
+                }
+            }
+            k += 1;
+        }
+        events.sort_by_key(|e| e.offset);
+        Ok(cfa4_media::ObjectAudio { format: "IAB", sample_rate: rate, start, objects, current: current.into_iter().flatten().collect(), events })
+    }
+
     /// Samples of stored frame `j`.
     fn frame_samples(&self, j: usize) -> u64 {
         self.rate.samples(self.rate96, ((usize::from(self.index0) + j) % 5) as u8) as u64
@@ -323,6 +488,11 @@ fn start_frames(tc: &Timecode, rate: FrameRate) -> i64 {
 }
 
 impl MxfSource {
+    /// FFmpeg wrote the file (Identification set: company `FFmpeg`, or a `Lavf…` product).
+    fn file_written_by_ffmpeg(&self) -> bool {
+        crate::video::written_by_ffmpeg(self.file.company_name.as_deref().into_iter().chain(self.file.product_name.as_deref()))
+    }
+
     pub fn open(name: &str, bytes: Arc<[u8]>) -> crate::Result<Self> {
         Self::open_reader(name, Arc::new(cfa4_media::reader::MemReader(bytes)))
     }
@@ -340,9 +510,11 @@ impl MxfSource {
         let mut members: Vec<(crate::Src, MxfFile)> = Vec::new();
         for (i, reader) in readers.into_iter().enumerate() {
             let bytes = crate::Src(reader);
-            match cfa4_mxf::open(&bytes) {
+            // the clips of an OP2x / OP3x edit list in their H.264 presentation order (#1008)
+            let order = |codec: Codec, heads: &[Vec<u8>]| if matches!(codec, Codec::Avc { .. }) { avc_presentation_order(heads) } else { None };
+            match cfa4_mxf::open_with_order(&bytes, &order) {
                 Ok(f) => {
-                    for w in &f.warnings {
+                    for w in f.warnings.iter().cloned().chain(conformance_warnings(&f)) {
                         log::warn!("{name}: {w}");
                     }
                     members.push((bytes, f));
@@ -394,13 +566,25 @@ impl MxfSource {
                     count,
                     layout: cfa4_iab::Layout::surround_7_1(),
                     cache: Mutex::new(None),
+                    slots: Mutex::new(Vec::new()),
                 })
             })
         } else {
             None
         };
-        if vtrack.is_none() && atracks.is_empty() && iab.is_none() {
-            return Err(CodecError::Unsupported("MXF: no playable picture or PCM sound tracks".into()));
+        // AAC (ST 381-4), when there is neither PCM nor IAB
+        let aac = if atracks.is_empty() && iab.is_none() {
+            file.tracks.iter().enumerate().filter(|(_, t)| t.codec == Codec::Aac && !t.samples.is_empty()).find_map(|(i, t)| {
+                AacAudio::probe(&file, &bytes, i).map_err(|e| log::warn!("{name}: AAC track {}: {e}", t.track_id)).ok().flatten().or_else(|| {
+                    log::warn!("{name}: AAC track {}: no ADTS or LOAS frames (ADIF is not read)", t.track_id);
+                    None
+                })
+            })
+        } else {
+            None
+        };
+        if vtrack.is_none() && atracks.is_empty() && iab.is_none() && aac.is_none() {
+            return Err(CodecError::Unsupported("MXF: no playable picture or sound tracks".into()));
         }
         // Video
         let mut video = None;
@@ -408,6 +592,7 @@ impl MxfSource {
         let (mut vpts, mut vorder, mut vfirst, mut vcount) = (Vec::new(), Vec::new(), 0, 0);
         let mut explicit_color = None;
         let mut mpeg2_header = Vec::new();
+        let mut sstp_header = Vec::new();
         let mut j2k_hints = crate::j2k::J2kHints::default();
         let mut raw = None;
         if let Some(vi) = vtrack {
@@ -459,11 +644,14 @@ impl MxfSource {
                 });
             // DV: format, coded size, sampling, aspect and colour are in the first frame's header and VAUX packs
             let dv = (t.codec == Codec::Dv).then(|| file.read_sample(&bytes, vi, 0).ok()).flatten().and_then(|s| crate::video::dv_stream_info(&s));
+            // MPEG-4 Visual: decoded when it is the Simple Studio Profile (Sony SR)
+            let sstp = (t.codec == Codec::Mpeg4Visual).then(|| file.read_sample(&bytes, vi, 0).ok()).flatten().and_then(|s| crate::sstp::stream_headers(&s));
             let (w, h) = match (&mpeg, &j2k) {
                 (Some((info, _, _)), _) => (info.width, info.height),
                 // DVCPRO HD descriptors give the display size (1920x1080); frames are coded smaller
                 _ if dv.as_ref().is_some_and(|d| d.profile.is_supported()) => dv.as_ref().map_or((0, 0), |d| (d.profile.width, d.profile.height)),
                 (_, Some((_, hd))) => (hd.width(), if j2k_hints.separate_fields { hd.height().saturating_mul(2) } else { hd.height() }),
+                _ if sstp.is_some() => sstp.as_ref().map_or((0, 0), |(_, i)| (u32::try_from(i.width).unwrap_or(0), u32::try_from(i.height).unwrap_or(0))),
                 _ => (p.frame_width(), p.frame_height()),
             };
             let par = if p.aspect_ratio.is_valid() && w > 0 && h > 0 {
@@ -484,6 +672,7 @@ impl MxfSource {
                     .unwrap_or_else(|| "DNxHD/DNxHR".into()),
                 Codec::ProRes { profile } => prores_name(profile).into(),
                 c @ Codec::Avc { .. } => c.name().into(),
+                Codec::Mpeg4Visual if sstp.is_some() => crate::sstp::NAME.into(),
                 Codec::Mpeg2 if mpeg.is_some() => mpeg.as_ref().map(|m| m.0.codec_name()).unwrap_or_default(),
                 Codec::Uncompressed => match cfa4_mxf::uncompressed::Layout::of(&p) {
                     Ok(l) => {
@@ -533,6 +722,10 @@ impl MxfSource {
                 });
                 pixel_format = crate::video::mpeg2_pixel_format(info, fo);
                 mpeg2_header = header.clone();
+            }
+            if let Some((header, si)) = &sstp {
+                pixel_format = crate::sstp::pixel_format(si);
+                sstp_header = header.clone();
             }
             let mut color = cfa4_color::ColorInfo { matrix: cfa4_frame::default_matrix(w, h), ..cfa4_color::ColorInfo::REC709 };
             if let Some((Ok(c), hd)) = &j2k {
@@ -657,6 +850,12 @@ impl MxfSource {
                 speakers: Vec::new(),
             });
         }
+        if let Some(a) = &aac
+            && let Ok((sr, channels)) = cfa4_media::bounded_audio_dimensions(a.rate, a.channels)
+        {
+            aframes = a.frames;
+            audio = Some(AudioStreamInfo { sample_rate: sr, channels, codec: "AAC".into(), bits_per_sample: None, speakers: Vec::new() });
+        }
         if aframes == u64::MAX {
             aframes = 0;
         }
@@ -690,14 +889,17 @@ impl MxfSource {
             vcount,
             blank: std::sync::OnceLock::new(),
             video: GopCache::new(explicit_color),
+            dnx: Default::default(),
             unsupported,
             mpeg2_header,
+            sstp_header,
             j2k_hints,
             raw,
             atracks: combined,
             companions,
             aframes,
             iab,
+            aac,
             file,
         })
     }
@@ -836,10 +1038,13 @@ impl VideoSamples for MxfVideo<'_> {
         match t.codec {
             Codec::Avc { .. } => Ok(Box::new(crate::video::H264Decoder::annexb())),
             Codec::Mpeg2 => Ok(Box::new(crate::video::Mpeg2Decoder::new(self.src.mpeg2_header.clone()))),
-            Codec::Vc3 => make_video_decoder(&SampleEntry::dnx(FourCc(*b"AVdh"), w, h)),
+            // DNx written by FFmpeg follows FFmpeg's conventions (CFA4-DNX-SPEC-001 R5), unless
+            // Interpret Footage says otherwise
+            Codec::Vc3 => Ok(Box::new(crate::video::DnxDecoder { ffmpeg_compat: self.src.dnx.ffmpeg(self.src.file_written_by_ffmpeg()) })),
             Codec::ProRes { profile } => make_video_decoder(&SampleEntry::prores(prores_fourcc(profile), w, h)),
             Codec::Jpeg2000 => Ok(Box::new(crate::j2k::J2kDecoder::new(self.src.j2k_hints))),
             Codec::Dv => Ok(Box::new(crate::video::DvDecoder::default())),
+            Codec::Mpeg4Visual => Ok(Box::new(crate::sstp::SstpDecoder::new(self.src.sstp_header.clone()))),
             Codec::Uncompressed => match &self.src.raw {
                 Some((layout, info, color)) => Ok(Box::new(RawDecoder { layout: layout.clone(), info: info.clone(), color: *color })),
                 None => Err(CodecError::Unsupported("uncompressed video in MXF without a known layout".into())),
@@ -852,6 +1057,29 @@ impl VideoSamples for MxfVideo<'_> {
 impl MediaSource for MxfSource {
     fn info(&self) -> &MediaInfo {
         &self.info
+    }
+
+    fn object_audio(&self, start: i64, frames: usize) -> Option<Result<cfa4_media::ObjectAudio, MediaError>> {
+        let ia = self.iab.as_ref()?;
+        Some(ia.objects(&self.file, &self.bytes, start, frames).map_err(MediaError::Decode))
+    }
+    fn set_dnx_conventions(&self, ffmpeg: Option<bool>) {
+        self.dnx.set(ffmpeg);
+    }
+
+    fn dnx_ffmpeg_detected(&self) -> Option<bool> {
+        let t = self.file.tracks.get(self.vtrack?)?;
+        matches!(t.codec, Codec::Vc3).then(|| self.file_written_by_ffmpeg())
+    }
+
+    fn missing_keys(&self) -> Vec<String> {
+        let mut ids: Vec<[u8; 16]> = Vec::new();
+        for id in std::iter::once(&self.file).chain(self.companions.iter().map(|c| &c.1)).flat_map(MxfFile::missing_keys) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        ids.iter().map(cfa4_mxf::crypt::uuid_text).collect()
     }
 
     fn video_frame(&self, req: FrameRequest) -> Result<Arc<VideoFrame>, MediaError> {
@@ -908,6 +1136,14 @@ impl MediaSource for MxfSource {
                 at += len.max(1);
                 k += 1;
             }
+        } else if let (Some(aac), true) = (&self.aac, b > a) {
+            let pcm = aac.pcm(&self.file, &self.bytes).map_err(MediaError::Decode)?;
+            for (c, s) in pcm.iter().enumerate() {
+                let (Some(dst), Some(s)) = (src.get_mut(c), s.get(a as usize..(b as usize).min(s.len()))) else { continue };
+                if let Some(d) = dst.get_mut((a - s0) as usize..(a - s0) as usize + s.len()) {
+                    d.copy_from_slice(s);
+                }
+            }
         } else if b > a {
             let mut c0 = 0;
             for &(m, ti, first) in &self.atracks {
@@ -961,12 +1197,52 @@ pub fn reader_opener(name: &str, head: &[u8], reader: &cfa4_media::SharedReader)
     Some(MxfSource::open_reader(name, reader.clone()).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
 }
 
+/// Where a file that carries the DMS-AS-03 framework (and so says it is an AMWA AS-03 program
+/// delivery file) breaks AS-03: the import logs them next to the demuxer's own warnings.
+fn conformance_warnings(f: &MxfFile) -> Vec<String> {
+    if f.as11.as_ref().is_some_and(|a| !a.as03.is_empty()) {
+        cfa4_mxf::as03::file_problems(f).into_iter().map(|p| format!("AS-03: {p}")).collect()
+    } else {
+        Vec::new()
+    }
+}
+
 #[cfg(test)]
 mod iab_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file with the DMS-AS-03 framework is checked against AS-03; other files are not.
+    #[test]
+    fn as03_files_get_conformance_warnings() {
+        use cfa4_mxf::as11::As11;
+        use cfa4_mxf::{FrameInfo, MxfWriter, PackageIds, Pattern, PictureCoding, PictureDesc, Rational, UncompressedLayout, WriterConfig};
+        let kv = |v: &[(&str, &str)]| -> Vec<(String, String)> { v.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect() };
+        let layout = UncompressedLayout::V210;
+        let build = |as11: Option<As11>| {
+            let mut cfg = WriterConfig::new(Pattern::Op1a, Rational::new(25, 1), PackageIds::from_seed("as03", "AS-03 clip"));
+            cfg.picture = Some(PictureDesc::new(PictureCoding::Uncompressed { layout }, 48, 4));
+            cfg.as11 = as11;
+            let mut w = MxfWriter::new(std::io::Cursor::new(Vec::new()), cfg).unwrap();
+            let (sx, sy) = layout.subsampling();
+            let n = (48 / sx * 4 / sy) as usize;
+            let p = layout.pack(48, 4, [&[16u16; 192], &vec![100u16; n], &vec![200u16; n]]);
+            w.push_picture(&p, FrameInfo::intra()).unwrap();
+            cfa4_mxf::open(&w.finish().unwrap().into_inner()[..]).unwrap()
+        };
+        let as03 = kv(&[
+            ("IdentifierKind", "ISAN"),
+            ("Identifier", "ISAN 0000-0001-8947-0000-8-0000-0000-D"),
+            ("ShimName", "PBS NGIS HD Playout"),
+            ("SignalStandard", "1920/1080/25i/16:9"),
+            ("IntendedAFD", "1000 FullHD"),
+        ]);
+        let w = conformance_warnings(&build(Some(As11 { as03, ..Default::default() })));
+        assert!(!w.is_empty() && w.iter().all(|m| m.starts_with("AS-03: ")), "{w:?}");
+        assert!(conformance_warnings(&build(None)).is_empty());
+    }
 
     #[test]
     fn timecode_frames_at_the_media_rate() {
@@ -1028,6 +1304,106 @@ mod tests {
         let f = raw_frame(p, cfa4_color::ColorInfo::REC709);
         let PixelData::Yuv8 { planes, .. } = &f.data else { panic!("8-bit Y'CbCr expected") };
         assert_eq!((f.width, f.height, planes[0][0], planes[1][0]), (1, 1, 16, 128));
+    }
+
+    /// AAC frames of a 997 Hz stereo tone from our encoder (48 kHz, 128 kbit/s): the
+    /// AudioSpecificConfig and the raw data blocks.
+    fn aac_tone(frames: usize) -> (Vec<u8>, Vec<Vec<u8>>) {
+        let mut enc = cfa4_aac::Encoder::new(cfa4_aac::EncoderConfig::cbr(48_000, 2, 128_000)).unwrap();
+        let tone: Vec<f32> = (0..frames * 1024).map(|i| 0.5 * (i as f32 * 997.0 * std::f32::consts::TAU / 48_000.0).sin()).collect();
+        let mut units = enc.encode(&[&tone, &tone]);
+        units.extend(enc.flush());
+        (enc.audio_specific_config(), units)
+    }
+
+    /// An ADTS frame (ISO/IEC 13818-7 6.2, no CRC) of AAC-LC 48 kHz stereo.
+    fn adts(raw: &[u8]) -> Vec<u8> {
+        let len = raw.len() + 7;
+        let mut h = vec![0xFF, 0xF1, (1 << 6) | (3 << 2), (2 << 6) | (len >> 11) as u8, (len >> 3) as u8, ((len & 7) << 5) as u8 | 0x1F, 0xFC];
+        h.extend_from_slice(raw);
+        h
+    }
+
+    /// A LOAS frame (ISO/IEC 14496-3 1.7.2): AudioMuxElement with its StreamMuxConfig (version 0,
+    /// one program and layer, AAC-LC 48 kHz stereo, frame length type 0) and the payload.
+    fn loas(raw: &[u8]) -> Vec<u8> {
+        let mut bits: Vec<bool> = Vec::new();
+        let mut put = |v: u32, n: u32| (0..n).rev().for_each(|i| bits.push(v >> i & 1 == 1));
+        put(0, 1); // useSameStreamMux
+        put(0, 1); // audioMuxVersion
+        put(1, 1); // allStreamsSameTimeFraming
+        put(0, 6); // numSubFrames
+        put(0, 4); // numProgram
+        put(0, 3); // numLayer
+        put(2, 5); // AAC LC
+        put(3, 4); // 48 kHz
+        put(2, 4); // stereo
+        put(0, 3); // GASpecificConfig: 1024 frame, no core coder, no extension
+        put(0, 3); // frameLengthType
+        put(0xFF, 8); // latmBufferFullness
+        put(0, 1); // otherDataPresent
+        put(0, 1); // crcCheckPresent
+        let mut n = raw.len();
+        while n >= 255 {
+            put(255, 8);
+            n -= 255;
+        }
+        put(n as u32, 8);
+        for &b in raw {
+            put(u32::from(b), 8);
+        }
+        while !bits.len().is_multiple_of(8) {
+            bits.push(false);
+        }
+        let body: Vec<u8> = bits.chunks(8).map(|c| c.iter().fold(0u8, |a, &b| a << 1 | u8::from(b))).collect();
+        let mut f = vec![0x56, 0xE0 | (body.len() >> 8) as u8, body.len() as u8];
+        f.extend(body);
+        f
+    }
+
+    /// AAC in MXF (ST 381-4): ADTS frames frame wrapped (a varying number of frames per edit unit,
+    /// as at 25 fps), clip wrapped, and LOAS frames, decode to what the frames decode to alone.
+    #[test]
+    fn aac_sound_tracks_decode() {
+        let (_, units) = aac_tone(60);
+        let adts_stream: Vec<u8> = units.iter().flat_map(|u| adts(u)).collect();
+        let (rate, want) = crate::audio::decode_aac_units(&crate::audio::aac_units(&adts_stream), usize::MAX).unwrap().unwrap();
+        assert_eq!((rate, want.len()), (48_000, 2));
+        assert_eq!(want[0].len(), units.len() * 1024);
+        // 25 fps: 1920 samples an edit unit, so one or two frames per element
+        let mut elements: Vec<Vec<u8>> = Vec::new();
+        let (mut at, mut k) = (0usize, 0usize);
+        while k < units.len() {
+            let end = ((elements.len() + 1) * 1920).div_ceil(1024).min(units.len()).max(k + 1);
+            elements.push(units[k..end].iter().flat_map(|u| adts(u)).collect());
+            at += end - k;
+            k = end;
+        }
+        assert_eq!(at, units.len());
+        let loas_stream: Vec<Vec<u8>> = units.iter().map(|u| loas(u)).collect();
+        let files = [
+            ("frame-wrapped ADTS", cfa4_mxf::testing::build_aac((25, 1), 48_000, 2, 0x17, &elements, false)),
+            ("clip-wrapped ADTS", cfa4_mxf::testing::build_aac((48_000, 1), 48_000, 2, 0x17, std::slice::from_ref(&adts_stream), true)),
+            ("frame-wrapped LOAS", cfa4_mxf::testing::build_aac((25, 1), 48_000, 2, 0x18, &loas_stream, false)),
+        ];
+        for (what, f) in files {
+            let mx = cfa4_mxf::open(&f).unwrap();
+            assert_eq!(mx.tracks[0].codec, Codec::Aac, "{what}");
+            let src = MxfSource::open("aac.mxf", f.into()).unwrap();
+            let a = src.info().audio().unwrap().clone();
+            assert_eq!((a.sample_rate, a.channels, a.codec.as_str()), (48_000, 2, "AAC"), "{what}");
+            assert_eq!(src.info().duration, Tick::from_units(want[0].len() as i64, 48_000), "{what}");
+            for start in [0usize, 5000, want[0].len() - 300] {
+                let buf = src.audio(start as i64, 600, 48_000).unwrap();
+                for c in 0..2 {
+                    let n = 600.min(want[c].len() - start);
+                    assert_eq!(buf.channels[c][..n], want[c][start..start + n], "{what}: channel {c} from {start}");
+                }
+            }
+        }
+        // ADIF is not read: the file has no playable track
+        let adif = cfa4_mxf::testing::build_aac((25, 1), 48_000, 2, 0x16, &[b"ADIF....".to_vec()], false);
+        assert!(MxfSource::open("adif.mxf", adif.into()).is_err());
     }
 
     /// An Avid / P2 style clip: a picture file and two mono sound files sharing the material

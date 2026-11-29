@@ -1,5 +1,9 @@
 //! The libobs backend: the pinned CFA4 libobs 33.0.1 build behind [`StudioBackend`].
 //!
+//! A scene (S1) is a private libobs scene whose items are CFA4 picture sources: an asynchronous
+//! video source type registered from Rust (`cfa4_picture`, plan V.3), fed the layer pictures the
+//! engine rendered, and placed with OBS's own scene-item transform. No libobs plugin is needed.
+//!
 //! libobs is loaded at run time from `<dir>/lib/libobs.so.30` (libobs keeps the ABI soname of
 //! OBS 30), where `<dir>` is `CFA4_LIBOBS_DIR` or `/opt/cfa4/libobs-33.0.1`. Only that build is
 //! used, never the system's libobs (Ubuntu ships an older one), and a version other than
@@ -87,7 +91,13 @@ impl LibObsBackend {
         };
         me.api.startup()?;
         me.started = true;
+        me.api.register_picture_source();
         me.api.reset_video(&module, &video)?;
+        me.api.reset_audio()?;
+        let failed = me.api.load_modules(dir);
+        if !failed.is_empty() {
+            log::warn!("live studio: libobs capture modules not loaded: {}", failed.join(", "));
+        }
         me.raw = Some(me.api.add_raw_video(me.sink.clone()));
         log::info!(
             "live studio: libobs {} started ({}x{} @ {}/{}, {})",
@@ -115,11 +125,32 @@ impl StudioBackend for LibObsBackend {
         self.video
     }
 
+    fn source_types(&self) -> Vec<String> {
+        // after `shutdown` libobs has freed its state: enumerating would dereference it
+        if self.started { self.api.input_types() } else { Vec::new() }
+    }
+
     fn show_empty_scene(&mut self) -> Result<()> {
         if let Some(old) = self.scene.take() {
             self.api.release_scene(old);
         }
         self.scene = Some(self.api.show_empty_scene("CFA4 empty scene")?);
+        Ok(())
+    }
+
+    fn set_scene(&mut self, scene: &crate::scene::LoadedScene) -> Result<()> {
+        let new = self.api.show_layers(&format!("CFA4 scene {}", scene.revision), &scene.layers)?;
+        if let Some(old) = self.scene.replace(new) {
+            // already off the output: `show_layers` put the new scene there
+            self.api.release_offscreen_scene(old);
+        }
+        Ok(())
+    }
+
+    fn update_layer(&mut self, index: usize, picture: &crate::scene::Picture) -> Result<()> {
+        if let Some(scene) = &self.scene {
+            self.api.update_layer(scene, index, picture);
+        }
         Ok(())
     }
 

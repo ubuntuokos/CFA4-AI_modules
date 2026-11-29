@@ -22,8 +22,9 @@ pub enum Scaling {
 }
 
 /// Field order of the encoded video. Only MPEG-2 and ProRes export code interlaced frames
-/// ([`crate::Format::codes_interlaced`]); the other encoders write progressive ones. The frames
-/// are rendered progressively and coded as interlaced (no field-rate rendering yet).
+/// ([`ExportSettings::codes_interlaced`]; in MXF MPEG-2, XDCAM HD422, D-10 or ProRes); the other encoders
+/// write progressive ones. The frames are rendered progressively and coded as interlaced (no
+/// field-rate rendering yet).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FieldOrder {
@@ -146,12 +147,14 @@ pub enum MxfVideoCodec {
     Mpeg2,
     /// Type D-10 / IMX (ST 386): intra-only MPEG-2 4:2:2P@ML at 30, 40 or 50 Mbit/s (the
     /// bitrate setting), 720 × 576 at 25 fps or 720 × 486 / 480 at 29.97 fps, with up to eight
-    /// 16- or 24-bit 48 kHz audio channels in one AES3 element. OP1a only.
+    /// 16- or 24-bit 48 kHz audio channels in one AES3 element. OP1a only. An interlaced field
+    /// order codes interlaced pictures (upper field first); progressive codes PsF pictures.
     #[serde(rename = "d10", alias = "D10")]
     D10,
     /// XDCAM HD422 (SMPTE RDD 9): MPEG-2 4:2:2P@HL long GOP at 1920 × 1080 or 1280 × 720 in
     /// RDD 9's OP1a layout (system items, one AES3 element per channel, body partitions every
-    /// five seconds), up to eight 16- or 24-bit 48 kHz channels. Progressive pictures only.
+    /// five seconds), up to eight 16- or 24-bit 48 kHz channels. 1080i at 25 or 29.97 fps with an
+    /// interlaced field order (separate fields, RDD 9 Annex), otherwise progressive.
     #[serde(rename = "xdcamHd422", alias = "XdcamHd422")]
     XdcamHd422,
     /// Uncompressed 10-bit Y'CbCr 4:2:2 in the `v210` layout (ST 384, ST 377-1 G.2.25 label
@@ -578,12 +581,27 @@ impl ExportSettings {
         }
     }
 
+    /// Whether the export codes interlaced video ([`ExportSettings::field_order`]): MPEG-2 files
+    /// and ProRes ([`Format::codes_interlaced`]), the interlaced DNxHD IDs; in MXF MPEG-2 (also XDCAM HD422 and D-10), whose
+    /// separate-field layout the writer has, and ProRes field pictures.
+    pub fn codes_interlaced(&self) -> bool {
+        let format = if self.format.is_mxf() { matches!(self.video_format(), Format::Mpeg2 | Format::ProRes) } else { self.format.codes_interlaced() };
+        format || self.dnx_interlaced()
+    }
+
+    /// An interlaced DNxHD compression ID (`hd1241`, `hd1242`, `hd1243`) is selected: each frame
+    /// is coded as two field coding units, top field first.
+    pub fn dnx_interlaced(&self) -> bool {
+        self.has_video() && self.video_format() == Format::DnxHr && crate::dnx_profile(&self.dnx_profile).interlaced()
+    }
+
     /// Whether the output can carry an alpha channel ([`ExportSettings::alpha`]): PNG, TIFF,
     /// Targa and OpenEXR sequences, GIF (binary transparency), ProRes 4444 / 4444 XQ and GoPro
     /// CineForm RGBA QuickTime movies.
     pub fn supports_alpha(&self) -> bool {
         match self.format {
             Format::PngSequence | Format::TiffSequence | Format::TgaSequence | Format::ExrSequence | Format::Gif => true,
+            Format::DpxSequence => self.dpx_bit_depth >= 12,
             Format::ProRes => crate::prores_profile(&self.prores_profile).chroma() == cfa4_prores::ChromaFormat::Yuv444,
             Format::Cineform => crate::cineform_profile(&self.cineform_profile) == cfa4_cineform::EncodedFormat::Rgba4444,
             _ => false,
@@ -627,7 +645,14 @@ impl ExportSettings {
             BitrateMode::Cbr => target,
             _ => self.max_bitrate_kbps.filter(|m| *m >= target).unwrap_or_else(|| (u64::from(target) * 3 / 2).min(u64::from(u32::MAX)) as u32),
         };
-        let keyint = self.keyframe_distance.filter(|k| *k > 0).unwrap_or_else(|| (fps * 2.0).round().max(1.0) as u32);
+        let keyint = self.keyframe_distance.filter(|k| *k > 0).unwrap_or_else(|| {
+            // a DVD-Video GOP is 0.6 s at most: 15 pictures at 25 fps, 18 at 29.97
+            if self.format == Format::Mpeg2 && crate::Mpeg2Container::of(self) == crate::Mpeg2Container::Dvd {
+                (fps * 0.6).round().max(1.0) as u32
+            } else {
+                (fps * 2.0).round().max(1.0) as u32
+            }
+        });
         // the Opus encoder codes 48 kHz mono or stereo only
         let opus = self.audio_codec() == AudioCodec::Opus;
         let channels = match self.audio.channels {
@@ -667,6 +692,7 @@ impl ExportSettings {
             (Format::Opus | Format::WebM, _) => AudioCodec::Opus,
             (Format::Wav | Format::Aiff | Format::MxfOp1a | Format::MxfOpAtom, _) => AudioCodec::Pcm,
             (Format::Aac | Format::Hls, _) => AudioCodec::Aac,
+            (Format::Mpeg2, AudioCodec::Auto) if crate::Mpeg2Container::of(self) == crate::Mpeg2Container::Dvd => AudioCodec::Ac3,
             (Format::Mpeg2, AudioCodec::Ac3) if crate::Mpeg2Container::of(self).has_audio() => AudioCodec::Ac3,
             (Format::Mpeg2, AudioCodec::Mp2) => AudioCodec::Mp2,
             (Format::Mpeg2, _) if crate::Mpeg2Container::of(self).is_transport() => AudioCodec::Aac,
@@ -721,6 +747,10 @@ impl ExportSettings {
             Format::Aac => 0.0,
             Format::H264 | Format::Hevc | Format::Av1 | Format::WebM | Format::Hls | Format::Mpeg2 => r.target_kbps as f64 * 1000.0,
             Format::ProRes => crate::prores_profile(&self.prores_profile).nominal_mbps_1080p30() * 1e6 * px / (1920.0 * 1080.0) * fps / 29.97,
+            Format::DnxHr if crate::dnx_profile(&self.dnx_profile).hd_raster().is_some() => {
+                // DNxHD: a fixed frame size per ID
+                f64::from(crate::dnx_profile(&self.dnx_profile).frame_size(0, 0)) * 8.0 * fps
+            }
             Format::DnxHr => {
                 // nominal 1080p29.97 data rates of the DNxHR profiles (Mb/s)
                 let mbps = match self.dnx_profile.to_ascii_lowercase().as_str() {
@@ -764,8 +794,17 @@ impl ExportSettings {
             Format::BmpSequence => px * 3.0 * 8.0 * fps,
             Format::TiffSequence => px * if self.keeps_alpha() { 4.0 } else { 3.0 } * 8.0 * fps,
             Format::TgaSequence => px * if self.keeps_alpha() { 4.0 } else { 3.0 } * 8.0 * fps,
-            // 10-bit RGB in one 32-bit word per pixel
-            Format::DpxSequence => px * 4.0 * 8.0 * fps,
+            // 10-bit RGB in one 32-bit word per pixel; 12 and 16 bits take 16-bit words
+            Format::DpxSequence => {
+                px * if self.dpx_bit_depth == 10 {
+                    4.0
+                } else if self.keeps_alpha() {
+                    8.0
+                } else {
+                    6.0
+                } * 8.0
+                    * fps
+            }
             // two bytes per half-float channel; lossless compression roughly halves it
             Format::ExrSequence => {
                 let k = if self.exr_compression == ExrCompression::None { 1.0 } else { 0.5 };
@@ -906,7 +945,7 @@ impl ExportSettings {
                         Profile::P4444Xq => ", ProRes 4444 XQ",
                     }
                 }
-                Format::DnxHr => v += &format!(", DNxHR {}", if self.dnx_profile.is_empty() { "HQ".into() } else { self.dnx_profile.to_ascii_uppercase() }),
+                Format::DnxHr => v += &format!(", {}", crate::dnx_profile(&self.dnx_profile).name()),
                 Format::Apv => v += &format!(", {}", crate::apv_profile(&self.apv_profile).name()),
                 Format::Cineform => {
                     let mut f = crate::cineform_profile(&self.cineform_profile);
@@ -916,7 +955,7 @@ impl ExportSettings {
                     v += &format!(", {}", crate::cineform_label(f, crate::cineform_quality(&self.cineform_quality)))
                 }
                 Format::Mjpeg | Format::JpegSequence => v += &format!(", quality {}", self.quality),
-                Format::DpxSequence => v += ", 10-bit RGB",
+                Format::DpxSequence => v += &format!(", {}-bit RGB{}", self.dpx_bit_depth, if self.keeps_alpha() { "A" } else { "" }),
                 Format::Dcp => {
                     let res = if crate::DcpResolution::of(self) == crate::DcpResolution::FourK { "4K" } else { "2K" };
                     v += &format!(", JPEG 2000 DCI {res}, 12-bit X'Y'Z'");
@@ -970,6 +1009,7 @@ impl ExportSettings {
                 crate::Mpeg2Container::Ts => "Transport Stream",
                 crate::Mpeg2Container::M2ts => "BDAV Transport Stream",
                 crate::Mpeg2Container::Es => "Elementary Stream",
+                crate::Mpeg2Container::Dvd => "DVD-Video folder",
             },
             Format::Dcp => match crate::DcpAspect::of(self) {
                 crate::DcpAspect::Flat => "SMPTE, Flat 1.85:1",
