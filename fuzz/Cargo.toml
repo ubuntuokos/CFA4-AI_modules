@@ -96,6 +96,7 @@ cfa4-ilbc = { path = "../crates/ilbc" }
 cfa4-musepack = { path = "../crates/musepack" }
 cfa4-shorten = { path = "../crates/shorten" }
 cfa4-adx = { path = "../crates/adx" }
+cfa4-cfx = { path = "../crates/cfx" }
 cfa4-acm = { path = "../crates/acm" }
 cfa4-roq = { path = "../crates/roq" }
 cfa4-mve = { path = "../crates/mve" }
@@ -658,6 +659,13 @@ bench = false
 [[bin]]
 name = "smacker"
 path = "fuzz_targets/smacker.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cfx"
+path = "fuzz_targets/cfx.rs"
 test = false
 doc = false
 bench = false

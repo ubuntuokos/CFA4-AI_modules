@@ -10,7 +10,7 @@
 ## 1. Eredmény röviden
 
 1. **Mi ez:** egy kicsi, típusos, determinisztikus kifejezésnyelv (a továbbiakban **CFX**), amely egy *pontra* vagy egy *voxelre* ad értéket, és erre ír vissza attribútumot. Az ötlet az OpenVDB AX-ból származik, de **nem AX-kompatibilis** (nem cél, hogy AX-szkriptek fussanak).
-2. **Tiszta Rust, `unsafe` nélkül**, új crate-ben (`cfa4-expr`, L0, csak `cfa4-time`/std függőséggel). Bájtkódra fordít, és fuel-számlálós virtuális gépen fut. Nincs JIT, nincs gépikód-generálás, nincs LLVM, nincs rendszerhívás-felület: a nyelvnek **nincs** I/O-művelete, ezért a „kiszökés” a nyelv szintjén lehetetlen, nem csak sandboxszal tiltott.
+2. **Tiszta Rust, `unsafe` nélkül**, új crate-ben (`cfa4-cfx`, L0, csak `cfa4-time`/std függőséggel). Bájtkódra fordít, és fuel-számlálós virtuális gépen fut. Nincs JIT, nincs gépikód-generálás, nincs LLVM, nincs rendszerhívás-felület: a nyelvnek **nincs** I/O-művelete, ezért a „kiszökés” a nyelv szintjén lehetetlen, nem csak sandboxszal tiltott.
 3. **Védelem két rétegben:** (a) a nyelv szerkezete (nincs I/O, nincs rekurzió, korlátos ciklus, korlátos tömb, fuel); (b) a voxeladatot továbbra is a már meglévő, sandboxolt `workers/vdb` worker tartja és írja (N1); az interpreter csak blokkokat kap és ad vissza.
 4. **Hatókör szándékosan szűk:** v1 = szám (float/int/bool), vec3, matematikai függvények, determinisztikus zaj, csak olvasás/írás a saját ponton/voxelen és a megnevezett bemeneti attribútumokon. Nincs szomszéd-hozzáférés v1-ben (v2: korlátos szomszédság), nincs felhasználói függvény, nincs string.
 5. **Mit nem ígér:** AX-kompatibilitás, GPU-futtatás, valós pontfelhő-forrás (a Points terv nincs scope; a pont-kontextust szintetikus attribútumoszlopokon bizonyítjuk, a valós forrás a [Pontfelhő terv](CFA4-POINTCLOUD-001-0.1.md) dolga).
@@ -41,7 +41,7 @@ Kis, zárt lista: `abs min max clamp lerp smoothstep step floor ceil round sqrt 
 
 | Elem | Hely | Feladat |
 |---|---|---|
-| **cfa4-expr** (új, L0) | `crates/expr` | lexer, parser, típusellenőrző, bájtkód-fordító, VM; tiszta, `unsafe` nélkül; hiba = `Result`, soha pánik |
+| **cfa4-cfx** (új, L0) | `crates/cfx` | lexer, parser, típusellenőrző, bájtkód-fordító, VM; tiszta, `unsafe` nélkül; hiba = `Result`, soha pánik |
 | **Volume-híd** | `crates/vdb` bővítés + `workers/vdb` új parancsok (`read-tiles`, `write-tiles`) | a worker blokkokat (leaf-tile, 8³) ír nyers fájlba / olvas vissza; a VM a Rust oldalon fut, a worker a sandboxban marad |
 | **Engine parancsok** | `crates/engine` | `expr.check`, `expr.run_preview`, `expr.bake`, `expr.cancel`, `expr.approve` (id-vel, mint minden parancs) |
 | **Projekt** | `crates/project` | a kifejezés forrásszövege + hash + paraméterek + „jóváhagyva ezen a gépen” jelző (nem a projektfájlban) |
@@ -57,14 +57,14 @@ Blokkos végrehajtás: egy voxel kiértékelése tiszta függvény a bemeneti bl
 4. **Memória:** a VM verem- és regiszterszáma a fordításkor kiszámolt, rögzített; nincs dinamikus allokáció a voxel-kiértékelésben. A blokk-puffer méretét a híd korlátozza.
 5. **Megszakítás:** blokkonként ellenőriz egy `cancel` jelzőt; egy blokk legfeljebb a fuel-korlát ideig tart.
 6. **A voxeladat útja:** a worker sandbox (Landlock + seccomp, N1) változatlan; az interpreter ebben nem fut, tehát a sandbox profilja **nem tágul**.
-7. **Fuzz:** parser/típusellenőrző/VM coverage-vezérelt fuzz-célja (`fuzz/fuzz_targets/expr.rs`); a „0 összeomlás” kapu a CI `fuzz-targets` jobjában fut.
+7. **Fuzz:** parser/típusellenőrző/VM coverage-vezérelt fuzz-célja (`fuzz/fuzz_targets/cfx.rs`); a „0 összeomlás” kapu a CI `fuzz-targets` jobjában fut.
 
 ## 6. Mérföldkövek és elfogadási feltételek
 
 | Fázis | Tartalom | Elfogadás |
 |---|---|---|
 | **X0** | Nyelvleírás ([`docs/expr-language.md`](../expr-language.md)), nyelvtan, hiba-katalógus, példák | a tulajdonos átnézte a nyelvet; a 3. szakasz minden eleme példával; nincs kód |
-| **X1** | `cfa4-expr`: lexer, parser, típusellenőrzés, bájtkód, VM, fuel, determinisztikus zaj | lásd N3-1′…N3-4′ lent; `cargo xtask ci` + `cargo test -p cfa4-expr` zöld; fuzz 0 összeomlás |
+| **X1** | `cfa4-cfx`: lexer, parser, típusellenőrzés, bájtkód, VM, fuel, determinisztikus zaj | lásd N3-1′…N3-4′ lent; `cargo xtask ci` + `cargo test -p cfa4-cfx` zöld; fuzz 0 összeomlás |
 | **X2** | Volume-híd (worker tile-parancsok + `cfa4-vdb` API) és `expr.run_preview` | a N2 előnézeti útvonalon látható eredmény; 1 és N szál bitazonos; megszakítás ≤ 1 blokk idő |
 | **X3** | Engine-parancsok, projektmentés, jóváhagyási jelző, `expr.bake` | N3-5′, N3-7′ |
 | **X4** | Qt6 szerkesztő | N3-6′; `--smoke --screenshot` ellenőrzés |

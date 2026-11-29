@@ -1390,6 +1390,10 @@ name = "cfa4-cfb"
 version = "0.10.0"
 
 [[package]]
+name = "cfa4-cfx"
+version = "0.10.0"
+
+[[package]]
 name = "cfa4-cineform"
 version = "0.10.0"
 dependencies = [
