@@ -5010,4 +5010,77 @@ export.summary	Low	ниско
 	DNx Coding	Кодиране на DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Съвместимо с FFmpeg (за инструменти на базата на FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Изкл.: кодиране по SMPTE ST 2019-1. Вкл.: кодиране както FFmpeg записва DNx, за инструменти, изградени върху FFmpeg.
+	Average	Средно
+	Preserve Luminance	Запази яркостта
+	Spill Suppress	Потискане на преливането
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Ускоряване по задачи
+	Accelerators (GPU / NPU)	Ускорители (GPU / NPU)
+	Accelerators (GPU / NPU)…	Ускорители (GPU / NPU)…
+	Codec	Кодек
+	Decode	Декодиране
+	Decoding & Encoding	Декодиране и кодиране
+	Decoding & Encoding…	Декодиране и кодиране…
+	Detect Again	Откриване отново
+	Detecting…	Откриване…
+	Detection failed: {error}	Неуспешно откриване: {error}
+	Driver	Драйвер
+	Encode	Кодиране
+	Export ▸ {format}	Експорт ▸ {format}
+	GStreamer backend: not available ({reason})	Модул GStreamer: не е наличен ({reason})
+	GStreamer backend: not part of this build	Модул GStreamer: не е част от тази компилация
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	Модул GStreamer: {version} (резервен вариант за файлове, които CFA4 не отваря сам)
+	General compute	Общи изчисления
+	Hardware & Devices	Хардуер и устройства
+	Hardware decode	Хардуерно декодиране
+	Hardware decoder: {name}	Хардуерен декодер: {name}
+	Hardware only	Само хардуерно
+	Local AI	Локален ИИ
+	Local AI (speech, voices)	Локален ИИ (реч, гласове)
+	Media & Playback	Медия и възпроизвеждане
+	No GPU or NPU found: everything runs on the CPU.	Не е открит GPU или NPU: всичко работи на процесора.
+	Node	Възел
+	Not used	Не се използва
+	Notes	Бележки
+	On this machine	На този компютър
+	PCI ID	PCI ID
+	Preview, compositing and effects	Преглед, композиране и ефекти
+	Software	Софтуерно
+	Tried in this order	Изпробвани в този ред
+	Unknown device	Неизвестно устройство
+	Vendor	Производител
+	Video decoding	Декодиране на видео
+	Video encoding	Кодиране на видео
+	failed while running	грешка по време на работа
+	left out by the preference	изключено от настройката
+	no answer	няма отговор
+	no suitable device	няма подходящо устройство
+	not found	не е намерено
+	not implemented yet	още не е реализирано
+	not in this build	не е част от тази компилация
+	switched off in the settings	изключено в настройките
+	vendor-locked backends are switched off	модулите, обвързани с производител, са изключени
+	Bi Linear X	Двулинеен X
+	Bi Linear Y	Двулинеен Y
+	Burst	Взрив
+	Checkerboard Small	Малка шахматна дъска
+	Clock	Часовник
+	Cloud	Облак
+	Curtain	Завеса
+	Diagonal (built in)	Диагонал (вграден)
+	Horizontal Blinds	Хоризонтални щори
+	Linear X	Линеен X
+	Linear Y	Линеен Y
+	Luma Mask	Луминантна маска
+	Radial Bars	Радиални ленти
+	Spiral	Спирала
+	Spiral2	Спирала 2
+	Square2	Квадрат 2
+	Square2 Bars	Квадрат 2 ленти
+	Symmetric Clock	Симетричен часовник
 	Check Project…	Проверка на проекта…
+	Repair…	Поправка…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Първо се запазва точно копие на този пакет в {snapshot}, с манифест с хешове и дневник на поправките. След това текущият проект се експортира отново като {package}. Пакетът и отчетът му не се променят. Продължаване?
+	Repair started: {package} (exact copy: {snapshot})	Поправката започна: {package} (точно копие: {snapshot})
+	Repair failed: {error}	Поправката не успя: {error}
+	the engine sent no plan	модулът не изпрати план

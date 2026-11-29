@@ -78,7 +78,7 @@ Második adatbázismotor nincs (TASKSTORE 31–33; ADR-0006 61. sor; AI ADR-0008
 | R1 | **Offline-first:** M1-ben semmi nem igényel hálózatot | ADR-0006 43–44 |
 | R2 | **Az adat nem hagyja el a gépet.** Az index soha nem kerül ki; felhő csak kifejezett beállítással (fájlmentésnél). | TASKSTORE 117–119; ADR-0009 41 |
 | R3 | **Működés adatbázis nélkül:** a vágás, a lejátszás és a mentés soha nem függ az adatbázistól. DB nélkül a mai memóriasor fut, az AI-funkciók érthető üzenettel kikapcsolnak. | P12, P14; TASKSTORE 47–51, 155; lib.rs 8–10 |
-| R4 | **Never crash:** minden hiba érték, angol hibakóddal (`DB_SERVER_MISSING` stb.) | AGENTS.md §0; ADR-0006 75–76; lib.rs 67–81 |
+| R4 | **Never crash:** minden hiba érték, angol hibakóddal (`DB_SERVER_MISSING` stb.) | docs/rules/never-crash.md §0; ADR-0006 75–76; lib.rs 67–81 |
 | R5 | **Kétszeri indítás kizárva:** az indítás egy tranzakció, `FOR UPDATE SKIP LOCKED`, bérlet, verziószám | TASKSTORE 127–138; EF Q10 (ILLESZTES 48) |
 | R6 | **Idempotens fogyasztás:** a dedup kulcsa `consumer_id + event_id`, a tartós dedup-állapot az üzleti komponens saját tárában | EF §9 (585. sor); ILLESZTES Q9/Q10 (47–48) |
 | R7 | **Élő DB:** RPO ≤ 5 s, RTO ≤ 1 perc. **Napi külső mentés:** RPO 24 óra, RTO 30 perc. A származtatott indexek (mi, cache) újraépíthetők. | P9; ADR-0006 45–48 |
@@ -382,7 +382,7 @@ DB nélkül a mai memóriasor fut (P14). Az átállás a két sor között indul
   1. Az eszközök egymás sémájához nem nyúlnak.
   2. Sémák közötti idegen kulcs nincs. A hivatkozás UUID, az épséget alkalmazásszintű ellenőrzés adja. Kivétel lehet a `backlot` → `cfa4_audit` irány, ha a BacklotHub terve kéri: [nyitott].
   3. Egy belépési pont, a `cfa4-db-setup migrate`, rögzített sorrendben futtat: audit → files → backlot → Rust-komponensek.
-- **Motorbekötés (PG-4):** a motor feladatsora memóriában marad, a szerkesztés, a lejátszás és a mentés nem vár az adatbázisra (AGENTS.md §0). Az alkalmazás (`cfa4-cli serve`) egy író naplót (`TaskJournal`, `cfa4-tasks`) köt a `TaskHost`-ba: minden feladatváltozás korlátos csatornán át a `cfa4-store` hátszálához kerül, az a `tasks.session_task` táblába írja (munkamenetenként és feladatonként egy sor, az adatbázis ütemezője nem olvassa). A halott munkamenet nyitott sorait a következő indítás `interrupted` állapotra zárja (`/proc/<pid>`), a 30 napnál régebbit törli. Ha nincs szerver, egyszer kiírja, és minden marad a régi (`--no-db` kihagyja). A feladat-azonosítók szövegek maradnak, az UUIDv7 később jön.
+- **Motorbekötés (PG-4):** a motor feladatsora memóriában marad, a szerkesztés, a lejátszás és a mentés nem vár az adatbázisra (docs/rules/never-crash.md §0). Az alkalmazás (`cfa4-cli serve`) egy író naplót (`TaskJournal`, `cfa4-tasks`) köt a `TaskHost`-ba: minden feladatváltozás korlátos csatornán át a `cfa4-store` hátszálához kerül, az a `tasks.session_task` táblába írja (munkamenetenként és feladatonként egy sor, az adatbázis ütemezője nem olvassa). A halott munkamenet nyitott sorait a következő indítás `interrupted` állapotra zárja (`/proc/<pid>`), a 30 napnál régebbit törli. Ha nincs szerver, egyszer kiírja, és minden marad a régi (`--no-db` kihagyja). A feladat-azonosítók szövegek maradnak, az UUIDv7 később jön.
 - **Visszalépés:** a `down` csak a legutolsó lépésre (migrate.rs 118–139). Az újabb CFA4 által alkalmazott lépést a régebbi nem bontja vissza, hanem hibát ad (131. sor).
 - **Futtatási jog:** migráció csak tulajdonosi szereppel (`SET ROLE cfa4_owner_<séma>`), az alkalmazásszerep nem végezhet DDL-t (a D-6 kivételével).
 

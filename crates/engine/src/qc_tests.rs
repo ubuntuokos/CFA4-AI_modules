@@ -124,6 +124,7 @@ fn qc_run_on_a_path_and_bad_input() {
 
     let p = result(s.execute("qc.profiles.list", json!({})).unwrap());
     assert_eq!(p["profiles"][0]["id"], "delivery-web");
+    assert_eq!(p["profiles"][1]["id"], "broadcast-ebu-r128");
 }
 
 fn settle(s: &mut Session) {

@@ -150,7 +150,7 @@ magától alkalmazható, `AskFirst` = kérdez), és a biztonságos javítás **l
 parancsként** fut. Az ügynök is látja (`get_incidents`), és javaslatot tehet, amely csak
 jóváhagyással él. A nyitott incidensek a projekttel együtt mentődnek.
 
-**CFA4-ben:** az AGENTS.md §0 („soha ne omoljon össze”) után ez a következő lépés: a hiba ne csak
+**CFA4-ben:** az docs/rules/never-crash.md §0 („soha ne omoljon össze”) után ez a következő lépés: a hiba ne csak
 ne vigye el a munkát, hanem legyen belőle kiút. **Teendő:** `IncidentCode` enum az első
 családdal (forrásszín-leírás hiányzik vagy ellentmondásos; offline média; hardveres dekóder menet
 közbeni bukása, amelyet a `hardware.fallbacks` már számol), `incidents.list` / `incidents.resolve`

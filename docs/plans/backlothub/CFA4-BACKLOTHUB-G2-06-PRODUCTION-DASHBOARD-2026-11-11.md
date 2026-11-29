@@ -11,7 +11,7 @@ produkció- és feladatűrlapok), és a G2-02-ben nem rögzítettük.
 
 | Lehetőség | Előny | Hátrány |
 |---|---|---|
-| **A. Külön PySide6-alkalmazás** (`cfa4-backlothub`, saját menübejegyzés), a `cfa4_qt` témáját, i18n-jét és közös vezérlőit használja | A szerkesztőtől független: a BacklotHub hibája nem érinti a vágást, és fordítva (AGENTS.md §0). Produkciós munkatárs vágóprogram nélkül is használhatja. Saját kiadási ütem | Két ablak a vágónál; a „feladat megnyitása a szerkesztőben” parancson át megy |
+| **A. Külön PySide6-alkalmazás** (`cfa4-backlothub`, saját menübejegyzés), a `cfa4_qt` témáját, i18n-jét és közös vezérlőit használja | A szerkesztőtől független: a BacklotHub hibája nem érinti a vágást, és fordítva (docs/rules/never-crash.md §0). Produkciós munkatárs vágóprogram nélkül is használhatja. Saját kiadási ütem | Két ablak a vágónál; a „feladat megnyitása a szerkesztőben” parancson át megy |
 | B. Panelként a Qt6-héjban (`cfa4_qt`) | Egy ablak | A héj még prototípus (AGENTS.md); egy BacklotHub-hiba a szerkesztő felületét is érintheti; a produkciós munka a szerkesztőhöz kötődik |
 
 **Javaslat: A.** A szerkesztő egy `backlot.open` paranccsal nyitja a BacklotHubot (és fordítva, a 9. és a 11a.

@@ -58,7 +58,7 @@ A 4.14 sor egyetlen hiánya: a Quality Check ablakban egy eseménynél vagy meg�
 
 1. **Gomb és előnézet** a QC-ablakban („Show Frame”, automation-id `qc.showFrame`, `qc.framePreview`): a kijelölt esemény vagy megállapítás időkódjához a fájl képkockáját mutatja. Nincs lejátszás, nincs Source-elem.
 2. **Motor:** a meglévő `mediaBrowser.thumbnail` (`serve_media_browser.rs`; projekten kívüli fájlra is működik). Az időpont → `fraction` átváltáshoz a fájl hosszát a `mediaBrowser.probe` adja. Ha a fraction-alapú kép nem találja el pontosan a képkockát, a `thumbnail` egy opcionális `tick` paramétert kap (kis, tesztelt motorváltozás, külön commit).
-3. **Hiba esetén** (fájl hiányzik, nincs kép, dekódolási hiba) az ablak üzenetet ír, nem omlik össze (AGENTS.md §0); az elavult válaszok eldobása a meglévő `_generation` szabály szerint.
+3. **Hiba esetén** (fájl hiányzik, nincs kép, dekódolási hiba) az ablak üzenetet ír, nem omlik össze (docs/rules/never-crash.md §0); az elavult válaszok eldobása a meglévő `_generation` szabály szerint.
 4. Fordítás csak az `i18n/` alá; `docs/qt-parity.md` 4.14 sora csak a kód és a teszt után lesz ✅.
 
 **Átvétel:** Qt-teszt (hamis motorral és valódi motorral), automation-id, a 4.14 sor ✅ bizonyítékkal.
@@ -157,7 +157,7 @@ Előtte fel kell számolni azt, ami ma az egui forrására támaszkodik:
    itt csak az ellenőrzés, hogy egyik csomagszkript sem hivatkozik a törölt forrásra.
 4. **A munkaterület:** az `apps/cfa4` és a `crates/ui-egui` törlése (a `members` glob miatt a
    `Cargo.toml`-ban nincs külön sor); a `Cargo.lock` frissítése `cargo`-val, nem kézzel.
-5. **Szabályfájlok és nyilvántartások:** `AGENTS.md` §0.7 (a pánikhorog most `crates/ui-egui/src/crash.rs`;
+5. **Szabályfájlok és nyilvántartások:** `docs/rules/never-crash.md` §0.7 (a pánikhorog most `crates/ui-egui/src/crash.rs`;
    helyette a `cfa4-cli serve` `catch_unwind`-ja és a `python/cfa4_qt/crash.py`), §1.6 és az
    `ATTRIBUTION.md` (az `icons.rs` ikonjai), az `AGENTS.md` „The Qt shell is a development prototype”
    mondata, a `CLAUDE.md` futtatási része (`cargo run -p cfa4`), a `docs/control-protocol.md` és a

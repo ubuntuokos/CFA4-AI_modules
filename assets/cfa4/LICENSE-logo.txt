@@ -49,7 +49,7 @@ GPL-3.0-or-later szerinti felhasználását nem korlátozza. Kivétel: az olyan 
 módosítások visszajavaslására szolgál a CFA4 tárolóba, a jeleket változatlanul megtarthatja.
 
 Minden más felhasználáshoz a tulajdonos előzetes írásos engedélye kell
-(https://github.com/ubuntuokos/CinemaFundArchitecture4). Az engedély megszűnik annál, aki e
+(https://github.com/CFA4-video-editor/CinemaFundArchitecture4). Az engedély megszűnik annál, aki e
 feltételeket megszegi. Minden más jog fenntartva.
 
 ========================================================================================
@@ -85,5 +85,5 @@ does not restrict any use of the code under GPL-3.0-or-later. A fork kept only t
 back to the CFA4 repository may keep the marks unchanged.
 
 Any other use needs the owner's prior written permission
-(https://github.com/ubuntuokos/CinemaFundArchitecture4). The permission ends automatically for
+(https://github.com/CFA4-video-editor/CinemaFundArchitecture4). The permission ends automatically for
 anyone who breaks these terms. All other rights are reserved.

@@ -11,7 +11,7 @@ backlognak meg kell várnia az M9 és a B3 lezárását, minden dátum ugyananny
 
 ## Mikor „kész” egy tétel
 
-1. Saját pure-Rust dekóder `unsafe` nélkül, nyilvános leírásból, vagy engedélyezett licencű megvalósítás nyilvántartott portjaként ([licensing.md](../licensing.md) §3, §5) ([AGENTS.md](../../AGENTS.md) §0, §2), új L0 crate-ben vagy a meglévőben. Az FFmpeg-tartalékon át működés nem elég (tulajdonosi döntés, 2026-11-08).
+1. Saját pure-Rust dekóder `unsafe` nélkül, nyilvános leírásból, vagy engedélyezett licencű megvalósítás nyilvántartott portjaként ([licensing.md](../licensing.md) §3, §5) ([`docs/rules/assets.md`](../../docs/rules/assets.md) §2) ([`docs/rules/never-crash.md`](../../docs/rules/never-crash.md) §0, §3), új L0 crate-ben vagy a meglévőben. Az FFmpeg-tartalékon át működés nem elég (tulajdonosi döntés, 2026-11-08).
 2. Be van kötve az importba (a megfelelő konténerben: AVI, MOV, MKV, MP4, Ogg, nyers fájl).
 3. ffmpeg-orákulumteszt (bitpontos, vagy veszteséges hangnál SNR-határ), generált fixture-ökkel a `target/fixtures/` alatt.
 4. Crate-README, valamint egy sor a [codec-parity.md](../codec-parity.md)-ben; a tétel kikerül a [CODEC-BACKLOG-2026-10-27.md](CODEC-BACKLOG-2026-10-27.md)-ből.
@@ -37,11 +37,11 @@ heti 2 tétel nem csúszik. A nemleges döntésű tételek kikerülnek a backlog
 - **🔎 Előbb forráskeresés, utána tulajdonosi döntés** (a K3-as határidőig, 2027-03-29): Nintendo
   HVQM / HVQM4, Sofdec.Prime, BCSTM, PSP PMF-konténer (a PMF tartalma, a H.264 és az ATRAC3plus
   külön tétel vagy már megvan). Ha van engedélyezett licencű forrás, port
-  ([AGENTS.md](../../AGENTS.md) §2); ha nincs, kimarad.
+  ([`docs/rules/assets.md`](../../docs/rules/assets.md) §2); ha nincs, kimarad.
 - **A BFSTM mehet:** a BFSTM-demuxer és a DSP ADPCM az FFmpegből portolható; a tétel BCSTM-része 🔎.
 - **MagicYUV és Shorten: port** (tulajdonosi döntés, 2026-11-14). Nincs nyilvános specifikációjuk;
   az FFmpeg 9.0.2 `libavcodec/magicyuv.c` és `libavcodec/shorten.c` LGPL-2.1-or-later, ezért a
-  portjuk megengedett ([AGENTS.md](../../AGENTS.md) §2, [licensing.md](../licensing.md) §3, a port
+  portjuk megengedett ([`docs/rules/assets.md`](../../docs/rules/assets.md) §2, [licensing.md](../licensing.md) §3, a port
   bekerül a §5 nyilvántartásba). A MagicYUV a következő tétel, a 2. hét helyén.
 - A többi 📄 tétel (amelyekhez van FFmpeg-dekóder) és a ⚖️ tételek döntése továbbra is nyitott.
 
@@ -121,7 +121,7 @@ valamelyik nem készült el, a következő hétre kell vinni a pótlással együ
 | 2026-11-14 | minor | Tulajdonosi döntés: a MagicYUV és a Shorten az FFmpeg LGPL-2.1+ dekóderének portjaként készül; a MagicYUV a következő tétel |
 | 2026-11-14 | minor | Tulajdonosi döntés: az OptimFROG, a Sony SR Codec és a Bink 2 kimarad; a HVQM / HVQM4, a Sofdec.Prime, a BCSTM és a PMF előbb forráskeresés (🔎); a BFSTM portként mehet. Dátumok nem változtak |
 | 2026-11-13 | patch | Pipálva (✅) a beolvasztott vagy zöld CI-vel a beolvasztási gazdának (#781) átadott tételek: FFV1, Huffyuv, Ut Video, HAP, G.711 / G.722, ADPCM, WavPack, APE, Speex, AMR, Matrox MPEG-2, VC-2, Dirac, Canopus HQ / HQX, TTA, Musepack, G.729, iLBC. Nyitott: MagicYUV és Shorten (tulajdonosi döntésre vár), a 📄 tételek |
-| 2026-11-13 | minor | A „kész” 1. feltétele és a 📄 kapu indoklása az AGENTS.md §2-höz igazítva (port megengedett, ha a licenc engedélyezett és nyilvántartott). Az ütemterv és a határidők nem változtak |
+| 2026-11-13 | minor | A „kész” 1. feltétele és a 📄 kapu indoklása az docs/rules/assets.md §2-höz igazítva (port megengedett, ha a licenc engedélyezett és nyilvántartott). Az ütemterv és a határidők nem változtak |
 | 2026-11-09 | minor | A Lagarith 📄 lett (nincs teljes nyilvános leírás, ffmpeg-kódoló sincs): a tulajdonos 2026-12-28-ig dönt róla, addig a 4. hét tételei (G.711 / G.722, ADPCM; #818) jöttek előre |
 | 2026-11-09 | minor | A H.266 / VVC kivéve: saját, jóváhagyott terve van (CFA4-VVC-PLAN-001, #721). 82 tétel, 41 hét (2027-08-15-ig); a 22. héttől minden tétel egy hellyel előrébb jött. A 2. hét MagicYUV-ja tulajdonosi döntésre vár, ezért a HAP (CB-3.2) előrejött |
 | 2026-11-08 | major | Áthelyezve a CFA4-AI_modules tárolóból a CinemaFundArchitecture4-be. Kivéve a CineForm, a JPEG XL, az AVIF, a DTS, a DTS-HD MA és a TrueHD (itt már megvan vagy tervben van); 83 tétel, 42 hét, a döntési határidők újraszámolva |

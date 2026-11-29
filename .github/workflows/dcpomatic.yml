@@ -8,7 +8,7 @@ name: CFA4 DCP-o-matic (pinned build, real DCP)
 # (crates/engine/src/dcpomatic_real_tests.rs, phase 3).
 #
 # Non-blocking at first (D10): not a required check, `continue-on-error`. Runs only on
-# workflow_dispatch or the PR `cfa4-full-validation` label event (AGENTS.md CI rule), and on PRs
+# workflow_dispatch or the PR `cfa4-full-validation` label event (docs/rules/platform.md, CI rule), and on PRs
 # only when the DCP-o-matic backend changed.
 on:
   workflow_dispatch:

@@ -7,7 +7,7 @@
 //!
 //! The helper (`packaging/av2-decode/cfa4-av2-decode.c`) wraps dav2d. It runs in its own
 //! process, so a crash, hang or garbage output of the C decoder becomes a [`CodecError`] here,
-//! never a crash of CFA4 (AGENTS.md § 0). Every reply is checked: message sizes are capped, a
+//! never a crash of CFA4 (docs/rules/never-crash.md § 0). Every reply is checked: message sizes are capped, a
 //! frame header must describe exactly the bytes that follow, and each request has a time limit.
 //!
 //! # Frame protocol v1
