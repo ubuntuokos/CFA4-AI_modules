@@ -670,6 +670,7 @@ impl<S: Sample> State<S> {
         let qp_c = crate::tables::qpc(1, qpi) + qp_bd;
         let lambda = 0.57 * 2f64.powf((qp as f64 - 12.0) / 3.0) * (1u64 << (2 * (bd - 8))) as f64;
         let ref_planes: Vec<&RefPlane<S>> = l0[..n0].iter().map(|&i| &self.dpb[i].1).collect();
+        let ref_planes1: Vec<&RefPlane<S>> = l1[..n1].iter().map(|&i| &self.dpb[i].1).collect();
         let ctx_init = {
             let mut c: Contexts = [0; NUM_CTX.next_power_of_two()];
             init_contexts(
@@ -740,7 +741,8 @@ impl<S: Sample> State<S> {
                 refs: &refs,
                 col: if is_b { refs[1].first() } else { refs[0].first() },
                 ref_planes: &ref_planes,
-                src: &src,
+                ref_planes1: &ref_planes1,
+                src,
                 qp_y: qp,
                 qp: [qp + qp_bd, qp_c, qp_c],
                 lambda,
