@@ -3662,13 +3662,6 @@
    "class": "other",
    "crate": "cfa4-engine",
    "kind": "struct",
-   "module": "vdb.rs",
-   "name": "PendingVdb"
-  },
-  {
-   "class": "other",
-   "crate": "cfa4-engine",
-   "kind": "struct",
    "module": "voiceover.rs",
    "name": "HostInput"
   },
@@ -11244,11 +11237,6 @@
    "from": "cfa4-engine/variants.rs",
    "item": "graphic_design",
    "to": "cfa4-project"
-  },
-  {
-   "from": "cfa4-engine/vdb.rs",
-   "item": "Report",
-   "to": "cfa4-export"
   },
   {
    "from": "cfa4-engine/vdb.rs",
