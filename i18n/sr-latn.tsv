@@ -5009,4 +5009,72 @@ export.summary	Low	nizak
 	DNx Coding	DNx kodiranje
 	FFmpeg-compatible (for FFmpeg-based tools)	Kompatibilno sa FFmpeg-om (za alate zasnovane na FFmpeg-u)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Isključeno: kodirano prema SMPTE ST 2019-1. Uključeno: kodirano onako kako FFmpeg zapisuje DNx, za alate zasnovane na FFmpeg-u.
+	Average	Prosek
+	Preserve Luminance	Sačuvaj osvetljenost
+	Spill Suppress	Potiskivanje prelivanja
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Ubrzanje po zadatku
+	Accelerators (GPU / NPU)	Akceleratori (GPU / NPU)
+	Accelerators (GPU / NPU)…	Akceleratori (GPU / NPU)…
+	Codec	Kodek
+	Decode	Dekodiranje
+	Decoding & Encoding	Dekodiranje i kodiranje
+	Decoding & Encoding…	Dekodiranje i kodiranje…
+	Detect Again	Ponovo otkrij
+	Detecting…	Otkrivanje…
+	Detection failed: {error}	Otkrivanje nije uspelo: {error}
+	Driver	Drajver
+	Encode	Kodiranje
+	Export ▸ {format}	Izvoz ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer pozadina: nije dostupna ({reason})
+	GStreamer backend: not part of this build	GStreamer pozadina: nije deo ove verzije
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer pozadina: {version} (zamena za datoteke koje CFA4 ne otvara sam)
+	General compute	Opšte računanje
+	Hardware & Devices	Hardver i uređaji
+	Hardware decode	Hardversko dekodiranje
+	Hardware decoder: {name}	Hardverski dekoder: {name}
+	Hardware only	Samo hardverski
+	Local AI	Lokalna VI
+	Local AI (speech, voices)	Lokalna VI (govor, glasovi)
+	Media & Playback	Mediji i reprodukcija
+	No GPU or NPU found: everything runs on the CPU.	Nije pronađen GPU ni NPU: sve radi na procesoru.
+	Node	Čvor
+	Not used	Nije korišćeno
+	Notes	Napomene
+	On this machine	Na ovom računaru
+	PCI ID	PCI ID
+	Preview, compositing and effects	Pregled, kompozicija i efekti
+	Software	Softver
+	Tried in this order	Isprobano ovim redosledom
+	Unknown device	Nepoznat uređaj
+	Vendor	Proizvođač
+	Video decoding	Dekodiranje videa
+	Video encoding	Kodiranje videa
+	failed while running	nije uspelo tokom rada
+	left out by the preference	izostavljeno zbog podešavanja
+	no answer	nema odgovora
+	no suitable device	nema odgovarajućeg uređaja
+	not found	nije pronađeno
+	not implemented yet	još nije implementirano
+	not in this build	nije deo ove verzije
+	switched off in the settings	isključeno u podešavanjima
+	vendor-locked backends are switched off	pozadine vezane za proizvođača su isključene
+	Bi Linear X	Bilinearno X
+	Bi Linear Y	Bilinearno Y
+	Burst	Prasak
+	Checkerboard Small	Mala šahovska tabla
+	Clock	Sat
+	Cloud	Oblak
+	Curtain	Zavesa
+	Diagonal (built in)	Dijagonala (ugrađena)
+	Horizontal Blinds	Horizontalne roletne
+	Linear X	Linearno X
+	Linear Y	Linearno Y
+	Luma Mask	Maska luminanse
+	Radial Bars	Radijalne trake
+	Spiral	Spirala
+	Spiral2	Spirala 2
+	Square2	Kvadrat 2
+	Square2 Bars	Kvadrat 2 trake
+	Symmetric Clock	Simetričan sat
 	Check Project…	Proveri projekat…
