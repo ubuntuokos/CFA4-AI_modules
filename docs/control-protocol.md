@@ -288,3 +288,12 @@ diagonal gradient, 1–18 are the shipped greyscale masks of `assets/lumas/PAL/`
 Checkerboard Small, Clock, Cloud, Curtain, Horizontal Blinds, Linear X/Y, Radial, Radial Bars, Spiral,
 Spiral2, Square, Square2, Square2 Bars, Symmetric Clock), set with `effects.setParam` like any choice.
 The luma set adds 7.2 MB and the four LUTs 2.1 MB to the source tree and the release package.
+
+### Project check
+
+`project.check` (File ▸ Check Project…, params `{"maxEffects":n=8}`) is a read-only health report on the open
+project, built from the project model and changing nothing. Findings carry `section`, `kind`, `item`, `clip`,
+`sequence` and `message`: `missing` (`missing`, `offline`, `proxyMissing`), `integrity` (`danglingClip`,
+`unknownEffect`, `pastMediaEnd`, `unusedMedia`) and `performance` (`noProxy` for 4K media without a proxy,
+`heavyClip`). The result also has `counts` per kind, per-sequence `sequences` statistics and `ok`, which is false
+when media is missing or the integrity section finds damage (unused media is advice only).
