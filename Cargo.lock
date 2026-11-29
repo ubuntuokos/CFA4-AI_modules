@@ -1478,6 +1478,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "thiserror 2.0.21",
 ]
 
@@ -2102,6 +2103,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-mi"
+version = "0.10.0"
+dependencies = [
+ "cfa4-time",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-mobiclip"
 version = "0.10.0"
 dependencies = [
@@ -2473,6 +2485,7 @@ dependencies = [
 name = "cfa4-store"
 version = "0.10.0"
 dependencies = [
+ "cfa4-mi",
  "cfa4-route",
  "cfa4-tasks",
  "deadpool-postgres",
