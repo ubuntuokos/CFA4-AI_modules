@@ -39,7 +39,7 @@
   nyelvén, **ha nem lassítja a CFA4-et**: ilyenkor a szerkesztő folyamatán kívül, felügyelt
   workerként vagy külső programként fut, Rust-interfész mögött, és a lassulásmentességet a
   referenciagépen mérjük. A licencszabályok (fejlécek, 5. pont regisztere) ugyanúgy érvényesek.
-  Részletek: [`AGENTS.md`](../AGENTS.md) CFA4-szakasz.
+  Részletek: [`docs/rules/platform.md`](../docs/rules/platform.md).
 
 *Ez a dokumentum projektszabályzat, nem jogi tanácsadás. Kiadás előtt érdemes jogásszal
 átnézetni.*
@@ -139,7 +139,7 @@ no paid or commercial part. Everything the project makes is free software under
 - no paid long-term-support branches, paid packages or paid services; LTS branches, packages and
   updates, when they exist, are free for everyone;
 - non-code content made by the project (templates, presets, sample media) is openly licensed
-  like every other asset (`AGENTS.md` §1).
+  like every other asset (`docs/rules/assets.md` §1).
 
 **Voluntary support:** anyone who wants to may support development with a donation. A donation
 never unlocks a feature, a build or priority support, and the program never nags for one. Where
@@ -155,7 +155,7 @@ section on 2026-11-11, [CFA4-PROCODEC-002](plans/CFA4-PROCODEC-002-2026-11-11.md
 GPL-3 section 7 to link the Blackmagic RAW SDK. CFA4 never ships, downloads or installs the SDK:
 the user installs it from Blackmagic Design, and without it the adapter reports BRAW as
 unsupported. The adapter runs as a separate process, so an SDK crash is an error and never a
-CFA4 crash (`AGENTS.md` §0). The exact permission text goes into the adapter's source headers and
+CFA4 crash (`docs/rules/never-crash.md` §0). The exact permission text goes into the adapter's source headers and
 `LICENSE` note when the adapter is written. No other proprietary library gets this exception;
 R3D and ARRIRAW are handled by calling the vendors' own command-line programs (REDline,
 `art-cmd`) as external processes.

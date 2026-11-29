@@ -53,11 +53,11 @@ Az eredeti terv 2. fejezete szerint „nem jelent meg DCP/IMF/MXF eredmény”. 
 
 | # | Terv állítása | Repó szabálya | Hatás |
 |---|---|---|---|
-| E1 | `vendor/asdcplib` C++ library + C ABI + Rust FFI (WP01–02) | `AGENTS.md` §0.3: `unsafe_code = "forbid"` a workspace-re, egyetlen kivétel a `crates/platform` (ADR 0001); `CLAUDE.md`: „Pure Rust in the product”, kivétel csak FFmpeg/GStreamer (ADR 0005) | Új FFI-crate **csak új ADR-rel** lehetséges. Az ADR-0003 A2 már előirányoz egy „ADR 0006: FFI-kivétel elve” döntést – ehhez kell csatlakozni, nem megkerülni. |
-| E2 | OpenJPEG beépítése DCP J2K-hoz | `AGENTS.md` §2: kodekek clean-room Rust-ban, publikus specifikációból; `cfa4-j2k` már tud DCI 2K/4K kódolást; az OpenJPEG/Grok/OpenJPH a repóban **csak tesztorákulum** | Az OpenJPEG termékbe emelése duplikálná a meglévő kodeket és szabályt sértene. Javaslat: OpenJPEG marad orákulum. |
+| E1 | `vendor/asdcplib` C++ library + C ABI + Rust FFI (WP01–02) | `docs/rules/never-crash.md` §0.3: `unsafe_code = "forbid"` a workspace-re, egyetlen kivétel a `crates/platform` (ADR 0001); `CLAUDE.md`: „Pure Rust in the product”, kivétel csak FFmpeg/GStreamer (ADR 0005) | Új FFI-crate **csak új ADR-rel** lehetséges. Az ADR-0003 A2 már előirányoz egy „ADR 0006: FFI-kivétel elve” döntést – ehhez kell csatlakozni, nem megkerülni. |
+| E2 | OpenJPEG beépítése DCP J2K-hoz | `docs/rules/assets.md` §2: kodekek clean-room Rust-ban, publikus specifikációból; `cfa4-j2k` már tud DCI 2K/4K kódolást; az OpenJPEG/Grok/OpenJPH a repóban **csak tesztorákulum** | Az OpenJPEG termékbe emelése duplikálná a meglévő kodeket és szabályt sértene. Javaslat: OpenJPEG marad orákulum. |
 | E3 | „Qt6 GUI / PySide6 shell → Rust application service API” | ADR F8: Qt6 → **lokális `cfa4-cli --bridge` (127.0.0.1)** → Rust engine; az egui a működő alkalmazás, a Qt shell prototípus | A GUI-integráció a bridge parancskészletén keresztül történik; nincs külön „service API” réteg. Minden funkció parancs + agent/MCP-vezérelhető (`CLAUDE.md`). |
 | E4 | Új crate-ek (`cfa4-dcp`, `cfa4-imf`, `cfa4-crypto`…) szabad elhelyezéssel | `cargo xtask layers`: minden új crate-et fel kell venni a `LAYERS` táblába; L0 crate csak `cfa4-bitstream`-től függhet és wasm-ra is fordul | FFI-t tartalmazó crate nem lehet L0; az XML/csomag-logika L1–L2. Lásd 4.1. |
-| E5 | Referenciaminták CI-ben | `AGENTS.md` §2 vége: nagy bináris fixture tilos a repóban; pinelt commit + sha256 (`cargo xtask corpus` minta) | DCP/IMF fixture-ök külső korpuszban, lásd 13. fejezet. |
+| E5 | Referenciaminták CI-ben | `docs/rules/assets.md` §2 vége: nagy bináris fixture tilos a repóban; pinelt commit + sha256 (`cargo xtask corpus` minta) | DCP/IMF fixture-ök külső korpuszban, lásd 13. fejezet. |
 | E6 | Egy nagy CineCert-munka | `docs/coordination.md` + `AGENTS.md` fejléc: egy téma / PR, friss `main`-ről, nem építhet másik nyitott PR-re, csak a merge-koordinátor merge-el; teljes CI csak `cfa4-full-validation` címkével | A munkacsomagokat kis, független PR-ekre kell bontani (15. fejezet). |
 | E7 | WP10 KDM/titkosítás P-szintű cél | `docs/cinema-codecs.md`: „encryption (KDM) out of scope” | Tulajdonosi döntés kell a hatókör bővítéséről (16. fejezet, D3). |
 | E8 | WP14: Ubuntu 26.04 amd64 csomagok | `docs/releasing.md` még macOS/Windows/aarch64/FreeBSD célokat és `ubuntu-22.04` runnert ír, miközben `AGENTS.md` szerint egyetlen cél a Linux x86_64 | A release-dokumentáció elavult; a WP14-et az `AGENTS.md`-hez kell igazítani, és a `releasing.md` frissítését külön PR-ben jelezni. |
@@ -299,7 +299,7 @@ Eredeti B-tartalom:
 - DCP/IMF nevekkel, területtel, ratinggel, nyelvvel, track ID-val, UUID-val kapcsolatos, regiszter által ténylegesen fedett mezők ellenőrzése.
 - Registry validation és névadási szabály külön válik, nem minden konvenciót deklarálunk registry-eredetűnek.
 - 🆕 ISDCF Doc 2 (Digital Cinema Naming Convention) generátor és ellenőrző: cím_típus-verzió_képarány_nyelv-felirat_terület-korhatár_hang_felbontás_stúdió_dátum_létesítmény_szabvány_csomagtípus – figyelmeztetésként, nem blokkolóként.
-- 🆕 A snapshot asset-szabály alá esik (`AGENTS.md` §1): `.attribution` sidecar + `ATTRIBUTION.md` sor, `cargo xtask assets`.
+- 🆕 A snapshot asset-szabály alá esik (`docs/rules/assets.md` §1): `.attribution` sidecar + `ATTRIBUTION.md` sor, `cargo xtask assets`.
 - 🆕 Az online frissítés megfelel a „nincs runtime hálózati függőség” elvnek (ADR F8): csak kézi, explicit parancsra.
 **Gate:** offline és online-snapshot paritás, hibás kódok megfogható hibákat adnak.
 
@@ -436,7 +436,7 @@ Kiadási inkrementumok: M1 inspect-only (nem állítható masteringnek); M2 vali
 12. 🆕 Teljesítmény: J2K kódolási sebesség a WP07 céljai szerint, mérés rögzítve a `docs/performance.md`-ben.
 13. 🆕 Hosszú tartalom: legalább 2 órás, több reeles DCP és IMF generálása memória-plafon alatt (streaming, nincs teljes fájl a memóriában).
 14. 🆕 Determinizmus: rögzített óra + UUID-seed mellett két futás bitazonos XML-t és MXF-et ad.
-15. 🆕 Never-crash: minden új parser mutációs fuzz-tesztje `catch_unwind` alatt (AGENTS.md §0.8).
+15. 🆕 Never-crash: minden új parser mutációs fuzz-tesztje `catch_unwind` alatt (docs/rules/never-crash.md §0.8).
 
 ## 9. Kockázatok és kezelési szabályok
 

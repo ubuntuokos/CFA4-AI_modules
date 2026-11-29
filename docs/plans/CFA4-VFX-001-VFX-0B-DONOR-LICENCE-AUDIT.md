@@ -30,7 +30,7 @@ Következtetés: a vizsgált git-függőségek mind megengedő licencűek (MIT/A
 1. Minden átvett fájl fejléce: az eredeti szerzői jogi sor, az eredeti `SPDX-License-Identifier`, és egy sor: `Ported into CFA4 from <donor id> @ <SHA>`.
 2. A `docs/licensing.md` §5 regiszterébe sor kerül **fájl- vagy könyvtárszinten**: CFA4-útvonal, eredet (donor, SHA, útvonal), szerzői jogi tulajdonosok, licenc.
 3. Lumit-eredetű fájlok: `GPL-3.0-only`; a `packaging/linux/copyright` és a `cargo deny` licenckonfigurációját a gazdával egyeztetve frissíteni kell, mielőtt az első ilyen fájl bekerül.
-4. Nem vehető át: macOS-, Windows-, FreeBSD- és web-specifikus rész; márkajel és logó; az `MPL-2.0` DWG-híd; Adobe-eszköz (`AGENTS.md` §1).
+4. Nem vehető át: macOS-, Windows-, FreeBSD- és web-specifikus rész; márkajel és logó; az `MPL-2.0` DWG-híd; Adobe-eszköz (`docs/rules/assets.md` §1).
 5. Elágazási pont SHA (VFX-0a nyitott pontja): a szülő története nem ellenőrzött; az EC- és Gaffer-donor átvétele előtt pótolni kell, vagy a donor `NOTICE`/`LICENSE`-ára kell támaszkodni.
 
 ## 4. Nyitott

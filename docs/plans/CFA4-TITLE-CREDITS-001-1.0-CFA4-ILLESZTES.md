@@ -163,7 +163,7 @@ A tulajdonos döntése (2026-11-14): **filmműfajonként legalább egy-egy** be�
 amely szerkeszthető és új néven elmenthető. Mindegyik a teljes láncot használja: főcím és nyitó
 képsor (C16), alsó sávok, fejezetcím, záró stáblista, háttér, átmenet, mozgás, és ahol illik,
 vonalrajz (C12). A beépített sablonok saját tervezésűek, MIT/Apache licencűek (C6), saját vagy
-szabad licencű betűtípussal (`AGENTS.md` §1.9), minden nyelven elnevezve (Q15).
+szabad licencű betűtípussal (`docs/rules/assets.md` §1.9), minden nyelven elnevezve (Q15).
 
 Javasolt műfajlista (bővíthető): dráma, vígjáték, akció, thriller és krimi, horror, sci-fi,
 fantasy, romantikus, animációs film, családi és gyerekfilm, dokumentumfilm, történelmi és kosztümös, háborús,

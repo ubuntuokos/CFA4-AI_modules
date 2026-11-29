@@ -1,7 +1,7 @@
 # Attribution
 
 Every non-code asset in CFA4, with its author, source and licence. Each file listed here also has
-a `<file>.attribution` sidecar with full details. The rules are in [AGENTS.md](AGENTS.md) §1: no Adobe
+a `<file>.attribution` sidecar with full details. The rules are in [`docs/rules/assets.md`](docs/rules/assets.md) §1: no Adobe
 iconography, images or other Adobe assets; open licences only; every asset attributed.
 `cargo xtask assets` checks that this index and the sidecars cover every asset in the repository.
 
@@ -118,7 +118,7 @@ repository; each screenshot's sidecar lists exactly which appear.
 ## Assets drawn or generated in code
 
 These are original work by the upstream contributors under the upstream licence (MIT OR Apache-2.0);
-new assets CFA4 contributors draw or generate in code are GPL-3.0-or-later (AGENTS.md §1). None
+new assets CFA4 contributors draw or generate in code are GPL-3.0-or-later (docs/rules/assets.md §1). None
 is traced or derived from Adobe artwork.
 
 | Asset | Where |

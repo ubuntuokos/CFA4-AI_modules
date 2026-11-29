@@ -128,7 +128,7 @@ megvan; **Nincs** = új kód kell.
   `docs/architecture.md` §1 táblájában; a `cargo xtask layers` ezt ellenőrzi. L0 kodek/konténer
   crate belső függősége csak `cfa4-bitstream` lehet; azonos rétegű élhez `SAME_LAYER`-sor kell.
 - **L0–L4 crate-nek `wasm32-unknown-unknown`-ra is fordulnia kell** (`cargo xtask wasm`).
-- **Soha ne omoljon össze** (`AGENTS.md` §0): `#![cfg_attr(not(test), deny(clippy::unwrap_used, …))]`,
+- **Soha ne omoljon össze** (`docs/rules/never-crash.md` §0): `#![cfg_attr(not(test), deny(clippy::unwrap_used, …))]`,
   `unsafe_code = "forbid"`, minden bemeneti szám ellenséges, korlátos allokáció és rekurzió,
   feladat `catch_unwind` alatt; elemzőkhöz mutációs fuzz-teszt.
 - **Specifikáció:** a crate README-je rögzíti a használt szabványkiadást (SMPTE ST 429-x stb.).

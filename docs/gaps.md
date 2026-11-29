@@ -235,7 +235,7 @@ distributions are not targets.
 - **Missing:** VST3 / Audio Units, OpenFX, Premiere / After Effects plug-in APIs, UXP panels
   (#325).
 - **Impact:** many professional editors depend on third-party effects and audio plug-ins.
-- **Needs:** an owner decision (FFI under the `unsafe` rule, AGENTS.md §0.3). **200–400 h.**
+- **Needs:** an owner decision (FFI under the `unsafe` rule, docs/rules/never-crash.md §0.3). **200–400 h.**
 - **CFA4 decision (2026-10-24, ADR 0003 §4):** no closed plug-ins are loaded and there is no GPL
   plug-in exception; the capabilities of useful, indispensable closed plug-ins are implemented in
   our own code. Hosts load only GPL-3-compatible plug-ins.

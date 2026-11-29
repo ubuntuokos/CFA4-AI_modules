@@ -1,5 +1,5 @@
 //! Mutation fuzzing of the stream list readers (`cfa4_codecs::streams`, Media Cutter K13;
-//! AGENTS.md §0): truncated, bit-flipped and size-corrupted Ogg, WAV, FLAC, MXF and MPEG TS / PS
+//! docs/rules/never-crash.md §0): truncated, bit-flipped and size-corrupted Ogg, WAV, FLAC, MXF and MPEG TS / PS
 //! files must give a list or an error, never a panic. The seeds are built in memory, so the test
 //! needs no ffmpeg.
 

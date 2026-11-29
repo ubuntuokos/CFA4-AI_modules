@@ -48,7 +48,7 @@
    használja a BacklotHubot. A `.deb` függőségként hozza; az AppImage, a Flatpak és a `tar.gz` a
    rendszerre telepítettet használja. Ha hiányzik, a vágás, a lejátszás és a projektmentés
    változatlanul működik, a feladatsor és az AI pedig kezelhető hibaüzenetet ad a telepítés
-   módjával (`AGENTS.md` §0). (Tulajdonosi döntés, 2026-11-07.)
+   módjával (`docs/rules/never-crash.md` §0). (Tulajdonosi döntés, 2026-11-07.)
 
 A tiszta Rust követelmény nem sérül: a PostgreSQL külön folyamat (licence PostgreSQL License,
 GPL-3.0-kompatibilis), a CFA4 csak kliensként kapcsolódik hozzá, tiszta Rust meghajtóval.
@@ -189,7 +189,7 @@ keverhet.
 - Migráció oda-vissza; RAM-mérés a 16 és a 32 GB-os profilon.
 - Media Intelligence: keresés helyessége ismert mintakészleten (az elvárt szakasz a legjobb találatok között), modellcsere utáni elkülönülés, megszakított és folytatott indexelés, asset törlése mindenhonnan, hiányzó pgvectorra kezelhető hiba.
 - Ellenséges bemenet: hibás `jsonb`-paraméter, túlméretes mező, érvénytelen időzóna; hiba, pánik
-  nélkül (`AGENTS.md` §0).
+  nélkül (`docs/rules/never-crash.md` §0).
 - A tesztek helyi, eldobható PostgreSQL-példánnyal futnak (`pg_ctl` ideiglenes könyvtárban); ha a
   gépen nincs PostgreSQL, a tesztek ezt jelzik és kimaradnak, a gyors CI-kapu ettől zöld marad.
 

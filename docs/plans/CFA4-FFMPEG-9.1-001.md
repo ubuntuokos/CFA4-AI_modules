@@ -125,7 +125,7 @@ A fázisok csak a függőségeket rögzítik. A sorrendről és az időzítésr�
 ### F3 – Saját kód (külön tervekben, a kodek-szabályok szerint)
 
 A 9.1 csak forrás vagy orákulum lehet. Saját dekóder/kódoló a clean-room szabály szerint
-([`AGENTS.md`](../../AGENTS.md) §2): nyilvános specifikációból, vagy engedélyezett licencű kód
+([`docs/rules/assets.md`](../../docs/rules/assets.md) §2): nyilvános specifikációból, vagy engedélyezett licencű kód
 portjaként, a reuse-regiszterbe bejegyezve. Ide tartozik a D3 szerinti saját RW2-dekóder és az F2i
 formátumok közül az, amelyről a tulajdonos saját kódot kér.
 

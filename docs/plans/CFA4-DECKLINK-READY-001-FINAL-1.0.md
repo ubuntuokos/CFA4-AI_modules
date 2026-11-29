@@ -32,7 +32,7 @@ A kiegészítő kódfelmérés két helyen pontosítja a szülőterv 9. fejezet�
 2. **Saját projekt, saját PR.** Minden csomag a 3. fejezetben megnevezett projekt munkamenetéé. Egy PR egy feladatazonosítót visz (pl. `READY-V7.2: ioHost sandbox profile`), a projekt saját azonosítója mellett.
 3. **Csak additív változás.** Meglévő viselkedés, protokoll és fájlformátum nem törik. Ahol verziószám van (gyűrű, adapterprotokoll), ott a verzió nő, és a régit a teszt bizonyítja vagy kezelhető hibával utasítja el.
 4. **Nincs DeckLink-kód.** Semmi nem hivatkozik a DeckLink SDK-ra vagy a `libDeckLinkAPI.so`-ra, és nem készül „előre” üres DeckLink-változat. Csak általános bővítési pont készül, amelyet egy valódi, már létező használó (stúdió, vezérlőfelület, sandbox, File Services) is használ, vagy teszt fed le.
-5. **CFA4-szabályok:** never crash (`AGENTS.md` §0), rétegek (`cargo xtask layers`), `unsafe` csak FFI-modulban, minden idő `Tick` vagy monoton ns, minden művelet parancs. Minőségi kapuk a PR előtt: `cargo xtask ci` és `cargo test --workspace --exclude cfa4-ui --release` (a `cfa4-ci-runner` által).
+5. **CFA4-szabályok:** never crash (`docs/rules/never-crash.md` §0), rétegek (`cargo xtask layers`), `unsafe` csak FFI-modulban, minden idő `Tick` vagy monoton ns, minden művelet parancs. Minőségi kapuk a PR előtt: `cargo xtask ci` és `cargo test --workspace --exclude cfa4-ui --release` (a `cfa4-ci-runner` által).
 6. **Átvétel.** Minden csomag átvételi tesztjei a 3. fejezetben vannak. A csomag akkor kész, ha ezek zöldek a CI-ben, és a PR leírása hivatkozik erre a tervre.
 7. **Átfedés.** Ha egy csomag más projekt kódjához érne, a munkamenet megáll, és jelzi a koordinátornak (§2.8).
 
