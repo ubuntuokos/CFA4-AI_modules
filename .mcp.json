@@ -10,6 +10,10 @@
     "cfa4-headless": {
       "command": "target/release/cfa4-cli",
       "args": ["mcp", "--demo"]
+    },
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp"]
     }
   }
 }
