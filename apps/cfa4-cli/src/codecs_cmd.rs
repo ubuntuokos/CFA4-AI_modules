@@ -98,7 +98,14 @@ static ROWS: &[Row] = &[
         true,
         Fmt(Format::H264),
     ),
-    video("HEVC / H.265", &["hevc"], Own, Sw("up to 12-bit 4:4:4; no RExt coding tools; encoder Main / Main 10 4:2:0"), true, Fmt(Format::Hevc)),
+    video(
+        "HEVC / H.265",
+        &["hevc"],
+        Own,
+        Sw("up to 16-bit 4:4:4, all range-extension coding tools (inter prediction up to 12 bits; no separate colour planes); encoder Main / Main 10 4:2:0"),
+        true,
+        Fmt(Format::Hevc),
+    ),
     video("MPEG-5 EVC", &["evc"], Ported, Sw("Baseline profile: raw .evc streams and MP4 evc1"), false, NoEnc),
     video("AVS1-P2", &["cavs"], Ported, Sw("Jizhun profile (AVS1, not AVS+): raw .avs / .cavs streams"), false, NoEnc),
     video("AVS2-P2", &["avs2"], Ported, Sw("Main / Main 10 profiles (8- and 10-bit): raw .avs2 streams"), false, NoEnc),
@@ -182,6 +189,7 @@ static ROWS: &[Row] = &[
     audio("Apple MACE 3:1 and 6:1", &["mace"], Ported, Sw("in QuickTime"), NoEnc),
     audio("DSP Group TrueSpeech", &["truespeech"], Ported, Sw("in WAV, AVI and Matroska"), NoEnc),
     audio("iLBC", &["ilbc"], Ported, Sw(""), NoEnc),
+    audio("QCELP (QCP files)", &["qcelp"], Ported, Sw(""), NoEnc),
     audio("Musepack SV7 / SV8", &["musepack"], Ported, Sw(""), NoEnc),
     audio("ADPCM, G.711, G.722", &["adpcm"], Own, Sw(""), NoEnc),
     audio("Yamaha ADPCM / Dialogic OKI ADPCM", &["yamaha-oki"], Ported, Sw("in WAV files (tags 0x0020, 0x0010)"), NoEnc),
@@ -194,6 +202,7 @@ static ROWS: &[Row] = &[
 /// other crate must be a row's crate (the `every_codec_crate_is_in_the_catalog` test).
 #[cfg(test)]
 const NOT_CODECS: &[&str] = &[
+    "usd-probe",
     "vdb",
     "audio-dsp",
     "hrtf",
