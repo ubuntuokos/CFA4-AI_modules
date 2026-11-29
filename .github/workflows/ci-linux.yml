@@ -634,7 +634,8 @@ jobs:
 
   # Required status check for main (owner decision 2026-10-31, docs/coordination.md §3.4):
   # green only if every blocking full-validation job really ran and succeeded on this head.
-  # A skipped job (no `cfa4-full-validation` label / no workflow_dispatch) fails the gate.
+  # A skipped job on merge_group / workflow_dispatch / the labeled early check fails the gate;
+  # on an ordinary pull_request event the gate passes and the merge queue does the validation.
   # Not run on pushes to main, which only carry the fast static gate.
   full-validation-gate:
     if: always() && github.event_name != 'push'
@@ -659,9 +660,22 @@ jobs:
       - name: Every blocking full-validation job succeeded
         env:
           RESULTS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
         run: |
           python3 - <<'PY'
           import json, os, sys
+          # Merge queue (docs/coordination.md §3b): on an ordinary pull_request
+          # event (no label) full validation is deferred to the merge_group run, which validates
+          # the PR on top of main once. The gate stays strict on merge_group, workflow_dispatch
+          # and on the labeled early check.
+          if os.environ["EVENT"] == "pull_request" and not (
+              os.environ["ACTION"] == "labeled" and os.environ["LABEL"] == "cfa4-full-validation"
+          ):
+              print("Full validation is deferred to the merge queue (merge_group); "
+                    "add the 'cfa4-full-validation' label for an early run.")
+              sys.exit(0)
           needs = json.loads(os.environ["RESULTS"])
           bad = {job: info.get("result") for job, info in needs.items() if info.get("result") != "success"}
           for job, info in sorted(needs.items()):
