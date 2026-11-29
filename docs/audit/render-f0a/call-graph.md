@@ -400,8 +400,6 @@ graph LR
 | `cfa4-engine/sequence_extras.rs` | `cfa4-project` | `ClipId`, `Project`, `TrackItem`, `graphic` |
 | `cfa4-engine/sequence_extras.rs` | `cfa4-render` | `audio` |
 | `cfa4-engine/sequence_extras.rs` | `cfa4-time` | `Tick` |
-| `cfa4-engine/sequence_profiles.rs` | `cfa4-project` | `checked_par` |
-| `cfa4-engine/sequence_profiles.rs` | `cfa4-time` | `FrameRate` |
 | `cfa4-engine/sequence_tools.rs` | `cfa4-media` | `MediaKind` |
 | `cfa4-engine/sequence_tools.rs` | `cfa4-project` | `AudioChannels`, `ItemKind`, `Sequence`, `Track`, `Transition`, `TransitionId` |
 | `cfa4-engine/sequence_tools.rs` | `cfa4-time` | `FrameRate` |
