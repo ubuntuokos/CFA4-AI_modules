@@ -20,6 +20,7 @@ Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[k�
 - **R1.1** Fejlesztés (kód, teszt, CI, csomagolás) csak tulajdonos által jóváhagyott terv alapján indul. [kézi]
   - Ez NEM jelenti, hogy egy általános „folytasd” vagy „haladj” engedély jóváhagyott terv nélküli munkára is vonatkozik.
 - **R1.2** Ha a munka eltérne a terv lépéseitől, sorrendjétől vagy átvételi feltételeitől, **megállsz**, leírod a javasolt módosítást, és jóváhagyást kérsz. [kézi]
+- **R1.2a** A tervmódosítás kérése (például „vezesd be a javaslataid a tervbe”) nem jóváhagyás. Jóváhagyás csak a kifejezett „jóváhagyva” vagy „mehet”; addig csak a tervfájl frissül, fejlesztés nem indul. [kézi]
 - **R1.3** Csak a saját projekteden dolgozol (a terv, ADR vagy issue, amellyel a munkamenet indult). Másik projektből feladatot nem veszel át. [kézi]
   - Ez NEM jelenti, hogy egy „logikus következő lépés” átnyúlhat más projektbe, akkor sem, ha az a projekt áll.
 - **R1.4** Átfedést vagy ütközést más projekttel a PR-odban jelzed, és az érintett részen nem dolgozol tovább. A tulajdonos és a gazda döntése végleges. [kézi]
