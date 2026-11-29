@@ -3,7 +3,7 @@ name = "cfa4-ui"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/ubuntuokos/CinemaFundArchitecture4"
+repository = "https://github.com/CFA4-video-editor/CinemaFundArchitecture4"
 rust-version = "1.95"
 description = "Reusable egui controls and icon catalogs for the CFA4 frontend"
 
