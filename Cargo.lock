@@ -1376,6 +1376,7 @@ dependencies = [
  "cfa4-ogg",
  "cfa4-opus",
  "cfa4-prores",
+ "cfa4-qcelp",
  "cfa4-qdm2",
  "cfa4-realaudio",
  "cfa4-realmedia",
@@ -2286,6 +2287,7 @@ dependencies = [
  "cfa4-h264enc",
  "cfa4-isobmff",
  "cfa4-media",
+ "cfa4-testkit",
  "cfa4-time",
  "png",
  "serde",
@@ -2293,6 +2295,14 @@ dependencies = [
  "sha2 0.11.1",
  "thiserror 2.0.21",
  "toml",
+]
+
+[[package]]
+name = "cfa4-qcelp"
+version = "0.10.0"
+dependencies = [
+ "cfa4-testkit",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2737,6 +2747,16 @@ dependencies = [
  "toml",
  "unicode-bidi",
  "web-time",
+]
+
+[[package]]
+name = "cfa4-usd-probe"
+version = "0.10.0"
+dependencies = [
+ "cfa4-sandbox",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
