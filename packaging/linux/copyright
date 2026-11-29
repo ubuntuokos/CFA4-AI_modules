@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: CFA4 (CinemaFundArchitecture4)
-Upstream-Contact: https://github.com/ubuntuokos/CinemaFundArchitecture4
-Source: https://github.com/ubuntuokos/CinemaFundArchitecture4
+Upstream-Contact: https://github.com/CFA4-video-editor/CinemaFundArchitecture4
+Source: https://github.com/CFA4-video-editor/CinemaFundArchitecture4
 Comment: Third-party material and upstream attributions are listed in NOTICE and
  ATTRIBUTION.md in this directory. Every third-party Rust crate in the programs,
  with its licence and the licence files it ships, is in THIRD-PARTY-LICENSES.txt

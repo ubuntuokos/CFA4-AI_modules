@@ -44,7 +44,7 @@ def evaluate(data: Any) -> dict[str, Any]:
         raise ReleaseGateError("release inventory must be a JSON object")
     for field, expected in (
         ("schema", "cfa4-release-readiness-v1"),
-        ("repository", "ubuntuokos/CinemaFundArchitecture4"),
+        ("repository", "CFA4-video-editor/CinemaFundArchitecture4"),
         ("target", "Ubuntu 26.04 AMD64"),
         ("parent_repository_policy", "READ_ONLY_UPSTREAM"),
     ):

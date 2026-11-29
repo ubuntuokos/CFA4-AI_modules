@@ -16,7 +16,7 @@ section: video
 priority: optional
 maintainer: ${CFA4_MAINTAINER}
 vendor: CFA4 contributors
-homepage: https://github.com/ubuntuokos/CinemaFundArchitecture4
+homepage: https://github.com/CFA4-video-editor/CinemaFundArchitecture4
 license: GPL-3.0-or-later
 description: |-
   Open-source, native video editor: edit video, color and sound.

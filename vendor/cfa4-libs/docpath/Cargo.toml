@@ -3,7 +3,7 @@ name = "cfa4-docpath"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/ubuntuokos/CinemaFundArchitecture4"
+repository = "https://github.com/CFA4-video-editor/CinemaFundArchitecture4"
 rust-version = "1.95"
 description = "Decide whether a file path or file URL stored in a document refers to a local file."
 
