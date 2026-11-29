@@ -10,7 +10,7 @@ The owner asked to build [Cinecred](https://github.com/LoadingByte/cinecred) int
 facts rule out taking the program itself:
 
 1. **Licence.** Cinecred is GPL-3.0-or-later; CFA4 was MIT OR Apache-2.0 then (GPL-3.0-or-later
-   since 2026-10, which allows reading Cinecred's source for its file format: see C7). `AGENTS.md` §2 forbids
+   since 2026-10, which allows reading Cinecred's source for its file format: see C7). `docs/rules/assets.md` §2 forbids
    copying GPL code, and `VISION.md` §4 says CFA4 takes over other programs' *capabilities*, not
    their code, names or trademarks.
 2. **Language.** Cinecred is Kotlin on the JVM; CFA4's product code is pure Rust with a Qt6

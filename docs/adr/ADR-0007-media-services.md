@@ -76,7 +76,7 @@ jönne létre, amelyeket a motorral párhuzamosan kellene karbantartani. A CFA4 
    választja ki a meglévő presetek közül, a minimális kliensgépen (`CFA4-MIN`, 4 mag/8 szál vagy 8 mag,
    16 GB). Jelöltek: ProRes 422 Proxy ½, H.264 ½, H.264 ¼. Az Asset Management G2 kapuján rögzül.
 9. **Hibakezelés.**
-   - Never crash (`AGENTS.md` §0): hiányzó, sérült vagy nem támogatott média kezelhető hibát ad.
+   - Never crash (`docs/rules/never-crash.md` §0): hiányzó, sérült vagy nem támogatott média kezelhető hibát ad.
      Összeomlás és félbehagyott kimenet nincs; a proxy ideiglenes fájlba készül, és atomi átnevezéssel
      véglegesül.
    - A hibák angol hibakódok angol szöveggel; a felület fordít (BacklotHub I18N-döntés).

@@ -28,8 +28,8 @@ from PySide6.QtWidgets import (
 
 from ..i18n import N_, tr
 
-GITHUB = "https://github.com/ubuntuokos/CinemaFundArchitecture4"
-ISSUES = "https://github.com/ubuntuokos/CinemaFundArchitecture4/issues"
+GITHUB = "https://github.com/CFA4-video-editor/CinemaFundArchitecture4"
+ISSUES = "https://github.com/CFA4-video-editor/CinemaFundArchitecture4/issues"
 
 # (title, command, subtitle, icon) as egui's cards
 CARDS = (

@@ -5,7 +5,7 @@
 **Projekt:** CinemaFundArchitecture4 (CFA4)
 **Állapot:** a tulajdonos (`ubuntuokos`) 2026-11-11-én kérte, a D1–D8 döntéseket aznap
 lépésenként egyeztette, és a tervet jóváhagyta. A B0–B2 most indulhat, külön munkamenetben (D8).
-**Kapcsolódik:** [`AGENTS.md`](../../AGENTS.md) §0 (never crash) és CFA4-szakasz,
+**Kapcsolódik:** [`docs/rules/never-crash.md`](../../docs/rules/never-crash.md) §0 (never crash) és CFA4-szakasz,
 [ADR 0001](../adr/0001-platform-ffi.md) (FFI), [ADR 0005](../adr/ADR-0005-media-backends.md)
 (kiegészítő médiahátterek), [`CFA4-LIVE-STUDIO-001`](CFA4-LIVE-STUDIO-001.md) (D2, D3 és a
 böngészőforrás négy védelme), [`docs/control-protocol.md`](../control-protocol.md),

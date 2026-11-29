@@ -240,7 +240,7 @@ mod tests {
         assert!(pcm24_from_f32(&[1.0]).is_none());
     }
 
-    /// Mutation fuzz (AGENTS.md §0.8): damaged carriers never panic.
+    /// Mutation fuzz (docs/rules/never-crash.md §0.8): damaged carriers never panic.
     #[test]
     fn damaged_carriers_never_panic() {
         let clean = carrier_51(8);

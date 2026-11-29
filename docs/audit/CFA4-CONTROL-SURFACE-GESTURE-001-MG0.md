@@ -413,7 +413,7 @@ pub enum Recognize {
 pub fn recognize(samples: &[PointerSample], templates: &[Template], t: &Thresholds) -> Recognize;
 ```
 
-`Direction`: nyolc érték (a négy égtáj és a négy átló). `confidence_milli` 0…1000, egész. `Template::points` hossza legfeljebb **64**. A 64 a minta felső korlátja (`AGENTS.md` §0.4); István 2026-11-23 10:16-kor elfogadta (12.1, 5. pont). A 64 fölötti minta hiba, nem csendes vágás.
+`Direction`: nyolc érték (a négy égtáj és a négy átló). `confidence_milli` 0…1000, egész. `Template::points` hossza legfeljebb **64**. A 64 a minta felső korlátja (`docs/rules/never-crash.md` §0.4); István 2026-11-23 10:16-kor elfogadta (12.1, 5. pont). A 64 fölötti minta hiba, nem csendes vágás.
 
 `SurfaceInput` új változata, a meglévő `Button` mellett:
 
