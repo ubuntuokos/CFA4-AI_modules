@@ -36,6 +36,9 @@ WHOLE = (
     N_("AV1 Main (10-bit for HDR)"),
     N_("10-bit RGB"),
     N_("12-bit X'Y'Z'"),
+    N_("10-bit R'G'B' 4:4:4"),
+    N_("JPEG 2000 IMF lossy"),
+    N_("JPEG 2000 IMF reversible"),
     N_("16-bit half float"),
     N_("linear"),
     N_("uncompressed"),
@@ -57,6 +60,7 @@ WHOLE = (
     N_("Transport Stream"),
     N_("BDAV Transport Stream"),
     N_("Elementary Stream"),
+    N_("DVD-Video folder"),
     N_("Image sequence"),
 )
 

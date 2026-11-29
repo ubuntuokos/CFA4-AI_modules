@@ -22,6 +22,7 @@ pub const AM_UNIQUE_IDS: &str = "DCP.AM.003";
 pub const AM_PATH_SAFE: &str = "DCP.AM.004";
 pub const AM_FILE_EXISTS: &str = "DCP.AM.005";
 pub const AM_HAS_PKL: &str = "DCP.AM.006";
+pub const AM_UNLISTED: &str = "DCP.AM.007";
 pub const PKL_DOCUMENT: &str = "DCP.PKL.001";
 pub const PKL_IN_ASSETMAP: &str = "DCP.PKL.002";
 pub const PKL_SIZE: &str = "DCP.PKL.003";
@@ -34,6 +35,7 @@ pub const CPL_REEL_SYNC: &str = "DCP.CPL.005";
 pub const STD_CONSISTENT: &str = "DCP.STD.001";
 pub const MXF_TRACK_FILES: &str = "DCP.MXF.001";
 pub const J2K_CODESTREAM: &str = "DCP.J2K.001";
+pub const PIC_FORMAT: &str = "DCP.PIC.001";
 pub const AUD_PCM: &str = "DCP.AUD.001";
 pub const AUD_LOUDNESS: &str = "DCP.AUD.002";
 pub const IAB_TRACK: &str = "DCP.IAB.001";
@@ -53,6 +55,7 @@ pub const RULES: &[Rule] = &[
     r(AM_PATH_SAFE, "Every chunk path is relative and stays inside the package", "DCP-03"),
     r(AM_FILE_EXISTS, "Every chunk file exists and is a regular file", "DCP-03"),
     r(AM_HAS_PKL, "The asset map declares at least one packing list", "DCP-05"),
+    r(AM_UNLISTED, "Every packing list and composition playlist in the package folder is in the asset map", "DCP-22b"),
     r(PKL_DOCUMENT, "Every packing list is well-formed and complete", "DCP-03"),
     r(PKL_IN_ASSETMAP, "Every packing list asset is in the asset map", "DCP-05"),
     r(PKL_SIZE, "Every file has the size its packing list declares", "DCP-05"),
@@ -65,6 +68,7 @@ pub const RULES: &[Rule] = &[
     r(STD_CONSISTENT, "Every document is of the profile's standard (SMPTE or Interop)", "DCP-03"),
     r(MXF_TRACK_FILES, "Track files are valid MXF of the declared kind", "DCP-06"),
     r(J2K_CODESTREAM, "Picture codestreams follow the DCI JPEG 2000 profiles", "DCP-06"),
+    r(PIC_FORMAT, "Picture size, aspect ratio and frame rate are of a cinema format", "DCP-06"),
     r(AUD_PCM, "Sound track files are 24-bit 48/96 kHz PCM with a valid channel layout", "DCP-07"),
     r(AUD_LOUDNESS, "Loudness and peaks are measured and within the profile", "DCP-07"),
     r(IAB_TRACK, "Immersive audio track files are valid IAB", "DCP-07"),
