@@ -8,7 +8,7 @@
 - **Kód:** `main` `4e6f9b0b`, `cargo build -p cfa4-cli` (dev profil). Gép: felhős tároló, 4 mag, 16 GB RAM, **nem a referenciagép**.
 - **Mérés:** `cfa4-cli --demo run <script.jsonl>` és `cfa4-cli commands --json`. A szám a kimenet **bájtja** (egy JSON-sor a `run` kimenetében, tömör JSON). Becsült token: bájt/4 (alsó becslés; JSON-nál a valós érték gyakran több). A becslés nem mért tokenizálás.
 - **Szintetikus projekt:** a demo projektbe N klip egy `timeline.place` hívással (`items` a 6 demo médiából ismétlődve, V1 sáv), utána a lekérdezések.
-- **Nem mértem:** az MCP stdio-burkolat többletét (a `sequence_inspect` és a `doc_inspect` tool ugyanezeket az adatokat adja, kisebb nem lehet); valós, hosszú exportnaplót és QC-jelentést; lejátszás- és render-képkockaidőt; PostgreSQL 18-at (a gépen csak 16 van); a `mcp` mód tényleges tool-eredményeit. Ezek a C2 előfeltételei maradnak.
+- **Nem mértem:** az MCP stdio-burkolat többletét (a `sequence_inspect` és a `doc_inspect` tool ugyanezeket az adatokat adja, kisebb nem lehet); valós, hosszú exportnaplót és QC-jelentést; lejátszás- és render-képkockaidőt; PostgreSQL 18-at (a próba PG 18-on ismétlendő, még nem futott); a `mcp` mód tényleges tool-eredményeit. Ezek a C2 előfeltételei maradnak.
 
 ## 2. Eredmények
 
@@ -39,7 +39,7 @@
 | Mérés | Állapot |
 |---|---|
 | Valós export- és QC-napló mérete (`cfa4-cli export`, `qc`) | nem mért; médiafájl kell hozzá, a fixture-ök generálása a `docs/testing.md` szerint |
-| PostgreSQL 18, UTF-8: `simple` konfig és `pg_trgm`/`unaccent` a ctx-naplón | nem mért (a gépen PG 16); eldobható PG 18-as klaszteren a C2 első lépése |
+| PostgreSQL 18, UTF-8: `simple` konfig és `pg_trgm`/`unaccent` a ctx-naplón | nem mért, **PG 18-on végzendő** (eldobható PG 18-as klaszteren, a C2 első lépése) |
 | Lejátszás- és render-képkockaidő a naplóírás alatt | nem mért; referenciagép kell (`docs/development/reference-machine.md`) |
 | A 2000 klipes OOM oka | nem vizsgált |
 
