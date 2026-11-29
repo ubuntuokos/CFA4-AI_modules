@@ -7,7 +7,7 @@
 //! run-length data), and the run-length bytes live in the content-addressed cache outside the
 //! project file (docs/ai/postgresql-adatreteg.md: masks stay on disk).
 //!
-//! Everything read from a file is hostile (AGENTS.md §0.4): [`MaskRle`] and [`ObjectTrack`]
+//! Everything read from a file is hostile (docs/rules/never-crash.md §0.4): [`MaskRle`] and [`ObjectTrack`]
 //! validate on deserialization, every size is bounded, sums use checked arithmetic and no
 //! allocation is sized by an unchecked input number.
 //!

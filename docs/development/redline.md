@@ -17,7 +17,7 @@ For CFA4 it does two jobs:
 
 1. **The R3D import path.** A user-installed REDline converts R3D into a format CFA4 already
    decodes (OpenEXR / DPX sequences, ProRes, DNxHR), with metadata read from `--printMeta`. Since
-   it runs in its own process, a REDline crash is an error and never a CFA4 crash (`AGENTS.md` §0).
+   it runs in its own process, a REDline crash is an error and never a CFA4 crash (`docs/rules/never-crash.md` §0).
    Real-time R3D playback is out of scope on this path.
 2. **The reference (oracle) for R3D tests**, in the role ffmpeg plays for other codecs
    ([docs/testing.md](../testing.md) §2): fixed-setting EXR frames and metadata to check CFA4's

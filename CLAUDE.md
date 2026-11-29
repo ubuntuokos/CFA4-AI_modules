@@ -1,7 +1,9 @@
+@AGENTS.md
+
 # CFA4 — instructions for agents
 
 **CFA4 notice:** CFA4 is a Linux-only derivative of an upstream open-source video editor (see `NOTICE`).
-Platform, licence and backend rules are in the CFA4 section at the top of [`AGENTS.md`](AGENTS.md); setup is in
+The binding rules are in [`AGENTS.md`](AGENTS.md) (the core, loaded above) and its detail files in `docs/rules/`; setup is in
 [`docs/development/linux.md`](docs/development/linux.md); the owner's reference machine (hardware, OS, GPUs, measurement
 notes) is in [`docs/development/reference-machine.md`](docs/development/reference-machine.md). The inherited engineering context below does not
 override them (pure-Rust-only frontends, upstream release processes, macOS/Windows/WASM targets). The editor GUI is the
@@ -16,16 +18,17 @@ frontend (`crates/ui-egui`) stays only until the Qt6 GUI does everything it does
 3. Follow the autonomous operation protocol (`plan/execution-plan.md` §7; public summary: [`docs/agents.md`](docs/agents.md) §5–7) **inside your own project** (owner decision, 2026-10-31): the owner-approved plan, ADR or issue your session was started on. Within it, pick the next task yourself in a logical order; **never take a task from another project**. Report an overlap or conflict with another project to the merge coordinator ([`docs/coordination.md`](docs/coordination.md) §2.8); the owner and the coordinator decide together, and that decision stands. Development starts only on an owner-approved plan, and a plan change (including one you ask for) stops the work until the owner approves it ([`docs/coordination.md`](docs/coordination.md) §2.10). Inside the approved plan, don't stop to ask unless it lists the decision as the user's.
 
 ## Non-negotiables
-**Read [`AGENTS.md`](AGENTS.md) first; its rules override everything here.**
-- **The rules in [`AGENTS.md`](AGENTS.md)**, each kept only there: never crash (§0; outranks feature work), assets
-  and attribution (§1; no Adobe assets, `cargo xtask assets`), fonts (§1.9), clean-room (§2), and licence, media
-  backends, GStreamer and GPU vendor neutrality (CFA4 section at the top).
+**[`AGENTS.md`](AGENTS.md) (the core) is loaded automatically at the top of this file; when the two disagree, it wins.** Its detail files in `docs/rules/` are just as binding (R0.5).
+- **The rules in [`AGENTS.md`](AGENTS.md)** and its detail files, each kept only there: never crash
+  ([`docs/rules/never-crash.md`](docs/rules/never-crash.md); outranks feature work), assets and attribution, fonts and
+  clean-room ([`docs/rules/assets.md`](docs/rules/assets.md); `cargo xtask assets`), and licence, media backends,
+  GStreamer and GPU vendor neutrality ([`docs/rules/platform.md`](docs/rules/platform.md)).
 - **Fonts, in practice:** `CFA4_FONTS_DIR=/path/to/extra-fonts cargo run -p cfa4` (used for Japanese in the UI
   and titles). Tests on its glyphs skip when it is empty, so run the gates with and without `CFA4_FONTS_DIR` when
   you touch fonts.
-- **Rust first** in the product. A non-Rust component (C, C++…) is allowed unless it slows CFA4 down, and may be ported to Rust step by step in later releases (owner decision 2026-11-07, `AGENTS.md` CFA4 section). OS media APIs only via Rust bindings in `crates/platform` (`AGENTS.md` §0.3,
+- **Rust first** in the product. A non-Rust component (C, C++…) is allowed unless it slows CFA4 down, and may be ported to Rust step by step in later releases (owner decision 2026-11-07, `docs/rules/platform.md`). OS media APIs only via Rust bindings in `crates/platform` (`docs/rules/never-crash.md` §0.3,
   `docs/adr/0001-platform-ffi.md`), optional, behind traits, with our decoders as the fallback. The exceptions
-  (FFmpeg, GStreamer via the `cfa4-route` router) are in the `AGENTS.md` CFA4 section. GStreamer build/test:
+  (FFmpeg, GStreamer via the `cfa4-route` router) are in `docs/rules/platform.md`. GStreamer build/test:
   `cargo test -p cfa4-gstreamer --features gstreamer` (needs `libgstreamer1.0-dev`, `libgstreamer-plugins-base1.0-dev`).
 - **Layering** ([`docs/architecture.md`](docs/architecture.md) §1, enforced by `cargo xtask layers`): nothing below L5 depends on egui/eframe/winit/rfd/cpal. L0 codec/container crates depend only on `cfa4-bitstream`. The Qt6 GUI is outside the Rust crates: it drives the engine only through `cfa4-cli serve` ([`docs/qt-gui.md`](docs/qt-gui.md)).
 - **Exact time:** all time is `cfa4_time::Tick` (254 016 000 000/s). Never use f64 seconds for edit math.

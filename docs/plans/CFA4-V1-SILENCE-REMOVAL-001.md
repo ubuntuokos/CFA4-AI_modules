@@ -59,7 +59,7 @@ A V1-B nélkül a V1 **nem teljes** a `docs/venturi-parity.md` szerint; ez a ter
 | R9 | **Hangszinkron megmarad:** a kötött kép és hang együtt vágódik, a sorozat hossza a törölt régiók összegével rövidül | elfogadási teszt (a) |
 | R10 | **Undo/redo:** a törlés (és a kötegelt futás) egy-egy lépés; undo után a sorozat azonos az eredetivel | elfogadási teszt (b) |
 | R11 | **Render:** a törlés előtti és utáni kimenet a megmaradt részeken azonos; a törölt régiókban nincs hang | elfogadási teszt (c) |
-| R12 | **Soha nem omlik össze** (AGENTS.md §0): hiányzó hang, üres eredmény, zárolt sáv, sebességváltott/visszafelé játszott klip, óriási klip, megszakítás: mind hibaüzenet vagy üres eredmény, nem pánik | AGENTS.md §0 |
+| R12 | **Soha nem omlik össze** (docs/rules/never-crash.md §0): hiányzó hang, üres eredmény, zárolt sáv, sebességváltott/visszafelé játszott klip, óriási klip, megszakítás: mind hibaüzenet vagy üres eredmény, nem pánik | docs/rules/never-crash.md §0 |
 
 ---
 

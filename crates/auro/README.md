@@ -41,7 +41,7 @@ crate is listed in the reused-code register, [`docs/licensing.md`](../../docs/li
 
 ## Changes made for CFA4
 
-- No panicking calls outside tests (AGENTS.md §0): the `unreachable!` in the detector, slice
+- No panicking calls outside tests (docs/rules/never-crash.md §0): the `unreachable!` in the detector, slice
   indexing that hostile input could push out of bounds (the payload words, the Rice output, the
   unmix inputs, the stored CRC, the decoded outputs), the `debug_assert!` on the push size, and an
   underflow in `Unfolder::ready` are replaced by checks that reject the block or the call.

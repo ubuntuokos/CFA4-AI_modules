@@ -1,4 +1,4 @@
-"""The Qt GUI never crashes on a PipeWire that cannot start (``cfa4_qt.audio_backend``; AGENTS.md §0)."""
+"""The Qt GUI never crashes on a PipeWire that cannot start (``cfa4_qt.audio_backend``; AGENTS.md R2.5)."""
 
 from __future__ import annotations
 

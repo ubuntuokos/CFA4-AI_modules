@@ -29,7 +29,7 @@ AKI és SKI kell, ECDSA P-256/P-384/P-521, Ed25519 vagy legalább 2048 bites RSA
 
 ## Döntés
 
-1. **Új L1 crate: `cfa4-c2pa`**, `unsafe` nélkül, a never-crash szabályokkal (`AGENTS.md` §0): ellenőrzött
+1. **Új L1 crate: `cfa4-c2pa`**, `unsafe` nélkül, a never-crash szabályokkal (`docs/rules/never-crash.md` §0): ellenőrzött
    hosszak, korlátozott foglalás, minden olvasó hibát ad, nem pánikol. CFA4-függősége nincs; a konténerbe
    írást a hívó (export, `cfa4-isobmff`) végzi a crate által adott bájtokkal és kizárási tartományokkal.
 2. **Saját, szűk író** (a tulajdonos 1. döntése), a C2PA 2.x szerint:

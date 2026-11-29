@@ -56,7 +56,7 @@ pub enum Error {
     /// The backend is switched off (Settings ▸ Media Backends).
     #[error("the FFmpeg backend is switched off in Settings ▸ Media Backends")]
     Disabled,
-    /// A panic inside the bindings was caught and turned into an error (AGENTS.md §0.6).
+    /// A panic inside the bindings was caught and turned into an error (docs/rules/never-crash.md §0.6).
     #[error("internal error in the FFmpeg backend: {0}")]
     Internal(String),
 }
@@ -397,7 +397,7 @@ fn status_from(version: String, license: String, configuration: String, hwaccels
     }
 }
 
-/// Runs `f`, turning a panic in the bindings into [`Error::Internal`] (AGENTS.md §0.6).
+/// Runs `f`, turning a panic in the bindings into [`Error::Internal`] (docs/rules/never-crash.md §0.6).
 #[cfg_attr(not(feature = "ffmpeg"), allow(dead_code))]
 fn guarded<T>(f: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|payload| {
