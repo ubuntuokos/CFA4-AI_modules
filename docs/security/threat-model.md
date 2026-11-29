@@ -16,7 +16,7 @@ valósítja meg.
 | # | Érték | Miért fontos |
 |---|---|---|
 | E1 | A felhasználó saját fájljai (`~/.ssh`, böngészőprofil, jelszókezelő, dokumentumok, más projektek) | egy feltört dekóder innen lopna |
-| E2 | A nyitott projekt és a még nem mentett munka | never crash (AGENTS.md §0): órák munkája |
+| E2 | A nyitott projekt és a még nem mentett munka | never crash (docs/rules/never-crash.md §0): órák munkája |
 | E3 | A felhasználó gépe mint program-futtató környezet | egy feltört folyamat ne indíthasson programot, ne telepíthessen semmit |
 | E4 | A hálózat és a felhasználó fiókjai | ne legyen adatkiszivárgás és ne legyen a gép támadási pont |
 | E5 | A CFA4 hitelessége | aláírt kiadás, ellenőrizhető függőségek (B8) |
@@ -42,7 +42,7 @@ cél: minden határ mögött olyan folyamat álljon, amelynek profilja (4. pont)
 
 | # | Belépési pont | Adatfolyam | Feldolgozó ma (2026-11-11, `main`) | Ami ma véd | Lezárja |
 |---|---|---|---|---|---|
-| P1 | Médiafájlok | fájl → motor (`cfa4-cli serve`) → saját L0 elemző/dekóder; vagy → `cfa4-ffmpeg` / `cfa4-gstreamer` (C kód) **a motor folyamatában** | motor | Rust, `unsafe` csak a `crates/platform`-ban; AGENTS.md §0.4 (minden számot ellenségesnek tekintünk); a crate-ek mutációs tesztjei (`fuzz_hostile`, `robustness`) | B2 (fuzzing), B3 (motor önkorlátozása), B4 (`cfa4-media-host`) |
+| P1 | Médiafájlok | fájl → motor (`cfa4-cli serve`) → saját L0 elemző/dekóder; vagy → `cfa4-ffmpeg` / `cfa4-gstreamer` (C kód) **a motor folyamatában** | motor | Rust, `unsafe` csak a `crates/platform`-ban; docs/rules/never-crash.md §0.4 (minden számot ellenségesnek tekintünk); a crate-ek mutációs tesztjei (`fuzz_hostile`, `robustness`) | B2 (fuzzing), B3 (motor önkorlátozása), B4 (`cfa4-media-host`) |
 | P2 | Projekt- és cserefájlok (`.fcproj`, OTIO, XML/EDL/AAF, `.cfa4credits`, táblázatok) | fájl → motor → `cfa4-project` / `cfa4-interchange` / `cfa4-cfb` | motor | `Result`-alapú elemzők; a DCP-nek már van `Limits` korlátja | B2, B5 (korlátok, útvonal-ellenőrzés, figyelmeztetés: D6) |
 | P3 | Böngészőforrás | weboldal → Qt WebEngine (Chromium) | (még nincs; élő stúdió S9) | – | B6 (Chromium-sandbox, AppArmor-profil a `.deb`-ben, LIVE-STUDIO S9 négy védelme) |
 | P4 | Hálózati bemenetek (SRT, RIST, WHIP/WebRTC, RTMP; libobs) | hálózat → stúdió | (még nincs) | – | B6 (a bemenet a `cfa4-studio-host`-ban, D5) |

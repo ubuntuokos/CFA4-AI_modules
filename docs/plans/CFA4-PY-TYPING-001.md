@@ -9,7 +9,7 @@ tette. 2026-11-12-én a tulajdonos eldöntette az ütemezést (VI, D8): a Qt6 GU
 ezért most csak a T0 és a gyanús helyek listája (T0b) készül, a T2–T5 a Qt6 tesztelése után. A
 tulajdonos ugyanaznap a tervet jóváhagyta, a D1–D7 döntéseket a javaslatok szerint (VII). A
 munkát külön munkamenet végzi (D5); a T0 a #1106 beolvasztása után indulhat, a T0b azonnal.
-**Kapcsolódik:** [`AGENTS.md`](../../AGENTS.md) §0 (never crash), [`CLAUDE.md`](../../CLAUDE.md)
+**Kapcsolódik:** [`docs/rules/never-crash.md`](../../docs/rules/never-crash.md) §0 (never crash), [`CLAUDE.md`](../../CLAUDE.md)
 (Python / Qt ellenőrzések), [`docs/coordination.md`](../coordination.md) (§2 PR-szabályok, §3.4 Qt
 GUI-tesztek), [`CFA4-QT6-FINISH-001`](CFA4-QT6-FINISH-001.md) (a Qt6 GUI befejezése),
 [`docs/development/linux.md`](../development/linux.md) (`.venv`, `--require-hashes`),

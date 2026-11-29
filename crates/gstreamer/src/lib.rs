@@ -46,7 +46,7 @@ pub enum Error {
     /// GStreamer reported as missing, when that was the reason.
     #[error("GStreamer could not read the media: {message}")]
     Discover { message: String, missing_plugins: Vec<String> },
-    /// A panic inside the bindings was caught and turned into an error (AGENTS.md §0.6).
+    /// A panic inside the bindings was caught and turned into an error (docs/rules/never-crash.md §0.6).
     #[error("internal error in the GStreamer backend: {0}")]
     Internal(String),
 }
@@ -366,7 +366,7 @@ fn frame_rate(num: i32, den: i32) -> Option<FrameRate> {
     Some(FrameRate { num: i64::from(num), den: i64::from(den) })
 }
 
-/// Runs `f`, turning a panic in the bindings into [`Error::Internal`] (AGENTS.md §0.6).
+/// Runs `f`, turning a panic in the bindings into [`Error::Internal`] (docs/rules/never-crash.md §0.6).
 #[cfg(feature = "gstreamer")]
 fn guarded<T>(f: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|payload| {

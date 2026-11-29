@@ -4,7 +4,7 @@
 
 > **Státusz: jóváhagyva** (2026-10-24, ubuntuokos). A tulajdonosi döntések a javaslatok szerint
 > érvényesek. A 2. döntés (clean-room) feltétele teljesült: a #37 licenc-PR bekerült a `main`-be
-> (`docs/licensing.md` §3, `AGENTS.md` §2), így a (b) változat él.
+> (`docs/licensing.md` §3, `docs/rules/assets.md` §2), így a (b) változat él.
 
 ## Összefoglaló
 
@@ -144,7 +144,7 @@ licencével.
 - **Licenc:** a CFA4 a #37 óta GPL-3.0-or-later (`LICENSE`, `docs/licensing.md`). A #38 (ADR F10) és
   a #40 (GStreamer) még nyitott, és szintén módosítja a licencszabályokat; ezeket a mostani
   `main`-hez kell igazítani, hogy ne írják felül a #37 szabályait.
-- **Clean-room:** a `docs/licensing.md` §3 és az `AGENTS.md` §2 szerint egy megengedett licencű
+- **Clean-room:** a `docs/licensing.md` §3 és az `docs/rules/assets.md` §2 szerint egy megengedett licencű
   implementáció portolása is lehetséges, ha bekerül a „Reused code register”-be. Az OTIO-nál ezért
   a hivatalos (Apache-2.0) forráskód olvasható és mintának használható; a kodekekre továbbra is a
   specifikáció alapú alapértelmezés érvényes. Ha OTIO-kód kerül át, az Apache-2.0 jelölés a

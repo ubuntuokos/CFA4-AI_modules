@@ -27,7 +27,7 @@
 
 PXR_NAMESPACE_USING_DIRECTIVE
 
-// Limits (AGENTS.md §0.5): the traversal stops, and says so, past these.
+// Limits (docs/rules/never-crash.md §0.5): the traversal stops, and says so, past these.
 static const size_t kMaxPrims = 1000000;
 static const size_t kMaxDepth = 512;
 static const size_t kMaxNames = 64;

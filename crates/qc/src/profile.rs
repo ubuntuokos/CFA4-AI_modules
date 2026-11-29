@@ -33,7 +33,8 @@ pub const MAX_PROFILE_BYTES: usize = 64 * 1024;
 pub const MAX_ID_LEN: usize = 64;
 
 /// The profiles CFA4 ships, as (id, TOML source).
-pub const BUILTIN: &[(&str, &str)] = &[("delivery-web", include_str!("../profiles/delivery-web.toml"))];
+pub const BUILTIN: &[(&str, &str)] =
+    &[("delivery-web", include_str!("../profiles/delivery-web.toml")), ("broadcast-ebu-r128", include_str!("../profiles/broadcast-ebu-r128.toml"))];
 
 /// Whether a check (or the human review) must have a result for the QC to pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

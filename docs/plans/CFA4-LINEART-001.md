@@ -7,7 +7,7 @@
 CFA4-be. Az első lépcső (C11: ismétlődő videóháttér, külső eszközzel; #1015) ebben a kiadásban,
 ez a második lépcső **a jövő évi kiadásban**. A D1–D7 döntéseket a tulajdonos 2026-11-12-én
 lépésenként egyeztette, és a tervet jóváhagyta; a munkát külön munkamenet végzi (D7).
-**Kapcsolódik:** `docs/credits-plan.md` C11–C12 (#1015), [`AGENTS.md`](../../AGENTS.md) §1–2 és a
+**Kapcsolódik:** `docs/credits-plan.md` C11–C12 (#1015), [`docs/rules/assets.md`](../../docs/rules/assets.md) §1–2 és a
 CFA4-szakasz, [`docs/licensing.md`](../licensing.md) §3 és §5,
 [`CFA4-SECURITY-001`](CFA4-SECURITY-001.md) (#981), [`CFA4-LIVE-STUDIO-001`](CFA4-LIVE-STUDIO-001.md)
 

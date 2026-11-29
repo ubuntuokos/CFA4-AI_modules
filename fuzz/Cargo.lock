@@ -243,6 +243,10 @@ name = "cfa4-cfb"
 version = "0.10.0"
 
 [[package]]
+name = "cfa4-cfx"
+version = "0.10.0"
+
+[[package]]
 name = "cfa4-cineform"
 version = "0.10.0"
 dependencies = [
@@ -347,10 +351,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cfa4-expr"
-version = "0.10.0"
-
-[[package]]
 name = "cfa4-ffv1"
 version = "0.10.0"
 dependencies = [
@@ -397,6 +397,7 @@ dependencies = [
  "cfa4-captions",
  "cfa4-cavs",
  "cfa4-cfb",
+ "cfa4-cfx",
  "cfa4-cineform",
  "cfa4-cinepak",
  "cfa4-credits",
@@ -408,7 +409,6 @@ dependencies = [
  "cfa4-dv",
  "cfa4-dvd",
  "cfa4-evc",
- "cfa4-expr",
  "cfa4-ffv1",
  "cfa4-flic",
  "cfa4-g729",

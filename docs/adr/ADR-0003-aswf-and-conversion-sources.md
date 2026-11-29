@@ -43,7 +43,7 @@ Három módon kerülhet be egy ASWF-projekt, ebben a sorrendben:
    eredményét méri hozzá, ahogy az OpenImageIO már ellenőrzi az EXR-t, és ahogy az ffmpeg is
    orákulum. Nem kerül a termékbe, ezért nincs `unsafe`, és nem kell hozzá külön döntés.
 2. **Beépítés.** C/C++ könyvtárról van szó, ezért csak FFI-n keresztül, `unsafe` kóddal köthető
-   be. Ez a jelenlegi szabály szerint (AGENTS.md §0.3, ADR 0002 4. pont) csak a `crates/platform`
+   be. Ez a jelenlegi szabály szerint (docs/rules/never-crash.md §0.3, ADR 0002 4. pont) csak a `crates/platform`
    kivétel. Minden beépítéshez **külön ADR** kell, amely ugyanazokat a feltételeket teljesíti, mint
    az [ADR 0001](0001-platform-ffi.md): `// SAFETY:` megjegyzés minden `unsafe` blokknál,
    biztonságos `Result` API, opcionális Cargo-funkció, a saját Rust-kód tartalékként.
@@ -172,7 +172,7 @@ ADR F8 megfelelő lépéséhez kötődnek. A becslések durva, ügynökórában 
 |---|---|---|---|
 | **A0** | A #40 (ADR 0002) és ez a PR összevonva; az ADR 0003 bekerül a `docs/audit/README.md` tartalomjegyzékébe | most | 1–2 óra |
 | **A1** | Tesztorákulumok: OpenTimelineIO oda-vissza teszt az `otio.rs`-hez; OpenAPV bitpontos összevetés a `crates/apv`-vel; OpenColorIO + ACES-config ΔE-mérés a `crates/color`-hoz. A termékbe nem kerülnek, hiányzó eszköznél kihagyódnak | most indítható, a Qt6-munkát nem akasztja | 10–20 óra |
-| **A2** | **Külön ADR (a következő szabad számmal, várhatóan 0008): FFI-kivétel elve** (az AGENTS.md §0.3 bővítése: további FFI-crate-ek az ADR 0001 feltételeivel), majd `crates/ocio`: OpenColorIO-színkezelés, ACES-config olvasása | az ADR F8 5. lépésénél (előnézet, GPU) | 40–80 óra |
+| **A2** | **Külön ADR (a következő szabad számmal, várhatóan 0008): FFI-kivétel elve** (az docs/rules/never-crash.md §0.3 bővítése: további FFI-crate-ek az ADR 0001 feltételeivel), majd `crates/ocio`: OpenColorIO-színkezelés, ACES-config olvasása | az ADR F8 5. lépésénél (előnézet, GPU) | 40–80 óra |
 | **A3** | OpenImageIO + OpenEXR + LibRaw + libheif: PSD, HEIF/HEIC, JPEG 2000, kamera-RAW, a hiányzó EXR-tömörítések, többrészes és mély EXR (G10) | az ADR F8 3. lépése (médiaböngésző) után | 60–120 óra |
 | **A4** | OpenFX-host **külön folyamatban** (lásd 9. pont), első csomag: saját, tiszta szobás megvalósítás az openfx-misc képességlistája szerint, a Natron kódja nélkül (14. pont; G11, G18) | az ADR F8 4. lépése (idővonal) után | 120–250 óra |
 | **A5** | Szoftveres kódolók: x265 (HEVC), x264 (H.264), LAME (MP3) (G13); előtte szabadalmi vizsgálat | az ADR F8 6. lépésénél (export) | 30–60 óra + jogi vizsgálat |

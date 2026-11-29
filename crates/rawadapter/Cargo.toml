@@ -1,0 +1,18 @@
+[package]
+name = "cfa4-rawadapter"
+description = "Camera RAW adapter protocol (CFA4-PROCODEC-002 11.1): a versioned message protocol between CFA4 and a vendor-SDK adapter that runs as a separate process"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-color = { workspace = true }
+cfa4-frame = { workspace = true }
+cfa4-time = { workspace = true }
+# Process-group SIGKILL on timeout and drop; already in the tree via dcpomatic.
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
+thiserror = { workspace = true }

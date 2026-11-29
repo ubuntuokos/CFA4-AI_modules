@@ -7,7 +7,7 @@
 **Állapot:** APPROVED / FINAL  
 **Jóváhagyás dátuma:** 2026. október 29.  
 **Célplatform:** Ubuntu 26.04 LTS / amd64  
-**GitHub:** https://github.com/ubuntuokos/CinemaFundArchitecture4
+**GitHub:** https://github.com/CFA4-video-editor/CinemaFundArchitecture4
 
 ---
 

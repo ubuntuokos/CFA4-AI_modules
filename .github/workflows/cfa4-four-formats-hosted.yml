@@ -50,7 +50,7 @@ concurrency:
 jobs:
   four-formats:
     name: Four CFA4 packages (deb, AppImage, Flatpak, tar.gz)
-    if: ${{ github.repository == 'ubuntuokos/CinemaFundArchitecture4' }}
+    if: ${{ github.repository == 'CFA4-video-editor/CinemaFundArchitecture4' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     env:

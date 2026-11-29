@@ -23,7 +23,7 @@
 //! and marks the process unsupported in [`status`].
 //!
 //! The profiles are data ([`Profile::for_process`]) so `security.status` can show them and tests can
-//! check them; [`apply`] turns one into kernel rules. No `unsafe` here (AGENTS.md §0.3).
+//! check them; [`apply`] turns one into kernel rules. No `unsafe` here (docs/rules/never-crash.md §0.3).
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 

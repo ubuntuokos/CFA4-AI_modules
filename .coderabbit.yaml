@@ -77,7 +77,7 @@ reviews:
   path_instructions:
     - path: "**"
       instructions: >-
-        Az irányadó szabályok sorrendje: AGENTS.md, majd CLAUDE.md és docs/coordination.md.
+        Az irányadó szabályok sorrendje: AGENTS.md (a mag) és a docs/rules/ részletei, majd CLAUDE.md és docs/coordination.md.
         Ne javasolj ezekkel ellentétes változtatást (pl. macOS-, Windows- vagy WASM-támogatás,
         Adobe-eszköz, kodek- vagy konténerkód átvétele a clean-room szabály ellenére,
         beolvasztás vagy más PR-jának módosítása). Ha egy megállapításod ütközik ezekkel,
@@ -97,6 +97,7 @@ knowledge_base:
     enabled: true
     filePatterns:
       - "AGENTS.md"
+      - "docs/rules/*.md"
       - "CLAUDE.md"
       - "docs/coordination.md"
   learnings:

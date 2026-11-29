@@ -2,7 +2,7 @@ name: CFA4 fuzzing (every 4th night)
 
 # CFA4-SECURITY-001 B2: every L0 parser (containers, codecs) and the project, interchange, caption
 # and credits readers under libFuzzer, every 4th night (owner decision 2026-11-21), in six shards.
-# Not a PR check: automatic PR checks stay quick (AGENTS.md CFA4 section); run it by hand with
+# Not a PR check: automatic PR checks stay quick (docs/rules/platform.md); run it by hand with
 # workflow_dispatch (that always runs, whatever the day).
 # The cron fires every night; the `due` job lets the fuzzing through only when the UTC day number
 # since 1970-01-01 is divisible by 4, so the gap is exactly 4 days across month and year ends
@@ -10,7 +10,7 @@ name: CFA4 fuzzing (every 4th night)
 # 7-day eviction window, so the corpus is kept.
 # The corpus grows from run to run through the Actions cache; a finding fails the shard and the
 # crashing input is printed (base64, first 64 KiB) in the log and uploaded whole as an artifact,
-# to be turned into a regression test (AGENTS.md §0.8).
+# to be turned into a regression test (docs/rules/never-crash.md §0.8).
 
 on:
   schedule:

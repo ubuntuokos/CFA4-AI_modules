@@ -8,7 +8,7 @@ name: CFA4 runtime dependencies on Ubuntu 26.04 (F2-01, F9)
 # egui editor, so it is neither built nor measured (docs/plans/CFA4-QT6-FINISH-001.md Q4.3). The report goes to the job summary and the log; nothing is uploaded
 # or published, and nothing is installed beyond the build packages.
 
-# Manual only (AGENTS.md CI rule): automatic PR checks compile nothing beyond the
+# Manual only (docs/rules/platform.md, CI rule): automatic PR checks compile nothing beyond the
 # required `cargo-check` gate, and this job runs a release build.
 on:
   workflow_dispatch:

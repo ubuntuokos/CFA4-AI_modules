@@ -3,7 +3,7 @@
 //! One function per parser that reads untrusted bytes: every L0 container and codec crate, and the
 //! project, interchange, caption, credits and graphics-template readers above them. Each takes the
 //! fuzzer's bytes and drives the parser as the engine would; it must return (with `Ok` or `Err`)
-//! and never panic, overflow, hang or allocate without bound (AGENTS.md §0).
+//! and never panic, overflow, hang or allocate without bound (docs/rules/never-crash.md §0).
 //!
 //! The functions are plain Rust so they run in two ways:
 //! - `cargo +nightly fuzz run <target>`: libFuzzer, coverage-guided (`fuzz_targets/<target>.rs`);
@@ -859,8 +859,8 @@ pub fn adx(data: &[u8]) {
 
 /// CFX expressions: the bytes as source text, compiled for a volume and a point schema, and the
 /// programs that compile are run on a few elements with a small fuel budget.
-pub fn expr(data: &[u8]) {
-    use cfa4_expr::{Context, Env, Schema, Ty, Value};
+pub fn cfx(data: &[u8]) {
+    use cfa4_cfx::{Context, Env, Schema, Ty, Value};
     let src = String::from_utf8_lossy(data);
     for context in [Context::Volume, Context::Points] {
         let schema = Schema {
@@ -874,7 +874,7 @@ pub fn expr(data: &[u8]) {
                 ("flag".into(), Ty::Bool),
             ],
         };
-        let Ok(program) = cfa4_expr::compile(&src, &schema) else { continue };
+        let Ok(program) = cfa4_cfx::compile(&src, &schema) else { continue };
         let mut vm = program.new_vm();
         let inputs: Vec<Value> = schema.attrs.iter().map(|(_, t)| Value::zero(*t)).collect();
         for k in 0..3 {
@@ -1151,7 +1151,7 @@ pub const TARGETS: &[(&str, &str, Target)] = &[
     ("musepack", "cfa4-musepack", musepack),
     ("shorten", "cfa4-shorten", shorten),
     ("adx", "cfa4-adx", adx),
-    ("expr", "cfa4-expr", expr),
+    ("cfx", "cfa4-cfx", cfx),
     ("acm", "cfa4-acm", acm),
     ("roq", "cfa4-roq", roq),
     ("mve", "cfa4-mve", mve),

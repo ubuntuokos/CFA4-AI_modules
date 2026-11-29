@@ -287,7 +287,7 @@ For any UI change, look at the result.
 3. Assert on `ui.inspect`, `ui.elements` and `sequence.inspect`.
 4. Take `ui.screenshot` (the whole window and the panel you changed) and open the PNG.
 
-Screenshots you commit must follow [AGENTS.md](../AGENTS.md) §1: CFA4 only, openly licensed
+Screenshots you commit must follow [`docs/rules/assets.md`](../docs/rules/assets.md) §1: CFA4 only, openly licensed
 media, sidecar and `ATTRIBUTION.md` entry.
 
 # Part 2: developing CFA4
@@ -353,7 +353,7 @@ Inside your owner-approved plan, don't block on choices you can make yourself. A
 
 - **Behaviour.** Match the publicly documented and observable behaviour of professional editors
   (help pages, published shortcut lists, using the app). Never inspect application internals
-  ([AGENTS.md](../AGENTS.md) §2). If behaviour is undocumented, choose what editors most commonly
+  ([`docs/rules/assets.md`](../docs/rules/assets.md) §2). If behaviour is undocumented, choose what editors most commonly
   expect and record the choice in the crate README.
 - **Ask a human only about:**
   - licences outside the allowlist;
