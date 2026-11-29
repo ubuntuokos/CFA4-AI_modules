@@ -3327,6 +3327,8 @@
 	Broadcast	Broadcast
 	Cancel Dynamic Trim	Annuller dynamisk trim
 	Cancel Queued Export	Annuller eksport i kø
+	Pause Queued Export	Sæt eksport i kø på pause
+	Resume Queued Export	Genoptag eksport i kø
 	Center align text	Centrer tekst
 	Change Mask	Skift maske
 	Clear All Events	Ryd alle hændelser
@@ -5007,3 +5009,4 @@ export.summary	Low	lav
 	DNx Coding	DNx-kodning
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-kompatibel (til FFmpeg-baserede værktøjer)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Fra: kodet efter SMPTE ST 2019-1. Til: kodet, som FFmpeg skriver DNx, til værktøjer bygget på FFmpeg.
+	Check Project…	Kontrollér projekt…

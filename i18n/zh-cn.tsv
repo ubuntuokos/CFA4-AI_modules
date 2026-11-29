@@ -3016,6 +3016,8 @@
 	CBR	CBR
 	Cancel Dynamic Trim	取消动态修剪
 	Cancel Queued Export	取消排队的导出
+	Pause Queued Export	暂停排队的导出
+	Resume Queued Export	继续排队的导出
 	Center Left	中心左侧
 	Center Right	中心右侧
 	Center align text	居中对齐文本
@@ -5003,3 +5005,4 @@
 	DNx Coding	DNx 编码
 	FFmpeg-compatible (for FFmpeg-based tools)	兼容 FFmpeg（用于基于 FFmpeg 的工具）
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	关：按 SMPTE ST 2019-1 编码。开：按 FFmpeg 写入 DNx 的方式编码，供基于 FFmpeg 的工具使用。
+	Check Project…	检查项目…

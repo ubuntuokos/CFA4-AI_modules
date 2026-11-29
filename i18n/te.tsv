@@ -3484,6 +3484,8 @@
 	Broadcast	ప్రసారం
 	Cancel Dynamic Trim	డైనమిక్ ట్రిమ్‌ను రద్దు చేయి
 	Cancel Queued Export	క్యూలోని ఎగుమతిని రద్దు చేయి
+	Pause Queued Export	క్యూలోని ఎగుమతిని పాజ్ చేయి
+	Resume Queued Export	క్యూలోని ఎగుమతిని కొనసాగించు
 	Center align text	టెక్స్ట్‌ను మధ్యకు సమలేఖనం చేయి
 	Change Mask	మాస్క్‌ను మార్చు
 	Clear All Events	అన్ని ఈవెంట్‌లను తొలగించు
@@ -5007,3 +5009,4 @@ export.summary	Low	తక్కువ
 	DNx Coding	DNx ఎన్‌కోడింగ్
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg అనుకూలం (FFmpeg ఆధారిత సాధనాల కోసం)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	ఆఫ్: SMPTE ST 2019-1 ప్రకారం ఎన్‌కోడ్ అవుతుంది. ఆన్: FFmpeg DNx ను రాసే విధంగా ఎన్‌కోడ్ అవుతుంది, FFmpeg ఆధారిత సాధనాల కోసం.
+	Check Project…	ప్రాజెక్ట్‌ను తనిఖీ చేయండి…

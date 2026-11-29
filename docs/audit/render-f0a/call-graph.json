@@ -481,6 +481,10 @@
    "to": "cfa4-testkit"
   },
   {
+   "from": "cfa4-qc",
+   "to": "cfa4-testkit"
+  },
+  {
    "from": "cfa4-smart-edit",
    "to": "cfa4-testkit"
   }
@@ -1676,6 +1680,13 @@
    "kind": "struct",
    "module": "psnr.rs",
    "name": "PlaneDiff"
+  },
+  {
+   "class": "frame",
+   "crate": "cfa4-qc",
+   "kind": "type",
+   "module": "patterns.rs",
+   "name": "Planes"
   },
   {
    "class": "frame",
@@ -3157,6 +3168,13 @@
   {
    "class": "other",
    "crate": "cfa4-engine",
+   "kind": "enum",
+   "module": "project_archive.rs",
+   "name": "Format"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
    "kind": "struct",
    "module": "project_panel.rs",
    "name": "Card"
@@ -4028,6 +4046,48 @@
    "kind": "enum",
    "module": "mpeg_out.rs",
    "name": "Mpeg2Container"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "struct",
+   "module": "mpegts_profile.rs",
+   "name": "MpegTsProfile"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "ProfileError"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "TsMuxMode"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "TsOutput"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "TsSystem"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-export",
+   "kind": "enum",
+   "module": "mpegts_profile.rs",
+   "name": "TsTimestamps"
   },
   {
    "class": "other",
@@ -5554,6 +5614,20 @@
    "kind": "enum",
    "module": "lib.rs",
    "name": "Error"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-qc",
+   "kind": "struct",
+   "module": "patterns.rs",
+   "name": "Picture"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-qc",
+   "kind": "struct",
+   "module": "patterns.rs",
+   "name": "RgbPicture"
   },
   {
    "class": "other",
@@ -10260,6 +10334,16 @@
    "to": "cfa4-time"
   },
   {
+   "from": "cfa4-engine/project_check.rs",
+   "item": "MediaKind",
+   "to": "cfa4-media"
+  },
+  {
+   "from": "cfa4-engine/project_check.rs",
+   "item": "ItemId",
+   "to": "cfa4-project"
+  },
+  {
    "from": "cfa4-engine/project_manager.rs",
    "item": "Format",
    "to": "cfa4-export"
@@ -10548,6 +10632,11 @@
    "from": "cfa4-engine/remix.rs",
    "item": "parse_timecode",
    "to": "cfa4-time"
+  },
+  {
+   "from": "cfa4-engine/render_events.rs",
+   "item": "Progress",
+   "to": "cfa4-export"
   },
   {
    "from": "cfa4-engine/render_job.rs",
@@ -11686,6 +11775,11 @@
   },
   {
    "from": "cfa4-export/smart_cut_cross.rs",
+   "item": "audio_index",
+   "to": "cfa4-smart-edit"
+  },
+  {
+   "from": "cfa4-export/smart_cut_cross.rs",
    "item": "av1_index",
    "to": "cfa4-smart-edit"
   },
@@ -12728,6 +12822,11 @@
    "from": "cfa4-qc/inspect.rs",
    "item": "reader",
    "to": "cfa4-media"
+  },
+  {
+   "from": "cfa4-qc/patterns.rs",
+   "item": "loudness",
+   "to": "cfa4-audio-dsp"
   },
   {
    "from": "cfa4-qc/picture.rs",

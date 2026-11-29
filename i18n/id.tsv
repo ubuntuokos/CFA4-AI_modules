@@ -3033,6 +3033,8 @@
 	CBR	CBR
 	Cancel Dynamic Trim	Batalkan Pangkas Dinamis
 	Cancel Queued Export	Batalkan Ekspor dalam Antrean
+	Pause Queued Export	Jeda Ekspor dalam Antrean
+	Resume Queued Export	Lanjutkan Ekspor dalam Antrean
 	Center Left	Kiri Tengah
 	Center Right	Kanan Tengah
 	Center align text	Rata tengah teks
@@ -5013,3 +5015,4 @@
 	DNx Coding	Pengodean DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Kompatibel dengan FFmpeg (untuk alat berbasis FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Mati: dienkode menurut SMPTE ST 2019-1. Nyala: dienkode seperti FFmpeg menulis DNx, untuk alat yang dibangun di atas FFmpeg.
+	Check Project…	Periksa Proyek…

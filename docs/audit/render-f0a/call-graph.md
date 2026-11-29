@@ -360,6 +360,8 @@ graph LR
 | `cfa4-engine/program_overlay.rs` | `cfa4-project` | `ClipId`, `graphic` |
 | `cfa4-engine/program_overlay.rs` | `cfa4-render` | `graphic_clip`, `motion_matrix`, `source_par`, `source_size` |
 | `cfa4-engine/program_overlay.rs` | `cfa4-time` | `Tick` |
+| `cfa4-engine/project_check.rs` | `cfa4-media` | `MediaKind` |
+| `cfa4-engine/project_check.rs` | `cfa4-project` | `ItemId` |
 | `cfa4-engine/project_manager.rs` | `cfa4-export` | `Format`, `Progress`, `Report`, `prores_profile` |
 | `cfa4-engine/project_manager.rs` | `cfa4-media` | `MediaKind`, `SharedSource`, `open_bytes` |
 | `cfa4-engine/project_manager.rs` | `cfa4-project` | `ItemId`, `MediaClip` |
@@ -386,6 +388,7 @@ graph LR
 | `cfa4-engine/remix.rs` | `cfa4-project` | `ClipId`, `ItemKind` |
 | `cfa4-engine/remix.rs` | `cfa4-render` | `SourceProvider`, `remix` |
 | `cfa4-engine/remix.rs` | `cfa4-time` | `Tick`, `parse_timecode` |
+| `cfa4-engine/render_events.rs` | `cfa4-export` | `Progress` |
 | `cfa4-engine/render_job.rs` | `cfa4-export` | `ExportError`, `Progress`, `Report` |
 | `cfa4-engine/scene_detect.rs` | `cfa4-export` | `Report` |
 | `cfa4-engine/scene_detect.rs` | `cfa4-media` | `FrameRequest`, `SharedSource` |
@@ -495,7 +498,7 @@ graph LR
 | `cfa4-export/raster.rs` | `cfa4-time` | `FrameRate`, `Tick`, `frames_to_fields` |
 | `cfa4-export/settings.rs` | `cfa4-time` | `FrameRate` |
 | `cfa4-export/smart_cut.rs` | `cfa4-smart-edit` | `av1_index`, `capabilities`, `media_index`, `plan`, `timestamp` |
-| `cfa4-export/smart_cut_cross.rs` | `cfa4-smart-edit` | `av1_index`, `capabilities`, `media_index`, `plan` |
+| `cfa4-export/smart_cut_cross.rs` | `cfa4-smart-edit` | `audio_index`, `av1_index`, `capabilities`, `media_index`, `plan` |
 | `cfa4-export/smart_cut_mkv.rs` | `cfa4-smart-edit` | `audio_index`, `av1_index`, `capabilities`, `media_index`, `plan`, `timestamp` |
 | `cfa4-export/smart_cut_mpeg.rs` | `cfa4-smart-edit` | `capabilities`, `media_index`, `mpeg2_index`, `plan`, `timestamp` |
 | `cfa4-export/still.rs` | `cfa4-color` | `linear_to_srgb` |
@@ -618,6 +621,7 @@ graph LR
 | `cfa4-qc/hash.rs` | `cfa4-media` | `ByteReader`, `reader` |
 | `cfa4-qc/inspect.rs` | `cfa4-frame` | `PixelData` |
 | `cfa4-qc/inspect.rs` | `cfa4-media` | `MediaInfo`, `reader` |
+| `cfa4-qc/patterns.rs` | `cfa4-audio-dsp` | `loudness` |
 | `cfa4-qc/picture.rs` | `cfa4-color` | `ColorInfo`, `Range` |
 | `cfa4-qc/picture.rs` | `cfa4-frame` | `Chroma`, `PixelData` |
 | `cfa4-qc/picture.rs` | `cfa4-time` | `Tick` |
@@ -847,9 +851,9 @@ graph LR
 
 ## 4. Nyilvános típusok osztályonként
 
-A többi 662 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
+A többi 671 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
 
-### Képkocka, kép, pixel (32)
+### Képkocka, kép, pixel (33)
 
 | Crate | Modul | Fajta | Típus |
 |---|---|---|---|
@@ -879,6 +883,7 @@ A többi 662 nyilvános típus („other” osztály) csak a `call-graph.json`-b
 | `cfa4-media` | `sequence.rs` | struct | `ImageSequenceSource` |
 | `cfa4-media` | `still.rs` | struct | `Raster` |
 | `cfa4-metrics` | `psnr.rs` | struct | `PlaneDiff` |
+| `cfa4-qc` | `patterns.rs` | type | `Planes` |
 | `cfa4-render` | `graphic_clip.rs` | struct | `LayerRaster` |
 | `cfa4-render` | `image.rs` | struct | `Image` |
 | `cfa4-render` | `mask.rs` | struct | `ObjectRaster` |

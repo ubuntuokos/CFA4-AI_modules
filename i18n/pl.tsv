@@ -3107,6 +3107,8 @@
 	Broadcast	Emisja
 	Cancel Dynamic Trim	Anuluj dynamiczne przycinanie
 	Cancel Queued Export	Anuluj eksport w kolejce
+	Pause Queued Export	Wstrzymaj eksport w kolejce
+	Resume Queued Export	Wznów eksport w kolejce
 	Center align text	Wyśrodkuj tekst
 	Change Mask	Zmień maskę
 	Clear All Events	Wyczyść wszystkie zdarzenia
@@ -5005,3 +5007,4 @@ export.summary	Low	niska
 	DNx Coding	Kodowanie DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Zgodne z FFmpeg (dla narzędzi opartych na FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Wyłączone: kodowanie zgodnie z SMPTE ST 2019-1. Włączone: kodowanie tak, jak FFmpeg zapisuje DNx, dla narzędzi opartych na FFmpeg.
+	Check Project…	Sprawdź projekt…

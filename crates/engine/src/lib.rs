@@ -68,6 +68,8 @@ pub mod perf;
 pub mod presets;
 pub mod previews;
 pub mod program_overlay;
+pub mod project_archive;
+pub mod project_check;
 pub mod project_manager;
 pub mod project_panel;
 pub mod project_tools;
@@ -75,6 +77,7 @@ pub mod proxies;
 pub mod qc;
 pub mod relink;
 pub mod remix;
+pub mod render_events;
 pub mod render_job;
 pub mod scene_detect;
 pub mod scopes;
@@ -1511,6 +1514,10 @@ mod place_items_tests;
 mod presets_tests;
 #[cfg(test)]
 mod previews_tests;
+#[cfg(test)]
+mod project_archive_tests;
+#[cfg(test)]
+mod project_check_tests;
 #[cfg(test)]
 mod project_manager_tests;
 #[cfg(test)]

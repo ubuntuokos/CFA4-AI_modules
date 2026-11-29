@@ -3520,6 +3520,8 @@
 	Broadcast	Transliavimas
 	Cancel Dynamic Trim	Atšaukti dinaminį kirpimą
 	Cancel Queued Export	Atšaukti eilėje esantį eksportą
+	Pause Queued Export	Pristabdyti eilėje esantį eksportą
+	Resume Queued Export	Tęsti eilėje esantį eksportą
 	Center align text	Lygiuoti tekstą centre
 	Change Mask	Keisti kaukę
 	Clear All Events	Išvalyti visus įvykius
@@ -5008,3 +5010,4 @@ export.summary	Low	žema
 	DNx Coding	DNx kodavimas
 	FFmpeg-compatible (for FFmpeg-based tools)	Suderinama su FFmpeg (FFmpeg pagrįstiems įrankiams)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Išjungta: koduojama pagal SMPTE ST 2019-1. Įjungta: koduojama taip, kaip FFmpeg rašo DNx, FFmpeg pagrįstiems įrankiams.
+	Check Project…	Patikrinti projektą…

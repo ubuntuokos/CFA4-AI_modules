@@ -3229,6 +3229,8 @@
 	Broadcast	Излъчване
 	Cancel Dynamic Trim	Отказ на динамичното подрязване
 	Cancel Queued Export	Отказ на експортирането в опашката
+	Pause Queued Export	Пауза на експортирането в опашката
+	Resume Queued Export	Продължаване на експортирането в опашката
 	Center align text	Центриране на текста
 	Change Mask	Промяна на маската
 	Clear All Events	Изчистване на всички събития
@@ -5008,3 +5010,4 @@ export.summary	Low	ниско
 	DNx Coding	Кодиране на DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Съвместимо с FFmpeg (за инструменти на базата на FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Изкл.: кодиране по SMPTE ST 2019-1. Вкл.: кодиране както FFmpeg записва DNx, за инструменти, изградени върху FFmpeg.
+	Check Project…	Проверка на проекта…

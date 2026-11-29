@@ -3027,6 +3027,8 @@
 	CBR	CBR
 	Cancel Dynamic Trim	Annulla rifinitura dinamica
 	Cancel Queued Export	Annulla esportazione in coda
+	Pause Queued Export	Sospendi esportazione in coda
+	Resume Queued Export	Riprendi esportazione in coda
 	Center Left	Al centro a sinistra
 	Center Right	Al centro a destra
 	Center align text	Centra il testo
@@ -5005,3 +5007,4 @@
 	DNx Coding	Codifica DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Compatibile con FFmpeg (per strumenti basati su FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Disattivato: codificato secondo SMPTE ST 2019-1. Attivato: codificato come FFmpeg scrive il DNx, per strumenti basati su FFmpeg.
+	Check Project…	Controlla progetto…

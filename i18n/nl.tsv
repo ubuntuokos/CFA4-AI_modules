@@ -3174,6 +3174,8 @@
 	Broadcast	Uitzending
 	Cancel Dynamic Trim	Dynamisch trimmen annuleren
 	Cancel Queued Export	Export in wachtrij annuleren
+	Pause Queued Export	Export in wachtrij onderbreken
+	Resume Queued Export	Export in wachtrij hervatten
 	Center align text	Tekst centreren
 	Change Mask	Masker wijzigen
 	Clear All Events	Alle gebeurtenissen wissen
@@ -5005,3 +5007,4 @@ export.summary	Low	laag
 	DNx Coding	DNx-codering
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-compatibel (voor op FFmpeg gebaseerde tools)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Uit: gecodeerd volgens SMPTE ST 2019-1. Aan: gecodeerd zoals FFmpeg DNx schrijft, voor tools die op FFmpeg zijn gebouwd.
+	Check Project…	Project controleren…

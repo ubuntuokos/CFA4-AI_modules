@@ -3154,6 +3154,8 @@
 	Broadcast	Μετάδοση
 	Cancel Dynamic Trim	Ακύρωση δυναμικού ψαλιδίσματος
 	Cancel Queued Export	Ακύρωση εξαγωγής στην ουρά
+	Pause Queued Export	Παύση εξαγωγής στην ουρά
+	Resume Queued Export	Συνέχιση εξαγωγής στην ουρά
 	Center align text	Στοίχιση κειμένου στο κέντρο
 	Change Mask	Αλλαγή μάσκας
 	Clear All Events	Εκκαθάριση όλων των συμβάντων
@@ -5007,3 +5009,4 @@ export.summary	Low	χαμηλή
 	DNx Coding	Κωδικοποίηση DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Συμβατό με FFmpeg (για εργαλεία βασισμένα στο FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Ανενεργό: κωδικοποίηση κατά SMPTE ST 2019-1. Ενεργό: κωδικοποίηση όπως γράφει το FFmpeg το DNx, για εργαλεία βασισμένα στο FFmpeg.
+	Check Project…	Έλεγχος έργου…
