@@ -5076,3 +5076,8 @@ export.summary	Low	низак
 	Square2 Bars	Квадрат 2 траке
 	Symmetric Clock	Симетричан сат
 	Check Project…	Провери пројекат…
+	Repair…	Поправи…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Прво се чува тачна копија овог пакета у {snapshot}, са манифестом хешева и дневником поправки. Затим се тренутни пројекат поново извози као {package}. Пакет и његов извештај се не мењају. Наставити?
+	Repair started: {package} (exact copy: {snapshot})	Поправка је покренута: {package} (тачна копија: {snapshot})
+	Repair failed: {error}	Поправка није успела: {error}
+	the engine sent no plan	механизам није послао план

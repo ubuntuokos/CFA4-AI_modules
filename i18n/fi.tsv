@@ -5078,3 +5078,8 @@ export.summary	Low	matala
 	Square2 Bars	Neliö 2 palkit
 	Symmetric Clock	Symmetrinen kello
 	Check Project…	Tarkista projekti…
+	Repair…	Korjaa…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Ensin tästä paketista tallennetaan tarkka kopio kohteeseen {snapshot} tiivistemanifestin ja korjausloki kanssa. Sen jälkeen nykyinen projekti viedään uudelleen nimellä {package}. Pakettia ja sen raporttia ei muuteta. Jatketaanko?
+	Repair started: {package} (exact copy: {snapshot})	Korjaus alkoi: {package} (tarkka kopio: {snapshot})
+	Repair failed: {error}	Korjaus epäonnistui: {error}
+	the engine sent no plan	moottori ei lähettänyt suunnitelmaa

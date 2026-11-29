@@ -5079,3 +5079,8 @@ export.summary	Low	žema
 	Square2 Bars	Kvadratas 2 juostos
 	Symmetric Clock	Simetriškas laikrodis
 	Check Project…	Patikrinti projektą…
+	Repair…	Taisyti…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Pirmiausia šio paketo tiksli kopija išsaugoma {snapshot} su maišos manifestu ir taisymo žurnalu. Tada dabartinis projektas eksportuojamas iš naujo kaip {package}. Paketas ir jo ataskaita nekeičiami. Tęsti?
+	Repair started: {package} (exact copy: {snapshot})	Taisymas pradėtas: {package} (tiksli kopija: {snapshot})
+	Repair failed: {error}	Taisymas nepavyko: {error}
+	the engine sent no plan	variklis neatsiuntė plano

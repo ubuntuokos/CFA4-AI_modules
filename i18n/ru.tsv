@@ -5059,3 +5059,8 @@
 	Square2 Bars	Квадрат 2 полосы
 	Symmetric Clock	Симметричные часы
 	Check Project…	Проверить проект…
+	Repair…	Исправить…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Сначала точная копия этого пакета сохраняется в {snapshot} вместе с манифестом хэшей и журналом исправлений. Затем текущий проект экспортируется заново как {package}. Пакет и его отчёт не изменяются. Продолжить?
+	Repair started: {package} (exact copy: {snapshot})	Исправление начато: {package} (точная копия: {snapshot})
+	Repair failed: {error}	Исправление не удалось: {error}
+	the engine sent no plan	движок не прислал план

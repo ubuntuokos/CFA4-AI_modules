@@ -5079,3 +5079,8 @@ export.summary	Low	დაბალი
 	Square2 Bars	კვადრატი 2 ზოლები
 	Symmetric Clock	სიმეტრიული საათი
 	Check Project…	პროექტის შემოწმება…
+	Repair…	შეკეთება…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	ჯერ ამ პაკეტის ზუსტი ასლი ინახება {snapshot}-ში ჰეშების მანიფესტითა და შეკეთების ჟურნალით. შემდეგ მიმდინარე პროექტი ხელახლა ექსპორტდება როგორც {package}. პაკეტი და მისი ანგარიში არ იცვლება. გაგრძელება?
+	Repair started: {package} (exact copy: {snapshot})	შეკეთება დაიწყო: {package} (ზუსტი ასლი: {snapshot})
+	Repair failed: {error}	შეკეთება ვერ მოხერხდა: {error}
+	the engine sent no plan	ძრავმა გეგმა არ გამოგზავნა

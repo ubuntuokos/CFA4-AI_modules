@@ -5081,3 +5081,8 @@
 	Square2 Bars	Carré 2 barres
 	Symmetric Clock	Horloge symétrique
 	Check Project…	Vérifier le projet…
+	Repair…	Réparer…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Une copie exacte de ce paquet est d’abord conservée dans {snapshot}, avec un manifeste de hachages et un journal de réparation. Le projet actuel est ensuite exporté de nouveau sous le nom {package}. Le paquet et son rapport ne sont pas modifiés. Continuer ?
+	Repair started: {package} (exact copy: {snapshot})	Réparation lancée : {package} (copie exacte : {snapshot})
+	Repair failed: {error}	Échec de la réparation : {error}
+	the engine sent no plan	le moteur n’a envoyé aucun plan

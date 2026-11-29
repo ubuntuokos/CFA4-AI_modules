@@ -5078,3 +5078,8 @@ export.summary	Low	χαμηλή
 	Square2 Bars	Τετράγωνο 2 ράβδοι
 	Symmetric Clock	Συμμετρικό ρολόι
 	Check Project…	Έλεγχος έργου…
+	Repair…	Επιδιόρθωση…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Πρώτα φυλάσσεται ακριβές αντίγραφο αυτού του πακέτου στο {snapshot}, με μανιφέστο κατακερματισμού και αρχείο καταγραφής επιδιορθώσεων. Έπειτα το τρέχον έργο εξάγεται ξανά ως {package}. Το πακέτο και η αναφορά του δεν αλλάζουν. Συνέχεια;
+	Repair started: {package} (exact copy: {snapshot})	Η επιδιόρθωση ξεκίνησε: {package} (ακριβές αντίγραφο: {snapshot})
+	Repair failed: {error}	Η επιδιόρθωση απέτυχε: {error}
+	the engine sent no plan	η μηχανή δεν έστειλε σχέδιο

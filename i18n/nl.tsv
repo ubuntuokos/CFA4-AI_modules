@@ -5076,3 +5076,8 @@ export.summary	Low	laag
 	Square2 Bars	Vierkant 2 balken
 	Symmetric Clock	Symmetrische klok
 	Check Project…	Project controleren…
+	Repair…	Repareren…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Eerst wordt een exacte kopie van dit pakket bewaard in {snapshot}, met een hashmanifest en een reparatielogboek. Daarna wordt het huidige project opnieuw geëxporteerd als {package}. Het pakket en het rapport worden niet gewijzigd. Doorgaan?
+	Repair started: {package} (exact copy: {snapshot})	Reparatie gestart: {package} (exacte kopie: {snapshot})
+	Repair failed: {error}	Reparatie mislukt: {error}
+	the engine sent no plan	de engine stuurde geen plan

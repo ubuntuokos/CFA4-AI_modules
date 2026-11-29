@@ -1742,6 +1742,7 @@ dependencies = [
  "cfa4-mxf",
  "cfa4-project",
  "cfa4-qc",
+ "cfa4-rawadapter",
  "cfa4-render",
  "cfa4-route",
  "cfa4-sandbox",
@@ -2460,6 +2461,17 @@ name = "cfa4-qdm2"
 version = "0.10.0"
 dependencies = [
  "cfa4-testkit",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cfa4-rawadapter"
+version = "0.10.0"
+dependencies = [
+ "cfa4-color",
+ "cfa4-frame",
+ "cfa4-time",
+ "rustix 1.1.6",
  "thiserror 2.0.21",
 ]
 

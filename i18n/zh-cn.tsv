@@ -5074,3 +5074,8 @@
 	Square2 Bars	方形 2 条
 	Symmetric Clock	对称时钟
 	Check Project…	检查项目…
+	Repair…	修复…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	首先会把此软件包的精确副本连同哈希清单和修复日志保存到 {snapshot}。然后当前项目将重新导出为 {package}。软件包及其报告不会被更改。继续吗?
+	Repair started: {package} (exact copy: {snapshot})	修复已开始:{package}(精确副本:{snapshot})
+	Repair failed: {error}	修复失败:{error}
+	the engine sent no plan	引擎没有发送计划

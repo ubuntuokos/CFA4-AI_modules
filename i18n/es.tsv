@@ -5083,3 +5083,8 @@
 	Square2 Bars	Cuadrado 2 barras
 	Symmetric Clock	Reloj simétrico
 	Check Project…	Comprobar proyecto…
+	Repair…	Reparar…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Primero se guarda una copia exacta de este paquete en {snapshot}, con un manifiesto de hashes y un registro de reparaciones. Después el proyecto actual se exporta de nuevo como {package}. El paquete y su informe no se modifican. ¿Continuar?
+	Repair started: {package} (exact copy: {snapshot})	Reparación iniciada: {package} (copia exacta: {snapshot})
+	Repair failed: {error}	La reparación falló: {error}
+	the engine sent no plan	el motor no envió ningún plan

@@ -5075,3 +5075,8 @@ export.summary	Low	低
 	Square2 Bars	方形 2 條
 	Symmetric Clock	對稱時鐘
 	Check Project…	檢查專案…
+	Repair…	修復…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	首先會將此套件的精確副本連同雜湊清單與修復記錄儲存到 {snapshot}。接著目前的專案會重新匯出為 {package}。套件及其報告不會被更改。要繼續嗎?
+	Repair started: {package} (exact copy: {snapshot})	修復已開始:{package}(精確副本:{snapshot})
+	Repair failed: {error}	修復失敗:{error}
+	the engine sent no plan	引擎沒有傳送計畫

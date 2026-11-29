@@ -5078,3 +5078,8 @@ export.summary	Low	lav
 	Square2 Bars	Firkant 2 striber
 	Symmetric Clock	Symmetrisk ur
 	Check Project…	Kontrollér projekt…
+	Repair…	Reparer…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Først gemmes en nøjagtig kopi af pakken i {snapshot} med et hash-manifest og en reparationslog. Det aktuelle projekt eksporteres derefter igen som {package}. Pakken og dens rapport ændres ikke. Fortsæt?
+	Repair started: {package} (exact copy: {snapshot})	Reparation startet: {package} (nøjagtig kopi: {snapshot})
+	Repair failed: {error}	Reparationen mislykkedes: {error}
+	the engine sent no plan	motoren sendte ingen plan

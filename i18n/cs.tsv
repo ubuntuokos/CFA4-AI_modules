@@ -5076,3 +5076,8 @@ export.summary	Low	nízká
 	Square2 Bars	Čtverec 2 pruhy
 	Symmetric Clock	Souměrné hodiny
 	Check Project…	Zkontrolovat projekt…
+	Repair…	Opravit…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Nejprve se uloží přesná kopie tohoto balíčku do {snapshot} s manifestem hashů a protokolem oprav. Aktuální projekt se pak znovu exportuje jako {package}. Balíček a jeho zpráva se nemění. Pokračovat?
+	Repair started: {package} (exact copy: {snapshot})	Oprava zahájena: {package} (přesná kopie: {snapshot})
+	Repair failed: {error}	Oprava selhala: {error}
+	the engine sent no plan	modul neposlal plán

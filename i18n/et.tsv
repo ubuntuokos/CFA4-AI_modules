@@ -5078,3 +5078,8 @@ export.summary	Low	madal
 	Square2 Bars	Ruut 2 ribad
 	Symmetric Clock	Sümmeetriline kell
 	Check Project…	Kontrolli projekti…
+	Repair…	Paranda…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Esmalt salvestatakse selle paketi täpne koopia kausta {snapshot}, koos räsimanifesti ja paranduslogiga. Seejärel eksporditakse praegune projekt uuesti nimega {package}. Pakett ja selle aruanne ei muutu. Kas jätkata?
+	Repair started: {package} (exact copy: {snapshot})	Parandus algas: {package} (täpne koopia: {snapshot})
+	Repair failed: {error}	Parandus ebaõnnestus: {error}
+	the engine sent no plan	mootor ei saatnud plaani

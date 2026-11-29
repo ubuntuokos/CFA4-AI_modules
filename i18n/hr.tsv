@@ -5078,3 +5078,8 @@ export.summary	Low	niska
 	Square2 Bars	Kvadrat 2 trake
 	Symmetric Clock	Simetrični sat
 	Check Project…	Provjeri projekt…
+	Repair…	Popravi…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Prvo se čuva točna kopija ovog paketa u {snapshot}, s manifestom sažetaka i zapisnikom popravaka. Zatim se trenutni projekt ponovno izvozi kao {package}. Paket i njegovo izvješće ne mijenjaju se. Nastaviti?
+	Repair started: {package} (exact copy: {snapshot})	Popravak je pokrenut: {package} (točna kopija: {snapshot})
+	Repair failed: {error}	Popravak nije uspio: {error}
+	the engine sent no plan	mehanizam nije poslao plan

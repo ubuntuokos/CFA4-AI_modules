@@ -5070,3 +5070,8 @@
 	Square2 Bars	사각형 2 막대
 	Symmetric Clock	대칭 시계
 	Check Project…	프로젝트 검사…
+	Repair…	복구…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	먼저 이 패키지의 정확한 사본을 해시 매니페스트와 복구 로그와 함께 {snapshot}에 보관합니다. 그런 다음 현재 프로젝트를 {package}(으)로 다시 내보냅니다. 패키지와 그 보고서는 변경되지 않습니다. 계속할까요?
+	Repair started: {package} (exact copy: {snapshot})	복구를 시작했습니다: {package} (정확한 사본: {snapshot})
+	Repair failed: {error}	복구에 실패했습니다: {error}
+	the engine sent no plan	엔진이 계획을 보내지 않았습니다

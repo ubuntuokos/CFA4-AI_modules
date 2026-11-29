@@ -15965,6 +15965,70 @@ def test_dcp_validation_window_shows_package_structure(app):
     finally:
         dlg.close()
 
+def test_dcp_validation_window_repair_asks_first_and_writes_nothing_itself(app):
+    """DCP-26: Repair… is offered only when the report has a failure or a warning; it asks the engine for
+    the places (``plan``), shows them, and only after a yes sends the real run with the same copy place."""
+    from cfa4_qt.panels.dcp_validation import DcpValidationDialog
+
+    class Engine:
+        running = True
+
+        def __init__(self):
+            self.sent = []
+
+        def execute(self, command, params=None, on_reply=None, on_error=None):
+            self.sent.append((command, dict(params or {}), on_reply, on_error))
+            return 0
+
+    engine = Engine()
+    dlg = DcpValidationDialog(engine)  # type: ignore[arg-type]
+    asked: list[str] = []
+    answer = {"yes": False}
+
+    def confirm(text: str) -> bool:
+        asked.append(text)
+        return answer["yes"]
+
+    dlg._confirm_repair = confirm  # type: ignore[method-assign]
+    try:
+        assert dlg.repair_button.objectName() == "dcpval.repair" and not dlg.repair_button.isEnabled()
+        dlg.root = "/dcp/a"
+
+        def report(findings):
+            dlg._on_report({"report": {"verdict": "PASS", "profile": {"id": "p", "version": 1}, "findings": findings}, "markdown": ""}, None)
+
+        report([{"rule": "R", "status": "PASS", "message": "ok"}])
+        assert not dlg.repair_button.isEnabled()
+        report([{"rule": "R", "status": "WARNING", "message": "w"}])
+        assert dlg.repair_button.isEnabled()
+
+        plan = {"plan": True, "snapshot": "/dcp/a.cfa4repair-1", "newPackage": "/dcp/a_r2"}
+        dlg.repair()
+        assert engine.sent[-1][:2] == ("dcp.repair.reexport", {"root": "/dcp/a", "plan": True})
+        assert not dlg.repair_button.isEnabled()
+        count = len(engine.sent)
+        # a no: the places were shown, nothing else is sent
+        engine.sent[-1][2](plan, None)
+        assert "/dcp/a.cfa4repair-1" in asked[-1] and "/dcp/a_r2" in asked[-1]
+        assert len(engine.sent) == count and dlg.repair_button.isEnabled()
+        # a yes: the real run keeps the copy place that was shown
+        answer["yes"] = True
+        dlg.repair()
+        engine.sent[-1][2](plan, None)
+        command, params, ok, _err = engine.sent[-1]
+        assert (command, params) == ("dcp.repair.reexport", {"root": "/dcp/a", "dest": "/dcp/a.cfa4repair-1", "start": True})
+        ok({"snapshot": "/dcp/a.cfa4repair-1", "newPackage": "/dcp/a_r2"}, None)
+        assert "/dcp/a_r2" in dlg.message.text() and dlg.repair_button.isEnabled()
+
+        # an engine error only says so (no project open, folder not a package, ...)
+        dlg._repair_failed("no project is open")
+        assert "no project is open" in dlg.message.text() and dlg.repair_button.isEnabled()
+        dlg._on_repair_plan({}, None)
+        assert dlg.repair_button.isEnabled()
+    finally:
+        dlg.close()
+
+
 def test_export_mxf_as02_switch_only_for_op1a_without_interleaved_codecs(app):
     """#1477: the AS-02 bundle switch shows for MXF OP1a (not D-10, XDCAM HD422 or OP-Atom) and is
     sent as ``mxfAs02`` once changed."""
