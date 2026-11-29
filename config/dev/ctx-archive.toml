@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# CFA4-DEV-CONTEXT-MODE-001 (CM7): opt-in developer context archive. Enabled by the owner's decision (2026-11-29); set enabled = false to switch it off.
+schema = 1
+
+[ctx_archive]
+enabled = true
+network = false       # fixed: the tool never opens a network connection
+auto_inject = false   # fixed: archive text is never injected into an agent automatically
+
+[limits]
+retention_days = 14

@@ -73,7 +73,7 @@ Kötelező szabályok:
 - **Adatmodell:** `ObjectTrack { id, label, class, source: Manual | Detected | Segmented,
   samples: Vec<ObjectSample> (idő szerint szigorúan növekvő, a JSON stabil), prompts, provenance }`, `ObjectSample { bbox, score,
   mask: Option<MaskRef> }`. Az idő médiaidő `Tick`-ben; a `provenance` a modell azonosítója és SHA-256-ja.
-- **RLE ellenséges bemenet** (AGENTS.md §0.4): a futáshosszak összege pontosan `width × height`,
+- **RLE ellenséges bemenet** (docs/rules/never-crash.md §0.4): a futáshosszak összege pontosan `width × height`,
   méretkorlát, `checked_*` aritmetika, mutációs fuzzteszt.
 - **Visszafelé kompatibilitás:** `Mask.source` alapértéke `Path`, `#[serde(default)]`; régi projekt teszttel.
 - **CPU-referencia, GPU gyors út:** előbb a CPU-lefedés arany képpel, utána a `GpuMask` textúrás változata, a CPU-hoz mérve.

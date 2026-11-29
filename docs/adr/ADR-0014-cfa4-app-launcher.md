@@ -32,7 +32,7 @@ hozzá; az indítónak kell a tokent generálnia és átadnia.
    mintáját követjük, a Python-hookjait nem). Indítás argumentumlistával, shell nélkül.
 6. **Szerkesztő indítása tokennel:** a Launcher munkamenetenként új `CFA4_CONTROL_TOKEN`-t generál, a
    szerkesztő környezetébe adja, és a hívónak csak a válaszban adja vissza; fájlba nem írja.
-7. **Never crash** (`AGENTS.md` §0): hiányzó vagy nem induló alkalmazás, korai kilépés, Flatpak-sandbox
+7. **Never crash** (`docs/rules/never-crash.md` §0): hiányzó vagy nem induló alkalmazás, korai kilépés, Flatpak-sandbox
    engedélyhiánya kezelt hibát ad angol hibakóddal (`LAUNCH_APP_NOT_FOUND`, `LAUNCH_EXEC_FAILED`,
    `LAUNCH_EXITED_EARLY`, `LAUNCH_SANDBOX_NO_ACCESS`); engedélyt a Launcher magától nem módosít.
 

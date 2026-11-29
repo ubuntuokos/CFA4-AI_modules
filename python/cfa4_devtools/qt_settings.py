@@ -95,7 +95,7 @@ class _Job(QRunnable):
             result = self.work()
         except SettingsBackendError as exc:
             self.signals.failed.emit(str(exc))
-        except Exception as exc:  # noqa: BLE001 — never let a worker die silently (AGENTS.md §0)
+        except Exception as exc:  # noqa: BLE001 — never let a worker die silently (docs/rules/never-crash.md §0)
             self.signals.failed.emit(f"unexpected error: {exc}")
         else:
             self.signals.done.emit(result)

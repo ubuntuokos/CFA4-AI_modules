@@ -1,7 +1,7 @@
 # ADR 0001: `unsafe` OS media FFI in `crates/platform`, and nowhere else
 
 - **Status:** accepted (2026-10-05, approved by the project owner; recorded in
-  [AGENTS.md](../../AGENTS.md) §0 item 3). Rewritten for Linux on 2026-11-09 (#357; owner decision):
+  [`docs/rules/never-crash.md`](../../docs/rules/never-crash.md) §0 item 3). Rewritten for Linux on 2026-11-09 (#357; owner decision):
   CFA4 targets Ubuntu 26.04 AMD64 only, so this record now describes the Linux backends that exist.
   The decision itself is unchanged. The original text, written for the removed macOS (VideoToolbox)
   and Windows (Media Foundation / Direct3D 11) backends, is in the git history of this file
@@ -177,7 +177,7 @@ such components. Their bindings keep this ADR's containment rules:
 1. `unsafe` stays in the binding module or crate of the component, with
    `#[allow(unsafe_code)]` only on its FFI modules and a `// SAFETY:` comment on every block.
 2. The public API is safe and returns `Result`s; no panic crosses the FFI boundary
-   (`catch_unwind`, AGENTS.md §0).
+   (`catch_unwind`, docs/rules/never-crash.md §0).
 3. Callers reach the component through the engine's interfaces and the router (`cfa4-route`,
    ADR 0004/0005), never directly; the Rust path, where one exists, stays the fallback.
 4. Running the component as a separate process is an equally valid choice when it isolates

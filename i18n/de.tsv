@@ -5014,4 +5014,77 @@
 	DNx Coding	DNx-Codierung
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-kompatibel (für FFmpeg-basierte Werkzeuge)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Aus: codiert nach SMPTE ST 2019-1. Ein: codiert, wie FFmpeg DNx schreibt, für Werkzeuge auf FFmpeg-Basis.
+	Average	Durchschnitt
+	Preserve Luminance	Luminanz beibehalten
+	Spill Suppress	Spill-Unterdrückung
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Beschleunigung pro Aufgabe
+	Accelerators (GPU / NPU)	Beschleuniger (GPU / NPU)
+	Accelerators (GPU / NPU)…	Beschleuniger (GPU / NPU)…
+	Codec	Codec
+	Decode	Dekodieren
+	Decoding & Encoding	Dekodierung und Kodierung
+	Decoding & Encoding…	Dekodierung und Kodierung…
+	Detect Again	Erneut erkennen
+	Detecting…	Wird erkannt…
+	Detection failed: {error}	Erkennung fehlgeschlagen: {error}
+	Driver	Treiber
+	Encode	Kodieren
+	Export ▸ {format}	Export ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer-Backend: nicht verfügbar ({reason})
+	GStreamer backend: not part of this build	GStreamer-Backend: nicht Teil dieses Builds
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer-Backend: {version} (Ausweichlösung für Dateien, die CFA4 nicht selbst öffnet)
+	General compute	Allgemeine Berechnung
+	Hardware & Devices	Hardware und Geräte
+	Hardware decode	Hardware-Dekodierung
+	Hardware decoder: {name}	Hardware-Decoder: {name}
+	Hardware only	Nur Hardware
+	Local AI	Lokale KI
+	Local AI (speech, voices)	Lokale KI (Sprache, Stimmen)
+	Media & Playback	Medien und Wiedergabe
+	No GPU or NPU found: everything runs on the CPU.	Keine GPU oder NPU gefunden: Alles läuft auf der CPU.
+	Node	Knoten
+	Not used	Nicht verwendet
+	Notes	Hinweise
+	On this machine	Auf diesem Rechner
+	PCI ID	PCI-ID
+	Preview, compositing and effects	Vorschau, Compositing und Effekte
+	Software	Software
+	Tried in this order	In dieser Reihenfolge versucht
+	Unknown device	Unbekanntes Gerät
+	Vendor	Hersteller
+	Video decoding	Videodekodierung
+	Video encoding	Videokodierung
+	failed while running	beim Ausführen fehlgeschlagen
+	left out by the preference	durch die Einstellung ausgelassen
+	no answer	keine Antwort
+	no suitable device	kein geeignetes Gerät
+	not found	nicht gefunden
+	not implemented yet	noch nicht implementiert
+	not in this build	nicht in diesem Build
+	switched off in the settings	in den Einstellungen ausgeschaltet
+	vendor-locked backends are switched off	herstellergebundene Backends sind ausgeschaltet
+	Bi Linear X	Bilinear X
+	Bi Linear Y	Bilinear Y
+	Burst	Ausbruch
+	Checkerboard Small	Kleines Schachbrett
+	Clock	Uhr
+	Cloud	Wolke
+	Curtain	Vorhang
+	Diagonal (built in)	Diagonal (integriert)
+	Horizontal Blinds	Horizontale Jalousie
+	Linear X	Linear X
+	Linear Y	Linear Y
+	Luma Mask	Luma-Maske
+	Radial Bars	Radiale Streifen
+	Spiral	Spirale
+	Spiral2	Spirale 2
+	Square2	Quadrat 2
+	Square2 Bars	Quadrat 2 Streifen
+	Symmetric Clock	Symmetrische Uhr
 	Check Project…	Projekt prüfen…
+	Repair…	Reparieren…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Zuerst wird eine exakte Kopie dieses Pakets in {snapshot} gesichert, mit Hash-Manifest und Reparaturprotokoll. Das aktuelle Projekt wird dann erneut als {package} exportiert. Das Paket und sein Bericht werden nicht verändert. Fortfahren?
+	Repair started: {package} (exact copy: {snapshot})	Reparatur gestartet: {package} (exakte Kopie: {snapshot})
+	Repair failed: {error}	Reparatur fehlgeschlagen: {error}
+	the engine sent no plan	die Engine hat keinen Plan geliefert
