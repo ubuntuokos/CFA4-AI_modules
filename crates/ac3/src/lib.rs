@@ -130,6 +130,33 @@ pub fn program_locations(data: &[u8]) -> Result<Vec<Location>> {
     Ok(locs)
 }
 
+/// The bit stream information of an E-AC-3 syncframe that the ISOBMFF `dec3` box describes
+/// (ETSI TS 102 366 Annex F), beyond its [`Header`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Eac3Info {
+    pub header: Header,
+    /// The coded `fscod` (3 at the reduced sample rates).
+    pub fscod: u8,
+    /// `bsmod`, 0 when the syncframe has no informational metadata.
+    pub bsmod: u8,
+    /// `chanmap` of a dependent substream that sets `chanmape`.
+    pub chanmap: Option<u16>,
+    /// The `addbsi` bytes, empty without them. Dolby Atmos (joint object coding) flags itself in
+    /// the lowest bit of the first byte (`flag_ec3_extension_type_a`), followed by its complexity
+    /// index.
+    pub addbsi: Vec<u8>,
+}
+
+/// Read the [`Eac3Info`] of the E-AC-3 syncframe at the start of `b`.
+pub fn eac3_info(b: &[u8]) -> Result<Eac3Info> {
+    let header = parse_header(b)?;
+    if !header.is_eac3() {
+        return Err(Error::Unsupported("an AC-3 syncframe, not E-AC-3".into()));
+    }
+    let bsi = eac3::read_bsi(&mut Bits::new(b))?;
+    Ok(Eac3Info { header, fscod: bsi.raw_fscod, bsmod: bsi.bsmod, chanmap: bsi.chanmap, addbsi: bsi.addbsi })
+}
+
 /// Parse the frame header at the start of `b`.
 pub fn parse_header(b: &[u8]) -> Result<Header> {
     if b.len() < 7 || b[0] != 0x0B || b[1] != 0x77 {
@@ -622,7 +649,7 @@ fn dynrng_gain(v: u32) -> f32 {
 
 /// Decode exponents of one set (§7.1.3) into `exp[first..]`; `ngrps` groups of 3 mapped values,
 /// each expanded to `grpsize` bins after the absolute exponent.
-fn decode_exponents(r: &mut Bits, absexp: i32, ngrps: usize, grpsize: usize, exp: &mut [u8; 256], first: usize, skip_abs: bool) -> Result<()> {
+fn decode_exponents(r: &mut Bits<'_>, absexp: i32, ngrps: usize, grpsize: usize, exp: &mut [u8; 256], first: usize, skip_abs: bool) -> Result<()> {
     let mut prev = absexp;
     let mut at = first;
     if !skip_abs {
@@ -663,7 +690,7 @@ const fn sym(levels: i32, code: i32) -> f32 {
 }
 
 /// The mantissa value (before the exponent shift) of a bin with allocation `bap`.
-fn mantissa(r: &mut Bits, bap: u8, gr: &mut Groups) -> f32 {
+fn mantissa(r: &mut Bits<'_>, bap: u8, gr: &mut Groups) -> f32 {
     match bap {
         1 => {
             if gr.b1.1 == 0 {
@@ -941,7 +968,15 @@ impl Decoder {
 
     /// Decode `nblocks` audio blocks and synthesize them (inverse transform, overlap-add), in coded
     /// channel order with the LFE last.
-    fn blocks(&mut self, r: &mut Bits, f: &mut Frame, acmod: usize, lfeon: bool, nblocks: usize, mut x: Option<&mut eac3::FrameInfo>) -> Result<Vec<Vec<f32>>> {
+    fn blocks(
+        &mut self,
+        r: &mut Bits<'_>,
+        f: &mut Frame,
+        acmod: usize,
+        lfeon: bool,
+        nblocks: usize,
+        mut x: Option<&mut eac3::FrameInfo>,
+    ) -> Result<Vec<Vec<f32>>> {
         let nfchans = f.nfchans;
         let nout = nfchans + lfeon as usize;
         let mut pcm: Vec<Vec<f32>> = vec![Vec::with_capacity(256 * nblocks); nout];
@@ -970,7 +1005,7 @@ impl Decoder {
     #[allow(clippy::too_many_arguments)]
     fn audio_block(
         &mut self,
-        r: &mut Bits,
+        r: &mut Bits<'_>,
         f: &mut Frame,
         acmod: usize,
         lfeon: bool,
