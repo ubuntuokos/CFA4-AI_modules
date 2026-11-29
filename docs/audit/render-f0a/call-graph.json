@@ -10634,6 +10634,11 @@
    "to": "cfa4-time"
   },
   {
+   "from": "cfa4-engine/render_events.rs",
+   "item": "Progress",
+   "to": "cfa4-export"
+  },
+  {
    "from": "cfa4-engine/render_job.rs",
    "item": "ExportError",
    "to": "cfa4-export"
