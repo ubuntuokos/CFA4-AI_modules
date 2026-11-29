@@ -157,7 +157,7 @@ def test_import_never_executes_and_registry_copy_has_no_exec_bits(tmp_path: Path
     assert not existing and not marker.exists()
     for path in (directory / "source").rglob("*"):
         mode = stat.S_IMODE(path.stat().st_mode)
-        assert not mode & 0o111 if path.is_file() else mode == 0o755
+        assert (mode == 0o600) if path.is_file() else mode == 0o700
 
 
 def test_import_is_idempotent_and_state_is_append_only(tmp_path: Path) -> None:

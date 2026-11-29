@@ -4,7 +4,7 @@
 Layout (the D->P contract proposal, 2026-11-28)::
 
     <root>/<input_sha256>/manifest.json     what was imported, provenance, notes
-    <root>/<input_sha256>/source/...        untouched copy, files 0644, directories 0755 (no execute bit)
+    <root>/<input_sha256>/source/...        untouched copy, files 0600, directories 0700 (owner only, no execute bit on files)
     <root>/<input_sha256>/state.jsonl       append-only state log, one JSON object per line
 
 ``state.jsonl`` replaces the proposed ``state.json``: a JSON array cannot be appended to without
@@ -41,7 +41,7 @@ def _now() -> str:
 
 def _append_state(directory: Path, entry: dict[str, Any]) -> None:
     line = json.dumps(entry, sort_keys=True, ensure_ascii=True) + "\n"
-    fd = os.open(directory / "state.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_CLOEXEC, 0o644)
+    fd = os.open(directory / "state.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_CLOEXEC, 0o600)
     try:
         os.write(fd, line.encode("ascii"))
         os.fsync(fd)
@@ -89,7 +89,7 @@ def import_skill(source: SkillSource, root: Path, origin: str | None = None) -> 
     """Store ``source``; return (directory, already_present). Idempotent: the same content is stored once."""
     target = root / source.input_sha256
     try:
-        root.mkdir(parents=True, exist_ok=True)
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
         if target.is_dir():
             return target, True
         staging = Path(tempfile.mkdtemp(prefix=".import-", dir=root))
@@ -98,14 +98,15 @@ def import_skill(source: SkillSource, root: Path, origin: str | None = None) -> 
                 dest = staging / "source" / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(data)
-                dest.chmod(0o644)
-            for directory in (staging / "source").rglob("*"):
+                dest.chmod(0o600)
+            for directory in [staging / "source", *(staging / "source").rglob("*")]:
                 if directory.is_dir():
-                    directory.chmod(0o755)
+                    directory.chmod(0o700)
             (staging / "manifest.json").write_text(
                 json.dumps(manifest_of(source, origin), indent=2, sort_keys=True, ensure_ascii=True) + "\n",
                 encoding="ascii",
             )
+            (staging / "manifest.json").chmod(0o600)
             _append_state(staging, {"seq": 1, "state": STATE_IMPORTED, "at": _now(), "actor_kind": "os_user"})
             os.rename(staging, target)
         except BaseException:

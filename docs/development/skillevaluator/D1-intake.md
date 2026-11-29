@@ -25,7 +25,7 @@ soha nem dob kivételt, a hiba is boríték. Kilépési kód 0, ha a boríték �
 ## Registry elrendezés (a P szál javaslatából, egy eltéréssel)
 
     <gyökér>/<input_sha256>/manifest.json   forrás, eredet, jegyzetek (cfa4.skillqa.manifest/1)
-    <gyökér>/<input_sha256>/source/...      érintetlen másolat: fájlok 0644, könyvtárak 0755 (nincs futtatási bit)
+    <gyökér>/<input_sha256>/source/...      érintetlen másolat: fájlok 0600, könyvtárak 0700 (csak a tulajdonosé, fájlon nincs futtatási bit)
     <gyökér>/<input_sha256>/state.jsonl     csak hozzáfűzött állapotnapló
 
 Gyökér: `$CFA4_SKILLS_HOME`, különben `${XDG_DATA_HOME:-~/.local/share}/cfa4/skills`. Az import atomi (ideiglenes könyvtár +
