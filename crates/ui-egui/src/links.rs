@@ -1,9 +1,9 @@
 //! Project links used by the Help menu and About dialog.
 
 /// CFA4 source repository.
-pub const GITHUB: &str = "https://github.com/ubuntuokos/CinemaFundArchitecture4";
+pub const GITHUB: &str = "https://github.com/CFA4-video-editor/CinemaFundArchitecture4";
 /// CFA4 issue tracker.
-pub const ISSUES: &str = "https://github.com/ubuntuokos/CinemaFundArchitecture4/issues";
+pub const ISSUES: &str = "https://github.com/CFA4-video-editor/CinemaFundArchitecture4/issues";
 
 /// (command id, label, url) for every project link, in menu order.
 pub const ALL: [(&str, &str, &str); 2] = [("help.github", "CFA4 on GitHub", GITHUB), ("help.reportIssue", "Report a CFA4 issue…", ISSUES)];
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn urls_point_to_the_cfa4_repository() {
-        assert_eq!(GITHUB, "https://github.com/ubuntuokos/CinemaFundArchitecture4");
+        assert_eq!(GITHUB, "https://github.com/CFA4-video-editor/CinemaFundArchitecture4");
         assert_eq!(ISSUES, format!("{GITHUB}/issues"));
         assert!(ALL.iter().all(|(id, _, u)| id.starts_with("help.") && u.starts_with("https://")));
         assert_eq!(url_for("help.github"), Some(GITHUB));
