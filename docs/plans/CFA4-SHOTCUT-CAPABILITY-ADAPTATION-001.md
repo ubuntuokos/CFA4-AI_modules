@@ -228,7 +228,7 @@ Qt6 (python/cfa4_qt)  ──parancsok/lekérdezések──►  crates/engine (pa
 
 ## 8. Licenc- és donorértékelés (9. szállítandó)
 
-- A CFA4 licence **GPL-3.0-or-later** (`LICENSE`, `docs/licensing.md`). Az `docs/rules/platform.md`a a **Shotcutot** is nevesíti mint átvehető GPL-kompatibilis forrást, **fájlonkénti fejlécellenőrzéssel**, az eredeti szerzői jogi fejléc megtartásával és a `docs/licensing.md` §5 átvett-kód-nyilvántartás sorával, ugyanabban a commitban. GPL-2.0-only, AGPL, jogtisztázatlan és zárt kód **soha** nem vehető át.
+- A CFA4 licence **GPL-3.0-or-later** (`LICENSE`, `docs/licensing.md`). A `docs/rules/platform.md` a **Shotcutot** is nevesíti mint átvehető GPL-kompatibilis forrást, **fájlonkénti fejlécellenőrzéssel**, az eredeti szerzői jogi fejléc megtartásával és a `docs/licensing.md` §5 átvett-kód-nyilvántartás sorával, ugyanabban a commitban. GPL-2.0-only, AGPL, jogtisztázatlan és zárt kód **soha** nem vehető át.
 - A Shotcut maga (megbízás szerint) GPLv3: elvben a CFA4-be kód átvehető, **de nem javaslom**: a Shotcut UI-ja Qt Quick/QML + MLT-szűrőtulajdonságokhoz kötött (C++/QML/MLT), a CFA4 pedig Rust-motor + Python/PySide6 Qt Widgets felület, saját parancs- és időmodellel (`Tick`). A logika átírása kisebb kockázat, mint egy QML/MLT-réteg adaptálása.
 - **Javasolt döntés minden SC-tételre: CFA4-natív megvalósítás**, Shotcut csak viselkedési referencia. Donorkód átvétele csak külön F3 (megbízás-szerinti) felülvizsgálat után: pontos fájl, fejléc, SPDX, függőségek licence (`cargo deny check licenses`), karbantartottság, Ubuntu 26.04/amd64, Qt6-illeszkedés, nyelvi átjárhatóság, biztonság.
 - Új függőség egyik tételhez sem kell; automatikus telepítés tilos marad.

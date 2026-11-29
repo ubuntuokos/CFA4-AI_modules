@@ -11,7 +11,7 @@ backlognak meg kell várnia az M9 és a B3 lezárását, minden dátum ugyananny
 
 ## Mikor „kész” egy tétel
 
-1. Saját pure-Rust dekóder `unsafe` nélkül, nyilvános leírásból, vagy engedélyezett licencű megvalósítás nyilvántartott portjaként ([licensing.md](../licensing.md) §3, §5) ([`docs/rules/never-crash.md`](../../docs/rules/never-crash.md) §0, §2), új L0 crate-ben vagy a meglévőben. Az FFmpeg-tartalékon át működés nem elég (tulajdonosi döntés, 2026-11-08).
+1. Saját pure-Rust dekóder `unsafe` nélkül, nyilvános leírásból, vagy engedélyezett licencű megvalósítás nyilvántartott portjaként ([licensing.md](../licensing.md) §3, §5) ([`docs/rules/assets.md`](../../docs/rules/assets.md) §2) ([`docs/rules/never-crash.md`](../../docs/rules/never-crash.md) §0, §3), új L0 crate-ben vagy a meglévőben. Az FFmpeg-tartalékon át működés nem elég (tulajdonosi döntés, 2026-11-08).
 2. Be van kötve az importba (a megfelelő konténerben: AVI, MOV, MKV, MP4, Ogg, nyers fájl).
 3. ffmpeg-orákulumteszt (bitpontos, vagy veszteséges hangnál SNR-határ), generált fixture-ökkel a `target/fixtures/` alatt.
 4. Crate-README, valamint egy sor a [codec-parity.md](../codec-parity.md)-ben; a tétel kikerül a [CODEC-BACKLOG-2026-10-27.md](CODEC-BACKLOG-2026-10-27.md)-ből.

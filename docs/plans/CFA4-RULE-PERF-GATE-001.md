@@ -3,7 +3,7 @@
 **Állapot:** FINAL 1.0 – a tulajdonos jóváhagyta 2026-11-28-án („jóváhagyom és véglegesítsd!”), D1–D4 a javaslat szerint
 **Dátum:** 2026-11-28
 **Alap:** `main` @ `fde0fa08` (`AGENTS.md`, `docs/licensing.md`, ellenőrizve az eredeti, aktuális változaton)
-**Végrehajtás:** egy PR: a szabály az `docs/rules/platform.md`ába, ez a terv a `docs/plans/` mappába kerül. A gazda olvasztja be.
+**Végrehajtás:** egy PR: a szabály a `docs/rules/platform.md`-be, ez a terv a `docs/plans/` mappába kerül. A gazda olvasztja be.
 
 ---
 
@@ -137,11 +137,11 @@ A meglévő szabályokkal való viszony:
 
 ## 5. Elfogadási feltételek
 
-- Az `docs/rules/platform.md`ában a „Non-Rust components” után ott a fenti pont, a Conda-kizárással
+- A `docs/rules/platform.md`-ben a „Non-Rust components” után ott a fenti pont, a Conda-kizárással
   együtt; a terv a `docs/plans/CFA4-RULE-PERF-GATE-001.md` fájlban.
-- Más fájl nem módosul. Az érvényes szabály csak az `AGENTS.md`-ben él; az e tervben álló magyar
-  és angol szöveg a jóváhagyás archív rögzítése, nem második szabályforrás. Eltérés esetén az
-  `AGENTS.md` az irányadó.
+- Más fájl nem módosul. Az érvényes szabály csak a `docs/rules/platform.md`-ben él; az e tervben álló magyar
+  és angol szöveg a jóváhagyás archív rögzítése, nem második szabályforrás. Eltérés esetén a
+  `docs/rules/platform.md` az irányadó.
 - A PR leírása hivatkozik erre a tervre; a beolvasztás a gazdán keresztül megy. A PR a
   szabályfájlt érinti, ezért a CodeRabbit-szabály (D5) szerint kockázatosnak számít, hacsak nem
   adsz rá kivételt.

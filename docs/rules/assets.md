@@ -62,9 +62,9 @@ reproduce an image (for example, point lists traced from someone else's icon).
 - Never read, disassemble or copy anything inside Adobe application bundles; file names and listings only.
   Observe behaviour by using the app; never capture its Home screen, recent projects, account info or
   file browsers.
-- Code reuse and dependency licences: the **Licence** rule in the CFA4 section at the top.
+- Code reuse and dependency licences: the **Licence** rule in [`platform.md`](platform.md).
 - Implement codecs and formats from public specifications (ITU-T/ISO/IEC standards, IETF RFCs, the VP9
   and AV1 bitstream specs, SMPTE documents, published container specs) by default. Porting an existing
   implementation is allowed only when its licence is permitted by docs/licensing.md §3 and the port is
   recorded in the reused-code register. Record the spec edition used in the crate README.
-- FFmpeg linking and the FFmpeg test oracle: the **Media backends** rule in the CFA4 section at the top.
+- FFmpeg linking and the FFmpeg test oracle: the **Media backends** rule in [`platform.md`](platform.md).
