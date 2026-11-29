@@ -432,7 +432,7 @@ class SequenceProfiles(QDialog):
 
     def _show(self) -> None:
         p = self.current()
-        user = bool(p) and p.get("builtin") is False
+        user = p is not None and p.get("builtin") is False
         self.buttons["edit"].setEnabled(bool(p))
         self.buttons["duplicate"].setEnabled(bool(p))
         self.buttons["delete"].setEnabled(user)
@@ -467,7 +467,8 @@ class SequenceProfiles(QDialog):
         editor.open()
 
     def _saved(self, r: dict[str, Any]) -> None:
-        p = r.get("profile") if isinstance(r.get("profile"), dict) else {}
+        raw = r.get("profile")
+        p: dict[str, Any] = raw if isinstance(raw, dict) else {}
         desc = str(p.get("description") or "")
         self.status(fmt("Saved sequence profile “{name}”", name=desc))
         self.fill(r.get("profiles"), desc)

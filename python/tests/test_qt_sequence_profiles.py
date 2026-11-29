@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -20,13 +21,13 @@ REAL = locate_engine()
 
 
 @pytest.fixture(scope="module")
-def app():
+def app() -> Iterator[Any]:
     yield QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
 @pytest.fixture(autouse=True)
-def no_modal_dialogs(monkeypatch):
-    def refuse(self, *_args, **_kwargs):
+def no_modal_dialogs(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(self: Any, *_args: Any, **_kwargs: Any) -> None:
         raise AssertionError(f"modal dialog opened: {type(self).__name__} {self.objectName()!r}")
 
     monkeypatch.setattr(QtWidgets.QDialog, "exec", refuse)
@@ -66,7 +67,7 @@ class Engine:
     def listing(self) -> dict[str, Any]:
         return {"dir": "/x", "profiles": [dict(p) for p in self.profiles]}
 
-    def execute(self, command, params=None, on_reply=None, on_error=None):
+    def execute(self, command: str, params: dict[str, Any] | None = None, on_reply: Callable[..., Any] | None = None, on_error: Callable[..., Any] | None = None) -> int:
         params = dict(params or {})
         self.sent.append((command, params))
         reply: Any = None
@@ -104,7 +105,7 @@ class Engine:
         return 0
 
 
-def test_aspects_and_checks_match_the_engine():
+def test_aspects_and_checks_match_the_engine() -> None:
     assert sp.display_aspect_for(1440, 1080, (4, 3)) == (16, 9)
     assert sp.pixel_aspect_for(720, 576, (16, 9)) == (64, 45)
     assert sp.display_aspect_for(0, 1080, (1, 1)) is None
@@ -129,7 +130,7 @@ def test_aspects_and_checks_match_the_engine():
     assert sp.problem(sp.ProfileDraft(description="A", fps=(1001, 1)), profiles, None)
 
 
-def test_editor_recomputes_aspects_and_cancel_keeps_the_profile(app):
+def test_editor_recomputes_aspects_and_cancel_keeps_the_profile(app: Any) -> None:
     engine = Engine([BUILTIN, USER])
     draft = sp.draft_from(USER)
     ed = sp.ProfileEditor(None, engine, draft, engine.profiles, "My HDV")
@@ -154,7 +155,7 @@ def test_editor_recomputes_aspects_and_cancel_keeps_the_profile(app):
         ed.deleteLater()
 
 
-def test_manager_new_edit_duplicate_delete_and_apply(app):
+def test_manager_new_edit_duplicate_delete_and_apply(app: Any) -> None:
     engine = Engine([BUILTIN, USER])
     messages: list[str] = []
     changed: list[bool] = []
@@ -169,11 +170,13 @@ def test_manager_new_edit_duplicate_delete_and_apply(app):
         ed.description.setText("Studio")
         ed.description.textEdited.emit("Studio")
         ed.apply()
-        assert engine.sent[-1] == ("sequenceProfiles.save", {"profile": sp.profile_params(ed.d)})
+        saved = engine.sent[-1]
+        assert saved == ("sequenceProfiles.save", {"profile": sp.profile_params(ed.d)})
         assert dlg.current_description() == "Studio" and "Studio" in messages[-1]
         # edit the user profile under a new description: sent with `original`
         dlg.edit()
         ed = dlg.editor
+        assert ed is not None
         ed.description.setText("Studio 2")
         ed.description.textEdited.emit("Studio 2")
         ed.apply()
@@ -182,6 +185,7 @@ def test_manager_new_edit_duplicate_delete_and_apply(app):
         # a refused save keeps the editor open with the engine's message
         dlg.edit()
         ed = dlg.editor
+        assert ed is not None
         ed.profiles = []  # the dialog's own check passes; the engine refuses
         ed.description.setText("My HDV")
         ed.description.textEdited.emit("My HDV")
@@ -199,7 +203,7 @@ def test_manager_new_edit_duplicate_delete_and_apply(app):
         dlg.deleteLater()
 
 
-def test_manager_without_a_sequence_cannot_apply(app):
+def test_manager_without_a_sequence_cannot_apply(app: Any) -> None:
     dlg = sp.SequenceProfiles(None, Engine([BUILTIN]), lambda _t: None, lambda: None, has_sequence=False)
     try:
         assert not dlg.buttons["apply"].isEnabled()
@@ -208,8 +212,9 @@ def test_manager_without_a_sequence_cannot_apply(app):
 
 
 @pytest.mark.skipif(REAL is None, reason="Rust engine not built (cargo build -p cfa4-cli)")
-def test_real_engine_sequence_profiles(app, tmp_path: Path):
+def test_real_engine_sequence_profiles(app: Any, tmp_path: Path) -> None:
     """The dialog over the real engine: save a profile, find its file, apply it."""
+    assert REAL is not None
     engine = EngineClient(REAL, ["--demo", "--autosave", "--data-dir", str(tmp_path / "data")])
     engine.start()
     try:
@@ -221,6 +226,7 @@ def test_real_engine_sequence_profiles(app, tmp_path: Path):
         assert dlg.list.count() > 10
         dlg.new()
         ed = dlg.editor
+        assert ed is not None
         ed.description.setText("Real one")
         ed.description.textEdited.emit("Real one")
         ed.apply()
