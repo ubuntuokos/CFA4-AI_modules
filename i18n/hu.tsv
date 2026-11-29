@@ -5092,3 +5092,21 @@ export.summary	Low	alacsony
 	not in this build	nincs benne ebben a buildben
 	switched off in the settings	a beállításokban kikapcsolva
 	vendor-locked backends are switched off	a gyártóhoz kötött hátterek ki vannak kapcsolva
+	Bi Linear X	Bilineáris X
+	Bi Linear Y	Bilineáris Y
+	Burst	Robbanás
+	Checkerboard Small	Kis sakktábla
+	Clock	Óra
+	Cloud	Felhő
+	Curtain	Függöny
+	Diagonal (built in)	Átlós (beépített)
+	Horizontal Blinds	Vízszintes redőny
+	Linear X	Lineáris X
+	Linear Y	Lineáris Y
+	Luma Mask	Luma maszk
+	Radial Bars	Sugaras sávok
+	Spiral	Spirál
+	Spiral2	Spirál 2
+	Square2	Négyzet 2
+	Square2 Bars	Négyzet 2 sávok
+	Symmetric Clock	Szimmetrikus óra

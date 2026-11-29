@@ -5059,3 +5059,21 @@ export.summary	Low	matala
 	not in this build	ei mukana tässä koostuksessa
 	switched off in the settings	poistettu käytöstä asetuksissa
 	vendor-locked backends are switched off	valmistajaan sidotut taustaosat on poistettu käytöstä
+	Bi Linear X	Bilineaarinen X
+	Bi Linear Y	Bilineaarinen Y
+	Burst	Purkaus
+	Checkerboard Small	Pieni shakkilauta
+	Clock	Kello
+	Cloud	Pilvi
+	Curtain	Verho
+	Diagonal (built in)	Viisto (sisäänrakennettu)
+	Horizontal Blinds	Vaakalamellit
+	Linear X	Lineaarinen X
+	Linear Y	Lineaarinen Y
+	Luma Mask	Luminanssimaski
+	Radial Bars	Säteittäiset palkit
+	Spiral	Spiraali
+	Spiral2	Spiraali 2
+	Square2	Neliö 2
+	Square2 Bars	Neliö 2 palkit
+	Symmetric Clock	Symmetrinen kello
