@@ -1,4 +1,4 @@
-"""Keep Qt Multimedia off a PipeWire that would crash the GUI (AGENTS.md §0: never crash).
+"""Keep Qt Multimedia off a PipeWire that would crash the GUI (docs/rules/never-crash.md §0: never crash).
 
 Ubuntu 26.04 always ships PipeWire, and Qt Multimedia uses it when ``libpipewire-0.3`` loads. When
 libpipewire cannot create its context (above all when its client configuration is missing or

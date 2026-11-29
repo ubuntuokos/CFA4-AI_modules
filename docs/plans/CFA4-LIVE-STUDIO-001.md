@@ -94,7 +94,7 @@ Qt6 felület (Python)          CFA4 motor (cfa4-cli serve)          cfa4-studio-
 ```
 
 1. **Külön folyamat a libobs-nak** (`cfa4-studio-host`, Rust; D2, eldöntve 2026-11-09): a libobs C kód, és egy hibája ne
-   vigye magával a szerkesztőt (never-crash, `AGENTS.md` §0). A motor indítja, felügyeli, és
+   vigye magával a szerkesztőt (never-crash, `docs/rules/never-crash.md` §0). A motor indítja, felügyeli, és
    összeomlás után újraindítja; az adás közben ez a leggyorsabb helyreállás.
 2. **Rust burok a libobs körül** (`crates/obs`, FFI a [ADR 0001](../adr/0001-platform-ffi.md)
    szerint, trait mögött): forrás, szűrő, átmenet, kimenet, kódoló Rust-típusokként. Erre épül a

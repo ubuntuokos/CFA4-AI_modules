@@ -375,7 +375,7 @@ fn lexical_absolute(p: &Path) -> PathBuf {
 }
 
 /// A report made from a reference that is not committed may only be written under `target/`: it
-/// holds the contents of a local snapshot, which must never reach a commit (AGENTS.md §1.5).
+/// holds the contents of a local snapshot, which must never reach a commit (docs/rules/assets.md §1.5).
 fn check_out(root: &Path, out: &Path, source: &RefSource) -> Result<(), String> {
     if source.is_committed() {
         return Ok(());

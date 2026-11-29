@@ -53,6 +53,12 @@ $ARGUMENTS
   (korábbi és legutóbbi) CodeRabbit-review törzsében szál nélkül közölt megállapításokra is van válasz a PR-megjegyzések között.
   Ha bármelyik hiányzik, ne olvaszd be és ne tedd kötegbe: a PR a (c) kategóriába kerül, és
   a PR-ban jelzed a fejlesztőnek. Dependabot-PR-ra és magára a köteg-PR-ra nem vonatkozik.
+- **Merge queue** (`docs/coordination.md` §3b, csak ha a `main` rulesetében a `merge_queue` szabály
+  aktív és a tulajdonos jóváhagyta): a jóváhagyott PR-t nem frissíted és nem címkézed, hanem **sorba
+  állítod** (enqueue: GitHub UI „Merge when ready", vagy GraphQL `enqueuePullRequest`). A validációt a
+  `merge_group` esemény futtatja a `gh-readonly-queue/main/...` ágon; a beolvasztást a queue végzi.
+  A `cfa4-full-validation` címke ilyenkor csak opcionális korai ellenőrzés. A „sorban" állapotot a
+  `gazda-pr-allapot.sh` jelzi. Jóváhagyás nélkül semmit nem állítasz sorba.
 - **Köteg** (`/gazda köteg #12 #15 …`, `docs/coordination.md` §3a): `scripts/dev/gazda-koteg.sh`
   összerakja a köteg-ágat és megnyitja a köteg-PR-t a `cfa4-full-validation` címkével. Zöld kapu
   után a köteg-PR-t **csak merge committal** olvasztod be, majd ellenőrzöd, hogy minden bekerült

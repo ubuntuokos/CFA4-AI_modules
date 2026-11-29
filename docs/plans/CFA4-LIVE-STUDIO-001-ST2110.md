@@ -17,7 +17,7 @@ tulajdonos kérésére („vedd bele a tervbe a projektnek hasznosakat”) a leg
 dokumentum (-10, -20, -21, -22, -30, -31, -40, -41, -43; régi és új kiadás; II. fejezet), továbbá az
 ST 2112-10/-20, ST 2113, ST 2114, ST 2115, ST 2116, ST 2117-1 és ST 2117-10 (X. fejezet). A
 szabványszövegek szerzői jog alatt állnak: **nem kerülnek a tárolóba**, csak a kiadásuk és a
-fejezetszámaik (`AGENTS.md` §2: a megvalósított kiadást a crate README-je rögzíti).
+fejezetszámaik (`docs/rules/assets.md` §2: a megvalósított kiadást a crate README-je rögzíti).
 
 ---
 
@@ -158,14 +158,14 @@ valósul meg.
 1. **Saját Rust megvalósítás** egy új crate-ben (munkanév: `crates/st2110`, `cfa4-st2110`): RTP,
    SDP-olvasás és -írás, a -20 pgroup-csomagolás és -bontás, a -21 modellek (küldőoldali ellenőrzés
    és saját mérőeszköz), a -30/-31/-40/-41/-43 payloadok. A nyilvános SMPTE- és IETF-szövegekből,
-   clean-room (`AGENTS.md` §2); a crate README-je rögzíti a kiadásokat (II. fejezet). Nincs `unsafe`;
+   clean-room (`docs/rules/assets.md` §2); a crate README-je rögzíti a kiadásokat (II. fejezet). Nincs `unsafe`;
    a socket- és időbeállítások (`SO_TXTIME`, multicast-tagság, `CLOCK_TAI`) a `rustix`/`socket2` biztonságos
    API-ján át, ami nincs bennük, az az ADR 0001 szerint a `crates/platform`-ba kerül.
 2. **Hol fut:** a `cfa4-studio-host` folyamatban (D2), a libobs mellett: a vevő Rust libobs-forrásként
    adja a képkockákat és a hangot, a küldő a libobs nyers kép- és hangkimenetét kapja (mint az S0
    frame ringje). A libobs későbbi Rust-cseréje (S12+) ezt nem érinti, mert a crate nem függ a
    libobs-tól. A réteg (L-szint) a `cargo xtask layers` szerint, a megvalósításkor dől el.
-3. **Hálózati bemenet nem megbízható adat** (never-crash, `AGENTS.md` §0): minden fejléc és hossz
+3. **Hálózati bemenet nem megbízható adat** (never-crash, `docs/rules/never-crash.md` §0): minden fejléc és hossz
    ellenőrzött, a pufferek korlátosak, a hibás csomag eldobva és számlálva; sérült bemenetes
    fuzz-tesztek, mint a kodekeknél.
 4. **PTP:** a rendszer `linuxptp` csomagja (Ubuntu-tároló, GPL-2) futtatja a `ptp4l`-t az ST 2059-2

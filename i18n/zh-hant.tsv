@@ -4143,32 +4143,6 @@ export.summary	Low	低
 	Contains	包含
 	Navigation	導覽
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	360° 球面影片
-	A profile is already called “{name}”.	已有名為「{name}」的設定檔。
-	Applied sequence profile “{name}”	已套用序列設定檔「{name}」
-	Apply to Sequence	套用至序列
-	Built-in profiles are kept: this is saved as a new profile.	內建設定檔保持不變：將另存為新的設定檔。
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	CFA4 序列為逐行掃描：套用設定檔時會保留其尺寸與影格速率
-	Deleted sequence profile “{name}”	已刪除序列設定檔「{name}」
-	Display Aspect Ratio:	顯示長寬比：
-	Edit Sequence Profile	編輯序列設定檔
-	Enter a description.	請輸入描述。
-	Interlaced	交錯式
-	New Sequence Profile	新增序列設定檔
-	New…	新增…
-	Saved sequence profile “{name}”	已儲存序列設定檔「{name}」
-	Sequence Profiles	序列設定檔
-	Sequence Profiles…	序列設定檔…
-	The description must be at most {n} characters.	描述最多 {n} 個字元。
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	顯示長寬比與影格尺寸及像素長寬比不符。
-	The frame is too large.	影格太大。
-	The frame rate must be at most 1000 fps.	影格速率最高為 1000 fps。
-	The pixel aspect ratio must be at most 8:1 either way.	像素長寬比在任一方向都不能超過 8:1。
-	not supported by CFA4 sequences yet: {what}	CFA4 序列尚不支援：{what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}，顯示 {dn}:{dd}，像素 {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	視訊工具
 	Audio Tools	音訊工具
@@ -5032,4 +5006,77 @@ export.summary	Low	低
 	DNx Coding	DNx 編碼
 	FFmpeg-compatible (for FFmpeg-based tools)	相容於 FFmpeg（供以 FFmpeg 為基礎的工具使用）
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	關：依 SMPTE ST 2019-1 編碼。開：依 FFmpeg 寫入 DNx 的方式編碼，供以 FFmpeg 為基礎的工具使用。
+	Average	平均
+	Preserve Luminance	保留亮度
+	Spill Suppress	溢色抑制
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	依工作加速
+	Accelerators (GPU / NPU)	加速器 (GPU / NPU)
+	Accelerators (GPU / NPU)…	加速器 (GPU / NPU)…
+	Codec	編解碼器
+	Decode	解碼
+	Decoding & Encoding	解碼與編碼
+	Decoding & Encoding…	解碼與編碼…
+	Detect Again	重新偵測
+	Detecting…	正在偵測…
+	Detection failed: {error}	偵測失敗：{error}
+	Driver	驅動程式
+	Encode	編碼
+	Export ▸ {format}	匯出 ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer 後端：無法使用（{reason}）
+	GStreamer backend: not part of this build	GStreamer 後端：此版本未包含
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer 後端：{version}（供 CFA4 本身無法開啟的檔案使用的備援方案）
+	General compute	一般運算
+	Hardware & Devices	硬體與裝置
+	Hardware decode	硬體解碼
+	Hardware decoder: {name}	硬體解碼器：{name}
+	Hardware only	僅硬體
+	Local AI	本機 AI
+	Local AI (speech, voices)	本機 AI（語音辨識、語音合成）
+	Media & Playback	媒體與播放
+	No GPU or NPU found: everything runs on the CPU.	找不到 GPU 或 NPU：全部在 CPU 上執行。
+	Node	節點
+	Not used	未使用
+	Notes	備註
+	On this machine	本機
+	PCI ID	PCI ID
+	Preview, compositing and effects	預覽、合成與效果
+	Software	軟體
+	Tried in this order	嘗試順序
+	Unknown device	未知裝置
+	Vendor	廠商
+	Video decoding	視訊解碼
+	Video encoding	視訊編碼
+	failed while running	執行時失敗
+	left out by the preference	已依偏好排除
+	no answer	沒有回應
+	no suitable device	沒有合適的裝置
+	not found	找不到
+	not implemented yet	尚未實作
+	not in this build	此版本未包含
+	switched off in the settings	已在設定中關閉
+	vendor-locked backends are switched off	綁定廠商的後端已關閉
+	Bi Linear X	雙線性 X
+	Bi Linear Y	雙線性 Y
+	Burst	迸發
+	Checkerboard Small	小棋盤
+	Clock	時鐘
+	Cloud	雲
+	Curtain	簾幕
+	Diagonal (built in)	對角線（內建）
+	Horizontal Blinds	水平百葉窗
+	Linear X	線性 X
+	Linear Y	線性 Y
+	Luma Mask	亮度遮罩
+	Radial Bars	放射條
+	Spiral	螺旋
+	Spiral2	螺旋 2
+	Square2	方形 2
+	Square2 Bars	方形 2 條
+	Symmetric Clock	對稱時鐘
 	Check Project…	檢查專案…
+	Repair…	修復…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	首先會將此套件的精確副本連同雜湊清單與修復記錄儲存到 {snapshot}。接著目前的專案會重新匯出為 {package}。套件及其報告不會被更改。要繼續嗎?
+	Repair started: {package} (exact copy: {snapshot})	修復已開始:{package}(精確副本:{snapshot})
+	Repair failed: {error}	修復失敗:{error}
+	the engine sent no plan	引擎沒有傳送計畫

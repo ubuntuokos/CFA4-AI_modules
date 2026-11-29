@@ -4129,32 +4129,6 @@
 	ISDCF name	Имя ISDCF
 	Name the DCP folder by the Digital Cinema Naming Convention	Называть папку DCP по Digital Cinema Naming Convention
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	Сферическое видео 360°
-	A profile is already called “{name}”.	Профиль с именем «{name}» уже существует.
-	Applied sequence profile “{name}”	Применён профиль эпизода «{name}»
-	Apply to Sequence	Применить к эпизоду
-	Built-in profiles are kept: this is saved as a new profile.	Встроенные профили не изменяются: этот будет сохранён как новый профиль.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	Эпизоды CFA4 прогрессивные: при применении профиля сохраняются его размер и частота
-	Deleted sequence profile “{name}”	Профиль эпизода «{name}» удалён
-	Display Aspect Ratio:	Соотношение сторон экрана:
-	Edit Sequence Profile	Изменить профиль эпизода
-	Enter a description.	Введите описание.
-	Interlaced	Чересстрочная
-	New Sequence Profile	Новый профиль эпизода
-	New…	Создать…
-	Saved sequence profile “{name}”	Профиль эпизода «{name}» сохранён
-	Sequence Profiles	Профили эпизодов
-	Sequence Profiles…	Профили эпизодов…
-	The description must be at most {n} characters.	Описание не может быть длиннее {n} символов.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Соотношение сторон экрана не соответствует размеру кадра и соотношению сторон пикселя.
-	The frame is too large.	Кадр слишком большой.
-	The frame rate must be at most 1000 fps.	Частота кадров не может превышать 1000 кадр/с.
-	The pixel aspect ratio must be at most 8:1 either way.	Соотношение сторон пикселя не может превышать 8:1 ни в одну сторону.
-	not supported by CFA4 sequences yet: {what}	пока не поддерживается в эпизодах CFA4: {what}
-	{rate} fps	{rate} кадр/с
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, экран {dn}:{dd}, пиксели {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Видеоинструменты
 	Audio Tools	Аудиоинструменты
@@ -5016,4 +4990,77 @@
 	DNx Coding	Кодирование DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Совместимо с FFmpeg (для инструментов на основе FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Выкл.: кодирование по SMPTE ST 2019-1. Вкл.: кодирование так, как FFmpeg записывает DNx, для инструментов на основе FFmpeg.
+	Average	Среднее
+	Preserve Luminance	Сохранить яркость
+	Spill Suppress	Подавление цветовой засветки
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Ускорение по задачам
+	Accelerators (GPU / NPU)	Ускорители (GPU / NPU)
+	Accelerators (GPU / NPU)…	Ускорители (GPU / NPU)…
+	Codec	Кодек
+	Decode	Декодирование
+	Decoding & Encoding	Декодирование и кодирование
+	Decoding & Encoding…	Декодирование и кодирование…
+	Detect Again	Определить снова
+	Detecting…	Определение…
+	Detection failed: {error}	Не удалось определить: {error}
+	Driver	Драйвер
+	Encode	Кодирование
+	Export ▸ {format}	Экспорт ▸ {format}
+	GStreamer backend: not available ({reason})	Модуль GStreamer: недоступен ({reason})
+	GStreamer backend: not part of this build	Модуль GStreamer: не входит в эту сборку
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	Модуль GStreamer: {version} (запасной вариант для файлов, которые CFA4 не открывает сам)
+	General compute	Общие вычисления
+	Hardware & Devices	Оборудование и устройства
+	Hardware decode	Аппаратное декодирование
+	Hardware decoder: {name}	Аппаратный декодер: {name}
+	Hardware only	Только аппаратно
+	Local AI	Локальный ИИ
+	Local AI (speech, voices)	Локальный ИИ (речь, голоса)
+	Media & Playback	Медиа и воспроизведение
+	No GPU or NPU found: everything runs on the CPU.	GPU и NPU не найдены: всё выполняется на процессоре.
+	Node	Узел
+	Not used	Не используется
+	Notes	Примечания
+	On this machine	На этом компьютере
+	PCI ID	PCI ID
+	Preview, compositing and effects	Предпросмотр, композитинг и эффекты
+	Software	Программно
+	Tried in this order	Пробуются в этом порядке
+	Unknown device	Неизвестное устройство
+	Vendor	Производитель
+	Video decoding	Декодирование видео
+	Video encoding	Кодирование видео
+	failed while running	ошибка во время работы
+	left out by the preference	исключено настройкой
+	no answer	нет ответа
+	no suitable device	нет подходящего устройства
+	not found	не найдено
+	not implemented yet	ещё не реализовано
+	not in this build	не входит в эту сборку
+	switched off in the settings	отключено в настройках
+	vendor-locked backends are switched off	модули, привязанные к производителю, отключены
+	Bi Linear X	Билинейный X
+	Bi Linear Y	Билинейный Y
+	Burst	Взрыв
+	Checkerboard Small	Мелкая шахматная доска
+	Clock	Часы
+	Cloud	Облако
+	Curtain	Занавес
+	Diagonal (built in)	Диагональ (встроенная)
+	Horizontal Blinds	Горизонтальные жалюзи
+	Linear X	Линейный X
+	Linear Y	Линейный Y
+	Luma Mask	Маска яркости
+	Radial Bars	Радиальные полосы
+	Spiral	Спираль
+	Spiral2	Спираль 2
+	Square2	Квадрат 2
+	Square2 Bars	Квадрат 2 полосы
+	Symmetric Clock	Симметричные часы
 	Check Project…	Проверить проект…
+	Repair…	Исправить…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Сначала точная копия этого пакета сохраняется в {snapshot} вместе с манифестом хэшей и журналом исправлений. Затем текущий проект экспортируется заново как {package}. Пакет и его отчёт не изменяются. Продолжить?
+	Repair started: {package} (exact copy: {snapshot})	Исправление начато: {package} (точная копия: {snapshot})
+	Repair failed: {error}	Исправление не удалось: {error}
+	the engine sent no plan	движок не прислал план

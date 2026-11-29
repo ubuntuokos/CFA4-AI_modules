@@ -4145,32 +4145,6 @@ export.summary	Low	düşük
 	Masks	Maskeler
 	Navigation	Gezinti
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	360° küresel video
-	A profile is already called “{name}”.	“{name}” adlı bir profil zaten var.
-	Applied sequence profile “{name}”	“{name}” sekans profili uygulandı
-	Apply to Sequence	Sekansa Uygula
-	Built-in profiles are kept: this is saved as a new profile.	Yerleşik profiller korunur: bu, yeni bir profil olarak kaydedilir.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	CFA4 sekansları aşamalıdır: profil uygulandığında boyutu ve hızı korunur
-	Deleted sequence profile “{name}”	“{name}” sekans profili silindi
-	Display Aspect Ratio:	Görüntü En Boy Oranı:
-	Edit Sequence Profile	Sekans Profilini Düzenle
-	Enter a description.	Bir açıklama girin.
-	Interlaced	Geçmeli
-	New Sequence Profile	Yeni Sekans Profili
-	New…	Yeni…
-	Saved sequence profile “{name}”	“{name}” sekans profili kaydedildi
-	Sequence Profiles	Sekans Profilleri
-	Sequence Profiles…	Sekans Profilleri…
-	The description must be at most {n} characters.	Açıklama en fazla {n} karakter olabilir.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Görüntü en boy oranı kare boyutu ve piksel en boy oranıyla eşleşmiyor.
-	The frame is too large.	Kare çok büyük.
-	The frame rate must be at most 1000 fps.	Kare hızı en fazla 1000 fps olabilir.
-	The pixel aspect ratio must be at most 8:1 either way.	Piksel en boy oranı her iki yönde de en fazla 8:1 olabilir.
-	not supported by CFA4 sequences yet: {what}	CFA4 sekanslarında henüz desteklenmiyor: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, görüntü {dn}:{dd}, piksel {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Video Araçları
 	Audio Tools	Ses Araçları
@@ -5034,4 +5008,77 @@ export.summary	Low	düşük
 	DNx Coding	DNx kodlama
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg uyumlu (FFmpeg tabanlı araçlar için)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Kapalı: SMPTE ST 2019-1'e göre kodlanır. Açık: FFmpeg'in DNx yazdığı biçimde kodlanır, FFmpeg tabanlı araçlar için.
+	Average	Ortalama
+	Preserve Luminance	Parlaklığı Koru
+	Spill Suppress	Yansıma Bastırma
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Görev başına hızlandırma
+	Accelerators (GPU / NPU)	Hızlandırıcılar (GPU / NPU)
+	Accelerators (GPU / NPU)…	Hızlandırıcılar (GPU / NPU)…
+	Codec	Kodek
+	Decode	Kod çözme
+	Decoding & Encoding	Kod çözme ve kodlama
+	Decoding & Encoding…	Kod çözme ve kodlama…
+	Detect Again	Yeniden algıla
+	Detecting…	Algılanıyor…
+	Detection failed: {error}	Algılama başarısız: {error}
+	Driver	Sürücü
+	Encode	Kodlama
+	Export ▸ {format}	Dışa aktar ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer arka ucu: kullanılamıyor ({reason})
+	GStreamer backend: not part of this build	GStreamer arka ucu: bu derlemede yok
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer arka ucu: {version} (CFA4’ün kendisinin açmadığı dosyalar için yedek)
+	General compute	Genel hesaplama
+	Hardware & Devices	Donanım ve aygıtlar
+	Hardware decode	Donanımla kod çözme
+	Hardware decoder: {name}	Donanım kod çözücü: {name}
+	Hardware only	Yalnızca donanımla
+	Local AI	Yerel yapay zekâ
+	Local AI (speech, voices)	Yerel yapay zekâ (konuşma, sesler)
+	Media & Playback	Medya ve oynatma
+	No GPU or NPU found: everything runs on the CPU.	GPU veya NPU bulunamadı: her şey işlemcide çalışır.
+	Node	Düğüm
+	Not used	Kullanılmıyor
+	Notes	Notlar
+	On this machine	Bu bilgisayarda
+	PCI ID	PCI kimliği
+	Preview, compositing and effects	Önizleme, birleştirme ve efektler
+	Software	Yazılım
+	Tried in this order	Bu sırayla denendi
+	Unknown device	Bilinmeyen aygıt
+	Vendor	Üretici
+	Video decoding	Video kod çözme
+	Video encoding	Video kodlama
+	failed while running	çalışırken başarısız oldu
+	left out by the preference	tercih nedeniyle dışarıda bırakıldı
+	no answer	yanıt yok
+	no suitable device	uygun aygıt yok
+	not found	bulunamadı
+	not implemented yet	henüz uygulanmadı
+	not in this build	bu derlemede yok
+	switched off in the settings	ayarlarda kapalı
+	vendor-locked backends are switched off	üreticiye bağlı arka uçlar kapalı
+	Bi Linear X	Çift doğrusal X
+	Bi Linear Y	Çift doğrusal Y
+	Burst	Patlama
+	Checkerboard Small	Küçük dama tahtası
+	Clock	Saat
+	Cloud	Bulut
+	Curtain	Perde
+	Diagonal (built in)	Çapraz (yerleşik)
+	Horizontal Blinds	Yatay jaluzi
+	Linear X	Doğrusal X
+	Linear Y	Doğrusal Y
+	Luma Mask	Parlaklık maskesi
+	Radial Bars	Radyal çubuklar
+	Spiral	Spiral
+	Spiral2	Spiral 2
+	Square2	Kare 2
+	Square2 Bars	Kare 2 çubuklar
+	Symmetric Clock	Simetrik saat
 	Check Project…	Projeyi Denetle…
+	Repair…	Onar…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Önce bu paketin birebir kopyası, karma değer manifestosu ve onarım günlüğüyle birlikte {snapshot} içine saklanır. Ardından geçerli proje {package} adıyla yeniden dışa aktarılır. Paket ve raporu değiştirilmez. Devam edilsin mi?
+	Repair started: {package} (exact copy: {snapshot})	Onarım başladı: {package} (birebir kopya: {snapshot})
+	Repair failed: {error}	Onarım başarısız oldu: {error}
+	the engine sent no plan	motor plan göndermedi

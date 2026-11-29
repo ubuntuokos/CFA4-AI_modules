@@ -4147,32 +4147,6 @@ export.summary	Low	žema
 	Star	Žvaigždė
 	Width	Plotis
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	360° sferinis vaizdo įrašas
-	A profile is already called “{name}”.	Profilis pavadinimu „{name}“ jau yra.
-	Applied sequence profile “{name}”	Pritaikytas sekos profilis „{name}“
-	Apply to Sequence	Taikyti sekai
-	Built-in profiles are kept: this is saved as a new profile.	Įtaisytieji profiliai nekeičiami: tai bus įrašyta kaip naujas profilis.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	CFA4 sekos yra progresyviosios: pritaikius profilį jų dydis ir dažnis išlieka
-	Deleted sequence profile “{name}”	Ištrintas sekos profilis „{name}“
-	Display Aspect Ratio:	Rodymo kraštinių santykis:
-	Edit Sequence Profile	Redaguoti sekos profilį
-	Enter a description.	Įveskite aprašą.
-	Interlaced	Persipynęs
-	New Sequence Profile	Naujas sekos profilis
-	New…	Naujas…
-	Saved sequence profile “{name}”	Įrašytas sekos profilis „{name}“
-	Sequence Profiles	Sekų profiliai
-	Sequence Profiles…	Sekų profiliai…
-	The description must be at most {n} characters.	Aprašas gali būti ne ilgesnis nei {n} simbolių.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Rodymo kraštinių santykis neatitinka kadro dydžio ir pikselio kraštinių santykio.
-	The frame is too large.	Kadras per didelis.
-	The frame rate must be at most 1000 fps.	Kadrų dažnis gali būti ne didesnis nei 1000 kadr./s.
-	The pixel aspect ratio must be at most 8:1 either way.	Pikselio kraštinių santykis jokia kryptimi negali viršyti 8:1.
-	not supported by CFA4 sequences yet: {what}	CFA4 sekos dar nepalaiko: {what}
-	{rate} fps	{rate} kadr./s
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, rodymas {dn}:{dd}, pikseliai {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Vaizdo įrankiai
 	Audio Tools	Garso įrankiai
@@ -5036,4 +5010,77 @@ export.summary	Low	žema
 	DNx Coding	DNx kodavimas
 	FFmpeg-compatible (for FFmpeg-based tools)	Suderinama su FFmpeg (FFmpeg pagrįstiems įrankiams)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Išjungta: koduojama pagal SMPTE ST 2019-1. Įjungta: koduojama taip, kaip FFmpeg rašo DNx, FFmpeg pagrįstiems įrankiams.
+	Average	Vidurkis
+	Preserve Luminance	Išsaugoti šviesį
+	Spill Suppress	Spalvos pratekėjimo slopinimas
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Spartinimas pagal užduotį
+	Accelerators (GPU / NPU)	Spartintuvai (GPU / NPU)
+	Accelerators (GPU / NPU)…	Spartintuvai (GPU / NPU)…
+	Codec	Kodekas
+	Decode	Dekodavimas
+	Decoding & Encoding	Dekodavimas ir kodavimas
+	Decoding & Encoding…	Dekodavimas ir kodavimas…
+	Detect Again	Aptikti iš naujo
+	Detecting…	Aptinkama…
+	Detection failed: {error}	Aptikti nepavyko: {error}
+	Driver	Tvarkyklė
+	Encode	Kodavimas
+	Export ▸ {format}	Eksportas ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer posistemė: nepasiekiama ({reason})
+	GStreamer backend: not part of this build	GStreamer posistemė: neįtraukta į šią versiją
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer posistemė: {version} (atsarginis būdas failams, kurių CFA4 neatveria pati)
+	General compute	Bendrieji skaičiavimai
+	Hardware & Devices	Aparatinė įranga ir įrenginiai
+	Hardware decode	Aparatinis dekodavimas
+	Hardware decoder: {name}	Aparatinis dekoderis: {name}
+	Hardware only	Tik aparatiškai
+	Local AI	Vietinis DI
+	Local AI (speech, voices)	Vietinis DI (kalba, balsai)
+	Media & Playback	Medija ir atkūrimas
+	No GPU or NPU found: everything runs on the CPU.	GPU ar NPU nerasta: viskas vykdoma procesoriumi.
+	Node	Mazgas
+	Not used	Nenaudojama
+	Notes	Pastabos
+	On this machine	Šiame kompiuteryje
+	PCI ID	PCI ID
+	Preview, compositing and effects	Peržiūra, komponavimas ir efektai
+	Software	Programinė įranga
+	Tried in this order	Bandyta šia tvarka
+	Unknown device	Nežinomas įrenginys
+	Vendor	Gamintojas
+	Video decoding	Vaizdo dekodavimas
+	Video encoding	Vaizdo kodavimas
+	failed while running	nepavyko vykdant
+	left out by the preference	praleista dėl nuostatos
+	no answer	nėra atsakymo
+	no suitable device	nėra tinkamo įrenginio
+	not found	nerasta
+	not implemented yet	dar neįgyvendinta
+	not in this build	neįtraukta į šią versiją
+	switched off in the settings	išjungta nustatymuose
+	vendor-locked backends are switched off	su gamintoju susietos posistemės išjungtos
+	Bi Linear X	Bilinearinis X
+	Bi Linear Y	Bilinearinis Y
+	Burst	Sprogimas
+	Checkerboard Small	Maža šachmatų lenta
+	Clock	Laikrodis
+	Cloud	Debesis
+	Curtain	Uždanga
+	Diagonal (built in)	Įstrižainė (įtaisyta)
+	Horizontal Blinds	Horizontalios žaliuzės
+	Linear X	Linijinis X
+	Linear Y	Linijinis Y
+	Luma Mask	Šviesio kaukė
+	Radial Bars	Radialinės juostos
+	Spiral	Spiralė
+	Spiral2	Spiralė 2
+	Square2	Kvadratas 2
+	Square2 Bars	Kvadratas 2 juostos
+	Symmetric Clock	Simetriškas laikrodis
 	Check Project…	Patikrinti projektą…
+	Repair…	Taisyti…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Pirmiausia šio paketo tiksli kopija išsaugoma {snapshot} su maišos manifestu ir taisymo žurnalu. Tada dabartinis projektas eksportuojamas iš naujo kaip {package}. Paketas ir jo ataskaita nekeičiami. Tęsti?
+	Repair started: {package} (exact copy: {snapshot})	Taisymas pradėtas: {package} (tiksli kopija: {snapshot})
+	Repair failed: {error}	Taisymas nepavyko: {error}
+	the engine sent no plan	variklis neatsiuntė plano

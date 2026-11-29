@@ -4154,32 +4154,6 @@
 	None (RFC 5646 tag, e.g. en-US)	Nenhum (tag RFC 5646, ex.: pt-BR)
 	ISDCF name	Nome ISDCF
 	Name the DCP folder by the Digital Cinema Naming Convention	Nomear a pasta do DCP pela Digital Cinema Naming Convention
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	Vídeo esférico 360°
-	A profile is already called “{name}”.	Já existe um perfil chamado “{name}”.
-	Applied sequence profile “{name}”	Perfil de sequência “{name}” aplicado
-	Apply to Sequence	Aplicar à sequência
-	Built-in profiles are kept: this is saved as a new profile.	Os perfis integrados são mantidos: este será salvo como um novo perfil.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	As sequências do CFA4 são progressivas: aplicar o perfil mantém o tamanho e a taxa
-	Deleted sequence profile “{name}”	Perfil de sequência “{name}” excluído
-	Display Aspect Ratio:	Proporção de exibição:
-	Edit Sequence Profile	Editar perfil de sequência
-	Enter a description.	Insira uma descrição.
-	Interlaced	Entrelaçado
-	New Sequence Profile	Novo perfil de sequência
-	New…	Novo…
-	Saved sequence profile “{name}”	Perfil de sequência “{name}” salvo
-	Sequence Profiles	Perfis de sequência
-	Sequence Profiles…	Perfis de sequência…
-	The description must be at most {n} characters.	A descrição deve ter no máximo {n} caracteres.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	A proporção de exibição não corresponde ao tamanho do quadro e à proporção de pixel.
-	The frame is too large.	O quadro é grande demais.
-	The frame rate must be at most 1000 fps.	A taxa de quadros deve ser de no máximo 1000 fps.
-	The pixel aspect ratio must be at most 8:1 either way.	A proporção de pixel não pode passar de 8:1 em nenhum sentido.
-	not supported by CFA4 sequences yet: {what}	ainda não compatível com sequências do CFA4: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, exibição {dn}:{dd}, pixels {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Ferramentas de vídeo
 	Audio Tools	Ferramentas de áudio
@@ -5043,4 +5017,77 @@
 	DNx Coding	Codificação DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Compatível com FFmpeg (para ferramentas baseadas em FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Desligado: codificado conforme SMPTE ST 2019-1. Ligado: codificado como o FFmpeg grava DNx, para ferramentas baseadas em FFmpeg.
+	Average	Média
+	Preserve Luminance	Preservar luminância
+	Spill Suppress	Supressão de vazamento
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Aceleração por tarefa
+	Accelerators (GPU / NPU)	Aceleradores (GPU / NPU)
+	Accelerators (GPU / NPU)…	Aceleradores (GPU / NPU)…
+	Codec	Codec
+	Decode	Decodificar
+	Decoding & Encoding	Decodificação e codificação
+	Decoding & Encoding…	Decodificação e codificação…
+	Detect Again	Detectar novamente
+	Detecting…	Detectando…
+	Detection failed: {error}	Falha na detecção: {error}
+	Driver	Driver
+	Encode	Codificar
+	Export ▸ {format}	Exportar ▸ {format}
+	GStreamer backend: not available ({reason})	Back-end GStreamer: indisponível ({reason})
+	GStreamer backend: not part of this build	Back-end GStreamer: não incluído nesta compilação
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	Back-end GStreamer: {version} (alternativa para arquivos que o CFA4 não abre sozinho)
+	General compute	Computação geral
+	Hardware & Devices	Hardware e dispositivos
+	Hardware decode	Decodificação por hardware
+	Hardware decoder: {name}	Decodificador por hardware: {name}
+	Hardware only	Somente hardware
+	Local AI	IA local
+	Local AI (speech, voices)	IA local (fala, vozes)
+	Media & Playback	Mídia e reprodução
+	No GPU or NPU found: everything runs on the CPU.	Nenhuma GPU ou NPU encontrada: tudo é executado na CPU.
+	Node	Nó
+	Not used	Não usado
+	Notes	Observações
+	On this machine	Neste computador
+	PCI ID	ID PCI
+	Preview, compositing and effects	Pré-visualização, composição e efeitos
+	Software	Software
+	Tried in this order	Tentados nesta ordem
+	Unknown device	Dispositivo desconhecido
+	Vendor	Fabricante
+	Video decoding	Decodificação de vídeo
+	Video encoding	Codificação de vídeo
+	failed while running	falhou durante a execução
+	left out by the preference	excluído pela preferência
+	no answer	sem resposta
+	no suitable device	nenhum dispositivo adequado
+	not found	não encontrado
+	not implemented yet	ainda não implementado
+	not in this build	não incluído nesta compilação
+	switched off in the settings	desativado nas configurações
+	vendor-locked backends are switched off	os back-ends vinculados a um fabricante estão desativados
+	Bi Linear X	Bilinear X
+	Bi Linear Y	Bilinear Y
+	Burst	Explosão
+	Checkerboard Small	Tabuleiro pequeno
+	Clock	Relógio
+	Cloud	Nuvem
+	Curtain	Cortina
+	Diagonal (built in)	Diagonal (integrada)
+	Horizontal Blinds	Persianas horizontais
+	Linear X	Linear X
+	Linear Y	Linear Y
+	Luma Mask	Máscara de luma
+	Radial Bars	Barras radiais
+	Spiral	Espiral
+	Spiral2	Espiral 2
+	Square2	Quadrado 2
+	Square2 Bars	Quadrado 2 barras
+	Symmetric Clock	Relógio simétrico
 	Check Project…	Verificar projeto…
+	Repair…	Reparar…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Primeiro, uma cópia exata deste pacote é guardada em {snapshot}, com um manifesto de hashes e um registro de reparos. Depois, o projeto atual é exportado de novo como {package}. O pacote e o relatório dele não são alterados. Continuar?
+	Repair started: {package} (exact copy: {snapshot})	Reparo iniciado: {package} (cópia exata: {snapshot})
+	Repair failed: {error}	O reparo falhou: {error}
+	the engine sent no plan	o mecanismo não enviou nenhum plano

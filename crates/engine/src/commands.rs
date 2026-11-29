@@ -4042,6 +4042,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::dcpomatic::commands());
     v.extend(crate::proxies::commands());
     v.extend(crate::camera_proxies::commands());
+    v.extend(crate::raw_adapter::commands());
     v.extend(crate::short_clips::commands());
     v.extend(crate::marker_exports::commands());
     v.extend(crate::captions_titles::commands());
@@ -4053,7 +4054,6 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::eyedropper::commands());
     v.extend(crate::fx_editor::commands());
     v.extend(crate::presets::commands());
-    v.extend(crate::sequence_profiles::commands());
     v.extend(crate::export_tools::commands());
     v.extend(crate::smart_cut::commands());
     v.extend(crate::qc::commands());

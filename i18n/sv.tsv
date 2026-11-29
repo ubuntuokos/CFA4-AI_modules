@@ -4146,32 +4146,6 @@ export.summary	Low	låg
 	Contains	Innehåller
 	Navigation	Navigering
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	Sfärisk 360°-video
-	A profile is already called “{name}”.	Det finns redan en profil som heter ”{name}”.
-	Applied sequence profile “{name}”	Sekvensprofilen ”{name}” tillämpades
-	Apply to Sequence	Tillämpa på sekvens
-	Built-in profiles are kept: this is saved as a new profile.	Inbyggda profiler behålls: detta sparas som en ny profil.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	CFA4-sekvenser är progressiva: när profilen tillämpas behålls storlek och bildfrekvens
-	Deleted sequence profile “{name}”	Sekvensprofilen ”{name}” togs bort
-	Display Aspect Ratio:	Bildförhållande för visning:
-	Edit Sequence Profile	Redigera sekvensprofil
-	Enter a description.	Ange en beskrivning.
-	Interlaced	Sammanflätad
-	New Sequence Profile	Ny sekvensprofil
-	New…	Ny…
-	Saved sequence profile “{name}”	Sekvensprofilen ”{name}” sparades
-	Sequence Profiles	Sekvensprofiler
-	Sequence Profiles…	Sekvensprofiler…
-	The description must be at most {n} characters.	Beskrivningen får vara högst {n} tecken.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Visningens bildförhållande stämmer inte med bildstorleken och pixelförhållandet.
-	The frame is too large.	Bilden är för stor.
-	The frame rate must be at most 1000 fps.	Bildfrekvensen får vara högst 1000 fps.
-	The pixel aspect ratio must be at most 8:1 either way.	Pixelförhållandet får inte överstiga 8:1 åt något håll.
-	not supported by CFA4 sequences yet: {what}	stöds ännu inte av CFA4-sekvenser: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, visning {dn}:{dd}, pixlar {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Videoverktyg
 	Audio Tools	Ljudverktyg
@@ -5035,4 +5009,77 @@ export.summary	Low	låg
 	DNx Coding	DNx-kodning
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-kompatibel (för FFmpeg-baserade verktyg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Av: kodas enligt SMPTE ST 2019-1. På: kodas så som FFmpeg skriver DNx, för verktyg byggda på FFmpeg.
+	Average	Medelvärde
+	Preserve Luminance	Bevara luminans
+	Spill Suppress	Spillundertryckning
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Acceleration per uppgift
+	Accelerators (GPU / NPU)	Acceleratorer (GPU / NPU)
+	Accelerators (GPU / NPU)…	Acceleratorer (GPU / NPU)…
+	Codec	Kodek
+	Decode	Avkoda
+	Decoding & Encoding	Avkodning och kodning
+	Decoding & Encoding…	Avkodning och kodning…
+	Detect Again	Identifiera igen
+	Detecting…	Identifierar…
+	Detection failed: {error}	Identifieringen misslyckades: {error}
+	Driver	Drivrutin
+	Encode	Koda
+	Export ▸ {format}	Exportera ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer-motor: inte tillgänglig ({reason})
+	GStreamer backend: not part of this build	GStreamer-motor: ingår inte i detta bygge
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer-motor: {version} (reserv för filer som CFA4 inte öppnar själv)
+	General compute	Allmän beräkning
+	Hardware & Devices	Maskinvara och enheter
+	Hardware decode	Maskinvaruavkodning
+	Hardware decoder: {name}	Maskinvaruavkodare: {name}
+	Hardware only	Endast maskinvara
+	Local AI	Lokal AI
+	Local AI (speech, voices)	Lokal AI (tal, röster)
+	Media & Playback	Media och uppspelning
+	No GPU or NPU found: everything runs on the CPU.	Ingen GPU eller NPU hittades: allt körs på processorn.
+	Node	Nod
+	Not used	Används inte
+	Notes	Anteckningar
+	On this machine	På den här datorn
+	PCI ID	PCI-ID
+	Preview, compositing and effects	Förhandsvisning, sammansättning och effekter
+	Software	Programvara
+	Tried in this order	Provade i denna ordning
+	Unknown device	Okänd enhet
+	Vendor	Tillverkare
+	Video decoding	Videoavkodning
+	Video encoding	Videokodning
+	failed while running	misslyckades under körning
+	left out by the preference	utesluten av inställningen
+	no answer	inget svar
+	no suitable device	ingen lämplig enhet
+	not found	hittades inte
+	not implemented yet	inte implementerat än
+	not in this build	ingår inte i detta bygge
+	switched off in the settings	avstängd i inställningarna
+	vendor-locked backends are switched off	tillverkarbundna motorer är avstängda
+	Bi Linear X	Bilinjär X
+	Bi Linear Y	Bilinjär Y
+	Burst	Utbrott
+	Checkerboard Small	Litet schackbräde
+	Clock	Klocka
+	Cloud	Moln
+	Curtain	Ridå
+	Diagonal (built in)	Diagonal (inbyggd)
+	Horizontal Blinds	Horisontella persienner
+	Linear X	Linjär X
+	Linear Y	Linjär Y
+	Luma Mask	Lumamask
+	Radial Bars	Radiella ränder
+	Spiral	Spiral
+	Spiral2	Spiral 2
+	Square2	Kvadrat 2
+	Square2 Bars	Kvadrat 2 ränder
+	Symmetric Clock	Symmetrisk klocka
 	Check Project…	Kontrollera projekt…
+	Repair…	Reparera…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Först sparas en exakt kopia av paketet i {snapshot}, med ett hashmanifest och en reparationslogg. Därefter exporteras det aktuella projektet igen som {package}. Paketet och dess rapport ändras inte. Fortsätta?
+	Repair started: {package} (exact copy: {snapshot})	Reparationen har startat: {package} (exakt kopia: {snapshot})
+	Repair failed: {error}	Reparationen misslyckades: {error}
+	the engine sent no plan	motorn skickade ingen plan

@@ -40,7 +40,7 @@ felülírás soha), a médiaazonosság (`MediaClip::identity`), a Link Media új
    csatolmányok naponta; a proxyk és bélyegképek nem (a Media Services újra előállítja). A katalógus a
    PostgreSQL-mentés része. Felhő csak kifejezett beállítással.
 9. **Titkosítás (SEC-05, kapcsolható):** fájlrendszer-szinten (LUKS vagy fscrypt), nem alkalmazásszinten.
-10. **Never crash** (`AGENTS.md` §0): nem elérhető gyökér, teli lemez, jogosultsági hiba vagy sérült fájl
+10. **Never crash** (`docs/rules/never-crash.md` §0): nem elérhető gyökér, teli lemez, jogosultsági hiba vagy sérült fájl
     kezelhető hibát ad angol hibakóddal (`FILES_ROOT_UNAVAILABLE`, `FILES_DISK_FULL`,
     `FILES_PERMISSION_DENIED`, `FILES_HASH_MISMATCH`, `FILES_SEALED_MODIFIED`); a felület fordít.
 

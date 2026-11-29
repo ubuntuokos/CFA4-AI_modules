@@ -75,6 +75,7 @@ pub mod project_panel;
 pub mod project_tools;
 pub mod proxies;
 pub mod qc;
+mod raw_adapter;
 pub mod relink;
 pub mod remix;
 pub mod render_events;
@@ -83,7 +84,6 @@ pub mod scene_detect;
 pub mod scopes;
 pub mod security;
 pub mod sequence_extras;
-pub mod sequence_profiles;
 pub mod sequence_tools;
 pub mod settings;
 pub mod short_clips;
@@ -299,6 +299,11 @@ pub struct History {
     /// Key of the last [`Session::edit_merged`] step: a continuous gesture (a fader drag) with the
     /// same key folds into that one undo step.
     pub merge_key: Option<String>,
+    /// While [`Session::edit_group`] runs: the undo length when the group began. The group ends as
+    /// one step holding the state before its first edit, so every later edit of the group drops its
+    /// "before" snapshot at once instead of keeping a whole-project copy per edit (N edits would
+    /// otherwise hold O(N²) memory).
+    group_base: Option<usize>,
 }
 
 impl History {
@@ -998,7 +1003,11 @@ impl Session {
         let r = f(&mut p, &mut st)?;
         self.refuse_self_nesting(&p)?;
         let old = std::mem::replace(&mut self.project, Arc::new(p));
-        self.history.undo.push((label.to_string(), old));
+        // inside a group only the first edit keeps its "before" state: the group's one undo step
+        // is that state, so the later ones are dropped here, not at the end of the group
+        if !self.history.group_base.is_some_and(|base| self.history.undo.len() > base) {
+            self.history.undo.push((label.to_string(), old));
+        }
         if self.history.undo.len() > self.history.limit {
             self.history.undo.remove(0);
         }
@@ -1037,9 +1046,13 @@ impl Session {
             (self.project.clone(), self.state.clone(), self.history.undo.len(), self.history.redo.clone(), self.history.limit);
         // keep every step the group makes, however many, so the first one can be found afterwards
         self.history.limit = usize::MAX;
+        // a group inside a group keeps the outer group's base: the outer step is the one that counts
+        let outer_base = self.history.group_base;
+        self.history.group_base = Some(outer_base.unwrap_or(undo));
         // a panic inside the group must not leave the history unlimited: restore, then let it go on
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
         self.history.limit = limit;
+        self.history.group_base = outer_base;
         let first = self.history.undo.get(undo).map(|e| e.1.clone());
         let rolled_back = |s: &mut Session| {
             s.history.undo.truncate(undo);
@@ -1541,8 +1554,6 @@ mod roll_linked_tests;
 mod scopes_tests;
 #[cfg(test)]
 mod sequence_inspect_tests;
-#[cfg(test)]
-mod sequence_profiles_tests;
 #[cfg(test)]
 mod sequence_tabs_tests;
 #[cfg(test)]

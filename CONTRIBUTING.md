@@ -8,7 +8,7 @@ Thanks for helping. Before you start:
    as an external test oracle.
 2. **Never crash.** A crash loses someone's work, so this rule outranks feature work: no `unwrap()`,
    `expect()`, `panic!`, `unreachable!`, `todo!`, `unimplemented!` or `unsafe` in production code;
-   return `Result` and treat every input as hostile. See [AGENTS.md](AGENTS.md) §0.
+   return `Result` and treat every input as hostile. See [`docs/rules/never-crash.md`](docs/rules/never-crash.md) §0.
 3. Follow **[docs/contributing.md](docs/contributing.md)**: setup per OS, building and running,
    the quality gates (`cargo xtask ci`), commit conventions, and how to add commands, effects,
    transitions, codecs, panels and assets.

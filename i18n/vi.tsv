@@ -4144,32 +4144,6 @@ export.summary	Low	thấp
 	Contains	Chứa
 	Navigation	Điều hướng
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	Video cầu 360°
-	A profile is already called “{name}”.	Đã có hồ sơ tên “{name}”.
-	Applied sequence profile “{name}”	Đã áp dụng hồ sơ chuỗi “{name}”
-	Apply to Sequence	Áp dụng cho chuỗi
-	Built-in profiles are kept: this is saved as a new profile.	Các hồ sơ có sẵn được giữ nguyên: mục này được lưu thành hồ sơ mới.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	Chuỗi CFA4 là quét liên tục: khi áp dụng hồ sơ, kích thước và tốc độ của chuỗi được giữ nguyên
-	Deleted sequence profile “{name}”	Đã xóa hồ sơ chuỗi “{name}”
-	Display Aspect Ratio:	Tỷ lệ khung hiển thị:
-	Edit Sequence Profile	Sửa hồ sơ chuỗi
-	Enter a description.	Nhập mô tả.
-	Interlaced	Quét xen kẽ
-	New Sequence Profile	Hồ sơ chuỗi mới
-	New…	Mới…
-	Saved sequence profile “{name}”	Đã lưu hồ sơ chuỗi “{name}”
-	Sequence Profiles	Hồ sơ chuỗi
-	Sequence Profiles…	Hồ sơ chuỗi…
-	The description must be at most {n} characters.	Mô tả tối đa {n} ký tự.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Tỷ lệ khung hiển thị không khớp với kích thước khung hình và tỷ lệ điểm ảnh.
-	The frame is too large.	Khung hình quá lớn.
-	The frame rate must be at most 1000 fps.	Tốc độ khung hình tối đa là 1000 fps.
-	The pixel aspect ratio must be at most 8:1 either way.	Tỷ lệ điểm ảnh không được vượt quá 8:1 theo bất kỳ chiều nào.
-	not supported by CFA4 sequences yet: {what}	chuỗi CFA4 chưa hỗ trợ: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, hiển thị {dn}:{dd}, điểm ảnh {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Công cụ video
 	Audio Tools	Công cụ âm thanh
@@ -5033,4 +5007,77 @@ export.summary	Low	thấp
 	DNx Coding	Mã hóa DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Tương thích FFmpeg (cho công cụ dựa trên FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Tắt: mã hóa theo SMPTE ST 2019-1. Bật: mã hóa theo cách FFmpeg ghi DNx, cho các công cụ xây dựng trên FFmpeg.
+	Average	Trung bình
+	Preserve Luminance	Giữ độ chói
+	Spill Suppress	Triệt tràn màu
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Tăng tốc theo tác vụ
+	Accelerators (GPU / NPU)	Bộ tăng tốc (GPU / NPU)
+	Accelerators (GPU / NPU)…	Bộ tăng tốc (GPU / NPU)…
+	Codec	Codec
+	Decode	Giải mã
+	Decoding & Encoding	Giải mã và mã hóa
+	Decoding & Encoding…	Giải mã và mã hóa…
+	Detect Again	Phát hiện lại
+	Detecting…	Đang phát hiện…
+	Detection failed: {error}	Phát hiện thất bại: {error}
+	Driver	Trình điều khiển
+	Encode	Mã hóa
+	Export ▸ {format}	Xuất ▸ {format}
+	GStreamer backend: not available ({reason})	Phần nền GStreamer: không khả dụng ({reason})
+	GStreamer backend: not part of this build	Phần nền GStreamer: không có trong bản dựng này
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	Phần nền GStreamer: {version} (phương án dự phòng cho tệp CFA4 không tự mở được)
+	General compute	Tính toán chung
+	Hardware & Devices	Phần cứng và thiết bị
+	Hardware decode	Giải mã phần cứng
+	Hardware decoder: {name}	Bộ giải mã phần cứng: {name}
+	Hardware only	Chỉ phần cứng
+	Local AI	AI cục bộ
+	Local AI (speech, voices)	AI cục bộ (giọng nói, lời đọc)
+	Media & Playback	Phương tiện và phát lại
+	No GPU or NPU found: everything runs on the CPU.	Không tìm thấy GPU hay NPU: mọi thứ chạy trên CPU.
+	Node	Nút
+	Not used	Không dùng
+	Notes	Ghi chú
+	On this machine	Trên máy này
+	PCI ID	ID PCI
+	Preview, compositing and effects	Xem trước, ghép hình và hiệu ứng
+	Software	Phần mềm
+	Tried in this order	Thử theo thứ tự này
+	Unknown device	Thiết bị không xác định
+	Vendor	Nhà sản xuất
+	Video decoding	Giải mã video
+	Video encoding	Mã hóa video
+	failed while running	lỗi khi đang chạy
+	left out by the preference	bị loại theo tùy chọn
+	no answer	không có phản hồi
+	no suitable device	không có thiết bị phù hợp
+	not found	không tìm thấy
+	not implemented yet	chưa được triển khai
+	not in this build	không có trong bản dựng này
+	switched off in the settings	đã tắt trong cài đặt
+	vendor-locked backends are switched off	các phần nền gắn với nhà sản xuất đã tắt
+	Bi Linear X	Song tuyến tính X
+	Bi Linear Y	Song tuyến tính Y
+	Burst	Bùng nổ
+	Checkerboard Small	Bàn cờ nhỏ
+	Clock	Đồng hồ
+	Cloud	Đám mây
+	Curtain	Rèm
+	Diagonal (built in)	Đường chéo (có sẵn)
+	Horizontal Blinds	Mành ngang
+	Linear X	Tuyến tính X
+	Linear Y	Tuyến tính Y
+	Luma Mask	Mặt nạ độ sáng
+	Radial Bars	Thanh xuyên tâm
+	Spiral	Xoắn ốc
+	Spiral2	Xoắn ốc 2
+	Square2	Hình vuông 2
+	Square2 Bars	Hình vuông 2 thanh
+	Symmetric Clock	Đồng hồ đối xứng
 	Check Project…	Kiểm tra dự án…
+	Repair…	Sửa chữa…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Trước tiên, một bản sao chính xác của gói này được lưu trong {snapshot}, kèm bảng kê băm và nhật ký sửa chữa. Sau đó dự án hiện tại được xuất lại thành {package}. Gói và báo cáo của nó không bị thay đổi. Tiếp tục?
+	Repair started: {package} (exact copy: {snapshot})	Đã bắt đầu sửa chữa: {package} (bản sao chính xác: {snapshot})
+	Repair failed: {error}	Sửa chữa thất bại: {error}
+	the engine sent no plan	công cụ không gửi kế hoạch

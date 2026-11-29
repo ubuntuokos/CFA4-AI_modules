@@ -88,7 +88,7 @@ rögzített commithoz kötődik, és a beolvasott JSON-t ellenőrzi.
 ## 5. Átvételi szabály a natív Rust-motorhoz
 
 1. A natív szabályok a SMPTE-szabványokból és a nyilvános specifikációkból készülnek
-   (`AGENTS.md` §2), a crate README-jében rögzített kiadásokkal.
+   (`docs/rules/assets.md` §2), a crate README-jében rögzített kiadásokkal.
 2. A dcp_inspect **fekete dobozos referencia**: ugyanazon fixture-ökön összevetjük az eredményt
    (terv 8. pont, DCP-17).
 3. Ha egy konkrét logikát mégis portolunk (pl. ISDCF-névelemzés, JPEG 2000 cinema-fejlécszabályok),

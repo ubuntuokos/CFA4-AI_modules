@@ -4147,32 +4147,6 @@ export.summary	Low	nizka
 	Star	Zvezda
 	Width	Širina
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	Sferični video 360°
-	A profile is already called “{name}”.	Profil z imenom »{name}« že obstaja.
-	Applied sequence profile “{name}”	Uporabljen profil sekvence »{name}«
-	Apply to Sequence	Uporabi za sekvenco
-	Built-in profiles are kept: this is saved as a new profile.	Vgrajeni profili ostanejo nespremenjeni: to se shrani kot nov profil.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	Sekvence CFA4 so progresivne: z uporabo profila se ohranita velikost in hitrost
-	Deleted sequence profile “{name}”	Izbrisan profil sekvence »{name}«
-	Display Aspect Ratio:	Razmerje stranic prikaza:
-	Edit Sequence Profile	Uredi profil sekvence
-	Enter a description.	Vnesite opis.
-	Interlaced	Prepleteno
-	New Sequence Profile	Nov profil sekvence
-	New…	Novo…
-	Saved sequence profile “{name}”	Shranjen profil sekvence »{name}«
-	Sequence Profiles	Profili sekvenc
-	Sequence Profiles…	Profili sekvenc…
-	The description must be at most {n} characters.	Opis je lahko dolg največ {n} znakov.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Razmerje stranic prikaza se ne ujema z velikostjo sličice in razmerjem stranic slikovne pike.
-	The frame is too large.	Sličica je prevelika.
-	The frame rate must be at most 1000 fps.	Hitrost sličic je lahko največ 1000 fps.
-	The pixel aspect ratio must be at most 8:1 either way.	Razmerje stranic slikovne pike v nobeni smeri ne sme preseči 8:1.
-	not supported by CFA4 sequences yet: {what}	sekvence CFA4 še ne podpirajo: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, prikaz {dn}:{dd}, slikovne pike {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Video orodja
 	Audio Tools	Zvočna orodja
@@ -5036,4 +5010,77 @@ export.summary	Low	nizka
 	DNx Coding	Kodiranje DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Združljivo s FFmpeg (za orodja na osnovi FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Izklopljeno: kodirano po SMPTE ST 2019-1. Vklopljeno: kodirano tako, kot FFmpeg zapisuje DNx, za orodja na osnovi FFmpeg.
+	Average	Povprečje
+	Preserve Luminance	Ohrani svetlost
+	Spill Suppress	Zatiranje prelivanja
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Pospeševanje po opravilih
+	Accelerators (GPU / NPU)	Pospeševalniki (GPU / NPU)
+	Accelerators (GPU / NPU)…	Pospeševalniki (GPU / NPU)…
+	Codec	Kodek
+	Decode	Dekodiranje
+	Decoding & Encoding	Dekodiranje in kodiranje
+	Decoding & Encoding…	Dekodiranje in kodiranje…
+	Detect Again	Ponovno zaznaj
+	Detecting…	Zaznavanje…
+	Detection failed: {error}	Zaznavanje ni uspelo: {error}
+	Driver	Gonilnik
+	Encode	Kodiranje
+	Export ▸ {format}	Izvoz ▸ {format}
+	GStreamer backend: not available ({reason})	Zaledje GStreamer: ni na voljo ({reason})
+	GStreamer backend: not part of this build	Zaledje GStreamer: ni del te izgradnje
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	Zaledje GStreamer: {version} (nadomestek za datoteke, ki jih CFA4 ne odpre sam)
+	General compute	Splošno računanje
+	Hardware & Devices	Strojna oprema in naprave
+	Hardware decode	Strojno dekodiranje
+	Hardware decoder: {name}	Strojni dekodirnik: {name}
+	Hardware only	Samo strojno
+	Local AI	Lokalna UI
+	Local AI (speech, voices)	Lokalna UI (govor, glasovi)
+	Media & Playback	Mediji in predvajanje
+	No GPU or NPU found: everything runs on the CPU.	Ni najdenega GPU-ja ali NPU-ja: vse teče na procesorju.
+	Node	Vozlišče
+	Not used	Ni uporabljeno
+	Notes	Opombe
+	On this machine	Na tem računalniku
+	PCI ID	PCI ID
+	Preview, compositing and effects	Predogled, sestavljanje in učinki
+	Software	Programska oprema
+	Tried in this order	Preizkušeno v tem vrstnem redu
+	Unknown device	Neznana naprava
+	Vendor	Proizvajalec
+	Video decoding	Dekodiranje videa
+	Video encoding	Kodiranje videa
+	failed while running	spodletelo med izvajanjem
+	left out by the preference	izpuščeno zaradi nastavitve
+	no answer	ni odgovora
+	no suitable device	ni ustrezne naprave
+	not found	ni najdeno
+	not implemented yet	še ni izvedeno
+	not in this build	ni del te izgradnje
+	switched off in the settings	izklopljeno v nastavitvah
+	vendor-locked backends are switched off	na proizvajalca vezana zaledja so izklopljena
+	Bi Linear X	Bilinearno X
+	Bi Linear Y	Bilinearno Y
+	Burst	Izbruh
+	Checkerboard Small	Majhna šahovnica
+	Clock	Ura
+	Cloud	Oblak
+	Curtain	Zavesa
+	Diagonal (built in)	Diagonala (vgrajena)
+	Horizontal Blinds	Vodoravne žaluzije
+	Linear X	Linearno X
+	Linear Y	Linearno Y
+	Luma Mask	Maska svetlosti
+	Radial Bars	Radialni trakovi
+	Spiral	Spirala
+	Spiral2	Spirala 2
+	Square2	Kvadrat 2
+	Square2 Bars	Kvadrat 2 trakovi
+	Symmetric Clock	Simetrična ura
 	Check Project…	Preveri projekt…
+	Repair…	Popravi…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Najprej se natančna kopija tega paketa shrani v {snapshot} z manifestom zgoščenk in dnevnikom popravkov. Nato se trenutni projekt znova izvozi kot {package}. Paket in njegovo poročilo se ne spremenita. Nadaljujem?
+	Repair started: {package} (exact copy: {snapshot})	Popravilo se je začelo: {package} (natančna kopija: {snapshot})
+	Repair failed: {error}	Popravilo ni uspelo: {error}
+	the engine sent no plan	pogon ni poslal načrta

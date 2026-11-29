@@ -4144,32 +4144,6 @@ export.summary	Low	nízká
 	Navigation	Navigace
 	Panel	Panel
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	Sférické video 360°
-	A profile is already called “{name}”.	Profil s názvem „{name}“ už existuje.
-	Applied sequence profile “{name}”	Použit profil sekvence „{name}“
-	Apply to Sequence	Použít na sekvenci
-	Built-in profiles are kept: this is saved as a new profile.	Vestavěné profily zůstávají beze změny: uloží se jako nový profil.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	Sekvence CFA4 jsou progresivní: při použití profilu zůstane zachována jejich velikost a snímková frekvence
-	Deleted sequence profile “{name}”	Profil sekvence „{name}“ smazán
-	Display Aspect Ratio:	Poměr stran zobrazení:
-	Edit Sequence Profile	Upravit profil sekvence
-	Enter a description.	Zadejte popis.
-	Interlaced	Prokládané
-	New Sequence Profile	Nový profil sekvence
-	New…	Nový…
-	Saved sequence profile “{name}”	Profil sekvence „{name}“ uložen
-	Sequence Profiles	Profily sekvencí
-	Sequence Profiles…	Profily sekvencí…
-	The description must be at most {n} characters.	Popis může mít nejvýše {n} znaků.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Poměr stran zobrazení neodpovídá velikosti snímku a poměru stran pixelu.
-	The frame is too large.	Snímek je příliš velký.
-	The frame rate must be at most 1000 fps.	Snímková frekvence může být nejvýše 1000 fps.
-	The pixel aspect ratio must be at most 8:1 either way.	Poměr stran pixelu nesmí v žádném směru překročit 8:1.
-	not supported by CFA4 sequences yet: {what}	sekvence CFA4 zatím nepodporují: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, zobrazení {dn}:{dd}, pixely {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Video nástroje
 	Audio Tools	Zvukové nástroje
@@ -5033,4 +5007,77 @@ export.summary	Low	nízká
 	DNx Coding	Kódování DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Kompatibilní s FFmpeg (pro nástroje založené na FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Vypnuto: kódování podle SMPTE ST 2019-1. Zapnuto: kódování tak, jak DNx zapisuje FFmpeg, pro nástroje postavené na FFmpeg.
+	Average	Průměr
+	Preserve Luminance	Zachovat jas
+	Spill Suppress	Potlačení rozlivu
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Akcelerace podle úlohy
+	Accelerators (GPU / NPU)	Akcelerátory (GPU / NPU)
+	Accelerators (GPU / NPU)…	Akcelerátory (GPU / NPU)…
+	Codec	Kodek
+	Decode	Dekódování
+	Decoding & Encoding	Dekódování a kódování
+	Decoding & Encoding…	Dekódování a kódování…
+	Detect Again	Znovu zjistit
+	Detecting…	Zjišťování…
+	Detection failed: {error}	Zjištění selhalo: {error}
+	Driver	Ovladač
+	Encode	Kódování
+	Export ▸ {format}	Export ▸ {format}
+	GStreamer backend: not available ({reason})	Podpůrná vrstva GStreamer: není k dispozici ({reason})
+	GStreamer backend: not part of this build	Podpůrná vrstva GStreamer: není součástí tohoto sestavení
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	Podpůrná vrstva GStreamer: {version} (záloha pro soubory, které CFA4 neotevře sám)
+	General compute	Obecné výpočty
+	Hardware & Devices	Hardware a zařízení
+	Hardware decode	Hardwarové dekódování
+	Hardware decoder: {name}	Hardwarový dekodér: {name}
+	Hardware only	Pouze hardwarově
+	Local AI	Místní AI
+	Local AI (speech, voices)	Místní AI (řeč, hlasy)
+	Media & Playback	Média a přehrávání
+	No GPU or NPU found: everything runs on the CPU.	Nebyla nalezena žádná GPU ani NPU: vše běží na procesoru.
+	Node	Uzel
+	Not used	Nepoužito
+	Notes	Poznámky
+	On this machine	Na tomto počítači
+	PCI ID	PCI ID
+	Preview, compositing and effects	Náhled, kompozice a efekty
+	Software	Software
+	Tried in this order	Zkoušeno v tomto pořadí
+	Unknown device	Neznámé zařízení
+	Vendor	Výrobce
+	Video decoding	Dekódování videa
+	Video encoding	Kódování videa
+	failed while running	selhalo za běhu
+	left out by the preference	vynecháno podle předvolby
+	no answer	bez odpovědi
+	no suitable device	žádné vhodné zařízení
+	not found	nenalezeno
+	not implemented yet	zatím neimplementováno
+	not in this build	není součástí tohoto sestavení
+	switched off in the settings	vypnuto v nastavení
+	vendor-locked backends are switched off	podpůrné vrstvy vázané na výrobce jsou vypnuté
+	Bi Linear X	Bilineární X
+	Bi Linear Y	Bilineární Y
+	Burst	Výbuch
+	Checkerboard Small	Malá šachovnice
+	Clock	Hodiny
+	Cloud	Mrak
+	Curtain	Opona
+	Diagonal (built in)	Úhlopříčka (vestavěná)
+	Horizontal Blinds	Vodorovné žaluzie
+	Linear X	Lineární X
+	Linear Y	Lineární Y
+	Luma Mask	Maska jasu
+	Radial Bars	Radiální pruhy
+	Spiral	Spirála
+	Spiral2	Spirála 2
+	Square2	Čtverec 2
+	Square2 Bars	Čtverec 2 pruhy
+	Symmetric Clock	Souměrné hodiny
 	Check Project…	Zkontrolovat projekt…
+	Repair…	Opravit…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Nejprve se uloží přesná kopie tohoto balíčku do {snapshot} s manifestem hashů a protokolem oprav. Aktuální projekt se pak znovu exportuje jako {package}. Balíček a jeho zpráva se nemění. Pokračovat?
+	Repair started: {package} (exact copy: {snapshot})	Oprava zahájena: {package} (přesná kopie: {snapshot})
+	Repair failed: {error}	Oprava selhala: {error}
+	the engine sent no plan	modul neposlal plán

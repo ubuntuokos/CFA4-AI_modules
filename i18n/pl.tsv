@@ -4144,32 +4144,6 @@ export.summary	Low	niska
 	Contains	Zawiera
 	Navigation	Nawigacja
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	Wideo sferyczne 360°
-	A profile is already called “{name}”.	Profil o nazwie „{name}” już istnieje.
-	Applied sequence profile “{name}”	Zastosowano profil sekwencji „{name}”
-	Apply to Sequence	Zastosuj do sekwencji
-	Built-in profiles are kept: this is saved as a new profile.	Wbudowane profile pozostają bez zmian: zostanie zapisany jako nowy profil.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	Sekwencje CFA4 są progresywne: zastosowanie profilu zachowuje jego rozmiar i liczbę klatek
-	Deleted sequence profile “{name}”	Usunięto profil sekwencji „{name}”
-	Display Aspect Ratio:	Proporcje obrazu:
-	Edit Sequence Profile	Edytuj profil sekwencji
-	Enter a description.	Wpisz opis.
-	Interlaced	Z przeplotem
-	New Sequence Profile	Nowy profil sekwencji
-	New…	Nowy…
-	Saved sequence profile “{name}”	Zapisano profil sekwencji „{name}”
-	Sequence Profiles	Profile sekwencji
-	Sequence Profiles…	Profile sekwencji…
-	The description must be at most {n} characters.	Opis może mieć najwyżej {n} znaków.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Proporcje obrazu nie pasują do rozmiaru klatki i proporcji piksela.
-	The frame is too large.	Klatka jest za duża.
-	The frame rate must be at most 1000 fps.	Liczba klatek może wynosić najwyżej 1000 kl./s.
-	The pixel aspect ratio must be at most 8:1 either way.	Proporcje piksela nie mogą przekraczać 8:1 w żadną stronę.
-	not supported by CFA4 sequences yet: {what}	jeszcze nieobsługiwane w sekwencjach CFA4: {what}
-	{rate} fps	{rate} kl./s
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, obraz {dn}:{dd}, piksele {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Narzędzia wideo
 	Audio Tools	Narzędzia audio
@@ -5033,4 +5007,77 @@ export.summary	Low	niska
 	DNx Coding	Kodowanie DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Zgodne z FFmpeg (dla narzędzi opartych na FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Wyłączone: kodowanie zgodnie z SMPTE ST 2019-1. Włączone: kodowanie tak, jak FFmpeg zapisuje DNx, dla narzędzi opartych na FFmpeg.
+	Average	Średnia
+	Preserve Luminance	Zachowaj luminancję
+	Spill Suppress	Tłumienie rozlewu
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Akceleracja według zadania
+	Accelerators (GPU / NPU)	Akceleratory (GPU / NPU)
+	Accelerators (GPU / NPU)…	Akceleratory (GPU / NPU)…
+	Codec	Kodek
+	Decode	Dekodowanie
+	Decoding & Encoding	Dekodowanie i kodowanie
+	Decoding & Encoding…	Dekodowanie i kodowanie…
+	Detect Again	Wykryj ponownie
+	Detecting…	Wykrywanie…
+	Detection failed: {error}	Wykrywanie nie powiodło się: {error}
+	Driver	Sterownik
+	Encode	Kodowanie
+	Export ▸ {format}	Eksport ▸ {format}
+	GStreamer backend: not available ({reason})	Zaplecze GStreamer: niedostępne ({reason})
+	GStreamer backend: not part of this build	Zaplecze GStreamer: nie wchodzi w skład tej kompilacji
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	Zaplecze GStreamer: {version} (rozwiązanie zapasowe dla plików, których CFA4 nie otwiera sam)
+	General compute	Obliczenia ogólne
+	Hardware & Devices	Sprzęt i urządzenia
+	Hardware decode	Dekodowanie sprzętowe
+	Hardware decoder: {name}	Dekoder sprzętowy: {name}
+	Hardware only	Tylko sprzętowo
+	Local AI	Lokalna SI
+	Local AI (speech, voices)	Lokalna SI (mowa, głosy)
+	Media & Playback	Multimedia i odtwarzanie
+	No GPU or NPU found: everything runs on the CPU.	Nie znaleziono GPU ani NPU: wszystko działa na procesorze.
+	Node	Węzeł
+	Not used	Nieużywane
+	Notes	Uwagi
+	On this machine	Na tym komputerze
+	PCI ID	Identyfikator PCI
+	Preview, compositing and effects	Podgląd, komponowanie i efekty
+	Software	Oprogramowanie
+	Tried in this order	Próbowane w tej kolejności
+	Unknown device	Nieznane urządzenie
+	Vendor	Producent
+	Video decoding	Dekodowanie wideo
+	Video encoding	Kodowanie wideo
+	failed while running	błąd podczas działania
+	left out by the preference	pominięte przez preferencję
+	no answer	brak odpowiedzi
+	no suitable device	brak odpowiedniego urządzenia
+	not found	nie znaleziono
+	not implemented yet	jeszcze niezaimplementowane
+	not in this build	nie wchodzi w skład tej kompilacji
+	switched off in the settings	wyłączone w ustawieniach
+	vendor-locked backends are switched off	zaplecza powiązane z producentem są wyłączone
+	Bi Linear X	Dwuliniowy X
+	Bi Linear Y	Dwuliniowy Y
+	Burst	Wybuch
+	Checkerboard Small	Mała szachownica
+	Clock	Zegar
+	Cloud	Chmura
+	Curtain	Kurtyna
+	Diagonal (built in)	Przekątna (wbudowana)
+	Horizontal Blinds	Żaluzje poziome
+	Linear X	Liniowy X
+	Linear Y	Liniowy Y
+	Luma Mask	Maska luminancji
+	Radial Bars	Pasy radialne
+	Spiral	Spirala
+	Spiral2	Spirala 2
+	Square2	Kwadrat 2
+	Square2 Bars	Kwadrat 2 pasy
+	Symmetric Clock	Zegar symetryczny
 	Check Project…	Sprawdź projekt…
+	Repair…	Napraw…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Najpierw dokładna kopia tego pakietu jest zachowywana w {snapshot}, z manifestem skrótów i dziennikiem napraw. Następnie bieżący projekt jest eksportowany ponownie jako {package}. Pakiet i jego raport nie są zmieniane. Kontynuować?
+	Repair started: {package} (exact copy: {snapshot})	Naprawa rozpoczęta: {package} (dokładna kopia: {snapshot})
+	Repair failed: {error}	Naprawa nie powiodła się: {error}
+	the engine sent no plan	silnik nie wysłał planu

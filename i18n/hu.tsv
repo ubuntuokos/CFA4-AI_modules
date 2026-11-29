@@ -4166,32 +4166,6 @@ export.summary	Low	alacsony
 # Smart Cut audio (WP-09b)
 	Audio copied: {tracks}	Hang másolva: {tracks}
 	Audio track {track} is not copied: {why}	A(z) {track}. hangsáv nem kerül át: {why}
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	360°-os gömbpanoráma-videó
-	A profile is already called “{name}”.	Már van „{name}” nevű profil.
-	Applied sequence profile “{name}”	A(z) „{name}” szekvenciaprofil alkalmazva
-	Apply to Sequence	Alkalmazás a szekvenciára
-	Built-in profiles are kept: this is saved as a new profile.	A beépített profilok nem változnak: ez új profilként mentődik.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	A CFA4 szekvenciái progresszívek: a profil alkalmazásakor a méret és a képkockasebesség marad érvényben
-	Deleted sequence profile “{name}”	A(z) „{name}” szekvenciaprofil törölve
-	Display Aspect Ratio:	Megjelenítési képarány:
-	Edit Sequence Profile	Szekvenciaprofil szerkesztése
-	Enter a description.	Adjon meg egy leírást.
-	Interlaced	Váltottsoros
-	New Sequence Profile	Új szekvenciaprofil
-	New…	Új…
-	Saved sequence profile “{name}”	A(z) „{name}” szekvenciaprofil mentve
-	Sequence Profiles	Szekvenciaprofilok
-	Sequence Profiles…	Szekvenciaprofilok…
-	The description must be at most {n} characters.	A leírás legfeljebb {n} karakter lehet.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	A megjelenítési képarány nem egyezik a képmérettel és a pixelaránnyal.
-	The frame is too large.	A képkocka túl nagy.
-	The frame rate must be at most 1000 fps.	A képkockasebesség legfeljebb 1000 fps lehet.
-	The pixel aspect ratio must be at most 8:1 either way.	A pixelarány egyik irányban sem lehet nagyobb 8:1-nél.
-	not supported by CFA4 sequences yet: {what}	a CFA4 szekvenciái még nem támogatják: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, megjelenítés {dn}:{dd}, pixelek {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Videoeszközök
 	Audio Tools	Hangeszközök
@@ -5065,6 +5039,82 @@ export.summary	Low	alacsony
 	DNx Coding	DNx-kódolás
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-kompatibilis (FFmpeg-alapú eszközökhöz)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Ki: SMPTE ST 2019-1 szerinti kódolás. Be: úgy kódol, ahogy az FFmpeg írja a DNx-et, FFmpeg-re épülő eszközökhöz.
+	Average	Átlag
+	Preserve Luminance	Fényerő megtartása
+	Spill Suppress	Színszóródás-elnyomás
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Gyorsítás munkatípusonként
+	Accelerators (GPU / NPU)	Gyorsítók (GPU / NPU)
+	Accelerators (GPU / NPU)…	Gyorsítók (GPU / NPU)…
+	Codec	Kodek
+	Decode	Dekódolás
+	Decoding & Encoding	Dekódolás és kódolás
+	Decoding & Encoding…	Dekódolás és kódolás…
+	Detect Again	Felismerés újra
+	Detecting…	Felismerés…
+	Detection failed: {error}	A felismerés nem sikerült: {error}
+	Driver	Meghajtó
+	Encode	Kódolás
+	Export ▸ {format}	Exportálás ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer-háttér: nem érhető el ({reason})
+	GStreamer backend: not part of this build	GStreamer-háttér: nincs benne ebben a buildben
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer-háttér: {version} (tartalék azokhoz a fájlokhoz, amelyeket a CFA4 maga nem nyit meg)
+	General compute	Általános számítás
+	Hardware & Devices	Hardver és eszközök
+	Hardware decode	Hardveres dekódolás
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Hardveres dekóder: nincs ({reason}). A H.264 és a HEVC hardveres dekódolásához telepítsd a GPU gyártójának meghajtóját (NVIDIA: a saját meghajtója; AMD / Intel: a VA-API meghajtó).
+	Hardware decoder: {name}	Hardveres dekóder: {name}
+	Hardware only	Csak hardveresen
+	Local AI	Helyi MI
+	Local AI (speech, voices)	Helyi MI (beszéd, hangok)
+	Media & Playback	Média és lejátszás
+	No GPU or NPU found: everything runs on the CPU.	Nincs GPU vagy NPU: minden a processzoron fut.
+	Node	Csomópont
+	Not used	Nem használt
+	Notes	Megjegyzések
+	On this machine	Ezen a gépen
+	PCI ID	PCI-azonosító
+	Preview, compositing and effects	Előnézet, kompozitálás és effektek
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Csak olvasható: a CFA4 felsorolja a rendszer által jelentett GPU-kat és NPU-kat, és itt semmit nem módosít. Minden feladat a processzoron is fut, ha egyik gyorsító sem veheti át.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Csak olvasható: mit dekódol és kódol itt a CFA4. A saját szoftveres kodekjei mindig működnek; bekapcsolt hardveres dekódolásnál a hardveres dekóder átveszi az általa támogatott folyamokat, és bármilyen hibánál visszaadja őket a szoftveresnek.
+	Software	Szoftveres
+	Tried in this order	Próbálási sorrend
+	Unknown device	Ismeretlen eszköz
+	Vendor	Gyártó
+	Video decoding	Videódekódolás
+	Video encoding	Videókódolás
+	failed while running	futás közben hibázott
+	left out by the preference	a beállítás kihagyta
+	no answer	nincs válasz
+	no suitable device	nincs megfelelő eszköz
+	not found	nem található
+	not implemented yet	még nincs megvalósítva
+	not in this build	nincs benne ebben a buildben
+	switched off in the settings	a beállításokban kikapcsolva
+	vendor-locked backends are switched off	a gyártóhoz kötött hátterek ki vannak kapcsolva
+	Bi Linear X	Bilineáris X
+	Bi Linear Y	Bilineáris Y
+	Burst	Robbanás
+	Checkerboard Small	Kis sakktábla
+	Clock	Óra
+	Cloud	Felhő
+	Curtain	Függöny
+	Diagonal (built in)	Átlós (beépített)
+	Horizontal Blinds	Vízszintes redőny
+	Linear X	Lineáris X
+	Linear Y	Lineáris Y
+	Luma Mask	Luma maszk
+	Radial Bars	Sugaras sávok
+	Spiral	Spirál
+	Spiral2	Spirál 2
+	Square2	Négyzet 2
+	Square2 Bars	Négyzet 2 sávok
+	Symmetric Clock	Szimmetrikus óra
 	Check Project…	Projekt ellenőrzése…
 	Sequence Profile:	Szekvenciaprofil:
 	Sequence Profile	Szekvenciaprofil
+	Repair…	Javítás…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Először pontos másolat készül erről a csomagról ide: {snapshot}, hash-jegyzékkel és javítási naplóval. Ezután a jelenlegi projekt újra exportálódik {package} néven. A csomag és a jelentése nem változik. Folytatja?
+	Repair started: {package} (exact copy: {snapshot})	A javítás elindult: {package} (pontos másolat: {snapshot})
+	Repair failed: {error}	A javítás nem sikerült: {error}
+	the engine sent no plan	a motor nem küldött tervet

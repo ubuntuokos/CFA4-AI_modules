@@ -4152,32 +4152,6 @@
 	None (RFC 5646 tag, e.g. en-US)	Tidak ada (tag RFC 5646, mis. id-ID)
 	ISDCF name	Nama ISDCF
 	Name the DCP folder by the Digital Cinema Naming Convention	Namai folder DCP menurut Digital Cinema Naming Convention
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	Video sferis 360°
-	A profile is already called “{name}”.	Sudah ada profil bernama “{name}”.
-	Applied sequence profile “{name}”	Profil sekuens “{name}” diterapkan
-	Apply to Sequence	Terapkan ke Sekuens
-	Built-in profiles are kept: this is saved as a new profile.	Profil bawaan tetap dipertahankan: ini disimpan sebagai profil baru.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	Sekuens CFA4 bersifat progresif: menerapkan profil mempertahankan ukuran dan lajunya
-	Deleted sequence profile “{name}”	Profil sekuens “{name}” dihapus
-	Display Aspect Ratio:	Rasio Aspek Tampilan:
-	Edit Sequence Profile	Edit Profil Sekuens
-	Enter a description.	Masukkan deskripsi.
-	Interlaced	Interlaced
-	New Sequence Profile	Profil Sekuens Baru
-	New…	Baru…
-	Saved sequence profile “{name}”	Profil sekuens “{name}” disimpan
-	Sequence Profiles	Profil Sekuens
-	Sequence Profiles…	Profil Sekuens…
-	The description must be at most {n} characters.	Deskripsi paling banyak {n} karakter.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Rasio aspek tampilan tidak cocok dengan ukuran frame dan rasio aspek piksel.
-	The frame is too large.	Frame terlalu besar.
-	The frame rate must be at most 1000 fps.	Laju frame paling tinggi 1000 fps.
-	The pixel aspect ratio must be at most 8:1 either way.	Rasio aspek piksel paling tinggi 8:1 ke arah mana pun.
-	not supported by CFA4 sequences yet: {what}	belum didukung oleh sekuens CFA4: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, tampilan {dn}:{dd}, piksel {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Alat video
 	Audio Tools	Alat audio
@@ -5041,4 +5015,77 @@
 	DNx Coding	Pengodean DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Kompatibel dengan FFmpeg (untuk alat berbasis FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Mati: dienkode menurut SMPTE ST 2019-1. Nyala: dienkode seperti FFmpeg menulis DNx, untuk alat yang dibangun di atas FFmpeg.
+	Average	Rata-rata
+	Preserve Luminance	Pertahankan luminans
+	Spill Suppress	Penekan limpahan warna
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Akselerasi per tugas
+	Accelerators (GPU / NPU)	Akselerator (GPU / NPU)
+	Accelerators (GPU / NPU)…	Akselerator (GPU / NPU)…
+	Codec	Codec
+	Decode	Dekode
+	Decoding & Encoding	Dekode dan enkode
+	Decoding & Encoding…	Dekode dan enkode…
+	Detect Again	Deteksi lagi
+	Detecting…	Mendeteksi…
+	Detection failed: {error}	Deteksi gagal: {error}
+	Driver	Driver
+	Encode	Enkode
+	Export ▸ {format}	Ekspor ▸ {format}
+	GStreamer backend: not available ({reason})	Backend GStreamer: tidak tersedia ({reason})
+	GStreamer backend: not part of this build	Backend GStreamer: tidak termasuk dalam build ini
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	Backend GStreamer: {version} (cadangan untuk berkas yang tidak dibuka sendiri oleh CFA4)
+	General compute	Komputasi umum
+	Hardware & Devices	Perangkat keras dan perangkat
+	Hardware decode	Dekode perangkat keras
+	Hardware decoder: {name}	Dekoder perangkat keras: {name}
+	Hardware only	Hanya perangkat keras
+	Local AI	AI lokal
+	Local AI (speech, voices)	AI lokal (ucapan, suara)
+	Media & Playback	Media dan pemutaran
+	No GPU or NPU found: everything runs on the CPU.	Tidak ada GPU atau NPU: semuanya berjalan di CPU.
+	Node	Node
+	Not used	Tidak digunakan
+	Notes	Catatan
+	On this machine	Di komputer ini
+	PCI ID	ID PCI
+	Preview, compositing and effects	Pratinjau, komposisi, dan efek
+	Software	Perangkat lunak
+	Tried in this order	Dicoba dengan urutan ini
+	Unknown device	Perangkat tidak dikenal
+	Vendor	Vendor
+	Video decoding	Dekode video
+	Video encoding	Enkode video
+	failed while running	gagal saat berjalan
+	left out by the preference	dikecualikan oleh preferensi
+	no answer	tidak ada jawaban
+	no suitable device	tidak ada perangkat yang sesuai
+	not found	tidak ditemukan
+	not implemented yet	belum diimplementasikan
+	not in this build	tidak termasuk dalam build ini
+	switched off in the settings	dimatikan di pengaturan
+	vendor-locked backends are switched off	backend yang terikat vendor dimatikan
+	Bi Linear X	Bilinear X
+	Bi Linear Y	Bilinear Y
+	Burst	Ledakan
+	Checkerboard Small	Papan catur kecil
+	Clock	Jam
+	Cloud	Awan
+	Curtain	Tirai
+	Diagonal (built in)	Diagonal (bawaan)
+	Horizontal Blinds	Kerai horizontal
+	Linear X	Linear X
+	Linear Y	Linear Y
+	Luma Mask	Masker luma
+	Radial Bars	Batang radial
+	Spiral	Spiral
+	Spiral2	Spiral 2
+	Square2	Persegi 2
+	Square2 Bars	Persegi 2 batang
+	Symmetric Clock	Jam simetris
 	Check Project…	Periksa Proyek…
+	Repair…	Perbaiki…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Pertama, salinan persis paket ini disimpan di {snapshot}, dengan manifes hash dan log perbaikan. Lalu proyek saat ini diekspor ulang sebagai {package}. Paket dan laporannya tidak diubah. Lanjutkan?
+	Repair started: {package} (exact copy: {snapshot})	Perbaikan dimulai: {package} (salinan persis: {snapshot})
+	Repair failed: {error}	Perbaikan gagal: {error}
+	the engine sent no plan	mesin tidak mengirim rencana

@@ -4153,32 +4153,6 @@
 	None (RFC 5646 tag, e.g. en-US)	なし（RFC 5646 タグ、例: ja-JP）
 	ISDCF name	ISDCF 名
 	Name the DCP folder by the Digital Cinema Naming Convention	DCP フォルダーに Digital Cinema Naming Convention に従って名前を付ける
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	360° 全天球ビデオ
-	A profile is already called “{name}”.	「{name}」という名前のプロファイルは既にあります。
-	Applied sequence profile “{name}”	シーケンスプロファイル「{name}」を適用しました
-	Apply to Sequence	シーケンスに適用
-	Built-in profiles are kept: this is saved as a new profile.	組み込みプロファイルは変更されません。新しいプロファイルとして保存されます。
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	CFA4 のシーケンスはプログレッシブです。プロファイルを適用してもサイズとレートは保持されます
-	Deleted sequence profile “{name}”	シーケンスプロファイル「{name}」を削除しました
-	Display Aspect Ratio:	表示アスペクト比:
-	Edit Sequence Profile	シーケンスプロファイルを編集
-	Enter a description.	説明を入力してください。
-	Interlaced	インターレース
-	New Sequence Profile	新規シーケンスプロファイル
-	New…	新規…
-	Saved sequence profile “{name}”	シーケンスプロファイル「{name}」を保存しました
-	Sequence Profiles	シーケンスプロファイル
-	Sequence Profiles…	シーケンスプロファイル…
-	The description must be at most {n} characters.	説明は {n} 文字以内にしてください。
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	表示アスペクト比がフレームサイズとピクセルアスペクト比に一致しません。
-	The frame is too large.	フレームが大きすぎます。
-	The frame rate must be at most 1000 fps.	フレームレートは 1000 fps 以下にしてください。
-	The pixel aspect ratio must be at most 8:1 either way.	ピクセルアスペクト比はどちらの向きでも 8:1 以下にしてください。
-	not supported by CFA4 sequences yet: {what}	CFA4 のシーケンスではまだサポートされていません: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}、表示 {dn}:{dd}、ピクセル {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	ビデオツール
 	Audio Tools	オーディオツール
@@ -5042,4 +5016,77 @@
 	DNx Coding	DNx のエンコード
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg 互換 (FFmpeg ベースのツール向け)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	オフ: SMPTE ST 2019-1 に従ってエンコードします。オン: FFmpeg が DNx を書き出す方法でエンコードします (FFmpeg ベースのツール向け)。
+	Average	平均
+	Preserve Luminance	輝度を保持
+	Spill Suppress	スピル抑制
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	ジョブごとのアクセラレーション
+	Accelerators (GPU / NPU)	アクセラレータ (GPU / NPU)
+	Accelerators (GPU / NPU)…	アクセラレータ (GPU / NPU)…
+	Codec	コーデック
+	Decode	デコード
+	Decoding & Encoding	デコードとエンコード
+	Decoding & Encoding…	デコードとエンコード…
+	Detect Again	再検出
+	Detecting…	検出中…
+	Detection failed: {error}	検出に失敗しました: {error}
+	Driver	ドライバー
+	Encode	エンコード
+	Export ▸ {format}	書き出し ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer バックエンド: 利用不可 ({reason})
+	GStreamer backend: not part of this build	GStreamer バックエンド: このビルドには含まれていません
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer バックエンド: {version} (CFA4 が自分で開けないファイル用の代替手段)
+	General compute	汎用計算
+	Hardware & Devices	ハードウェアとデバイス
+	Hardware decode	ハードウェアデコード
+	Hardware decoder: {name}	ハードウェアデコーダー: {name}
+	Hardware only	ハードウェアのみ
+	Local AI	ローカル AI
+	Local AI (speech, voices)	ローカル AI (音声認識、音声合成)
+	Media & Playback	メディアと再生
+	No GPU or NPU found: everything runs on the CPU.	GPU も NPU も見つかりません: すべて CPU で実行されます。
+	Node	ノード
+	Not used	未使用
+	Notes	メモ
+	On this machine	このマシン
+	PCI ID	PCI ID
+	Preview, compositing and effects	プレビュー、合成、エフェクト
+	Software	ソフトウェア
+	Tried in this order	試行順
+	Unknown device	不明なデバイス
+	Vendor	ベンダー
+	Video decoding	ビデオデコード
+	Video encoding	ビデオエンコード
+	failed while running	実行中に失敗
+	left out by the preference	設定により除外
+	no answer	応答なし
+	no suitable device	適したデバイスがありません
+	not found	見つかりません
+	not implemented yet	未実装
+	not in this build	このビルドには含まれていません
+	switched off in the settings	設定でオフ
+	vendor-locked backends are switched off	ベンダー固有のバックエンドはオフです
+	Bi Linear X	バイリニア X
+	Bi Linear Y	バイリニア Y
+	Burst	バースト
+	Checkerboard Small	小さい市松模様
+	Clock	時計
+	Cloud	雲
+	Curtain	カーテン
+	Diagonal (built in)	斜め（内蔵）
+	Horizontal Blinds	横ブラインド
+	Linear X	リニア X
+	Linear Y	リニア Y
+	Luma Mask	輝度マスク
+	Radial Bars	放射状バー
+	Spiral	スパイラル
+	Spiral2	スパイラル 2
+	Square2	スクエア 2
+	Square2 Bars	スクエア 2 バー
+	Symmetric Clock	対称時計
 	Check Project…	プロジェクトをチェック…
+	Repair…	修復…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	まずこのパッケージの完全なコピーを、ハッシュのマニフェストと修復ログとともに {snapshot} に保存します。その後、現在のプロジェクトを {package} として再度書き出します。パッケージとそのレポートは変更されません。続行しますか?
+	Repair started: {package} (exact copy: {snapshot})	修復を開始しました: {package}(完全なコピー: {snapshot})
+	Repair failed: {error}	修復に失敗しました: {error}
+	the engine sent no plan	エンジンから計画が届きませんでした

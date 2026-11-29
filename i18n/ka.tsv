@@ -4147,32 +4147,6 @@ export.summary	Low	დაბალი
 	Baseline	საბაზისო ხაზი
 	Accent Color	აქცენტის ფერი
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	360° სფერული ვიდეო
-	A profile is already called “{name}”.	პროფილი სახელით „{name}“ უკვე არსებობს.
-	Applied sequence profile “{name}”	გამოყენებულია თანმიმდევრობის პროფილი „{name}“
-	Apply to Sequence	თანმიმდევრობაზე გამოყენება
-	Built-in profiles are kept: this is saved as a new profile.	ჩაშენებული პროფილები უცვლელი რჩება: ეს შეინახება როგორც ახალი პროფილი.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	CFA4-ის თანმიმდევრობები პროგრესულია: პროფილის გამოყენებისას ზომა და სიხშირე უცვლელი რჩება
-	Deleted sequence profile “{name}”	წაიშალა თანმიმდევრობის პროფილი „{name}“
-	Display Aspect Ratio:	ჩვენების თანაფარდობა:
-	Edit Sequence Profile	თანმიმდევრობის პროფილის რედაქტირება
-	Enter a description.	შეიყვანეთ აღწერა.
-	Interlaced	ჩახლართული
-	New Sequence Profile	ახალი თანმიმდევრობის პროფილი
-	New…	ახალი…
-	Saved sequence profile “{name}”	შენახულია თანმიმდევრობის პროფილი „{name}“
-	Sequence Profiles	თანმიმდევრობის პროფილები
-	Sequence Profiles…	თანმიმდევრობის პროფილები…
-	The description must be at most {n} characters.	აღწერა შეიძლება იყოს მაქსიმუმ {n} სიმბოლო.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	ჩვენების თანაფარდობა არ შეესაბამება კადრის ზომასა და პიქსელის თანაფარდობას.
-	The frame is too large.	კადრი ზედმეტად დიდია.
-	The frame rate must be at most 1000 fps.	კადრების სიხშირე შეიძლება იყოს მაქსიმუმ 1000 fps.
-	The pixel aspect ratio must be at most 8:1 either way.	პიქსელის თანაფარდობა არცერთი მიმართულებით არ შეიძლება აღემატებოდეს 8:1-ს.
-	not supported by CFA4 sequences yet: {what}	CFA4-ის თანმიმდევრობებში ჯერ არ არის მხარდაჭერილი: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, ჩვენება {dn}:{dd}, პიქსელები {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	ვიდეო ხელსაწყოები
 	Audio Tools	აუდიო ხელსაწყოები
@@ -5036,4 +5010,77 @@ export.summary	Low	დაბალი
 	DNx Coding	DNx-ის კოდირება
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg-თან თავსებადი (FFmpeg-ზე დაფუძნებული ხელსაწყოებისთვის)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	გამორთული: კოდირება SMPTE ST 2019-1-ის მიხედვით. ჩართული: კოდირება ისე, როგორც FFmpeg წერს DNx-ს, FFmpeg-ზე აგებული ხელსაწყოებისთვის.
+	Average	საშუალო
+	Preserve Luminance	სიკაშკაშის შენარჩუნება
+	Spill Suppress	გადასვლის ჩახშობა
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	აჩქარება ამოცანების მიხედვით
+	Accelerators (GPU / NPU)	ამაჩქარებლები (GPU / NPU)
+	Accelerators (GPU / NPU)…	ამაჩქარებლები (GPU / NPU)…
+	Codec	კოდეკი
+	Decode	დეკოდირება
+	Decoding & Encoding	დეკოდირება და კოდირება
+	Decoding & Encoding…	დეკოდირება და კოდირება…
+	Detect Again	ხელახლა აღმოჩენა
+	Detecting…	აღმოჩენა…
+	Detection failed: {error}	აღმოჩენა ვერ მოხერხდა: {error}
+	Driver	დრაივერი
+	Encode	კოდირება
+	Export ▸ {format}	ექსპორტი ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer-ის მოდული: მიუწვდომელია ({reason})
+	GStreamer backend: not part of this build	GStreamer-ის მოდული: ამ აწყობაში არ შედის
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer-ის მოდული: {version} (სათადარიგო გზა ფაილებისთვის, რომლებსაც CFA4 თავად ვერ ხსნის)
+	General compute	ზოგადი გამოთვლები
+	Hardware & Devices	აპარატურა და მოწყობილობები
+	Hardware decode	აპარატული დეკოდირება
+	Hardware decoder: {name}	აპარატული დეკოდერი: {name}
+	Hardware only	მხოლოდ აპარატულად
+	Local AI	ლოკალური AI
+	Local AI (speech, voices)	ლოკალური AI (მეტყველება, ხმები)
+	Media & Playback	მედია და დაკვრა
+	No GPU or NPU found: everything runs on the CPU.	GPU ან NPU ვერ მოიძებნა: ყველაფერი პროცესორზე სრულდება.
+	Node	კვანძი
+	Not used	არ გამოიყენება
+	Notes	შენიშვნები
+	On this machine	ამ კომპიუტერზე
+	PCI ID	PCI ID
+	Preview, compositing and effects	გადახედვა, კომპოზიცია და ეფექტები
+	Software	პროგრამული
+	Tried in this order	ცდილი ამ თანმიმდევრობით
+	Unknown device	უცნობი მოწყობილობა
+	Vendor	მწარმოებელი
+	Video decoding	ვიდეოს დეკოდირება
+	Video encoding	ვიდეოს კოდირება
+	failed while running	შესრულებისას ჩავარდა
+	left out by the preference	გამოტოვებულია პარამეტრით
+	no answer	პასუხი არ არის
+	no suitable device	შესაფერისი მოწყობილობა არ არის
+	not found	ვერ მოიძებნა
+	not implemented yet	ჯერ არ არის რეალიზებული
+	not in this build	ამ აწყობაში არ შედის
+	switched off in the settings	გამორთულია პარამეტრებში
+	vendor-locked backends are switched off	მწარმოებელზე მიბმული მოდულები გამორთულია
+	Bi Linear X	ბილინეარული X
+	Bi Linear Y	ბილინეარული Y
+	Burst	აფეთქება
+	Checkerboard Small	პატარა ჭადრაკის დაფა
+	Clock	საათი
+	Cloud	ღრუბელი
+	Curtain	ფარდა
+	Diagonal (built in)	დიაგონალი (ჩაშენებული)
+	Horizontal Blinds	ჰორიზონტალური ჟალუზი
+	Linear X	ხაზოვანი X
+	Linear Y	ხაზოვანი Y
+	Luma Mask	ლუმას ნიღაბი
+	Radial Bars	რადიალური ზოლები
+	Spiral	სპირალი
+	Spiral2	სპირალი 2
+	Square2	კვადრატი 2
+	Square2 Bars	კვადრატი 2 ზოლები
+	Symmetric Clock	სიმეტრიული საათი
 	Check Project…	პროექტის შემოწმება…
+	Repair…	შეკეთება…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	ჯერ ამ პაკეტის ზუსტი ასლი ინახება {snapshot}-ში ჰეშების მანიფესტითა და შეკეთების ჟურნალით. შემდეგ მიმდინარე პროექტი ხელახლა ექსპორტდება როგორც {package}. პაკეტი და მისი ანგარიში არ იცვლება. გაგრძელება?
+	Repair started: {package} (exact copy: {snapshot})	შეკეთება დაიწყო: {package} (ზუსტი ასლი: {snapshot})
+	Repair failed: {error}	შეკეთება ვერ მოხერხდა: {error}
+	the engine sent no plan	ძრავმა გეგმა არ გამოგზავნა

@@ -4138,32 +4138,6 @@
 	None (RFC 5646 tag, e.g. en-US)	없음(RFC 5646 태그, 예: ko-KR)
 	ISDCF name	ISDCF 이름
 	Name the DCP folder by the Digital Cinema Naming Convention	Digital Cinema Naming Convention에 따라 DCP 폴더 이름 지정
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	360° 구형 비디오
-	A profile is already called “{name}”.	“{name}” 이름의 프로필이 이미 있습니다.
-	Applied sequence profile “{name}”	시퀀스 프로필 “{name}” 적용됨
-	Apply to Sequence	시퀀스에 적용
-	Built-in profiles are kept: this is saved as a new profile.	기본 제공 프로필은 유지됩니다. 새 프로필로 저장됩니다.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	CFA4 시퀀스는 프로그레시브입니다. 프로필을 적용해도 크기와 속도는 유지됩니다
-	Deleted sequence profile “{name}”	시퀀스 프로필 “{name}” 삭제됨
-	Display Aspect Ratio:	표시 화면 비율:
-	Edit Sequence Profile	시퀀스 프로필 편집
-	Enter a description.	설명을 입력하세요.
-	Interlaced	인터레이스
-	New Sequence Profile	새 시퀀스 프로필
-	New…	새로 만들기…
-	Saved sequence profile “{name}”	시퀀스 프로필 “{name}” 저장됨
-	Sequence Profiles	시퀀스 프로필
-	Sequence Profiles…	시퀀스 프로필…
-	The description must be at most {n} characters.	설명은 최대 {n}자까지 가능합니다.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	표시 화면 비율이 프레임 크기 및 픽셀 종횡비와 일치하지 않습니다.
-	The frame is too large.	프레임이 너무 큽니다.
-	The frame rate must be at most 1000 fps.	프레임 속도는 최대 1000 fps입니다.
-	The pixel aspect ratio must be at most 8:1 either way.	픽셀 종횡비는 어느 방향으로든 8:1을 넘을 수 없습니다.
-	not supported by CFA4 sequences yet: {what}	CFA4 시퀀스에서 아직 지원되지 않음: {what}
-	{rate} fps	{rate} fps
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, 표시 {dn}:{dd}, 픽셀 {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	비디오 도구
 	Audio Tools	오디오 도구
@@ -5027,4 +5001,77 @@
 	DNx Coding	DNx 인코딩
 	FFmpeg-compatible (for FFmpeg-based tools)	FFmpeg 호환(FFmpeg 기반 도구용)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	끔: SMPTE ST 2019-1에 따라 인코딩합니다. 켬: FFmpeg가 DNx를 쓰는 방식으로 인코딩합니다(FFmpeg 기반 도구용).
+	Average	평균
+	Preserve Luminance	휘도 유지
+	Spill Suppress	스필 억제
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	작업별 가속
+	Accelerators (GPU / NPU)	가속기 (GPU / NPU)
+	Accelerators (GPU / NPU)…	가속기 (GPU / NPU)…
+	Codec	코덱
+	Decode	디코딩
+	Decoding & Encoding	디코딩 및 인코딩
+	Decoding & Encoding…	디코딩 및 인코딩…
+	Detect Again	다시 감지
+	Detecting…	감지 중…
+	Detection failed: {error}	감지 실패: {error}
+	Driver	드라이버
+	Encode	인코딩
+	Export ▸ {format}	내보내기 ▸ {format}
+	GStreamer backend: not available ({reason})	GStreamer 백엔드: 사용할 수 없음 ({reason})
+	GStreamer backend: not part of this build	GStreamer 백엔드: 이 빌드에 포함되지 않음
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	GStreamer 백엔드: {version} (CFA4가 직접 열지 못하는 파일의 대체 수단)
+	General compute	일반 연산
+	Hardware & Devices	하드웨어 및 장치
+	Hardware decode	하드웨어 디코딩
+	Hardware decoder: {name}	하드웨어 디코더: {name}
+	Hardware only	하드웨어 전용
+	Local AI	로컬 AI
+	Local AI (speech, voices)	로컬 AI (음성, 목소리)
+	Media & Playback	미디어 및 재생
+	No GPU or NPU found: everything runs on the CPU.	GPU나 NPU를 찾지 못했습니다: 모두 CPU에서 실행됩니다.
+	Node	노드
+	Not used	사용 안 함
+	Notes	참고
+	On this machine	이 컴퓨터
+	PCI ID	PCI ID
+	Preview, compositing and effects	미리 보기, 합성 및 효과
+	Software	소프트웨어
+	Tried in this order	시도 순서
+	Unknown device	알 수 없는 장치
+	Vendor	제조사
+	Video decoding	비디오 디코딩
+	Video encoding	비디오 인코딩
+	failed while running	실행 중 실패
+	left out by the preference	기본 설정에 따라 제외됨
+	no answer	응답 없음
+	no suitable device	적합한 장치 없음
+	not found	찾을 수 없음
+	not implemented yet	아직 구현되지 않음
+	not in this build	이 빌드에 포함되지 않음
+	switched off in the settings	설정에서 꺼짐
+	vendor-locked backends are switched off	제조사 종속 백엔드가 꺼져 있음
+	Bi Linear X	바이리니어 X
+	Bi Linear Y	바이리니어 Y
+	Burst	폭발
+	Checkerboard Small	작은 체크무늬
+	Clock	시계
+	Cloud	구름
+	Curtain	커튼
+	Diagonal (built in)	대각선(내장)
+	Horizontal Blinds	가로 블라인드
+	Linear X	선형 X
+	Linear Y	선형 Y
+	Luma Mask	루마 마스크
+	Radial Bars	방사형 막대
+	Spiral	나선
+	Spiral2	나선 2
+	Square2	사각형 2
+	Square2 Bars	사각형 2 막대
+	Symmetric Clock	대칭 시계
 	Check Project…	프로젝트 검사…
+	Repair…	복구…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	먼저 이 패키지의 정확한 사본을 해시 매니페스트와 복구 로그와 함께 {snapshot}에 보관합니다. 그런 다음 현재 프로젝트를 {package}(으)로 다시 내보냅니다. 패키지와 그 보고서는 변경되지 않습니다. 계속할까요?
+	Repair started: {package} (exact copy: {snapshot})	복구를 시작했습니다: {package} (정확한 사본: {snapshot})
+	Repair failed: {error}	복구에 실패했습니다: {error}
+	the engine sent no plan	엔진이 계획을 보내지 않았습니다

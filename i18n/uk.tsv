@@ -4129,32 +4129,6 @@
 	ISDCF name	Ім’я ISDCF
 	Name the DCP folder by the Digital Cinema Naming Convention	Називати теку DCP за Digital Cinema Naming Convention
 # Qt GUI strings from main, 2026-11-11 (MPEG-2 field order)
-
-# Qt GUI: sequence profiles (#886, port of #529). Same clean-room rule.
-	360° spherical video	Сферичне відео 360°
-	A profile is already called “{name}”.	Профіль з назвою «{name}» уже існує.
-	Applied sequence profile “{name}”	Застосовано профіль послідовності «{name}»
-	Apply to Sequence	Застосувати до послідовності
-	Built-in profiles are kept: this is saved as a new profile.	Вбудовані профілі не змінюються: цей буде збережено як новий профіль.
-	CFA4 sequences are progressive: applying the profile keeps its size and rate	Послідовності CFA4 прогресивні: під час застосування профілю зберігаються його розмір і частота
-	Deleted sequence profile “{name}”	Профіль послідовності «{name}» видалено
-	Display Aspect Ratio:	Співвідношення сторін екрана:
-	Edit Sequence Profile	Змінити профіль послідовності
-	Enter a description.	Введіть опис.
-	Interlaced	Черезрядкова
-	New Sequence Profile	Новий профіль послідовності
-	New…	Створити…
-	Saved sequence profile “{name}”	Профіль послідовності «{name}» збережено
-	Sequence Profiles	Профілі послідовностей
-	Sequence Profiles…	Профілі послідовностей…
-	The description must be at most {n} characters.	Опис не може бути довшим за {n} символів.
-	The display aspect ratio does not match the frame size and pixel aspect ratio.	Співвідношення сторін екрана не відповідає розміру кадру та співвідношенню сторін пікселя.
-	The frame is too large.	Кадр завеликий.
-	The frame rate must be at most 1000 fps.	Частота кадрів не може перевищувати 1000 кадр/с.
-	The pixel aspect ratio must be at most 8:1 either way.	Співвідношення сторін пікселя не може перевищувати 8:1 у жодному напрямку.
-	not supported by CFA4 sequences yet: {what}	ще не підтримується в послідовностях CFA4: {what}
-	{rate} fps	{rate} кадр/с
-	{w} × {h}, display {dn}:{dd}, pixels {pn}:{pd}	{w} × {h}, екран {dn}:{dd}, пікселі {pn}:{pd}
 # Qt GUI: Tools menu (#868)
 	Video Tools	Відеоінструменти
 	Audio Tools	Аудіоінструменти
@@ -5016,4 +4990,77 @@
 	DNx Coding	Кодування DNx
 	FFmpeg-compatible (for FFmpeg-based tools)	Сумісно з FFmpeg (для інструментів на основі FFmpeg)
 	Off: coded by SMPTE ST 2019-1. On: coded as FFmpeg writes DNx, for tools built on FFmpeg.	Вимк.: кодування за SMPTE ST 2019-1. Увімк.: кодування так, як FFmpeg записує DNx, для інструментів на основі FFmpeg.
+	Average	Середнє
+	Preserve Luminance	Зберегти яскравість
+	Spill Suppress	Придушення розливу кольору
+# CFA4-SETTINGS-HW-002: Settings groups, Accelerators and Decoding & Encoding in the Qt editor
+	Acceleration per job	Прискорення за завданнями
+	Accelerators (GPU / NPU)	Прискорювачі (GPU / NPU)
+	Accelerators (GPU / NPU)…	Прискорювачі (GPU / NPU)…
+	Codec	Кодек
+	Decode	Декодування
+	Decoding & Encoding	Декодування й кодування
+	Decoding & Encoding…	Декодування й кодування…
+	Detect Again	Виявити знову
+	Detecting…	Виявлення…
+	Detection failed: {error}	Не вдалося виявити: {error}
+	Driver	Драйвер
+	Encode	Кодування
+	Export ▸ {format}	Експорт ▸ {format}
+	GStreamer backend: not available ({reason})	Модуль GStreamer: недоступний ({reason})
+	GStreamer backend: not part of this build	Модуль GStreamer: не входить до цієї збірки
+	GStreamer backend: {version} (fallback for files CFA4 does not open itself)	Модуль GStreamer: {version} (запасний варіант для файлів, які CFA4 не відкриває сам)
+	General compute	Загальні обчислення
+	Hardware & Devices	Обладнання та пристрої
+	Hardware decode	Апаратне декодування
+	Hardware decoder: {name}	Апаратний декодер: {name}
+	Hardware only	Лише апаратно
+	Local AI	Локальний ШІ
+	Local AI (speech, voices)	Локальний ШІ (мовлення, голоси)
+	Media & Playback	Медіа та відтворення
+	No GPU or NPU found: everything runs on the CPU.	GPU і NPU не знайдено: усе виконується на процесорі.
+	Node	Вузол
+	Not used	Не використовується
+	Notes	Примітки
+	On this machine	На цьому комп’ютері
+	PCI ID	PCI ID
+	Preview, compositing and effects	Попередній перегляд, композитинг і ефекти
+	Software	Програмно
+	Tried in this order	Пробуються в такому порядку
+	Unknown device	Невідомий пристрій
+	Vendor	Виробник
+	Video decoding	Декодування відео
+	Video encoding	Кодування відео
+	failed while running	помилка під час роботи
+	left out by the preference	виключено налаштуванням
+	no answer	немає відповіді
+	no suitable device	немає придатного пристрою
+	not found	не знайдено
+	not implemented yet	ще не реалізовано
+	not in this build	не входить до цієї збірки
+	switched off in the settings	вимкнено в налаштуваннях
+	vendor-locked backends are switched off	модулі, прив’язані до виробника, вимкнено
+	Bi Linear X	Білінійний X
+	Bi Linear Y	Білінійний Y
+	Burst	Вибух
+	Checkerboard Small	Дрібна шахівниця
+	Clock	Годинник
+	Cloud	Хмара
+	Curtain	Завіса
+	Diagonal (built in)	Діагональ (вбудована)
+	Horizontal Blinds	Горизонтальні жалюзі
+	Linear X	Лінійний X
+	Linear Y	Лінійний Y
+	Luma Mask	Маска яскравості
+	Radial Bars	Радіальні смуги
+	Spiral	Спіраль
+	Spiral2	Спіраль 2
+	Square2	Квадрат 2
+	Square2 Bars	Квадрат 2 смуги
+	Symmetric Clock	Симетричний годинник
 	Check Project…	Перевірити проєкт…
+	Repair…	Виправити…
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Спочатку точна копія цього пакета зберігається в {snapshot} разом із маніфестом хешів і журналом виправлень. Потім поточний проєкт експортується знову як {package}. Пакет і його звіт не змінюються. Продовжити?
+	Repair started: {package} (exact copy: {snapshot})	Виправлення розпочато: {package} (точна копія: {snapshot})
+	Repair failed: {error}	Виправлення не вдалося: {error}
+	the engine sent no plan	рушій не надіслав план
