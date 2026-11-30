@@ -5107,3 +5107,57 @@ export.summary	Low	nízká
 	Repair started: {package} (exact copy: {snapshot})	Oprava zahájena: {package} (přesná kopie: {snapshot})
 	Repair failed: {error}	Oprava selhala: {error}
 	the engine sent no plan	modul neposlal plán
+	Accept the licence first.	Nejprve přijměte licenci.
+	Analysis cancelled.	Analýza zrušena.
+	Analysis failed.	Analýza selhala.
+	Analyzing…	Analyzuji…
+	Automatic threshold	Automatický práh
+	Clear silence markers	Smazat značky ticha
+	DVD-Video folder	Složka DVD-Video
+	Detector:	Detektor:
+	Download the speech model	Stáhnout model řeči
+	Downloading the speech model…	Stahování modelu řeči…
+	Energy (level)	Energie (úroveň)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Hardwarový dekodér: žádný ({reason}). Nainstalujte ovladač výrobce své GPU (NVIDIA: proprietární ovladač; AMD / Intel: ovladač VA-API), abyste mohli H.264 a HEVC dekódovat hardwarově.
+	I have read the model's licence and accept it	Přečetl(a) jsem licenci modelu a přijímám ji
+	Mark only	Jen označit
+	Marked only: nothing was deleted.	Pouze označeno: nic nebylo smazáno.
+	Minimum silence:	Minimální ticho:
+	Mode:	Režim:
+	No region is checked.	Není zaškrtnuta žádná oblast.
+	No silence found with these settings.	S tímto nastavením nebylo nalezeno žádné ticho.
+	Padding:	Odsazení:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Jen pro čtení: CFA4 vypisuje GPU a NPU, které systém hlásí, a nic tu nemění. Každá úloha běží také na CPU, když ji žádný akcelerátor nepřevezme.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Jen pro čtení: co CFA4 zde dekóduje a kóduje. Jeho vlastní softwarové kodeky fungují vždy; hardwarový dekodér přebírá podporované streamy, dokud je zapnuto hardwarové dekódování, a při jakékoli chybě je vrátí softwaru.
+	Remove Silence…	Odstranit ticho…
+	Remove selected	Odstranit vybrané
+	Ripple (close the gaps)	Ripple (zavřít mezery)
+	Scope:	Rozsah:
+	Select a finding first.	Nejprve vyberte nález.
+	Select all	Vybrat vše
+	Select an event first.	Nejprve vyberte událost.
+	Select an event or a finding and press Show Frame.	Vyberte událost nebo nález a stiskněte Zobrazit snímek.
+	Select none	Zrušit výběr
+	Selected clips	Vybrané klipy
+	Sequence Profile	Profil sekvence
+	Sequence Profile:	Profil sekvence:
+	Show Frame	Zobrazit snímek
+	Silence markers cleared.	Značky ticha smazány.
+	Silent regions (checked ones are removed):	Tiché oblasti (zaškrtnuté budou odstraněny):
+	Speech model (Silero VAD)	Model řeči (Silero VAD)
+	The file's length is unknown.	Délka souboru není známa.
+	The picture is unavailable.	Obraz není k dispozici.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Model řeči ({mb} MB, {licence}) není stažen: přečtěte si licenci, přijměte ji a stáhněte model.
+	The speech model is installed.	Model řeči je nainstalován.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Model řeči není stažen: přijměte jeho licenci a stáhněte ho, nebo použijte detektor energie.
+	The speech model was downloaded.	Model řeči byl stažen.
+	The time code is not a time in this file (HH:MM:SS:FF).	Časový kód není čas v tomto souboru (HH:MM:SS:FF).
+	This build has no speech-model detector.	Toto sestavení nemá detektor s modelem řeči.
+	This entry has no time code to show.	Tato položka nemá časový kód k zobrazení.
+	Threshold:	Práh:
+	Time code {tc}	Časový kód {tc}
+	Track of the selected clips	Stopa vybraných klipů
+	Whole sequence	Celá sekvence
+	{n} regions removed	Odstraněno oblastí: {n}
+	{n} silent regions, {s} s in all	Tichých oblastí: {n}, celkem {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, délka {dur} s

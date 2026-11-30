@@ -5105,3 +5105,57 @@
 	Repair started: {package} (exact copy: {snapshot})	修复已开始:{package}(精确副本:{snapshot})
 	Repair failed: {error}	修复失败:{error}
 	the engine sent no plan	引擎没有发送计划
+	Accept the licence first.	请先接受许可协议。
+	Analysis cancelled.	分析已取消。
+	Analysis failed.	分析失败。
+	Analyzing…	正在分析…
+	Automatic threshold	自动阈值
+	Clear silence markers	清除静音标记
+	DVD-Video folder	DVD-Video 文件夹
+	Detector:	检测器:
+	Download the speech model	下载语音模型
+	Downloading the speech model…	正在下载语音模型…
+	Energy (level)	能量(电平)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	硬件解码器:无({reason})。请安装 GPU 厂商的驱动程序(NVIDIA:专有驱动;AMD / Intel:VA-API 驱动),以硬件解码 H.264 和 HEVC。
+	I have read the model's licence and accept it	我已阅读模型的许可协议并接受
+	Mark only	仅标记
+	Marked only: nothing was deleted.	仅标记:未删除任何内容。
+	Minimum silence:	最短静音:
+	Mode:	模式:
+	No region is checked.	未勾选任何区域。
+	No silence found with these settings.	按这些设置未找到静音。
+	Padding:	余量:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	只读:CFA4 列出系统报告的 GPU 和 NPU,此处不做任何更改。当没有加速器能接手时,每个任务也会在 CPU 上运行。
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	只读:CFA4 在此解码和编码的内容。其自带的软件编解码器始终可用;开启硬件解码时,硬件解码器接管其支持的流,出错时交还给软件。
+	Remove Silence…	移除静音…
+	Remove selected	移除所选
+	Ripple (close the gaps)	波纹(闭合空隙)
+	Scope:	范围:
+	Select a finding first.	请先选择一个结果。
+	Select all	全选
+	Select an event first.	请先选择一个事件。
+	Select an event or a finding and press Show Frame.	选择一个事件或结果,然后按“显示帧”。
+	Select none	全不选
+	Selected clips	所选剪辑
+	Sequence Profile	序列配置文件
+	Sequence Profile:	序列配置文件:
+	Show Frame	显示帧
+	Silence markers cleared.	静音标记已清除。
+	Silent regions (checked ones are removed):	静音区域(勾选的将被移除):
+	Speech model (Silero VAD)	语音模型(Silero VAD)
+	The file's length is unknown.	文件长度未知。
+	The picture is unavailable.	图像不可用。
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	语音模型({mb} MB,{licence})尚未下载:请阅读许可协议,接受后下载。
+	The speech model is installed.	语音模型已安装。
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	语音模型尚未下载:请接受其许可协议后下载,或使用能量检测器。
+	The speech model was downloaded.	语音模型已下载。
+	The time code is not a time in this file (HH:MM:SS:FF).	该时间码不是此文件中的时间(HH:MM:SS:FF)。
+	This build has no speech-model detector.	此版本没有语音模型检测器。
+	This entry has no time code to show.	此条目没有可显示的时间码。
+	Threshold:	阈值:
+	Time code {tc}	时间码 {tc}
+	Track of the selected clips	所选剪辑的轨道
+	Whole sequence	整个序列
+	{n} regions removed	已移除 {n} 个区域
+	{n} silent regions, {s} s in all	{n} 个静音区域,共 {s} 秒
+	{n}: {start} s, {dur} s long	{n}:{start} 秒,时长 {dur} 秒

@@ -5137,6 +5137,8 @@ export.summary	Low	alacsony
 	Square2 Bars	Négyzet 2 sávok
 	Symmetric Clock	Szimmetrikus óra
 	Check Project…	Projekt ellenőrzése…
+	Sequence Profile:	Szekvenciaprofil:
+	Sequence Profile	Szekvenciaprofil
 	Repair…	Javítás…
 	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. The current project is then exported again as {package}. The package and its report are not changed. Continue?	Először pontos másolat készül erről a csomagról ide: {snapshot}, hash-jegyzékkel és javítási naplóval. Ezután a jelenlegi projekt újra exportálódik {package} néven. A csomag és a jelentése nem változik. Folytatja?
 	Repair started: {package} (exact copy: {snapshot})	A javítás elindult: {package} (pontos másolat: {snapshot})

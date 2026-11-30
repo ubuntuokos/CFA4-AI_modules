@@ -5109,3 +5109,57 @@ export.summary	Low	lav
 	Repair started: {package} (exact copy: {snapshot})	Reparation startet: {package} (nøjagtig kopi: {snapshot})
 	Repair failed: {error}	Reparationen mislykkedes: {error}
 	the engine sent no plan	motoren sendte ingen plan
+	Accept the licence first.	Accepter licensen først.
+	Analysis cancelled.	Analysen blev annulleret.
+	Analysis failed.	Analysen mislykkedes.
+	Analyzing…	Analyserer…
+	Automatic threshold	Automatisk tærskel
+	Clear silence markers	Ryd stilhedsmarkører
+	DVD-Video folder	DVD-Video-mappe
+	Detector:	Detektor:
+	Download the speech model	Download talemodellen
+	Downloading the speech model…	Downloader talemodellen…
+	Energy (level)	Energi (niveau)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Hardwaredekoder: ingen ({reason}). Installer driveren fra din GPU-producent (NVIDIA: den proprietære driver; AMD / Intel: VA-API-driveren) for at dekode H.264 og HEVC i hardware.
+	I have read the model's licence and accept it	Jeg har læst modellens licens og accepterer den
+	Mark only	Kun markér
+	Marked only: nothing was deleted.	Kun markeret: intet blev slettet.
+	Minimum silence:	Mindste stilhed:
+	Mode:	Tilstand:
+	No region is checked.	Ingen region er afkrydset.
+	No silence found with these settings.	Der blev ikke fundet stilhed med disse indstillinger.
+	Padding:	Margin:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Skrivebeskyttet: CFA4 viser de GPU'er og NPU'er, systemet rapporterer, og ændrer intet her. Hvert job kører også på CPU'en, når ingen accelerator kan tage det.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Skrivebeskyttet: hvad CFA4 dekoder og koder her. Egne softwarekodeker virker altid; en hardwaredekoder tager de strømme, den understøtter, mens hardwaredekodning er slået til, og giver tilbage til softwaren ved enhver fejl.
+	Remove Silence…	Fjern stilhed…
+	Remove selected	Fjern valgte
+	Ripple (close the gaps)	Ripple (luk hullerne)
+	Scope:	Omfang:
+	Select a finding first.	Vælg først et fund.
+	Select all	Vælg alle
+	Select an event first.	Vælg først en hændelse.
+	Select an event or a finding and press Show Frame.	Vælg en hændelse eller et fund, og tryk på Vis billede.
+	Select none	Fravælg alle
+	Selected clips	Valgte klip
+	Sequence Profile	Sekvensprofil
+	Sequence Profile:	Sekvensprofil:
+	Show Frame	Vis billede
+	Silence markers cleared.	Stilhedsmarkører ryddet.
+	Silent regions (checked ones are removed):	Stille områder (afkrydsede fjernes):
+	Speech model (Silero VAD)	Talemodel (Silero VAD)
+	The file's length is unknown.	Filens længde er ukendt.
+	The picture is unavailable.	Billedet er ikke tilgængeligt.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Talemodellen ({mb} MB, {licence}) er ikke downloadet: læs licensen, accepter den og download.
+	The speech model is installed.	Talemodellen er installeret.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Talemodellen er ikke downloadet: accepter dens licens og download den, eller brug energidetektoren.
+	The speech model was downloaded.	Talemodellen blev downloadet.
+	The time code is not a time in this file (HH:MM:SS:FF).	Tidskoden er ikke et tidspunkt i denne fil (HH:MM:SS:FF).
+	This build has no speech-model detector.	Denne version har ingen talemodeldetektor.
+	This entry has no time code to show.	Denne post har ingen tidskode at vise.
+	Threshold:	Tærskel:
+	Time code {tc}	Tidskode {tc}
+	Track of the selected clips	Spor for de valgte klip
+	Whole sequence	Hele sekvensen
+	{n} regions removed	{n} områder fjernet
+	{n} silent regions, {s} s in all	{n} stille områder, {s} s i alt
+	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lang

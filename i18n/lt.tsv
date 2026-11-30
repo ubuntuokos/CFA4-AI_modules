@@ -5110,3 +5110,57 @@ export.summary	Low	žema
 	Repair started: {package} (exact copy: {snapshot})	Taisymas pradėtas: {package} (tiksli kopija: {snapshot})
 	Repair failed: {error}	Taisymas nepavyko: {error}
 	the engine sent no plan	variklis neatsiuntė plano
+	Accept the licence first.	Pirmiausia sutikite su licencija.
+	Analysis cancelled.	Analizė atšaukta.
+	Analysis failed.	Analizė nepavyko.
+	Analyzing…	Analizuojama…
+	Automatic threshold	Automatinė riba
+	Clear silence markers	Išvalyti tylos žymeklius
+	DVD-Video folder	DVD-Video aplankas
+	Detector:	Detektorius:
+	Download the speech model	Atsisiųsti kalbos modelį
+	Downloading the speech model…	Atsisiunčiamas kalbos modelis…
+	Energy (level)	Energija (lygis)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Aparatinis dekoderis: nėra ({reason}). Įdiekite savo GPU gamintojo tvarkyklę (NVIDIA: nuosavybinė tvarkyklė; AMD / Intel: VA-API tvarkyklė), kad H.264 ir HEVC būtų dekoduojami aparatiškai.
+	I have read the model's licence and accept it	Perskaičiau modelio licenciją ir jai pritariu
+	Mark only	Tik pažymėti
+	Marked only: nothing was deleted.	Tik pažymėta: nieko neištrinta.
+	Minimum silence:	Mažiausia tyla:
+	Mode:	Režimas:
+	No region is checked.	Nepažymėta jokia sritis.
+	No silence found with these settings.	Su šiais nustatymais tylos nerasta.
+	Padding:	Atsarga:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Tik skaitymui: CFA4 išvardija sistemos pranešamus GPU ir NPU ir čia nieko nekeičia. Kiekvienas darbas vykdomas ir procesoriuje, kai jo negali perimti joks spartintuvas.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Tik skaitymui: ką CFA4 čia dekoduoja ir koduoja. Jo programiniai kodekai veikia visada; aparatinis dekoderis perima palaikomus srautus, kol įjungtas aparatinis dekodavimas, ir klaidos atveju grąžina juos programai.
+	Remove Silence…	Šalinti tylą…
+	Remove selected	Pašalinti pažymėtus
+	Ripple (close the gaps)	Ripple (uždaryti tarpus)
+	Scope:	Apimtis:
+	Select a finding first.	Pirmiausia pasirinkite radinį.
+	Select all	Pažymėti viską
+	Select an event first.	Pirmiausia pasirinkite įvykį.
+	Select an event or a finding and press Show Frame.	Pasirinkite įvykį ar radinį ir spustelėkite Rodyti kadrą.
+	Select none	Nepažymėti nieko
+	Selected clips	Pasirinkti klipai
+	Sequence Profile	Sekos profilis
+	Sequence Profile:	Sekos profilis:
+	Show Frame	Rodyti kadrą
+	Silence markers cleared.	Tylos žymekliai išvalyti.
+	Silent regions (checked ones are removed):	Tylos sritys (pažymėtos bus pašalintos):
+	Speech model (Silero VAD)	Kalbos modelis (Silero VAD)
+	The file's length is unknown.	Failo trukmė nežinoma.
+	The picture is unavailable.	Vaizdas nepasiekiamas.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Kalbos modelis ({mb} MB, {licence}) neatsisiųstas: perskaitykite licenciją, sutikite ir atsisiųskite.
+	The speech model is installed.	Kalbos modelis įdiegtas.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Kalbos modelis neatsisiųstas: sutikite su jo licencija ir atsisiųskite arba naudokite energijos detektorių.
+	The speech model was downloaded.	Kalbos modelis atsisiųstas.
+	The time code is not a time in this file (HH:MM:SS:FF).	Laiko kodas nėra šio failo laikas (HH:MM:SS:FF).
+	This build has no speech-model detector.	Šiame leidime nėra kalbos modelio detektoriaus.
+	This entry has no time code to show.	Šis įrašas neturi rodytino laiko kodo.
+	Threshold:	Riba:
+	Time code {tc}	Laiko kodas {tc}
+	Track of the selected clips	Pasirinktų klipų takelis
+	Whole sequence	Visa seka
+	{n} regions removed	Pašalinta sričių: {n}
+	{n} silent regions, {s} s in all	Tylos sričių: {n}, iš viso {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, trukmė {dur} s

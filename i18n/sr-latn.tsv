@@ -5109,3 +5109,57 @@ export.summary	Low	nizak
 	Repair started: {package} (exact copy: {snapshot})	Popravka je pokrenuta: {package} (tačna kopija: {snapshot})
 	Repair failed: {error}	Popravka nije uspela: {error}
 	the engine sent no plan	mehanizam nije poslao plan
+	Accept the licence first.	Prvo prihvatite licencu.
+	Analysis cancelled.	Analiza je otkazana.
+	Analysis failed.	Analiza nije uspela.
+	Analyzing…	Analiziranje…
+	Automatic threshold	Automatski prag
+	Clear silence markers	Obriši oznake tišine
+	DVD-Video folder	DVD-Video fascikla
+	Detector:	Detektor:
+	Download the speech model	Preuzmi model govora
+	Downloading the speech model…	Preuzimanje modela govora…
+	Energy (level)	Energija (nivo)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Hardverski dekoder: nema ({reason}). Instalirajte drajver proizvođača vaše GPU (NVIDIA: vlasnički drajver; AMD / Intel: VA-API drajver) da biste H.264 i HEVC dekodirali hardverski.
+	I have read the model's licence and accept it	Pročitao sam licencu modela i prihvatam je
+	Mark only	Samo označi
+	Marked only: nothing was deleted.	Samo označeno: ništa nije obrisano.
+	Minimum silence:	Najmanja tišina:
+	Mode:	Režim:
+	No region is checked.	Nijedna oblast nije označena.
+	No silence found with these settings.	Sa ovim podešavanjima nije pronađena tišina.
+	Padding:	Margina:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Samo za čitanje: CFA4 ispisuje GPU i NPU jedinice koje sistem prijavljuje i ovde ništa ne menja. Svaki posao se izvršava i na procesoru kada ga nijedan akcelerator ne može preuzeti.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Samo za čitanje: šta CFA4 ovde dekodira i kodira. Njegovi sopstveni softverski kodeci uvek rade; hardverski dekoder preuzima tokove koje podržava dok je hardversko dekodiranje uključeno i pri svakoj grešci ih vraća softveru.
+	Remove Silence…	Ukloni tišinu…
+	Remove selected	Ukloni označeno
+	Ripple (close the gaps)	Ripple (zatvori praznine)
+	Scope:	Opseg:
+	Select a finding first.	Prvo izaberite nalaz.
+	Select all	Izaberi sve
+	Select an event first.	Prvo izaberite događaj.
+	Select an event or a finding and press Show Frame.	Izaberite događaj ili nalaz i pritisnite Prikaži kadar.
+	Select none	Poništi izbor
+	Selected clips	Izabrani klipovi
+	Sequence Profile	Profil sekvence
+	Sequence Profile:	Profil sekvence:
+	Show Frame	Prikaži kadar
+	Silence markers cleared.	Oznake tišine su obrisane.
+	Silent regions (checked ones are removed):	Tihe oblasti (označene se uklanjaju):
+	Speech model (Silero VAD)	Model govora (Silero VAD)
+	The file's length is unknown.	Dužina datoteke nije poznata.
+	The picture is unavailable.	Slika nije dostupna.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Model govora ({mb} MB, {licence}) nije preuzet: pročitajte licencu, prihvatite je i preuzmite.
+	The speech model is installed.	Model govora je instaliran.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Model govora nije preuzet: prihvatite njegovu licencu i preuzmite ga ili koristite detektor energije.
+	The speech model was downloaded.	Model govora je preuzet.
+	The time code is not a time in this file (HH:MM:SS:FF).	Vremenski kod nije vreme u ovoj datoteci (HH:MM:SS:FF).
+	This build has no speech-model detector.	Ova verzija nema detektor sa modelom govora.
+	This entry has no time code to show.	Ovaj unos nema vremenski kod za prikaz.
+	Threshold:	Prag:
+	Time code {tc}	Vremenski kod {tc}
+	Track of the selected clips	Traka izabranih klipova
+	Whole sequence	Cela sekvenca
+	{n} regions removed	Uklonjeno oblasti: {n}
+	{n} silent regions, {s} s in all	Tihih oblasti: {n}, ukupno {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, dužina {dur} s

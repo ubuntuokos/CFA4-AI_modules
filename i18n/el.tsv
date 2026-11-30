@@ -5109,3 +5109,57 @@ export.summary	Low	χαμηλή
 	Repair started: {package} (exact copy: {snapshot})	Η επιδιόρθωση ξεκίνησε: {package} (ακριβές αντίγραφο: {snapshot})
 	Repair failed: {error}	Η επιδιόρθωση απέτυχε: {error}
 	the engine sent no plan	η μηχανή δεν έστειλε σχέδιο
+	Accept the licence first.	Αποδεχτείτε πρώτα την άδεια χρήσης.
+	Analysis cancelled.	Η ανάλυση ακυρώθηκε.
+	Analysis failed.	Η ανάλυση απέτυχε.
+	Analyzing…	Ανάλυση…
+	Automatic threshold	Αυτόματο κατώφλι
+	Clear silence markers	Εκκαθάριση δεικτών σιωπής
+	DVD-Video folder	Φάκελος DVD-Video
+	Detector:	Ανιχνευτής:
+	Download the speech model	Λήψη του μοντέλου ομιλίας
+	Downloading the speech model…	Λήψη του μοντέλου ομιλίας…
+	Energy (level)	Ενέργεια (στάθμη)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Αποκωδικοποιητής υλικού: κανένας ({reason}). Εγκαταστήστε το πρόγραμμα οδήγησης του κατασκευαστή της GPU σας (NVIDIA: το ιδιόκτητο πρόγραμμα οδήγησης· AMD / Intel: το πρόγραμμα οδήγησης VA-API) για αποκωδικοποίηση H.264 και HEVC στο υλικό.
+	I have read the model's licence and accept it	Διάβασα την άδεια χρήσης του μοντέλου και την αποδέχομαι
+	Mark only	Μόνο σήμανση
+	Marked only: nothing was deleted.	Μόνο σήμανση: δεν διαγράφηκε τίποτα.
+	Minimum silence:	Ελάχιστη σιωπή:
+	Mode:	Λειτουργία:
+	No region is checked.	Δεν έχει επιλεγεί καμία περιοχή.
+	No silence found with these settings.	Δεν βρέθηκε σιωπή με αυτές τις ρυθμίσεις.
+	Padding:	Περιθώριο:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Μόνο ανάγνωση: το CFA4 απαριθμεί τις GPU και τις NPU που αναφέρει το σύστημα και δεν αλλάζει τίποτα εδώ. Κάθε εργασία εκτελείται και στην CPU όταν κανένας επιταχυντής δεν μπορεί να την αναλάβει.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Μόνο ανάγνωση: τι αποκωδικοποιεί και κωδικοποιεί εδώ το CFA4. Οι δικοί του κωδικοποιητές λογισμικού λειτουργούν πάντα· ένας αποκωδικοποιητής υλικού παίρνει τις ροές που υποστηρίζει όσο η αποκωδικοποίηση υλικού είναι ενεργή και επιστρέφει στο λογισμικό σε κάθε σφάλμα.
+	Remove Silence…	Αφαίρεση σιωπής…
+	Remove selected	Αφαίρεση επιλεγμένων
+	Ripple (close the gaps)	Ripple (κλείσιμο κενών)
+	Scope:	Εύρος:
+	Select a finding first.	Επιλέξτε πρώτα ένα εύρημα.
+	Select all	Επιλογή όλων
+	Select an event first.	Επιλέξτε πρώτα ένα συμβάν.
+	Select an event or a finding and press Show Frame.	Επιλέξτε ένα συμβάν ή εύρημα και πατήστε Εμφάνιση καρέ.
+	Select none	Καμία επιλογή
+	Selected clips	Επιλεγμένα κλιπ
+	Sequence Profile	Προφίλ ακολουθίας
+	Sequence Profile:	Προφίλ ακολουθίας:
+	Show Frame	Εμφάνιση καρέ
+	Silence markers cleared.	Οι δείκτες σιωπής εκκαθαρίστηκαν.
+	Silent regions (checked ones are removed):	Περιοχές σιωπής (οι επιλεγμένες αφαιρούνται):
+	Speech model (Silero VAD)	Μοντέλο ομιλίας (Silero VAD)
+	The file's length is unknown.	Η διάρκεια του αρχείου είναι άγνωστη.
+	The picture is unavailable.	Η εικόνα δεν είναι διαθέσιμη.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Το μοντέλο ομιλίας ({mb} MB, {licence}) δεν έχει ληφθεί: διαβάστε την άδεια, αποδεχτείτε την και κάντε λήψη.
+	The speech model is installed.	Το μοντέλο ομιλίας είναι εγκατεστημένο.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Το μοντέλο ομιλίας δεν έχει ληφθεί: αποδεχτείτε την άδειά του και κάντε λήψη ή χρησιμοποιήστε τον ανιχνευτή ενέργειας.
+	The speech model was downloaded.	Το μοντέλο ομιλίας λήφθηκε.
+	The time code is not a time in this file (HH:MM:SS:FF).	Ο κωδικός χρόνου δεν είναι χρόνος σε αυτό το αρχείο (HH:MM:SS:FF).
+	This build has no speech-model detector.	Αυτή η έκδοση δεν έχει ανιχνευτή μοντέλου ομιλίας.
+	This entry has no time code to show.	Αυτή η εγγραφή δεν έχει κωδικό χρόνου για εμφάνιση.
+	Threshold:	Κατώφλι:
+	Time code {tc}	Κωδικός χρόνου {tc}
+	Track of the selected clips	Κομμάτι των επιλεγμένων κλιπ
+	Whole sequence	Ολόκληρη η ακολουθία
+	{n} regions removed	Αφαιρέθηκαν περιοχές: {n}
+	{n} silent regions, {s} s in all	Περιοχές σιωπής: {n}, συνολικά {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, διάρκεια {dur} s

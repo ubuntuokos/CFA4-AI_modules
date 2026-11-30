@@ -5090,3 +5090,57 @@
 	Repair started: {package} (exact copy: {snapshot})	Исправление начато: {package} (точная копия: {snapshot})
 	Repair failed: {error}	Исправление не удалось: {error}
 	the engine sent no plan	движок не прислал план
+	Accept the licence first.	Сначала примите лицензию.
+	Analysis cancelled.	Анализ отменён.
+	Analysis failed.	Анализ не удался.
+	Analyzing…	Анализ…
+	Automatic threshold	Автоматический порог
+	Clear silence markers	Очистить маркеры тишины
+	DVD-Video folder	Папка DVD-Video
+	Detector:	Детектор:
+	Download the speech model	Скачать речевую модель
+	Downloading the speech model…	Скачивание речевой модели…
+	Energy (level)	Энергия (уровень)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Аппаратный декодер: нет ({reason}). Установите драйвер производителя вашей видеокарты (NVIDIA: проприетарный драйвер; AMD / Intel: драйвер VA-API), чтобы декодировать H.264 и HEVC аппаратно.
+	I have read the model's licence and accept it	Я прочитал лицензию модели и принимаю её
+	Mark only	Только отметить
+	Marked only: nothing was deleted.	Только отмечено: ничего не удалено.
+	Minimum silence:	Минимальная тишина:
+	Mode:	Режим:
+	No region is checked.	Ни одна область не отмечена.
+	No silence found with these settings.	С этими настройками тишина не найдена.
+	Padding:	Отступ:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Только чтение: CFA4 перечисляет GPU и NPU, о которых сообщает система, и здесь ничего не меняет. Каждая задача также выполняется на CPU, если её не может взять ни один ускоритель.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Только чтение: что CFA4 здесь декодирует и кодирует. Его собственные программные кодеки работают всегда; аппаратный декодер берёт поддерживаемые потоки, пока включено аппаратное декодирование, и при любой ошибке возвращает их программному.
+	Remove Silence…	Удалить тишину…
+	Remove selected	Удалить выбранные
+	Ripple (close the gaps)	Ripple (закрыть промежутки)
+	Scope:	Область:
+	Select a finding first.	Сначала выберите находку.
+	Select all	Выбрать все
+	Select an event first.	Сначала выберите событие.
+	Select an event or a finding and press Show Frame.	Выберите событие или находку и нажмите «Показать кадр».
+	Select none	Снять выбор
+	Selected clips	Выбранные клипы
+	Sequence Profile	Профиль последовательности
+	Sequence Profile:	Профиль последовательности:
+	Show Frame	Показать кадр
+	Silence markers cleared.	Маркеры тишины очищены.
+	Silent regions (checked ones are removed):	Области тишины (отмеченные будут удалены):
+	Speech model (Silero VAD)	Речевая модель (Silero VAD)
+	The file's length is unknown.	Длина файла неизвестна.
+	The picture is unavailable.	Изображение недоступно.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Речевая модель ({mb} МБ, {licence}) не скачана: прочитайте лицензию, примите её и скачайте.
+	The speech model is installed.	Речевая модель установлена.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Речевая модель не скачана: примите её лицензию и скачайте или используйте энергетический детектор.
+	The speech model was downloaded.	Речевая модель скачана.
+	The time code is not a time in this file (HH:MM:SS:FF).	Тайм-код не является временем в этом файле (HH:MM:SS:FF).
+	This build has no speech-model detector.	В этой сборке нет детектора с речевой моделью.
+	This entry has no time code to show.	У этой записи нет тайм-кода для показа.
+	Threshold:	Порог:
+	Time code {tc}	Тайм-код {tc}
+	Track of the selected clips	Дорожка выбранных клипов
+	Whole sequence	Вся последовательность
+	{n} regions removed	Удалено областей: {n}
+	{n} silent regions, {s} s in all	Областей тишины: {n}, всего {s} с
+	{n}: {start} s, {dur} s long	{n}: {start} с, длительность {dur} с

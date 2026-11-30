@@ -5110,3 +5110,57 @@ export.summary	Low	nizka
 	Repair started: {package} (exact copy: {snapshot})	Popravilo se je začelo: {package} (natančna kopija: {snapshot})
 	Repair failed: {error}	Popravilo ni uspelo: {error}
 	the engine sent no plan	pogon ni poslal načrta
+	Accept the licence first.	Najprej sprejmite licenco.
+	Analysis cancelled.	Analiza je bila preklicana.
+	Analysis failed.	Analiza ni uspela.
+	Analyzing…	Analiziranje …
+	Automatic threshold	Samodejni prag
+	Clear silence markers	Počisti oznake tišine
+	DVD-Video folder	Mapa DVD-Video
+	Detector:	Detektor:
+	Download the speech model	Prenesi govorni model
+	Downloading the speech model…	Prenašanje govornega modela …
+	Energy (level)	Energija (raven)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Strojni dekodirnik: ni ({reason}). Namestite gonilnik proizvajalca svoje grafične kartice (NVIDIA: lastniški gonilnik; AMD / Intel: gonilnik VA-API), da boste H.264 in HEVC dekodirali strojno.
+	I have read the model's licence and accept it	Prebral sem licenco modela in jo sprejemam
+	Mark only	Samo označi
+	Marked only: nothing was deleted.	Samo označeno: nič ni bilo izbrisano.
+	Minimum silence:	Najkrajša tišina:
+	Mode:	Način:
+	No region is checked.	Nobeno območje ni obkljukano.
+	No silence found with these settings.	S temi nastavitvami ni bilo najdene tišine.
+	Padding:	Rob:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Samo za branje: CFA4 našteje grafične in nevronske procesorje, ki jih sporoča sistem, in tu nič ne spreminja. Vsako opravilo teče tudi na procesorju, če ga noben pospeševalnik ne more prevzeti.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Samo za branje: kaj CFA4 tu dekodira in kodira. Njegovi lastni programski kodeki vedno delujejo; strojni dekodirnik prevzame tokove, ki jih podpira, dokler je strojno dekodiranje vklopljeno, in ob vsaki napaki vrne delo programski opremi.
+	Remove Silence…	Odstrani tišino …
+	Remove selected	Odstrani izbrano
+	Ripple (close the gaps)	Ripple (zapri vrzeli)
+	Scope:	Obseg:
+	Select a finding first.	Najprej izberite najdbo.
+	Select all	Izberi vse
+	Select an event first.	Najprej izberite dogodek.
+	Select an event or a finding and press Show Frame.	Izberite dogodek ali najdbo in pritisnite Prikaži sličico.
+	Select none	Prekliči izbiro
+	Selected clips	Izbrani posnetki
+	Sequence Profile	Profil zaporedja
+	Sequence Profile:	Profil zaporedja:
+	Show Frame	Prikaži sličico
+	Silence markers cleared.	Oznake tišine so počiščene.
+	Silent regions (checked ones are removed):	Tiha območja (obkljukana bodo odstranjena):
+	Speech model (Silero VAD)	Govorni model (Silero VAD)
+	The file's length is unknown.	Dolžina datoteke ni znana.
+	The picture is unavailable.	Slika ni na voljo.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Govorni model ({mb} MB, {licence}) ni prenesen: preberite licenco, jo sprejmite in prenesite.
+	The speech model is installed.	Govorni model je nameščen.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Govorni model ni prenesen: sprejmite njegovo licenco in ga prenesite ali uporabite detektor energije.
+	The speech model was downloaded.	Govorni model je bil prenesen.
+	The time code is not a time in this file (HH:MM:SS:FF).	Časovna koda ni čas v tej datoteki (HH:MM:SS:FF).
+	This build has no speech-model detector.	Ta različica nima detektorja z govornim modelom.
+	This entry has no time code to show.	Ta vnos nima časovne kode za prikaz.
+	Threshold:	Prag:
+	Time code {tc}	Časovna koda {tc}
+	Track of the selected clips	Sled izbranih posnetkov
+	Whole sequence	Celotno zaporedje
+	{n} regions removed	Odstranjenih območij: {n}
+	{n} silent regions, {s} s in all	Tihih območij: {n}, skupaj {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, dolžina {dur} s

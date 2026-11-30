@@ -5114,3 +5114,57 @@
 	Repair started: {package} (exact copy: {snapshot})	Reparación iniciada: {package} (copia exacta: {snapshot})
 	Repair failed: {error}	La reparación falló: {error}
 	the engine sent no plan	el motor no envió ningún plan
+	Accept the licence first.	Acepta primero la licencia.
+	Analysis cancelled.	Análisis cancelado.
+	Analysis failed.	El análisis ha fallado.
+	Analyzing…	Analizando…
+	Automatic threshold	Umbral automático
+	Clear silence markers	Borrar marcadores de silencio
+	DVD-Video folder	Carpeta DVD-Video
+	Detector:	Detector:
+	Download the speech model	Descargar el modelo de voz
+	Downloading the speech model…	Descargando el modelo de voz…
+	Energy (level)	Energía (nivel)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Decodificador por hardware: ninguno ({reason}). Instala el controlador del fabricante de tu GPU (NVIDIA: el controlador propietario; AMD / Intel: el controlador VA-API) para decodificar H.264 y HEVC por hardware.
+	I have read the model's licence and accept it	He leído la licencia del modelo y la acepto
+	Mark only	Solo marcar
+	Marked only: nothing was deleted.	Solo marcado: no se ha borrado nada.
+	Minimum silence:	Silencio mínimo:
+	Mode:	Modo:
+	No region is checked.	No hay ninguna región marcada.
+	No silence found with these settings.	No se ha encontrado silencio con estos ajustes.
+	Padding:	Margen:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Solo lectura: CFA4 enumera las GPU y NPU que informa el sistema y aquí no cambia nada. Cada trabajo también se ejecuta en la CPU cuando ningún acelerador puede encargarse.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Solo lectura: lo que CFA4 decodifica y codifica aquí. Sus códecs de software siempre funcionan; un decodificador por hardware toma las secuencias que admite mientras la decodificación por hardware está activada, y devuelve el control al software ante cualquier error.
+	Remove Silence…	Quitar silencios…
+	Remove selected	Quitar seleccionadas
+	Ripple (close the gaps)	Ripple (cerrar los huecos)
+	Scope:	Ámbito:
+	Select a finding first.	Selecciona primero un resultado.
+	Select all	Seleccionar todo
+	Select an event first.	Selecciona primero un evento.
+	Select an event or a finding and press Show Frame.	Selecciona un evento o un resultado y pulsa Mostrar fotograma.
+	Select none	Seleccionar ninguno
+	Selected clips	Clips seleccionados
+	Sequence Profile	Perfil de secuencia
+	Sequence Profile:	Perfil de secuencia:
+	Show Frame	Mostrar fotograma
+	Silence markers cleared.	Marcadores de silencio borrados.
+	Silent regions (checked ones are removed):	Regiones silenciosas (las marcadas se quitan):
+	Speech model (Silero VAD)	Modelo de voz (Silero VAD)
+	The file's length is unknown.	Se desconoce la duración del archivo.
+	The picture is unavailable.	La imagen no está disponible.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	El modelo de voz ({mb} MB, {licence}) no está descargado: lee la licencia, acéptala y descárgalo.
+	The speech model is installed.	El modelo de voz está instalado.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	El modelo de voz no está descargado: acepta su licencia y descárgalo, o usa el detector de energía.
+	The speech model was downloaded.	El modelo de voz se ha descargado.
+	The time code is not a time in this file (HH:MM:SS:FF).	El código de tiempo no es un tiempo de este archivo (HH:MM:SS:FF).
+	This build has no speech-model detector.	Esta compilación no tiene detector de modelo de voz.
+	This entry has no time code to show.	Esta entrada no tiene código de tiempo que mostrar.
+	Threshold:	Umbral:
+	Time code {tc}	Código de tiempo {tc}
+	Track of the selected clips	Pista de los clips seleccionados
+	Whole sequence	Secuencia completa
+	{n} regions removed	{n} regiones quitadas
+	{n} silent regions, {s} s in all	{n} regiones silenciosas, {s} s en total
+	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s de duración

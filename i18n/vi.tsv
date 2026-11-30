@@ -5107,3 +5107,57 @@ export.summary	Low	thấp
 	Repair started: {package} (exact copy: {snapshot})	Đã bắt đầu sửa chữa: {package} (bản sao chính xác: {snapshot})
 	Repair failed: {error}	Sửa chữa thất bại: {error}
 	the engine sent no plan	công cụ không gửi kế hoạch
+	Accept the licence first.	Hãy chấp nhận giấy phép trước.
+	Analysis cancelled.	Đã hủy phân tích.
+	Analysis failed.	Phân tích thất bại.
+	Analyzing…	Đang phân tích…
+	Automatic threshold	Ngưỡng tự động
+	Clear silence markers	Xóa dấu im lặng
+	DVD-Video folder	Thư mục DVD-Video
+	Detector:	Bộ phát hiện:
+	Download the speech model	Tải mô hình giọng nói
+	Downloading the speech model…	Đang tải mô hình giọng nói…
+	Energy (level)	Năng lượng (mức)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Bộ giải mã phần cứng: không có ({reason}). Hãy cài trình điều khiển của hãng sản xuất GPU (NVIDIA: trình điều khiển độc quyền; AMD / Intel: trình điều khiển VA-API) để giải mã H.264 và HEVC bằng phần cứng.
+	I have read the model's licence and accept it	Tôi đã đọc giấy phép của mô hình và chấp nhận
+	Mark only	Chỉ đánh dấu
+	Marked only: nothing was deleted.	Chỉ đánh dấu: không có gì bị xóa.
+	Minimum silence:	Khoảng im lặng tối thiểu:
+	Mode:	Chế độ:
+	No region is checked.	Chưa chọn vùng nào.
+	No silence found with these settings.	Không tìm thấy đoạn im lặng với các cài đặt này.
+	Padding:	Đệm:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Chỉ đọc: CFA4 liệt kê các GPU và NPU mà hệ thống báo cáo và không thay đổi gì ở đây. Mọi tác vụ cũng chạy trên CPU khi không bộ tăng tốc nào nhận được.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Chỉ đọc: những gì CFA4 giải mã và mã hóa ở đây. Các codec phần mềm của chính nó luôn hoạt động; bộ giải mã phần cứng nhận các luồng nó hỗ trợ khi bật giải mã phần cứng và trả lại cho phần mềm khi có lỗi.
+	Remove Silence…	Xóa đoạn im lặng…
+	Remove selected	Xóa mục đã chọn
+	Ripple (close the gaps)	Ripple (lấp khoảng trống)
+	Scope:	Phạm vi:
+	Select a finding first.	Hãy chọn một kết quả trước.
+	Select all	Chọn tất cả
+	Select an event first.	Hãy chọn một sự kiện trước.
+	Select an event or a finding and press Show Frame.	Chọn một sự kiện hoặc kết quả rồi nhấn Hiện khung hình.
+	Select none	Bỏ chọn tất cả
+	Selected clips	Các clip đã chọn
+	Sequence Profile	Hồ sơ chuỗi
+	Sequence Profile:	Hồ sơ chuỗi:
+	Show Frame	Hiện khung hình
+	Silence markers cleared.	Đã xóa dấu im lặng.
+	Silent regions (checked ones are removed):	Các vùng im lặng (vùng được đánh dấu sẽ bị xóa):
+	Speech model (Silero VAD)	Mô hình giọng nói (Silero VAD)
+	The file's length is unknown.	Không rõ độ dài của tệp.
+	The picture is unavailable.	Không có hình ảnh.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Mô hình giọng nói ({mb} MB, {licence}) chưa được tải: hãy đọc giấy phép, chấp nhận rồi tải.
+	The speech model is installed.	Mô hình giọng nói đã được cài.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Mô hình giọng nói chưa được tải: hãy chấp nhận giấy phép rồi tải, hoặc dùng bộ phát hiện năng lượng.
+	The speech model was downloaded.	Mô hình giọng nói đã được tải.
+	The time code is not a time in this file (HH:MM:SS:FF).	Mã thời gian không phải là thời điểm trong tệp này (HH:MM:SS:FF).
+	This build has no speech-model detector.	Bản dựng này không có bộ phát hiện dùng mô hình giọng nói.
+	This entry has no time code to show.	Mục này không có mã thời gian để hiển thị.
+	Threshold:	Ngưỡng:
+	Time code {tc}	Mã thời gian {tc}
+	Track of the selected clips	Track của các clip đã chọn
+	Whole sequence	Toàn bộ chuỗi
+	{n} regions removed	Đã xóa {n} vùng
+	{n} silent regions, {s} s in all	{n} vùng im lặng, tổng cộng {s} giây
+	{n}: {start} s, {dur} s long	{n}: {start} giây, dài {dur} giây
