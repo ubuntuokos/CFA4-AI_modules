@@ -5090,3 +5090,57 @@
 	Repair started: {package} (exact copy: {snapshot})	修復を開始しました: {package}(完全なコピー: {snapshot})
 	Repair failed: {error}	修復に失敗しました: {error}
 	the engine sent no plan	エンジンから計画が届きませんでした
+	Accept the licence first.	先にライセンスに同意してください。
+	Analysis cancelled.	解析をキャンセルしました。
+	Analysis failed.	解析に失敗しました。
+	Analyzing…	解析中…
+	Automatic threshold	自動しきい値
+	Clear silence markers	無音マーカーを消去
+	DVD-Video folder	DVD-Video フォルダー
+	Detector:	検出方法:
+	Download the speech model	音声モデルをダウンロード
+	Downloading the speech model…	音声モデルをダウンロードしています…
+	Energy (level)	エネルギー(レベル)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	ハードウェアデコーダー: なし({reason})。H.264 と HEVC をハードウェアでデコードするには、GPU メーカーのドライバー(NVIDIA: プロプライエタリドライバー、AMD / Intel: VA-API ドライバー)をインストールしてください。
+	I have read the model's licence and accept it	モデルのライセンスを読み、同意します
+	Mark only	マークのみ
+	Marked only: nothing was deleted.	マークのみ: 何も削除していません。
+	Minimum silence:	最小の無音長:
+	Mode:	モード:
+	No region is checked.	チェックされた範囲がありません。
+	No silence found with these settings.	この設定では無音が見つかりませんでした。
+	Padding:	余白:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	読み取り専用: CFA4 はシステムが報告する GPU と NPU を一覧表示するだけで、ここでは何も変更しません。アクセラレーターが処理できない場合、すべてのジョブは CPU でも実行されます。
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	読み取り専用: CFA4 がここでデコード・エンコードできるものです。独自のソフトウェアコーデックは常に動作し、ハードウェアデコードがオンの間はハードウェアデコーダーが対応ストリームを処理し、エラー時はソフトウェアに戻ります。
+	Remove Silence…	無音を削除…
+	Remove selected	選択を削除
+	Ripple (close the gaps)	リップル(隙間を詰める)
+	Scope:	範囲:
+	Select a finding first.	先に検出結果を選択してください。
+	Select all	すべて選択
+	Select an event first.	先にイベントを選択してください。
+	Select an event or a finding and press Show Frame.	イベントまたは検出結果を選択して「フレームを表示」を押してください。
+	Select none	選択解除
+	Selected clips	選択したクリップ
+	Sequence Profile	シーケンスプロファイル
+	Sequence Profile:	シーケンスプロファイル:
+	Show Frame	フレームを表示
+	Silence markers cleared.	無音マーカーを消去しました。
+	Silent regions (checked ones are removed):	無音の範囲(チェックしたものが削除されます):
+	Speech model (Silero VAD)	音声モデル(Silero VAD)
+	The file's length is unknown.	ファイルの長さが不明です。
+	The picture is unavailable.	画像を表示できません。
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	音声モデル({mb} MB、{licence})がダウンロードされていません。ライセンスを読み、同意してからダウンロードしてください。
+	The speech model is installed.	音声モデルはインストール済みです。
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	音声モデルがダウンロードされていません。ライセンスに同意してダウンロードするか、エネルギー検出を使用してください。
+	The speech model was downloaded.	音声モデルをダウンロードしました。
+	The time code is not a time in this file (HH:MM:SS:FF).	このタイムコードはこのファイル内の時刻ではありません(HH:MM:SS:FF)。
+	This build has no speech-model detector.	このビルドには音声モデル検出がありません。
+	This entry has no time code to show.	この項目には表示できるタイムコードがありません。
+	Threshold:	しきい値:
+	Time code {tc}	タイムコード {tc}
+	Track of the selected clips	選択したクリップのトラック
+	Whole sequence	シーケンス全体
+	{n} regions removed	{n} 個の範囲を削除しました
+	{n} silent regions, {s} s in all	無音の範囲 {n} 個、合計 {s} 秒
+	{n}: {start} s, {dur} s long	{n}: {start} 秒、長さ {dur} 秒

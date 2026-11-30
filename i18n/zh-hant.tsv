@@ -5080,3 +5080,57 @@ export.summary	Low	低
 	Repair started: {package} (exact copy: {snapshot})	修復已開始:{package}(精確副本:{snapshot})
 	Repair failed: {error}	修復失敗:{error}
 	the engine sent no plan	引擎沒有傳送計畫
+	Accept the licence first.	請先接受授權條款。
+	Analysis cancelled.	分析已取消。
+	Analysis failed.	分析失敗。
+	Analyzing…	正在分析…
+	Automatic threshold	自動臨界值
+	Clear silence markers	清除靜音標記
+	DVD-Video folder	DVD-Video 資料夾
+	Detector:	偵測器:
+	Download the speech model	下載語音模型
+	Downloading the speech model…	正在下載語音模型…
+	Energy (level)	能量(音量)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	硬體解碼器:無({reason})。請安裝 GPU 廠商的驅動程式(NVIDIA:專有驅動程式;AMD / Intel:VA-API 驅動程式),以硬體解碼 H.264 和 HEVC。
+	I have read the model's licence and accept it	我已閱讀模型的授權條款並接受
+	Mark only	僅標記
+	Marked only: nothing was deleted.	僅標記:未刪除任何內容。
+	Minimum silence:	最短靜音:
+	Mode:	模式:
+	No region is checked.	未勾選任何區域。
+	No silence found with these settings.	依這些設定找不到靜音。
+	Padding:	邊距:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	唯讀:CFA4 列出系統回報的 GPU 和 NPU,此處不做任何變更。當沒有加速器能接手時,每項工作也會在 CPU 上執行。
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	唯讀:CFA4 在此解碼和編碼的內容。其內建的軟體編解碼器一律可用;開啟硬體解碼時,硬體解碼器接手其支援的串流,發生錯誤時交還給軟體。
+	Remove Silence…	移除靜音…
+	Remove selected	移除所選
+	Ripple (close the gaps)	波紋(閉合空隙)
+	Scope:	範圍:
+	Select a finding first.	請先選擇一個結果。
+	Select all	全選
+	Select an event first.	請先選擇一個事件。
+	Select an event or a finding and press Show Frame.	選擇一個事件或結果,然後按「顯示畫格」。
+	Select none	全不選
+	Selected clips	所選剪輯
+	Sequence Profile	序列設定檔
+	Sequence Profile:	序列設定檔:
+	Show Frame	顯示畫格
+	Silence markers cleared.	靜音標記已清除。
+	Silent regions (checked ones are removed):	靜音區域(勾選的將被移除):
+	Speech model (Silero VAD)	語音模型(Silero VAD)
+	The file's length is unknown.	檔案長度未知。
+	The picture is unavailable.	影像無法使用。
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	語音模型({mb} MB,{licence})尚未下載:請閱讀授權條款,接受後下載。
+	The speech model is installed.	語音模型已安裝。
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	語音模型尚未下載:請接受其授權條款後下載,或使用能量偵測器。
+	The speech model was downloaded.	語音模型已下載。
+	The time code is not a time in this file (HH:MM:SS:FF).	此時間碼不是此檔案中的時間(HH:MM:SS:FF)。
+	This build has no speech-model detector.	此版本沒有語音模型偵測器。
+	This entry has no time code to show.	此項目沒有可顯示的時間碼。
+	Threshold:	臨界值:
+	Time code {tc}	時間碼 {tc}
+	Track of the selected clips	所選剪輯的軌道
+	Whole sequence	整個序列
+	{n} regions removed	已移除 {n} 個區域
+	{n} silent regions, {s} s in all	{n} 個靜音區域,共 {s} 秒
+	{n}: {start} s, {dur} s long	{n}:{start} 秒,長度 {dur} 秒

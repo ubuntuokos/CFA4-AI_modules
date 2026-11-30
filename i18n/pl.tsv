@@ -5081,3 +5081,57 @@ export.summary	Low	niska
 	Repair started: {package} (exact copy: {snapshot})	Naprawa rozpoczęta: {package} (dokładna kopia: {snapshot})
 	Repair failed: {error}	Naprawa nie powiodła się: {error}
 	the engine sent no plan	silnik nie wysłał planu
+	Accept the licence first.	Najpierw zaakceptuj licencję.
+	Analysis cancelled.	Analiza anulowana.
+	Analysis failed.	Analiza nie powiodła się.
+	Analyzing…	Analizowanie…
+	Automatic threshold	Próg automatyczny
+	Clear silence markers	Wyczyść znaczniki ciszy
+	DVD-Video folder	Folder DVD-Video
+	Detector:	Detektor:
+	Download the speech model	Pobierz model mowy
+	Downloading the speech model…	Pobieranie modelu mowy…
+	Energy (level)	Energia (poziom)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Dekoder sprzętowy: brak ({reason}). Zainstaluj sterownik producenta GPU (NVIDIA: sterownik własnościowy; AMD / Intel: sterownik VA-API), aby dekodować H.264 i HEVC sprzętowo.
+	I have read the model's licence and accept it	Przeczytałem licencję modelu i ją akceptuję
+	Mark only	Tylko zaznacz
+	Marked only: nothing was deleted.	Tylko oznaczono: nic nie usunięto.
+	Minimum silence:	Minimalna cisza:
+	Mode:	Tryb:
+	No region is checked.	Nie zaznaczono żadnego obszaru.
+	No silence found with these settings.	Nie znaleziono ciszy przy tych ustawieniach.
+	Padding:	Margines:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Tylko do odczytu: CFA4 wyświetla procesory GPU i NPU zgłoszone przez system i niczego tu nie zmienia. Każde zadanie działa też na CPU, gdy żaden akcelerator nie może go przejąć.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Tylko do odczytu: co CFA4 tu dekoduje i koduje. Własne kodeki programowe zawsze działają; dekoder sprzętowy przejmuje obsługiwane strumienie, gdy dekodowanie sprzętowe jest włączone, i oddaje je programowi przy każdym błędzie.
+	Remove Silence…	Usuń ciszę…
+	Remove selected	Usuń zaznaczone
+	Ripple (close the gaps)	Ripple (zamknij luki)
+	Scope:	Zakres:
+	Select a finding first.	Najpierw wybierz wynik.
+	Select all	Zaznacz wszystko
+	Select an event first.	Najpierw wybierz zdarzenie.
+	Select an event or a finding and press Show Frame.	Wybierz zdarzenie lub wynik i naciśnij Pokaż klatkę.
+	Select none	Odznacz wszystko
+	Selected clips	Zaznaczone klipy
+	Sequence Profile	Profil sekwencji
+	Sequence Profile:	Profil sekwencji:
+	Show Frame	Pokaż klatkę
+	Silence markers cleared.	Znaczniki ciszy wyczyszczone.
+	Silent regions (checked ones are removed):	Obszary ciszy (zaznaczone zostaną usunięte):
+	Speech model (Silero VAD)	Model mowy (Silero VAD)
+	The file's length is unknown.	Długość pliku jest nieznana.
+	The picture is unavailable.	Obraz jest niedostępny.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Model mowy ({mb} MB, {licence}) nie jest pobrany: przeczytaj licencję, zaakceptuj ją i pobierz.
+	The speech model is installed.	Model mowy jest zainstalowany.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Model mowy nie jest pobrany: zaakceptuj jego licencję i pobierz go albo użyj detektora energii.
+	The speech model was downloaded.	Model mowy został pobrany.
+	The time code is not a time in this file (HH:MM:SS:FF).	Kod czasowy nie jest czasem w tym pliku (HH:MM:SS:FF).
+	This build has no speech-model detector.	Ta wersja nie ma detektora z modelem mowy.
+	This entry has no time code to show.	Ten wpis nie ma kodu czasowego do pokazania.
+	Threshold:	Próg:
+	Time code {tc}	Kod czasowy {tc}
+	Track of the selected clips	Ścieżka zaznaczonych klipów
+	Whole sequence	Cała sekwencja
+	{n} regions removed	Usunięto obszary: {n}
+	{n} silent regions, {s} s in all	Obszary ciszy: {n}, łącznie {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, długość {dur} s

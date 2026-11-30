@@ -5089,3 +5089,57 @@
 	Repair started: {package} (exact copy: {snapshot})	Perbaikan dimulai: {package} (salinan persis: {snapshot})
 	Repair failed: {error}	Perbaikan gagal: {error}
 	the engine sent no plan	mesin tidak mengirim rencana
+	Accept the licence first.	Terima lisensi terlebih dahulu.
+	Analysis cancelled.	Analisis dibatalkan.
+	Analysis failed.	Analisis gagal.
+	Analyzing…	Menganalisis…
+	Automatic threshold	Ambang otomatis
+	Clear silence markers	Hapus penanda hening
+	DVD-Video folder	Folder DVD-Video
+	Detector:	Detektor:
+	Download the speech model	Unduh model ucapan
+	Downloading the speech model…	Mengunduh model ucapan…
+	Energy (level)	Energi (level)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Dekoder perangkat keras: tidak ada ({reason}). Pasang driver dari produsen GPU Anda (NVIDIA: driver proprietari; AMD / Intel: driver VA-API) untuk mendekode H.264 dan HEVC dengan perangkat keras.
+	I have read the model's licence and accept it	Saya telah membaca lisensi model dan menyetujuinya
+	Mark only	Tandai saja
+	Marked only: nothing was deleted.	Hanya ditandai: tidak ada yang dihapus.
+	Minimum silence:	Hening minimum:
+	Mode:	Mode:
+	No region is checked.	Tidak ada wilayah yang dicentang.
+	No silence found with these settings.	Tidak ada hening yang ditemukan dengan pengaturan ini.
+	Padding:	Bantalan:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Hanya baca: CFA4 mendaftar GPU dan NPU yang dilaporkan sistem dan tidak mengubah apa pun di sini. Setiap pekerjaan juga berjalan di CPU bila tidak ada akselerator yang dapat mengambilnya.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Hanya baca: apa yang didekode dan dienkode CFA4 di sini. Kodek perangkat lunaknya sendiri selalu berfungsi; dekoder perangkat keras mengambil aliran yang didukungnya selama dekode perangkat keras aktif, dan menyerahkan kembali ke perangkat lunak saat terjadi galat.
+	Remove Silence…	Hapus Hening…
+	Remove selected	Hapus yang dipilih
+	Ripple (close the gaps)	Ripple (tutup celah)
+	Scope:	Cakupan:
+	Select a finding first.	Pilih temuan terlebih dahulu.
+	Select all	Pilih semua
+	Select an event first.	Pilih peristiwa terlebih dahulu.
+	Select an event or a finding and press Show Frame.	Pilih peristiwa atau temuan lalu tekan Tampilkan Bingkai.
+	Select none	Pilih tidak ada
+	Selected clips	Klip terpilih
+	Sequence Profile	Profil Sekuens
+	Sequence Profile:	Profil Sekuens:
+	Show Frame	Tampilkan Bingkai
+	Silence markers cleared.	Penanda hening dihapus.
+	Silent regions (checked ones are removed):	Wilayah hening (yang dicentang akan dihapus):
+	Speech model (Silero VAD)	Model ucapan (Silero VAD)
+	The file's length is unknown.	Panjang berkas tidak diketahui.
+	The picture is unavailable.	Gambar tidak tersedia.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Model ucapan ({mb} MB, {licence}) belum diunduh: baca lisensinya, setujui, lalu unduh.
+	The speech model is installed.	Model ucapan sudah terpasang.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Model ucapan belum diunduh: setujui lisensinya dan unduh, atau gunakan detektor energi.
+	The speech model was downloaded.	Model ucapan telah diunduh.
+	The time code is not a time in this file (HH:MM:SS:FF).	Kode waktu bukan waktu dalam berkas ini (HH:MM:SS:FF).
+	This build has no speech-model detector.	Versi ini tidak memiliki detektor model ucapan.
+	This entry has no time code to show.	Entri ini tidak memiliki kode waktu untuk ditampilkan.
+	Threshold:	Ambang:
+	Time code {tc}	Kode waktu {tc}
+	Track of the selected clips	Trek dari klip terpilih
+	Whole sequence	Seluruh sekuens
+	{n} regions removed	{n} wilayah dihapus
+	{n} silent regions, {s} s in all	{n} wilayah hening, total {s} dtk
+	{n}: {start} s, {dur} s long	{n}: {start} dtk, panjang {dur} dtk

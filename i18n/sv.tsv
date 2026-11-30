@@ -5083,3 +5083,57 @@ export.summary	Low	låg
 	Repair started: {package} (exact copy: {snapshot})	Reparationen har startat: {package} (exakt kopia: {snapshot})
 	Repair failed: {error}	Reparationen misslyckades: {error}
 	the engine sent no plan	motorn skickade ingen plan
+	Accept the licence first.	Godkänn licensen först.
+	Analysis cancelled.	Analysen avbröts.
+	Analysis failed.	Analysen misslyckades.
+	Analyzing…	Analyserar…
+	Automatic threshold	Automatiskt tröskelvärde
+	Clear silence markers	Rensa tystnadsmarkörer
+	DVD-Video folder	DVD-Video-mapp
+	Detector:	Detektor:
+	Download the speech model	Ladda ner talmodellen
+	Downloading the speech model…	Laddar ner talmodellen…
+	Energy (level)	Energi (nivå)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Hårdvaruavkodare: ingen ({reason}). Installera drivrutinen från din GPU-tillverkare (NVIDIA: den proprietära drivrutinen; AMD / Intel: VA-API-drivrutinen) för att avkoda H.264 och HEVC i hårdvara.
+	I have read the model's licence and accept it	Jag har läst modellens licens och godkänner den
+	Mark only	Bara markera
+	Marked only: nothing was deleted.	Endast markerat: inget raderades.
+	Minimum silence:	Minsta tystnad:
+	Mode:	Läge:
+	No region is checked.	Ingen region är ikryssad.
+	No silence found with these settings.	Ingen tystnad hittades med dessa inställningar.
+	Padding:	Marginal:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Skrivskyddat: CFA4 listar de GPU:er och NPU:er som systemet rapporterar och ändrar inget här. Varje jobb körs också på CPU:n när ingen accelerator kan ta det.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Skrivskyddat: vad CFA4 avkodar och kodar här. Egna programvarukodekar fungerar alltid; en hårdvaruavkodare tar strömmarna den stöder när hårdvaruavkodning är på och lämnar tillbaka till programvaran vid fel.
+	Remove Silence…	Ta bort tystnad…
+	Remove selected	Ta bort markerade
+	Ripple (close the gaps)	Ripple (stäng luckorna)
+	Scope:	Omfång:
+	Select a finding first.	Välj en träff först.
+	Select all	Markera alla
+	Select an event first.	Välj en händelse först.
+	Select an event or a finding and press Show Frame.	Välj en händelse eller en träff och tryck på Visa bildruta.
+	Select none	Avmarkera alla
+	Selected clips	Markerade klipp
+	Sequence Profile	Sekvensprofil
+	Sequence Profile:	Sekvensprofil:
+	Show Frame	Visa bildruta
+	Silence markers cleared.	Tystnadsmarkörer rensade.
+	Silent regions (checked ones are removed):	Tysta regioner (ikryssade tas bort):
+	Speech model (Silero VAD)	Talmodell (Silero VAD)
+	The file's length is unknown.	Filens längd är okänd.
+	The picture is unavailable.	Bilden är inte tillgänglig.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Talmodellen ({mb} MB, {licence}) är inte nedladdad: läs licensen, godkänn den och ladda ner.
+	The speech model is installed.	Talmodellen är installerad.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Talmodellen är inte nedladdad: godkänn licensen och ladda ner den, eller använd energidetektorn.
+	The speech model was downloaded.	Talmodellen har laddats ner.
+	The time code is not a time in this file (HH:MM:SS:FF).	Tidskoden är inte en tid i den här filen (HH:MM:SS:FF).
+	This build has no speech-model detector.	Den här versionen har ingen talmodelldetektor.
+	This entry has no time code to show.	Den här posten har ingen tidskod att visa.
+	Threshold:	Tröskel:
+	Time code {tc}	Tidskod {tc}
+	Track of the selected clips	Spår för de markerade klippen
+	Whole sequence	Hela sekvensen
+	{n} regions removed	{n} regioner borttagna
+	{n} silent regions, {s} s in all	{n} tysta regioner, totalt {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lång

@@ -5083,3 +5083,57 @@ export.summary	Low	төмен
 	Repair started: {package} (exact copy: {snapshot})	Жөндеу басталды: {package} (нақты көшірме: {snapshot})
 	Repair failed: {error}	Жөндеу сәтсіз аяқталды: {error}
 	the engine sent no plan	қозғалтқыш жоспарды жіберген жоқ
+	Accept the licence first.	Алдымен лицензияны қабылдаңыз.
+	Analysis cancelled.	Талдау тоқтатылды.
+	Analysis failed.	Талдау сәтсіз аяқталды.
+	Analyzing…	Талдануда…
+	Automatic threshold	Автоматты шек
+	Clear silence markers	Үнсіздік маркерлерін тазалау
+	DVD-Video folder	DVD-Video қалтасы
+	Detector:	Детектор:
+	Download the speech model	Сөйлеу моделін жүктеп алу
+	Downloading the speech model…	Сөйлеу моделі жүктеліп алынуда…
+	Energy (level)	Энергия (деңгей)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Аппараттық декодер: жоқ ({reason}). H.264 және HEVC форматтарын аппараттық декодтау үшін GPU өндірушісінің драйверін орнатыңыз (NVIDIA: жеке меншік драйвер; AMD / Intel: VA-API драйвері).
+	I have read the model's licence and accept it	Модельдің лицензиясын оқып, қабылдаймын
+	Mark only	Тек белгілеу
+	Marked only: nothing was deleted.	Тек белгіленді: ештеңе жойылған жоқ.
+	Minimum silence:	Ең аз үнсіздік:
+	Mode:	Режим:
+	No region is checked.	Бірде-бір аймақ белгіленбеген.
+	No silence found with these settings.	Бұл параметрлермен үнсіздік табылмады.
+	Padding:	Бос орын:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Тек оқуға арналған: CFA4 жүйе хабарлайтын GPU мен NPU тізімін көрсетеді және мұнда ештеңені өзгертпейді. Ешбір үдеткіш алмаса, әр тапсырма CPU-да да орындалады.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Тек оқуға арналған: CFA4 мұнда нені декодтайды және кодтайды. Өзінің бағдарламалық кодектері әрқашан жұмыс істейді; аппараттық декодтау қосулы кезде аппараттық декодер қолдайтын ағындарды алады, қате болса бағдарламаға қайтарады.
+	Remove Silence…	Үнсіздікті жою…
+	Remove selected	Таңдалғандарды жою
+	Ripple (close the gaps)	Ripple (бос орындарды жабу)
+	Scope:	Ауқым:
+	Select a finding first.	Алдымен нәтижені таңдаңыз.
+	Select all	Барлығын таңдау
+	Select an event first.	Алдымен оқиғаны таңдаңыз.
+	Select an event or a finding and press Show Frame.	Оқиғаны немесе нәтижені таңдап, «Кадрды көрсету» түймесін басыңыз.
+	Select none	Таңдауды алып тастау
+	Selected clips	Таңдалған клиптер
+	Sequence Profile	Реттілік профилі
+	Sequence Profile:	Реттілік профилі:
+	Show Frame	Кадрды көрсету
+	Silence markers cleared.	Үнсіздік маркерлері тазаланды.
+	Silent regions (checked ones are removed):	Үнсіз аймақтар (белгіленгендері жойылады):
+	Speech model (Silero VAD)	Сөйлеу моделі (Silero VAD)
+	The file's length is unknown.	Файл ұзақтығы белгісіз.
+	The picture is unavailable.	Сурет қолжетімсіз.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Сөйлеу моделі ({mb} МБ, {licence}) жүктелмеген: лицензияны оқып, қабылдап, жүктеп алыңыз.
+	The speech model is installed.	Сөйлеу моделі орнатылған.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Сөйлеу моделі жүктелмеген: лицензиясын қабылдап, жүктеп алыңыз немесе энергия детекторын пайдаланыңыз.
+	The speech model was downloaded.	Сөйлеу моделі жүктелді.
+	The time code is not a time in this file (HH:MM:SS:FF).	Тайм-код бұл файлдағы уақыт емес (HH:MM:SS:FF).
+	This build has no speech-model detector.	Бұл құрастыруда сөйлеу моделінің детекторы жоқ.
+	This entry has no time code to show.	Бұл жазбада көрсетілетін тайм-код жоқ.
+	Threshold:	Шек:
+	Time code {tc}	Тайм-код {tc}
+	Track of the selected clips	Таңдалған клиптердің трегі
+	Whole sequence	Бүкіл реттілік
+	{n} regions removed	Жойылған аймақтар: {n}
+	{n} silent regions, {s} s in all	Үнсіз аймақтар: {n}, барлығы {s} с
+	{n}: {start} s, {dur} s long	{n}: {start} с, ұзақтығы {dur} с

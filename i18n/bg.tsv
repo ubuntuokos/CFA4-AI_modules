@@ -5084,3 +5084,57 @@ export.summary	Low	ниско
 	Repair started: {package} (exact copy: {snapshot})	Поправката започна: {package} (точно копие: {snapshot})
 	Repair failed: {error}	Поправката не успя: {error}
 	the engine sent no plan	модулът не изпрати план
+	Accept the licence first.	Първо приемете лиценза.
+	Analysis cancelled.	Анализът е отменен.
+	Analysis failed.	Анализът е неуспешен.
+	Analyzing…	Анализиране…
+	Automatic threshold	Автоматичен праг
+	Clear silence markers	Изчисти маркерите за тишина
+	DVD-Video folder	Папка DVD-Video
+	Detector:	Детектор:
+	Download the speech model	Изтегляне на речевия модел
+	Downloading the speech model…	Изтегляне на речевия модел…
+	Energy (level)	Енергия (ниво)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Хардуерен декодер: няма ({reason}). Инсталирайте драйвера на производителя на вашата GPU (NVIDIA: собственическия драйвер; AMD / Intel: драйвера VA-API), за да декодирате H.264 и HEVC хардуерно.
+	I have read the model's licence and accept it	Прочетох лиценза на модела и го приемам
+	Mark only	Само маркирай
+	Marked only: nothing was deleted.	Само маркирано: нищо не е изтрито.
+	Minimum silence:	Минимална тишина:
+	Mode:	Режим:
+	No region is checked.	Няма отметната област.
+	No silence found with these settings.	С тези настройки не е намерена тишина.
+	Padding:	Отстъп:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Само за четене: CFA4 изброява GPU и NPU, които системата съобщава, и тук нищо не променя. Всяка задача се изпълнява и на процесора, когато никой ускорител не може да я поеме.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Само за четене: какво CFA4 декодира и кодира тук. Собствените му софтуерни кодеци винаги работят; хардуерният декодер поема поддържаните потоци, докато хардуерното декодиране е включено, и при грешка ги връща на софтуера.
+	Remove Silence…	Премахни тишината…
+	Remove selected	Премахни избраните
+	Ripple (close the gaps)	Ripple (затвори празнините)
+	Scope:	Обхват:
+	Select a finding first.	Първо изберете находка.
+	Select all	Избери всички
+	Select an event first.	Първо изберете събитие.
+	Select an event or a finding and press Show Frame.	Изберете събитие или находка и натиснете Покажи кадъра.
+	Select none	Отмени избора
+	Selected clips	Избрани клипове
+	Sequence Profile	Профил на последователността
+	Sequence Profile:	Профил на последователността:
+	Show Frame	Покажи кадъра
+	Silence markers cleared.	Маркерите за тишина са изчистени.
+	Silent regions (checked ones are removed):	Тихи области (отметнатите се премахват):
+	Speech model (Silero VAD)	Речеви модел (Silero VAD)
+	The file's length is unknown.	Дължината на файла е неизвестна.
+	The picture is unavailable.	Изображението не е налично.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Речевият модел ({mb} MB, {licence}) не е изтеглен: прочетете лиценза, приемете го и го изтеглете.
+	The speech model is installed.	Речевият модел е инсталиран.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Речевият модел не е изтеглен: приемете лиценза му и го изтеглете или използвайте енергийния детектор.
+	The speech model was downloaded.	Речевият модел е изтеглен.
+	The time code is not a time in this file (HH:MM:SS:FF).	Времевият код не е време в този файл (HH:MM:SS:FF).
+	This build has no speech-model detector.	Тази версия няма детектор с речев модел.
+	This entry has no time code to show.	Този запис няма времеви код за показване.
+	Threshold:	Праг:
+	Time code {tc}	Времеви код {tc}
+	Track of the selected clips	Писта на избраните клипове
+	Whole sequence	Цялата последователност
+	{n} regions removed	Премахнати области: {n}
+	{n} silent regions, {s} s in all	Тихи области: {n}, общо {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, дължина {dur} s

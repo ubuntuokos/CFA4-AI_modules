@@ -5083,3 +5083,57 @@ export.summary	Low	matala
 	Repair started: {package} (exact copy: {snapshot})	Korjaus alkoi: {package} (tarkka kopio: {snapshot})
 	Repair failed: {error}	Korjaus epäonnistui: {error}
 	the engine sent no plan	moottori ei lähettänyt suunnitelmaa
+	Accept the licence first.	Hyväksy ensin lisenssi.
+	Analysis cancelled.	Analyysi peruttiin.
+	Analysis failed.	Analyysi epäonnistui.
+	Analyzing…	Analysoidaan…
+	Automatic threshold	Automaattinen kynnys
+	Clear silence markers	Tyhjennä hiljaisuusmerkit
+	DVD-Video folder	DVD-Video-kansio
+	Detector:	Tunnistin:
+	Download the speech model	Lataa puhemalli
+	Downloading the speech model…	Ladataan puhemallia…
+	Energy (level)	Energia (taso)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Laitteistodekooderi: ei yhtään ({reason}). Asenna näytönohjaimesi valmistajan ajuri (NVIDIA: suljettu ajuri; AMD / Intel: VA-API-ajuri), jotta H.264 ja HEVC voidaan dekoodata laitteistolla.
+	I have read the model's licence and accept it	Olen lukenut mallin lisenssin ja hyväksyn sen
+	Mark only	Vain merkitse
+	Marked only: nothing was deleted.	Vain merkitty: mitään ei poistettu.
+	Minimum silence:	Vähimmäishiljaisuus:
+	Mode:	Tila:
+	No region is checked.	Yhtään aluetta ei ole valittu.
+	No silence found with these settings.	Näillä asetuksilla ei löytynyt hiljaisuutta.
+	Padding:	Täyte:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Vain luku: CFA4 listaa järjestelmän ilmoittamat GPU:t ja NPU:t eikä muuta tässä mitään. Jokainen työ ajetaan myös suorittimella, kun mikään kiihdytin ei voi ottaa sitä.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Vain luku: mitä CFA4 dekoodaa ja koodaa täällä. Sen omat ohjelmistokodekit toimivat aina; laitteistodekooderi ottaa tukemansa virrat, kun laitteistodekoodaus on päällä, ja palauttaa ohjelmistolle virheen sattuessa.
+	Remove Silence…	Poista hiljaisuus…
+	Remove selected	Poista valitut
+	Ripple (close the gaps)	Ripple (sulje aukot)
+	Scope:	Laajuus:
+	Select a finding first.	Valitse ensin löydös.
+	Select all	Valitse kaikki
+	Select an event first.	Valitse ensin tapahtuma.
+	Select an event or a finding and press Show Frame.	Valitse tapahtuma tai löydös ja paina Näytä ruutu.
+	Select none	Poista valinta
+	Selected clips	Valitut leikkeet
+	Sequence Profile	Sekvenssiprofiili
+	Sequence Profile:	Sekvenssiprofiili:
+	Show Frame	Näytä ruutu
+	Silence markers cleared.	Hiljaisuusmerkit tyhjennetty.
+	Silent regions (checked ones are removed):	Hiljaiset alueet (valitut poistetaan):
+	Speech model (Silero VAD)	Puhemalli (Silero VAD)
+	The file's length is unknown.	Tiedoston pituus on tuntematon.
+	The picture is unavailable.	Kuva ei ole käytettävissä.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Puhemallia ({mb} Mt, {licence}) ei ole ladattu: lue lisenssi, hyväksy se ja lataa.
+	The speech model is installed.	Puhemalli on asennettu.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Puhemallia ei ole ladattu: hyväksy sen lisenssi ja lataa se tai käytä energiatunnistinta.
+	The speech model was downloaded.	Puhemalli ladattiin.
+	The time code is not a time in this file (HH:MM:SS:FF).	Aikakoodi ei ole aika tässä tiedostossa (HH:MM:SS:FF).
+	This build has no speech-model detector.	Tässä koontiversiossa ei ole puhemallitunnistinta.
+	This entry has no time code to show.	Tällä kohdalla ei ole näytettävää aikakoodia.
+	Threshold:	Kynnys:
+	Time code {tc}	Aikakoodi {tc}
+	Track of the selected clips	Valittujen leikkeiden raita
+	Whole sequence	Koko sekvenssi
+	{n} regions removed	{n} aluetta poistettu
+	{n} silent regions, {s} s in all	{n} hiljaista aluetta, yhteensä {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, pituus {dur} s

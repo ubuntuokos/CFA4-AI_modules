@@ -5075,3 +5075,57 @@
 	Repair started: {package} (exact copy: {snapshot})	복구를 시작했습니다: {package} (정확한 사본: {snapshot})
 	Repair failed: {error}	복구에 실패했습니다: {error}
 	the engine sent no plan	엔진이 계획을 보내지 않았습니다
+	Accept the licence first.	먼저 라이선스에 동의하세요.
+	Analysis cancelled.	분석이 취소되었습니다.
+	Analysis failed.	분석에 실패했습니다.
+	Analyzing…	분석하는 중…
+	Automatic threshold	자동 임계값
+	Clear silence markers	무음 마커 지우기
+	DVD-Video folder	DVD-Video 폴더
+	Detector:	감지기:
+	Download the speech model	음성 모델 다운로드
+	Downloading the speech model…	음성 모델을 다운로드하는 중…
+	Energy (level)	에너지(레벨)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	하드웨어 디코더: 없음({reason}). H.264와 HEVC를 하드웨어로 디코딩하려면 GPU 제조사의 드라이버(NVIDIA: 독점 드라이버, AMD / Intel: VA-API 드라이버)를 설치하세요.
+	I have read the model's licence and accept it	모델의 라이선스를 읽었으며 동의합니다
+	Mark only	표시만
+	Marked only: nothing was deleted.	표시만 함: 아무것도 삭제되지 않았습니다.
+	Minimum silence:	최소 무음 길이:
+	Mode:	모드:
+	No region is checked.	선택된 구간이 없습니다.
+	No silence found with these settings.	이 설정으로는 무음을 찾지 못했습니다.
+	Padding:	여백:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	읽기 전용: CFA4는 시스템이 보고하는 GPU와 NPU를 나열할 뿐 여기서 아무것도 변경하지 않습니다. 가속기가 처리할 수 없는 경우 모든 작업은 CPU에서도 실행됩니다.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	읽기 전용: CFA4가 여기서 디코딩하고 인코딩하는 항목입니다. 자체 소프트웨어 코덱은 항상 동작하며, 하드웨어 디코딩이 켜져 있는 동안 하드웨어 디코더가 지원하는 스트림을 맡고 오류가 나면 소프트웨어로 되돌립니다.
+	Remove Silence…	무음 제거…
+	Remove selected	선택 항목 제거
+	Ripple (close the gaps)	리플(간격 닫기)
+	Scope:	범위:
+	Select a finding first.	먼저 검색 결과를 선택하세요.
+	Select all	모두 선택
+	Select an event first.	먼저 이벤트를 선택하세요.
+	Select an event or a finding and press Show Frame.	이벤트나 검색 결과를 선택하고 프레임 표시를 누르세요.
+	Select none	선택 안 함
+	Selected clips	선택한 클립
+	Sequence Profile	시퀀스 프로필
+	Sequence Profile:	시퀀스 프로필:
+	Show Frame	프레임 표시
+	Silence markers cleared.	무음 마커를 지웠습니다.
+	Silent regions (checked ones are removed):	무음 구간(체크한 구간이 제거됩니다):
+	Speech model (Silero VAD)	음성 모델(Silero VAD)
+	The file's length is unknown.	파일 길이를 알 수 없습니다.
+	The picture is unavailable.	이미지를 사용할 수 없습니다.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	음성 모델({mb} MB, {licence})이 다운로드되지 않았습니다. 라이선스를 읽고 동의한 뒤 다운로드하세요.
+	The speech model is installed.	음성 모델이 설치되어 있습니다.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	음성 모델이 다운로드되지 않았습니다. 라이선스에 동의하고 다운로드하거나 에너지 감지기를 사용하세요.
+	The speech model was downloaded.	음성 모델을 다운로드했습니다.
+	The time code is not a time in this file (HH:MM:SS:FF).	이 타임코드는 이 파일의 시간이 아닙니다(HH:MM:SS:FF).
+	This build has no speech-model detector.	이 빌드에는 음성 모델 감지기가 없습니다.
+	This entry has no time code to show.	이 항목에는 표시할 타임코드가 없습니다.
+	Threshold:	임계값:
+	Time code {tc}	타임코드 {tc}
+	Track of the selected clips	선택한 클립의 트랙
+	Whole sequence	전체 시퀀스
+	{n} regions removed	{n}개 구간을 제거했습니다
+	{n} silent regions, {s} s in all	무음 구간 {n}개, 총 {s}초
+	{n}: {start} s, {dur} s long	{n}: {start}초, 길이 {dur}초

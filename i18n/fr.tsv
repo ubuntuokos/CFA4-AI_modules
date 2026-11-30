@@ -5086,3 +5086,57 @@
 	Repair started: {package} (exact copy: {snapshot})	Réparation lancée : {package} (copie exacte : {snapshot})
 	Repair failed: {error}	Échec de la réparation : {error}
 	the engine sent no plan	le moteur n’a envoyé aucun plan
+	Accept the licence first.	Acceptez d'abord la licence.
+	Analysis cancelled.	Analyse annulée.
+	Analysis failed.	Échec de l'analyse.
+	Analyzing…	Analyse en cours…
+	Automatic threshold	Seuil automatique
+	Clear silence markers	Effacer les marqueurs de silence
+	DVD-Video folder	Dossier DVD-Vidéo
+	Detector:	Détecteur :
+	Download the speech model	Télécharger le modèle vocal
+	Downloading the speech model…	Téléchargement du modèle vocal…
+	Energy (level)	Énergie (niveau)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Décodeur matériel : aucun ({reason}). Installez le pilote du fabricant de votre GPU (NVIDIA : le pilote propriétaire ; AMD / Intel : le pilote VA-API) pour décoder H.264 et HEVC en matériel.
+	I have read the model's licence and accept it	J'ai lu la licence du modèle et je l'accepte
+	Mark only	Marquer seulement
+	Marked only: nothing was deleted.	Marqué seulement : rien n'a été supprimé.
+	Minimum silence:	Silence minimal :
+	Mode:	Mode :
+	No region is checked.	Aucune région n'est cochée.
+	No silence found with these settings.	Aucun silence trouvé avec ces réglages.
+	Padding:	Marge :
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Lecture seule : CFA4 liste les GPU et NPU signalés par le système et ne change rien ici. Chaque tâche s'exécute aussi sur le CPU lorsqu'aucun accélérateur ne peut la prendre.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Lecture seule : ce que CFA4 décode et encode ici. Ses propres codecs logiciels fonctionnent toujours ; un décodeur matériel prend les flux qu'il gère tant que le décodage matériel est activé, et repasse au logiciel à la moindre erreur.
+	Remove Silence…	Supprimer les silences…
+	Remove selected	Supprimer la sélection
+	Ripple (close the gaps)	Ripple (refermer les vides)
+	Scope:	Portée :
+	Select a finding first.	Sélectionnez d'abord un résultat.
+	Select all	Tout sélectionner
+	Select an event first.	Sélectionnez d'abord un événement.
+	Select an event or a finding and press Show Frame.	Sélectionnez un événement ou un résultat, puis cliquez sur Afficher l'image.
+	Select none	Ne rien sélectionner
+	Selected clips	Clips sélectionnés
+	Sequence Profile	Profil de séquence
+	Sequence Profile:	Profil de séquence :
+	Show Frame	Afficher l'image
+	Silence markers cleared.	Marqueurs de silence effacés.
+	Silent regions (checked ones are removed):	Régions silencieuses (les régions cochées sont supprimées) :
+	Speech model (Silero VAD)	Modèle vocal (Silero VAD)
+	The file's length is unknown.	La durée du fichier est inconnue.
+	The picture is unavailable.	L'image n'est pas disponible.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Le modèle vocal ({mb} Mo, {licence}) n'est pas téléchargé : lisez la licence, acceptez-la, téléchargez-le.
+	The speech model is installed.	Le modèle vocal est installé.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Le modèle vocal n'est pas téléchargé : acceptez sa licence et téléchargez-le, ou utilisez le détecteur d'énergie.
+	The speech model was downloaded.	Le modèle vocal a été téléchargé.
+	The time code is not a time in this file (HH:MM:SS:FF).	Ce timecode n'est pas un temps de ce fichier (HH:MM:SS:FF).
+	This build has no speech-model detector.	Cette version n'a pas de détecteur à modèle vocal.
+	This entry has no time code to show.	Cette entrée n'a pas de timecode à afficher.
+	Threshold:	Seuil :
+	Time code {tc}	Timecode {tc}
+	Track of the selected clips	Piste des clips sélectionnés
+	Whole sequence	Séquence entière
+	{n} regions removed	{n} régions supprimées
+	{n} silent regions, {s} s in all	{n} régions silencieuses, {s} s au total
+	{n}: {start} s, {dur} s long	{n} : {start} s, {dur} s de long

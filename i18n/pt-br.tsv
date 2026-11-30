@@ -5091,3 +5091,57 @@
 	Repair started: {package} (exact copy: {snapshot})	Reparo iniciado: {package} (cópia exata: {snapshot})
 	Repair failed: {error}	O reparo falhou: {error}
 	the engine sent no plan	o mecanismo não enviou nenhum plano
+	Accept the licence first.	Aceite a licença primeiro.
+	Analysis cancelled.	Análise cancelada.
+	Analysis failed.	A análise falhou.
+	Analyzing…	Analisando…
+	Automatic threshold	Limite automático
+	Clear silence markers	Limpar marcadores de silêncio
+	DVD-Video folder	Pasta DVD-Video
+	Detector:	Detector:
+	Download the speech model	Baixar o modelo de fala
+	Downloading the speech model…	Baixando o modelo de fala…
+	Energy (level)	Energia (nível)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Decodificador de hardware: nenhum ({reason}). Instale o driver do fabricante da sua GPU (NVIDIA: o driver proprietário; AMD / Intel: o driver VA-API) para decodificar H.264 e HEVC em hardware.
+	I have read the model's licence and accept it	Li a licença do modelo e a aceito
+	Mark only	Só marcar
+	Marked only: nothing was deleted.	Só marcado: nada foi excluído.
+	Minimum silence:	Silêncio mínimo:
+	Mode:	Modo:
+	No region is checked.	Nenhuma região está marcada.
+	No silence found with these settings.	Nenhum silêncio encontrado com essas configurações.
+	Padding:	Margem:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Somente leitura: o CFA4 lista as GPUs e NPUs informadas pelo sistema e não altera nada aqui. Todo trabalho também roda na CPU quando nenhum acelerador pode assumi-lo.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Somente leitura: o que o CFA4 decodifica e codifica aqui. Seus próprios codecs de software sempre funcionam; um decodificador de hardware assume os fluxos que suporta enquanto a decodificação por hardware está ativada e devolve ao software em caso de erro.
+	Remove Silence…	Remover silêncios…
+	Remove selected	Remover selecionadas
+	Ripple (close the gaps)	Ripple (fechar os vãos)
+	Scope:	Escopo:
+	Select a finding first.	Selecione primeiro um resultado.
+	Select all	Selecionar tudo
+	Select an event first.	Selecione primeiro um evento.
+	Select an event or a finding and press Show Frame.	Selecione um evento ou um resultado e clique em Mostrar quadro.
+	Select none	Selecionar nenhum
+	Selected clips	Clipes selecionados
+	Sequence Profile	Perfil de sequência
+	Sequence Profile:	Perfil de sequência:
+	Show Frame	Mostrar quadro
+	Silence markers cleared.	Marcadores de silêncio limpos.
+	Silent regions (checked ones are removed):	Regiões silenciosas (as marcadas serão removidas):
+	Speech model (Silero VAD)	Modelo de fala (Silero VAD)
+	The file's length is unknown.	A duração do arquivo é desconhecida.
+	The picture is unavailable.	A imagem não está disponível.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	O modelo de fala ({mb} MB, {licence}) não foi baixado: leia a licença, aceite e baixe.
+	The speech model is installed.	O modelo de fala está instalado.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	O modelo de fala não foi baixado: aceite a licença e baixe-o, ou use o detector de energia.
+	The speech model was downloaded.	O modelo de fala foi baixado.
+	The time code is not a time in this file (HH:MM:SS:FF).	O timecode não é um instante deste arquivo (HH:MM:SS:FF).
+	This build has no speech-model detector.	Esta versão não tem detector de modelo de fala.
+	This entry has no time code to show.	Esta entrada não tem timecode para mostrar.
+	Threshold:	Limite:
+	Time code {tc}	Timecode {tc}
+	Track of the selected clips	Trilha dos clipes selecionados
+	Whole sequence	Sequência inteira
+	{n} regions removed	{n} regiões removidas
+	{n} silent regions, {s} s in all	{n} regiões silenciosas, {s} s no total
+	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s de duração

@@ -5081,3 +5081,57 @@ export.summary	Low	laag
 	Repair started: {package} (exact copy: {snapshot})	Reparatie gestart: {package} (exacte kopie: {snapshot})
 	Repair failed: {error}	Reparatie mislukt: {error}
 	the engine sent no plan	de engine stuurde geen plan
+	Accept the licence first.	Accepteer eerst de licentie.
+	Analysis cancelled.	Analyse geannuleerd.
+	Analysis failed.	Analyse mislukt.
+	Analyzing…	Analyseren…
+	Automatic threshold	Automatische drempel
+	Clear silence markers	Stiltemarkeringen wissen
+	DVD-Video folder	DVD-Video-map
+	Detector:	Detector:
+	Download the speech model	Spraakmodel downloaden
+	Downloading the speech model…	Spraakmodel downloaden…
+	Energy (level)	Energie (niveau)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Hardwaredecoder: geen ({reason}). Installeer het stuurprogramma van je gpu-fabrikant (NVIDIA: het propriëtaire stuurprogramma; AMD / Intel: het VA-API-stuurprogramma) om H.264 en HEVC in hardware te decoderen.
+	I have read the model's licence and accept it	Ik heb de licentie van het model gelezen en accepteer die
+	Mark only	Alleen markeren
+	Marked only: nothing was deleted.	Alleen gemarkeerd: er is niets verwijderd.
+	Minimum silence:	Minimale stilte:
+	Mode:	Modus:
+	No region is checked.	Er is geen gebied aangevinkt.
+	No silence found with these settings.	Met deze instellingen is geen stilte gevonden.
+	Padding:	Marge:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Alleen-lezen: CFA4 toont de gpu's en npu's die het systeem meldt en wijzigt hier niets. Elke taak draait ook op de cpu als geen enkele versneller hem kan overnemen.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Alleen-lezen: wat CFA4 hier decodeert en codeert. De eigen softwarecodecs werken altijd; een hardwaredecoder neemt de streams over die hij ondersteunt zolang hardwaredecodering aan staat, en geeft bij elke fout terug aan software.
+	Remove Silence…	Stilte verwijderen…
+	Remove selected	Geselecteerde verwijderen
+	Ripple (close the gaps)	Ripple (gaten sluiten)
+	Scope:	Bereik:
+	Select a finding first.	Selecteer eerst een bevinding.
+	Select all	Alles selecteren
+	Select an event first.	Selecteer eerst een gebeurtenis.
+	Select an event or a finding and press Show Frame.	Selecteer een gebeurtenis of een bevinding en kies Frame tonen.
+	Select none	Niets selecteren
+	Selected clips	Geselecteerde clips
+	Sequence Profile	Sequentieprofiel
+	Sequence Profile:	Sequentieprofiel:
+	Show Frame	Frame tonen
+	Silence markers cleared.	Stiltemarkeringen gewist.
+	Silent regions (checked ones are removed):	Stille gebieden (aangevinkte worden verwijderd):
+	Speech model (Silero VAD)	Spraakmodel (Silero VAD)
+	The file's length is unknown.	De lengte van het bestand is onbekend.
+	The picture is unavailable.	De afbeelding is niet beschikbaar.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Het spraakmodel ({mb} MB, {licence}) is niet gedownload: lees de licentie, accepteer die en download het.
+	The speech model is installed.	Het spraakmodel is geïnstalleerd.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Het spraakmodel is niet gedownload: accepteer de licentie en download het, of gebruik de energiedetector.
+	The speech model was downloaded.	Het spraakmodel is gedownload.
+	The time code is not a time in this file (HH:MM:SS:FF).	De timecode is geen tijdstip in dit bestand (HH:MM:SS:FF).
+	This build has no speech-model detector.	Deze build heeft geen spraakmodeldetector.
+	This entry has no time code to show.	Dit item heeft geen timecode om te tonen.
+	Threshold:	Drempel:
+	Time code {tc}	Timecode {tc}
+	Track of the selected clips	Spoor van de geselecteerde clips
+	Whole sequence	Hele sequentie
+	{n} regions removed	{n} gebieden verwijderd
+	{n} silent regions, {s} s in all	{n} stille gebieden, {s} s in totaal
+	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lang

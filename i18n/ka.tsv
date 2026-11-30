@@ -5084,3 +5084,57 @@ export.summary	Low	დაბალი
 	Repair started: {package} (exact copy: {snapshot})	შეკეთება დაიწყო: {package} (ზუსტი ასლი: {snapshot})
 	Repair failed: {error}	შეკეთება ვერ მოხერხდა: {error}
 	the engine sent no plan	ძრავმა გეგმა არ გამოგზავნა
+	Accept the licence first.	ჯერ ლიცენზია დაეთანხმეთ.
+	Analysis cancelled.	ანალიზი გაუქმდა.
+	Analysis failed.	ანალიზი ვერ შესრულდა.
+	Analyzing…	მიმდინარეობს ანალიზი…
+	Automatic threshold	ავტომატური ზღვარი
+	Clear silence markers	სიჩუმის მარკერების გასუფთავება
+	DVD-Video folder	DVD-Video საქაღალდე
+	Detector:	დეტექტორი:
+	Download the speech model	მეტყველების მოდელის ჩამოტვირთვა
+	Downloading the speech model…	მიმდინარეობს მეტყველების მოდელის ჩამოტვირთვა…
+	Energy (level)	ენერგია (დონე)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	აპარატურული დეკოდერი: არ არის ({reason}). დააყენეთ თქვენი GPU-ს მწარმოებლის დრაივერი (NVIDIA: საკუთრებითი დრაივერი; AMD / Intel: VA-API დრაივერი), რომ H.264 და HEVC აპარატურულად გაშიფროთ.
+	I have read the model's licence and accept it	წავიკითხე მოდელის ლიცენზია და ვეთანხმები
+	Mark only	მხოლოდ მონიშვნა
+	Marked only: nothing was deleted.	მხოლოდ მონიშნულია: არაფერი წაშლილა.
+	Minimum silence:	სიჩუმის მინიმალური ხანგრძლივობა:
+	Mode:	რეჟიმი:
+	No region is checked.	არცერთი უბანი არ არის მონიშნული.
+	No silence found with these settings.	ამ პარამეტრებით სიჩუმე ვერ მოიძებნა.
+	Padding:	დამატებითი ველი:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	მხოლოდ წასაკითხი: CFA4 ჩამოთვლის სისტემის მიერ მოხსენებულ GPU-სა და NPU-ს და აქ არაფერს ცვლის. ყოველი დავალება CPU-ზეც სრულდება, როცა მას არცერთი აქსელერატორი ვერ აიღებს.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	მხოლოდ წასაკითხი: რას შიფრავს და აკოდირებს აქ CFA4. მისი საკუთარი პროგრამული კოდეკები ყოველთვის მუშაობს; აპარატურული დეკოდერი იღებს მხარდაჭერილ ნაკადებს, სანამ აპარატურული დეკოდირება ჩართულია, და ნებისმიერი შეცდომისას უბრუნებს პროგრამულს.
+	Remove Silence…	სიჩუმის წაშლა…
+	Remove selected	მონიშნულის წაშლა
+	Ripple (close the gaps)	Ripple (ხარვეზების დახურვა)
+	Scope:	არეალი:
+	Select a finding first.	ჯერ აირჩიეთ აღმოჩენა.
+	Select all	ყველას არჩევა
+	Select an event first.	ჯერ აირჩიეთ მოვლენა.
+	Select an event or a finding and press Show Frame.	აირჩიეთ მოვლენა ან აღმოჩენა და დააჭირეთ „კადრის ჩვენებას“.
+	Select none	არჩევის გაუქმება
+	Selected clips	არჩეული კლიპები
+	Sequence Profile	თანმიმდევრობის პროფილი
+	Sequence Profile:	თანმიმდევრობის პროფილი:
+	Show Frame	კადრის ჩვენება
+	Silence markers cleared.	სიჩუმის მარკერები გასუფთავდა.
+	Silent regions (checked ones are removed):	მდუმარე უბნები (მონიშნულები წაიშლება):
+	Speech model (Silero VAD)	მეტყველების მოდელი (Silero VAD)
+	The file's length is unknown.	ფაილის ხანგრძლივობა უცნობია.
+	The picture is unavailable.	გამოსახულება მიუწვდომელია.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	მეტყველების მოდელი ({mb} MB, {licence}) ჩამოტვირთული არ არის: წაიკითხეთ ლიცენზია, დაეთანხმეთ და ჩამოტვირთეთ.
+	The speech model is installed.	მეტყველების მოდელი დაყენებულია.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	მეტყველების მოდელი ჩამოტვირთული არ არის: დაეთანხმეთ მის ლიცენზიას და ჩამოტვირთეთ, ან გამოიყენეთ ენერგიის დეტექტორი.
+	The speech model was downloaded.	მეტყველების მოდელი ჩამოიტვირთა.
+	The time code is not a time in this file (HH:MM:SS:FF).	ტაიმკოდი ამ ფაილში არსებული დრო არ არის (HH:MM:SS:FF).
+	This build has no speech-model detector.	ამ აწყობას მეტყველების მოდელის დეტექტორი არ აქვს.
+	This entry has no time code to show.	ამ ჩანაწერს საჩვენებელი ტაიმკოდი არ აქვს.
+	Threshold:	ზღვარი:
+	Time code {tc}	ტაიმკოდი {tc}
+	Track of the selected clips	არჩეული კლიპების ტრეკი
+	Whole sequence	მთელი თანმიმდევრობა
+	{n} regions removed	წაიშალა უბანი: {n}
+	{n} silent regions, {s} s in all	მდუმარე უბანი: {n}, სულ {s} წმ
+	{n}: {start} s, {dur} s long	{n}: {start} წმ, ხანგრძლივობა {dur} წმ

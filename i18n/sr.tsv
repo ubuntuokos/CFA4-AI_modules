@@ -5081,3 +5081,57 @@ export.summary	Low	низак
 	Repair started: {package} (exact copy: {snapshot})	Поправка је покренута: {package} (тачна копија: {snapshot})
 	Repair failed: {error}	Поправка није успела: {error}
 	the engine sent no plan	механизам није послао план
+	Accept the licence first.	Прво прихватите лиценцу.
+	Analysis cancelled.	Анализа је отказана.
+	Analysis failed.	Анализа није успела.
+	Analyzing…	Анализирање…
+	Automatic threshold	Аутоматски праг
+	Clear silence markers	Обриши ознаке тишине
+	DVD-Video folder	DVD-Video фасцикла
+	Detector:	Детектор:
+	Download the speech model	Преузми модел говора
+	Downloading the speech model…	Преузимање модела говора…
+	Energy (level)	Енергија (ниво)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Хардверски декодер: нема ({reason}). Инсталирајте драјвер произвођача ваше ГПУ (NVIDIA: власнички драјвер; AMD / Intel: VA-API драјвер) да бисте H.264 и HEVC декодирали хардверски.
+	I have read the model's licence and accept it	Прочитао сам лиценцу модела и прихватам је
+	Mark only	Само означи
+	Marked only: nothing was deleted.	Само означено: ништа није обрисано.
+	Minimum silence:	Најмања тишина:
+	Mode:	Режим:
+	No region is checked.	Ниједна област није означена.
+	No silence found with these settings.	Са овим подешавањима није пронађена тишина.
+	Padding:	Маргина:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Само за читање: CFA4 исписује ГПУ и НПУ јединице које систем пријављује и овде ништа не мења. Сваки посао се извршава и на процесору када га ниједан акцелератор не може преузети.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Само за читање: шта CFA4 овде декодира и кодира. Његови сопствени софтверски кодеци увек раде; хардверски декодер преузима токове које подржава док је хардверско декодирање укључено и при свакој грешци их враћа софтверу.
+	Remove Silence…	Уклони тишину…
+	Remove selected	Уклони означено
+	Ripple (close the gaps)	Ripple (затвори празнине)
+	Scope:	Опсег:
+	Select a finding first.	Прво изаберите налаз.
+	Select all	Изабери све
+	Select an event first.	Прво изаберите догађај.
+	Select an event or a finding and press Show Frame.	Изаберите догађај или налаз и притисните Прикажи кадар.
+	Select none	Поништи избор
+	Selected clips	Изабрани клипови
+	Sequence Profile	Профил секвенце
+	Sequence Profile:	Профил секвенце:
+	Show Frame	Прикажи кадар
+	Silence markers cleared.	Ознаке тишине су обрисане.
+	Silent regions (checked ones are removed):	Тихе области (означене се уклањају):
+	Speech model (Silero VAD)	Модел говора (Silero VAD)
+	The file's length is unknown.	Дужина датотеке није позната.
+	The picture is unavailable.	Слика није доступна.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Модел говора ({mb} MB, {licence}) није преузет: прочитајте лиценцу, прихватите је и преузмите.
+	The speech model is installed.	Модел говора је инсталиран.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Модел говора није преузет: прихватите његову лиценцу и преузмите га или користите детектор енергије.
+	The speech model was downloaded.	Модел говора је преузет.
+	The time code is not a time in this file (HH:MM:SS:FF).	Временски код није време у овој датотеци (HH:MM:SS:FF).
+	This build has no speech-model detector.	Ова верзија нема детектор са моделом говора.
+	This entry has no time code to show.	Овај унос нема временски код за приказ.
+	Threshold:	Праг:
+	Time code {tc}	Временски код {tc}
+	Track of the selected clips	Трака изабраних клипова
+	Whole sequence	Цела секвенца
+	{n} regions removed	Уклоњено области: {n}
+	{n} silent regions, {s} s in all	Тихих области: {n}, укупно {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, дужина {dur} s

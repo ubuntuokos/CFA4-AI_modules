@@ -5064,3 +5064,57 @@
 	Repair started: {package} (exact copy: {snapshot})	Виправлення розпочато: {package} (точна копія: {snapshot})
 	Repair failed: {error}	Виправлення не вдалося: {error}
 	the engine sent no plan	рушій не надіслав план
+	Accept the licence first.	Спочатку прийміть ліцензію.
+	Analysis cancelled.	Аналіз скасовано.
+	Analysis failed.	Аналіз не вдався.
+	Analyzing…	Аналіз…
+	Automatic threshold	Автоматичний поріг
+	Clear silence markers	Очистити маркери тиші
+	DVD-Video folder	Тека DVD-Video
+	Detector:	Детектор:
+	Download the speech model	Завантажити мовну модель
+	Downloading the speech model…	Завантаження мовної моделі…
+	Energy (level)	Енергія (рівень)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Апаратний декодер: немає ({reason}). Встановіть драйвер виробника вашої відеокарти (NVIDIA: пропрієтарний драйвер; AMD / Intel: драйвер VA-API), щоб декодувати H.264 і HEVC апаратно.
+	I have read the model's licence and accept it	Я прочитав ліцензію моделі й приймаю її
+	Mark only	Лише позначити
+	Marked only: nothing was deleted.	Лише позначено: нічого не видалено.
+	Minimum silence:	Мінімальна тиша:
+	Mode:	Режим:
+	No region is checked.	Жодну область не позначено.
+	No silence found with these settings.	З цими налаштуваннями тишу не знайдено.
+	Padding:	Відступ:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Лише читання: CFA4 перелічує GPU та NPU, про які повідомляє система, і тут нічого не змінює. Кожне завдання також виконується на CPU, коли його не може взяти жоден прискорювач.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Лише читання: що CFA4 тут декодує й кодує. Його власні програмні кодеки працюють завжди; апаратний декодер бере підтримувані потоки, поки ввімкнено апаратне декодування, і за будь-якої помилки повертає їх програмному.
+	Remove Silence…	Видалити тишу…
+	Remove selected	Видалити вибрані
+	Ripple (close the gaps)	Ripple (закрити проміжки)
+	Scope:	Область:
+	Select a finding first.	Спочатку виберіть знахідку.
+	Select all	Вибрати все
+	Select an event first.	Спочатку виберіть подію.
+	Select an event or a finding and press Show Frame.	Виберіть подію або знахідку та натисніть «Показати кадр».
+	Select none	Зняти вибір
+	Selected clips	Вибрані кліпи
+	Sequence Profile	Профіль послідовності
+	Sequence Profile:	Профіль послідовності:
+	Show Frame	Показати кадр
+	Silence markers cleared.	Маркери тиші очищено.
+	Silent regions (checked ones are removed):	Області тиші (позначені буде видалено):
+	Speech model (Silero VAD)	Мовна модель (Silero VAD)
+	The file's length is unknown.	Тривалість файлу невідома.
+	The picture is unavailable.	Зображення недоступне.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Мовну модель ({mb} МБ, {licence}) не завантажено: прочитайте ліцензію, прийміть її та завантажте.
+	The speech model is installed.	Мовну модель встановлено.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Мовну модель не завантажено: прийміть її ліцензію та завантажте або скористайтеся енергетичним детектором.
+	The speech model was downloaded.	Мовну модель завантажено.
+	The time code is not a time in this file (HH:MM:SS:FF).	Тайм-код не є часом у цьому файлі (HH:MM:SS:FF).
+	This build has no speech-model detector.	У цій збірці немає детектора з мовною моделлю.
+	This entry has no time code to show.	Цей запис не має тайм-коду для показу.
+	Threshold:	Поріг:
+	Time code {tc}	Тайм-код {tc}
+	Track of the selected clips	Доріжка вибраних кліпів
+	Whole sequence	Уся послідовність
+	{n} regions removed	Видалено областей: {n}
+	{n} silent regions, {s} s in all	Областей тиші: {n}, усього {s} с
+	{n}: {start} s, {dur} s long	{n}: {start} с, тривалість {dur} с

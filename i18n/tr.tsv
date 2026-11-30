@@ -5082,3 +5082,57 @@ export.summary	Low	düşük
 	Repair started: {package} (exact copy: {snapshot})	Onarım başladı: {package} (birebir kopya: {snapshot})
 	Repair failed: {error}	Onarım başarısız oldu: {error}
 	the engine sent no plan	motor plan göndermedi
+	Accept the licence first.	Önce lisansı kabul edin.
+	Analysis cancelled.	Analiz iptal edildi.
+	Analysis failed.	Analiz başarısız oldu.
+	Analyzing…	Analiz ediliyor…
+	Automatic threshold	Otomatik eşik
+	Clear silence markers	Sessizlik işaretlerini temizle
+	DVD-Video folder	DVD-Video klasörü
+	Detector:	Algılayıcı:
+	Download the speech model	Konuşma modelini indir
+	Downloading the speech model…	Konuşma modeli indiriliyor…
+	Energy (level)	Enerji (seviye)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Donanım kod çözücü: yok ({reason}). H.264 ve HEVC'yi donanımla çözmek için ekran kartı üreticinizin sürücüsünü kurun (NVIDIA: tescilli sürücü; AMD / Intel: VA-API sürücüsü).
+	I have read the model's licence and accept it	Modelin lisansını okudum ve kabul ediyorum
+	Mark only	Yalnızca işaretle
+	Marked only: nothing was deleted.	Yalnızca işaretlendi: hiçbir şey silinmedi.
+	Minimum silence:	En kısa sessizlik:
+	Mode:	Mod:
+	No region is checked.	Hiçbir bölge işaretli değil.
+	No silence found with these settings.	Bu ayarlarla sessizlik bulunamadı.
+	Padding:	Pay:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Salt okunur: CFA4, sistemin bildirdiği GPU ve NPU'ları listeler ve burada hiçbir şeyi değiştirmez. Hiçbir hızlandırıcı üstlenemezse her iş CPU'da da çalışır.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Salt okunur: CFA4'ün burada neyi çözdüğü ve kodladığı. Kendi yazılım kodekleri her zaman çalışır; donanım kod çözücü, donanımla kod çözme açıkken desteklediği akışları alır ve herhangi bir hatada yazılıma geri verir.
+	Remove Silence…	Sessizliği kaldır…
+	Remove selected	Seçilenleri kaldır
+	Ripple (close the gaps)	Ripple (boşlukları kapat)
+	Scope:	Kapsam:
+	Select a finding first.	Önce bir bulgu seçin.
+	Select all	Tümünü seç
+	Select an event first.	Önce bir olay seçin.
+	Select an event or a finding and press Show Frame.	Bir olay veya bulgu seçip Kareyi Göster'e basın.
+	Select none	Hiçbirini seçme
+	Selected clips	Seçili klipler
+	Sequence Profile	Sekans profili
+	Sequence Profile:	Sekans profili:
+	Show Frame	Kareyi Göster
+	Silence markers cleared.	Sessizlik işaretleri temizlendi.
+	Silent regions (checked ones are removed):	Sessiz bölgeler (işaretli olanlar kaldırılır):
+	Speech model (Silero VAD)	Konuşma modeli (Silero VAD)
+	The file's length is unknown.	Dosyanın uzunluğu bilinmiyor.
+	The picture is unavailable.	Görüntü kullanılamıyor.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Konuşma modeli ({mb} MB, {licence}) indirilmedi: lisansı okuyun, kabul edin ve indirin.
+	The speech model is installed.	Konuşma modeli yüklü.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Konuşma modeli indirilmedi: lisansını kabul edip indirin veya enerji algılayıcısını kullanın.
+	The speech model was downloaded.	Konuşma modeli indirildi.
+	The time code is not a time in this file (HH:MM:SS:FF).	Zaman kodu bu dosyada geçerli bir zaman değil (HH:MM:SS:FF).
+	This build has no speech-model detector.	Bu yapıda konuşma modeli algılayıcısı yok.
+	This entry has no time code to show.	Bu girdinin gösterilecek zaman kodu yok.
+	Threshold:	Eşik:
+	Time code {tc}	Zaman kodu {tc}
+	Track of the selected clips	Seçili klip(ler)in izi
+	Whole sequence	Tüm sekans
+	{n} regions removed	{n} bölge kaldırıldı
+	{n} silent regions, {s} s in all	{n} sessiz bölge, toplam {s} sn
+	{n}: {start} s, {dur} s long	{n}: {start} sn, {dur} sn uzunluğunda

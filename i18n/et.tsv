@@ -5083,3 +5083,57 @@ export.summary	Low	madal
 	Repair started: {package} (exact copy: {snapshot})	Parandus algas: {package} (täpne koopia: {snapshot})
 	Repair failed: {error}	Parandus ebaõnnestus: {error}
 	the engine sent no plan	mootor ei saatnud plaani
+	Accept the licence first.	Kõigepealt nõustu litsentsiga.
+	Analysis cancelled.	Analüüs katkestati.
+	Analysis failed.	Analüüs ebaõnnestus.
+	Analyzing…	Analüüsin…
+	Automatic threshold	Automaatne lävi
+	Clear silence markers	Tühjenda vaikuse markerid
+	DVD-Video folder	DVD-Video kaust
+	Detector:	Detektor:
+	Download the speech model	Laadi alla kõnemudel
+	Downloading the speech model…	Kõnemudelit laaditakse alla…
+	Energy (level)	Energia (tase)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	Riistvaradekooder: puudub ({reason}). Paigalda oma GPU tootja draiver (NVIDIA: omandidraiver; AMD / Intel: VA-API draiver), et dekodeerida H.264 ja HEVC riistvaraliselt.
+	I have read the model's licence and accept it	Olen mudeli litsentsi läbi lugenud ja nõustun sellega
+	Mark only	Ainult märgi
+	Marked only: nothing was deleted.	Ainult märgitud: midagi ei kustutatud.
+	Minimum silence:	Minimaalne vaikus:
+	Mode:	Režiim:
+	No region is checked.	Ühtegi piirkonda pole märgitud.
+	No silence found with these settings.	Nende seadetega ei leitud vaikust.
+	Padding:	Varu:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	Kirjutuskaitstud: CFA4 loetleb süsteemi teatatud GPU-d ja NPU-d ega muuda siin midagi. Iga töö jookseb ka protsessoril, kui ükski kiirendi seda üle ei võta.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	Kirjutuskaitstud: mida CFA4 siin dekodeerib ja kodeerib. Tema oma tarkvarakodekid töötavad alati; riistvaradekooder võtab toetatud voogusid, kuni riistvaraline dekodeerimine on sees, ja annab vea korral tarkvarale tagasi.
+	Remove Silence…	Eemalda vaikus…
+	Remove selected	Eemalda valitud
+	Ripple (close the gaps)	Ripple (sulge lüngad)
+	Scope:	Ulatus:
+	Select a finding first.	Vali kõigepealt leid.
+	Select all	Vali kõik
+	Select an event first.	Vali kõigepealt sündmus.
+	Select an event or a finding and press Show Frame.	Vali sündmus või leid ja vajuta Näita kaadrit.
+	Select none	Tühista valik
+	Selected clips	Valitud klipid
+	Sequence Profile	Järjestuse profiil
+	Sequence Profile:	Järjestuse profiil:
+	Show Frame	Näita kaadrit
+	Silence markers cleared.	Vaikuse markerid tühjendatud.
+	Silent regions (checked ones are removed):	Vaiksed piirkonnad (märgitud eemaldatakse):
+	Speech model (Silero VAD)	Kõnemudel (Silero VAD)
+	The file's length is unknown.	Faili pikkus on teadmata.
+	The picture is unavailable.	Pilt pole saadaval.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	Kõnemudelit ({mb} MB, {licence}) pole alla laaditud: loe litsentsi, nõustu sellega ja laadi alla.
+	The speech model is installed.	Kõnemudel on paigaldatud.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	Kõnemudelit pole alla laaditud: nõustu selle litsentsiga ja laadi alla või kasuta energiadetektorit.
+	The speech model was downloaded.	Kõnemudel laaditi alla.
+	The time code is not a time in this file (HH:MM:SS:FF).	Ajakood ei ole aeg selles failis (HH:MM:SS:FF).
+	This build has no speech-model detector.	Selles järgus pole kõnemudeli detektorit.
+	This entry has no time code to show.	Sellel kirjel pole kuvatavat ajakoodi.
+	Threshold:	Lävi:
+	Time code {tc}	Ajakood {tc}
+	Track of the selected clips	Valitud klippide rada
+	Whole sequence	Kogu järjestus
+	{n} regions removed	{n} piirkonda eemaldatud
+	{n} silent regions, {s} s in all	{n} vaikset piirkonda, kokku {s} s
+	{n}: {start} s, {dur} s long	{n}: {start} s, pikkus {dur} s
