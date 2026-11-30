@@ -60,7 +60,7 @@ frontend (`crates/ui-egui`) stays only until the Qt6 GUI does everything it does
 ### Rust (Backend & Engine)
 - **Verzió:** Kizárólag a `rust-toolchain.toml`-ban rögzített **Rust 1.97.1** szabványt használd.
 - **Szabályok:** Ne használj elavult (`#[deprecated]`) standard könyvtári vagy külső crate API-kat. A `clippy.toml` és `deny.toml` szabályai kötelező érvényűek.
-- **Upstream függetlenség:** Tilos a régi *FilmCraft* vagy *ArtCraft* neveket, logókat vagy hivatkozásokat használni (`python/tests/test_independence.py` ellenőrzi).
+- **Upstream függetlenség:** Tilos az upstream projekt korábbi neveit, logóit vagy hivatkozásait használni (`python/tests/test_independence.py` ellenőrzi a tiltott neveket).
 
 ### GUI (PySide6 / Qt6)
 - **Kötelező keretrendszer:** Kizárólag modern **PySide6 (Qt 6)** Widgets API-t használj.

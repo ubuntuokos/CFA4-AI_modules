@@ -5083,3 +5083,57 @@ export.summary	Low	తక్కువ
 	Repair started: {package} (exact copy: {snapshot})	మరమ్మతు ప్రారంభమైంది: {package} (ఖచ్చితమైన కాపీ: {snapshot})
 	Repair failed: {error}	మరమ్మతు విఫలమైంది: {error}
 	the engine sent no plan	ఇంజిన్ ప్రణాళికను పంపలేదు
+	Accept the licence first.	ముందుగా లైసెన్స్‌ను అంగీకరించండి.
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	ఈ ప్యాకేజీ యొక్క ఖచ్చితమైన కాపీ ముందుగా {snapshot}లో హాష్ మానిఫెస్ట్ మరియు మరమ్మతు లాగ్‌తో భద్రపరచబడుతుంది. 
+	Analysis cancelled.	విశ్లేషణ రద్దు చేయబడింది.
+	Analysis failed.	విశ్లేషణ విఫలమైంది.
+	Analyzing…	విశ్లేషిస్తోంది…
+	Automatic threshold	స్వయంచాలక థ్రెషోల్డ్
+	Clear silence markers	నిశ్శబ్ద మార్కర్లను తొలగించు
+	DVD-Video folder	DVD-వీడియో ఫోల్డర్
+	Detector:	డిటెక్టర్:
+	Download the speech model	స్పీచ్ మోడల్‌ను డౌన్‌లోడ్ చేయి
+	Downloading the speech model…	స్పీచ్ మోడల్‌ను డౌన్‌లోడ్ చేస్తోంది…
+	Energy (level)	శక్తి (స్థాయి)
+	Hardware decoder: none ({reason}). Install your GPU vendor's driver (NVIDIA: the proprietary driver; AMD / Intel: the VA-API driver) to decode H.264 and HEVC in hardware.	హార్డ్‌వేర్ డీకోడర్: ఏదీ లేదు ({reason}). H.264 మరియు HEVCని హార్డ్‌వేర్‌లో డీకోడ్ చేయడానికి మీ GPU విక్రేత డ్రైవర్‌ను ఇన్‌స్టాల్ చేయండి (NVIDIA: ప్రొప్రైటరీ డ్రైవర్; AMD / Intel: VA-API డ్రైవర్).
+	I have read the model's licence and accept it	నేను మోడల్ లైసెన్స్‌ను చదివి అంగీకరిస్తున్నాను
+	Mark only	మార్క్ చేయడం మాత్రమే
+	Marked only: nothing was deleted.	మార్క్ చేయబడింది మాత్రమే: ఏదీ తొలగించబడలేదు.
+	Minimum silence:	కనీస నిశ్శబ్దం:
+	Mode:	మోడ్:
+	No region is checked.	ఏ ప్రాంతమూ ఎంచుకోబడలేదు.
+	No silence found with these settings.	ఈ సెట్టింగ్‌లతో నిశ్శబ్దం కనుగొనబడలేదు.
+	Padding:	ప్యాడింగ్:
+	Read-only: CFA4 lists the GPUs and NPUs the system reports and changes nothing here. Every job also runs on the CPU when no accelerator can take it.	చదవడానికి మాత్రమే: సిస్టమ్ నివేదించే GPUలు మరియు NPUలను CFA4 జాబితా చేస్తుంది, ఇక్కడ ఏమీ మార్చదు. ఏ యాక్సిలరేటర్ తీసుకోలేనప్పుడు ప్రతి జాబ్ CPUలో కూడా నడుస్తుంది.
+	Read-only: what CFA4 decodes and encodes here. Its own software codecs always work; a hardware decoder takes the streams it supports while Hardware decoding is on, and hands back to software on any error.	చదవడానికి మాత్రమే: CFA4 ఇక్కడ ఏమి డీకోడ్ మరియు ఎన్‌కోడ్ చేస్తుంది. దాని స్వంత సాఫ్ట్‌వేర్ కోడెక్‌లు ఎల్లప్పుడూ పనిచేస్తాయి; హార్డ్‌వేర్ డీకోడింగ్ ఆన్‌లో ఉన్నప్పుడు హార్డ్‌వేర్ డీకోడర్ అది మద్దతిచ్చే స్ట్రీమ్‌లను తీసుకుంటుంది, ఏదైనా లోపం వస్తే సాఫ్ట్‌వేర్‌కు తిరిగి అప్పగిస్తుంది.
+	Remove Silence	నిశ్శబ్దాన్ని తొలగించు
+	Remove Silence…	నిశ్శబ్దాన్ని తొలగించు…
+	Remove selected	ఎంచుకున్నవాటిని తొలగించు
+	Ripple (close the gaps)	రిపుల్ (ఖాళీలను మూసివేయి)
+	Scope:	పరిధి:
+	Select a finding first.	ముందుగా ఒక ఫలితాన్ని ఎంచుకోండి.
+	Select all	అన్నీ ఎంచుకో
+	Select an event first.	ముందుగా ఒక ఈవెంట్‌ను ఎంచుకోండి.
+	Select an event or a finding and press Show Frame.	ఒక ఈవెంట్ లేదా ఫలితాన్ని ఎంచుకుని ఫ్రేమ్ చూపించు నొక్కండి.
+	Select none	ఏదీ ఎంచుకోవద్దు
+	Selected clips	ఎంచుకున్న క్లిప్‌లు
+	Show Frame	ఫ్రేమ్ చూపించు
+	Silence markers cleared.	నిశ్శబ్ద మార్కర్లు తొలగించబడ్డాయి.
+	Silent regions (checked ones are removed):	నిశ్శబ్ద ప్రాంతాలు (టిక్ చేసినవి తొలగించబడతాయి):
+	Speech model (Silero VAD)	స్పీచ్ మోడల్ (Silero VAD)
+	The file's length is unknown.	ఫైల్ నిడివి తెలియదు.
+	The picture is unavailable.	చిత్రం అందుబాటులో లేదు.
+	The speech model ({mb} MB, {licence}) is not downloaded: read the licence, accept it, download it.	స్పీచ్ మోడల్ ({mb} MB, {licence}) డౌన్‌లోడ్ కాలేదు: లైసెన్స్ చదివి, అంగీకరించి, డౌన్‌లోడ్ చేయండి.
+	The speech model is installed.	స్పీచ్ మోడల్ ఇన్‌స్టాల్ చేయబడింది.
+	The speech model is not downloaded: accept its licence and download it, or use the energy detector.	స్పీచ్ మోడల్ డౌన్‌లోడ్ కాలేదు: దాని లైసెన్స్‌ను అంగీకరించి డౌన్‌లోడ్ చేయండి, లేదా శక్తి డిటెక్టర్‌ను ఉపయోగించండి.
+	The speech model was downloaded.	స్పీచ్ మోడల్ డౌన్‌లోడ్ చేయబడింది.
+	The time code is not a time in this file (HH:MM:SS:FF).	ఈ టైమ్ కోడ్ ఈ ఫైల్‌లోని సమయం కాదు (HH:MM:SS:FF).
+	This build has no speech-model detector.	ఈ బిల్డ్‌లో స్పీచ్-మోడల్ డిటెక్టర్ లేదు.
+	This entry has no time code to show.	ఈ ఎంట్రీకి చూపించడానికి టైమ్ కోడ్ లేదు.
+	Threshold:	థ్రెషోల్డ్:
+	Time code {tc}	టైమ్ కోడ్ {tc}
+	Track of the selected clips	ఎంచుకున్న క్లిప్‌ల ట్రాక్
+	Whole sequence	మొత్తం సీక్వెన్స్
+	{n} regions removed	{n} ప్రాంతాలు తొలగించబడ్డాయి
+	{n} silent regions, {s} s in all	{n} నిశ్శబ్ద ప్రాంతాలు, మొత్తం {s} సె
+	{n}: {start} s, {dur} s long	{n}: {start} సె, {dur} సె నిడివి
