@@ -58,8 +58,48 @@ impl<S: Sample> RefPlane<S> {
 pub enum Mode {
     Skip(u8),
     Merge(u8),
-    Amvp { ref_idx: u8, mvd: [i32; 2], mvp: u8 },
+    /// AMVP inter prediction: `pred` 0 list 0, 1 list 1, 2 both; per list the reference index, the
+    /// motion vector difference and the predictor flag.
+    Amvp {
+        pred: u8,
+        ref_idx: [u8; 2],
+        mvd: [[i32; 2]; 2],
+        mvp: [u8; 2],
+    },
     Intra(u8),
+}
+
+/// The result of a motion search in one reference of one list.
+struct UniMv {
+    list: usize,
+    r: usize,
+    mv: [i16; 2],
+    mvd: [i32; 2],
+    mvp: u8,
+    /// Search cost (SATD plus motion vector bits).
+    cost: f64,
+}
+
+impl UniMv {
+    /// The uni-directional prediction.
+    fn single(&self) -> (MvField, Mode) {
+        let mut f = MvField::default();
+        f.mv[self.list] = self.mv;
+        f.ref_idx[self.list] = self.r as i8;
+        let mut m = Mode::Amvp { pred: self.list as u8, ref_idx: [0; 2], mvd: [[0; 2]; 2], mvp: [0; 2] };
+        if let Mode::Amvp { ref_idx, mvd, mvp, .. } = &mut m {
+            ref_idx[self.list] = self.r as u8;
+            mvd[self.list] = self.mvd;
+            mvp[self.list] = self.mvp;
+        }
+        (f, m)
+    }
+
+    /// The bi-prediction of a list 0 and a list 1 search result.
+    fn both(a: &UniMv, b: &UniMv) -> (MvField, Mode) {
+        let f = MvField { mv: [a.mv, b.mv], ref_idx: [a.r as i8, b.r as i8] };
+        (f, Mode::Amvp { pred: 2, ref_idx: [a.r as u8, b.r as u8], mvd: [a.mvd, b.mvd], mvp: [a.mvp, b.mvp] })
+    }
 }
 
 /// A coded CU with everything its syntax needs.
@@ -95,6 +135,8 @@ pub struct Coder<'a, S> {
     pub refs: &'a [Vec<RefPic>; 2],
     pub col: Option<&'a RefPic>,
     pub ref_planes: &'a [&'a RefPlane<S>],
+    /// Padded planes of the pictures of list 1 (a B slice).
+    pub ref_planes1: &'a [&'a RefPlane<S>],
     pub src: &'a Source,
     /// QpY and the QP' values of the three components.
     pub qp_y: i32,
@@ -109,6 +151,8 @@ pub struct Coder<'a, S> {
     pub fast_intra: bool,
     /// Address of the first CTB of the slice being coded.
     pub slice_addr: u32,
+    /// No reference picture follows the current one in output order (NoBackwardPredFlag).
+    pub no_backward_pred: bool,
     pub refs_buf: Refs,
     pub mc: crate::inter::McScratch,
     pub pred0: Vec<i16>,
@@ -125,7 +169,16 @@ impl<'a, S: Sample> Coder<'a, S> {
     }
 
     fn mv_ctx(&self) -> MvCtx<'_, S> {
-        MvCtx { pic: self.pic, sh: self.sh, pps: self.pps, sps: self.sps, refs: self.refs, col: self.col, no_backward_pred: true, slice_addr: self.slice_addr }
+        MvCtx {
+            pic: self.pic,
+            sh: self.sh,
+            pps: self.pps,
+            sps: self.sps,
+            refs: self.refs,
+            col: self.col,
+            no_backward_pred: self.no_backward_pred,
+            slice_addr: self.slice_addr,
+        }
     }
 
     fn bit_depth(&self, c: usize) -> u32 {
@@ -245,9 +298,23 @@ impl<'a, S: Sample> Coder<'a, S> {
                     consider(self, Mode::Merge(idx), f, &mut best);
                 }
             }
-            // motion search per reference
-            for r in 0..self.refs[0].len().min(self.ref_planes.len()) {
-                if let Some((mvf, mode)) = self.motion_search(x0, y0, n, r) {
+            // motion search per reference of each list, then the two best together (bi-prediction)
+            let mut uni: [Option<UniMv>; 2] = [None, None];
+            for list in 0..if self.sh.is_b() { 2 } else { 1 } {
+                let planes = if list == 0 { self.ref_planes.len() } else { self.ref_planes1.len() };
+                for r in 0..self.refs[list].len().min(planes) {
+                    if let Some(u) = self.motion_search(x0, y0, n, list, r) {
+                        let (mvf, mode) = u.single();
+                        consider(self, mode, mvf, &mut best);
+                        if uni[list].as_ref().is_none_or(|b| u.cost < b.cost) {
+                            uni[list] = Some(u);
+                        }
+                    }
+                }
+            }
+            if let [Some(a), Some(b)] = &uni {
+                let (mvf, mode) = UniMv::both(a, b);
+                if self.mvf_valid(&mvf) {
                     consider(self, mode, mvf, &mut best);
                 }
             }
@@ -270,7 +337,7 @@ impl<'a, S: Sample> Coder<'a, S> {
     }
 
     fn mvf_valid(&self, f: &MvField) -> bool {
-        (0..2).all(|l| !f.pred(l) || (f.ref_idx[l] as usize) < self.refs[l].len()) && !f.pred(1)
+        (0..2).all(|l| !f.pred(l) || (f.ref_idx[l] as usize) < self.refs[l].len()) && (f.pred(0) || f.pred(1))
     }
 
     /// Predict, code the residual and reconstruct one CU candidate; commits its block state.
@@ -518,10 +585,33 @@ impl<'a, S: Sample> Coder<'a, S> {
     // ---------------------------------------------------------------------------------------
     // Inter analysis
 
-    /// Luma SATD of the uni-prediction `f` against the source.
+    /// Luma SATD of the prediction `f` (uni- or bi-directional) against the source.
     fn inter_satd(&mut self, x0: i32, y0: i32, n: usize, f: &MvField) -> u32 {
-        let Some(r) = self.refs[0].get(f.ref_idx[0].max(0) as usize) else { return u32::MAX };
-        self.subpel_satd(r.frame.clone(), x0, y0, n, f.mv[0])
+        for l in 0..2 {
+            if !f.pred(l) {
+                continue;
+            }
+            let Some(r) = self.refs[l].get(f.ref_idx[l].max(0) as usize) else { return u32::MAX };
+            let frame = r.frame.clone();
+            let out = if l == 0 { &mut self.pred0 } else { &mut self.pred1 };
+            crate::inter::mc_luma::<S>(&frame, x0, y0, f.mv[l], n, n, out, &mut self.mc);
+        }
+        let bd = self.pic.bd_y;
+        let shift = 14 - bd;
+        let bi = f.pred(0) && f.pred(1);
+        let (sh, off) = if bi { (shift + 1, 1i32 << shift) } else { (shift, if shift > 0 { 1i32 << (shift - 1) } else { 0 }) };
+        let max = (1i32 << bd) - 1;
+        let ss = self.src.w;
+        let (xu, yu) = (x0 as usize, y0 as usize);
+        let single = if f.pred(0) { &self.pred0 } else { &self.pred1 };
+        for j in 0..n {
+            let s = &self.src.y[(yu + j) * ss + xu..][..n];
+            for i in 0..n {
+                let v = if bi { self.pred0[j * n + i] as i32 + self.pred1[j * n + i] as i32 } else { single[j * n + i] as i32 };
+                self.diff[j * n + i] = s[i] as i32 - ((v + off) >> sh).clamp(0, max);
+            }
+        }
+        fwd::satd(&self.diff[..n * n], n, n)
     }
 
     fn subpel_satd(&mut self, frame: crate::picture::FrameRef, x0: i32, y0: i32, n: usize, mv: [i16; 2]) -> u32 {
@@ -548,13 +638,13 @@ impl<'a, S: Sample> Coder<'a, S> {
         if a == 0 { 1.0 } else { 3.0 + 2.0 * (32 - a.leading_zeros()) as f64 }
     }
 
-    /// Integer then fractional motion search of the n x n block at (x0, y0) in reference `r` of list 0.
-    fn motion_search(&mut self, x0: i32, y0: i32, n: usize, r: usize) -> Option<(MvField, Mode)> {
+    /// Integer then fractional motion search of the n x n block at (x0, y0) in reference `r` of `list`.
+    fn motion_search(&mut self, x0: i32, y0: i32, n: usize, list: usize, r: usize) -> Option<UniMv> {
         let ni = n as i32;
-        let mvps = [0usize, 1].map(|k| self.mv_ctx().derive_amvp(x0, y0, ni, x0, y0, ni, ni, 0, 0, r, k));
-        let planes: &'a [&'a RefPlane<S>] = self.ref_planes;
+        let mvps = [0usize, 1].map(|k| self.mv_ctx().derive_amvp(x0, y0, ni, x0, y0, ni, ni, 0, list, r, k));
+        let planes: &'a [&'a RefPlane<S>] = if list == 0 { self.ref_planes } else { self.ref_planes1 };
         let plane: &'a RefPlane<S> = planes.get(r)?;
-        let frame = self.refs[0].get(r)?.frame.clone();
+        let frame = self.refs[list].get(r)?.frame.clone();
         let pad = plane.pad as i32;
         let (pw, ph) = (self.pic.width as i32, self.pic.height as i32);
         // integer positions keep the block inside the padded plane
@@ -642,8 +732,7 @@ impl<'a, S: Sample> Coder<'a, S> {
         let bits = |p: &[i16; 2]| Self::mvd_bits(mv[0] - p[0] as i32) + Self::mvd_bits(mv[1] - p[1] as i32);
         let k = if bits(&mvps[1]) < bits(&mvps[0]) { 1 } else { 0 };
         let mvd = [mv[0] - mvps[k][0] as i32, mv[1] - mvps[k][1] as i32];
-        let f = MvField { mv: [[mv[0] as i16, mv[1] as i16], [0, 0]], ref_idx: [r as i8, -1] };
-        Some((f, Mode::Amvp { ref_idx: r as u8, mvd, mvp: k as u8 }))
+        Some(UniMv { list, r, mv: [mv[0] as i16, mv[1] as i16], mvd, mvp: k as u8, cost })
     }
 
     // ---------------------------------------------------------------------------------------
@@ -753,25 +842,38 @@ impl<'a, S: Sample> Coder<'a, S> {
                 b.decision(MERGE_FLAG, 1);
                 self.write_merge_idx(b, i);
             }
-            Mode::Amvp { ref_idx, mvd, mvp } => {
+            Mode::Amvp { pred, ref_idx, mvd, mvp } => {
                 b.decision(MERGE_FLAG, 0);
-                let nref = self.sh.num_ref_idx[0];
-                if nref > 1 {
-                    let ri = ref_idx as u32;
-                    for i in 0..nref - 1 {
-                        let bin = (ri > i) as u32;
-                        if i < 2 {
-                            b.decision(REF_IDX + i as usize, bin);
-                        } else {
-                            b.bypass(bin);
-                        }
-                        if bin == 0 {
-                            break;
-                        }
+                if self.sh.is_b() {
+                    // inter_pred_idc: bi-prediction (ctx: CU depth), else list 0 / list 1
+                    let depth = (self.sps.log2_ctb - leaf.log2) as usize;
+                    b.decision(INTER_PRED_IDC + depth, (pred == 2) as u32);
+                    if pred != 2 {
+                        b.decision(INTER_PRED_IDC + 4, pred as u32);
                     }
                 }
-                Self::write_mvd(b, mvd);
-                b.decision(MVP_FLAG, mvp as u32);
+                for l in 0..2usize {
+                    if (l == 0 && pred == 1) || (l == 1 && pred == 0) {
+                        continue;
+                    }
+                    let nref = self.sh.num_ref_idx[l];
+                    if nref > 1 {
+                        let ri = ref_idx[l] as u32;
+                        for i in 0..nref - 1 {
+                            let bin = (ri > i) as u32;
+                            if i < 2 {
+                                b.decision(REF_IDX + i as usize, bin);
+                            } else {
+                                b.bypass(bin);
+                            }
+                            if bin == 0 {
+                                break;
+                            }
+                        }
+                    }
+                    Self::write_mvd(b, mvd[l]);
+                    b.decision(MVP_FLAG, mvp[l] as u32);
+                }
             }
             Mode::Skip(_) => {}
         }

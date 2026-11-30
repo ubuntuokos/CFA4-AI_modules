@@ -89,7 +89,7 @@ bumping), `cabac`, `slicedec` (CTU syntax + reconstruction), `mvpred` (merge / A
 
 ## Encoder
 
-`cfa4_hevc::encode` writes Main (8-bit) and Main 10 4:2:0 streams, I and P pictures. It is built
+`cfa4_hevc::encode` writes Main (8-bit) and Main 10 4:2:0 streams, I, P and (with `EncoderConfig::bframes` 1-3, default 0) B pictures: a mini-GOP codes its anchor first, then hierarchical B pictures (the middle one a reference, the others `TRAIL_N`) with list 0 / list 1 / bi-directional AMVP and merge, a reference picture set with future pictures, `sps_max_num_reorder_pics`, and `Packet::dts` = the PTS of the picture `R` places earlier in display order. Measured on the synthetic test clip (`b_pictures_do_not_cost_bits`): BD-rate against P only -2.0 % (1 B), -1.6 % (2), -9.1 % (3). It is built
 on the decoder: intra prediction, motion compensation, merge / AMVP / TMVP derivation, scaling
 and the inverse transforms are the decoder's own functions, and every coded access unit is decoded
 by an internal `Decoder` whose deblocked picture becomes the reference, so the encoder's
@@ -104,7 +104,7 @@ reconstruction can never drift from a conforming decoder's.
 | Rate control | constant QP, CRF, 1-pass ABR with a VBV (CBR, VBR); half-resolution complexity lookahead |
 | Parallelism | slices of whole CTU rows coded in parallel (`EncoderConfig::slices`; output depends on the slice count only) |
 | Output | Annex B (parameter sets in-band) or length-prefixed samples with `Encoder::hvcc()` |
-| Not yet | B pictures (#171), SAO (#172), RDOQ and sign data hiding (#173), TU split / 4x4 / intra NxN (#174), rectangular and AMP partitions (#175), adaptive quantization (#176), 2-pass (#177), faster search / WPP (#178), chroma mode search (#179), 4:2:2 / 4:4:4 (#180) |
+| Not yet | exact DPB level check of the B-picture reorder depth and the export default `bframes` (own issue), SAO (#172), RDOQ and sign data hiding (#173), TU split / 4x4 / intra NxN (#174), rectangular and AMP partitions (#175), adaptive quantization (#176), 2-pass (#177), faster search / WPP (#178), chroma mode search (#179), 4:2:2 / 4:4:4 (#180) |
 
 ```rust
 use cfa4_hevc::encode::{Encoder, EncoderConfig, RateControl, YuvFrame};

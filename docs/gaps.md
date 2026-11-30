@@ -297,7 +297,7 @@ distributions are not targets.
   (the `cfa4-j2k` encoder with the DCI 2K / 4K and IMF profiles exists, #81, #931; SMPTE DCP export is done, #115; IMF App 2E package export, #1011, with IMSC1 subtitles, captions or forced narrative, #1234),
   AS-10 / AS-11, XDCAM HD MXF, P2, PXR24 / B44 / DWA OpenEXR compression, MP3 audio,
   AC-3 / E-AC-3 audio (the `cfa4-ac3` encoder exists, #86; export wiring #119),
-  interlaced encoding other than MPEG-2, smart render; HEVC B pictures, SAO, 2-pass and 4:2:2 / 4:4:4 encoding
+  interlaced encoding other than MPEG-2, smart render; HEVC B pictures in the export (the encoder codes them since #171, `bframes`; the export setting is open), SAO, 2-pass and 4:2:2 / 4:4:4 encoding
   (#171–#180).
 - **Have:** MPEG-2 export (#243: program stream with DVD LPCM, transport stream / BDAV `.m2ts`
   with AAC, `.m2v` elementary stream; IBBP with closed GOPs by default, #240; interlaced upper / lower field first with

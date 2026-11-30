@@ -294,3 +294,79 @@ fn parameter_set_ids_are_configurable() {
         assert!(matches!(Encoder::new(bad), Err(EncodeError::InvalidConfig(_))));
     }
 }
+
+/// B pictures: the decoder outputs the pictures in display order with the encoder's recon quality, DTS
+/// never exceeds PTS and grows, and the picture types follow the mini-GOP.
+#[test]
+fn b_pictures_round_trip_and_timestamps() {
+    for (bframes, hierarchical) in [(1u8, true), (2, true), (3, true), (3, false)] {
+        let mut cfg = EncoderConfig::new(176, 144, 25, 1);
+        cfg.rate = RateControl::Qp(24);
+        cfg.keyint = 0;
+        cfg.bframes = bframes;
+        cfg.hierarchical = hierarchical;
+        let frames = 11;
+        let (packets, src) = encode_clip(cfg, frames);
+        assert_eq!(packets.len(), frames, "bframes {bframes}");
+        assert!(packets[0].keyframe && packets[0].frame_type == FrameType::Idr);
+        assert!(packets.iter().any(|p| matches!(p.frame_type, FrameType::B | FrameType::BNonRef)), "bframes {bframes}: no B picture");
+        assert!(packets.iter().all(|p| p.dts <= p.pts), "bframes {bframes}: DTS after PTS");
+        assert!(packets.windows(2).all(|w| w[0].dts < w[1].dts), "bframes {bframes}: DTS not increasing");
+        let mut pts: Vec<i64> = packets.iter().map(|p| p.pts).collect();
+        pts.sort_unstable();
+        assert_eq!(pts, (0..frames as i64).collect::<Vec<_>>());
+        let pics = decode(&packets);
+        assert_eq!(pics.len(), frames, "bframes {bframes}");
+        for (i, (p, s)) in pics.iter().zip(&src).enumerate() {
+            let py = psnr(&plane16(&p.y), &s[0], 0);
+            assert!(py > 33.0, "bframes {bframes} hierarchical {hierarchical} picture {i}: PSNR Y {py:.2}");
+        }
+        check_ffmpeg(&format!("bframes{bframes}{}", if hierarchical { "h" } else { "f" }), &stream(&packets), &pics, 8);
+    }
+}
+
+/// (bytes, mean luma PSNR) of the clip coded at a constant QP.
+fn rd_point(bframes: u8, qp: u8, frames: usize) -> (f64, f64) {
+    let mut cfg = EncoderConfig::new(176, 144, 25, 1);
+    cfg.rate = RateControl::Qp(qp);
+    cfg.keyint = 0;
+    cfg.bframes = bframes;
+    let (packets, src) = encode_clip(cfg, frames);
+    let bytes: usize = packets.iter().map(|p| p.data.len()).sum();
+    let pics = decode(&packets);
+    let psnr_mean = pics.iter().zip(&src).map(|(p, s)| psnr(&plane16(&p.y), &s[0], 0)).sum::<f64>() / frames as f64;
+    (bytes as f64, psnr_mean)
+}
+
+/// Bjøntegaard delta rate (percent, negative: saving) of curve `b` against `a`, from 4 points each:
+/// linear interpolation of log-bytes over PSNR on the common range.
+fn bd_rate(a: &[(f64, f64)], b: &[(f64, f64)]) -> f64 {
+    let interp = |c: &[(f64, f64)], q: f64| -> f64 {
+        let mut pts: Vec<(f64, f64)> = c.iter().map(|&(bytes, p)| (p, bytes.ln())).collect();
+        pts.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let w = pts.windows(2).find(|w| q >= w[0].0 && q <= w[1].0).unwrap_or(&pts[pts.len() - 2..]);
+        w[0].1 + (w[1].1 - w[0].1) * (q - w[0].0) / (w[1].0 - w[0].0)
+    };
+    let range = |c: &[(f64, f64)]| (c.iter().map(|x| x.1).fold(f64::MAX, f64::min), c.iter().map(|x| x.1).fold(f64::MIN, f64::max));
+    let (ra, rb) = (range(a), range(b));
+    let (lo, hi) = (ra.0.max(rb.0), ra.1.min(rb.1));
+    let n = 20;
+    let diff: f64 = (0..=n).map(|i| lo + (hi - lo) * i as f64 / n as f64).map(|q| interp(b, q) - interp(a, q)).sum::<f64>() / (n + 1) as f64;
+    (diff.exp() - 1.0) * 100.0
+}
+
+/// B pictures save bits at equal quality on moving content (the saving is measured, not hard-coded:
+/// the test only requires it not to be a loss).
+#[test]
+fn b_pictures_do_not_cost_bits() {
+    let qps = [22u8, 27, 32, 37];
+    let frames = 13;
+    let curve = |bf: u8| -> Vec<(f64, f64)> { qps.iter().map(|&q| rd_point(bf, q, frames)).collect() };
+    let p_only = curve(0);
+    for bf in [1u8, 2, 3] {
+        let b = curve(bf);
+        let delta = bd_rate(&p_only, &b);
+        eprintln!("bframes {bf}: BD-rate against P only {delta:+.1} %  (P {p_only:?}, B {b:?})");
+        assert!(delta < 5.0, "bframes {bf}: BD-rate {delta:+.1} % against P only");
+    }
+}

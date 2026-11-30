@@ -125,6 +125,10 @@ pub struct EncoderConfig {
     pub vps_id: u8,
     pub sps_id: u8,
     pub pps_id: u8,
+    /// B pictures between anchor (I / P) pictures, 0–3. 0 codes only I and P pictures in display order.
+    pub bframes: u8,
+    /// Hierarchical B pictures (the middle B of a mini-GOP is a reference): otherwise every B is a leaf.
+    pub hierarchical: bool,
 }
 
 impl EncoderConfig {
@@ -148,6 +152,8 @@ impl EncoderConfig {
             vps_id: 0,
             sps_id: 0,
             pps_id: 0,
+            bframes: 0,
+            hierarchical: true,
         }
     }
 }
@@ -164,6 +170,10 @@ pub enum YuvFrame<'a> {
 pub enum FrameType {
     Idr,
     P,
+    /// A B picture other pictures refer to.
+    B,
+    /// A B picture no other picture refers to.
+    BNonRef,
 }
 
 /// One coded picture (access unit).
@@ -200,8 +210,18 @@ struct State<S> {
     dec: Decoder,
     /// Reference pictures, most recent first.
     dpb: VecDeque<(RefPic, RefPlane<S>)>,
-    poc: i32,
-    frames: u64,
+    /// Display index of the last IDR picture and of the next input picture.
+    idr_idx: u64,
+    next_idx: u64,
+    /// Coded pictures so far, and the PTS of every input picture in display order.
+    coded: u64,
+    pts_log: Vec<i64>,
+    /// Pictures waiting for their mini-GOP, and coded packets waiting for their DTS.
+    pending: VecDeque<Pending>,
+    held: VecDeque<(u64, Packet)>,
+    bframes: usize,
+    hierarchical: bool,
+    num_reorder: usize,
     rc: rc::RateControl,
     prev_low: Option<rc::LowRes>,
     preset: Preset,
@@ -211,6 +231,51 @@ struct State<S> {
     slices: usize,
     /// Plane buffers reused between pictures (one per slice).
     scratch: Vec<PicState<S>>,
+}
+
+/// An input picture waiting to be coded.
+struct Pending {
+    src: Source,
+    pts: i64,
+    idx: u64,
+}
+
+/// How a picture is coded.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    Idr,
+    P,
+    B { reference: bool },
+}
+
+/// Decoding order of a mini-GOP of `size` pictures (display positions 0..size, the last one is the
+/// anchor): the anchor first, then the B pictures, the middle of each gap before its halves.
+fn group_order(size: usize, hierarchical: bool) -> Vec<(usize, Kind)> {
+    let mut v = vec![(size - 1, Kind::P)];
+    fn gap(lo: isize, hi: isize, hierarchical: bool, v: &mut Vec<(usize, Kind)>) {
+        if hi - lo < 2 {
+            return;
+        }
+        if hierarchical {
+            let mid = (lo + hi) / 2;
+            let inner = hi - lo > 2;
+            v.push((mid as usize, Kind::B { reference: inner }));
+            gap(lo, mid, hierarchical, v);
+            gap(mid, hi, hierarchical, v);
+        } else {
+            for i in lo + 1..hi {
+                v.push((i as usize, Kind::B { reference: false }));
+            }
+        }
+    }
+    gap(-1, size as isize - 1, hierarchical, &mut v);
+    v
+}
+
+/// Reorder depth (sps_max_num_reorder_pics) of the longest mini-GOP.
+fn reorder_depth(bframes: usize, hierarchical: bool) -> usize {
+    let order = group_order(bframes + 1, hierarchical);
+    (0..order.len()).map(|i| order[..i].iter().filter(|(pos, _)| *pos > order[i].0).count()).max().unwrap_or(0)
 }
 
 /// One slice of the picture being coded.
@@ -237,6 +302,9 @@ impl Encoder {
         }
         if cfg.bit_depth != 8 && cfg.bit_depth != 10 {
             return Err(EncodeError::InvalidConfig(format!("bit depth {} (8 or 10)", cfg.bit_depth)));
+        }
+        if cfg.bframes > 3 {
+            return Err(EncodeError::InvalidConfig(format!("{} B pictures (0–3)", cfg.bframes)));
         }
         if cfg.vps_id > 15 || cfg.sps_id > 15 || cfg.pps_id > 63 {
             return Err(EncodeError::InvalidConfig(format!("parameter-set ids VPS {} SPS {} PPS {} (0–15, 0–15, 0–63)", cfg.vps_id, cfg.sps_id, cfg.pps_id)));
@@ -290,20 +358,23 @@ impl Encoder {
         out
     }
 
-    /// Encode one picture; returns its access unit (pictures are coded in display order, so each
-    /// call returns one packet).
+    /// Encode one picture (given in display order). Returns the access units that became complete, in
+    /// decoding order: with B pictures a call returns none until a mini-GOP is complete.
     pub fn encode(&mut self, frame: &YuvFrame<'_>, pts: i64) -> Result<Vec<Packet>, EncodeError> {
         let cfg = &self.cfg;
-        let p = match &mut self.core {
-            Core::E8(st) => st.encode(cfg, frame, pts)?,
-            Core::E16(st) => st.encode(cfg, frame, pts)?,
-        };
-        Ok(vec![p])
+        match &mut self.core {
+            Core::E8(st) => st.push(cfg, frame, pts),
+            Core::E16(st) => st.push(cfg, frame, pts),
+        }
     }
 
-    /// End of stream: nothing is held back.
+    /// End of stream: codes the pictures held back for a mini-GOP.
     pub fn flush(&mut self) -> Result<Vec<Packet>, EncodeError> {
-        Ok(Vec::new())
+        let cfg = &self.cfg;
+        match &mut self.core {
+            Core::E8(st) => st.flush(cfg),
+            Core::E16(st) => st.flush(cfg),
+        }
     }
 }
 
@@ -333,6 +404,7 @@ impl<S: Sample> State<S> {
         let (coded_w, coded_h) = (cfg.width.div_ceil(align) * align, cfg.height.div_ceil(align) * align);
         let fps = cfg.fps_num as f64 / cfg.fps_den as f64;
         let refs = cfg.refs.clamp(1, 4) as usize;
+        let num_reorder = reorder_depth(cfg.bframes as usize, cfg.hierarchical);
         let c = cfg.color;
         let seq = SeqParams {
             coded_w,
@@ -344,7 +416,8 @@ impl<S: Sample> State<S> {
             log2_min_cb,
             log2_max_tb: 5,
             log2_max_poc_lsb: 8,
-            max_dec_pic_buffering: refs as u32 + 1,
+            max_dec_pic_buffering: refs as u32 + cfg.bframes as u32 + 1,
+            num_reorder: num_reorder as u32,
             level_idc: headers::level_for(coded_w, coded_h, fps),
             fps: (cfg.fps_num, cfg.fps_den),
             sar: cfg.sar,
@@ -384,8 +457,15 @@ impl<S: Sample> State<S> {
             layout,
             dec: Decoder::with_threads(1),
             dpb: VecDeque::new(),
-            poc: 0,
-            frames: 0,
+            idr_idx: 0,
+            next_idx: 0,
+            coded: 0,
+            pts_log: Vec::new(),
+            pending: VecDeque::new(),
+            held: VecDeque::new(),
+            bframes: cfg.bframes as usize,
+            hierarchical: cfg.hierarchical,
+            num_reorder,
             rc: rc::RateControl::new(kind, fps, vbv.0, vbv.1),
             prev_low: None,
             preset: cfg.preset,
@@ -435,39 +515,175 @@ impl<S: Sample> State<S> {
         if ok { Ok(src) } else { Err(EncodeError::BadFrame) }
     }
 
-    fn encode(&mut self, cfg: &EncoderConfig, frame: &YuvFrame<'_>, pts: i64) -> Result<Packet, EncodeError> {
+    fn is_idr(&self, idx: u64) -> bool {
+        idx == 0 || (self.keyint > 0 && idx.is_multiple_of(self.keyint as u64))
+    }
+
+    /// Size of the next mini-GOP when its pictures are all here (or `last`: whatever is left).
+    fn next_group(&self, last: bool) -> Option<usize> {
+        let f0 = self.pending.front()?.idx;
+        let size = if self.is_idr(f0) {
+            1
+        } else {
+            let mut max = self.bframes as u64 + 1;
+            if self.keyint > 0 {
+                let k = self.keyint as u64;
+                max = max.min((f0 / k + 1) * k - f0);
+            }
+            max as usize
+        };
+        if self.pending.len() >= size {
+            Some(size)
+        } else if last {
+            Some(self.pending.len())
+        } else {
+            None
+        }
+    }
+
+    fn push(&mut self, cfg: &EncoderConfig, frame: &YuvFrame<'_>, pts: i64) -> Result<Vec<Packet>, EncodeError> {
         let src = self.source(frame)?;
-        let idr = self.frames == 0 || (self.keyint > 0 && self.frames.is_multiple_of(self.keyint as u64));
+        self.pts_log.push(pts);
+        self.pending.push_back(Pending { src, pts, idx: self.next_idx });
+        self.next_idx += 1;
+        self.drain(cfg, false)
+    }
+
+    fn flush(&mut self, cfg: &EncoderConfig) -> Result<Vec<Packet>, EncodeError> {
+        self.drain(cfg, true)
+    }
+
+    fn drain(&mut self, cfg: &EncoderConfig, last: bool) -> Result<Vec<Packet>, EncodeError> {
+        while let Some(size) = self.next_group(last) {
+            let group: Vec<Pending> = self.pending.drain(..size).collect();
+            let first_idr = group.first().is_some_and(|p| self.is_idr(p.idx));
+            let order = group_order(group.len(), self.hierarchical);
+            for (i, &(pos, kind)) in order.iter().enumerate() {
+                let kind = if first_idr { Kind::Idr } else { kind };
+                let Some(p) = group.get(pos) else { continue };
+                let packet = self.code_picture(cfg, &p.src, p.pts, p.idx, kind)?;
+                self.held.push_back((self.coded, packet));
+                self.coded += 1;
+                let pend: Vec<i32> = order[i + 1..].iter().filter_map(|&(q, _)| group.get(q)).map(|q| (q.idx - self.idr_idx) as i32).collect();
+                self.evict(&pend);
+            }
+        }
+        Ok(self.release(last))
+    }
+
+    /// Reference pictures kept after a picture: those after the earliest picture still to be coded,
+    /// and the `refs` closest before it (all but the `refs` most recent when nothing is pending).
+    fn evict(&mut self, pend: &[i32]) {
+        let boundary = pend.iter().min().copied().unwrap_or(i32::MAX);
+        let mut all: Vec<(RefPic, RefPlane<S>)> = self.dpb.drain(..).collect();
+        all.sort_by_key(|(r, _)| std::cmp::Reverse(r.poc));
+        let mut below = 0;
+        for e in all {
+            if e.0.poc > boundary
+                || (e.0.poc < boundary && {
+                    below += 1;
+                    below <= self.refs
+                })
+            {
+                self.dpb.push_back(e);
+            }
+        }
+    }
+
+    /// Packets whose DTS is known, in decoding order: `dts[k] = pts[k - R]` in display order, and
+    /// before that extrapolated back from the first two pictures' distance.
+    fn release(&mut self, last: bool) -> Vec<Packet> {
+        let r = self.num_reorder as u64;
+        let mut out = Vec::new();
+        while let Some(&(k, _)) = self.held.front() {
+            let dts = if k >= r {
+                self.pts_log.get((k - r) as usize).copied()
+            } else {
+                let step = match self.pts_log.as_slice() {
+                    [a, b, ..] => Some(b - a),
+                    _ if last => Some(0),
+                    _ => None,
+                };
+                step.zip(self.pts_log.first()).map(|(s, &p0)| p0 - (r - k) as i64 * s)
+            };
+            let Some(dts) = dts else { break };
+            if let Some((_, mut p)) = self.held.pop_front() {
+                p.dts = dts;
+                out.push(p);
+            }
+        }
+        out
+    }
+
+    fn code_picture(&mut self, cfg: &EncoderConfig, src: &Source, pts: i64, idx: u64, kind: Kind) -> Result<Packet, EncodeError> {
+        let idr = kind == Kind::Idr;
         if idr {
             self.dpb.clear();
-            self.poc = 0;
-            self.frames = 0;
+            self.idr_idx = idx;
         }
+        let poc = (idx - self.idr_idx) as i32;
+        let is_b = matches!(kind, Kind::B { .. });
+        let reference = !matches!(kind, Kind::B { reference: false });
+        // reference picture set: everything kept; list 0 is the closer past then the future, list 1 the reverse
+        let mut before: Vec<usize> = (0..self.dpb.len()).filter(|&i| self.dpb[i].0.poc < poc).collect();
+        before.sort_by_key(|&i| std::cmp::Reverse(self.dpb[i].0.poc));
+        let mut after: Vec<usize> = (0..self.dpb.len()).filter(|&i| self.dpb[i].0.poc > poc).collect();
+        after.sort_by_key(|&i| self.dpb[i].0.poc);
+        let l0: Vec<usize> = before.iter().chain(after.iter()).copied().collect();
+        let l1: Vec<usize> = after.iter().chain(before.iter()).copied().collect();
+        let n0 = if idr { 0 } else { l0.len().min(self.refs) };
+        let n1 = if is_b { l1.len().min(self.refs) } else { 0 };
+        let poc_of = |i: usize| self.dpb[i].0.poc;
+        let ref_deltas: Vec<i32> = if idr { Vec::new() } else { before.iter().map(|&i| poc_of(i) - poc).collect() };
+        let ref_deltas_after: Vec<i32> = if idr { Vec::new() } else { after.iter().map(|&i| poc_of(i) - poc).collect() };
         let bd = self.seq.bit_depth;
         let low = rc::LowRes::new(&src.y, src.w, src.h, bd);
         let cplx = rc::complexity(&low, self.prev_low.as_ref(), idr);
-        let kind = if idr { rc::Kind::I } else { rc::Kind::P };
-        let qp_f = self.rc.frame_qp(kind, cplx);
-        let qp = (qp_f.round() as i32).clamp(0, 51);
-        let refs_n = self.dpb.len().min(self.refs);
+        let rc_kind = if idr { rc::Kind::I } else { rc::Kind::P };
+        let qp_f = self.rc.frame_qp(rc_kind, cplx);
+        // B pictures are coded coarser: they are referred to less (a reference B by one step, a leaf by two)
+        let qp_off = match kind {
+            Kind::B { reference: true } => 1,
+            Kind::B { reference: false } => 2,
+            _ => 0,
+        };
+        let qp = (qp_f.round() as i32 + qp_off).clamp(0, 51);
         let (max_merge, intra_rd, me_range, fast_intra) = match self.preset {
             Preset::Speed => (2, 1, 16, true),
             Preset::Balanced => (3, 2, 32, true),
             Preset::Quality => (5, 3, 64, false),
         };
-        let nal_type = if idr { 19 } else { 1 };
+        let nal_type = if idr {
+            19
+        } else if reference {
+            1 // TRAIL_R
+        } else {
+            0 // TRAIL_N
+        };
         let nal_hdr = NalHeader { nal_type, layer_id: 0, temporal_id: 0 };
-        let refs: [Vec<RefPic>; 2] = [self.dpb.iter().take(refs_n).map(|(r, _)| r.clone()).collect(), Vec::new()];
+        let refs: [Vec<RefPic>; 2] = [l0[..n0].iter().map(|&i| self.dpb[i].0.clone()).collect(), l1[..n1].iter().map(|&i| self.dpb[i].0.clone()).collect()];
+        let no_backward_pred = refs.iter().flatten().all(|r| r.poc <= poc);
         let (cw, ch) = (self.seq.coded_w as usize, self.seq.coded_h as usize);
-        let frame_ref = Arc::new(Frame::new(0, self.poc, cw, ch, self.sps.log2_ctb, bd, bd, (1, 1)));
+        let frame_ref = Arc::new(Frame::new(0, poc, cw, ch, self.sps.log2_ctb, bd, bd, (1, 1)));
         let qp_bd = 6 * (bd as i32 - 8);
         let qpi = qp.clamp(-qp_bd, 57);
         let qp_c = crate::tables::qpc(1, qpi) + qp_bd;
         let lambda = 0.57 * 2f64.powf((qp as f64 - 12.0) / 3.0) * (1u64 << (2 * (bd - 8))) as f64;
-        let ref_planes: Vec<&RefPlane<S>> = self.dpb.iter().take(refs_n).map(|(_, p)| p).collect();
+        let ref_planes: Vec<&RefPlane<S>> = l0[..n0].iter().map(|&i| &self.dpb[i].1).collect();
+        let ref_planes1: Vec<&RefPlane<S>> = l1[..n1].iter().map(|&i| &self.dpb[i].1).collect();
         let ctx_init = {
             let mut c: Contexts = [0; NUM_CTX.next_power_of_two()];
-            init_contexts(&mut c, qp, if idr { 0 } else { 1 });
+            init_contexts(
+                &mut c,
+                qp,
+                if idr {
+                    0
+                } else if is_b {
+                    2
+                } else {
+                    1
+                },
+            );
             c
         };
         // slices of whole CTU rows, each coded independently (in parallel with `threads`)
@@ -481,9 +697,19 @@ impl<S: Sample> State<S> {
             let address = (r0 * wc) as u32;
             let sp = SliceParams {
                 idr,
-                intra: idr,
-                poc: self.poc,
-                ref_deltas: self.dpb.iter().take(refs_n).map(|(r, _)| r.poc - self.poc).collect(),
+                slice_type: if idr {
+                    2
+                } else if is_b {
+                    0
+                } else {
+                    1
+                },
+                poc,
+                ref_deltas: ref_deltas.clone(),
+                ref_deltas_after: ref_deltas_after.clone(),
+                num_ref: [n0 as u32, n1 as u32],
+                col_from_l0: !is_b,
+                col_ref_idx: 0,
                 qp,
                 max_merge_cand: max_merge,
                 address,
@@ -496,7 +722,7 @@ impl<S: Sample> State<S> {
             let pic = match self.scratch.pop() {
                 Some(mut p) => {
                     p.frame = frame_ref.clone();
-                    p.poc = self.poc;
+                    p.poc = poc;
                     p.ctb_addr.fill(u32::MAX);
                     p.ctb_slice.fill(u32::MAX);
                     p
@@ -513,9 +739,10 @@ impl<S: Sample> State<S> {
                 pps: &self.pps,
                 sh: &job.sh,
                 refs: &refs,
-                col: refs[0].first(),
+                col: if is_b { refs[1].first() } else { refs[0].first() },
                 ref_planes: &ref_planes,
-                src: &src,
+                ref_planes1: &ref_planes1,
+                src,
                 qp_y: qp,
                 qp: [qp + qp_bd, qp_c, qp_c],
                 lambda,
@@ -524,6 +751,7 @@ impl<S: Sample> State<S> {
                 intra_rd_modes: intra_rd,
                 fast_intra,
                 slice_addr: job.address,
+                no_backward_pred,
                 refs_buf: Default::default(),
                 mc: Default::default(),
                 pred0: vec![0; 64 * 64],
@@ -570,10 +798,11 @@ impl<S: Sample> State<S> {
         self.dec.decode(&annexb, pts).map_err(internal)?;
         let decoded = self.dec.last_frame().ok_or_else(|| internal("no decoded picture"))?;
         decoded.wait_complete();
-        let r = RefPic { frame: decoded, poc: self.poc, long_term: false };
-        let plane = RefPlane::new(&r, cw, ch, PAD);
-        self.dpb.push_front((r, plane));
-        self.dpb.truncate(self.refs);
+        if reference {
+            let r = RefPic { frame: decoded, poc, long_term: false };
+            let plane = RefPlane::new(&r, cw, ch, PAD);
+            self.dpb.push_front((r, plane));
+        }
         let data = match cfg.format {
             PacketFormat::AnnexB => annexb,
             PacketFormat::LengthPrefixed => {
@@ -585,10 +814,15 @@ impl<S: Sample> State<S> {
                 out
             }
         };
-        self.rc.update(kind, qp as f64, cplx, (slices.iter().map(Vec::len).sum::<usize>() * 8) as u64);
+        self.rc.update(rc_kind, (qp - qp_off) as f64, cplx, (slices.iter().map(Vec::len).sum::<usize>() * 8) as u64);
         self.prev_low = Some(low);
-        self.poc += 1;
-        self.frames += 1;
-        Ok(Packet { data, pts, dts: pts, keyframe: idr, frame_type: if idr { FrameType::Idr } else { FrameType::P }, qp: qp as u8 })
+        let frame_type = match kind {
+            Kind::Idr => FrameType::Idr,
+            Kind::P => FrameType::P,
+            Kind::B { reference: true } => FrameType::B,
+            Kind::B { reference: false } => FrameType::BNonRef,
+        };
+        // the DTS is stamped when the packet is released
+        Ok(Packet { data, pts, dts: pts, keyframe: idr, frame_type, qp: qp as u8 })
     }
 }
