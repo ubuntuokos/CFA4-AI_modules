@@ -221,7 +221,7 @@ def test_view_zoom_commands_run_in_the_qt_gui(app: Any, tmp_path: Path) -> None:
             assert wait_until(app, lambda c=cid: c in win.registry.local_actions), cid
         canvas.pps = 100.0
         win.run_surface_action({"command": "view.zoomIn"})
-        assert canvas.pps == pytest.approx(160.0)
+        assert canvas.pps == pytest.approx(125.0)  # the timeline's own + button
         win.run_surface_action({"command": "view.zoomOut"})
         assert canvas.pps == pytest.approx(100.0)
         canvas.pps = 3.0
