@@ -1165,6 +1165,19 @@ fn command_rules() -> Value {
     })
 }
 
+/// Effects and VFX contexts (plan §19). No built-in map: an effect is applied only by a mapping the
+/// user made (`effects.apply` needs its `effect` parameter there).
+const EFFECTS_COMMANDS: &[&str] = &["effects.apply", "effects.remove", "window.panel.Effects", "window.panel.EffectControls"];
+
+/// Audio context (plan §20). No built-in map. MIDI stays the main path for faders and knobs.
+const AUDIO_COMMANDS: &[&str] = &[
+    "timeline.toggleMuteTargetedAudio",
+    "timeline.toggleSoloTargetedAudio",
+    "audio.toggleScrubbing",
+    "window.panel.AudioTrackMixer",
+    "window.panel.AudioClipMixer",
+];
+
 fn take_context(context: &str) -> Result<String> {
     let canonical = canonical_context(context);
     if canonical != "global" && !gesture_id_ok(&canonical) {
@@ -1178,6 +1191,9 @@ fn canonical_context(context: &str) -> String {
     match key.to_ascii_lowercase().as_str() {
         "timeline" => "Timeline".into(),
         "mediabrowser" | "media-browser" | "media browser" => "MediaBrowser".into(),
+        "effects" | "effect controls" | "effectcontrols" => "Effects".into(),
+        "vfx" => "VFX".into(),
+        "audio" => "Audio".into(),
         _ => key.to_string(),
     }
 }
@@ -1240,6 +1256,19 @@ fn module_of(widget: &str) -> Option<&'static str> {
     }
     if widget == "panel.MediaBrowser" || widget.starts_with("mediaBrowser.") || widget.starts_with("panel.menu.MediaBrowser") {
         return Some("MediaBrowser");
+    }
+    // MG5 (plan §19): the Effects panel and Effect Controls. The Qt GUI has no separate VFX
+    // panel, so `VFX` is a context the user names; no widget resolves to it.
+    if ["panel.Effects", "panel.EffectControls"].contains(&widget) || widget.starts_with("effects.") || widget.starts_with("effectControls.") {
+        return Some("Effects");
+    }
+    // MG5 (plan §20): the mixers, the meters and Essential Sound.
+    if ["panel.AudioTrackMixer", "panel.AudioClipMixer", "panel.AudioMeters", "panel.EssentialSound"].contains(&widget)
+        || widget.starts_with("mixer.")
+        || widget.starts_with("clipMixer.")
+        || widget.starts_with("essentialSound.")
+    {
+        return Some("Audio");
     }
     None
 }
@@ -1309,6 +1338,9 @@ fn profiles_json(ui: &UiState, prefs: &ControlSurfacePrefs) -> Vec<Value> {
     vec![
         json!({"context": "Timeline", "panel": "Timeline", "builtin": true, "mappings": timeline}),
         json!({"context": "MediaBrowser", "panel": "Media Browser", "builtin": true, "mappings": [], "commands": MEDIA_BROWSER_COMMANDS}),
+        json!({"context": "Effects", "panel": "Effects", "builtin": true, "mappings": [], "commands": EFFECTS_COMMANDS}),
+        json!({"context": "VFX", "panel": "", "builtin": true, "mappings": [], "commands": EFFECTS_COMMANDS}),
+        json!({"context": "Audio", "panel": "Audio Track Mixer", "builtin": true, "mappings": [], "commands": AUDIO_COMMANDS}),
     ]
 }
 
@@ -1848,6 +1880,11 @@ mod tests {
         assert!(view["profiles"][1]["commands"].as_array().unwrap().iter().any(|row| row == "mediaBrowser.navigate"));
         assert_eq!(view["commandRules"]["targeted"].as_array().unwrap().len(), 8);
         assert_eq!(view["commandRules"]["free"].as_array().unwrap().len(), 5);
+        let contexts: Vec<&str> = view["profiles"].as_array().unwrap().iter().filter_map(|row| row["context"].as_str()).collect();
+        assert_eq!(contexts, ["Timeline", "MediaBrowser", "Effects", "VFX", "Audio"]);
+        assert_eq!(module_of("panel.EffectControls"), Some("Effects"));
+        assert_eq!(module_of("mixer.strip.A1"), Some("Audio"));
+        assert_eq!(canonical_context("vfx"), "VFX");
         assert!(view["profiles"][0]["mappings"].as_array().unwrap().iter().any(|row| row["id"] == "direction.right" && row["source"] == "builtin"));
         let timeline = line(&mut s, QT_RIGHT, 120, "timeline.canvas", false, "editor", 9_000_000_000);
         assert_eq!(timeline["activeContext"], "Timeline");
