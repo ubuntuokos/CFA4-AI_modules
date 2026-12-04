@@ -92,7 +92,7 @@ impl DeviceSetting {
             if let ControlId::Gesture { id } = &binding.control
                 && !gesture_command_allowed(&binding.command)
             {
-                out.push(format!("assignment of gesture {id} is disabled: command is not playback, playhead or window"));
+                out.push(format!("assignment of gesture {id} is disabled: {GESTURE_COMMAND_REFUSAL}"));
             }
         }
         for template in &self.gestures {
@@ -242,8 +242,33 @@ pub(crate) fn gesture_context_key(context: &str) -> &str {
     if trimmed.is_empty() || trimmed == "global" { "global" } else { trimmed }
 }
 
-/// First-release gesture commands (MG0 decision 6): `playback.*`, `playhead.*`, `window.*`.
+/// MG0 decision 6, amended by V-19 option C (István Horváth, 2026-11-29): besides the
+/// `playback.*`, `playhead.*` and `window.*` namespaces, a gesture may run these exact,
+/// already registered commands. The base list (navigation, view, scrubbing).
+pub(crate) const GESTURE_TARGETED_COMMANDS: &[&str] = &[
+    "mediaBrowser.navigate",
+    "mediaBrowser.select",
+    "mediaBrowser.openInSource",
+    "mediaBrowser.favorite",
+    "view.zoomIn",
+    "view.zoomOut",
+    "view.zoomToSequence",
+    "audio.toggleScrubbing",
+];
+
+/// V-19 option C: bindable without a warning. They change the project but are undoable.
+pub(crate) const GESTURE_FREE_COMMANDS: &[&str] =
+    &["mediaBrowser.import", "effects.apply", "effects.remove", "timeline.toggleMuteTargetedAudio", "timeline.toggleSoloTargetedAudio"];
+
+/// The one refusal for a command a gesture may not run.
+pub(crate) const GESTURE_COMMAND_REFUSAL: &str = "command is not playback, playhead, window or a V-19 gesture command";
+
+/// Gesture commands (MG0 decision 6 and its V-19 amendment): `playback.*`, `playhead.*`,
+/// `window.*`, and the exact ids of [`GESTURE_TARGETED_COMMANDS`] and [`GESTURE_FREE_COMMANDS`].
 pub(crate) fn gesture_command_allowed(command: &str) -> bool {
+    if GESTURE_TARGETED_COMMANDS.contains(&command) || GESTURE_FREE_COMMANDS.contains(&command) {
+        return true;
+    }
     let Some((head, rest)) = command.split_once('.') else { return false };
     if !matches!(head, "playback" | "playhead" | "window") || rest.is_empty() {
         return false;
@@ -993,5 +1018,20 @@ mod tests {
         for driver in ["hid-shuttle", "generic-midi"] {
             assert_eq!(PROFILES.iter().filter(|p| p.driver == driver && p.default).count(), 1, "{driver}");
         }
+    }
+
+    #[test]
+    fn v19_option_c_allows_the_exact_ids_and_refuses_the_rest() {
+        for id in GESTURE_TARGETED_COMMANDS.iter().chain(GESTURE_FREE_COMMANDS) {
+            assert!(gesture_command_allowed(id), "{id}");
+        }
+        assert_eq!((GESTURE_TARGETED_COMMANDS.len(), GESTURE_FREE_COMMANDS.len()), (8, 5));
+        for id in ["playback.toggle", "playhead.nextEdit", "window.panel.Effects"] {
+            assert!(gesture_command_allowed(id), "{id}");
+        }
+        for id in ["file.save", "edit.undo", "clip.delete", "mediaBrowser.settings", "mediaBrowser", "view.zoomIn.x", "effects.setParam", ""] {
+            assert!(!gesture_command_allowed(id), "{id}");
+        }
+        assert_eq!(GESTURE_COMMAND_REFUSAL, "command is not playback, playhead, window or a V-19 gesture command");
     }
 }

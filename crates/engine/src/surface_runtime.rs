@@ -396,7 +396,7 @@ impl Runtime {
             return GestureOutcome::plain("unbound", context_key, "", "");
         };
         if !crate::control_surfaces::gesture_command_allowed(&binding.command) {
-            return GestureOutcome::plain("refused", context_key, &binding.command, "gesture commands are playback, playhead or window");
+            return GestureOutcome::plain("refused", context_key, &binding.command, crate::control_surfaces::GESTURE_COMMAND_REFUSAL);
         }
         let control = ControlId::Gesture { id: id.to_string() };
         let action = Action { command: binding.command.clone(), params: binding.params.clone() };

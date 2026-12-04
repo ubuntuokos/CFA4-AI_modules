@@ -372,7 +372,7 @@ fn map_gesture(s: &mut Session, p: &Value) -> Result<Value> {
         "set" => {
             let command = p.get("command").and_then(Value::as_str).unwrap_or("").trim().to_string();
             if !gesture_command_allowed(&command) {
-                return Err(bad("command is not playback, playhead or window"));
+                return Err(bad(crate::control_surfaces::GESTURE_COMMAND_REFUSAL));
             }
             let params = p.get("params").cloned().unwrap_or(Value::Null);
             device.bindings.retain(|binding| !gesture_key_is(binding, &id, &context));
@@ -405,7 +405,7 @@ fn combo(s: &mut Session, p: &Value) -> Result<Value> {
         "set" => {
             let command = p.get("command").and_then(Value::as_str).unwrap_or("").trim().to_string();
             if !gesture_command_allowed(&command) {
-                return Err(bad("command is not playback, playhead or window"));
+                return Err(bad(crate::control_surfaces::GESTURE_COMMAND_REFUSAL));
             }
             if ui.combos.len() >= MAX_COMBOS && !ui.combos.iter().any(|combo| same_combo(combo, &roles, modifiers, &context, trigger)) {
                 return Err(bad("too many combinations"));
@@ -786,6 +786,7 @@ fn view(ui: &UiState, prefs: &ControlSurfacePrefs) -> Value {
         "context": ui.context,
         "activeContext": ui.active_context,
         "profiles": profiles_json(ui, prefs),
+        "commandRules": command_rules(),
         "path": "qt",
         "evdevRequested": ui.evdev_requested,
         "evdevDevice": ui.evdev_device,
@@ -1148,8 +1149,21 @@ const TIMELINE_PROFILE: &[(&str, &str)] = &[
     ("direction.down-right", "playback.stop"),
 ];
 
-/// Media Browser examples that MG0 decision 6 does not allow on a gesture (`mediaBrowser.*`).
-const MEDIA_BROWSER_DEFERRED: &[&str] = &["mediaBrowser.navigate", "mediaBrowser.select", "mediaBrowser.favorite"];
+/// Media Browser commands a gesture may run since MG0 decision 6 was amended (V-19, option C,
+/// István Horváth, 2026-11-29). The Media Browser context has no built-in map: the user binds them.
+const MEDIA_BROWSER_COMMANDS: &[&str] =
+    &["mediaBrowser.navigate", "mediaBrowser.select", "mediaBrowser.openInSource", "mediaBrowser.favorite", "mediaBrowser.import"];
+
+/// What a gesture may run, for the editor's command lists: the namespaces of MG0 decision 6 and
+/// the exact ids of its V-19 amendment (option C, István Horváth, 2026-11-29).
+fn command_rules() -> Value {
+    json!({
+        "namespaces": ["playback", "playhead", "window"],
+        "targeted": crate::control_surfaces::GESTURE_TARGETED_COMMANDS,
+        "free": crate::control_surfaces::GESTURE_FREE_COMMANDS,
+        "amendment": "MG0 decision 6, V-19 option C, 2026-11-29",
+    })
+}
 
 fn take_context(context: &str) -> Result<String> {
     let canonical = canonical_context(context);
@@ -1294,7 +1308,7 @@ fn profiles_json(ui: &UiState, prefs: &ControlSurfacePrefs) -> Vec<Value> {
         .collect();
     vec![
         json!({"context": "Timeline", "panel": "Timeline", "builtin": true, "mappings": timeline}),
-        json!({"context": "MediaBrowser", "panel": "Media Browser", "builtin": true, "mappings": [], "deferred": MEDIA_BROWSER_DEFERRED}),
+        json!({"context": "MediaBrowser", "panel": "Media Browser", "builtin": true, "mappings": [], "commands": MEDIA_BROWSER_COMMANDS}),
     ]
 }
 
@@ -1831,7 +1845,9 @@ mod tests {
         assert_eq!(view["profiles"][0]["context"], "Timeline");
         assert_eq!(view["profiles"][1]["context"], "MediaBrowser");
         assert_eq!(view["profiles"][1]["panel"], "Media Browser");
-        assert!(view["profiles"][1]["deferred"].as_array().unwrap().iter().any(|row| row == "mediaBrowser.navigate"));
+        assert!(view["profiles"][1]["commands"].as_array().unwrap().iter().any(|row| row == "mediaBrowser.navigate"));
+        assert_eq!(view["commandRules"]["targeted"].as_array().unwrap().len(), 8);
+        assert_eq!(view["commandRules"]["free"].as_array().unwrap().len(), 5);
         assert!(view["profiles"][0]["mappings"].as_array().unwrap().iter().any(|row| row["id"] == "direction.right" && row["source"] == "builtin"));
         let timeline = line(&mut s, QT_RIGHT, 120, "timeline.canvas", false, "editor", 9_000_000_000);
         assert_eq!(timeline["activeContext"], "Timeline");
