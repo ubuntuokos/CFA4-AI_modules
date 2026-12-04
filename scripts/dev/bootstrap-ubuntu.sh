@@ -15,11 +15,12 @@ packages=(
   git curl ca-certificates build-essential pkg-config cmake ninja-build clang libclang-dev
   python3 python3-venv python3-pip python3-dev
   qt6-base-dev qt6-base-dev-tools qt6-declarative-dev qt6-tools-dev qt6-tools-dev-tools
-  qt6-multimedia-dev libqt6svg6-dev
+  qt6-multimedia-dev qt6-svg-dev
   libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
   libx11-dev libx11-xcb-dev libxi-dev libxcursor-dev libxrandr-dev
   libvulkan-dev libegl1-mesa-dev libgl1-mesa-dev
   ffmpeg libheif-examples libheif-plugin-libde265 libheif-plugin-x265
+  libxcb-cursor0 libxcb-xinerama0
 )
 
 case "${1:---check}" in
