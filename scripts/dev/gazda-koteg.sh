@@ -15,7 +15,7 @@
 # Feltétel:   gh (bejelentkezve), jq, git; tiszta munkakönyvtár
 set -euo pipefail
 
-REPO="${GAZDA_REPO:-CFA4-video-editor/CinemaFundArchitecture4}"
+REPO="${GAZDA_REPO:-ubuntuokos/CFA4-editor}"
 REMOTE="${GAZDA_REMOTE:-origin}"
 LABEL="cfa4-full-validation"
 DRY_RUN=0

@@ -40,7 +40,7 @@ jobs:
           bash -n scripts/release/install-nfpm.sh
           bash -n scripts/release/deb-contents-check.sh
           test "$(grep -c 'gh-releases-zsync|' packaging/linux/package.sh)" -eq 1
-          grep -Fq 'REPO="CFA4-video-editor/CinemaFundArchitecture4"' packaging/linux/package.sh
+          grep -Fq 'REPO="ubuntuokos/CFA4-editor"' packaging/linux/package.sh
       - name: XDG identity and desktop metadata audit (no graphical session)
         run: python3 -m unittest discover -s scripts/ci -p 'test_cfa4_xdg.py' -v
       - name: Local tarball installer regression tests (disposable test binaries)
@@ -92,7 +92,7 @@ jobs:
     # and never provisions tools or system packages. Configure a trusted local
     # runner with all reviewed packaging prerequisites, the APPIMAGETOOL path/hash, the
     # CFA4_PYSIDE6_WHEELS wheelhouse path and the CFA4_FLATPAK_SOURCES directory (repository variables).
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_four_packages && github.repository == 'CFA4-video-editor/CinemaFundArchitecture4' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_four_packages && github.repository == 'ubuntuokos/CFA4-editor' }}
     needs: source-policy
     runs-on: [self-hosted, Linux, X64, cfa4-ubuntu-26-04]
     timeout-minutes: 120

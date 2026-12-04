@@ -42,7 +42,7 @@ $ARGUMENTS
   Hogy egy PR kockázatos-e, azt a fájllistájából (`gh api --paginate $R/pulls/<n>/files`;
   átnevezésnél a `previous_filename` is számít) magad döntöd el a §2.9 listája szerint, nem a leírásban álló jelzésből. Kockázatos PR-on
   beolvasztás előtt (köteg esetén minden kötegbe szánt eredeti PR-on) ellenőrizd mindhárom
-  feltételt (`R=repos/CFA4-video-editor/CinemaFundArchitecture4`). Ha a keret elfogyott, a PR vár:
+  feltételt (`R=repos/ubuntuokos/CFA4-editor`). Ha a keret elfogyott, a PR vár:
   (a) kérés: `gh api --paginate $R/issues/<n>/comments` – van `@coderabbitai review`;
   (b) befejezett review: `gh api --paginate "$R/commits/<fej-sha>/check-runs?check_name=CodeRabbit"` – a
   legkésőbb indult `CodeRabbit` check-run

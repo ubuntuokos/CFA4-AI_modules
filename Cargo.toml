@@ -19,7 +19,7 @@ version = "0.10.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 rust-version = "1.97"
-repository = "https://github.com/CFA4-video-editor/CinemaFundArchitecture4"
+repository = "https://github.com/ubuntuokos/CFA4-editor"
 
 [workspace.dependencies]
 # internal
