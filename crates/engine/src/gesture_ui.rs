@@ -137,6 +137,18 @@ const MAX_TIMEOUT_MS: u64 = 10_000;
 const MAX_PARAMS_BYTES: usize = 4_096;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+struct PendingPress {
+    code: u32,
+    x: i32,
+    y: i32,
+    t_ns: u64,
+    target: Value,
+}
+
+/// Qt codes of the GUI's own buttons and their roles (left, right, middle).
+const GUI_BUTTONS: [(u32, u32); 3] = [(1, 0), (2, 1), (4, 2)];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Suppressed {
     id: String,
     context: String,
@@ -175,6 +187,11 @@ struct UiState {
     wheel_acc: (i32, i32),
     /// MG5 (plan §12): the object under the pointer when the sequence started.
     target: Value,
+    /// MG5 §2.10 exception (István, 2026-12-01): a window primary press that only waits. The
+    /// runtime does not see it until a press that completes a combination claims it.
+    pending_primary: Option<PendingPress>,
+    /// Roles of primary, secondary or middle presses the window path took for a combination.
+    gui_owned: Vec<u32>,
     clock: u64,
     status: String,
     loaded: bool,
@@ -209,6 +226,8 @@ impl Default for UiState {
             last_gesture: None,
             wheel_acc: (0, 0),
             target: Value::Null,
+            pending_primary: None,
+            gui_owned: Vec::new(),
             clock: 1_000_000_000,
             status: "idle".into(),
             loaded: false,
@@ -362,6 +381,8 @@ fn sample(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("widget is not usable"));
     }
     let conflict = p.get("conflict").and_then(Value::as_bool).unwrap_or(false);
+    let probe = p.get("probe").and_then(Value::as_bool).unwrap_or(false);
+    let claimed = p.get("claimed").and_then(Value::as_bool).unwrap_or(false);
     let dx = wheel_delta(p, "dx")?;
     let dy = wheel_delta(p, "dy")?;
     let target = read_target(p.get("target"))?;
@@ -385,7 +406,8 @@ fn sample(s: &mut Session, p: &Value) -> Result<Value> {
                 ui.clock
             }
         };
-        let sample = PointerSampleIn { op, code, x, y, dx, dy, modifiers, t_ns, conflict, widget, explicit: context.as_deref(), target: &target };
+        let sample =
+            PointerSampleIn { op, code, x, y, dx, dy, modifiers, t_ns, conflict, widget, explicit: context.as_deref(), target: &target, probe, claimed };
         feed(ui, &prefs, &sample)
     })?;
     Ok(reply)
@@ -674,6 +696,11 @@ struct PointerSampleIn<'a> {
     widget: &'a str,
     explicit: Option<&'a str>,
     target: &'a Value,
+    /// A window primary press reported only so a following press can claim it.
+    probe: bool,
+    /// The window took this press for a combination the reply before announced
+    /// (`buttonClaims`). A waiting primary press joins the sequence first.
+    claimed: bool,
 }
 
 fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<'_>) -> Result<Value> {
@@ -683,37 +710,31 @@ fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<
     match sample.op {
         "press" => {
             let code = sample.code.ok_or_else(|| bad("code is required"))?;
-            ui.runtime.set_modifiers(sample.modifiers);
-            let fresh_sequence = !ui.runtime.buttons().iter().any(|button| button.pressed);
-            let view = ui.runtime.press(code, sample.t_ns);
-            if fresh_sequence {
-                ui.press_log.clear();
-                ui.stroke_roles.clear();
-                ui.rocker_pending = None;
-                ui.pending_chord = None;
-                ui.target = sample.target.clone();
+            if sample.probe {
+                // Only remembered: the runtime, the stroke and the HUD do not change, so a plain
+                // click stays the GUI's (MG4 behaviour). The reply names the claimable presses.
+                let idle = !ui.runtime.buttons().iter().any(|button| button.pressed);
+                ui.pending_primary = (idle && !capturing && code == 1 && sample.modifiers == 0 && !sample.conflict).then(|| PendingPress {
+                    code,
+                    x: sample.x,
+                    y: sample.y,
+                    t_ns: sample.t_ns,
+                    target: sample.target.clone(),
+                });
+                return Ok(view(ui, prefs));
             }
-            if let Some(role) = view.role.map(LogicalRole::index)
-                && !ui.press_log.iter().any(|(logged, _)| *logged == role)
+            let mut first = None;
+            if sample.claimed
+                && let Some(pending) = ui.pending_primary.take()
             {
-                ui.press_log.push((role, sample.t_ns));
-                if !ui.stroke_roles.contains(&role) {
-                    ui.stroke_roles.push(role);
-                    ui.stroke_roles.sort_unstable();
-                }
+                let (_, delivered) = press_one(ui, prefs, capturing, &pending, sample.modifiers, true)?;
+                first = delivered;
             }
-            if ui.mode == Mode::GestureLearn {
-                ui.learn_down = true;
-                ui.learn_points.clear();
-                ui.learn_points.push((sample.x, sample.y));
-            }
-            ui.trail.clear();
-            ui.trail.push((sample.x, sample.y));
-            ui.status = status_of(ui, Some(&view));
-            let rocker = rocker_on_press(ui, prefs, capturing)?;
-            let delivered = if rocker.is_some() || ui.rocker_pending.is_some() { rocker } else { dispatch_buttons(ui, prefs, capturing)? };
+            let gui = sample.claimed && GUI_BUTTONS.iter().any(|(gui_code, _)| *gui_code == code);
+            let this = PendingPress { code, x: sample.x, y: sample.y, t_ns: sample.t_ns, target: sample.target.clone() };
+            let (view, delivered) = press_one(ui, prefs, capturing, &this, sample.modifiers, gui)?;
             finish_flags(ui);
-            Ok(view_with_button(ui, prefs, &view, Some((delivered, ui.runtime.hold_count()))))
+            Ok(view_with_button(ui, prefs, &view, Some((delivered.or(first), ui.runtime.hold_count()))))
         }
         "move" => {
             let motion = ui.runtime.move_to(sample.x, sample.y, sample.t_ns, sample.modifiers);
@@ -735,6 +756,11 @@ fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<
         }
         "release" => {
             let code = sample.code.ok_or_else(|| bad("code is required"))?;
+            if ui.pending_primary.as_ref().is_some_and(|pending| pending.code == code) && !ui.runtime.is_pressed(code) {
+                // a plain click: the waiting primary press is dropped, nothing ran
+                ui.pending_primary = None;
+                return Ok(view(ui, prefs));
+            }
             let hold = ui.runtime.hold_count();
             let blocked = ui.blocked;
             let latched = ui.latched;
@@ -828,6 +854,8 @@ fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<
             ui.rocker_pending = None;
             ui.pending_chord = None;
             ui.target = Value::Null;
+            ui.pending_primary = None;
+            ui.gui_owned.clear();
             ui.wheel_acc = (0, 0);
             ui.status = "idle".into();
             let mut body = view(ui, prefs);
@@ -969,6 +997,8 @@ fn view(ui: &UiState, prefs: &ControlSurfacePrefs) -> Value {
         "learned": learned,
         "combinations": combinations,
         "wheelClaims": wheel_claims(ui),
+        "buttonClaims": button_claims(ui),
+        "probeCodes": probe_codes(ui),
         "comboWarnings": combo_warnings(ui),
         "outcome": outcome,
         "warning": if ui.evdev_requested { "evdev is stored and is not opened; the Qt path stays" } else { "" },
@@ -1597,6 +1627,7 @@ fn finish_flags(ui: &mut UiState) {
         ui.rocker_pending = None;
         ui.pending_chord = None;
         ui.target = Value::Null;
+        ui.gui_owned.clear();
         return;
     }
     let down = ui.runtime.combination().roles;
@@ -1660,7 +1691,8 @@ fn dispatch_buttons(ui: &mut UiState, prefs: &ControlSurfacePrefs, capturing: bo
     let held = ui.runtime.held_roles();
     if held.len() == 1 && live.roles == held {
         let role = held[0];
-        let hold = if ui.hold_sent.contains(&role) { None } else { find_combo(ui, &held, live.modifiers, Trigger::Hold) };
+        // a GUI button taken by the window is never a hold on its own
+        let hold = if ui.hold_sent.contains(&role) || ui.gui_owned.contains(&role) { None } else { find_combo(ui, &held, live.modifiers, Trigger::Hold) };
         if let Some(combo) = hold {
             ui.hold_sent.push(role);
             ui.latched = true;
@@ -1706,6 +1738,110 @@ fn combo_control_id(combo: &Combo) -> String {
         id.push_str(&combo.gesture);
     }
     id
+}
+
+/// One button press into the runtime: the MG3/MG4 press path, plus the MG5 sequence state.
+/// `gui` marks a GUI button the window took for a combination.
+fn press_one(
+    ui: &mut UiState,
+    prefs: &ControlSurfacePrefs,
+    capturing: bool,
+    press: &PendingPress,
+    modifiers: u8,
+    gui: bool,
+) -> Result<(ButtonView, Option<Value>)> {
+    ui.runtime.set_modifiers(modifiers);
+    let fresh_sequence = !ui.runtime.buttons().iter().any(|button| button.pressed);
+    let view = ui.runtime.press(press.code, press.t_ns);
+    if fresh_sequence {
+        ui.press_log.clear();
+        ui.stroke_roles.clear();
+        ui.rocker_pending = None;
+        ui.pending_chord = None;
+        ui.gui_owned.clear();
+        ui.target = press.target.clone();
+    }
+    if let Some(role) = view.role.map(LogicalRole::index) {
+        if gui && !ui.gui_owned.contains(&role) {
+            ui.gui_owned.push(role);
+        }
+        if !ui.press_log.iter().any(|(logged, _)| *logged == role) {
+            ui.press_log.push((role, press.t_ns));
+            if !ui.stroke_roles.contains(&role) {
+                ui.stroke_roles.push(role);
+                ui.stroke_roles.sort_unstable();
+            }
+        }
+    }
+    if ui.mode == Mode::GestureLearn {
+        ui.learn_down = true;
+        ui.learn_points.clear();
+        ui.learn_points.push((press.x, press.y));
+    }
+    ui.trail.clear();
+    ui.trail.push((press.x, press.y));
+    ui.status = status_of(ui, Some(&view));
+    let rocker = rocker_on_press(ui, prefs, capturing)?;
+    let delivered = if rocker.is_some() || ui.rocker_pending.is_some() { rocker } else { dispatch_buttons(ui, prefs, capturing)? };
+    Ok((view, delivered))
+}
+
+/// Can `combo` run when `role` is pressed now, with `held` down? Only combinations of two or
+/// more roles without modifiers (the window sends none) claim a press.
+fn completes(combo: &Combo, held: &[u32], role: u32) -> bool {
+    if combo.modifiers != 0 || combo.roles.len() < 2 || held.contains(&role) {
+        return false;
+    }
+    match combo.trigger {
+        Trigger::Rocker => combo.roles[1] == role && held.contains(&combo.roles[0]),
+        Trigger::Chord | Trigger::Gesture | Trigger::Area => {
+            let mut wanted: Vec<u32> = held.to_vec();
+            wanted.push(role);
+            wanted.sort_unstable();
+            wanted == combo.roles
+        }
+        Trigger::Hold | Trigger::Wheel => false,
+    }
+}
+
+/// MG5 §2.10 exception (István, 2026-12-01; V-12): the Qt codes whose next press completes a
+/// combination in the active context, with the buttons down now and a waiting primary press.
+/// The window takes such a press of a GUI button from the GUI; any other press stays the GUI's.
+fn button_claims(ui: &UiState) -> Vec<u32> {
+    let mut held = ui.runtime.combination().roles;
+    if ui.pending_primary.is_some() && !held.contains(&0) {
+        held.push(0);
+        held.sort_unstable();
+    }
+    if held.is_empty() {
+        return Vec::new();
+    }
+    let context = ui.active_context.as_str();
+    let mut candidates: Vec<(u32, u32)> = GUI_BUTTONS.to_vec();
+    candidates.extend(ui.runtime.buttons().iter().filter_map(|button| button.role.map(|role| (button.code, role.index()))));
+    let mut claims: Vec<u32> = candidates
+        .into_iter()
+        .filter(|(_, role)| ui.combos.iter().any(|combo| combo.context == context && completes(combo, &held, *role)))
+        .map(|(code, _)| code)
+        .collect();
+    claims.sort_unstable();
+    claims.dedup();
+    claims
+}
+
+/// Qt codes the window reports as a waiting press: the primary, when some combination of two
+/// or more roles can start with it. Any context: the press itself changes nothing.
+fn probe_codes(ui: &UiState) -> Vec<u32> {
+    let starts = ui.combos.iter().any(|combo| {
+        combo.modifiers == 0
+            && combo.roles.len() >= 2
+            && match combo.trigger {
+                Trigger::Rocker => combo.roles[0] == 0,
+                Trigger::Chord | Trigger::Gesture | Trigger::Area => combo.roles.contains(&0),
+                Trigger::Hold | Trigger::Wheel => false,
+            }
+    });
+    if starts { vec![1] } else { Vec::new() }
 }
 
 fn timeout_ns(timeout_ms: u64, default_ms: u64) -> u64 {
@@ -1771,7 +1907,11 @@ fn finish_stroke(
     if !end.finished {
         return Ok((None, None));
     }
-    if !capturing && let Some(SurfaceInput::Gesture { id, .. }) = &input {
+    let all_gui = !ui.stroke_roles.is_empty() && ui.stroke_roles.iter().all(|role| ui.gui_owned.contains(role));
+    if !capturing
+        && !all_gui
+        && let Some(SurfaceInput::Gesture { id, .. }) = &input
+    {
         ui.last_gesture = Some((id.clone(), end.t_ns));
     }
     let roles = ui.stroke_roles.clone();
@@ -1802,6 +1942,10 @@ fn finish_stroke(
             })
             .cloned();
         return Ok((found.map(|combo| emit_combo(ui, combo)), None));
+    }
+    if all_gui {
+        // only GUI buttons: a combination, never a single gesture binding (§2.10, V-12)
+        return Ok((None, None));
     }
     Ok((deliver_if_live(ui, prefs, input, capturing)?, None))
 }
@@ -1862,7 +2006,8 @@ fn find_wheel(ui: &UiState, roles: &[u32], modifiers: u8, direction: WheelDir, t
 /// Qt takes a wheel event from the GUI only when its modifiers are in this list.
 fn wheel_claims(ui: &UiState) -> Vec<u8> {
     let held = ui.runtime.combination();
-    if held.roles.is_empty() {
+    // the window wheel needs a gesture button: a GUI button the window took does not count
+    if held.roles.is_empty() || held.roles.iter().any(|role| ui.gui_owned.contains(role)) {
         return Vec::new();
     }
     let context = ui.active_context.as_str();
@@ -1887,22 +2032,29 @@ fn combo_warnings(ui: &UiState) -> Vec<Value> {
 /// GUI conflicts of a combination (plan §10 V-12, §11 V-14), in the style of the shortcut
 /// editor's conflict list. A warning does not refuse the combination.
 fn combo_warning(combo: &Combo) -> Option<String> {
-    let gui_button = combo.roles.iter().any(|role| *role <= 2);
+    const EDITOR_ONLY: &str = "V-12: the window leaves this button's own press to the GUI (its click, its menu, the middle-button tab close). This runs only in the stroke editor; use a learned button in the window";
+    let gui_roles: Vec<u32> = combo.roles.iter().copied().filter(|role| *role <= 2).collect();
+    // §2.10 (István, 2026-12-01): in the window a GUI button can be the second button of a
+    // combination; the first press must be the primary (it waits) or a learned button.
+    let window_start = match combo.trigger {
+        Trigger::Rocker => combo.roles.first().is_some_and(|first| *first == 0 || *first > 2),
+        _ => combo.roles.iter().any(|role| *role == 0 || *role > 2),
+    };
     match combo.trigger {
         Trigger::Wheel if combo.roles.is_empty() => Some(format!(
             "V-12: the wheel without a gesture button {} in the GUI. Only the stroke editor sends it; the window keeps the GUI's wheel",
             wheel_gui_use(&combo.context, combo.modifiers)
         )),
-        Trigger::Rocker if combo.roles.contains(&0) && combo.roles.contains(&1) => Some(
-            "V-14: the system's middle-button emulation can turn a primary + secondary rocker into a middle click. It runs only in the stroke editor; the window path leaves these buttons to the GUI"
-                .into(),
-        ),
-        Trigger::Area if combo.roles.contains(&0) => {
+        Trigger::Area if combo.roles == [0] => {
             Some("a primary-button drag is the panel's own rubber-band selection. It runs only in the stroke editor; the window path leaves the primary button to the GUI".into())
         }
-        _ if gui_button => {
-            Some("V-12: the window path leaves the primary, secondary and middle buttons to the GUI. This runs only in the stroke editor; use a learned button in the window".into())
-        }
+        _ if gui_roles.is_empty() => None,
+        Trigger::Wheel | Trigger::Hold => Some(EDITOR_ONLY.into()),
+        _ if combo.roles.len() < 2 || combo.modifiers != 0 || !window_start => Some(EDITOR_ONLY.into()),
+        Trigger::Rocker if combo.roles.contains(&0) && combo.roles.contains(&1) => Some(
+            "V-14: the system's middle-button emulation can turn a primary + secondary rocker into a middle click. In the window (§2.10, 2026-12-01) the primary waits and the secondary press is taken from the GUI only for this rocker"
+                .into(),
+        ),
         _ => None,
     }
 }
@@ -2963,5 +3115,116 @@ mod tests {
         let back = s.execute("surface.gesture.profile", json!({"op": "import", "document": exported["document"].clone()})).unwrap();
         let rows = back["combinations"].as_array().unwrap();
         assert!(rows.iter().any(|row| row["trigger"] == "area" && row["area"] == "add" && row["roles"] == json!([3])), "{rows:?}");
+    }
+
+    // ------------------------------------------- §2.10 exception: GUI buttons in the window
+
+    fn window(s: &mut Session, body: Value) -> Value {
+        let mut body = body;
+        body["from"] = json!("window");
+        if body.get("widget").is_none() {
+            body["widget"] = json!("timeline.canvas");
+        }
+        s.execute("surface.gesture.sample", body).unwrap()
+    }
+
+    fn armed_with_side_buttons() -> Session {
+        let mut s = session();
+        learn_side_buttons(&mut s);
+        s.execute("surface.gesture.configure", json!({"armed": true})).unwrap();
+        let _ = taken();
+        s
+    }
+
+    #[test]
+    fn a_waiting_primary_press_changes_nothing_until_a_combination_claims_it() {
+        let mut s = armed_with_side_buttons();
+        let idle = window(&mut s, json!({"op": "focus"}));
+        assert_eq!(idle["probeCodes"], json!([]), "no combination starts with the primary");
+        s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [0, 1], "command": "playback.stop", "context": "Timeline"}))
+            .unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "set", "roles": [0, 3], "command": "playback.toggle", "context": "Timeline"})).unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "hold", "roles": [0], "command": "playhead.end", "context": "Timeline"})).unwrap();
+        let t = 80_000_000_000u64;
+        let probed = window(&mut s, json!({"op": "press", "code": 1, "x": 10, "y": 10, "tNs": t, "probe": true}));
+        assert_eq!(probed["probeCodes"], json!([1]));
+        assert_eq!(probed["buttonClaims"], json!([2, 8]), "the secondary completes the rocker, the side button the chord");
+        assert!(probed["buttons"].as_array().unwrap().iter().all(|b| b["pressed"] == false), "the runtime did not see it");
+        // a plain click and a held primary: nothing runs, not even the hold on the primary
+        let released = window(&mut s, json!({"op": "release", "code": 1, "x": 10, "y": 10, "tNs": t + 900_000_000}));
+        assert_eq!(released["buttonClaims"], json!([]));
+        assert!(taken_commands().is_empty());
+        // the side button alone while the primary waits: the MG4 stroke, from its own press
+        window(&mut s, json!({"op": "press", "code": 1, "x": 0, "y": 0, "tNs": t + 1_000_000_000, "probe": true}));
+        let drawn = line(&mut s, 8, 120, "timeline.canvas", false, "window", t + 1_100_000_000);
+        assert_eq!(drawn["injected"]["feedback"]["command"], "playhead.nextEdit");
+        window(&mut s, json!({"op": "release", "code": 1, "tNs": t + 1_400_000_000}));
+        assert_eq!(taken_commands(), ["playhead.nextEdit"]);
+        // the claimed secondary: the primary joins first, and the rocker runs once
+        window(&mut s, json!({"op": "press", "code": 1, "x": 0, "y": 0, "tNs": t + 2_000_000_000, "probe": true}));
+        let rocked = window(&mut s, json!({"op": "press", "code": 2, "x": 0, "y": 0, "tNs": t + 2_100_000_000, "claimed": true}));
+        assert_eq!(rocked["injected"]["feedback"]["command"], "playback.stop");
+        window(&mut s, json!({"op": "release", "code": 2, "tNs": t + 2_200_000_000}));
+        window(&mut s, json!({"op": "release", "code": 1, "tNs": t + 2_300_000_000}));
+        assert_eq!(taken_commands(), ["playback.stop"]);
+        // the claimed side button after the waiting primary: the chord
+        window(&mut s, json!({"op": "press", "code": 1, "x": 0, "y": 0, "tNs": t + 3_000_000_000, "probe": true}));
+        let chord = window(&mut s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t + 3_100_000_000, "claimed": true}));
+        assert_eq!(chord["injected"]["feedback"]["command"], "playback.toggle");
+        assert_eq!(chord["wheelClaims"], json!([]), "a GUI button down: the window keeps the wheel");
+        window(&mut s, json!({"op": "release", "code": 8, "tNs": t + 3_200_000_000}));
+        window(&mut s, json!({"op": "release", "code": 1, "tNs": t + 3_300_000_000}));
+        assert_eq!(taken_commands(), ["playback.toggle"]);
+        // another context: nothing is claimed
+        let elsewhere = window(&mut s, json!({"op": "press", "code": 1, "tNs": t + 4_000_000_000, "probe": true, "widget": "mediaBrowser.list"}));
+        assert_eq!(elsewhere["buttonClaims"], json!([]));
+        window(&mut s, json!({"op": "release", "code": 1, "tNs": t + 4_100_000_000, "widget": "mediaBrowser.list"}));
+        // a modified or conflicting primary press does not wait
+        let modified = window(&mut s, json!({"op": "press", "code": 1, "tNs": t + 5_000_000_000, "probe": true, "modifiers": 1}));
+        assert_eq!(modified["buttonClaims"], json!([]));
+        assert!(taken_commands().is_empty());
+    }
+
+    #[test]
+    fn gui_buttons_taken_by_the_window_run_only_their_combination() {
+        let mut s = armed_with_side_buttons();
+        s.execute("surface.gesture.map", json!({"op": "set", "id": "direction.left", "command": "playhead.prevEdit", "context": "Timeline"})).unwrap();
+        s.execute(
+            "surface.gesture.combo",
+            json!({"op": "set", "trigger": "gesture", "roles": [0, 1], "gesture": "direction.right", "command": "playback.toggle", "context": "Timeline"}),
+        )
+        .unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "area", "roles": [0, 2], "area": "select", "context": "MediaBrowser"})).unwrap();
+        let draw = |s: &mut Session, t: u64, dx: i32, second: u32, widget: &str| {
+            window(s, json!({"op": "press", "code": 1, "x": 0, "y": 0, "tNs": t, "probe": true, "widget": widget}));
+            let claims = window(s, json!({"op": "move", "x": 0, "y": 0, "tNs": t + 1, "widget": widget}))["buttonClaims"].clone();
+            window(s, json!({"op": "press", "code": second, "x": 0, "y": 0, "tNs": t + 10_000_000, "claimed": true, "widget": widget}));
+            for step in 1..=3 {
+                window(s, json!({"op": "move", "x": dx / 3 * step, "y": 0, "tNs": t + 10_000_000 + 40_000_000 * step as u64, "widget": widget}));
+            }
+            window(s, json!({"op": "release", "code": second, "x": dx, "y": 0, "tNs": t + 190_000_000, "widget": widget}));
+            (claims, window(s, json!({"op": "release", "code": 1, "x": dx, "y": 0, "tNs": t + 200_000_000, "widget": widget})))
+        };
+        let t = 90_000_000_000u64;
+        let (_, drawn) = draw(&mut s, t, 120, 2, "timeline.canvas");
+        assert_eq!(drawn["injected"]["feedback"]["command"], "playback.toggle");
+        assert_eq!(taken_commands(), ["playback.toggle"]);
+        draw(&mut s, t + 1_000_000_000, -120, 2, "timeline.canvas");
+        assert!(taken_commands().is_empty(), "two GUI buttons never fall back to the single binding");
+        let (claims, area) = draw(&mut s, t + 2_000_000_000, 90, 4, "mediaBrowser.thumbnails");
+        assert_eq!(claims, json!([4]));
+        assert_eq!(area["area"]["op"], "select");
+        assert!(taken_commands().is_empty());
+        // the MG4 paths are as before: a secondary press is a conflict and nothing runs
+        s.execute("surface.gesture.map", json!({"op": "set", "id": "direction.right", "command": "playhead.end", "context": "Timeline"})).unwrap();
+        line(&mut s, 2, 120, "timeline.canvas", true, "window", t + 3_000_000_000);
+        assert!(taken_commands().is_empty());
+        // warnings: a GUI button first that is not the primary stays in the stroke editor
+        let view = s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [1, 0], "command": "playback.stop"})).unwrap();
+        let rows = view["comboWarnings"].as_array().unwrap();
+        assert!(rows.iter().any(|row| row["key"] == "rocker.1.0.m0" && row["warning"].as_str().unwrap().contains("only in the stroke editor")), "{rows:?}");
+        assert!(!rows.iter().any(|row| row["key"] == "gesture.0.1.m0.direction.right"), "{rows:?}");
+        let probe = window(&mut s, json!({"op": "press", "code": 1, "tNs": t + 4_000_000_000, "probe": true}));
+        assert!(probe["buttonClaims"].as_array().unwrap().iter().all(|code| *code != json!(1)));
     }
 }

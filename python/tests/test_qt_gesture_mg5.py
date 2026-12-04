@@ -230,3 +230,72 @@ def test_view_zoom_commands_run_in_the_qt_gui(app: Any, tmp_path: Path) -> None:
     finally:
         win._quit_confirmed = True
         win.close()
+
+
+class _ClaimEngine:
+    """Replies as the engine does for a window combination left + right (§2.10 exception)."""
+
+    def __init__(self, probe: list[int], claims: list[int]) -> None:
+        self.state = {"armed": True, "hudFrame": {"show": False}, "probeCodes": probe, "buttonClaims": claims}
+        self.sent: list[tuple[str, dict[str, Any]]] = []
+
+    def execute(self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None) -> int:
+        self.sent.append((command, params or {}))
+        if on_reply is not None:
+            on_reply(self.state, None)
+        return 0
+
+
+class _Panel(QtWidgets.QWidget):
+    def __init__(self, parent: QtWidgets.QWidget) -> None:
+        super().__init__(parent)
+        self.releases: list[tuple[int, int]] = []
+
+    def mouseReleaseEvent(self, event: QtGui.QMouseEvent) -> None:
+        self.releases.append((int(event.position().x()), int(event.position().y())))
+
+
+def _mouse(kind: Any, x: int, y: int, button: Any, buttons: Any) -> QtGui.QMouseEvent:
+    return QtGui.QMouseEvent(kind, QtCore.QPointF(x, y), QtCore.QPointF(x, y), button, buttons, QtCore.Qt.KeyboardModifier.NoModifier)
+
+
+def test_a_window_left_right_combination_probes_then_takes_the_right_button(app: Any) -> None:
+    """Decision 2 (§2.10 deviation): the left press is only a probe and stays with the panel; the
+    right press the engine claimed is taken; the panel gets its left release at the last point."""
+    window = QtWidgets.QWidget()
+    window.resize(320, 200)
+    panel = _Panel(window)
+    panel.setGeometry(0, 0, 320, 200)
+    engine = _ClaimEngine([1], [2])
+    window.show()
+    layer = GestureLayer(window, engine)
+    app.processEvents()
+    left, right = QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.MouseButton.RightButton
+    press = QtCore.QEvent.Type.MouseButtonPress
+    release = QtCore.QEvent.Type.MouseButtonRelease
+    assert layer.eventFilter(panel, _mouse(press, 40, 40, left, left)) is False
+    samples = [params for command, params in engine.sent if command == "surface.gesture.sample"]
+    assert samples[-1]["op"] == "press" and samples[-1]["probe"] is True
+    assert layer.eventFilter(panel, _mouse(press, 41, 40, right, left | right)) is True
+    samples = [params for command, params in engine.sent if command == "surface.gesture.sample"]
+    assert samples[-1]["op"] == "press" and samples[-1]["claimed"] is True and samples[-1]["code"] == 2
+    assert layer.eventFilter(panel, _mouse(release, 60, 60, left, right)) is True
+    assert len(panel.releases) == 1
+    assert layer.eventFilter(panel, _mouse(release, 60, 60, right, QtCore.Qt.MouseButton.NoButton)) is True
+    window.close()
+
+
+def test_without_a_window_combination_the_left_button_stays_on_the_mg4_path(app: Any) -> None:
+    window = QtWidgets.QWidget()
+    window.resize(320, 200)
+    panel = _Panel(window)
+    panel.setGeometry(0, 0, 320, 200)
+    engine = _ClaimEngine([], [])
+    window.show()
+    layer = GestureLayer(window, engine)
+    app.processEvents()
+    left = QtCore.Qt.MouseButton.LeftButton
+    assert layer.eventFilter(panel, _mouse(QtCore.QEvent.Type.MouseButtonPress, 40, 40, left, left)) is False
+    assert not [params for command, params in engine.sent if params.get("probe")]
+    assert layer.eventFilter(panel, _mouse(QtCore.QEvent.Type.MouseButtonRelease, 40, 40, left, QtCore.Qt.MouseButton.NoButton)) is False
+    window.close()
