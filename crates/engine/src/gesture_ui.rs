@@ -13,6 +13,10 @@
 //! Timeline and Media Browser are contexts (plan §8.1), not a second profile schema. The
 //! Timeline context has a built-in spatial map. A narrower context that the user configured
 //! does not fall back to a wider one.
+//!
+//! MG5 (plan §10–§13) adds the advanced triggers to the same sidecar combinations: a wheel
+//! step, a rocker (two buttons in order), a multi-button gesture and an area selection. They
+//! never touch [`Binding`] triggers, so MIDI and HID lookup stay as they were (MG0 decision 3).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -75,16 +79,62 @@ impl Default for Hud {
 enum Trigger {
     Chord,
     Hold,
+    /// MG5 (plan §10): one wheel step, with the roles (possibly none) and modifiers held.
+    Wheel,
+    /// MG5 (plan §11): the second role pressed while the first is down, in this order.
+    Rocker,
+    /// MG5: a recognised stroke drawn with two or more roles down.
+    Gesture,
+    /// MG5 (plan §13): a drag that selects an area. Qt applies it to the panel's own selection.
+    Area,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WheelDir {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AreaOp {
+    Select,
+    Add,
+    Deselect,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Combo {
+    /// Sorted, except for a rocker, where it is `[first, second]` in press order.
     roles: Vec<u32>,
     modifiers: u8,
+    /// Empty for an area selection, which runs no command.
     command: String,
     context: String,
     trigger: Trigger,
+    wheel: Option<WheelDir>,
+    /// Wheel and rocker: an optional gesture (before the wheel, or drawn before the second
+    /// rocker button). Multi-button gesture: the required gesture id.
+    gesture: String,
+    /// Rocker: the longest gap between the two presses. Wheel with a gesture: how long after
+    /// the gesture the wheel still counts. 0 is the default.
+    timeout_ms: u64,
+    /// Rocker activation: on the second button's release instead of its press.
+    on_release: bool,
+    area: Option<AreaOp>,
+    params: Value,
 }
+
+/// One wheel step is a notch: 120 in Qt `angleDelta` units (1/8 degree).
+const WHEEL_STEP: i32 = 120;
+/// A single sample fires at most this many steps, however large its delta is.
+const MAX_WHEEL_STEPS: u32 = 8;
+const MAX_WHEEL_DELTA: i64 = 100_000;
+const DEFAULT_ROCKER_MS: u64 = 400;
+const DEFAULT_SEQUENCE_MS: u64 = 1_500;
+const MAX_TIMEOUT_MS: u64 = 10_000;
+const MAX_PARAMS_BYTES: usize = 4_096;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Suppressed {
@@ -113,6 +163,18 @@ struct UiState {
     learn_points: Vec<(i32, i32)>,
     learn_down: bool,
     trail: Vec<(i32, i32)>,
+    /// MG5: roles pressed in this button sequence, in order, with their press time.
+    press_log: Vec<(u32, u64)>,
+    /// MG5: every role that was down during the open stroke.
+    stroke_roles: Vec<u32>,
+    rocker_pending: Option<(Combo, u32)>,
+    /// MG5: a chord that waits for a release without travel, because the same roles also
+    /// have a multi-button gesture.
+    pending_chord: Option<Combo>,
+    last_gesture: Option<(String, u64)>,
+    wheel_acc: (i32, i32),
+    /// MG5 (plan §12): the object under the pointer when the sequence started.
+    target: Value,
     clock: u64,
     status: String,
     loaded: bool,
@@ -140,6 +202,13 @@ impl Default for UiState {
             learn_points: Vec::new(),
             learn_down: false,
             trail: Vec::new(),
+            press_log: Vec::new(),
+            stroke_roles: Vec::new(),
+            rocker_pending: None,
+            pending_chord: None,
+            last_gesture: None,
+            wheel_acc: (0, 0),
+            target: Value::Null,
             clock: 1_000_000_000,
             status: "idle".into(),
             loaded: false,
@@ -186,7 +255,7 @@ pub fn commands() -> Vec<CommandSpec> {
         spec(
             "surface.gesture.sample",
             "Mouse Gesture Sample",
-            r#"{"op":"press"|"move"|"release"|"cancel"|"focus"|"tick","code?":int,"x?":int,"y?":int,"tNs?":int,"modifiers?":int,"from?":"editor"|"window","context?":str,"widget?":str,"conflict?":bool}"#,
+            r#"{"op":"press"|"move"|"release"|"cancel"|"focus"|"tick"|"wheel","code?":int,"x?":int,"y?":int,"dx?":int,"dy?":int,"tNs?":int,"modifiers?":int,"from?":"editor"|"window","context?":str,"widget?":str,"conflict?":bool,"target?":{"kind":"mediaAsset","path":str}|{"kind":"timelineClip","clip":int}}"#,
             sample,
         ),
         spec(
@@ -200,7 +269,7 @@ pub fn commands() -> Vec<CommandSpec> {
         spec(
             "surface.gesture.combo",
             "Mouse Gesture Combination",
-            r#"{"op":"set"|"remove","roles":[int],"modifiers?":int,"command?":str,"context?":str,"trigger?":"chord"|"hold"}"#,
+            r#"{"op":"set"|"remove","roles":[int],"modifiers?":int,"command?":str,"context?":str,"trigger?":"chord"|"hold"|"wheel"|"rocker"|"gesture"|"area","wheel?":"up"|"down"|"left"|"right","gesture?":str,"timeoutMs?":int,"activation?":"press"|"release","area?":"select"|"add"|"deselect","params?":object}"#,
             combo,
         ),
         spec("surface.gesture.profile", "Mouse Gesture Profile", r#"{"op":"export"|"import"|"save"|"load"|"delete","document?":object}"#, profile),
@@ -293,6 +362,9 @@ fn sample(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("widget is not usable"));
     }
     let conflict = p.get("conflict").and_then(Value::as_bool).unwrap_or(false);
+    let dx = wheel_delta(p, "dx")?;
+    let dy = wheel_delta(p, "dy")?;
+    let target = read_target(p.get("target"))?;
     let prefs = s.prefs.control_surfaces.clone();
     let reply = with_ui(|ui| {
         ui.runtime.set_enabled(pointer_enabled(&prefs));
@@ -313,7 +385,7 @@ fn sample(s: &mut Session, p: &Value) -> Result<Value> {
                 ui.clock
             }
         };
-        let sample = PointerSampleIn { op, code, x, y, modifiers, t_ns, conflict, widget, explicit: context.as_deref() };
+        let sample = PointerSampleIn { op, code, x, y, dx, dy, modifiers, t_ns, conflict, widget, explicit: context.as_deref(), target: &target };
         feed(ui, &prefs, &sample)
     })?;
     Ok(reply)
@@ -390,28 +462,18 @@ fn map_gesture(s: &mut Session, p: &Value) -> Result<Value> {
 fn combo(s: &mut Session, p: &Value) -> Result<Value> {
     ensure_loaded(s);
     let op = p.get("op").and_then(Value::as_str).unwrap_or("");
-    let trigger = read_trigger(p.get("trigger").and_then(Value::as_str))?;
-    let roles = match trigger {
-        Trigger::Hold => read_hold_roles(p.get("roles"))?,
-        Trigger::Chord => read_roles(p.get("roles"))?,
-    };
-    let modifiers = u8_field(p, "modifiers")?;
-    let context = take_context(p.get("context").and_then(Value::as_str).unwrap_or("global"))?;
+    let wanted = read_combo(p, op == "set")?;
     with_ui(|ui| match op {
         "remove" => {
-            ui.combos.retain(|combo| !same_combo(combo, &roles, modifiers, &context, trigger));
+            ui.combos.retain(|combo| !same_combo(combo, &wanted));
             Ok(())
         }
         "set" => {
-            let command = p.get("command").and_then(Value::as_str).unwrap_or("").trim().to_string();
-            if !gesture_command_allowed(&command) {
-                return Err(bad(crate::control_surfaces::GESTURE_COMMAND_REFUSAL));
-            }
-            if ui.combos.len() >= MAX_COMBOS && !ui.combos.iter().any(|combo| same_combo(combo, &roles, modifiers, &context, trigger)) {
+            if ui.combos.len() >= MAX_COMBOS && !ui.combos.iter().any(|combo| same_combo(combo, &wanted)) {
                 return Err(bad("too many combinations"));
             }
-            ui.combos.retain(|combo| !same_combo(combo, &roles, modifiers, &context, trigger));
-            ui.combos.push(Combo { roles, modifiers, command, context, trigger });
+            ui.combos.retain(|combo| !same_combo(combo, &wanted));
+            ui.combos.push(wanted);
             Ok(())
         }
         _ => Err(bad("op is set or remove")),
@@ -604,21 +666,42 @@ struct PointerSampleIn<'a> {
     code: Option<u32>,
     x: i32,
     y: i32,
+    dx: i32,
+    dy: i32,
     modifiers: u8,
     t_ns: u64,
     conflict: bool,
     widget: &'a str,
     explicit: Option<&'a str>,
+    target: &'a Value,
 }
 
 fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<'_>) -> Result<Value> {
     let capturing = !matches!(ui.mode, Mode::Off);
-    begin_sample(ui, prefs, sample.conflict, sample.widget, sample.explicit);
+    // A conflicting wheel sample only skips itself; it does not block the held buttons.
+    begin_sample(ui, prefs, sample.conflict && sample.op != "wheel", sample.widget, sample.explicit);
     match sample.op {
         "press" => {
             let code = sample.code.ok_or_else(|| bad("code is required"))?;
             ui.runtime.set_modifiers(sample.modifiers);
+            let fresh_sequence = !ui.runtime.buttons().iter().any(|button| button.pressed);
             let view = ui.runtime.press(code, sample.t_ns);
+            if fresh_sequence {
+                ui.press_log.clear();
+                ui.stroke_roles.clear();
+                ui.rocker_pending = None;
+                ui.pending_chord = None;
+                ui.target = sample.target.clone();
+            }
+            if let Some(role) = view.role.map(LogicalRole::index)
+                && !ui.press_log.iter().any(|(logged, _)| *logged == role)
+            {
+                ui.press_log.push((role, sample.t_ns));
+                if !ui.stroke_roles.contains(&role) {
+                    ui.stroke_roles.push(role);
+                    ui.stroke_roles.sort_unstable();
+                }
+            }
             if ui.mode == Mode::GestureLearn {
                 ui.learn_down = true;
                 ui.learn_points.clear();
@@ -627,7 +710,8 @@ fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<
             ui.trail.clear();
             ui.trail.push((sample.x, sample.y));
             ui.status = status_of(ui, Some(&view));
-            let delivered = dispatch_buttons(ui, prefs, capturing)?;
+            let rocker = rocker_on_press(ui, prefs, capturing)?;
+            let delivered = if rocker.is_some() || ui.rocker_pending.is_some() { rocker } else { dispatch_buttons(ui, prefs, capturing)? };
             finish_flags(ui);
             Ok(view_with_button(ui, prefs, &view, Some((delivered, ui.runtime.hold_count()))))
         }
@@ -654,15 +738,77 @@ fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<
             let hold = ui.runtime.hold_count();
             let blocked = ui.blocked;
             let latched = ui.latched;
+            let moved = ui.runtime.moved_past_slop();
+            let role = held_view(ui, Some(code)).role.map(LogicalRole::index);
             let templates = crate::gesture_runtime::templates_from_profile(prefs);
             let input = ui.runtime.release(code, sample.t_ns, &templates).map_err(|e| bad(&e.to_string()))?;
             if ui.mode == Mode::GestureLearn {
                 ui.learn_down = false;
             }
-            let delivered = if blocked || latched { None } else { deliver_if_live(ui, prefs, input, capturing)? };
+            let live = !capturing && !blocked && ui.runtime.enabled() && prefs.enabled;
+            let finished = !ui.runtime.buttons().iter().any(|button| button.pressed && button.role.is_some());
+            if let Some(role) = role {
+                ui.press_log.retain(|(logged, _)| *logged != role);
+            }
+            let mut delivered = None;
+            let mut area = None;
+            if let Some((combo, second)) = ui.rocker_pending.clone()
+                && role == Some(second)
+            {
+                ui.rocker_pending = None;
+                if live {
+                    delivered = Some(emit_combo(ui, combo));
+                }
+            } else if let Some(combo) = ui.pending_chord.take()
+                && live
+                && !latched
+                && !moved
+            {
+                ui.latched = true;
+                ui.fired_chords.push(chord_key(&combo));
+                delivered = Some(emit_combo(ui, combo));
+            }
+            if delivered.is_none() && !blocked && !latched && !ui.latched {
+                let end = StrokeEnd { moved, finished, x: sample.x, y: sample.y, t_ns: sample.t_ns };
+                (delivered, area) = finish_stroke(ui, prefs, input, capturing, &end)?;
+            }
             finish_flags(ui);
             ui.status = status_of(ui, None);
-            Ok(view_with_button(ui, prefs, &held_view(ui, Some(code)), Some((delivered, hold))))
+            let mut body = view_with_button(ui, prefs, &held_view(ui, Some(code)), Some((delivered, hold)));
+            if let (Some(area), Some(obj)) = (area, body.as_object_mut()) {
+                obj.insert("area".into(), area);
+            }
+            Ok(body)
+        }
+        "wheel" => {
+            ui.runtime.set_modifiers(sample.modifiers);
+            let (direction, steps) = wheel_steps(ui, sample.dx, sample.dy);
+            let mut sent = Vec::new();
+            let live = !capturing && !sample.conflict && !ui.blocked && ui.runtime.enabled() && prefs.enabled;
+            if let Some(direction) = direction
+                && steps > 0
+                && live
+            {
+                let held = ui.runtime.combination();
+                if let Some(combo) = find_wheel(ui, &held.roles, held.modifiers, direction, sample.t_ns) {
+                    for _ in 0..steps {
+                        sent.push(emit_combo(ui, combo.clone()));
+                    }
+                    if !held.roles.is_empty() {
+                        // The buttons were used for the wheel: their release runs no stroke.
+                        ui.latched = true;
+                        ui.rocker_pending = None;
+                        ui.pending_chord = None;
+                    }
+                }
+            }
+            finish_flags(ui);
+            let dispatched = sent.len();
+            let mut body = view_with_button(ui, prefs, &held_view(ui, sample.code), Some((sent.pop(), ui.runtime.hold_count())));
+            if let Some(obj) = body.as_object_mut() {
+                obj.insert("wheel".into(), json!({"direction": direction.map(wheel_name), "steps": steps, "dispatched": dispatched}));
+            }
+            Ok(body)
         }
         "cancel" => {
             let cancelled = ui.runtime.cancel();
@@ -677,6 +823,12 @@ fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<
             ui.latched = false;
             ui.fired_chords.clear();
             ui.hold_sent.clear();
+            ui.press_log.clear();
+            ui.stroke_roles.clear();
+            ui.rocker_pending = None;
+            ui.pending_chord = None;
+            ui.target = Value::Null;
+            ui.wheel_acc = (0, 0);
             ui.status = "idle".into();
             let mut body = view(ui, prefs);
             if let Some(obj) = body.as_object_mut() {
@@ -691,7 +843,7 @@ fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<
             finish_flags(ui);
             Ok(view_with_button(ui, prefs, &button, Some((delivered, ui.runtime.hold_count()))))
         }
-        _ => Err(bad("op is press, move, release, cancel, focus or tick")),
+        _ => Err(bad("op is press, move, release, cancel, focus, tick or wheel")),
     }
 }
 
@@ -703,7 +855,13 @@ fn deliver_if_live(ui: &mut UiState, prefs: &ControlSurfacePrefs, input: Option<
     let SurfaceInput::Gesture { id, .. } = &input else { return Ok(None) };
     let context = ui.active_context.clone();
     let id = id.clone();
-    let value = crate::surface_runtime::with(|surfaces| ui.runtime.deliver_in(surfaces, prefs, &input, &context, Instant::now()))?;
+    let target = ui.target.clone();
+    let value = crate::surface_runtime::with(|surfaces| {
+        surfaces.set_gesture_target(target.clone());
+        let value = ui.runtime.deliver_in(surfaces, prefs, &input, &context, Instant::now());
+        surfaces.set_gesture_target(Value::Null);
+        value
+    })?;
     let status = value.pointer("/feedback/status").and_then(Value::as_str).unwrap_or("");
     if status != "unbound" {
         return Ok(Some(value));
@@ -716,7 +874,8 @@ fn deliver_if_live(ui: &mut UiState, prefs: &ControlSurfacePrefs, input: Option<
         return Ok(Some(value));
     }
     let control = ControlId::Gesture { id };
-    let emitted = crate::surface_runtime::with(|surfaces| surfaces.emit_gesture_action(gesture::POINTER_SEAT, control, command, Value::Null, &context));
+    let params = target_params(command, Value::Null, &target);
+    let emitted = crate::surface_runtime::with(|surfaces| surfaces.emit_gesture_action(gesture::POINTER_SEAT, control, command, params, &context));
     ui.runtime.note_dispatched();
     Ok(Some(emitted))
 }
@@ -809,6 +968,8 @@ fn view(ui: &UiState, prefs: &ControlSurfacePrefs) -> Value {
         "buttons": buttons,
         "learned": learned,
         "combinations": combinations,
+        "wheelClaims": wheel_claims(ui),
+        "comboWarnings": combo_warnings(ui),
         "outcome": outcome,
         "warning": if ui.evdev_requested { "evdev is stored and is not opened; the Qt path stays" } else { "" },
         "state": state_blob(ui, &device, pointer_enabled(prefs)),
@@ -1079,29 +1240,105 @@ fn button_json(ui: &UiState, button: &ButtonView) -> Value {
 
 fn combo_json(combo: &Combo) -> Value {
     let key = combo.roles.iter().map(|role| role.to_string()).collect::<Vec<_>>().join(",");
-    json!({
+    let mut row = json!({
         "roles": combo.roles,
         "modifiers": combo.modifiers,
         "command": combo.command,
         "context": combo.context,
         "trigger": trigger_name(combo.trigger),
         "key": format!("{key}+{}", combo.modifiers),
-    })
+    });
+    if let Some(obj) = row.as_object_mut() {
+        if let Some(wheel) = combo.wheel {
+            obj.insert("wheel".into(), json!(wheel_name(wheel)));
+        }
+        if !combo.gesture.is_empty() {
+            obj.insert("gesture".into(), json!(combo.gesture));
+        }
+        if combo.timeout_ms > 0 {
+            obj.insert("timeoutMs".into(), json!(combo.timeout_ms));
+        }
+        if combo.trigger == Trigger::Rocker {
+            obj.insert("activation".into(), json!(if combo.on_release { "release" } else { "press" }));
+        }
+        if let Some(area) = combo.area {
+            obj.insert("area".into(), json!(area_name(area)));
+        }
+        if !combo.params.is_null() {
+            obj.insert("params".into(), combo.params.clone());
+        }
+    }
+    row
 }
 
 fn combo_of(row: &Value) -> Option<Combo> {
+    // A row without `command` is not a combination, unless it is an area selection.
     let trigger = read_trigger(row.get("trigger").and_then(Value::as_str)).ok()?;
-    let roles = match trigger {
-        Trigger::Hold => read_hold_roles(row.get("roles")).ok()?,
-        Trigger::Chord => read_roles(row.get("roles")).ok()?,
-    };
-    let modifiers = u8::try_from(row.get("modifiers").and_then(Value::as_u64).unwrap_or(0)).ok()?;
-    let command = row.get("command").and_then(Value::as_str)?.trim().to_string();
-    if !gesture_command_allowed(&command) {
+    if trigger != Trigger::Area && row.get("command").and_then(Value::as_str).is_none() {
         return None;
     }
-    let context = take_context(row.get("context").and_then(Value::as_str).unwrap_or("global")).ok()?;
-    Some(Combo { roles, modifiers, command, context, trigger })
+    read_combo(row, true).ok()
+}
+
+/// One combination from a `surface.gesture.combo` request or a sidecar row. `need_command`
+/// is false for `remove`, which only needs the key.
+fn read_combo(p: &Value, need_command: bool) -> Result<Combo> {
+    let trigger = read_trigger(p.get("trigger").and_then(Value::as_str))?;
+    let roles = match trigger {
+        Trigger::Hold => read_hold_roles(p.get("roles"))?,
+        Trigger::Chord | Trigger::Gesture => read_roles(p.get("roles"))?,
+        Trigger::Wheel => read_role_list(p.get("roles"), 0, "a wheel takes 0 to 8 roles")?,
+        Trigger::Area => read_role_list(p.get("roles"), 1, "an area selection takes 1 to 8 roles")?,
+        Trigger::Rocker => read_rocker_roles(p.get("roles"))?,
+    };
+    let modifiers = u8_field(p, "modifiers")?;
+    let context = take_context(p.get("context").and_then(Value::as_str).unwrap_or("global"))?;
+    let wheel = p.get("wheel").and_then(Value::as_str).map(read_wheel).transpose()?;
+    if (trigger == Trigger::Wheel) != wheel.is_some() {
+        return Err(bad("a wheel trigger needs wheel up, down, left or right, and only a wheel trigger takes one"));
+    }
+    let gesture = p.get("gesture").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    if !gesture.is_empty() && !gesture_id_ok(&gesture) {
+        return Err(bad("gesture id is not usable"));
+    }
+    if trigger == Trigger::Gesture && gesture.is_empty() {
+        return Err(bad("a multi-button gesture needs a gesture id"));
+    }
+    if matches!(trigger, Trigger::Chord | Trigger::Hold | Trigger::Area) && !gesture.is_empty() {
+        return Err(bad("gesture belongs to a wheel, rocker or gesture trigger"));
+    }
+    let timeout_ms = p.get("timeoutMs").map(|_| u64_field(p, "timeoutMs")).transpose()?.unwrap_or(0);
+    if timeout_ms > MAX_TIMEOUT_MS {
+        return Err(bad("timeoutMs is at most 10000"));
+    }
+    let on_release = match p.get("activation").and_then(Value::as_str).unwrap_or("press") {
+        "press" => false,
+        "release" => true,
+        _ => return Err(bad("activation is press or release")),
+    };
+    if on_release && trigger != Trigger::Rocker {
+        return Err(bad("activation on release is for a rocker"));
+    }
+    let area = p.get("area").and_then(Value::as_str).map(read_area).transpose()?;
+    if (trigger == Trigger::Area) != area.is_some() {
+        return Err(bad("an area trigger needs area select, add or deselect, and only an area trigger takes one"));
+    }
+    let params = p.get("params").cloned().unwrap_or(Value::Null);
+    if !(params.is_null() || params.is_object()) {
+        return Err(bad("params is an object"));
+    }
+    if serde_json::to_string(&params).map_or(usize::MAX, |text| text.len()) > MAX_PARAMS_BYTES {
+        return Err(bad("params are too long"));
+    }
+    let command = p.get("command").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    if trigger == Trigger::Area {
+        if !command.is_empty() {
+            return Err(bad("an area selection runs no command; the panel applies it to its own selection"));
+        }
+    } else if need_command && !gesture_command_allowed(&command) {
+        return Err(bad(crate::control_surfaces::GESTURE_COMMAND_REFUSAL));
+    }
+    Ok(Combo { roles, modifiers, command, context, trigger, wheel, gesture, timeout_ms, on_release, area, params })
 }
 
 fn stored_of(row: &Value) -> Option<StoredGesture> {
@@ -1209,15 +1446,26 @@ fn gestures_live(prefs: &ControlSurfacePrefs) -> bool {
     prefs.enabled && prefs.devices.iter().any(|device| device.device == gesture::POINTER_SEAT && device.enabled)
 }
 
-fn same_combo(combo: &Combo, roles: &[u32], modifiers: u8, context: &str, trigger: Trigger) -> bool {
-    combo.roles == roles && combo.modifiers == modifiers && combo.context == context && combo.trigger == trigger
+/// The key of a combination: everything but the command, its params and its timing.
+fn same_combo(combo: &Combo, other: &Combo) -> bool {
+    combo.roles == other.roles
+        && combo.modifiers == other.modifiers
+        && combo.context == other.context
+        && combo.trigger == other.trigger
+        && combo.wheel == other.wheel
+        && combo.gesture == other.gesture
+        && combo.area == other.area
 }
 
 fn read_trigger(value: Option<&str>) -> Result<Trigger> {
     match value.unwrap_or("chord") {
         "chord" => Ok(Trigger::Chord),
         "hold" => Ok(Trigger::Hold),
-        _ => Err(bad("trigger is chord or hold")),
+        "wheel" => Ok(Trigger::Wheel),
+        "rocker" => Ok(Trigger::Rocker),
+        "gesture" => Ok(Trigger::Gesture),
+        "area" => Ok(Trigger::Area),
+        _ => Err(bad("trigger is chord, hold, wheel, rocker, gesture or area")),
     }
 }
 
@@ -1225,6 +1473,46 @@ fn trigger_name(trigger: Trigger) -> &'static str {
     match trigger {
         Trigger::Chord => "chord",
         Trigger::Hold => "hold",
+        Trigger::Wheel => "wheel",
+        Trigger::Rocker => "rocker",
+        Trigger::Gesture => "gesture",
+        Trigger::Area => "area",
+    }
+}
+
+fn read_wheel(value: &str) -> Result<WheelDir> {
+    match value {
+        "up" => Ok(WheelDir::Up),
+        "down" => Ok(WheelDir::Down),
+        "left" => Ok(WheelDir::Left),
+        "right" => Ok(WheelDir::Right),
+        _ => Err(bad("wheel is up, down, left or right")),
+    }
+}
+
+fn wheel_name(wheel: WheelDir) -> &'static str {
+    match wheel {
+        WheelDir::Up => "up",
+        WheelDir::Down => "down",
+        WheelDir::Left => "left",
+        WheelDir::Right => "right",
+    }
+}
+
+fn read_area(value: &str) -> Result<AreaOp> {
+    match value {
+        "select" => Ok(AreaOp::Select),
+        "add" => Ok(AreaOp::Add),
+        "deselect" => Ok(AreaOp::Deselect),
+        _ => Err(bad("area is select, add or deselect")),
+    }
+}
+
+fn area_name(area: AreaOp) -> &'static str {
+    match area {
+        AreaOp::Select => "select",
+        AreaOp::Add => "add",
+        AreaOp::Deselect => "deselect",
     }
 }
 
@@ -1304,6 +1592,11 @@ fn finish_flags(ui: &mut UiState) {
         ui.latched = false;
         ui.fired_chords.clear();
         ui.hold_sent.clear();
+        ui.press_log.clear();
+        ui.stroke_roles.clear();
+        ui.rocker_pending = None;
+        ui.pending_chord = None;
+        ui.target = Value::Null;
         return;
     }
     let down = ui.runtime.combination().roles;
@@ -1353,6 +1646,12 @@ fn dispatch_buttons(ui: &mut UiState, prefs: &ControlSurfacePrefs, capturing: bo
     if let Some(combo) = chord {
         let key = chord_key(&combo);
         if !ui.fired_chords.iter().any(|fired| fired == &key) {
+            if has_gesture_combos(ui, &live.roles, live.modifiers) {
+                // MG5: the same roles also draw a multi-button gesture. The chord waits for a
+                // release without travel (see `feed`, release), so one press is never both.
+                ui.pending_chord = Some(combo);
+                return Ok(None);
+            }
             ui.fired_chords.push(key);
             ui.latched = true;
             return Ok(Some(emit_combo(ui, combo)));
@@ -1377,22 +1676,330 @@ fn find_combo(ui: &UiState, roles: &[u32], modifiers: u8, trigger: Trigger) -> O
 }
 
 fn chord_key(combo: &Combo) -> String {
-    let roles = combo.roles.iter().map(|role| role.to_string()).collect::<Vec<_>>().join(".");
-    format!("{}:{}:{roles}:{}", combo.context, trigger_name(combo.trigger), combo.modifiers)
+    chord_key_of(&combo.context, combo.trigger, &combo.roles, combo.modifiers)
+}
+
+fn chord_key_of(context: &str, trigger: Trigger, roles: &[u32], modifiers: u8) -> String {
+    let roles = roles.iter().map(|role| role.to_string()).collect::<Vec<_>>().join(".");
+    format!("{context}:{}:{roles}:{modifiers}", trigger_name(trigger))
 }
 
 fn emit_combo(ui: &mut UiState, combo: Combo) -> Value {
     let control = ControlId::Gesture { id: combo_control_id(&combo) };
     let context = combo.context.clone();
     let command = combo.command.clone();
-    let value = crate::surface_runtime::with(|surfaces| surfaces.emit_gesture_action(gesture::POINTER_SEAT, control, &command, Value::Null, &context));
+    let params = target_params(&command, combo.params.clone(), &ui.target);
+    let value = crate::surface_runtime::with(|surfaces| surfaces.emit_gesture_action(gesture::POINTER_SEAT, control, &command, params, &context));
     ui.runtime.note_dispatched();
     value
 }
 
 fn combo_control_id(combo: &Combo) -> String {
     let roles = combo.roles.iter().map(|role| role.to_string()).collect::<Vec<_>>().join(".");
-    format!("{}.{roles}.m{}", trigger_name(combo.trigger), combo.modifiers)
+    let mut id = format!("{}.{roles}.m{}", trigger_name(combo.trigger), combo.modifiers);
+    if let Some(wheel) = combo.wheel {
+        id.push('.');
+        id.push_str(wheel_name(wheel));
+    }
+    if !combo.gesture.is_empty() {
+        id.push('.');
+        id.push_str(&combo.gesture);
+    }
+    id
+}
+
+fn timeout_ns(timeout_ms: u64, default_ms: u64) -> u64 {
+    let ms = if timeout_ms == 0 { default_ms } else { timeout_ms };
+    ms.saturating_mul(1_000_000)
+}
+
+/// MG5 rocker (plan §11): the role just pressed is the second button, and a role still down
+/// that was pressed before it, within the timeout, is the first. A rocker takes the chord on
+/// the same roles: the chord does not fire after it.
+fn rocker_on_press(ui: &mut UiState, prefs: &ControlSurfacePrefs, capturing: bool) -> Result<Option<Value>> {
+    if capturing || ui.blocked || ui.latched || !ui.runtime.enabled() || !prefs.enabled {
+        return Ok(None);
+    }
+    let Some(&(second, pressed_at)) = ui.press_log.last() else { return Ok(None) };
+    let live = ui.runtime.combination();
+    let templates = crate::gesture_runtime::templates_from_profile(prefs);
+    let drawn = ui.runtime.peek(&templates);
+    let moved = ui.runtime.moved_past_slop();
+    let context = ui.active_context.clone();
+    let found = ui.press_log.iter().rev().skip(1).filter(|(first, _)| live.roles.contains(first)).find_map(|&(first, first_at)| {
+        ui.combos
+            .iter()
+            .find(|combo| {
+                combo.trigger == Trigger::Rocker
+                    && combo.roles == [first, second]
+                    && combo.modifiers == live.modifiers
+                    && combo.context == context
+                    && pressed_at.saturating_sub(first_at) <= timeout_ns(combo.timeout_ms, DEFAULT_ROCKER_MS)
+                    && if combo.gesture.is_empty() { !moved } else { drawn.as_deref() == Some(combo.gesture.as_str()) }
+            })
+            .cloned()
+    });
+    let Some(combo) = found else { return Ok(None) };
+    ui.latched = true;
+    ui.fired_chords.push(chord_key_of(&context, Trigger::Chord, &live.roles, live.modifiers));
+    if combo.on_release {
+        ui.rocker_pending = Some((combo, second));
+        ui.status = "rocker".into();
+        return Ok(None);
+    }
+    Ok(Some(emit_combo(ui, combo)))
+}
+
+struct StrokeEnd {
+    moved: bool,
+    finished: bool,
+    x: i32,
+    y: i32,
+    t_ns: u64,
+}
+
+/// The last role-button of a stroke is up. In order: an area selection (MG5, plan §13), a
+/// multi-button gesture (MG5), then the MG3/MG4 single gesture path. Returns the dispatched
+/// action and the area instruction for Qt.
+fn finish_stroke(
+    ui: &mut UiState,
+    prefs: &ControlSurfacePrefs,
+    input: Option<SurfaceInput>,
+    capturing: bool,
+    end: &StrokeEnd,
+) -> Result<(Option<Value>, Option<Value>)> {
+    if !end.finished {
+        return Ok((None, None));
+    }
+    if !capturing && let Some(SurfaceInput::Gesture { id, .. }) = &input {
+        ui.last_gesture = Some((id.clone(), end.t_ns));
+    }
+    let roles = ui.stroke_roles.clone();
+    let modifiers = ui.runtime.combination().modifiers;
+    let live = !capturing && !ui.blocked && ui.runtime.enabled() && prefs.enabled;
+    if live
+        && end.moved
+        && let Some(combo) = find_combo(ui, &roles, modifiers, Trigger::Area)
+    {
+        let from = ui.trail.first().copied().unwrap_or((end.x, end.y));
+        ui.status = "area".into();
+        let op = area_name(combo.area.unwrap_or(AreaOp::Select));
+        return Ok((None, Some(json!({"op": op, "context": combo.context, "from": [from.0, from.1], "to": [end.x, end.y]}))));
+    }
+    if roles.len() >= 2 && has_gesture_combos(ui, &roles, modifiers) {
+        // These roles have multi-button gestures: only those run. No fallback to the single
+        // gesture binding, so the same stroke never means two things.
+        let Some(SurfaceInput::Gesture { id, .. }) = &input else { return Ok((None, None)) };
+        if !live {
+            return Ok((None, None));
+        }
+        let context = ui.active_context.clone();
+        let found = ui
+            .combos
+            .iter()
+            .find(|combo| {
+                combo.trigger == Trigger::Gesture && combo.roles == roles && combo.modifiers == modifiers && combo.context == context && combo.gesture == *id
+            })
+            .cloned();
+        return Ok((found.map(|combo| emit_combo(ui, combo)), None));
+    }
+    Ok((deliver_if_live(ui, prefs, input, capturing)?, None))
+}
+
+fn has_gesture_combos(ui: &UiState, roles: &[u32], modifiers: u8) -> bool {
+    let context = ui.active_context.as_str();
+    ui.combos.iter().any(|combo| combo.trigger == Trigger::Gesture && combo.roles == roles && combo.modifiers == modifiers && combo.context == context)
+}
+
+/// Whole wheel steps in this sample. The dominant axis wins; a change of direction drops the
+/// remainder, so a reversed flick does not fire a step the old way.
+fn wheel_steps(ui: &mut UiState, dx: i32, dy: i32) -> (Option<WheelDir>, u32) {
+    let vertical = dy.unsigned_abs() >= dx.unsigned_abs();
+    let delta = if vertical { dy } else { dx };
+    if delta == 0 {
+        return (None, 0);
+    }
+    let (acc, other) = if vertical { (&mut ui.wheel_acc.1, &mut ui.wheel_acc.0) } else { (&mut ui.wheel_acc.0, &mut ui.wheel_acc.1) };
+    *other = 0;
+    if *acc != 0 && (*acc > 0) != (delta > 0) {
+        *acc = 0;
+    }
+    *acc = acc.saturating_add(delta);
+    let steps = *acc / WHEEL_STEP;
+    *acc -= steps * WHEEL_STEP;
+    let direction = match (vertical, delta > 0) {
+        (true, true) => WheelDir::Up,
+        (true, false) => WheelDir::Down,
+        (false, true) => WheelDir::Left,
+        (false, false) => WheelDir::Right,
+    };
+    (Some(direction), steps.unsigned_abs().min(MAX_WHEEL_STEPS))
+}
+
+/// A wheel combination for these roles and modifiers. One that names the gesture just drawn,
+/// within its timeout, wins over a plain one.
+fn find_wheel(ui: &UiState, roles: &[u32], modifiers: u8, direction: WheelDir, t_ns: u64) -> Option<Combo> {
+    let context = ui.active_context.as_str();
+    let mut plain = None;
+    for combo in ui.combos.iter().filter(|combo| {
+        combo.trigger == Trigger::Wheel && combo.roles == roles && combo.modifiers == modifiers && combo.context == context && combo.wheel == Some(direction)
+    }) {
+        if combo.gesture.is_empty() {
+            plain.get_or_insert(combo);
+            continue;
+        }
+        if let Some((id, at)) = ui.last_gesture.as_ref()
+            && *id == combo.gesture
+            && t_ns.saturating_sub(*at) <= timeout_ns(combo.timeout_ms, DEFAULT_SEQUENCE_MS)
+        {
+            return Some(combo.clone());
+        }
+    }
+    plain.cloned()
+}
+
+/// Modifier values for which the held roles have a wheel combination in the active context.
+/// Qt takes a wheel event from the GUI only when its modifiers are in this list.
+fn wheel_claims(ui: &UiState) -> Vec<u8> {
+    let held = ui.runtime.combination();
+    if held.roles.is_empty() {
+        return Vec::new();
+    }
+    let context = ui.active_context.as_str();
+    let mut claims: Vec<u8> = ui
+        .combos
+        .iter()
+        .filter(|combo| combo.trigger == Trigger::Wheel && combo.roles == held.roles && combo.context == context)
+        .map(|combo| combo.modifiers)
+        .collect();
+    claims.sort_unstable();
+    claims.dedup();
+    claims
+}
+
+fn combo_warnings(ui: &UiState) -> Vec<Value> {
+    ui.combos
+        .iter()
+        .filter_map(|combo| combo_warning(combo).map(|warning| json!({"key": combo_control_id(combo), "context": combo.context, "warning": warning})))
+        .collect()
+}
+
+/// GUI conflicts of a combination (plan §10 V-12, §11 V-14), in the style of the shortcut
+/// editor's conflict list. A warning does not refuse the combination.
+fn combo_warning(combo: &Combo) -> Option<String> {
+    let gui_button = combo.roles.iter().any(|role| *role <= 2);
+    match combo.trigger {
+        Trigger::Wheel if combo.roles.is_empty() => Some(format!(
+            "V-12: the wheel without a gesture button {} in the GUI. Only the stroke editor sends it; the window keeps the GUI's wheel",
+            wheel_gui_use(&combo.context, combo.modifiers)
+        )),
+        Trigger::Rocker if combo.roles.contains(&0) && combo.roles.contains(&1) => Some(
+            "V-14: the system's middle-button emulation can turn a primary + secondary rocker into a middle click. It runs only in the stroke editor; the window path leaves these buttons to the GUI"
+                .into(),
+        ),
+        Trigger::Area if combo.roles.contains(&0) => {
+            Some("a primary-button drag is the panel's own rubber-band selection. It runs only in the stroke editor; the window path leaves the primary button to the GUI".into())
+        }
+        _ if gui_button => {
+            Some("V-12: the window path leaves the primary, secondary and middle buttons to the GUI. This runs only in the stroke editor; use a learned button in the window".into())
+        }
+        _ => None,
+    }
+}
+
+fn wheel_gui_use(context: &str, modifiers: u8) -> &'static str {
+    let zoom = modifiers & (gesture::MOD_CTRL | gesture::MOD_ALT) != 0;
+    match context {
+        "Timeline" if modifiers == 0 => "scrolls the Timeline",
+        "Timeline" if zoom => "zooms the Timeline",
+        "Timeline" if modifiers & gesture::MOD_SHIFT != 0 => "scrolls the Timeline tracks",
+        _ if modifiers == 0 => "scrolls the panel under the pointer",
+        _ => "may be used by the panel under the pointer",
+    }
+}
+
+/// MG5 context-aware drag (plan §12): the object under the pointer when the sequence started
+/// fills the parameter the command needs, when the mapping does not set it. Only a media asset
+/// (Media Browser) and a timeline clip are targets so far.
+pub(crate) fn target_params(command: &str, params: Value, target: &Value) -> Value {
+    let kind = target.get("kind").and_then(Value::as_str).unwrap_or("");
+    let (key, value) = match (kind, command) {
+        ("mediaAsset", "mediaBrowser.openInSource" | "mediaBrowser.favorite") => ("path", target.get("path").cloned()),
+        ("mediaAsset", "mediaBrowser.select" | "mediaBrowser.import") => ("paths", target.get("path").map(|path| json!([path]))),
+        ("timelineClip", "effects.apply") => ("clips", target.get("clip").map(|clip| json!([clip]))),
+        ("timelineClip", "effects.remove") => ("clip", target.get("clip").cloned()),
+        _ => return params,
+    };
+    let Some(value) = value else { return params };
+    let mut params = match params {
+        Value::Null => json!({}),
+        Value::Object(_) => params,
+        other => return other,
+    };
+    if let Some(obj) = params.as_object_mut()
+        && !obj.contains_key(key)
+    {
+        obj.insert(key.into(), value);
+    }
+    params
+}
+
+fn read_target(value: Option<&Value>) -> Result<Value> {
+    let Some(value) = value.filter(|value| !value.is_null()) else { return Ok(Value::Null) };
+    match value.get("kind").and_then(Value::as_str) {
+        Some("mediaAsset") => {
+            let path = value.get("path").and_then(Value::as_str).ok_or_else(|| bad("a media asset target needs path"))?;
+            if path.is_empty() || path.len() > 4_096 || path.chars().any(char::is_control) {
+                return Err(bad("target path is not usable"));
+            }
+            Ok(json!({"kind": "mediaAsset", "path": path}))
+        }
+        Some("timelineClip") => {
+            let clip = value.get("clip").and_then(Value::as_u64).ok_or_else(|| bad("a timeline clip target needs clip"))?;
+            Ok(json!({"kind": "timelineClip", "clip": clip}))
+        }
+        _ => Err(bad("target kind is mediaAsset or timelineClip")),
+    }
+}
+
+fn wheel_delta(p: &Value, key: &str) -> Result<i32> {
+    let Some(value) = p.get(key) else { return Ok(0) };
+    value
+        .as_i64()
+        .filter(|n| n.abs() <= MAX_WHEEL_DELTA)
+        .and_then(|n| i32::try_from(n).ok())
+        .ok_or_else(|| bad("a wheel delta is an integer of at most 100000"))
+}
+
+fn read_role_list(value: Option<&Value>, min: usize, message: &str) -> Result<Vec<u32>> {
+    let rows = match value {
+        None if min == 0 => return Ok(Vec::new()),
+        None => return Err(bad("roles are required")),
+        Some(value) => value.as_array().ok_or_else(|| bad("roles are a list"))?,
+    };
+    if rows.len() > 8 {
+        return Err(bad(message));
+    }
+    let mut roles = Vec::new();
+    for row in rows {
+        roles.push(row.as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(|| bad("a role is not a number"))?);
+    }
+    roles.sort_unstable();
+    roles.dedup();
+    if roles.len() < min {
+        return Err(bad(message));
+    }
+    Ok(roles)
+}
+
+/// A rocker is two different roles, first then second. The order is kept.
+fn read_rocker_roles(value: Option<&Value>) -> Result<Vec<u32>> {
+    let Some(rows) = value.and_then(Value::as_array) else { return Err(bad("roles are required")) };
+    let roles: Vec<u32> = rows.iter().filter_map(|row| row.as_u64().and_then(|n| u32::try_from(n).ok())).collect();
+    if rows.len() != 2 || roles.len() != 2 || roles[0] == roles[1] {
+        return Err(bad("a rocker needs two different roles, first then second"));
+    }
+    Ok(roles)
 }
 
 fn read_points(value: Option<&Value>) -> Result<Vec<(i32, i32)>> {
@@ -2006,5 +2613,355 @@ mod tests {
             )
             .unwrap_or(blocked);
         assert!(blocked.get("injected").is_none());
+    }
+
+    // ---------------------------------------------------------------- MG5 advanced input
+
+    fn learn_side_buttons(s: &mut Session) {
+        s.execute("surface.gesture.configure", json!({"enabled": true})).unwrap();
+        s.execute("surface.gesture.learn", json!({"mode": "button", "phase": "begin"})).unwrap();
+        s.execute("surface.gesture.sample", json!({"op": "press", "code": 8, "tNs": 1_000, "from": "editor"})).unwrap();
+        s.execute("surface.gesture.sample", json!({"op": "press", "code": 16, "tNs": 2_000, "from": "editor"})).unwrap();
+        s.execute("surface.gesture.learn", json!({"mode": "off", "phase": "end"})).unwrap();
+        s.execute("surface.gesture.sample", json!({"op": "release", "code": 8, "tNs": 3_000, "from": "editor"})).unwrap();
+        s.execute("surface.gesture.sample", json!({"op": "release", "code": 16, "tNs": 4_000, "from": "editor"})).unwrap();
+    }
+
+    fn sample(s: &mut Session, body: Value) -> Value {
+        s.execute("surface.gesture.sample", body).unwrap()
+    }
+
+    fn taken() -> Vec<Value> {
+        crate::surface_runtime::with(|rt| rt.take_events())
+    }
+
+    fn taken_commands() -> Vec<String> {
+        action_commands(&taken()).into_iter().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn wheel_steps_follow_the_held_button_and_the_gesture_before_them() {
+        let mut s = session();
+        learn_side_buttons(&mut s);
+        for (wheel, command) in [("up", "view.zoomIn"), ("down", "view.zoomOut")] {
+            s.execute(
+                "surface.gesture.combo",
+                json!({"op": "set", "trigger": "wheel", "roles": [3], "wheel": wheel, "command": command, "context": "Timeline"}),
+            )
+            .unwrap();
+        }
+        let _ = taken();
+        let t = 20_000_000_000u64;
+        let pressed = sample(&mut s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t, "widget": "timeline.canvas", "from": "window"}));
+        assert_eq!(pressed["wheelClaims"], json!([]), "the window path is not armed");
+        s.execute("surface.gesture.configure", json!({"armed": true})).unwrap();
+        sample(&mut s, json!({"op": "focus", "from": "editor"}));
+        let pressed = sample(&mut s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t, "widget": "timeline.canvas", "from": "window"}));
+        assert_eq!(pressed["wheelClaims"], json!([0]));
+        let one = sample(&mut s, json!({"op": "wheel", "dy": 120, "tNs": t + 1, "widget": "timeline.canvas", "from": "window"}));
+        assert_eq!(one["wheel"], json!({"direction": "up", "steps": 1, "dispatched": 1}));
+        assert_eq!(taken_commands(), ["view.zoomIn"]);
+        // half notches add up; a reversed flick drops the remainder
+        sample(&mut s, json!({"op": "wheel", "dy": 60, "tNs": t + 2, "widget": "timeline.canvas", "from": "window"}));
+        assert!(taken_commands().is_empty());
+        sample(&mut s, json!({"op": "wheel", "dy": 60, "tNs": t + 3, "widget": "timeline.canvas", "from": "window"}));
+        assert_eq!(taken_commands(), ["view.zoomIn"]);
+        sample(&mut s, json!({"op": "wheel", "dy": 60, "tNs": t + 4, "widget": "timeline.canvas", "from": "window"}));
+        let back = sample(&mut s, json!({"op": "wheel", "dy": -360, "tNs": t + 5, "widget": "timeline.canvas", "from": "window"}));
+        assert_eq!(back["wheel"]["steps"], 3);
+        assert_eq!(taken_commands(), ["view.zoomOut"; 3]);
+        let flood = sample(&mut s, json!({"op": "wheel", "dy": -12_000, "tNs": t + 6, "widget": "timeline.canvas", "from": "window"}));
+        assert_eq!(flood["wheel"]["steps"], MAX_WHEEL_STEPS);
+        assert_eq!(taken_commands().len(), MAX_WHEEL_STEPS as usize);
+        // the button was used for the wheel: its stroke does not run the Timeline profile
+        for (i, x) in [40, 80, 120].into_iter().enumerate() {
+            sample(&mut s, json!({"op": "move", "x": x, "y": 0, "tNs": t + 40_000_000 * (i as u64 + 1), "widget": "timeline.canvas", "from": "window"}));
+        }
+        sample(&mut s, json!({"op": "release", "code": 8, "x": 120, "y": 0, "tNs": t + 200_000_000, "widget": "timeline.canvas", "from": "window"}));
+        assert!(taken_commands().is_empty());
+        // no button held: the wheel is the GUI's, nothing is claimed or sent
+        let free = sample(&mut s, json!({"op": "wheel", "dy": 120, "tNs": t + 300_000_000, "widget": "timeline.canvas", "from": "window"}));
+        assert_eq!(free["wheelClaims"], json!([]));
+        assert!(taken_commands().is_empty());
+        // a conflicting wheel sample is skipped and does not block the held button
+        sample(&mut s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t + 400_000_000, "widget": "timeline.canvas", "from": "window"}));
+        sample(&mut s, json!({"op": "wheel", "dy": 120, "tNs": t + 400_000_001, "conflict": true, "widget": "timeline.canvas", "from": "window"}));
+        assert!(taken_commands().is_empty());
+        sample(&mut s, json!({"op": "wheel", "dy": 120, "tNs": t + 400_000_002, "widget": "timeline.canvas", "from": "window"}));
+        assert_eq!(taken_commands(), ["view.zoomIn"]);
+        sample(&mut s, json!({"op": "release", "code": 8, "x": 0, "y": 0, "tNs": t + 400_000_003, "widget": "timeline.canvas", "from": "window"}));
+    }
+
+    #[test]
+    fn a_plain_wheel_and_a_gesture_then_wheel_warn_and_dispatch_from_the_editor() {
+        let mut s = session();
+        learn_side_buttons(&mut s);
+        let view = s
+            .execute(
+                "surface.gesture.combo",
+                json!({"op": "set", "trigger": "wheel", "roles": [], "modifiers": 1, "wheel": "up", "command": "view.zoomIn", "context": "Timeline"}),
+            )
+            .unwrap();
+        let warnings = view["comboWarnings"].as_array().unwrap();
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0]["warning"].as_str().unwrap().contains("zooms the Timeline"), "{warnings:?}");
+        s.execute(
+            "surface.gesture.combo",
+            json!({"op": "set", "trigger": "wheel", "wheel": "right", "gesture": "direction.right", "timeoutMs": 1000, "command": "playback.toggle", "context": "Timeline"}),
+        )
+        .unwrap();
+        let _ = taken();
+        let t = 30_000_000_000u64;
+        sample(&mut s, json!({"op": "wheel", "dy": 120, "modifiers": 1, "tNs": t, "widget": "timeline.canvas", "from": "editor"}));
+        assert_eq!(taken_commands(), ["view.zoomIn"]);
+        sample(&mut s, json!({"op": "wheel", "dy": 120, "modifiers": 0, "tNs": t + 1, "widget": "timeline.canvas", "from": "editor"}));
+        assert!(taken_commands().is_empty(), "plain wheel has no combination");
+        // gesture, then the wheel within the timeout
+        line(&mut s, 8, 120, "timeline.canvas", false, "editor", t + 1_000_000);
+        assert_eq!(taken_commands(), ["playhead.nextEdit"]);
+        let after = t + 1_000_000 + 200_000_000;
+        sample(&mut s, json!({"op": "wheel", "dx": -120, "tNs": after + 500_000_000, "widget": "timeline.canvas", "from": "editor"}));
+        assert_eq!(taken_commands(), ["playback.toggle"]);
+        sample(&mut s, json!({"op": "wheel", "dx": -120, "tNs": after + 1_500_000_000, "widget": "timeline.canvas", "from": "editor"}));
+        assert!(taken_commands().is_empty(), "past the timeout the sequence is over");
+        // the key is checked, and hostile deltas are refused
+        assert!(s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "wheel", "roles": [3], "command": "view.zoomIn"})).is_err());
+        assert!(
+            s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "chord", "roles": [3, 4], "wheel": "up", "command": "view.zoomIn"})).is_err()
+        );
+        assert!(
+            s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "wheel", "roles": [3], "wheel": "up", "command": "file.save"})).is_err(),
+            "the MG0/V-19 command rule still holds"
+        );
+        assert!(s.execute("surface.gesture.sample", json!({"op": "wheel", "dy": 200_000, "from": "editor"})).is_err());
+        assert!(s.execute("surface.gesture.sample", json!({"op": "wheel", "dy": "up", "from": "editor"})).is_err());
+    }
+
+    #[test]
+    fn a_rocker_keeps_its_order_and_timeout_and_takes_the_chord() {
+        let mut s = session();
+        learn_side_buttons(&mut s);
+        s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [3, 4], "command": "playback.stop"})).unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "set", "roles": [3, 4], "command": "playback.toggle"})).unwrap();
+        let _ = taken();
+        let both = |s: &mut Session, first: u32, second: u32, t: u64, gap: u64| {
+            sample(s, json!({"op": "press", "code": first, "tNs": t, "from": "editor"}));
+            let reply = sample(s, json!({"op": "press", "code": second, "tNs": t + gap, "from": "editor"}));
+            sample(s, json!({"op": "move", "x": 0, "y": 0, "tNs": t + gap + 1, "from": "editor"}));
+            sample(s, json!({"op": "release", "code": second, "tNs": t + gap + 2, "from": "editor"}));
+            sample(s, json!({"op": "release", "code": first, "tNs": t + gap + 3, "from": "editor"}));
+            reply
+        };
+        let t = 40_000_000_000u64;
+        let rocked = both(&mut s, 8, 16, t, 100_000_000);
+        assert_eq!(rocked["injected"]["feedback"]["command"], "playback.stop");
+        assert_eq!(taken_commands(), ["playback.stop"], "the chord on the same roles does not fire too");
+        both(&mut s, 16, 8, t + 1_000_000_000, 100_000_000);
+        assert_eq!(taken_commands(), ["playback.toggle"], "the other order is the chord");
+        both(&mut s, 8, 16, t + 2_000_000_000, 600_000_000);
+        assert_eq!(taken_commands(), ["playback.toggle"], "past 400 ms it is the chord");
+        // activation on the second button's release
+        s.execute(
+            "surface.gesture.combo",
+            json!({"op": "set", "trigger": "rocker", "roles": [4, 3], "activation": "release", "timeoutMs": 1000, "command": "playhead.nextEdit"}),
+        )
+        .unwrap();
+        let t = t + 4_000_000_000;
+        sample(&mut s, json!({"op": "press", "code": 16, "tNs": t, "from": "editor"}));
+        let armed = sample(&mut s, json!({"op": "press", "code": 8, "tNs": t + 700_000_000, "from": "editor"}));
+        assert!(armed.get("injected").is_none());
+        assert!(taken_commands().is_empty());
+        let fired = sample(&mut s, json!({"op": "release", "code": 8, "tNs": t + 800_000_000, "from": "editor"}));
+        assert_eq!(fired["injected"]["feedback"]["command"], "playhead.nextEdit");
+        sample(&mut s, json!({"op": "release", "code": 16, "tNs": t + 900_000_000, "from": "editor"}));
+        assert_eq!(taken_commands(), ["playhead.nextEdit"]);
+        // gesture + rocker: the second button counts only after the stroke is drawn
+        s.execute(
+            "surface.gesture.combo",
+            json!({"op": "set", "trigger": "rocker", "roles": [3, 4], "gesture": "direction.right", "timeoutMs": 2000, "command": "playhead.end"}),
+        )
+        .unwrap();
+        let t = t + 2_000_000_000;
+        sample(&mut s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t, "from": "editor"}));
+        for (i, x) in [40, 80, 120].into_iter().enumerate() {
+            sample(&mut s, json!({"op": "move", "x": x, "y": 0, "tNs": t + 40_000_000 * (i as u64 + 1), "from": "editor"}));
+        }
+        let drawn = sample(&mut s, json!({"op": "press", "code": 16, "x": 120, "y": 0, "tNs": t + 200_000_000, "from": "editor"}));
+        assert_eq!(drawn["injected"]["feedback"]["command"], "playhead.end");
+        sample(&mut s, json!({"op": "release", "code": 16, "x": 120, "y": 0, "tNs": t + 210_000_000, "from": "editor"}));
+        sample(&mut s, json!({"op": "release", "code": 8, "x": 120, "y": 0, "tNs": t + 220_000_000, "from": "editor"}));
+        assert_eq!(taken_commands(), ["playhead.end"], "the stroke itself is not delivered after the rocker");
+        // V-14, and the key
+        let view = s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [0, 1], "command": "playback.stop"})).unwrap();
+        assert!(view["comboWarnings"].as_array().unwrap().iter().any(|row| row["warning"].as_str().unwrap().starts_with("V-14")));
+        assert!(s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [3, 3], "command": "playback.stop"})).is_err());
+        assert!(s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [3], "command": "playback.stop"})).is_err());
+        assert!(s.execute("surface.gesture.combo", json!({"op": "set", "roles": [3, 4], "activation": "release", "command": "playback.stop"})).is_err());
+        assert!(
+            s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [3, 4], "timeoutMs": 60_000, "command": "playback.stop"}))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn a_multi_button_gesture_and_its_chord_never_fire_together() {
+        let mut s = session();
+        learn_side_buttons(&mut s);
+        s.execute("surface.gesture.map", json!({"op": "set", "id": "direction.left", "command": "playhead.prevEdit", "context": "global"})).unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "set", "roles": [3, 4], "command": "playback.stop"})).unwrap();
+        s.execute(
+            "surface.gesture.combo",
+            json!({"op": "set", "trigger": "gesture", "roles": [4, 3], "gesture": "direction.right", "command": "playback.toggle"}),
+        )
+        .unwrap();
+        let _ = taken();
+        let draw = |s: &mut Session, t: u64, dx: i32| {
+            sample(s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t, "from": "editor"}));
+            sample(s, json!({"op": "press", "code": 16, "x": 0, "y": 0, "tNs": t + 10_000_000, "from": "editor"}));
+            for step in 1..=3 {
+                sample(s, json!({"op": "move", "x": dx / 3 * step, "y": 0, "tNs": t + 10_000_000 + 40_000_000 * step as u64, "from": "editor"}));
+            }
+            sample(s, json!({"op": "release", "code": 16, "x": dx, "y": 0, "tNs": t + 190_000_000, "from": "editor"}));
+            sample(s, json!({"op": "release", "code": 8, "x": dx, "y": 0, "tNs": t + 200_000_000, "from": "editor"}))
+        };
+        let t = 50_000_000_000u64;
+        let drawn = draw(&mut s, t, 120);
+        assert_eq!(drawn["injected"]["feedback"]["command"], "playback.toggle");
+        assert_eq!(taken_commands(), ["playback.toggle"]);
+        draw(&mut s, t + 1_000_000_000, -120);
+        assert!(taken_commands().is_empty(), "these roles have multi-button gestures: no fallback to the single binding");
+        // a press and release without travel is the chord, once, on the first release
+        sample(&mut s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t + 2_000_000_000, "from": "editor"}));
+        let held = sample(&mut s, json!({"op": "press", "code": 16, "x": 0, "y": 0, "tNs": t + 2_010_000_000, "from": "editor"}));
+        assert!(held.get("injected").is_none());
+        sample(&mut s, json!({"op": "tick", "x": 0, "y": 0, "tNs": t + 2_020_000_000, "from": "editor"}));
+        let first = sample(&mut s, json!({"op": "release", "code": 16, "x": 0, "y": 0, "tNs": t + 2_030_000_000, "from": "editor"}));
+        assert_eq!(first["injected"]["feedback"]["command"], "playback.stop");
+        sample(&mut s, json!({"op": "release", "code": 8, "x": 0, "y": 0, "tNs": t + 2_040_000_000, "from": "editor"}));
+        assert_eq!(taken_commands(), ["playback.stop"]);
+        // without a gesture combination the MG4 chord still fires on press
+        s.execute("surface.gesture.combo", json!({"op": "remove", "trigger": "gesture", "roles": [3, 4], "gesture": "direction.right"})).unwrap();
+        sample(&mut s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t + 3_000_000_000, "from": "editor"}));
+        let chord = sample(&mut s, json!({"op": "press", "code": 16, "x": 0, "y": 0, "tNs": t + 3_010_000_000, "from": "editor"}));
+        assert_eq!(chord["injected"]["feedback"]["command"], "playback.stop");
+        sample(&mut s, json!({"op": "release", "code": 16, "x": 0, "y": 0, "tNs": t + 3_020_000_000, "from": "editor"}));
+        sample(&mut s, json!({"op": "release", "code": 8, "x": 0, "y": 0, "tNs": t + 3_030_000_000, "from": "editor"}));
+        assert!(s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "gesture", "roles": [3, 4], "command": "playback.stop"})).is_err());
+        assert!(
+            s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "gesture", "roles": [3], "gesture": "direction.up", "command": "playback.stop"}))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn the_object_under_the_pointer_fills_the_missing_parameter_only() {
+        let mut s = session();
+        learn_side_buttons(&mut s);
+        s.execute("surface.gesture.map", json!({"op": "set", "id": "direction.right", "command": "mediaBrowser.openInSource", "context": "MediaBrowser"}))
+            .unwrap();
+        s.execute(
+            "surface.gesture.map",
+            json!({"op": "set", "id": "direction.left", "command": "mediaBrowser.favorite", "context": "MediaBrowser", "params": {"path": "/kept"}}),
+        )
+        .unwrap();
+        s.execute(
+            "surface.gesture.combo",
+            json!({"op": "set", "roles": [3, 4], "command": "effects.apply", "context": "Timeline", "params": {"effect": "Gaussian Blur"}}),
+        )
+        .unwrap();
+        let _ = taken();
+        let asset = json!({"kind": "mediaAsset", "path": "/media/a.mov"});
+        let t = 60_000_000_000u64;
+        let drag = |s: &mut Session, t: u64, dx: i32, target: &Value| {
+            sample(s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t, "widget": "mediaBrowser.list", "target": target, "from": "editor"}));
+            for step in 1..=3 {
+                sample(
+                    s,
+                    json!({"op": "move", "x": dx / 3 * step, "y": 0, "tNs": t + 40_000_000 * step as u64, "widget": "mediaBrowser.list", "from": "editor"}),
+                );
+            }
+            sample(s, json!({"op": "release", "code": 8, "x": dx, "y": 0, "tNs": t + 200_000_000, "widget": "mediaBrowser.list", "from": "editor"}));
+        };
+        drag(&mut s, t, 120, &asset);
+        let events = taken();
+        assert_eq!(action_commands(&events), ["mediaBrowser.openInSource"]);
+        assert_eq!(events[0]["params"], json!({"path": "/media/a.mov"}));
+        drag(&mut s, t + 1_000_000_000, -120, &asset);
+        let events = taken();
+        assert_eq!(events[0]["params"], json!({"path": "/kept"}), "a parameter the mapping sets is kept");
+        drag(&mut s, t + 2_000_000_000, 120, &Value::Null);
+        let events = taken();
+        assert_eq!(events[0]["params"], json!({}), "no target, no parameter");
+        // a clip under the pointer on the Timeline
+        let clip = json!({"kind": "timelineClip", "clip": 42});
+        sample(&mut s, json!({"op": "press", "code": 8, "tNs": t + 3_000_000_000, "widget": "timeline.canvas", "target": clip, "from": "editor"}));
+        sample(
+            &mut s,
+            json!({"op": "press", "code": 16, "tNs": t + 3_010_000_000, "widget": "timeline.canvas", "target": {"kind": "timelineClip", "clip": 7}, "from": "editor"}),
+        );
+        sample(&mut s, json!({"op": "release", "code": 16, "tNs": t + 3_020_000_000, "widget": "timeline.canvas", "from": "editor"}));
+        sample(&mut s, json!({"op": "release", "code": 8, "tNs": t + 3_030_000_000, "widget": "timeline.canvas", "from": "editor"}));
+        let events = taken();
+        assert_eq!(action_commands(&events), ["effects.apply"]);
+        assert_eq!(events[0]["params"], json!({"effect": "Gaussian Blur", "clips": [42]}), "the target is the one under the first press");
+        // the Timeline built-in has no target parameter
+        let drawn = line(&mut s, 8, 120, "timeline.canvas", false, "editor", t + 4_000_000_000);
+        assert_eq!(drawn["injected"]["feedback"]["command"], "playhead.nextEdit");
+        assert_eq!(taken()[0]["params"], json!({}));
+        assert!(s.execute("surface.gesture.sample", json!({"op": "press", "code": 8, "target": {"kind": "keyframe"}, "from": "editor"})).is_err());
+        assert!(
+            s.execute("surface.gesture.sample", json!({"op": "press", "code": 8, "target": {"kind": "mediaAsset", "path": "a\nb"}, "from": "editor"})).is_err()
+        );
+        assert_eq!(target_params("playback.toggle", Value::Null, &clip), Value::Null);
+        assert_eq!(target_params("mediaBrowser.import", json!({"bin": 3}), &asset), json!({"bin": 3, "paths": ["/media/a.mov"]}));
+        assert_eq!(target_params("mediaBrowser.select", Value::Null, &asset), json!({"paths": ["/media/a.mov"]}));
+        assert_eq!(target_params("effects.remove", json!({"index": 0}), &clip), json!({"index": 0, "clip": 42}));
+        assert_eq!(target_params("mediaBrowser.navigate", Value::Null, &asset), Value::Null);
+    }
+
+    #[test]
+    fn an_area_drag_is_handed_to_the_panel_and_runs_no_command() {
+        let mut s = session();
+        learn_side_buttons(&mut s);
+        s.execute("surface.gesture.map", json!({"op": "set", "id": "direction.right", "command": "mediaBrowser.favorite", "context": "MediaBrowser"})).unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "area", "roles": [3], "area": "add", "context": "MediaBrowser"})).unwrap();
+        let _ = taken();
+        let t = 70_000_000_000u64;
+        sample(&mut s, json!({"op": "press", "code": 8, "x": 10, "y": 20, "tNs": t, "widget": "mediaBrowser.thumbnails", "from": "editor"}));
+        for step in 1..=3 {
+            sample(
+                &mut s,
+                json!({"op": "move", "x": 10 + 40 * step, "y": 20 + 30 * step, "tNs": t + 40_000_000 * step as u64, "widget": "mediaBrowser.thumbnails", "from": "editor"}),
+            );
+        }
+        let done = sample(
+            &mut s,
+            json!({"op": "release", "code": 8, "x": 130, "y": 110, "tNs": t + 200_000_000, "widget": "mediaBrowser.thumbnails", "from": "editor"}),
+        );
+        assert_eq!(done["area"], json!({"op": "add", "context": "MediaBrowser", "from": [10, 20], "to": [130, 110]}));
+        assert!(done.get("injected").is_none());
+        assert!(taken_commands().is_empty(), "the area wins over the gesture mapped in the same context");
+        // a click without travel is not an area
+        sample(&mut s, json!({"op": "press", "code": 8, "x": 10, "y": 20, "tNs": t + 1_000_000_000, "widget": "mediaBrowser.thumbnails", "from": "editor"}));
+        let click = sample(
+            &mut s,
+            json!({"op": "release", "code": 8, "x": 10, "y": 20, "tNs": t + 1_100_000_000, "widget": "mediaBrowser.thumbnails", "from": "editor"}),
+        );
+        assert!(click.get("area").is_none());
+        // the Timeline is not an area context unless the user names it; there it is only a gesture
+        let drawn = line(&mut s, 8, 120, "timeline.canvas", false, "editor", t + 2_000_000_000);
+        assert!(drawn.get("area").is_none());
+        assert_eq!(drawn["injected"]["feedback"]["command"], "playhead.nextEdit");
+        assert!(s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "area", "roles": [3], "area": "add", "command": "playback.stop"})).is_err());
+        assert!(s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "area", "roles": [3]})).is_err());
+        let view =
+            s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "area", "roles": [0], "area": "select", "context": "MediaBrowser"})).unwrap();
+        assert!(view["comboWarnings"].as_array().unwrap().iter().any(|row| row["warning"].as_str().unwrap().contains("rubber-band")));
+        // the combinations survive export and import
+        let exported = s.execute("surface.gesture.profile", json!({"op": "export"})).unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "remove", "trigger": "area", "roles": [3], "area": "add", "context": "MediaBrowser"})).unwrap();
+        let back = s.execute("surface.gesture.profile", json!({"op": "import", "document": exported["document"].clone()})).unwrap();
+        let rows = back["combinations"].as_array().unwrap();
+        assert!(rows.iter().any(|row| row["trigger"] == "area" && row["area"] == "add" && row["roles"] == json!([3])), "{rows:?}");
     }
 }
