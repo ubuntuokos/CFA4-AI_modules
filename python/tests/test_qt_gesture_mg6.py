@@ -189,3 +189,57 @@ def test_the_v19_audio_commands_run_through_the_engine_command_path(app: Any, co
     window.registry.commands[command].enabled = False
     MainWindow.run_surface_action(cast(Any, window), {"command": command, "params": {}, "device": "pointer:seat"})
     assert ran == [(command, {})]
+
+
+def test_hud_frame_time_and_accessibility_options(app: Any) -> None:
+    """AC-05 (HUD part, synthetic) and AC-17 (HUD options): a 64-point trail frame paints well
+    within 16 ms on this machine (offscreen; printed, not a reference-machine measurement), the
+    reduced-animation option draws no trail, and high contrast draws it in white."""
+    import statistics
+    import time
+
+    window = QtWidgets.QWidget()
+    window.resize(1280, 720)
+    window.show()
+    layer = GestureLayer(window, _Engine(armed=False))
+    app.processEvents()
+    hud = layer.hud
+    trail = [[100 + 15 * i, 200] for i in range(64)]
+    frame: dict[str, Any] = {"show": True, "trail": trail, "direction": "right", "hint": "playback.toggle"}
+    hud.set_frame(frame)
+    times: list[float] = []
+    for _ in range(200):
+        start = time.perf_counter()
+        hud.repaint()
+        times.append((time.perf_counter() - start) * 1000)
+    times.sort()
+    p95 = times[int(len(times) * 0.95) - 1]
+    print(f"MG6 HUD frame (synthetic, offscreen, 1280x720, 64 points, n=200): median {statistics.median(times):.3f} ms, p95 {p95:.3f} ms")
+    assert p95 <= 16.0
+
+    def pixel(**options: Any) -> QtGui.QColor:
+        hud.set_frame({**frame, **options})
+        return hud.grab().toImage().pixelColor(400, 200)
+
+    drawn = pixel()
+    assert drawn.alpha() > 0 and drawn.blue() > drawn.red()
+    assert pixel(reduced=True).alpha() == 0, "reduced animation draws no trail"
+    white = pixel(contrast=True)
+    assert (white.red(), white.green(), white.blue()) == (255, 255, 255)
+    _close(window)
+
+
+def test_an_idle_window_sends_nothing(app: Any) -> None:
+    """AC-05 (idle part, as far as a test can show it): with no gesture button down the window
+    layer sends no sample for pointer moves, keeps no timer of its own and leaves the HUD hidden.
+    The 0 extra CPU on the reference machine stays deferred."""
+    engine = _Engine()
+    window, panel, _child, layer = _setup(app, engine)
+    sent = len(engine.sent)
+    for step in range(50):
+        layer.eventFilter(panel, _mouse(panel, MOVE, 5 + step, 5, NONE, NONE, 100 + step))
+    app.processEvents()
+    assert len(engine.sent) == sent
+    assert not layer.findChildren(QtCore.QTimer)
+    assert not layer.hud.isVisible()
+    _close(window)
