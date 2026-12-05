@@ -51,7 +51,9 @@ class _Engine:
         self.state: dict[str, Any] = {"armed": True, "hudFrame": {"show": False}, **state}
         self.sent: list[tuple[str, dict[str, Any]]] = []
 
-    def execute(self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None) -> int:
+    def execute(
+        self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
+    ) -> int:
         self.sent.append((command, params or {}))
         if on_reply is not None:
             on_reply(self.state, None)
@@ -75,10 +77,19 @@ def _setup(app: Any, engine: _Engine) -> tuple[QtWidgets.QWidget, QtWidgets.QWid
     return window, panel, child, layer
 
 
-def _mouse(widget: QtWidgets.QWidget, kind: Any, x: int, y: int, button: Any, buttons: Any, stamp: int = 1) -> QtGui.QMouseEvent:
+def _mouse(
+    widget: QtWidgets.QWidget, kind: Any, x: int, y: int, button: Any, buttons: Any, stamp: int = 1
+) -> QtGui.QMouseEvent:
     """A mouse event at ``(x, y)`` of ``widget``, with its global position filled in."""
     local = QtCore.QPointF(x, y)
-    event = QtGui.QMouseEvent(kind, local, QtCore.QPointF(widget.mapToGlobal(local.toPoint())), button, buttons, QtCore.Qt.KeyboardModifier.NoModifier)
+    event = QtGui.QMouseEvent(
+        kind,
+        local,
+        QtCore.QPointF(widget.mapToGlobal(local.toPoint())),
+        button,
+        buttons,
+        QtCore.Qt.KeyboardModifier.NoModifier,
+    )
     event.setTimestamp(stamp)
     return event
 
@@ -117,10 +128,13 @@ def test_one_mouse_event_is_reported_once_however_far_it_propagates(app: Any) ->
 def test_a_button_claim_holds_only_over_the_panel_it_was_named_for(app: Any) -> None:
     """S2: ``buttonClaims`` answer the probe sent over one panel; over another panel (another
     context) the right button stays with the GUI."""
+
     class TimelineClaims(_Engine):
         """The left + right combination is configured for the Timeline only."""
 
-        def execute(self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None) -> int:
+        def execute(
+            self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
+        ) -> int:
             over = (params or {}).get("widget")
             self.state["buttonClaims"] = [2] if over in (None, "timeline.canvas") else []
             return super().execute(command, params, on_reply, on_error)
@@ -214,7 +228,9 @@ def test_hud_frame_time_and_accessibility_options(app: Any) -> None:
         times.append((time.perf_counter() - start) * 1000)
     times.sort()
     p95 = times[int(len(times) * 0.95) - 1]
-    print(f"MG6 HUD frame (synthetic, offscreen, 1280x720, 64 points, n=200): median {statistics.median(times):.3f} ms, p95 {p95:.3f} ms")
+    print(
+        f"MG6 HUD frame (synthetic, offscreen, 1280x720, 64 points, n=200): median {statistics.median(times):.3f} ms, p95 {p95:.3f} ms"
+    )
     assert p95 <= 16.0
 
     def pixel(**options: Any) -> QtGui.QColor:
@@ -242,4 +258,196 @@ def test_an_idle_window_sends_nothing(app: Any) -> None:
     assert len(engine.sent) == sent
     assert not layer.findChildren(QtCore.QTimer)
     assert not layer.hud.isVisible()
+    _close(window)
+
+
+def test_closing_preferences_makes_the_layer_read_the_state_again(app: Any, tmp_path: Any) -> None:
+    """S3 (D5): closing Preferences makes the window layer read arming and combinations again,
+    also where closing the dialog does not reactivate the window."""
+    import stat
+
+    from cfa4_qt.engine import EngineClient
+    from cfa4_qt.main_window import MainWindow
+
+    from test_qt_gui import FAKE_ENGINE
+
+    fake = tmp_path / "fake-cfa4-cli"
+    fake.write_text(FAKE_ENGINE.lstrip(), encoding="utf-8")
+    fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+    settings = QtCore.QSettings(str(tmp_path / "s.ini"), QtCore.QSettings.Format.IniFormat)
+    engine = EngineClient(fake)
+    win = MainWindow(engine, settings)
+    engine.start()
+    try:
+        reads: list[int] = []
+        win.gestures.refresh = lambda: reads.append(1)  # type: ignore[method-assign]
+        dialog = win.open_settings("controlSurfaces")
+        assert reads == []
+        dialog.reject()
+        app.processEvents()
+        assert reads == [1]
+    finally:
+        win._quit_confirmed = True
+        _close(win)
+
+
+class _Recorder:
+    """Makes a widget class that records the mouse events it is given (and keeps its own
+    handling), to show an event the gesture layer left alone reached the widget."""
+
+    @staticmethod
+    def of(base: Any) -> Any:
+        def record(self: Any, event: QtGui.QMouseEvent, handler: str) -> None:
+            self.got.append((event.type(), event.button()))
+            getattr(base, handler)(self, event)
+
+        return type(
+            f"Recording{base.__name__}",
+            (base,),
+            {
+                "got": None,
+                "mousePressEvent": lambda self, e: record(self, e, "mousePressEvent"),
+                "mouseReleaseEvent": lambda self, e: record(self, e, "mouseReleaseEvent"),
+                "mouseDoubleClickEvent": lambda self, e: record(self, e, "mouseDoubleClickEvent"),
+                "mouseMoveEvent": lambda self, e: record(self, e, "mouseMoveEvent"),
+            },
+        )
+
+
+def _situation(name: str, panel: QtWidgets.QWidget) -> tuple[Any, Any, Any, Any, Any]:
+    """One plan chapter-16 / AC-04 situation: (widget, event kind, button, modifiers, cleanup)."""
+    W = QtWidgets
+    ctrl = QtCore.Qt.KeyboardModifier.ControlModifier
+    no = QtCore.Qt.KeyboardModifier.NoModifier
+    dbl = QtCore.QEvent.Type.MouseButtonDblClick
+    middle = QtCore.Qt.MouseButton.MiddleButton
+    cleanup: Any = None
+    if name == "right button (context menu, V-12)":
+        widget, kind, button, mods = _Recorder.of(W.QWidget)(panel), PRESS, RIGHT, no
+    elif name == "middle button (V-13)":
+        widget, kind, button, mods = _Recorder.of(W.QWidget)(panel), PRESS, middle, no
+    elif name == "double-click":
+        widget, kind, button, mods = _Recorder.of(W.QWidget)(panel), dbl, SIDE, no
+    elif name == "text field":
+        widget, kind, button, mods = _Recorder.of(W.QLineEdit)(panel), PRESS, SIDE, no
+    elif name == "scrollbar":
+        widget, kind, button, mods = _Recorder.of(W.QScrollBar)(panel), PRESS, SIDE, no
+    elif name == "splitter handle":
+        splitter = W.QSplitter(panel)
+        widget = _Recorder.of(W.QSplitterHandle)(QtCore.Qt.Orientation.Horizontal, splitter)
+        kind, button, mods = PRESS, SIDE, no
+    elif name == "modal dialog":
+        dialog = W.QDialog(panel.window())
+        dialog.setModal(True)
+        dialog.show()
+        widget, kind, button, mods = _Recorder.of(W.QWidget)(dialog), PRESS, SIDE, no
+        cleanup = dialog.reject
+    else:  # modifier held
+        widget, kind, button, mods = _Recorder.of(W.QWidget)(panel), PRESS, SIDE, ctrl
+    widget.got = []
+    widget.setGeometry(5, 5, 60, 30)
+    widget.show()
+    return widget, kind, button, mods, cleanup
+
+
+SITUATIONS = [
+    "right button (context menu, V-12)",
+    "middle button (V-13)",
+    "double-click",
+    "text field",
+    "scrollbar",
+    "splitter handle",
+    "modal dialog",
+    "modifier held",
+]
+
+
+@pytest.mark.parametrize("name", SITUATIONS)
+def test_each_conflict_situation_blocks_the_gesture_and_keeps_the_widget(app: Any, name: str) -> None:
+    """AC-04 on the Qt path, one plan chapter-16 situation per case: the sample is marked as a
+    conflict (the engine then starts no gesture, see the Rust ``gesture_ui`` tests), the layer
+    does not consume the event, and the widget itself receives it."""
+    engine = _Engine()
+    window, panel, _child, _layer = _setup(app, engine)
+    widget, kind, button, mods, cleanup = _situation(name, panel)
+    app.processEvents()
+    local = QtCore.QPointF(10, 10)
+    buttons = button if kind != RELEASE else NONE
+    event = QtGui.QMouseEvent(kind, local, QtCore.QPointF(widget.mapToGlobal(local.toPoint())), button, buttons, mods)
+    event.setTimestamp(100 + SITUATIONS.index(name))
+    QtWidgets.QApplication.sendEvent(widget, event)
+    sample = engine.samples()[-1]
+    assert sample["conflict"] is True, name
+    assert sample["op"] in ("press", "cancel")
+    assert not sample.get("claimed")
+    assert (kind, button) in widget.got, f"{name}: the widget did not get its event"
+    if cleanup is not None:
+        cleanup()
+    _close(window)
+
+
+def test_normal_clicks_double_clicks_moves_and_wheel_stay_with_the_widget(app: Any) -> None:
+    """AC-04 / V-12: with gestures armed, a plain left click, a left double-click, moves with no
+    button and the wheel reach the panel unchanged; the layer reports nothing for them except
+    the double-click, which it reports only as a cancel marked as a conflict."""
+    engine = _Engine()
+    window, panel, _child, _layer = _setup(app, engine)
+    widget = _Recorder.of(QtWidgets.QWidget)(panel)
+    widget.got = []
+    widget.setGeometry(150, 20, 100, 100)
+    widget.show()
+    app.processEvents()
+    before = len(engine.samples())
+    send = QtWidgets.QApplication.sendEvent
+    stamp = 200
+    for kind, button, buttons in (
+        (PRESS, LEFT, LEFT),
+        (RELEASE, LEFT, NONE),
+        (QtCore.QEvent.Type.MouseButtonDblClick, LEFT, LEFT),
+        (RELEASE, LEFT, NONE),
+        (MOVE, NONE, NONE),
+    ):
+        stamp += 1
+        send(widget, _mouse(widget, kind, 20 + stamp % 7, 20, button, buttons, stamp))
+    kinds = [kind for kind, _b in widget.got]
+    # QWidget's own double-click handler also calls its press handler, so it is recorded twice
+    kinds = [kind for i, kind in enumerate(kinds) if i == 0 or kind != kinds[i - 1]]
+    assert kinds == [PRESS, RELEASE, QtCore.QEvent.Type.MouseButtonDblClick, RELEASE]
+    # a widget without mouse tracking is not sent plain moves by Qt either; the layer sent nothing for it
+    reported = engine.samples()[before:]
+    assert [body["op"] for body in reported] == ["cancel"]
+    assert reported[0]["conflict"] is True
+    wheel = QtGui.QWheelEvent(
+        QtCore.QPointF(20, 20),
+        QtCore.QPointF(widget.mapToGlobal(QtCore.QPoint(20, 20))),
+        QtCore.QPoint(),
+        QtCore.QPoint(0, 120),
+        NONE,
+        QtCore.Qt.KeyboardModifier.NoModifier,
+        QtCore.Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    send(widget, wheel)
+    assert not any(body.get("op") == "wheel" for body in engine.samples())
+    _close(window)
+
+
+def test_focus_loss_ends_the_stroke_and_the_claimed_state(app: Any) -> None:
+    """Device disconnect / focus loss on the Qt path: when the window loses focus during a
+    stroke whose right button the engine claimed (§2.10 combination), the layer tells the
+    engine ("focus"), forgets the held buttons and the claim, and the next events go to the
+    panel again instead of being taken."""
+    engine = _Engine(probeCodes=[1], buttonClaims=[2])
+    window, panel, _child, layer = _setup(app, engine)
+    assert layer.eventFilter(panel, _mouse(panel, PRESS, 20, 20, LEFT, LEFT, 300)) is False
+    assert layer.eventFilter(panel, _mouse(panel, PRESS, 21, 20, RIGHT, LEFT | RIGHT, 301)) is True
+    assert layer.eventFilter(panel, _mouse(panel, MOVE, 40, 20, NONE, LEFT | RIGHT, 302)) is True
+    layer.eventFilter(window, QtCore.QEvent(QtCore.QEvent.Type.WindowDeactivate))
+    assert engine.sent[-1][1]["op"] == "focus"
+    sent = len(engine.samples())
+    # the release that arrives after the focus loss is the panel's, not the layer's
+    assert layer.eventFilter(panel, _mouse(panel, RELEASE, 40, 20, RIGHT, LEFT, 303)) is False
+    assert layer.eventFilter(panel, _mouse(panel, MOVE, 50, 20, NONE, LEFT, 304)) is False
+    assert layer.eventFilter(panel, _mouse(panel, RELEASE, 50, 20, LEFT, NONE, 305)) is False
+    assert all(body["op"] != "move" for body in engine.samples()[sent:])
     _close(window)

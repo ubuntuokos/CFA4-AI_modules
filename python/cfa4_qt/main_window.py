@@ -1795,6 +1795,7 @@ class MainWindow(QMainWindow):
         dialog = PreferencesDialog(self, self.engine, page, devices=self.audio_devices, memory=self.memory_usage,
                                    commands=self.surface_commands, section=section)
         dialog.applied.connect(self._settings_applied)
+        dialog.finished.connect(self._settings_closed)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.settings_dialog = dialog
         self.last_dialog = dialog
@@ -1812,6 +1813,11 @@ class MainWindow(QMainWindow):
             self.tts.audio_output = name
 
         self.engine.execute("prefs.get", {"key": "audioHardware"}, on_reply=got)
+
+    def _settings_closed(self, _result: int) -> None:
+        """MG6 S3 (D5): arming and combinations changed in Preferences reach the gesture layer
+        when the dialog closes, also where closing it does not reactivate the window."""
+        self.gestures.refresh()
 
     def _settings_applied(self, changes: dict[str, Any]) -> None:
         self.load_appearance()
