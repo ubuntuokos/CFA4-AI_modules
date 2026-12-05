@@ -25,7 +25,7 @@ from typing import Any
 from test_qt_display_servers import ROOT, _plugin_loads, _skip, _wayland, _x11
 
 PROGRAM = textwrap.dedent(
-    r'''
+    r"""
     import json, statistics, sys, time
     from PySide6.QtCore import QPoint, Qt
     from PySide6.QtTest import QTest
@@ -83,7 +83,7 @@ PROGRAM = textwrap.dedent(
         "p95Ms": times[int(len(times) * 0.95) - 1],
     }))
     window.close()
-    '''
+    """
 )
 
 
@@ -91,7 +91,9 @@ def _run(platform: str, env: dict[str, str]) -> dict[str, Any]:
     env = {**env, "QT_QPA_PLATFORM": platform, "PYTHONPATH": str(ROOT / "python")}
     if not _plugin_loads(platform, env):
         _skip(f"PySide6's {platform} platform plugin does not load here (its system libraries are missing)")
-    run = subprocess.run([sys.executable, "-c", PROGRAM], env=env, cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
+    run = subprocess.run(
+        [sys.executable, "-c", PROGRAM], env=env, cwd=ROOT, capture_output=True, text=True, timeout=120, check=False
+    )
     assert run.returncode == 0, run.stderr
     line = [row for row in run.stdout.splitlines() if row.startswith("{")][-1]
     result: dict[str, Any] = json.loads(line)
@@ -112,7 +114,9 @@ def _check(result: dict[str, Any], platform: str) -> None:
     assert result["hudImage"] == [640, 400]
     # AC-05's HUD bound, as a synthetic guard on this machine; the reference machine is deferred
     assert result["p95Ms"] <= 16.0, result
-    print(f"MG6 HUD frame on {platform} (synthetic, 640x400, 64 points, n=200): median {result['medianMs']:.3f} ms, p95 {result['p95Ms']:.3f} ms")
+    print(
+        f"MG6 HUD frame on {platform} (synthetic, 640x400, 64 points, n=200): median {result['medianMs']:.3f} ms, p95 {result['p95Ms']:.3f} ms"
+    )
 
 
 def test_the_gesture_layer_on_x11() -> None:
@@ -128,4 +132,3 @@ def test_the_gesture_layer_on_wayland() -> None:
 def test_the_gesture_layer_offscreen() -> None:
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     _check(_run("offscreen", env), "offscreen")
-
