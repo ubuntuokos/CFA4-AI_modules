@@ -255,6 +255,12 @@ class GestureLayer(QObject):
         self._gui_held: QWidget | None = None
         self._gui_last = QPoint()
         self._synthetic = False
+        # MG6: the widget whose engine reply named ``_button_claims`` (a claim is valid only there)
+        self._claims_widget: str | None = None
+        # MG6: the last mouse event reported, and the widgets it went to, so the copy Qt sends to
+        # a parent (propagation) or to the window's own filter is not reported again
+        self._last_key: tuple[object, ...] | None = None
+        self._last_chain: list[QWidget] = []
         window.installEventFilter(self)
         app = QApplication.instance()
         if app is not None:
@@ -280,6 +286,11 @@ class GestureLayer(QObject):
         if watched is window and event.type() == QEvent.Type.Resize:
             hud.setGeometry(window.rect())
             return False
+        if watched is window and event.type() == QEvent.Type.WindowActivate:
+            # MG6: arming and new combinations made while the window was inactive (Preferences)
+            # reach the layer when it is active again, not only at start
+            self.refresh()
+            return False
         if not self._armed or self._synthetic:
             return False
         if event.type() == QEvent.Type.WindowDeactivate and watched is window:
@@ -298,9 +309,31 @@ class GestureLayer(QObject):
             return self._wheel(watched, event)
         if not isinstance(event, QMouseEvent):
             return False
+        if self._repeated(watched, event):
+            return False
         if self._gui_window(watched, event):
             return True
         self._observe(watched, event)
+        return False
+
+    def _repeated(self, watched: QObject, event: QMouseEvent) -> bool:
+        """MG6: True for the copy of the last reported event that Qt hands to a parent widget
+        (an ignored press, move or release propagates) or to the window's own filter. The first
+        delivery, to the widget under the pointer, is the one reported (as in MG4)."""
+        point = event.globalPosition()
+        key: tuple[object, ...] = (
+            qt_int(event.type()),
+            qt_int(event.button()),
+            qt_int(event.buttons()),
+            qt_int(event.modifiers()),
+            point.x(),
+            point.y(),
+            event.timestamp(),
+        )
+        if key == self._last_key and any(watched is widget for widget in self._last_chain):
+            return True
+        self._last_key = key
+        self._last_chain = _views(watched)
         return False
 
     def _reset(self) -> None:
@@ -409,6 +442,8 @@ class GestureLayer(QObject):
             return False
         if not self._probe_ok(watched, event):
             return False
+        if _widget_name(watched) != self._claims_widget:
+            return False  # MG6: the claims were named for another panel (another context)
         if self._probe is not None:
             moved = (event.globalPosition().toPoint() - self._probe[1]).manhattanLength()
             if moved > QApplication.startDragDistance():
@@ -416,19 +451,31 @@ class GestureLayer(QObject):
         return True
 
     def _send_probe(self, body: dict[str, Any]) -> None:
-        self._engine.execute("surface.gesture.sample", body, on_reply=self._probed, on_error=lambda _m: None)
+        widget = str(body.get("widget") or "")
+        self._engine.execute(
+            "surface.gesture.sample",
+            body,
+            on_reply=lambda state, binary: self._probed(state, binary, widget),
+            on_error=lambda _m: None,
+        )
 
-    def _probed(self, state: Any, _binary: Any) -> None:
+    def _probed(self, state: Any, _binary: Any, widget: str | None = None) -> None:
         if isinstance(state, dict):
             self._armed = bool(state.get("armed"))
-            self._read_codes(state)
+            self._read_codes(state, widget)
 
-    def _read_codes(self, state: dict[str, Any]) -> None:
+    def _read_codes(self, state: dict[str, Any], widget: str | None) -> None:
+        """``probeCodes`` hold anywhere; ``buttonClaims`` only for the widget of the sample they
+        answer (MG6: a claim named for one panel is not used over another)."""
         for key, store in (("probeCodes", self._probe_codes), ("buttonClaims", self._button_claims)):
             values = state.get(key)
+            if key == "buttonClaims" and widget is None:
+                continue
             if isinstance(values, list):
                 store.clear()
                 store.update(value for value in values if isinstance(value, int) and not isinstance(value, bool))
+                if key == "buttonClaims":
+                    self._claims_widget = widget
 
     def _observe(self, watched: QObject, event: QMouseEvent) -> None:
         kind = event.type()
@@ -506,19 +553,26 @@ class GestureLayer(QObject):
         return True
 
     def _send(self, body: dict[str, Any]) -> None:
-        self._engine.execute("surface.gesture.sample", body, on_reply=self._sampled, on_error=lambda _m: None)
+        widget = body.get("widget")
+        name = str(widget) if isinstance(widget, str) else None
+        self._engine.execute(
+            "surface.gesture.sample",
+            body,
+            on_reply=lambda state, binary: self._sampled(state, binary, name),
+            on_error=lambda _m: None,
+        )
 
     def _inspected(self, state: Any, _binary: Any) -> None:
         if isinstance(state, dict):
             self._armed = bool(state.get("armed"))
-            self._read_codes(state)
+            self._read_codes(state, None)
             frame = state.get("hudFrame")
             self.show_frame(frame if isinstance(frame, dict) else None)
 
-    def _sampled(self, state: Any, _binary: Any) -> None:
+    def _sampled(self, state: Any, _binary: Any, widget: str | None = None) -> None:
         if isinstance(state, dict):
             self._armed = bool(state.get("armed"))
-            self._read_codes(state)
+            self._read_codes(state, widget)
             claims = state.get("wheelClaims")
             if isinstance(claims, list) and self._down:
                 self._claims = {value for value in claims if isinstance(value, int) and not isinstance(value, bool)}
