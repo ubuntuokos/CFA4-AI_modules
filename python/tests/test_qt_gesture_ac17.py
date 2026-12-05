@@ -62,9 +62,10 @@ ENGINE_COMMANDS = [
     ("file.importFromMediaBrowser", "Import from Media Browser", ["File"], ["Cmd+Alt+I"]),
     ("clip.enable", "Enable", ["Clip"], ["Shift+E"]),
     ("audio.toggleScrubbing", "Toggle Audio During Scrubbing", [], ["Shift+S"]),
-    # off macOS the engine drops Ctrl+Alt+M / Ctrl+Alt+S (Cmd+Alt+M and Cmd+Alt+S are taken): no key there
-    ("timeline.toggleMuteTargetedAudio", "Toggle Mute for All Targeted Audio Tracks", [], []),
-    ("timeline.toggleSoloTargetedAudio", "Toggle Solo for All Targeted Audio Tracks", [], []),
+    # István, 2026-12-05: Alt+Shift+U / Alt+Shift+S on every platform (the earlier Ctrl+Alt+M / Ctrl+Alt+S
+    # pair collided off macOS with Cmd+Alt+M / Cmd+Alt+S)
+    ("timeline.toggleMuteTargetedAudio", "Toggle Mute for All Targeted Audio Tracks", [], ["Alt+Shift+U"]),
+    ("timeline.toggleSoloTargetedAudio", "Toggle Solo for All Targeted Audio Tracks", [], ["Alt+Shift+S"]),
     ("effects.apply", "Apply Effect", [], []),
     ("effects.remove", "Remove Effect", [], []),
     ("mediaBrowser.navigate", "Navigate", [], []),
@@ -223,9 +224,9 @@ def test_ac17_table_matches_the_engines_key_table() -> None:
         "effects.applySelected": ("Alt+Shift+E", ""),
         "effects.removeSelected": ("Cmd+Alt+Shift+E", ""),
     }
-    # mute / solo keys of the table (macOS: the Control key); off macOS the engine leaves them out (open decision)
-    assert table["timeline.toggleMuteTargetedAudio"] == ("Ctrl+Alt+M", "")
-    assert table["timeline.toggleSoloTargetedAudio"] == ("Ctrl+Alt+S", "")
+    # mute / solo: Alt+Shift+U / Alt+Shift+S on every platform (István, 2026-12-05)
+    assert table["timeline.toggleMuteTargetedAudio"] == ("Alt+Shift+U", "")
+    assert table["timeline.toggleSoloTargetedAudio"] == ("Alt+Shift+S", "")
     qt_only = re.search(r"pub const QT_ONLY: &\[&str\] = &\[(.*?)\];", PRESETS.read_text(encoding="utf-8"), re.S)
     assert qt_only is not None
     listed = set(re.findall(r'"([^"]+)"', re.sub(r"//[^\n]*", "", qt_only.group(1))))
@@ -259,12 +260,11 @@ def test_every_v19_command_has_a_menu_item_and_a_key_except_the_select_exception
         "audio.toggleScrubbing": [(action_in(sequence, "command.audio.toggleScrubbing"), ["Shift+S"], None)],
         "effects.apply": [(action_in(clip, "shortcut.effects.applySelected"), ["Alt+Shift+E"], None)],
         "effects.remove": [(action_in(clip, "shortcut.effects.removeSelected"), ["Ctrl+Alt+Shift+E"], None)],
-        # mute / solo: a menu item; the engine gives them a key on macOS only (see the Rust test)
         "timeline.toggleMuteTargetedAudio": [
-            (action_in(sequence, "command.timeline.toggleMuteTargetedAudio"), [], None)
+            (action_in(sequence, "command.timeline.toggleMuteTargetedAudio"), ["Alt+Shift+U"], None)
         ],
         "timeline.toggleSoloTargetedAudio": [
-            (action_in(sequence, "command.timeline.toggleSoloTargetedAudio"), [], None)
+            (action_in(sequence, "command.timeline.toggleSoloTargetedAudio"), ["Alt+Shift+S"], None)
         ],
     }
     for cid in V19:

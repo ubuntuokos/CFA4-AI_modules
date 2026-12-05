@@ -401,6 +401,8 @@ fn ac17_gesture_command_keys_are_free_and_scoped() {
             ("audio.toggleScrubbing", "Shift+S"),
             ("effects.applySelected", "Alt+Shift+E"),
             ("effects.removeSelected", "Cmd+Alt+Shift+E"),
+            ("timeline.toggleMuteTargetedAudio", "Alt+Shift+U"),
+            ("timeline.toggleSoloTargetedAudio", "Alt+Shift+S"),
         ] {
             assert_eq!(keys(&sc, id, None), [key], "{p:?}: {id} is bound application-wide");
         }
@@ -418,16 +420,11 @@ fn ac17_gesture_command_keys_are_free_and_scoped() {
             assert_ne!(sc.resolve(&chord, Some("Timeline"), p).map(|b| b.command.as_str()), Some(id), "{p:?}: {key} in the Timeline");
             assert_ne!(sc.resolve(&chord, None, p).map(|b| b.command.as_str()), Some(id), "{p:?}: {key} outside panels");
         }
-        // mute / solo: the Mac Control key on macOS. Off macOS Ctrl is Cmd, and `Cmd+Alt+M`
-        // (markers.clearCurrent) and `Cmd+Alt+S` (file.saveCopy) own those chords: the two commands have
-        // no default key there (an open AC-17 decision, MG6-VALIDACIO.md §8), nothing else lost its key
-        let (mute, solo) = (keys(&sc, "timeline.toggleMuteTargetedAudio", None), keys(&sc, "timeline.toggleSoloTargetedAudio", None));
-        if p.is_mac() {
-            assert_eq!((mute, solo), (vec!["Ctrl+Alt+M".to_string()], vec!["Ctrl+Alt+S".to_string()]));
-        } else {
-            assert!(mute.is_empty() && solo.is_empty(), "{p:?}: {mute:?} {solo:?}");
-            assert_eq!(keys(&sc, "markers.clearCurrent", None), ["Cmd+Alt+M"]);
-            assert_eq!(keys(&sc, "file.saveCopy", None), ["Cmd+Alt+S"]);
-        }
+        // the earlier Ctrl+Alt+M / Ctrl+Alt+S pair must not remain: off macOS it collided with
+        // markers.clearCurrent / file.saveCopy, which keep their keys
+        assert!(keys(&sc, "timeline.toggleMuteTargetedAudio", None) != ["Ctrl+Alt+M"]);
+        assert!(keys(&sc, "timeline.toggleSoloTargetedAudio", None) != ["Ctrl+Alt+S"]);
+        assert_eq!(keys(&sc, "markers.clearCurrent", None), ["Cmd+Alt+M"]);
+        assert_eq!(keys(&sc, "file.saveCopy", None), ["Cmd+Alt+S"]);
     }
 }

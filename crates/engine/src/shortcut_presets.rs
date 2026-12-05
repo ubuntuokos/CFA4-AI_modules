@@ -19,11 +19,11 @@ pub const CFA4_PANEL: &[Entry] = &[
     ("edit.redo", "Right", "History"),
     ("sequence.close", "Cmd+W", "Timeline"),
     // AC-17 (István Horváth, 2026-12-05): the V-19 gesture commands get a key beside their menu item.
-    // Audio, targeted tracks: Sequence ▸ Mute / Solo Targeted Audio. `Ctrl` is the macOS Control key: off
-    // macOS it is the Command key, whose `Cmd+Alt+M` (markers.clearCurrent) and `Cmd+Alt+S` (file.saveCopy)
-    // win, so these two keys are macOS-only until another pair is decided (MG6-VALIDACIO.md §8).
-    ("timeline.toggleMuteTargetedAudio", "Ctrl+Alt+M", ""),
-    ("timeline.toggleSoloTargetedAudio", "Ctrl+Alt+S", ""),
+    // Audio, targeted tracks: Sequence ▸ Mute / Solo Targeted Audio. The first pair (`Ctrl+Alt+M` /
+    // `Ctrl+Alt+S`) collided off macOS with `Cmd+Alt+M` (`markers.clearCurrent`) and `Cmd+Alt+S`
+    // (`file.saveCopy`); István chose `Alt+Shift+U` / `Alt+Shift+S` on every platform (2026-12-05).
+    ("timeline.toggleMuteTargetedAudio", "Alt+Shift+U", ""),
+    ("timeline.toggleSoloTargetedAudio", "Alt+Shift+S", ""),
     // Clip ▸ Apply Effect / Remove Effect (the Qt GUI fills `effect` / `clip` + `index` from the panels)
     ("effects.applySelected", "Alt+Shift+E", ""),
     ("effects.removeSelected", "Cmd+Alt+Shift+E", ""),
