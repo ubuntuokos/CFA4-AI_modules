@@ -36,6 +36,14 @@ def app() -> Any:
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
+def _close(window: QtWidgets.QWidget) -> None:
+    """Close and delete the test window now, with its layer, so no event filter of a finished
+    test is left on the application for the next one."""
+    window.close()
+    window.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+
+
 class _Engine:
     """Answers every gesture command with ``state``; records what the layer sent."""
 
@@ -86,7 +94,7 @@ def test_samples_and_the_hud_trail_share_the_window_coordinates(app: Any) -> Non
     assert (press["op"], press["x"], press["y"]) == ("press", 110, 60)
     assert (move["op"], move["x"], move["y"]) == ("move", 130, 60)
     layer.eventFilter(panel, _mouse(panel, RELEASE, 30, 10, SIDE, NONE, 3))
-    window.close()
+    _close(window)
 
 
 def test_one_mouse_event_is_reported_once_however_far_it_propagates(app: Any) -> None:
@@ -103,7 +111,7 @@ def test_one_mouse_event_is_reported_once_however_far_it_propagates(app: Any) ->
     for target in (child, panel):
         layer.eventFilter(target, release)
     assert [body["op"] for body in engine.samples()] == ["press", "release"]
-    window.close()
+    _close(window)
 
 
 def test_a_button_claim_holds_only_over_the_panel_it_was_named_for(app: Any) -> None:
@@ -130,14 +138,14 @@ def test_a_button_claim_holds_only_over_the_panel_it_was_named_for(app: Any) -> 
     # two pixels on, over the next panel: within the drag distance, but not the claims' panel
     assert layer.eventFilter(other, _mouse(other, PRESS, 1, 20, RIGHT, LEFT | RIGHT, 21)) is False
     assert not any(body.get("claimed") for body in engine.samples())
-    window.close()
+    _close(window)
     # the same claims over the panel they were named for take the right button
     engine = TimelineClaims(probeCodes=[1], buttonClaims=[2])
     window, panel, _child, layer = _setup(app, engine)
     assert layer.eventFilter(panel, _mouse(panel, PRESS, 20, 20, LEFT, LEFT, 23)) is False
     assert layer.eventFilter(panel, _mouse(panel, PRESS, 21, 20, RIGHT, LEFT | RIGHT, 24)) is True
     assert engine.samples()[-1]["claimed"] is True
-    window.close()
+    _close(window)
 
 
 def test_arming_made_while_the_window_was_inactive_reaches_it(app: Any) -> None:
@@ -153,7 +161,7 @@ def test_arming_made_while_the_window_was_inactive_reaches_it(app: Any) -> None:
     assert len([c for c, _p in engine.sent if c == "surface.gesture.inspect"]) == inspects + 1
     layer.eventFilter(panel, _mouse(panel, PRESS, 10, 10, SIDE, SIDE, 31))
     assert engine.samples()[-1]["op"] == "press"
-    window.close()
+    _close(window)
 
 
 @pytest.mark.parametrize(
