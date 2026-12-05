@@ -509,7 +509,9 @@ class GestureLayer(QObject):
             self._send(self._sample("move", event, 0, watched))
 
     def _sample(self, op: str, event: QMouseEvent, code: int, watched: QObject) -> dict[str, Any]:
-        pos = event.position()
+        # MG6 D2 (István, 2026-12-01): window coordinates, the HUD's own, so the trail is drawn
+        # where the pointer went and not shifted by the panel's place in the window
+        pos = self._window.mapFromGlobal(event.globalPosition())
         # Qt's modifier flags do not fit the engine's u8. A modified click stays with the widget.
         modified = qt_int(event.modifiers()) != 0
         body: dict[str, Any] = {

@@ -75,6 +75,20 @@ def _mouse(widget: QtWidgets.QWidget, kind: Any, x: int, y: int, button: Any, bu
     return event
 
 
+def test_samples_and_the_hud_trail_share_the_window_coordinates(app: Any) -> None:
+    """D2: a press 10, 10 inside a panel placed at 100, 50 is reported at 110, 60, the
+    coordinates the HUD draws in."""
+    engine = _Engine()
+    window, panel, _child, layer = _setup(app, engine)
+    layer.eventFilter(panel, _mouse(panel, PRESS, 10, 10, SIDE, SIDE))
+    layer.eventFilter(panel, _mouse(panel, MOVE, 30, 10, NONE, SIDE, 2))
+    press, move = engine.samples()[-2:]
+    assert (press["op"], press["x"], press["y"]) == ("press", 110, 60)
+    assert (move["op"], move["x"], move["y"]) == ("move", 130, 60)
+    layer.eventFilter(panel, _mouse(panel, RELEASE, 30, 10, SIDE, NONE, 3))
+    window.close()
+
+
 def test_one_mouse_event_is_reported_once_however_far_it_propagates(app: Any) -> None:
     """S1: the copy Qt hands to the parent of a widget that ignored the event, and the one the
     window's own filter sees, are not reported again."""
@@ -140,3 +154,30 @@ def test_arming_made_while_the_window_was_inactive_reaches_it(app: Any) -> None:
     layer.eventFilter(panel, _mouse(panel, PRESS, 10, 10, SIDE, SIDE, 31))
     assert engine.samples()[-1]["op"] == "press"
     window.close()
+
+
+@pytest.mark.parametrize(
+    "command", ["audio.toggleScrubbing", "timeline.toggleMuteTargetedAudio", "timeline.toggleSoloTargetedAudio"]
+)
+def test_the_v19_audio_commands_run_through_the_engine_command_path(app: Any, command: str) -> None:
+    """MG6 D4: these three ids are engine commands (``crates/engine/src/keyboard.rs``, run in
+    ``keyboard_tests``), listed by ``engine.commands``. A gesture's ``surfaceAction`` reaches
+    them through ``run_surface_action`` → ``run_menu_command``, the path their keys and menus
+    use, so no second, Qt-only action is made for them."""
+    from types import SimpleNamespace
+    from typing import cast
+
+    from cfa4_qt.main_window import MainWindow
+
+    ran: list[tuple[str, dict[str, Any]]] = []
+    window = SimpleNamespace(
+        registry=SimpleNamespace(local_actions={}, commands={command: SimpleNamespace(enabled=True)}),
+        run_menu_command=lambda cid, params: ran.append((cid, params)),
+        surface_trim=lambda _cid, _params: False,
+    )
+    MainWindow.run_surface_action(cast(Any, window), {"command": command, "params": {}, "device": "pointer:seat"})
+    assert ran == [(command, {})]
+    # a disabled command (no sequence for mute / solo) does nothing, as from its key
+    window.registry.commands[command].enabled = False
+    MainWindow.run_surface_action(cast(Any, window), {"command": command, "params": {}, "device": "pointer:seat"})
+    assert ran == [(command, {})]
