@@ -48,7 +48,7 @@ Jelölések: ✅ teljesül, bizonyítékkal · 🟡 részben · ⏸ elhalasztott
 | AC-14 Gombállapot-biztonság | 🟡 / ⏸ | `ac14_stuck_buttons_are_released_without_a_command`, `mg6_focus_loss_in_every_state_leaves_nothing_held`, `mg6_a_long_random_stream_never_sticks` | valódi lecsatlakozás a referenciagépen |
 | AC-15 Nincs regresszió | ✅ | `cfa4-engine` surface- és `control_surfaces`-tesztjei, `test_qt_control_surfaces.py` zöld (6. fejezet) | OSC-regresszió, ha az OSC elkészül |
 | AC-16 Bemeneti adatvédelem | 🟡 | a Qt-út csak a CFA4 ablakában lát eseményt; evdev nem nyílik meg (`inspect_starts_on_the_qt_path_and_does_not_open_evdev`) | az evdev-rész (csak bekapcsolva, csak a kiválasztott eszközön) |
-| AC-17 Akadálymentesség | 🟡 | állítható küszöbök, HUD-opciók (teszt); a V-19 parancsok útjai egyenként a 8. fejezetben | több V-19 parancsnak nincs menüpontja vagy billentyűútja (8. fejezet); termékdöntés kell |
+| AC-17 Akadálymentesség | 🟡 | állítható küszöbök, HUD-opciók (teszt); minden V-19 parancs menüből és billentyűvel is elérhető, a `mediaBrowser.select` jóváhagyott kivételével (8. fejezet, `test_qt_gesture_ac17.py`, `ac17_gesture_command_keys_are_free_and_scoped`) | a némítás/szóló alapbillentyűje Linuxon és Windowson nincs: a jóváhagyott `Ctrl+Alt+M` / `Ctrl+Alt+S` ott a `Cmd+Alt+M` / `Cmd+Alt+S` (`markers.clearCurrent`, `file.saveCopy`) billentyűjével esik egybe; új billentyűpár döntése kell (8. fejezet) |
 | AC-18 Kezesség | 🟡 / ⏸ | `ac18_logical_roles_and_mirrored_ids_match`, `spatial_templates_do_not_mirror_and_ergonomic_ones_do`, `mirrored_ergonomic_stroke_keeps_its_id_and_spatial_direction_does_not_flip` | az evdev-út két esete; kézi jegyzőkönyv a referenciagépen (KDE `LeftHanded` be/ki) |
 
 ## 3. A 16. fejezet kockázatai és a V-pontok
@@ -85,7 +85,7 @@ A D1 mellékhatása (jóváhagyott, marad): a profiltörlés a futó munkamenetb
 
 ## 6. Ellenőrzések (felhős gép, 2026-12-05)
 
-A számok a helyi ágon futottak; az MG5-alap számai ugyanazzal a paranccsal készültek. A Rust-kód a hiánypótlásban nem változott (csak Python-teszt, egy Qt-sor és dokumentáció), ezért a teljes `--lib` futás az első MG6-körből való.
+A számok a helyi ágon futottak; az MG5-alap számai ugyanazzal a paranccsal készültek. A Rust-kód a hiánypótlásban nem változott (csak Python-teszt, egy Qt-sor és dokumentáció), ezért a teljes `--lib` futás az első MG6-körből való; az AC-17 körben változott, az új számok a táblázat alatt vannak.
 
 | Parancs | Eredmény |
 |---|---|
@@ -95,6 +95,18 @@ A számok a helyi ágon futottak; az MG5-alap számai ugyanazzal a paranccsal k�
 | `cargo test -p cfa4-surface` / `-p cfa4-surface-model` | 25 / 20 sikeres |
 | `ruff check python`; `ruff format --check` az új tesztfájlokon; `mypy` | rendben; a mypy ugyanazt a 83 környezeti hibát adja, mint az alap (hiányzó `psycopg` / `sqlalchemy`), a gesztusos fájlokban nincs hiba |
 | `CFA4_REQUIRE_DISPLAY_SERVERS=1 QT_AUDIO_BACKEND=alsa pytest test_qt_gesture_display_servers.py test_qt_gesture_mg6.py test_qt_gesture_mg5.py test_qt_gesture_ui.py test_qt_control_surfaces.py test_qt_translations.py test_qt_installed_catalogs.py test_qt_gui.py` (offscreen, a Wayland- és X11-eset saját szerverrel) | 305 sikeres, 135 kihagyott (az első MG6-kör: 289; MG5: 282). Két bukás, mindkettő az alapon is: `test_hungarian_catalog_covers_the_qt_gui` és `test_window_menu_lists_every_egui_panel_with_its_shortcut`. A `test_waveform_channel_display_is_kept_between_sessions` a gép környezetében az alapon is szegmentációs hibával áll le, ezért kimaradt |
+
+**AC-17 kör (2026-12-05, István jóváhagyása után; a fenti táblázat az előző kör állapota).** Ebben a körben a Rust-kód is változott (`project_tools.rs`, `shortcut_presets.rs`, két tesztfájl), ezért a motor tesztjei újra futottak; ugyanazok a parancsok, ugyanazon a gépen.
+
+| Parancs | Eredmény |
+|---|---|
+| `cargo fmt -p cfa4-engine --check`; `cargo clippy -p cfa4-engine --all-targets -- -D warnings` | rendben |
+| `cargo test -p cfa4-engine --lib gesture` | 42 sikeres (előző kör: 41; az új `ac17_gesture_command_keys_are_free_and_scoped` is ide esik) |
+| `cargo test -p cfa4-engine --lib` | 1175 sikeres (előző kör: 1173; új: `file_import_from_media_browser_runs_media_browser_import`, `ac17_gesture_command_keys_are_free_and_scoped`), egy bukás: az alapon is bukó `export_tests::cineform_presets_export_and_read_back` |
+| `cargo test -p cfa4-surface` / `-p cfa4-surface-model` | 25 / 20 sikeres (változatlan) |
+| `cargo test -p cfa4-ui-egui --test keyboard_ui` / `--test menus_ui` (csak futtatva, az egui-kódhoz nem nyúltam; a megosztott billentyűtáblákat és a `file.importFromMediaBrowser` hívásait nézi) | 7 / 8 sikeres |
+| `ruff check python`; `mypy` (a `qtvenv` értelmezőjével) | rendben; a mypy ugyanazt a 83 környezeti hibát adja, az új fájlokban nincs |
+| `CFA4_REQUIRE_DISPLAY_SERVERS=1 QT_AUDIO_BACKEND=alsa pytest` ugyanazzal a fájlkészlettel + `test_qt_gesture_ac17.py` | 311 sikeres (előző kör: 305; az új fájl 6 tesztje), 135 kihagyott, ugyanaz a két alapbukás (`test_hungarian_catalog_covers_the_qt_gui`: egy DCP-javítási szöveg, nem az AC-17 szövegei; `test_window_menu_lists_every_egui_panel_with_its_shortcut`). A `test_waveform_channel_display_is_kept_between_sessions` továbbra is kimarad |
 
 Szintetikus mérések (felhős gép, 8 vCPU Intel Xeon; nem referenciagépes számok): motor felengedéstől `surfaceAction`-ig medián 63 µs, p95 88 µs, max 173 µs (n=400); HUD-képkocka 64 ponttal offscreen 1280x720 medián 0,254 ms, p95 0,337 ms; weston headless 640x400 medián 0,238 ms, p95 0,511 ms; Xvfb 640x400 medián 0,258 ms, p95 0,477 ms (n=200). A számok futásonként kissé változnak; a tesztek csak a 16 ms-os felső korlátot követelik.
 
@@ -108,30 +120,36 @@ A `docs/coordination.md` R6.1 szerinti teljes `cargo xtask ci` és `cargo test -
 - **Fizikai mérések** (`elhalasztva`): AC-05 a referenciagépen (a szintetikus számok megvannak), AC-06 KDE Plasma kézi jegyzőkönyv (a weston/Xvfb teszt megvan), AC-14 valódi lecsatlakozás, AC-18 kézi jegyzőkönyv, V-14.
 - **Hiányzó evdev út** (MG0, 12. döntés): AC-08 és AC-13 C-útja, AC-11, AC-16 evdev része, valamint a 16. fejezetből a V-10, V-11, V-30 és V-34.
 - **V-21:** csak a `main` ágon, zöld CI-vel lehet kész, ez push nélkül nem teljesülhet.
-- **AC-17 🟡:** a 8. fejezet szerint több V-19 parancsnak nincs menüpontja vagy billentyűútja. Ez termékdöntés (új menüpont vagy alapbillentyű), ebben a fázisban nem pótoltam.
+- **AC-17 🟡:** a menüpontok és az alapbillentyűk a 2026-12-05-i jóváhagyás szerint megvannak (8. fejezet), a `mediaBrowser.select` jóváhagyott kivétel. Egy nyitott pont maradt: a némítás/szóló billentyűje Linuxon és Windowson ütközés miatt kiesik (8. fejezet, 9. fejezet 1. pont).
 
 ## 8. AC-17: a V-19 parancsok menü- és billentyűútja, egyenként
 
-A terv AC-17-e: „minden gesztushoz köthető parancs menüből és billentyűvel is elérhető”. Forrás: a motor parancsregisztere (`commands.rs`, `keyboard.rs`; a billentyűzetre köthetőség a `shortcuts.rs` `bindable` szabálya: paraméter nélküli parancs), a Qt saját parancsai (`main_window.py`) és a panelek menüi. A `playback.*`, `playhead.*` és `window.*` névtér parancsait egyenként nem néztem végig.
+A terv AC-17-e: „minden gesztushoz köthető parancs menüből és billentyűvel is elérhető”. Forrás: a motor parancsregisztere (`commands.rs`, `keyboard.rs`), a motor billentyűtáblái (`shortcut_presets.rs` `CFA4_PANEL`), a Qt saját parancsai (`main_window.py` `local_commands`, `AC17_COMMANDS`) és a panelek menüi. A `playback.*`, `playhead.*` és `window.*` névtér parancsait egyenként nem néztem végig.
+
+**Állapot (2026-12-05, István jóváhagyása után):** a javaslat (`AC17-PROPOSAL.md`) minden sora megvalósult, a 2. pont szerint a `mediaBrowser.select` jóváhagyott kivétel, a 3. pont szerint a Fájl-tétel a `mediaBrowser.import` parancsot futtatja (3.B), a 4. pont szerint a Médiaböngésző-tételek a Fájl ▸ Médiaböngésző almenübe kerültek. Nem készült „Ugrás könyvtárra…” párbeszéd és semmi más új.
 
 | Parancs | Menü | Billentyű | Megjegyzés |
 |---|---|---|---|
-| `mediaBrowser.navigate` | nincs; a panel ‹ › ↑ gombjai | nincs (paramétert kér, nem köthető) | panelen belüli út |
-| `mediaBrowser.select` | nincs; kattintás a listában | nincs (paramétert kér) | panelen belüli út |
-| `mediaBrowser.openInSource` | a panel helyi menüje: „Open In Source Monitor” | Shift+O a Media Browser panelen | megvan |
-| `mediaBrowser.favorite` | a panel helyi menüje: „Add to / Remove from Favorites” | nincs (paramétert kér) | csak menü |
-| `view.zoomIn` / `view.zoomOut` / `view.zoomToSequence` | View menü | alapbillentyű nincs, a Billentyűparancsok szerkesztőben köthető; az idővonal +, − és Fit gombja | menü + köthető |
-| `audio.toggleScrubbing` | nincs | Shift+S | csak billentyű |
-| `mediaBrowser.import` | a panel helyi menüje: „Import” | nincs (paramétert kér) | csak menü |
-| `effects.apply` | nincs menüpont; a Properties / Lumetri panel és a húzás az idővonalra | nincs (paramétert kér) | panelen belüli út |
-| `effects.remove` | az Effect Controls helyi menüje | nincs (paramétert kér) | csak menü |
-| `timeline.toggleMuteTargetedAudio` / `timeline.toggleSoloTargetedAudio` | nincs | alapbillentyű nincs, a Billentyűparancsok szerkesztőben köthető | csak köthető billentyű |
+| `mediaBrowser.navigate` | **új:** Fájl ▸ Médiaböngésző ▸ Vissza / Előre / Egy szinttel feljebb; a panel ‹ › ↑ gombjai | **új:** `Alt+Left` / `Alt+Right` / `Alt+Up`, csak a Media Browser panelen | a menü és a billentyű Qt-parancsa (`mediaBrowser.goBack` / `.goForward` / `.goUp`) a panel meglévő `navigate` hívását futtatja (`back` / `forward` / `up`); a motorparancs változatlan, mert paramétert kér, ezért nem köthető. A menüpont nyitott menüben szürke, ha nincs hová menni |
+| `mediaBrowser.select` | nincs; kattintás a listában | nincs | **jóváhagyott AC-17 kivétel (István, 2026-12-05):** a parancs a mutató alatti bejegyzést választja, ezt csak mutató vagy útvonal-paraméter nevezheti meg; menüpontot és billentyűt nem kap |
+| `mediaBrowser.openInSource` | a panel helyi menüje: „Open In Source Monitor” | `Shift+O` a Media Browser panelen | változatlan |
+| `mediaBrowser.favorite` | **új:** Fájl ▸ Médiaböngésző ▸ Hozzáadás a kedvencekhez / Eltávolítás a kedvencek közül (a mutatott mappa állapota szerint); a panel helyi menüje | **új:** `Alt+Shift+F`, csak a Media Browser panelen | Qt-parancs: `mediaBrowser.toggleFavorite`, a panel menüjének hívása (`remove` a mappa állapota szerint) |
+| `mediaBrowser.import` | a meglévő Fájl ▸ Import from Media Browser (**most ezt a parancsot futtatja**, 3.B); a panel helyi menüje | a meglévő `Cmd+Alt+I` (Linuxon `Ctrl+Alt+I`) | egy menüpont marad, nincs második; a mappa bin lesz, mint a panelből |
+| `view.zoomIn` / `view.zoomOut` / `view.zoomToSequence` | Nézet menü (a Nagyítás és a Kicsinyítés eddig **nem** volt a menüben, csak a Szekvenciához igazítás; most mindhárom) | **új alap:** `=` / `-` / `\` (az egui `menus.rs` billentyűi; a motor Premiere-táblája ezt eddig is megadta, a `local_commands` most maga is) | az idővonal +, − és Fit gombja is marad |
+| `audio.toggleScrubbing` | **új:** Szekvencia ▸ Hang léptetés közben be/ki | `Shift+S` (meglévő) | a menü a motor parancsát hívja |
+| `effects.apply` | **új:** Klip ▸ Effekt alkalmazása | **új:** `Alt+Shift+E` | Qt-parancs: `effects.applySelected`; az Effects panel kijelölt effektjét a kijelölt klipekre alkalmazza (`effects.apply`, vagy `presets.apply` / `lumetri.applyPreset` presetnél); kijelölés nélkül a motor saját hibája válaszol („need `effect`”) |
+| `effects.remove` | **új:** Klip ▸ Effekt eltávolítása | **új:** `Cmd+Alt+Shift+E` (Linuxon `Ctrl+Alt+Shift+E`) | Qt-parancs: `effects.removeSelected`; az Effect Controls kijelölt effektjét (`clip` + `index`) távolítja el; kijelölés nélkül a motor „need `clip`” hibája. Belső effektet a motor továbbra is elutasít |
+| `timeline.toggleMuteTargetedAudio` / `timeline.toggleSoloTargetedAudio` | **új:** Szekvencia ▸ Némítás be/ki minden célzott hangsávon / Szóló be/ki minden célzott hangsávon | jóváhagyva: `Ctrl+Alt+M` / `Ctrl+Alt+S`. **macOS-en működik, Linuxon és Windowson nincs alapbillentyű (lásd lent)** | **döntés kell** |
 
-Lelet: menü ÉS billentyű egyszerre csak a `mediaBrowser.openInSource`-nak és a három `view.zoom*` parancsnak van (utóbbinál a billentyű köthető, nem alapból adott). A többi V-19 parancs gesztus nélkül is elérhető (panelgomb, helyi menü vagy billentyű), de nem mindkét úton. Ennek pótlása új menüpont vagy alapbillentyű lenne, vagyis termékviselkedés-változás; ezért nem pótoltam, döntést kér.
+**Nyitott lelet: a némítás/szóló billentyűje off-macOS.** A motor jelölésében a `Ctrl` a macOS Control billentyűje; Linuxon és Windowson a `Ctrl` és a `Cmd` ugyanaz a billentyű (`Chord::effective`), és a `drop_control_collisions` szabály szerint ilyenkor a `Cmd`-os kötés marad, a `Ctrl`-os kiesik. A `Ctrl+Alt+M` így a `Cmd+Alt+M` (`markers.clearCurrent`, `commands.rs`), a `Ctrl+Alt+S` a `Cmd+Alt+S` (`file.saveCopy`) ellen ütközik, tehát a két parancsnak Linuxon és Windowson nincs alapbillentyűje (a menüpontjuk megvan, a Billentyűparancsok szerkesztőben köthetők). Az AC-17 javaslat ütközés-ellenőrzése a billentyűket betűszerint hasonlította, a „Linuxon a Cmd = Ctrl” szabályt a `Ctrl+Alt+M` / `Ctrl+Alt+S` esetén nem alkalmazta. A kiesést a `ac17_gesture_command_keys_are_free_and_scoped` Rust-teszt rögzíti mindhárom platformon (macOS: megvan; Windows és Linux: nincs, és sem a `markers.clearCurrent`, sem a `file.saveCopy` nem veszít billentyűt). Új billentyűpár választása új döntés, ezért nem választottam. Ellenőrzött jelöltek (a CFA4 Default kulcskészletén Linuxon nincs rajtuk kötés, sem alkalmazás-, sem panelszinten): `Alt+Shift+S`, `Alt+Shift+U`, `Alt+Shift+N`, `Alt+Shift+Q`, `Cmd+Alt+Shift+S`, `Cmd+Alt+Shift+U`; foglalt: `Alt+Shift+M` (`export.queue.add`), `Cmd+Alt+Shift+M` (`markers.clearAll`).
+
+Az `effects.remove` billentyűje: a javaslat `Cmd+Alt+Shift+E`-t írt, a jóváhagyás szövege `Ctrl+Alt+Shift+E`-t; Linuxon és Windowson ez ugyanaz a billentyű, macOS-en két különböző. A javaslat betűjét (`Cmd`) valósítottam meg; a `Cmd+Alt+Shift+E` és a `Ctrl+Alt+Shift+E` hatásos alakja egyaránt szabad.
+
+Ellenőrzés: `test_qt_gesture_ac17.py` (menüpont és billentyű minden V-19 parancshoz, a kivétel nélkül; a Media Browser-billentyűk csak a panel fókuszában futnak; az elemek a várt parancsot futtatják) és a Rust `ac17_gesture_command_keys_are_free_and_scoped` (a billentyűk feloldása, hatóköre és ütközésmentessége macOS-en, Windowson és Linuxon).
 
 ## 9. Nyitott pontok
 
-1. **AC-17 (döntés kell):** a 8. fejezet hiányzó menü- és billentyűútjai: pótolni kell-e (és melyiket), vagy az AC-17 a panelen belüli utat is elfogadja.
+1. **AC-17 (döntés kell, egy pont):** a némítás és a szóló Linuxon / Windowson billentyű nélkül marad, mert a jóváhagyott `Ctrl+Alt+M` / `Ctrl+Alt+S` ott a `Cmd+Alt+M` / `Cmd+Alt+S` billentyűjével esik egybe (8. fejezet). Kell-e másik billentyűpár, vagy elfogadod a macOS-only billentyűt és a menüpontot?
 2. **Push előtt hátravan:** a helyi trailer cseréje valódi munkamenet-azonosítóra (ha lesz), majd a `cargo xtask ci` és a `cargo test --workspace --exclude cfa4-ui --release` futtatása.
 3. A három alapon is bukó teszt (CineForm export, két Qt GUI teszt) nem ehhez a fázishoz tartozik.
 4. A gép környezete: weston telepítve; a `test_qt_gui.py` csak `QT_AUDIO_BACKEND=alsa` mellett fut.
