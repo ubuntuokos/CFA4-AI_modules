@@ -482,6 +482,26 @@ Horváth István, 2026-11-23 10:16 (Europe/Budapest), a 12. fejezet javaslataira
 | 11 | A Plasma referenciaverzió 6.6.7. A `reference-machine.md` frissítése külön igenre vár | Elfogadva; a gép leírása még 6.6.6 |
 | 12 | Az MG1–MG3 csak a Qt-utat építi. Az evdev-olvasás külön fázis a jogosultsági döntés után. A ShuttlePRO útja nem változik | Elfogadva |
 
+### 12.2 V-19 módosítás: célzott parancslista (2026-11-29)
+
+Horváth István, 2026-11-29 (Europe/Budapest), a V-19 kérdésre: a C irány, vagyis célzott parancslista. Ez a 12.1 táblázat 6. döntésének módosítása, nem a helyére lép: a `playback.*`, `playhead.*` és `window.*` névtér továbbra is köthető, és mellé pontos azonosítók kerülnek. A motor jelölése: `MG0 decision 6, V-19 option C, 2026-11-29` (`gesture_ui.rs` `command_rules()`).
+
+| Lista | Azonosítók | Viselkedés |
+|---|---|---|
+| Célzott (8) | `mediaBrowser.navigate`, `mediaBrowser.select`, `mediaBrowser.openInSource`, `mediaBrowser.favorite`, `view.zoomIn`, `view.zoomOut`, `view.zoomToSequence`, `audio.toggleScrubbing` | Az alaplistán van, figyelmeztetés nélkül köthető |
+| Szabad (5) | `mediaBrowser.import`, `effects.apply`, `effects.remove`, `timeline.toggleMuteTargetedAudio`, `timeline.toggleSoloTargetedAudio` | Szabadon köthető, figyelmeztetés nélkül |
+
+Minden más parancs kötését a motor elutasítja, a GUI parancslistája fel sem kínálja. Az elutasítás szövege egy helyen él (`control_surfaces.rs` `GESTURE_COMMAND_REFUSAL`): „command is not playback, playhead, window or a V-19 gesture command”. Az elveszett MG5-munka eredeti szövege nem volt visszanyerhető; ezt a szöveget István a helyi újraírás feladatában hagyta jóvá.
+
+Az MG5 további tulajdonosi döntései, 2026-12-01 (Europe/Budapest):
+
+| # | Döntés | Hol |
+|---|---|---|
+| 1 | Az ablakban a görgő csak lenyomott gesztusgombbal működik. A csak módosítóval használt görgő a szerkesztőpadból tanítható | `gesture_hud.py` `_wheel`; `qt-parity.md` 6.17 |
+| 2 | Az ablakban a bal, jobb és középső gomb is részt vehet rockerben, többgombos gesztusban és területkijelölésben. Ez eltérés a terv §2.10 pontjától. A bal lenyomás csak „próba”: a panel megkapja a kattintást, és a gombot csak az a lenyomás veszi el, amelyet a motor egy kombináció befejezéseként kér (`buttonClaims`) | `gesture_ui.rs` `pending_primary`; `gesture_hud.py` `_gui_window` |
+| 3 | A `view.zoomIn`, `view.zoomOut` és `view.zoomToSequence` Qt-akció lesz, az idővonal saját +, − és Fit funkciójával | `main_window.py` |
+| 4 | A gesztusszűrő elveszi a görgőlépést, ha a motor kérte; egyébként a panel görget és nagyít, mint eddig | `qt-parity.md` 6.17 |
+
 ## 13. Az MG0 kapu, pontonként
 
 A kapu (`…-1.1.md` 710. sor): „az architektúra, inputhozzáférés, dinamikus gombmodell és integrációs interfészek dokumentált és István által jóváhagyott állapota; ADR-módosítás jóváhagyva.”

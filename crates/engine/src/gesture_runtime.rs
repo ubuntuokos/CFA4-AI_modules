@@ -387,6 +387,19 @@ impl GestureRuntime {
         })
     }
 
+    /// The open stroke recognised so far, without closing it (MG5: a rocker drawn with a
+    /// gesture). `None` while nothing is recognised.
+    pub fn peek(&self, templates: &[Template]) -> Option<String> {
+        if !self.stroke_open {
+            return None;
+        }
+        match gesture::recognize(&self.samples, templates, &self.thresholds).ok()? {
+            Recognize::Direction(direction) => Some(direction.as_id().to_string()),
+            Recognize::Match { id, .. } => Some(id),
+            Recognize::None | Recognize::Cancelled => None,
+        }
+    }
+
     /// Count one gesture-path `surfaceAction`. Does not touch MIDI or HID triggers.
     pub fn note_dispatched(&mut self) {
         self.commands = self.commands.saturating_add(1);

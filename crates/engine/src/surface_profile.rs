@@ -361,7 +361,7 @@ fn check_gesture_control(v: &Value) -> Result<(), String> {
     }
     let command = obj.get("command").and_then(Value::as_str).unwrap_or("");
     if !command_ok(command) || !gesture_command_allowed(command) {
-        return Err("command is not playback, playhead or window".into());
+        return Err(crate::control_surfaces::GESTURE_COMMAND_REFUSAL.into());
     }
     let control = obj.get("control").ok_or_else(|| "control is missing".to_string())?;
     let parsed = serde_json::from_value::<ControlId>(control.clone()).map_err(|e| e.to_string())?;

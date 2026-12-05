@@ -874,7 +874,17 @@ class MainWindow(QMainWindow):
         self.export_action.setObjectName("qt.export")
         self.export_action.triggered.connect(self.open_export)
         self.fit_action = QAction(tr("Zoom to Sequence"), self)
+        self.fit_action.setObjectName("qt.view.zoomToSequence")
         self.fit_action.triggered.connect(self.timeline.canvas.zoom_to_fit)
+        # MG5 (V-19, István Horváth, 2026-12-01 decision 3): the engine's view.zoomIn / view.zoomOut run
+        # in the Qt GUI too, as the timeline's own + and − buttons (timeline.py), so a gesture or a
+        # key can call them.
+        self.zoom_in_action = QAction(tr("Zoom In"), self)
+        self.zoom_in_action.setObjectName("qt.view.zoomIn")
+        self.zoom_in_action.triggered.connect(lambda: self.timeline.canvas.zoom(1.25))
+        self.zoom_out_action = QAction(tr("Zoom Out"), self)
+        self.zoom_out_action.setObjectName("qt.view.zoomOut")
+        self.zoom_out_action.triggered.connect(lambda: self.timeline.canvas.zoom(0.8))
         self.reset_layout = QAction(tr("Reset Panel Layout"), self)
         self.reset_layout.triggered.connect(self.reset_panel_layout)
         self.quit_action = QAction(tr("Quit"), self)
@@ -991,6 +1001,9 @@ class MainWindow(QMainWindow):
             ("multicam.editCamerasDialog", N_("Edit Cameras…"), [], ""),
             ("app.keyboardShortcuts", N_("Keyboard Shortcuts…"), ["Edit"], "Cmd+Alt+K"),
             ("view.dynamicAudioWaveforms", N_("Dynamic Audio Waveforms"), ["View"], ""),
+            ("view.zoomIn", N_("Zoom In"), ["View"], ""),
+            ("view.zoomOut", N_("Zoom Out"), ["View"], ""),
+            ("view.zoomToSequence", N_("Zoom to Sequence"), ["View"], ""),
             ("help.revealLogFiles", N_("Reveal Log Files…"), ["Help"], ""),
             ("help.systemCompatibilityReport", N_("System Compatibility Report…"), ["Help"], ""),
             ("sequence.profilesDialog", N_("Sequence Profiles…"), ["Sequence"], ""),
@@ -1022,6 +1035,9 @@ class MainWindow(QMainWindow):
             *((a, a.objectName(), k) for a, k in self.multicam_actions),
             (self.dynamic_waveforms_action, "view.dynamicAudioWaveforms", ""),
             *((a, a.objectName(), "") for a in self.help_actions),
+            (self.zoom_in_action, "view.zoomIn", ""),
+            (self.zoom_out_action, "view.zoomOut", ""),
+            (self.fit_action, "view.zoomToSequence", ""),
         ]
 
     def _bind_local_shortcuts(self, bound_keys: set[str]) -> list[QAction]:

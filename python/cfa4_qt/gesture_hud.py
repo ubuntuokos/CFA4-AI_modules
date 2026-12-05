@@ -2,6 +2,10 @@
 
 The overlay sits inside the CFA4 window and does not take mouse events. It draws what
 ``surface.gesture.sample`` already decided. Recognition stays in the engine.
+
+MG5: the layer reports wheel steps while a gesture button is held, the object under the
+pointer when a stroke starts (a Media Browser file or a Timeline clip), and applies an area
+selection the engine hands back to the Media Browser's own selection model.
 """
 
 from __future__ import annotations
@@ -9,9 +13,10 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen
+from PySide6.QtCore import QEvent, QItemSelection, QItemSelectionModel, QObject, QPoint, QPointF, QRect, Qt
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QAbstractSpinBox,
     QApplication,
     QDialog,
@@ -30,6 +35,29 @@ from .i18n import tr
 def qt_int(value: object) -> int:
     number = getattr(value, "value", None)
     return number if isinstance(number, int) else 0
+
+
+# The engine's modifier bits (cfa4_surface_model::gesture::MOD_*). Qt's flags do not fit a u8.
+_MODIFIER_BITS = (
+    (Qt.KeyboardModifier.ControlModifier, 1),
+    (Qt.KeyboardModifier.ShiftModifier, 2),
+    (Qt.KeyboardModifier.AltModifier, 4),
+    (Qt.KeyboardModifier.MetaModifier, 8),
+)
+# MG5 area selection: the Media Browser views only (plan §13). The VFX catalog, the Effect
+# library and the Project list come later.
+_AREA_VIEWS = ("mediaBrowser.list", "mediaBrowser.thumbnails")
+_PATH_ROLE = qt_int(Qt.ItemDataRole.UserRole)
+_ENTRY_ROLE = _PATH_ROLE + 1
+
+
+def engine_modifiers(modifiers: object) -> int:
+    flags = qt_int(modifiers)
+    bits = 0
+    for flag, bit in _MODIFIER_BITS:
+        if flags & qt_int(flag):
+            bits |= bit
+    return bits
 
 
 class GestureHud(QWidget):
@@ -123,6 +151,69 @@ def _conflicts(watched: QObject, event: QMouseEvent, code: int) -> bool:
     return False
 
 
+def _views(watched: QObject) -> list[QWidget]:
+    widget: QWidget | None = watched if isinstance(watched, QWidget) else None
+    chain: list[QWidget] = []
+    while widget is not None:
+        chain.append(widget)
+        widget = widget.parentWidget()
+    return chain
+
+
+def _area_view(watched: QObject) -> QAbstractItemView | None:
+    for widget in _views(watched):
+        if isinstance(widget, QAbstractItemView) and widget.objectName() in _AREA_VIEWS:
+            return widget
+    return None
+
+
+def target_at(watched: QObject, global_pos: QPoint) -> dict[str, Any] | None:
+    """The object under the pointer (plan §12): a Media Browser file or a Timeline clip."""
+    view = _area_view(watched)
+    if view is not None:
+        index = view.indexAt(view.viewport().mapFromGlobal(global_pos)).siblingAtColumn(0)
+        path = index.data(_PATH_ROLE) if index.isValid() else None
+        entry = index.data(_ENTRY_ROLE) if index.isValid() else None
+        is_dir = isinstance(entry, dict) and bool(entry.get("isDir"))
+        if isinstance(path, str) and path and not is_dir:
+            return {"kind": "mediaAsset", "path": path}
+        return None
+    for widget in _views(watched):
+        hit = getattr(widget, "hit", None)
+        if widget.objectName() == "timeline.canvas" and callable(hit):
+            found = hit(widget.mapFromGlobal(global_pos))
+            clip = found[1] if isinstance(found, tuple) and len(found) > 1 else None
+            ident = clip.get("clip") if isinstance(clip, dict) else None
+            if isinstance(ident, int) and not isinstance(ident, bool) and ident >= 0:
+                return {"kind": "timelineClip", "clip": ident}
+            return None
+    return None
+
+
+def apply_area(view: QAbstractItemView, start: QPoint, end: QPoint, op: str) -> None:
+    """Select the rows under the rectangle through the view's own selection model, so the
+    panel's selection logic (and its ``mediaBrowser.select``) runs as for a rubber band."""
+    model = view.model()
+    selection_model = view.selectionModel()
+    if model is None or selection_model is None:
+        return
+    viewport = view.viewport()
+    rect = QRect(viewport.mapFromGlobal(start), viewport.mapFromGlobal(end)).normalized()
+    selection = QItemSelection()
+    for row in range(model.rowCount()):
+        index = model.index(row, 0)
+        if view.visualRect(index).intersects(rect):
+            selection.select(index, index)
+    flags = {
+        "select": QItemSelectionModel.SelectionFlag.ClearAndSelect,
+        "add": QItemSelectionModel.SelectionFlag.Select,
+        "deselect": QItemSelectionModel.SelectionFlag.Deselect,
+    }.get(op)
+    if flags is None:
+        return
+    selection_model.select(selection, flags | QItemSelectionModel.SelectionFlag.Rows)
+
+
 def _lines(frame: dict[str, Any]) -> list[str]:
     lines: list[str] = []
     if frame.get("cancelled"):
@@ -153,6 +244,17 @@ class GestureLayer(QObject):
         self._hud = GestureHud(window)
         self._armed = False
         self._down: set[int] = set()
+        self._claims: set[int] = set()
+        self._area: tuple[QAbstractItemView, QPoint] | None = None
+        self._release_at = QPoint()
+        # MG5 §2.10 exception (István, 2026-12-01; V-12): GUI buttons in window combinations.
+        self._probe_codes: set[int] = set()
+        self._button_claims: set[int] = set()
+        self._probe: tuple[QWidget, QPoint] | None = None
+        self._consumed: set[int] = set()
+        self._gui_held: QWidget | None = None
+        self._gui_last = QPoint()
+        self._synthetic = False
         window.installEventFilter(self)
         app = QApplication.instance()
         if app is not None:
@@ -178,22 +280,155 @@ class GestureLayer(QObject):
         if watched is window and event.type() == QEvent.Type.Resize:
             hud.setGeometry(window.rect())
             return False
-        if not self._armed:
+        if not self._armed or self._synthetic:
             return False
         if event.type() == QEvent.Type.WindowDeactivate and watched is window:
             self._send({"op": "focus", "from": "window", "tNs": time.monotonic_ns()})
             self._down.clear()
+            self._reset()
             return False
         if event.type() == QEvent.Type.KeyPress and watched is window and self._down:
             key = getattr(event, "key", lambda: None)()
             if key == Qt.Key.Key_Escape:
                 self._send({"op": "cancel", "from": "window", "tNs": time.monotonic_ns()})
                 self._down.clear()
+                self._claims.clear()
             return False
+        if isinstance(event, QWheelEvent):
+            return self._wheel(watched, event)
         if not isinstance(event, QMouseEvent):
             return False
+        if self._gui_window(watched, event):
+            return True
         self._observe(watched, event)
         return False
+
+    def _reset(self) -> None:
+        self._claims.clear()
+        self._button_claims.clear()
+        self._consumed.clear()
+        self._probe = None
+        self._gui_held = None
+
+    def _gui_window(self, watched: QObject, event: QMouseEvent) -> bool:
+        """MG5 §2.10 exception (István, 2026-12-01; V-12). A primary press that may start a
+        configured combination is reported as a probe and still goes to the panel. A press the
+        engine claimed (it completes a two-button combination in the active context) is taken
+        from the panel; once the primary joins a combination, the panel sees no more moves and
+        gets its release at the last point it saw. Returns True to consume the event.
+        Without a configured combination nothing here applies, and the MG4 path is unchanged."""
+        kind = event.type()
+        code = qt_int(event.button())
+        primary = qt_int(Qt.MouseButton.LeftButton)
+        gui_codes = (primary, qt_int(Qt.MouseButton.RightButton), qt_int(Qt.MouseButton.MiddleButton))
+        if kind == QEvent.Type.MouseButtonDblClick:
+            return code in self._consumed or (code == primary and self._gui_held is not None)
+        if kind == QEvent.Type.MouseMove:
+            if self._gui_held is not None:
+                self._send(self._sample("move", event, 0, watched))
+                return True
+            if self._probe is not None and not self._down:
+                self._gui_last = event.globalPosition().toPoint()
+            return False
+        if kind == QEvent.Type.MouseButtonPress:
+            if code in self._down or (code == primary and self._probe is not None):
+                return False  # the same press, propagated to a parent
+            if self._claimable(watched, event, code):
+                body = self._sample("press", event, code, watched)
+                body["claimed"] = True
+                body["conflict"] = False
+                if self._probe is not None:
+                    self._gui_held, _start = self._probe
+                    self._probe = None
+                    self._down.add(primary)
+                self._down.add(code)
+                self._send(body)
+                if code in gui_codes:
+                    self._consumed.add(code)
+                    event.accept()
+                    return True
+                return False
+            if code == primary and not self._down and primary in self._probe_codes and self._probe_ok(watched, event):
+                global_pos = event.globalPosition().toPoint()
+                body = self._sample("press", event, code, watched)
+                body["probe"] = True
+                target = target_at(watched, global_pos)
+                if target is not None:
+                    body["target"] = target
+                view = _area_view(watched)
+                self._area = (view, global_pos) if view is not None else None
+                if isinstance(watched, QWidget):
+                    self._probe = (watched, global_pos)
+                    self._gui_last = global_pos
+                    self._send_probe(body)
+            return False
+        if kind != QEvent.Type.MouseButtonRelease:
+            return False
+        if code in self._consumed:
+            self._consumed.discard(code)
+            self._release(event, code, watched)
+            return True
+        if code == primary and self._gui_held is not None:
+            grab = self._gui_held
+            self._gui_held = None
+            self._release(event, code, watched)
+            local = QPointF(grab.mapFromGlobal(self._gui_last))
+            synthetic = QMouseEvent(
+                QEvent.Type.MouseButtonRelease,
+                local,
+                QPointF(self._gui_last),
+                Qt.MouseButton.LeftButton,
+                event.buttons() & ~Qt.MouseButton.LeftButton,
+                event.modifiers(),
+            )
+            self._synthetic = True
+            try:
+                QApplication.sendEvent(grab, synthetic)
+            finally:
+                self._synthetic = False
+            return True
+        if code == primary and self._probe is not None and primary not in self._down:
+            self._probe = None
+            self._area = None
+            self._send_probe(self._sample("release", event, code, watched))
+        return False
+
+    def _release(self, event: QMouseEvent, code: int, watched: QObject) -> None:
+        self._down.discard(code)
+        self._release_at = event.globalPosition().toPoint()
+        body = self._sample("release", event, code, watched)
+        if not self._down:
+            self._reset()
+        self._send(body)
+
+    def _probe_ok(self, watched: QObject, event: QMouseEvent) -> bool:
+        return qt_int(event.modifiers()) == 0 and not _conflicts(watched, event, 0)
+
+    def _claimable(self, watched: QObject, event: QMouseEvent, code: int) -> bool:
+        if code == 0 or code not in self._button_claims or not (self._down or self._probe is not None):
+            return False
+        if not self._probe_ok(watched, event):
+            return False
+        if self._probe is not None:
+            moved = (event.globalPosition().toPoint() - self._probe[1]).manhattanLength()
+            if moved > QApplication.startDragDistance():
+                return False  # the panel is already dragging with the primary
+        return True
+
+    def _send_probe(self, body: dict[str, Any]) -> None:
+        self._engine.execute("surface.gesture.sample", body, on_reply=self._probed, on_error=lambda _m: None)
+
+    def _probed(self, state: Any, _binary: Any) -> None:
+        if isinstance(state, dict):
+            self._armed = bool(state.get("armed"))
+            self._read_codes(state)
+
+    def _read_codes(self, state: dict[str, Any]) -> None:
+        for key, store in (("probeCodes", self._probe_codes), ("buttonClaims", self._button_claims)):
+            values = state.get(key)
+            if isinstance(values, list):
+                store.clear()
+                store.update(value for value in values if isinstance(value, int) and not isinstance(value, bool))
 
     def _observe(self, watched: QObject, event: QMouseEvent) -> None:
         kind = event.type()
@@ -206,10 +441,22 @@ class GestureLayer(QObject):
             return
         primary = qt_int(Qt.MouseButton.LeftButton)
         if kind == QEvent.Type.MouseButtonPress and code not in (0, primary):
+            body = self._sample("press", event, code, watched)
+            if not self._down:
+                # MG5: the stroke starts here, so the object under the pointer is its target.
+                global_pos = event.globalPosition().toPoint()
+                target = target_at(watched, global_pos)
+                if target is not None:
+                    body["target"] = target
+                view = _area_view(watched)
+                self._area = (view, global_pos) if view is not None else None
             self._down.add(code)
-            self._send(self._sample("press", event, code, watched))
+            self._send(body)
         elif kind == QEvent.Type.MouseButtonRelease and code in self._down:
             self._down.discard(code)
+            self._release_at = event.globalPosition().toPoint()
+            if not self._down:
+                self._reset()
             self._send(self._sample("release", event, code, watched))
         elif kind == QEvent.Type.MouseMove and self._down:
             self._send(self._sample("move", event, 0, watched))
@@ -232,17 +479,53 @@ class GestureLayer(QObject):
             body["code"] = code
         return body
 
+    def _wheel(self, watched: QObject, event: QWheelEvent) -> bool:
+        """Take the wheel only while a gesture button is down and the engine claimed the held
+        buttons with these modifiers. Otherwise the panel scrolls and zooms as before (V-12)."""
+        if not self._down:
+            return False
+        modifiers = engine_modifiers(event.modifiers())
+        if modifiers not in self._claims:
+            return False
+        app = QApplication.instance()
+        if isinstance(app, QApplication) and (app.activeModalWidget() is not None or app.activePopupWidget() is not None):
+            return False
+        delta = event.angleDelta()
+        self._send(
+            {
+                "op": "wheel",
+                "dx": int(delta.x()),
+                "dy": int(delta.y()),
+                "tNs": time.monotonic_ns(),
+                "from": "window",
+                "modifiers": modifiers,
+                "widget": _widget_name(watched),
+            }
+        )
+        event.accept()
+        return True
+
     def _send(self, body: dict[str, Any]) -> None:
         self._engine.execute("surface.gesture.sample", body, on_reply=self._sampled, on_error=lambda _m: None)
 
     def _inspected(self, state: Any, _binary: Any) -> None:
         if isinstance(state, dict):
             self._armed = bool(state.get("armed"))
+            self._read_codes(state)
             frame = state.get("hudFrame")
             self.show_frame(frame if isinstance(frame, dict) else None)
 
     def _sampled(self, state: Any, _binary: Any) -> None:
         if isinstance(state, dict):
             self._armed = bool(state.get("armed"))
+            self._read_codes(state)
+            claims = state.get("wheelClaims")
+            if isinstance(claims, list) and self._down:
+                self._claims = {value for value in claims if isinstance(value, int) and not isinstance(value, bool)}
+            area = state.get("area")
+            if isinstance(area, dict) and self._area is not None:
+                view, start = self._area
+                self._area = None
+                apply_area(view, start, self._release_at, str(area.get("op") or ""))
             frame = state.get("hudFrame")
             self.show_frame(frame if isinstance(frame, dict) else None)
