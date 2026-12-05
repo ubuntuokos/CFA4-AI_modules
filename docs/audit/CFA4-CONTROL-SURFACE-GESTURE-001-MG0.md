@@ -502,6 +502,22 @@ Az MG5 további tulajdonosi döntései, 2026-12-01 (Europe/Budapest):
 | 3 | A `view.zoomIn`, `view.zoomOut` és `view.zoomToSequence` Qt-akció lesz, az idővonal saját +, − és Fit funkciójával | `main_window.py` |
 | 4 | A gesztusszűrő elveszi a görgőlépést, ha a motor kérte; egyébként a panel görget és nagyít, mint eddig | `qt-parity.md` 6.17 |
 
+### 12.3 MG6 tulajdonosi döntések (2026-12-01)
+
+Horváth István, 2026-12-01 (Europe/Budapest), az MG6 döntési pontjaira. A részletek és a bizonyítékok: `docs/plans/CFA4-CONTROL-SURFACE-GESTURE-001-MG6-VALIDACIO.md`, 5. fejezet.
+
+| # | Döntés | Állapot |
+|---|---|---|
+| D1 | A tanult gombtábla perzisztens: új, additív `learnedButtons` mező a `gesture-ui.json`-ban; a mező nélküli régi fájl is betöltődik, a gyanús sorok kimaradnak. A profiltörlés a tanult szerepeket azonnal törli | Megvalósítva (MG6) |
+| D2 | A gesztusminták ablakkoordinátában mennek, így a HUD nyoma nincs eltolva a panel helyével | Megvalósítva (MG6) |
+| D3 | A HUD nyoma gördülő: a legutóbbi 64 pont marad, nem áll meg 64 pont után | Megvalósítva (MG6) |
+| D4 | Az `audio.toggleScrubbing`, a `timeline.toggleMuteTargetedAudio` és a `timeline.toggleSoloTargetedAudio` motorparancs; új QAction nem kell, a meglévő `run_surface_action` → `run_menu_command` út futtatja őket | Megvalósítva, teszttel (MG6) |
+| D5 | A beállítások (élesítés, új kombinációk) azonnal hatnak, az ablak újraaktiválásakor | Megvalósítva (MG6, S3) |
+
+### 12.4 Az MG6 kapu állapota
+
+A Gate MG6 („valamennyi elfogadási kritérium teljesül, bizonyítékkal alátámasztva”) nem teljesül. A referenciagépes fizikai mérések (AC-05, AC-06, AC-14 valódi lecsatlakozás, AC-18 kézi jegyzőkönyv, V-14) elhalasztva, sorral a `deferred-physical-tests.md`-ben. Az evdev-út a 12. döntés szerint külön fázis, ezért az AC-08 és AC-13 C-útja, az AC-11 és az AC-16 evdev része nem értelmezhető. A V-21 („kész” csak a `main`-en, zöld CI-vel) push nélkül nem teljesülhet. Az AC-17 és az AC-04 részben teljesül.
+
 ## 13. Az MG0 kapu, pontonként
 
 A kapu (`…-1.1.md` 710. sor): „az architektúra, inputhozzáférés, dinamikus gombmodell és integrációs interfészek dokumentált és István által jóváhagyott állapota; ADR-módosítás jóváhagyva.”
