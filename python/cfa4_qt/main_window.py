@@ -876,7 +876,7 @@ class MainWindow(QMainWindow):
         self.fit_action = QAction(tr("Zoom to Sequence"), self)
         self.fit_action.setObjectName("qt.view.zoomToSequence")
         self.fit_action.triggered.connect(self.timeline.canvas.zoom_to_fit)
-        # MG5 (V-19, István Horváth, 2026-12-01 decision 3): egui's view.zoomIn / view.zoomOut run
+        # MG5 (V-19, István Horváth, 2026-12-01 decision 3): the engine's view.zoomIn / view.zoomOut run
         # in the Qt GUI too, as the timeline's own + and − buttons (timeline.py), so a gesture or a
         # key can call them.
         self.zoom_in_action = QAction(tr("Zoom In"), self)

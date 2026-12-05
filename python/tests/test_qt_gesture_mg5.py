@@ -1,6 +1,6 @@
 """Qt6 side of MG5 (CFA4-CONTROL-SURFACE-GESTURE-001): the V-19 command list, the combination
 editor's wheel, rocker, multi-button and area triggers, the editor pad's engine modifiers, the
-window wheel filter and egui's view zoom commands.
+window wheel filter and the engine's view zoom commands.
 
 A stub stands in for the engine (as in test_qt_gesture_ui.py); the engine side is covered by the
 Rust tests (gesture_ui tests_mg5).
@@ -200,7 +200,7 @@ def test_the_window_wheel_is_taken_only_while_the_engine_claims_it(app: Any, cla
 
 
 def test_view_zoom_commands_run_in_the_qt_gui(app: Any, tmp_path: Path) -> None:
-    """Decision 3: egui's view.zoomIn / zoomOut / zoomToSequence are Qt actions a gesture can call."""
+    """Decision 3: the engine's view.zoomIn / zoomOut / zoomToSequence are Qt actions a gesture can call."""
     import stat
 
     from cfa4_qt.engine import EngineClient
