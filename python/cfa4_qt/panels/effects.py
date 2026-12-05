@@ -417,6 +417,27 @@ class EffectsPanel(QWidget):
             self.grid.addItem(it)
 
     # ----- actions -----
+    def current_apply(self) -> tuple[str, dict[str, Any]]:
+        """The command Clip ▸ Apply Effect (and its key) runs: the effect selected in the tree, or in the
+        wide panel's preset grid, on the selected clips. Nothing selected: ``effects.apply`` with no
+        ``effect``, so the engine's own "need `effect`" answers."""
+        for view in (self.tree, getattr(self, "grid", None)):
+            it = view.currentItem() if view is not None else None
+            if it is None:
+                continue
+            if view is self.tree:
+                if it.data(0, ROLE_KIND) in ("folder", None):
+                    continue
+                eid, kind = str(it.data(0, ROLE_ID)), it.data(0, ROLE_KIND)
+            else:
+                eid, kind = str(it.data(ROLE_ID)), ("lumetri" if str(it.data(ROLE_ID)).startswith("lumetri:") else "preset")
+            if kind == "preset":
+                return "presets.apply", {"preset": eid[len("preset:"):]}
+            if kind == "lumetri":
+                return "lumetri.applyPreset", {"name": eid[len("lumetri:"):]}
+            return "effects.apply", {"effect": eid}
+        return "effects.apply", {}
+
     def _apply(self, eid: Any, kind: Any) -> None:
         if not eid or kind == "folder":
             return

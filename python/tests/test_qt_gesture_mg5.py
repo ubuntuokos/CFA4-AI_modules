@@ -91,6 +91,8 @@ def test_the_command_lists_offer_only_what_a_gesture_may_run(app: Any) -> None:
         assert offered == allowed, (name, offered)
         assert not offered & {"mediaBrowser.settings", "edit.undo", "clip.delete"}
     dialog.close()
+    dialog.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 def test_the_combination_editor_sends_wheel_rocker_gesture_and_area(app: Any) -> None:
@@ -130,6 +132,8 @@ def test_the_combination_editor_sends_wheel_rocker_gesture_and_area(app: Any) ->
     assert (sent()["trigger"], sent()["area"]) == ("area", "add")
     assert "command" not in sent()
     dialog.close()
+    dialog.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 def test_the_combination_warnings_are_shown(app: Any) -> None:
@@ -139,6 +143,8 @@ def test_the_combination_warnings_are_shown(app: Any) -> None:
     label = find(dialog, QtWidgets.QLabel, "settings.controlSurfaces.gesture.comboWarnings")
     assert "8+0 [timeline]: the timeline's own wheel zoom" in label.text()
     dialog.close()
+    dialog.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 def test_the_editor_pad_sends_engine_modifier_bits_and_wheel_steps(app: Any) -> None:
@@ -159,6 +165,8 @@ def test_the_editor_pad_sends_engine_modifier_bits_and_wheel_steps(app: Any) -> 
     assert samples[-1] == {"op": "wheel", "dx": 0, "dy": -120, "from": "editor", "modifiers": 2}
     assert engine_modifiers(QtCore.Qt.KeyboardModifier.MetaModifier) == 8
     dialog.close()
+    dialog.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 class _WheelEngine:
@@ -197,6 +205,8 @@ def test_the_window_wheel_is_taken_only_while_the_engine_claims_it(app: Any, cla
     if taken:
         assert (wheels[-1]["from"], wheels[-1]["dy"], wheels[-1]["modifiers"]) == ("window", 120, 0)
     window.close()
+    window.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 def test_view_zoom_commands_run_in_the_qt_gui(app: Any, tmp_path: Path) -> None:
@@ -283,6 +293,8 @@ def test_a_window_left_right_combination_probes_then_takes_the_right_button(app:
     assert len(panel.releases) == 1
     assert layer.eventFilter(panel, _mouse(release, 60, 60, right, QtCore.Qt.MouseButton.NoButton)) is True
     window.close()
+    window.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 def test_without_a_window_combination_the_left_button_stays_on_the_mg4_path(app: Any) -> None:
@@ -299,3 +311,5 @@ def test_without_a_window_combination_the_left_button_stays_on_the_mg4_path(app:
     assert not [params for command, params in engine.sent if params.get("probe")]
     assert layer.eventFilter(panel, _mouse(QtCore.QEvent.Type.MouseButtonRelease, 40, 40, left, QtCore.Qt.MouseButton.NoButton)) is False
     window.close()
+    window.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)

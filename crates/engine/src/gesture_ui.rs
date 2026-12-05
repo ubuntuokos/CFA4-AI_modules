@@ -32,6 +32,10 @@ use crate::gesture_runtime::{ButtonView, GestureRuntime, LogicalRole, Motion};
 use crate::{EngineError, Result, Session};
 
 const SIDECAR: &str = "gesture-ui.json";
+/// MG6 D3 (István, 2026-12-01): the HUD trail keeps the latest points, this many.
+const HUD_TRAIL: usize = 64;
+/// MG6 D1: at most this many stored learned buttons are read back.
+const MAX_LEARNED_ROWS: usize = 128;
 const MAX_COMBOS: usize = 64;
 const MAX_NAME: usize = 64;
 const MAX_BUTTON_NAMES: usize = 128;
@@ -543,6 +547,8 @@ fn profile(s: &mut Session, p: &Value) -> Result<Value> {
                 ui.combos.clear();
                 ui.suppressed.clear();
                 ui.names.clear();
+                // MG6 D1: the learned roles go with the profile, at once
+                ui.runtime.clear_learned();
                 ui.fired_chords.clear();
                 ui.hold_sent.clear();
                 ui.latched = false;
@@ -744,7 +750,11 @@ fn feed(ui: &mut UiState, prefs: &ControlSurfacePrefs, sample: &PointerSampleIn<
             }
             if ui.trail.last().is_none_or(|last| *last != (sample.x, sample.y)) {
                 ui.trail.push((sample.x, sample.y));
-                ui.trail.truncate(64);
+                if ui.trail.len() > HUD_TRAIL {
+                    // MG6 D3: a rolling window, the latest points, bounded memory
+                    let extra = ui.trail.len() - HUD_TRAIL;
+                    ui.trail.drain(..extra);
+                }
             }
             if motion == Motion::Ended {
                 ui.status = "cancelled".into();
@@ -1061,6 +1071,8 @@ fn sidecar_of(ui: &UiState) -> Value {
         "evdevRequested": ui.evdev_requested,
         "evdevDevice": ui.evdev_device,
         "buttonNames": names,
+        // MG6 D1: additive; files without it still load
+        "learnedButtons": ui.runtime.learned_table().iter().map(|(code, n)| json!({"code": code, "role": n.saturating_add(3)})).collect::<Vec<_>>(),
         "combinations": ui.combos.iter().map(combo_json).collect::<Vec<_>>(),
         "suppressed": ui.suppressed.iter().map(|row| json!({"id": row.id, "context": row.context})).collect::<Vec<_>>(),
     })
@@ -1203,7 +1215,26 @@ fn apply_sidecar_to(ui: &mut UiState, document: &Value) -> Result<()> {
     ui.armed = armed;
     ui.evdev_requested = evdev_requested;
     ui.evdev_device = evdev_device;
+    if let Some(rows) = document.get("learnedButtons").and_then(Value::as_array) {
+        restore_learned_rows(ui, rows);
+    }
     Ok(())
+}
+
+/// MG6 D1: put a stored learned table back. Only called when the file has the field, so an
+/// older file leaves the running table alone. Suspicious rows are skipped: not a code / role
+/// pair, a fixed button, a role under 3 (left, right, middle), a code or role seen twice, and
+/// anything past [`MAX_LEARNED_ROWS`].
+fn restore_learned_rows(ui: &mut UiState, rows: &[Value]) {
+    ui.runtime.clear_learned();
+    for row in rows.iter().take(MAX_LEARNED_ROWS) {
+        let Some(code) = row.get("code").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()) else { continue };
+        let Some(role) = row.get("role").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()) else { continue };
+        if code == 0 || role < 3 {
+            continue;
+        }
+        let _ = ui.runtime.restore_learned(code, role - 3);
+    }
 }
 
 fn store_template(s: &mut Session, template: StoredGesture) -> Result<()> {
@@ -3226,5 +3257,278 @@ mod tests {
         assert!(!rows.iter().any(|row| row["key"] == "gesture.0.1.m0.direction.right"), "{rows:?}");
         let probe = window(&mut s, json!({"op": "press", "code": 1, "tNs": t + 4_000_000_000, "probe": true}));
         assert!(probe["buttonClaims"].as_array().unwrap().iter().all(|code| *code != json!(1)));
+    }
+
+    // ------------------------------------------------------------ MG6: validation
+
+    /// MG6 persistence: every MG5 trigger, the names, thresholds, HUD and arming come back
+    /// after a restart (a new session that reads the profile directory and the sidecar).
+    #[test]
+    fn mg6_the_whole_setup_survives_a_restart() {
+        let dir = crate::media_test_util::tmp_dir("gesture-mg6-restart");
+        let prefs_path = dir.join("preferences.json");
+        crate::surface_runtime::reset();
+        reset();
+        let mut s = Session { prefs_path: Some(prefs_path.clone()), ..Session::default() };
+        learn_side_buttons(&mut s);
+        s.execute("surface.gesture.configure", json!({"armed": true, "hand": "left", "buttonCode": 8, "buttonName": "Thumb"})).unwrap();
+        s.execute("surface.gesture.configure", json!({"thresholds": {"minLengthPx": 40, "holdMs": 650}, "hud": {"contrast": true, "reduced": true}})).unwrap();
+        s.execute("surface.gesture.map", json!({"op": "set", "id": "direction.left", "command": "playhead.prevEdit", "context": "Timeline"})).unwrap();
+        for combo in [
+            json!({"op": "set", "trigger": "rocker", "roles": [0, 1], "command": "playback.stop", "context": "Timeline", "timeoutMs": 300, "activation": "release"}),
+            json!({"op": "set", "trigger": "wheel", "roles": [3], "wheel": "up", "command": "view.zoomIn", "context": "Timeline"}),
+            json!({"op": "set", "trigger": "gesture", "roles": [0, 3], "gesture": "direction.right", "command": "playback.toggle", "context": "Timeline"}),
+            json!({"op": "set", "trigger": "area", "roles": [0, 2], "area": "add", "context": "MediaBrowser"}),
+            json!({"op": "set", "trigger": "hold", "roles": [4], "command": "playhead.end", "modifiers": 1}),
+            json!({"op": "set", "roles": [3, 4], "command": "effects.apply", "params": {"effect": "blur"}, "context": "Effects"}),
+        ] {
+            s.execute("surface.gesture.combo", combo).unwrap();
+        }
+        let before = s.execute("surface.gesture.profile", json!({"op": "save"})).unwrap();
+        assert!(dir.join(crate::surface_profile::dir_for(&dir)).exists() || crate::surface_profile::dir_for(&dir).join(SIDECAR).exists());
+        // a new process: fresh state, the profiles read back from disk
+        crate::surface_runtime::reset();
+        reset();
+        let mut again = Session { prefs_path: Some(prefs_path), ..Session::default() };
+        let warnings = crate::surface_profile::load_into(&mut again.prefs.control_surfaces, &crate::surface_profile::dir_for(&dir));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let after = again.execute("surface.gesture.inspect", json!({})).unwrap();
+        for key in ["enabled", "armed", "hand", "thresholds", "hud", "mappings", "combinations", "comboWarnings", "templates"] {
+            assert_eq!(after[key], before[key], "{key} after a restart");
+        }
+        let names = |view: &Value| view["learned"].as_array().unwrap().iter().map(|b| (b["code"].clone(), b["name"].clone())).collect::<Vec<_>>();
+        assert_eq!(names(&after), names(&before), "learned buttons and their names");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// AC-05 (engine side, synthetic): release → `surfaceAction` for a mapped stroke. The plan's
+    /// p95 ≤ 10 ms is measured on the reference machine (deferred); this keeps the same bound
+    /// as a CI guard and prints the figure for the MG6 report.
+    #[test]
+    fn mg6_release_to_surface_action_p95_stays_within_the_bound() {
+        let mut s = session();
+        learn_side_buttons(&mut s);
+        s.execute("surface.gesture.configure", json!({"armed": true})).unwrap();
+        s.execute("surface.gesture.map", json!({"op": "set", "id": "direction.right", "command": "playback.toggle", "context": "Timeline"})).unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [0, 1], "command": "playback.stop", "context": "Timeline"}))
+            .unwrap();
+        let _ = taken();
+        let mut micros: Vec<u128> = Vec::new();
+        for round in 0..400u64 {
+            let t = 100_000_000_000 + round * 1_000_000_000;
+            sample(&mut s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t, "from": "window", "widget": "timeline.canvas"}));
+            for step in 1..=8u64 {
+                sample(&mut s, json!({"op": "move", "x": 15 * step, "y": 0, "tNs": t + 20_000_000 * step, "from": "window", "widget": "timeline.canvas"}));
+            }
+            let start = Instant::now();
+            let reply =
+                sample(&mut s, json!({"op": "release", "code": 8, "x": 120, "y": 0, "tNs": t + 200_000_000, "from": "window", "widget": "timeline.canvas"}));
+            micros.push(start.elapsed().as_micros());
+            assert_eq!(reply["injected"]["feedback"]["command"], "playback.toggle");
+        }
+        assert_eq!(taken_commands().len(), 400);
+        micros.sort_unstable();
+        let p95 = micros[micros.len() * 95 / 100 - 1];
+        eprintln!("MG6 engine release→surfaceAction: median {} µs, p95 {} µs, max {} µs (n=400)", micros[200], p95, micros[399]);
+        assert!(p95 <= 10_000, "p95 {p95} µs");
+    }
+
+    /// Plan §16 focus loss and device disconnect (the Qt path has one pointer; a disconnect
+    /// reaches the engine as a focus loss): held, waiting and GUI-owned buttons all go up with
+    /// no command, and the next plain click is MG4's again.
+    #[test]
+    fn mg6_focus_loss_in_every_state_leaves_nothing_held() {
+        let mut s = armed_with_side_buttons();
+        s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [0, 1], "command": "playback.stop", "context": "Timeline"}))
+            .unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "set", "roles": [3, 4], "command": "playback.toggle", "context": "Timeline"})).unwrap();
+        s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "hold", "roles": [3], "command": "playhead.end", "context": "Timeline"})).unwrap();
+        let t = 200_000_000_000u64;
+        let states: Vec<Vec<Value>> = vec![
+            vec![json!({"op": "press", "code": 1, "tNs": t, "probe": true})],
+            vec![json!({"op": "press", "code": 1, "tNs": t, "probe": true}), json!({"op": "press", "code": 2, "tNs": t + 10, "claimed": true})],
+            vec![json!({"op": "press", "code": 8, "tNs": t})],
+            vec![json!({"op": "press", "code": 8, "tNs": t}), json!({"op": "move", "x": 50, "y": 0, "tNs": t + 50_000_000})],
+        ];
+        for (index, steps) in states.into_iter().enumerate() {
+            let base = t + index as u64 * 10_000_000_000;
+            for mut step in steps {
+                step["tNs"] = json!(step["tNs"].as_u64().unwrap() + index as u64 * 10_000_000_000);
+                window(&mut s, step);
+            }
+            let _ = taken();
+            let lost = window(&mut s, json!({"op": "focus", "tNs": base + 300_000_000}));
+            assert!(lost["buttons"].as_array().unwrap().iter().all(|b| b["pressed"] == false), "state {index}: {lost}");
+            assert_eq!(lost["buttonClaims"], json!([]), "state {index}");
+            assert!(taken().is_empty(), "state {index}: the focus loss runs nothing");
+            // late releases of the buttons that were down, and a long wait: still nothing
+            for code in [1, 2, 8] {
+                window(&mut s, json!({"op": "release", "code": code, "tNs": base + 400_000_000}));
+            }
+            window(&mut s, json!({"op": "tick", "tNs": base + 5_000_000_000}));
+            assert!(taken().is_empty(), "state {index}: nothing after the focus loss");
+        }
+    }
+
+    /// Plan §23 "hosszú használat" and §26 "input state beragadás": a long pseudo-random stream
+    /// of window and editor samples, probes and claims never panics, keeps the trail bounded,
+    /// and a focus loss always leaves every button up and nothing claimed.
+    #[test]
+    fn mg6_a_long_random_stream_never_sticks() {
+        let mut s = armed_with_side_buttons();
+        s.execute("surface.gesture.combo", json!({"op": "set", "trigger": "rocker", "roles": [0, 1], "command": "playback.stop", "context": "Timeline"}))
+            .unwrap();
+        s.execute(
+            "surface.gesture.combo",
+            json!({"op": "set", "trigger": "gesture", "roles": [0, 3], "gesture": "direction.right", "command": "playback.toggle", "context": "Timeline"}),
+        )
+        .unwrap();
+        s.execute(
+            "surface.gesture.combo",
+            json!({"op": "set", "trigger": "wheel", "roles": [3], "wheel": "up", "command": "view.zoomIn", "context": "Timeline"}),
+        )
+        .unwrap();
+        s.execute("surface.gesture.map", json!({"op": "set", "id": "direction.left", "command": "playhead.prevEdit", "context": "Timeline"})).unwrap();
+        let mut seed: u64 = 0x5eed_cfa4;
+        let mut next = |bound: u64| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) % bound
+        };
+        let mut t = 300_000_000_000u64;
+        let widgets = ["timeline.canvas", "mediaBrowser.list", "panel.Effects", "settings.controlSurfaces.gesture.pad"];
+        for round in 0..20_000u32 {
+            t += 1_000_000 + next(40_000_000);
+            let code = [1u64, 2, 4, 8, 16, 32][next(6) as usize];
+            let op = ["press", "release", "move", "move", "move", "wheel", "tick", "cancel"][next(8) as usize];
+            let mut body = json!({
+                "op": op, "x": next(800) as i64 - 400, "y": next(600) as i64 - 300, "tNs": t,
+                "from": if next(5) == 0 { "editor" } else { "window" },
+                "widget": widgets[next(widgets.len() as u64) as usize],
+                "conflict": next(10) == 0,
+                "modifiers": if next(8) == 0 { 1 } else { 0 },
+            });
+            if matches!(op, "press" | "release") {
+                body["code"] = json!(code);
+            }
+            if op == "press" && code == 1 && next(2) == 0 {
+                body["probe"] = json!(true);
+            }
+            if op == "press" && next(3) == 0 {
+                body["claimed"] = json!(true);
+            }
+            if op == "wheel" {
+                body["dy"] = json!([120, -120, 240, 960][next(4) as usize]);
+            }
+            let reply = s.execute("surface.gesture.sample", body);
+            if let Ok(view) = &reply {
+                assert!(view["hudFrame"]["trail"].as_array().map_or(0, Vec::len) <= 64, "round {round}");
+            }
+            if round % 97 == 96 {
+                let _ = taken();
+                let lost = window(&mut s, json!({"op": "focus", "tNs": t}));
+                assert!(lost["buttons"].as_array().unwrap().iter().all(|b| b["pressed"] == false), "round {round}: {lost}");
+                assert_eq!(lost["buttonClaims"], json!([]), "round {round}");
+                assert_eq!(lost["wheelClaims"], json!([]), "round {round}");
+                assert!(taken().is_empty(), "round {round}: a focus loss runs nothing");
+            }
+        }
+        let _ = taken();
+    }
+
+    /// MG6 D1: the learned table is stored (`learnedButtons`), an older file without it loads
+    /// and leaves the table alone, suspicious rows are skipped, and a profile delete drops it.
+    #[test]
+    fn mg6_learned_buttons_load_from_old_and_hostile_files_and_go_with_delete() {
+        let dir = crate::media_test_util::tmp_dir("gesture-mg6-learned");
+        let prefs_path = dir.join("preferences.json");
+        crate::surface_runtime::reset();
+        reset();
+        let mut s = Session { prefs_path: Some(prefs_path.clone()), ..Session::default() };
+        learn_side_buttons(&mut s);
+        s.execute("surface.gesture.profile", json!({"op": "save"})).unwrap();
+        let sidecar = crate::surface_profile::dir_for(&dir).join(SIDECAR);
+        let saved: Value = serde_json::from_slice(&std::fs::read(&sidecar).unwrap()).unwrap();
+        assert_eq!(saved["learnedButtons"], json!([{"code": 8, "role": 3}, {"code": 16, "role": 4}]));
+
+        // a new process reads the table back: code 8 is learned-0 again without a Learn
+        crate::surface_runtime::reset();
+        reset();
+        let mut again = Session { prefs_path: Some(prefs_path), ..Session::default() };
+        again.execute("surface.gesture.configure", json!({"enabled": true})).unwrap();
+        let pressed = sample(&mut again, json!({"op": "press", "code": 8, "tNs": 5_000, "from": "editor"}));
+        assert_eq!(pressed["button"]["role"], "learned-0");
+        sample(&mut again, json!({"op": "release", "code": 8, "tNs": 6_000, "from": "editor"}));
+        assert_eq!(with_ui(|ui| ui.runtime.learned_table()), vec![(8, 0), (16, 1)]);
+
+        // an older file without the field: the running table stays
+        let mut old = saved.clone();
+        old.as_object_mut().unwrap().remove("learnedButtons");
+        with_ui(|ui| apply_sidecar_to(ui, &old)).unwrap();
+        assert_eq!(with_ui(|ui| ui.runtime.learned_table()), vec![(8, 0), (16, 1)]);
+
+        // a hostile file: only the sound rows come back
+        let mut rows = vec![
+            json!({"code": 8, "role": 3}),
+            json!({"code": 1, "role": 5}),
+            json!({"code": 32, "role": 2}),
+            json!({"code": 8, "role": 6}),
+            json!({"code": 64, "role": 3}),
+            json!({"code": "x", "role": 7}),
+            json!({"code": 0, "role": 8}),
+            json!({"code": 128, "role": 4}),
+        ];
+        rows.extend((0..300u32).map(|i| json!({"code": 1_000 + i, "role": 100 + i})));
+        let mut hostile = saved.clone();
+        hostile["learnedButtons"] = Value::Array(rows);
+        with_ui(|ui| apply_sidecar_to(ui, &hostile)).unwrap();
+        let table = with_ui(|ui| ui.runtime.learned_table());
+        assert_eq!(table[..2], [(8, 0), (128, 1)]);
+        assert_eq!(table.len(), 2 + (MAX_LEARNED_ROWS - 8), "rows past the limit are not read");
+
+        // delete: the roles go at once, and the stored table is empty
+        let deleted = again.execute("surface.gesture.profile", json!({"op": "delete"})).unwrap();
+        assert!(deleted["learned"].as_array().unwrap().is_empty());
+        assert!(with_ui(|ui| ui.runtime.learned_table()).is_empty());
+        let stored: Value = serde_json::from_slice(&std::fs::read(&sidecar).unwrap()).unwrap();
+        assert_eq!(stored["learnedButtons"], json!([]));
+        let plain = sample(&mut again, json!({"op": "press", "code": 8, "tNs": 9_000, "from": "editor"}));
+        assert_ne!(plain["button"]["role"], "learned-0");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MG6 D3: the HUD trail is a rolling window of the latest 64 points, it does not stop.
+    #[test]
+    fn mg6_the_hud_trail_follows_the_latest_points() {
+        let mut s = armed_with_side_buttons();
+        let t = 400_000_000_000u64;
+        window(&mut s, json!({"op": "press", "code": 8, "x": 0, "y": 0, "tNs": t}));
+        let mut last = Value::Null;
+        for step in 1..=200i64 {
+            last = window(&mut s, json!({"op": "move", "x": step, "y": 0, "tNs": t + 1_000_000 * step as u64}));
+        }
+        let trail = last["hudFrame"]["trail"].as_array().unwrap().clone();
+        assert_eq!(trail.len(), HUD_TRAIL);
+        assert_eq!(trail.last().unwrap(), &json!([200, 0]));
+        assert_eq!(trail.first().unwrap(), &json!([137, 0]));
+        window(&mut s, json!({"op": "release", "code": 8, "x": 200, "y": 0, "tNs": t + 300_000_000}));
+    }
+
+    /// MG6 D2 (engine side): the window now sends window coordinates. Recognition is relative,
+    /// so the same stroke gives the same command wherever it starts.
+    #[test]
+    fn mg6_recognition_does_not_depend_on_the_coordinate_origin() {
+        let mut s = armed_with_side_buttons();
+        s.execute("surface.gesture.map", json!({"op": "set", "id": "direction.right", "command": "playback.toggle", "context": "Timeline"})).unwrap();
+        let _ = taken();
+        for (round, (ox, oy)) in [(0i64, 0i64), (640, 360), (-300, -200)].into_iter().enumerate() {
+            let t = 500_000_000_000u64 + round as u64 * 10_000_000_000;
+            window(&mut s, json!({"op": "press", "code": 8, "x": ox, "y": oy, "tNs": t}));
+            for step in 1..=8i64 {
+                window(&mut s, json!({"op": "move", "x": ox + 15 * step, "y": oy, "tNs": t + 20_000_000 * step as u64}));
+            }
+            let reply = window(&mut s, json!({"op": "release", "code": 8, "x": ox + 120, "y": oy, "tNs": t + 200_000_000}));
+            assert_eq!(reply["injected"]["feedback"]["command"], "playback.toggle", "origin ({ox}, {oy})");
+        }
+        assert_eq!(taken_commands(), ["playback.toggle", "playback.toggle", "playback.toggle"]);
     }
 }
