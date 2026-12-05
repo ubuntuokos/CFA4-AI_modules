@@ -98,20 +98,11 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Import from Media Browser",
             &["File"],
             Some("Cmd+Alt+I"),
-            r#"{"paths":[str]?,"imageSequence":bool?}"#,
+            r#"{"paths":[str]?,"imageSequence":bool?,"bin":id?}"#,
             always,
-            |s, p| {
-                // the Media Browser's selection unless `paths` are given
-                let paths = match p.get("paths").and_then(Value::as_array) {
-                    Some(a) => a.clone(),
-                    None => s.browser.selection.iter().map(|x| json!(x)).collect(),
-                };
-                if paths.is_empty() {
-                    return Err(bad("file.importFromMediaBrowser", "select files in the Media Browser"));
-                }
-                let seq = p.get("imageSequence").and_then(Value::as_bool).unwrap_or(false);
-                s.execute("file.import", json!({"paths": paths, "imageSequence": seq}))
-            },
+            // AC-17 (István Horváth, 2026-12-05): the File item runs `mediaBrowser.import`, the command the
+            // Media Browser and a gesture call: the selection unless `paths` are given, a folder becomes a bin
+            |s, p| s.execute("mediaBrowser.import", p.clone()),
         ),
         // File ▸ Import with "Image Sequence" checked (the UI asks for the first frame).
         spec("file.importImageSequence", "Import Image Sequence…", &["File"], None, r#"{"path":str,"bin":binId?}"#, always, |s, p| {
