@@ -165,6 +165,8 @@ const LAYERS: &[(&str, u8)] = &[
     ("speech", 2),
     ("tts", 2),
     ("tts-text", 2),
+    ("conlang", 2),
+    ("accel", 1),
     ("interchange", 2),
     ("rawadapter", 2),
     ("render", 3),
