@@ -45,6 +45,7 @@ cpal = "0.17"
 # Files and images on the system clipboard for Paste (#611); egui already uses it for text.
 arboard = "3"
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+chrono = { workspace = true, features = ["clock"] }
 sys-locale = "0.3"
 # Help menu / About links in the system browser (MIT).
 open = "5"

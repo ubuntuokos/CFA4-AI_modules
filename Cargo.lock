@@ -1166,6 +1166,7 @@ dependencies = [
  "cfa4-render",
  "cfa4-time",
  "cfa4-ui-egui",
+ "chrono",
  "cpal",
  "eframe",
  "egui",
