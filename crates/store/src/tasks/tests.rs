@@ -50,6 +50,7 @@ fn task(id: &str, vram_gib: u64) -> NewTask {
         missed: MissedStart::RunLate,
         resumable: true,
         time_zone: None,
+        batch_key: None,
     }
 }
 
@@ -242,141 +243,84 @@ async fn a_task_whose_worker_dies_while_cancelling_frees_its_resources() {
     assert_eq!(m.held_count(), 0);
 }
 
-/// The behaviour every [`crate::TaskBackend`] must have, whatever it stores the queue in.
-async fn contract<B: crate::TaskBackend>(backend: &B) {
-    let mut manager = manager();
-    let monitor = Monitor::default();
-    let submitted = backend.submit(task("c-1", 1), 0).await.expect("submit");
-    assert_eq!(submitted.state, State::Queued);
-    assert!(matches!(backend.submit(task("c-1", 1), 0).await, Err(StoreError::Queue { error: QueueError::DuplicateId { .. } })));
-    assert!(backend.get("nope").await.expect("get").is_none());
-
-    let events = backend.tick(1, "w", &mut manager, &snap(), &monitor).await.expect("tick");
-    assert_eq!(events.iter().filter(|e| matches!(e, QueueEvent::Started { .. })).count(), 1);
-    let running = backend.get("c-1").await.expect("get").expect("task");
-    assert_eq!(running.state, State::Running);
-    assert!(backend.checkpoint("c-1", "other", 1).await.is_err(), "only the lease owner checkpoints");
-    backend.checkpoint("c-1", "w", 1).await.expect("checkpoint");
-    backend.renew("c-1", "w", 2).await.expect("renew");
-
-    // a stale version is refused and changes nothing
-    assert!(backend.pause("c-1", running.version.saturating_add(7), 3).await.is_err());
-    assert_eq!(backend.get("c-1").await.expect("get").map(|t| t.state), Some(State::Running));
-
-    backend.finish("c-1", "w", State::Succeeded, 4, "done", &mut manager).await.expect("finish");
-    assert_eq!(backend.get("c-1").await.expect("get").map(|t| t.state), Some(State::Succeeded));
-    // the reservation came back: a second task of the same size starts
-    backend.submit(task("c-2", 1), 5).await.expect("submit");
-    let events = backend.tick(6, "w", &mut manager, &snap(), &monitor).await.expect("tick");
-    assert_eq!(events.iter().filter(|e| matches!(e, QueueEvent::Started { .. })).count(), 1);
-}
-
 #[tokio::test]
-async fn the_memory_backend_follows_the_contract_without_a_server() {
-    contract(&crate::MemoryTaskStore::new(QueueConfig::default())).await;
-}
-
-#[tokio::test]
-async fn the_postgres_backend_follows_the_same_contract() {
+async fn the_outbox_goes_out_at_least_once_and_in_order() {
     let Some((_db, store)) = setup().await else { return };
-    contract(&store.tasks(QueueConfig::default())).await;
+    let q = store.tasks(QueueConfig::default());
+    let (s, mon) = (snap(), Monitor::default());
+    let mut m = manager();
+    q.submit(task("a", 2), 0).await.unwrap();
+    q.tick(1, "sup", &mut m, &s, &mon).await.unwrap();
+    q.finish("a", "sup", State::Succeeded, 2, "done", &mut m).await.unwrap();
+    let relay = store.outbox();
+    let pending = relay.pending().await.unwrap();
+    assert!(pending >= 3, "queued→running, the Started event, running→succeeded: {pending}");
+    // the publisher fails after the first event: only that one is marked
+    let sent = relay.relay_once(10, |events| async move { if events.is_empty() { Err("empty".into()) } else { Ok(1) } }).await.unwrap();
+    assert_eq!((sent, relay.pending().await.unwrap()), (1, pending - 1));
+    // a publisher that errors marks nothing: the events come again
+    assert!(relay.relay_once(10, |_| async { Err::<usize, _>("fabric down".to_owned()) }).await.is_err());
+    assert_eq!(relay.pending().await.unwrap(), pending - 1);
+    // the rest, in outbox order
+    let mut seen = Vec::new();
+    let n = relay
+        .relay_once(100, |events| {
+            seen = events.iter().map(|e| (e.id, e.subject.clone())).collect::<Vec<_>>();
+            let n = events.len();
+            async move { Ok(n) }
+        })
+        .await
+        .unwrap();
+    assert_eq!(n as i64, pending - 1);
+    assert!(seen.windows(2).all(|w| w[0].0 < w[1].0), "{seen:?}");
+    assert!(seen.iter().any(|(_, s)| s == "cfa4.execution.job.succeeded"), "{seen:?}");
+    assert_eq!(relay.pending().await.unwrap(), 0);
+    assert_eq!(relay.relay_once(10, |_| async { Ok(0) }).await.unwrap(), 0, "nothing left");
+    assert_eq!(relay.prune(0).await.unwrap(), u64::try_from(pending).unwrap());
 }
 
 #[tokio::test]
-async fn the_time_columns_are_timestamptz_and_migrate_both_ways_keeping_the_milliseconds() {
+async fn a_scheduler_is_woken_by_changes_not_by_polling() {
+    use crate::listen::Wake;
+    use std::time::Duration;
     let Some((_db, store)) = setup().await else { return };
-    let tasks = store.tasks(QueueConfig::default());
-    let t = tasks.submit(task("t-time", 1), 1_700_000_123_456).await.expect("submit");
-    assert_eq!(t.submitted_at, 1_700_000_123_456);
-    let ms = |col: &'static str| format!("SELECT (extract(epoch from {col}) * 1000)::bigint FROM tasks.task WHERE id = 't-time'");
-    assert_eq!(count(&store, &ms("submitted_at")).await, 1_700_000_123_456);
-    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'tasks' AND table_name IN ('task', 'transition') AND column_name IN ('submitted_at', 'start_at', 'lease_until', 'at') AND data_type = 'timestamp with time zone'").await, 4);
-    // back to the bigint columns of step 2 and forward again: the stored values survive
-    assert_eq!(store.rollback("tasks").await.expect("down"), Some(6));
-    assert_eq!(store.rollback("tasks").await.expect("down"), Some(5));
-    assert_eq!(store.rollback("tasks").await.expect("down"), Some(4));
-    assert_eq!(store.rollback("tasks").await.expect("down"), Some(3));
-    assert_eq!(count(&store, "SELECT submitted_at FROM tasks.task WHERE id = 't-time'").await, 1_700_000_123_456);
-    assert_eq!(store.migrate().await.expect("up"), vec![("tasks".to_owned(), 3), ("tasks".to_owned(), 4), ("tasks".to_owned(), 5), ("tasks".to_owned(), 6)]);
-    assert_eq!(count(&store, &ms("submitted_at")).await, 1_700_000_123_456);
-    // the queue still runs on the converted columns
-    let mut manager = manager();
-    let monitor = Monitor::default();
-    let events = tasks.tick(1_700_000_200_000, "w1", &mut manager, &snap(), &monitor).await.expect("tick");
-    assert!(!events.is_empty() || tasks.get("t-time").await.expect("get").is_some());
-    assert!(count(&store, "SELECT count(*) FROM tasks.transition WHERE at IS NOT NULL").await >= 0);
-}
-
-#[tokio::test]
-async fn the_schedule_follows_the_task_and_checkpoints_estimates_and_runs_are_recorded() {
-    use super::{EstimateBasis, RunRecord};
-    use cfa4_tasks::Confidence;
-    let Some((_db, store)) = setup().await else { return };
-    let tasks = store.tasks(QueueConfig::default());
-    let mut at = task("t-sched", 1);
-    at.start = StartMode::At { at: 2_000_000_000_000 };
-    at.missed = MissedStart::NextSlot;
-    at.time_zone = Some("Europe/Budapest".into());
-    let t = tasks.submit(at, 1_700_000_000_000).await.expect("submit");
-    let row = |col: &str| format!("SELECT {col} FROM tasks.schedule WHERE task_id = 't-sched'");
-    assert_eq!(
-        count(
-            &store,
-            "SELECT count(*) FROM tasks.schedule WHERE task_id = 't-sched' AND mode = 'at' AND if_missed = 'next_slot' AND time_zone = 'Europe/Budapest'"
-        )
-        .await,
-        1
-    );
-    assert_eq!(count(&store, &row("(extract(epoch from start_at) * 1000)::bigint")).await, 2_000_000_000_000);
-    tasks.reschedule("t-sched", t.version, 2_100_000_000_000, 1_700_000_001_000).await.expect("reschedule");
-    assert_eq!(count(&store, &row("(extract(epoch from start_at) * 1000)::bigint")).await, 2_100_000_000_000);
-
-    // estimates: the newest is the current one; an inverted range is refused
-    assert_eq!(tasks.current_estimate("t-sched").await.expect("none"), None);
-    tasks.record_estimate("t-sched", 60, 120, Confidence::Low, EstimateBasis::Manifest).await.expect("first");
-    tasks.record_estimate("t-sched", 80, 90, Confidence::Medium, EstimateBasis::History).await.expect("second");
-    let e = tasks.current_estimate("t-sched").await.expect("get").expect("there");
-    assert_eq!((e.min_s, e.max_s, e.confidence, e.basis), (80, 90, Confidence::Medium, EstimateBasis::History));
-    assert!(tasks.record_estimate("t-sched", 10, 5, Confidence::Low, EstimateBasis::Manifest).await.is_err());
-    assert!(tasks.record_estimate("unknown-task", 1, 2, Confidence::Low, EstimateBasis::Manifest).await.is_err(), "an unknown task has no estimate");
-
-    // run history: newest first, by implementation and hardware
-    let run = |n: u64, hw: &str| RunRecord {
-        task_id: "t-sched".into(),
-        implementation: "whisper".into(),
-        path: "gpu".into(),
-        hardware: hw.into(),
-        input_bytes: n,
-        duration_ms: n * 10,
-        peak_ram_bytes: 1 << 30,
-        peak_vram_bytes: 2 << 30,
-    };
-    for n in 1..=3 {
-        tasks.record_run(&run(n, "rtx3060")).await.expect("run");
+    let mut listener = store.listen().await.unwrap();
+    assert_eq!(listener.wait(Duration::from_millis(50)).await, Wake::Timeout);
+    let q = store.tasks(QueueConfig::default());
+    q.submit(task("x", 2), 0).await.unwrap();
+    q.submit(task("y", 2), 0).await.unwrap();
+    match listener.wait(Duration::from_secs(5)).await {
+        Wake::Changed(ids) => {
+            // both commits may arrive in one wake-up or two
+            assert!(ids.first().is_some_and(|i| i == "x"), "{ids:?}");
+        }
+        other => panic!("expected a wake-up, got {other:?}"),
     }
-    tasks.record_run(&run(9, "other")).await.expect("run");
-    let runs = tasks.runs_for("whisper", "rtx3060", 2).await.expect("runs");
-    assert_eq!(runs.iter().map(|r| r.input_bytes).collect::<Vec<_>>(), [3, 2]);
-    assert!(tasks.record_run(&RunRecord { implementation: String::new(), ..run(1, "x") }).await.is_err());
-    assert!(tasks.record_run(&RunRecord { duration_ms: u64::MAX, ..run(1, "x") }).await.is_err());
+    let _ = listener.wait(Duration::from_millis(200)).await;
+    // a user's change wakes it too
+    let v = q.get("x").await.unwrap().unwrap().version;
+    q.cancel("x", v, 1).await.unwrap();
+    assert_eq!(listener.wait(Duration::from_secs(5)).await, Wake::Changed(vec!["x".into()]));
+    // a rolled-back change does not
+    assert!(q.cancel("x", v, 2).await.is_err());
+    assert_eq!(listener.wait(Duration::from_millis(100)).await, Wake::Timeout);
 }
 
 #[tokio::test]
-async fn a_stage_is_recorded_once_with_its_cache_key_and_deleting_a_task_removes_its_rows() {
+async fn a_missed_start_moves_to_its_next_local_slot_in_the_store() {
+    use cfa4_tasks::StartMode;
     let Some((_db, store)) = setup().await else { return };
-    let tasks = store.tasks(QueueConfig::default());
-    let (mut manager, monitor) = (manager(), Monitor::default());
-    tasks.submit(task("t-stage", 1), 1_700_000_000_000).await.expect("submit");
-    tasks.tick(1_700_000_000_000, "w1", &mut manager, &snap(), &monitor).await.expect("tick");
-    tasks.checkpoint_keyed("t-stage", "w1", 0, Some("blake3-abc")).await.expect("stage 0");
-    tasks.checkpoint_keyed("t-stage", "w1", 0, Some("other")).await.expect("stage 0 again is harmless");
-    tasks.checkpoint("t-stage", "w1", 1).await.expect("stage 1");
-    assert_eq!(count(&store, "SELECT count(*) FROM tasks.checkpoint WHERE task_id = 't-stage'").await, 2);
-    assert_eq!(count(&store, "SELECT count(*) FROM tasks.checkpoint WHERE task_id = 't-stage' AND stage = 0 AND cache_key = 'blake3-abc'").await, 1);
-    assert!(tasks.checkpoint_keyed("t-stage", "w1", 2, Some("")).await.is_err());
-    assert!(tasks.checkpoint_keyed("t-stage", "someone-else", 3, None).await.is_err(), "only the lease owner records a stage");
-    assert_eq!(count(&store, "SELECT count(*) FROM tasks.checkpoint WHERE task_id = 't-stage'").await, 2);
-    let client = store.client().await.expect("client");
-    client.execute("DELETE FROM tasks.task WHERE id = 't-stage'", &[]).await.expect("delete");
-    assert_eq!(count(&store, "SELECT (SELECT count(*) FROM tasks.checkpoint) + (SELECT count(*) FROM tasks.schedule WHERE task_id = 't-stage')").await, 0);
+    let q = store.tasks(QueueConfig::default());
+    // 02:00 Budapest on 2026-11-12 is 01:00 UTC; CFA4 was off until 09:00 local
+    let planned: u64 = 1_794_445_200_000;
+    let woke = planned + 7 * 3_600_000;
+    let new = NewTask { start: StartMode::At { at: planned }, missed: MissedStart::NextSlot, time_zone: Some("Europe/Budapest".into()), ..task("night", 2) };
+    q.submit(new, 0).await.unwrap();
+    let mut m = manager();
+    let e = q.tick(woke, "sup", &mut m, &snap(), &Monitor::default()).await.unwrap();
+    let next = planned + 24 * 3_600_000;
+    assert!(e.contains(&QueueEvent::Missed { id: "night".into(), scheduled_at: planned, action: MissedStart::NextSlot, next_at: Some(next) }), "{e:?}");
+    let t = q.get("night").await.unwrap().unwrap();
+    assert_eq!((t.state, t.start, t.time_zone.as_deref()), (State::Scheduled, StartMode::At { at: next }, Some("Europe/Budapest")));
+    assert_eq!(count(&store, &format!("SELECT count(*) FROM tasks.task WHERE id = 'night' AND start_at = {next}")).await, 1, "the indexed column moved too");
 }

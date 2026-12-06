@@ -10,6 +10,8 @@
 //!   depend on the database, only the queue and the AI do (`docs/rules/never-crash.md` §0).
 //! - [`Store::migrate`] brings every component's schema up to date, [`Store::rollback`] takes
 //!   one step back; each step runs in its own transaction.
+//! - [`Store::listen`] wakes a scheduler when a task is added or changed (`LISTEN`, so it does
+//!   not poll); [`outbox::Relay`] hands the outbox events to the Event Fabric, at least once.
 //! - [`tasks::TaskStore`] keeps the `cfa4-tasks` queue in the `tasks` schema. The queue's rules
 //!   live in [`cfa4_tasks::Queue`] only: every operation locks the rows it touches
 //!   (`FOR UPDATE`, the scheduler with `SKIP LOCKED`), runs the same rule on them, and writes back
@@ -26,9 +28,7 @@ pub mod backend;
 pub mod cache;
 pub mod dbtoml;
 pub mod listen;
-pub mod mi;
 pub mod migrate;
-pub mod mirror;
 pub mod outbox;
 pub(crate) mod role;
 pub mod setup;
@@ -335,7 +335,8 @@ impl std::error::Error for StoreError {}
 #[derive(Clone)]
 pub struct Store {
     pool: Pool,
-    config: StoreConfig,
+    /// For the dedicated `LISTEN` connection ([`Store::listen`]).
+    pg: tokio_postgres::Config,
 }
 
 impl Store {
@@ -353,10 +354,11 @@ impl Store {
         let mut pool_config = PoolConfig::new(config.pool_size.clamp(1, 64));
         pool_config.timeouts = Timeouts { wait: Some(timeout), create: Some(timeout), recycle: Some(timeout) };
         pg.pool = Some(pool_config);
+        let listen_config = pg.get_pg_config().map_err(StoreError::unavailable)?;
         let pool = pg.create_pool(Some(Runtime::Tokio1), NoTls).map_err(StoreError::unavailable)?;
         let client = pool.get().await.map_err(StoreError::unavailable)?;
         client.simple_query("SELECT 1").await.map_err(StoreError::unavailable)?;
-        Ok(Store { pool, config: config.clone() })
+        Ok(Store { pool, pg: listen_config })
     }
 
     pub(crate) async fn client(&self) -> Result<deadpool_postgres::Object, StoreError> {
@@ -374,30 +376,9 @@ impl Store {
         migrate::down(self, component).await
     }
 
-    /// A connection of its own that listens for task changes (the scheduler's wake-up).
+    /// Wake-ups for a scheduler: a connection of its own that listens on [`tasks::CHANNEL`].
     pub async fn listen(&self) -> Result<listen::Listener, StoreError> {
-        let mut pg = tokio_postgres::Config::new();
-        pg.host(&self.config.host).port(self.config.port).user(&self.config.user).dbname(&self.config.dbname).application_name("cfa4-listen");
-        pg.connect_timeout(Duration::from_millis(self.config.connect_timeout_ms.max(1)));
-        if let Some(p) = &self.config.password {
-            pg.password(p);
-        }
-        listen::Listener::connect(&pg).await
-    }
-
-    /// The AI job store, model registry and licence acceptances in the `ai` schema.
-    pub fn ai(&self) -> ai::AiStore {
-        ai::AiStore::new(self.clone())
-    }
-
-    /// The Media Intelligence index in the `mi` schema.
-    pub fn mi(&self) -> mi::MiStore {
-        mi::MiStore::new(self.clone())
-    }
-
-    /// The cache index in the `cache` schema.
-    pub fn cache(&self) -> cache::CacheIndex {
-        cache::CacheIndex::new(self.clone())
+        listen::Listener::connect(&self.pg).await
     }
 
     /// The task queue in the `tasks` schema.

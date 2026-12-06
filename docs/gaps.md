@@ -257,7 +257,7 @@ distributions are not targets.
   music onsets) need no model beyond beat detection.
 - **Needs:** openly licensed models we can ship. **150–300 h.**
 - **Candidates from the marketing-video review (2026-10-26)** (ideas only, for the AI plan; the
-  non-AI parts of that review are implemented, see [marketing-tools.md](marketing-tools.md)):
+  non-AI parts of that review are implemented, see [marketing-tools.md](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/marketing-tools.md) in CFA4-editor):
   - *Promo first cut from a brief or a website:* an agent writes the story and shot list and builds
     the sequence through the control channel / MCP (beat markers, graphics, Text Animators, Batch
     Variants are already drivable). Needs an LLM; CFA4 ships none.
@@ -288,7 +288,7 @@ distributions are not targets.
   - *3D head avatars* driven by face tracking (EffectsSDK review): needs an openly licensed face
     landmark / blendshape model and avatar assets; no candidate checked yet.
   - *AI foley*: MMAudio (code MIT, weights CC BY-NC 4.0): blocked until a commercially usable
-    model exists (see [kdenlive-parity.md](kdenlive-parity.md) 12.1).
+    model exists (see [CFA4-KDENLIVE-PLAN-001](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md) 12.1 in CFA4-editor).
 
 ## G13. Delivery formats
 
@@ -414,9 +414,4 @@ distributions are not targets.
 | 2026-10-12 | minor | G10: OpenEXR PXR24 import |
 | 2026-10-25 | minor | G10: E-AC-3 7.1 (dependent substreams) |
 | 2026-10-24 | minor | G10, G11, G13, G18: CFA4 candidates after the GPL-3.0-or-later switch and the closed plug-in decision (ADR 0003) |
-| 2026-10-27 | minor | Ubuntu 26.04 is the only target (macOS, Windows and RPM dropped): G3, G4, G5, G8 and G9 rewritten, G4 40–80 → 30–60 h, G5 120–200 → 100–170 h, G9 50–90 → 30–60 h |
-| 2026-10-26 | minor | G10: JPEG 2000 MXF import, DCP picture tracks included (#77) |
-| 2026-10-26 | minor | G12: AI candidates from the repository reviews (word-highlight captions, low light, face detection, background matting, foley) |
-| 2026-11-11 | minor | G1: `cfa4-metrics` (CIEDE2000 ΔE, SSIM) as the harness's scoring layer |
-| 2026-11-21 | minor | G18: real codec datamosh (Datamosh transition, Datamosh Bloom effect) |
-| 2026-11-23 | minor | G18: encoder `inter_only` switch, Clean Blocks on the datamosh |
+| 2026-12-06 | minor | G12: AI candidates from the CFA4 Shaders repository reviews (glitch-effect, marketing-video, CFA4 candidates) copied from CFA4-editor `docs/gaps.md` after the repository split |

@@ -30,6 +30,7 @@ cfa4-store = { path = "crates/store" }
 cfa4-conlang = { path = "crates/conlang" }
 cfa4-accel = { path = "crates/accel" }
 cfa4-geom = { path = "crates/geom" }
+cfa4-objtrack = { path = "crates/objtrack" }
 cfa4-color = { path = "crates/color" }
 cfa4-bitstream = { path = "crates/bitstream" }
 cfa4-isobmff = { path = "crates/isobmff" }
@@ -160,6 +161,9 @@ cfa4-engine = { path = "crates/engine" }
 cfa4-ui-egui = { path = "crates/ui-egui" }
 cfa4-automation = { path = "crates/automation" }
 cfa4-platform = { path = "crates/platform" }
+cfa4-accel = { path = "crates/accel" }
+cfa4-tasks = { path = "crates/tasks" }
+cfa4-ai-models = { path = "crates/ai-models" }
 cfa4-testkit = { path = "crates/testkit" }
 cfa4-gstreamer = { path = "crates/gstreamer" }
 cfa4-ffmpeg = { path = "crates/ffmpeg" }

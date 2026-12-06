@@ -1,0 +1,18 @@
+﻿Típusok (#),Donor,"Kód licence (élő, LICENSE fájl)",Mire jó,Korlát,Nyelv,Utolsó commit,Forrás-link,Ellenőrzés dátuma
+"51,54,57,58",ManimCommunity/manim,MIT,2D/vektor/mozgásgrafika motor; már a kiválasztottak között (Manim),,"Python, külön worker",nem sikerült,https://github.com/ManimCommunity/manim,2026-11-27
+"55,56",libresprite/libresprite,GPL-2.0 (a LICENSE.txt szerint; 'vagy későbbi' nem látszik),"Pixel art/sprite szerkesztő; GPL-3 kompatibilitás nem igazolt, ezért csak ötlet, nem donor",NEM használható igazolás nélkül,C++,nem sikerült,https://github.com/libresprite/libresprite,2026-11-27
+"55,56,51,54,57,59,60",airbnb/lottie-web,MIT,Vektor/Lottie animáció lejátszás és renderelés,,JS; headless render,nem sikerült,https://github.com/airbnb/lottie-web,2026-11-27
+"58,59,60,157",motion-canvas/motion-canvas,MIT,"Programozott mozgásgrafika, kinetikus tipográfia, adatvizualizáció",,TypeScript; headless render,nem sikerült,https://github.com/motion-canvas/motion-canvas,2026-11-27
+182-188,blender/blender,GPL (COPYING; verzió a fájlból nem ellenőrizve),"Tudományos, digitális iker, műholdas/időjárás vizualizáció 3D alapon; bpy szkriptelhető",,C/C++/Python,nem sikerült,https://github.com/blender/blender,2026-11-27
+189,google-research/kubric,Apache-2.0,Szintetikus tanítóvideó-generátor (Blender+PyBullet),,Python,nem sikerült,https://github.com/google-research/kubric,2026-11-27
+189,DLR-RM/BlenderProc,GPL-3.0,Szintetikus tanítóvideó/adat Blenderrel,,Python,nem sikerült,https://github.com/DLR-RM/BlenderProc,2026-11-27
+"6,122,124,125,126",librosa/librosa,ISC,"Hang- és zeneanalízis (beat, onset, spektrum)",,Python,nem sikerült,https://github.com/librosa/librosa,2026-11-27
+"125,124,6",CPJKU/beat_this,MIT (kód); a súlyok licence külön ellenőrizendő,Beat/downbeat követés,súly-licenc ellenőrizendő,Python/PyTorch,nem sikerült,https://github.com/CPJKU/beat_this,2026-11-27
+"125,126",aubio/aubio,GPL-3.0,Onset/tempó/hangmagasság valós időben,,"C, Python kötés",nem sikerült,https://github.com/aubio/aubio,2026-11-27
+"125,124",CPJKU/madmom,"kód BSD, modellek CC BY-NC-SA",Beat követés; a modellek NC,"NC nem kizáró; felhasználó tölti le, D12 szerint",Python,nem sikerült,https://github.com/CPJKU/madmom,2026-11-27
+"115,116",gyroflow/gyroflow,GPL-3.0,Stabilizálás és rolling-shutter korrekció giroszkóp/optikai adatból,,Rust,nem sikerült,https://github.com/gyroflow/gyroflow,2026-11-27
+115,georgmartius/vid.stab,LGPL-2.1 vagy későbbi,Videóstabilizálás,,C,nem sikerült,https://github.com/georgmartius/vid.stab,2026-11-27
+"115,116,173",opencv/opencv,Apache-2.0,"Optikai folyam, stabilizálás, vágás/pan-zoom algoritmusok",,C++/Python,nem sikerült,https://github.com/opencv/opencv,2026-11-27
+113,AOMediaCodec/SVT-AV1,BSD-3-Clause-Clear,Film grain szintézis és becslés referencia,,C,nem sikerült,https://github.com/AOMediaCodec/SVT-AV1,2026-11-27
+139,huggingface/diffusers,Apache-2.0,Generatív kompozitálás (inpaint/ControlNet csővezeték),,Python,nem sikerült,https://github.com/huggingface/diffusers,2026-11-27
+191-197,"(a kiválasztott videómodell-projektek: Wan2.1/2.2, FramePack, diffusers)",lásd cfa4-ai-200-ellenorzes.csv,"Architektúra/üzemmód: nem külön megoldás, a videógenerátorok fedik",,,nem sikerült,,2026-11-27

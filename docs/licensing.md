@@ -13,20 +13,15 @@
   licencű kód, és bármely zárt program (Adobe Premiere, DaVinci Resolve) kódja vagy eszközei.
   Ezeknek a képességét saját kóddal vagy külső programként hívva kell megvalósítani.
 - **AGPL választható workerként (tulajdonosi döntés, 2026-11-22; feloldja az általános
-  AGPL-tilalmat):** AGPL-3.0 licencű kód és modell (pl. Ultralytics YOLO) külön letöltött,
+  AGPL-tilalmat):** AGPL-3.0 licencű kód és modell (pl. Ultralytics YOLO) csak külön letöltött,
   választható workerként futhat, saját, homokozóba zárt folyamatban, a nem kereskedelmi workerek
-  mintájára (CFA4-AI_modules ADR 0008 §8). A CFA4 folyamatába nem töltődik be, a CFA4 kódjába nem
-  másolható és nem portolható, és nem lehet alapértelmezés. A worker licence a jegyzékben
-  szerepel, és a worker, valamint minden AGPL-es modell- vagy adatkészlet-komponens megfelelő
-  forrása vele együtt elérhető (AGPL-3.0 13. pont), és a felület megnevezi a licencet.
-- **Fejlesztői eszköz, nem szállított (tulajdonosi döntés, 2026-11-28; CFA4-DEV-CONTEXT-MODE-001, D-CM1):**
-  forrás-hozzáférhető, de nem szabad licencű program (pl. az Elastic License 2.0 alatti Context Mode)
-  a fejlesztői munkamenetben külön folyamatként, pilotként futtatható, ha nincs a CFA4 csomagjaiban,
-  nem függősége a CFA4-nek, nem módosítjuk és nem hosztoljuk szolgáltatásként. A kódja a CFA4-be nem
-  másolható, nem portolható és nem módosítva sem terjeszthető; a képességét saját kóddal valósítjuk meg.
-- **Nincs fizetős rész** (a tulajdonos döntése, 2026-11-08; felváltja a 2026-10-24-i „ingyenes
-  alap, fizetős kiegészítők” modellt): a CFA4 minden része ingyenes és szabadon terjeszthető.
-  Nincs fizetős kiegészítő, fizetős LTS-ág vagy csomag, licenckulcs, vízjel, próbaidő vagy
+  mintájára (ADR 0008 §8). A CFA4 folyamatába nem töltődik be, a CFA4 kódjába nem másolható és nem
+  portolható, nem lehet alapértelmezés; a licence a jegyzékben szerepel; a worker, valamint minden AGPL-es modell- vagy
+  adatkészlet-komponens megfelelő forrása vele együtt
+  elérhető (AGPL-3.0 13. pont), és a felület megnevezi a licencet.
+- **Nincs fizetős rész** (a tulajdonos döntése, 2026-11-08; felváltja a korábbi „ingyenes alap,
+  fizetős kiegészítők” modellt): a CFA4 minden része ingyenes és szabadon terjeszthető. Nincs
+  fizetős kiegészítő vagy worker, fizetős LTS-ág vagy csomag, licenckulcs, vízjel, próbaidő vagy
   használati korlát, és a CFA4-nek nincs kereskedelmi része. A fejlesztés **önkéntes adománnyal**
   támogatható; az adomány semmilyen funkciót nem nyit meg. Zárt (nem GPL) kódmodul – sem a CFA4
   folyamatába betöltődő, sem külön folyamatként futó – nem készül. Részletek: 4. pont.
@@ -108,7 +103,7 @@ Not allowed:
 | Source | Why | Alternative |
 |---|---|---|
 | GPL-2.0-only (e.g. HandBrake, parts of the Linux kernel) | incompatible with GPL-3.0 | call the program as an external process, or reimplement |
-| AGPL-3.0, in CFA4's own code or process | network-use obligations we do not want on the whole product | reimplement; or run it as an optional AGPL worker (below) |
+| AGPL-3.0, in CFA4's own code or process | network-use obligations we do not want on the whole product | reimplement; or run it as an optional AGPL worker in its own process (owner decision 2026-11-22, ADR 0008 §8) |
 | GPL code linked with GPL-incompatible libraries | cannot be distributed | — |
 | Proprietary software (Adobe Premiere, DaVinci Resolve, …) | no licence | reimplement the behaviour from public documentation and observation; never copy code, icons, presets, LUTs or fonts |
 | Unknown / no licence | all rights reserved | ask the author or leave it out |
