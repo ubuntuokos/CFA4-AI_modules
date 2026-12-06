@@ -97,6 +97,7 @@ mod tests {
             missed: MissedStart::RunLate,
             resumable: false,
             time_zone: None,
+            batch_key: None,
         }
     }
 

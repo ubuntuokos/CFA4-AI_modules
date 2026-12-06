@@ -15,6 +15,7 @@ fn new_task(id: &str) -> NewTask {
         missed: MissedStart::RunLate,
         resumable: true,
         time_zone: None,
+        batch_key: None,
     }
 }
 

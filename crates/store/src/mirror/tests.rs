@@ -16,6 +16,7 @@ fn task(id: &str) -> Task {
         missed: MissedStart::RunLate,
         resumable: false,
         time_zone: None,
+        batch_key: None,
     };
     q.submit(new, 1_700_000_000_000).expect("submit").clone()
 }
