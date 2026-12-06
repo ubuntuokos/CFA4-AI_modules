@@ -19,7 +19,7 @@ set -euo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/packaging/ffmpeg-version.env"
 version="$CFA4_FFMPEG_VERSION"
 release_tag="$CFA4_FFMPEG_PREBUILT_TAG"
-base_url="https://github.com/CFA4-video-editor/CinemaFundArchitecture4/releases/download/${release_tag}"
+base_url="https://github.com/ubuntuokos/CFA4-editor/releases/download/${release_tag}"
 prefix=/opt/cfa4/ffmpeg-${version}
 
 if [[ "$(uname -s)" != "Linux" || "$(uname -m)" != "x86_64" ]]; then

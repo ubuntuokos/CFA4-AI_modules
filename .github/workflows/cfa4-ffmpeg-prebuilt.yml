@@ -35,7 +35,7 @@ concurrency:
 jobs:
   build:
     name: FFmpeg release build (${{ matrix.os }})
-    if: ${{ github.repository == 'CFA4-video-editor/CinemaFundArchitecture4' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: ${{ github.repository == 'ubuntuokos/CFA4-editor' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
     strategy:
       fail-fast: false
       matrix:
