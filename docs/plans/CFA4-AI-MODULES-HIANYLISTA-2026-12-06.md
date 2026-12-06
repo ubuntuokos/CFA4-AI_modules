@@ -64,3 +64,5 @@ István szabálya: az AI-alkalmazások helye a CFA4-AI_modules.
 
 - Kész: AI_modules PR #72 (draft): `objtrack` + a 7 terv másolata; gazda-issue #73. A `Rust dependencies (cargo-deny)`, a `cfa4-gate` és a `PostgreSQL 18 store (PG-1)` ellenőrzés piros; a cargo-deny és a gate a `main`-en is piros (javítás: #61), a PG-1 hibáját még nem vizsgáltam végig (a tesztek zöldek, a lépés kilépési kódja 1).
 - Hátra: lásd `CFA4_AI_modules_potlasi_terv_2026-12-06.md` (L2–L10).
+
+8. Az AI-részek elhelyezéséről szóló 3. szakasz javaslatai elfogadva (István, 2026-12-06), ugyanígy a pótlási terv javaslatai (`CFA4_AI_modules_potlasi_terv_2026-12-06.md`).

@@ -40,3 +40,7 @@ L1 (kész) → L2 → L3 → L5/L6 párhuzamosan → L4 → L7 → L9; az L8 és
 1. Jóváhagyod a sorrendet?
 2. L9: melyik példány legyen a forrás (javaslat: az AI-tároló)?
 3. L4 (objtrack törlése a CFA4-editorból): kéred, ha a #72 beolvadt?
+
+## Rögzített döntések (István, 2026-12-06)
+
+A pótlási terv minden javaslata elfogadva, beleértve: L9 a terv-példányoknál az AI-tároló a forrás, a CFA4-editor a másolat; L4 (objtrack törlése a CFA4-editorból) a #72 beolvadása után, István kifejezett kérésével (a 30-as PR-korláton felüli PR-okat István kérte). A sorrend: L1 (kész) → L2 → L3 → L5/L6 → L4 → L7 → L9; az L8 és L10 külön terv szerint.
