@@ -226,7 +226,46 @@ platforms** G4, G9, G17; **performance** G16; **ecosystem** G11; **measurement**
   Enhance Speech, Auto Reframe beyond heuristics, auto colour, Auto-Tag Audio Types.
 - **Have:** local Whisper transcription (off in releases, G19), Kokoro-82M text-to-speech
   narration (#278), scene edit detection, colour match.
+- **Candidates from the glitch-effect review (2026-10-30):** a subject-masked glitch (Pixel Sort,
+  Block Glitch or Databend only on a person or object) needs the same segmentation model as Object
+  Mask; the reviewed example, h43lb1t0/PixelSorter, uses YOLOv8 (AGPL-3.0), which CFA4 can offer
+  only as an optional AGPL worker in its own process (owner decision 2026-11-22, `docs/licensing.md`
+  §3); the default needs an openly licensed model. Beat-synced glitch bursts (keyframing the Glitch effects on
+  music onsets) need no model beyond beat detection.
 - **Needs:** openly licensed models we can ship. **150–300 h.**
+- **Candidates from the marketing-video review (2026-10-26)** (ideas only, for the AI plan; the
+  non-AI parts of that review are implemented, see [marketing-tools.md](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/marketing-tools.md) in CFA4-editor):
+  - *Promo first cut from a brief or a website:* an agent writes the story and shot list and builds
+    the sequence through the control channel / MCP (beat markers, graphics, Text Animators, Batch
+    Variants are already drivable). Needs an LLM; CFA4 ships none.
+  - *AI review of a cut:* a vision model looks at one still per beat and reports weak openings,
+    unreadable text or off-brand colours, next to the deterministic Check Before Export.
+  - *Smart shot picking from phone footage:* rank clips by subject and composition and cut them
+    on the beat markers (exposure and shake scores alone are classical and can come first).
+  - *Generated B-roll, music and voices:* text/image-to-video, music generation, voice cloning.
+    Hosted services (Veo, Kling, Seedance, Suno, ElevenLabs) are out (local-first, licences);
+    only openly licensed local models qualify. Kokoro TTS narration exists already.
+  - *Poster or still to motion:* animate a single image into a short promo (image-to-video).
+- **CFA4 candidates** (from the 2026-10-26 repository reviews; each needs its model's licence and
+  weights checked before it ships, and a menu entry like every effect):
+  - *Word Highlight captions* (karaoke style: the spoken word lights up). Needs word timings
+    from the local Whisper transcription (`crates/speech`, G19); the styling itself is not AI.
+  - *Low Light* enhancement: SGZ / Semantic-Guided LLIE (MIT, ~53 KB ONNX); alternatives
+    TBEFN (BSD-3) and URetinex-Net (MIT). Zero-DCE, SCI and RUAS have no licence and are out.
+  - *Face-limited Skin Smoothing*: YuNet face detection (libfacedetection, BSD-3) to restrict the
+    existing Skin Smoothing effect to faces.
+  - *Background blur / replace*: Robust Video Matting (GPL-3.0) for the subject matte; MODNet
+    (Apache-2.0) as the fallback.
+    The same matte also gives a *transparent background* (subject over the tracks below) and a
+    *screen recording as the background* (EffectsSDK review, 2026-11-13).
+  - *Portrait Lighting*: brighten the subject and darken the background (EffectsSDK review); needs
+    the subject matte above, the grading itself is not AI.
+  - *Face-framed Auto Reframe*: keep a detected face (YuNet, BSD-3) at a set share of the frame
+    ("smart zoom"); today's Auto Reframe follows a classical saliency centroid.
+  - *3D head avatars* driven by face tracking (EffectsSDK review): needs an openly licensed face
+    landmark / blendshape model and avatar assets; no candidate checked yet.
+  - *AI foley*: MMAudio (code MIT, weights CC BY-NC 4.0): blocked until a commercially usable
+    model exists (see [kdenlive-parity.md](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/kdenlive-parity.md) 12.1 in CFA4-editor).
 
 ## G13. Delivery formats
 
@@ -335,3 +374,4 @@ platforms** G4, G9, G17; **performance** G16; **ecosystem** G11; **measurement**
 | 2026-10-12 | minor | G10: MP1 (`A_MPEG/L1`) in Matroska imports (#1402) |
 | 2026-10-12 | minor | G10: OpenEXR PXR24 import |
 | 2026-10-24 | minor | G10, G11, G13, G18: CFA4 candidates after the GPL-3.0-or-later switch and the closed plug-in decision (ADR 0003) |
+| 2026-12-06 | minor | G12: AI candidates from the CFA4 Shaders repository reviews (glitch-effect, marketing-video, CFA4 candidates) copied from CFA4-editor `docs/gaps.md` after the repository split |
