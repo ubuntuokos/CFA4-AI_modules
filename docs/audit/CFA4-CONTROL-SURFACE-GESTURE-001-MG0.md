@@ -482,6 +482,56 @@ Horváth István, 2026-11-23 10:16 (Europe/Budapest), a 12. fejezet javaslataira
 | 11 | A Plasma referenciaverzió 6.6.7. A `reference-machine.md` frissítése külön igenre vár | Elfogadva; a gép leírása még 6.6.6 |
 | 12 | Az MG1–MG3 csak a Qt-utat építi. Az evdev-olvasás külön fázis a jogosultsági döntés után. A ShuttlePRO útja nem változik | Elfogadva |
 
+### 12.2 V-19 módosítás: célzott parancslista (2026-11-29)
+
+Horváth István, 2026-11-29 (Europe/Budapest), a V-19 kérdésre: a C irány, vagyis célzott parancslista. Ez a 12.1 táblázat 6. döntésének módosítása, nem a helyére lép: a `playback.*`, `playhead.*` és `window.*` névtér továbbra is köthető, és mellé pontos azonosítók kerülnek. A motor jelölése: `MG0 decision 6, V-19 option C, 2026-11-29` (`gesture_ui.rs` `command_rules()`).
+
+| Lista | Azonosítók | Viselkedés |
+|---|---|---|
+| Célzott (8) | `mediaBrowser.navigate`, `mediaBrowser.select`, `mediaBrowser.openInSource`, `mediaBrowser.favorite`, `view.zoomIn`, `view.zoomOut`, `view.zoomToSequence`, `audio.toggleScrubbing` | Az alaplistán van, figyelmeztetés nélkül köthető |
+| Szabad (5) | `mediaBrowser.import`, `effects.apply`, `effects.remove`, `timeline.toggleMuteTargetedAudio`, `timeline.toggleSoloTargetedAudio` | Szabadon köthető, figyelmeztetés nélkül |
+
+Minden más parancs kötését a motor elutasítja, a GUI parancslistája fel sem kínálja. Az elutasítás szövege egy helyen él (`control_surfaces.rs` `GESTURE_COMMAND_REFUSAL`): „command is not playback, playhead, window or a V-19 gesture command”. Az elveszett MG5-munka eredeti szövege nem volt visszanyerhető; ezt a szöveget István a helyi újraírás feladatában hagyta jóvá.
+
+Az MG5 további tulajdonosi döntései, 2026-12-01 (Europe/Budapest):
+
+| # | Döntés | Hol |
+|---|---|---|
+| 1 | Az ablakban a görgő csak lenyomott gesztusgombbal működik. A csak módosítóval használt görgő a szerkesztőpadból tanítható | `gesture_hud.py` `_wheel`; `qt-parity.md` 6.17 |
+| 2 | Az ablakban a bal, jobb és középső gomb is részt vehet rockerben, többgombos gesztusban és területkijelölésben. Ez eltérés a terv §2.10 pontjától (részletek: 12.3). A bal lenyomás csak „próba”: a panel megkapja a kattintást, és a gombot csak az a lenyomás veszi el, amelyet a motor egy kombináció befejezéseként kér (`buttonClaims`) | `gesture_ui.rs` `pending_primary`; `gesture_hud.py` `_gui_window` |
+| 3 | A `view.zoomIn`, `view.zoomOut` és `view.zoomToSequence` Qt-akció lesz, az idővonal saját +, − és Fit funkciójával | `main_window.py` |
+| 4 | A gesztusszűrő elveszi a görgőlépést, ha a motor kérte; egyébként a panel görget és nagyít, mint eddig | `qt-parity.md` 6.17 |
+
+### 12.3 MG5 eltérés a terv §2.10 pontjától: GUI-gombok ablakos kombinációkban (2026-12-01)
+
+Horváth István, 2026-12-01 (Europe/Budapest), az MG5 2. döntési pontjára. A terv §2.10 pontja és a V-12 szerint a bal, jobb és középső gomb a Qt-panelé marad, gesztus csak extra (tanult) gombbal indul. A jóváhagyott eltérés: az ablakban ez a három gomb is részt vehet rockerben, többgombos gesztusban és területkijelölésben, az alábbi korlátokkal. Sor: `qt-parity.md` 6.26.
+
+| Szabály | Hol |
+|---|---|
+| A bal lenyomás csak „próba” (`probe`): a panel megkapja a kattintást. Ha nem jön kombinációt befejező második gomb, a sima kattintás pontosan úgy működik, mint eddig | `gesture_hud.py` `_gui_window`; `gesture_ui.rs` `pending_primary` |
+| Próbát a réteg csak akkor küld, ha van bal gombbal kezdődő kombináció (`probeCodes`); enélkül az MG4-út változatlan | `test_without_a_window_combination_the_left_button_stays_on_the_mg4_path` |
+| A második gombot a réteg csak akkor veszi el a paneltől, ha a motor egy kombináció befejezéseként kéri (`buttonClaims`), és csak afölött a panel fölött, amelyre a válasz szólt (MG6 S2) | `test_a_window_left_right_combination_probes_then_takes_the_right_button`, `test_a_button_claim_holds_only_over_the_panel_it_was_named_for` |
+| A kombinációba bekerült bal gomb után a panel nem kap több mozgást, az elengedést az utolsó általa látott ponton kapja | `gesture_hud.py` `_gui_window` |
+| Az ablak által elvett GUI-gomb csak a saját kombinációját futtatja | `gui_buttons_taken_by_the_window_run_only_their_combination`, `a_waiting_primary_press_changes_nothing_until_a_combination_claims_it` |
+
+Ismert korlátok (az eredeti MG5-jelentés szerint, változatlanok): a jobb vagy középső gombbal kezdődő kombináció csak a szerkesztőpadban működik, mert a helyi menü és a fülbezárás a saját lenyomására azonnal lefut; a bal lenyomás panelhatása (például kijelölés) a kombináció előtt már megtörténik. A bal és jobb gombos rocker ütközhet a libinput középsőgomb-emulációval; ez referenciagépes mérés, sora a `deferred-physical-tests.md`-ben van.
+
+### 12.4 MG6 tulajdonosi döntések (2026-12-01)
+
+Horváth István, 2026-12-01 (Europe/Budapest), az MG6 döntési pontjaira. A részletek és a bizonyítékok: `docs/plans/CFA4-CONTROL-SURFACE-GESTURE-001-MG6-VALIDACIO.md`, 5. fejezet.
+
+| # | Döntés | Állapot |
+|---|---|---|
+| D1 | A tanult gombtábla perzisztens: új, additív `learnedButtons` mező a `gesture-ui.json`-ban; a mező nélküli régi fájl is betöltődik, a gyanús sorok kimaradnak. A profiltörlés a tanult szerepeket azonnal törli | Megvalósítva (MG6) |
+| D2 | A gesztusminták ablakkoordinátában mennek, így a HUD nyoma nincs eltolva a panel helyével | Megvalósítva (MG6) |
+| D3 | A HUD nyoma gördülő: a legutóbbi 64 pont marad, nem áll meg 64 pont után | Megvalósítva (MG6) |
+| D4 | Az `audio.toggleScrubbing`, a `timeline.toggleMuteTargetedAudio` és a `timeline.toggleSoloTargetedAudio` motorparancs; új QAction nem kell, a meglévő `run_surface_action` → `run_menu_command` út futtatja őket | Megvalósítva, teszttel (MG6) |
+| D5 | A beállítások (élesítés, új kombinációk) azonnal hatnak: az ablak újraaktiválásakor és a Beállítások bezárásakor | Megvalósítva (MG6, S3) |
+
+### 12.5 Az MG6 kapu állapota
+
+A Gate MG6 („valamennyi elfogadási kritérium teljesül, bizonyítékkal alátámasztva”) nem teljesül. A referenciagépes fizikai mérések (AC-05, AC-06, AC-14 valódi lecsatlakozás, AC-18 kézi jegyzőkönyv, V-14) elhalasztva, sorral a `deferred-physical-tests.md`-ben. Az evdev-út a 12. döntés szerint külön fázis, ezért az AC-08 és AC-13 C-útja, az AC-11 és az AC-16 evdev része nem értelmezhető. A V-21 („kész” csak a `main`-en, zöld CI-vel) push nélkül nem teljesülhet. Az AC-17 és az AC-04 részben teljesül.
+
 ## 13. Az MG0 kapu, pontonként
 
 A kapu (`…-1.1.md` 710. sor): „az architektúra, inputhozzáférés, dinamikus gombmodell és integrációs interfészek dokumentált és István által jóváhagyott állapota; ADR-módosítás jóváhagyva.”

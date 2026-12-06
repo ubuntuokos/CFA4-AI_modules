@@ -368,3 +368,63 @@ fn a_frontend_in_another_process_edits_over_commands() {
     s.execute("shortcuts.cancelEditing", json!({})).unwrap();
     assert_eq!(s.shortcuts.primary("tool.razor").as_deref(), Some("Cmd+Shift+9"));
 }
+
+/// AC-17 (István Horváth, 2026-12-05): the keys the V-19 gesture commands got beside their menu
+/// items. The Qt GUI registers its own commands (`main_window.py local_commands`), so they are
+/// registered here the same way; the keys must resolve in the right scope with no conflict on any
+/// platform, the Media Browser's only while it has focus.
+#[test]
+fn ac17_gesture_command_keys_are_free_and_scoped() {
+    let mut s = Session::default();
+    s.shortcuts.register_external(vec![
+        CommandInfo::new("view.zoomIn", "Zoom In", &["View"], Some("=")),
+        CommandInfo::new("view.zoomOut", "Zoom Out", &["View"], Some("-")),
+        CommandInfo::new("view.zoomToSequence", "Zoom to Sequence", &["View"], Some("\\")),
+        CommandInfo::new("effects.applySelected", "Apply Effect", &["Clip"], None),
+        CommandInfo::new("effects.removeSelected", "Remove Effect", &["Clip"], None),
+        CommandInfo::new("mediaBrowser.goBack", "Go Back", &["File", "Media Browser"], None),
+        CommandInfo::new("mediaBrowser.goForward", "Go Forward", &["File", "Media Browser"], None),
+        CommandInfo::new("mediaBrowser.goUp", "Up One Level", &["File", "Media Browser"], None),
+        CommandInfo::new("mediaBrowser.toggleFavorite", "Add to Favorites", &["File", "Media Browser"], None),
+    ]);
+    let keys = |sc: &Shortcuts, id: &str, panel: Option<&str>| -> Vec<String> {
+        sc.bindings.iter().filter(|b| b.command == id && b.panel.as_deref() == panel).map(|b| b.keys.clone()).collect()
+    };
+    for p in [Platform::Mac, Platform::Windows, Platform::Linux] {
+        let mut sc = s.shortcuts.clone();
+        sc.bindings = sc.builtin_for(crate::shortcuts::DEFAULT_PRESET, p).unwrap();
+        assert!(sc.conflicts(p).is_empty(), "{p:?}: {:?}", sc.conflicts(p));
+        for (id, key) in [
+            ("view.zoomIn", "="),
+            ("view.zoomOut", "-"),
+            ("view.zoomToSequence", "\\"),
+            ("audio.toggleScrubbing", "Shift+S"),
+            ("effects.applySelected", "Alt+Shift+E"),
+            ("effects.removeSelected", "Cmd+Alt+Shift+E"),
+            ("timeline.toggleMuteTargetedAudio", "Alt+Shift+U"),
+            ("timeline.toggleSoloTargetedAudio", "Alt+Shift+S"),
+        ] {
+            assert_eq!(keys(&sc, id, None), [key], "{p:?}: {id} is bound application-wide");
+        }
+        // the Media Browser's keys act only with it focused: no application-wide binding on the key
+        for (id, key) in [
+            ("mediaBrowser.goBack", "Alt+Left"),
+            ("mediaBrowser.goForward", "Alt+Right"),
+            ("mediaBrowser.goUp", "Alt+Up"),
+            ("mediaBrowser.toggleFavorite", "Alt+Shift+F"),
+        ] {
+            assert_eq!(keys(&sc, id, Some("Media Browser")), [key], "{p:?}: {id}");
+            assert!(keys(&sc, id, None).is_empty(), "{p:?}: {id} must not be window-wide");
+            let chord = Chord::parse(key).unwrap();
+            assert_eq!(sc.resolve(&chord, Some("Media Browser"), p).map(|b| b.command.as_str()), Some(id), "{p:?}: {key} in the Media Browser");
+            assert_ne!(sc.resolve(&chord, Some("Timeline"), p).map(|b| b.command.as_str()), Some(id), "{p:?}: {key} in the Timeline");
+            assert_ne!(sc.resolve(&chord, None, p).map(|b| b.command.as_str()), Some(id), "{p:?}: {key} outside panels");
+        }
+        // the earlier Ctrl+Alt+M / Ctrl+Alt+S pair must not remain: off macOS it collided with
+        // markers.clearCurrent / file.saveCopy, which keep their keys
+        assert!(keys(&sc, "timeline.toggleMuteTargetedAudio", None) != ["Ctrl+Alt+M"]);
+        assert!(keys(&sc, "timeline.toggleSoloTargetedAudio", None) != ["Ctrl+Alt+S"]);
+        assert_eq!(keys(&sc, "markers.clearCurrent", None), ["Cmd+Alt+M"]);
+        assert_eq!(keys(&sc, "file.saveCopy", None), ["Cmd+Alt+S"]);
+    }
+}

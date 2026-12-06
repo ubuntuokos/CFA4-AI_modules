@@ -123,6 +123,24 @@ EXPORT_SAVES = {
 # egui's rulers and guides UI commands (menus.rs), run on the focused monitor
 # egui's ROLL_PX: a right-click this close to a cut picks Roll (timeline_hit.rs)
 ROLL_PX = 2.5
+# AC-17 (István Horváth, 2026-12-05): the Qt-run menu / key forms of V-19 commands that take parameters the
+# panels know: id -> (label, menu path). The engine commands they run: mediaBrowser.navigate (back /
+# forward / up), mediaBrowser.favorite, effects.apply, effects.remove.
+MEDIA_BROWSER_COMMANDS = {
+    "mediaBrowser.goBack": "back",
+    "mediaBrowser.goForward": "forward",
+    "mediaBrowser.goUp": "up",
+    "mediaBrowser.toggleFavorite": "favorite",
+}
+AC17_COMMANDS = {
+    "mediaBrowser.goBack": (N_("Go Back"), ["File", "Media Browser"]),
+    "mediaBrowser.goForward": (N_("Go Forward"), ["File", "Media Browser"]),
+    "mediaBrowser.goUp": (N_("Up One Level"), ["File", "Media Browser"]),
+    "mediaBrowser.toggleFavorite": (N_("Add to Favorites"), ["File", "Media Browser"]),
+    "effects.applySelected": (N_("Apply Effect"), ["Clip"]),
+    "effects.removeSelected": (N_("Remove Effect"), ["Clip"]),
+}
+
 GUIDE_COMMANDS = {
     "view.showRulers": N_("Show Rulers"),
     "view.showGuides": N_("Show Guides"),
@@ -874,7 +892,17 @@ class MainWindow(QMainWindow):
         self.export_action.setObjectName("qt.export")
         self.export_action.triggered.connect(self.open_export)
         self.fit_action = QAction(tr("Zoom to Sequence"), self)
+        self.fit_action.setObjectName("qt.view.zoomToSequence")
         self.fit_action.triggered.connect(self.timeline.canvas.zoom_to_fit)
+        # MG5 (V-19, István Horváth, 2026-12-01 decision 3): the engine's view.zoomIn / view.zoomOut run
+        # in the Qt GUI too, as the timeline's own + and − buttons (timeline.py), so a gesture or a
+        # key can call them.
+        self.zoom_in_action = QAction(tr("Zoom In"), self)
+        self.zoom_in_action.setObjectName("qt.view.zoomIn")
+        self.zoom_in_action.triggered.connect(lambda: self.timeline.canvas.zoom(1.25))
+        self.zoom_out_action = QAction(tr("Zoom Out"), self)
+        self.zoom_out_action.setObjectName("qt.view.zoomOut")
+        self.zoom_out_action.triggered.connect(lambda: self.timeline.canvas.zoom(0.8))
         self.reset_layout = QAction(tr("Reset Panel Layout"), self)
         self.reset_layout.triggered.connect(self.reset_panel_layout)
         self.quit_action = QAction(tr("Quit"), self)
@@ -991,6 +1019,10 @@ class MainWindow(QMainWindow):
             ("multicam.editCamerasDialog", N_("Edit Cameras…"), [], ""),
             ("app.keyboardShortcuts", N_("Keyboard Shortcuts…"), ["Edit"], "Cmd+Alt+K"),
             ("view.dynamicAudioWaveforms", N_("Dynamic Audio Waveforms"), ["View"], ""),
+            # AC-17 (István Horváth, 2026-12-05): the keys egui's menus.rs gives them (= - \), as defaults here too
+            ("view.zoomIn", N_("Zoom In"), ["View"], "="),
+            ("view.zoomOut", N_("Zoom Out"), ["View"], "-"),
+            ("view.zoomToSequence", N_("Zoom to Sequence"), ["View"], "\\"),
             ("help.revealLogFiles", N_("Reveal Log Files…"), ["Help"], ""),
             ("help.systemCompatibilityReport", N_("System Compatibility Report…"), ["Help"], ""),
             ("sequence.profilesDialog", N_("Sequence Profiles…"), ["Sequence"], ""),
@@ -1001,6 +1033,10 @@ class MainWindow(QMainWindow):
             # the Audio Track Mixer menu's entries (egui's mixer.rs; keys in the Premiere preset)
             ("mixer.showHideTracks", N_("Show/Hide Tracks…"), [], ""),
             ("mixer.meterInputOnly", N_("Meter Input(s) Only"), [], ""),
+            # AC-17: the menu and key forms of V-19 commands whose parameters the panels supply. The
+            # engine commands themselves (mediaBrowser.navigate / .favorite, effects.apply / .remove) are
+            # unchanged; the keys are in the engine's CFA4_PANEL table (the Media Browser ones scoped to it)
+            *((cid, label, menu, "") for cid, (label, menu) in AC17_COMMANDS.items()),
         ]
         out += [(f"app.settings.{page}", label, ["Edit", "Preferences"], "Cmd+," if page == "general" else "") for page, label in SETTINGS_MENU]
         return out + tool_commands() + window_commands()
@@ -1022,6 +1058,9 @@ class MainWindow(QMainWindow):
             *((a, a.objectName(), k) for a, k in self.multicam_actions),
             (self.dynamic_waveforms_action, "view.dynamicAudioWaveforms", ""),
             *((a, a.objectName(), "") for a in self.help_actions),
+            (self.zoom_in_action, "view.zoomIn", "="),
+            (self.zoom_out_action, "view.zoomOut", "-"),
+            (self.fit_action, "view.zoomToSequence", "\\"),
         ]
 
     def _bind_local_shortcuts(self, bound_keys: set[str]) -> list[QAction]:
@@ -1051,9 +1090,9 @@ class MainWindow(QMainWindow):
         self.registry.build_menus(
             self.menuBar(), self, {
                 "File": [self.load_kdm_action, self.validate_dcp_action, self.forget_keys_action, self.quit_action],
-                "Sequence": [self.play_action, *(a for a, _k in self.shuttle_actions)],
+                "Sequence": [self.play_action, *(a for a, _k in self.shuttle_actions), *self._ac17_engine_actions()],
                 "Edit": [self.shortcuts_action, self.preferences_menu.menuAction()],
-                "View": [self.fit_action, self.multicam_actions[0][0], self.dynamic_waveforms_action],
+                "View": [self.zoom_in_action, self.zoom_out_action, self.fit_action, self.multicam_actions[0][0], self.dynamic_waveforms_action],
                 "Help": [*self.help_actions, self.restricted_codecs_action, self.about_action],
             },
             self.local_panel_keys,
@@ -1145,6 +1184,78 @@ class MainWindow(QMainWindow):
         self._command_actions = [a for a, _k in extra]
         bind_free(self, extra, keys)
         self.registry.local_actions = local
+        self._build_ac17_menus(menus, local)
+
+    def _ac17_engine_actions(self) -> list[QAction]:
+        """Sequence ▸ Toggle Audio During Scrubbing, Mute / Solo for All Targeted Audio Tracks: the engine
+        commands' own actions (their keys are the engine's), put in the menu."""
+        ids = ("audio.toggleScrubbing", "timeline.toggleMuteTargetedAudio", "timeline.toggleSoloTargetedAudio")
+        return [a for cid in ids if (a := self.registry.action(cid, self)) is not None]
+
+    def _build_ac17_menus(self, menus: dict[str, QAction], local: dict[str, QAction]) -> None:
+        """AC-17: File ▸ Media Browser (Go Back, Go Forward, Up One Level, Add to / Remove from Favorites)
+        and Clip ▸ Apply Effect / Remove Effect over the Qt-run commands in ``local``. Their keys stay
+        the engine's (the Media Browser's only while it has focus), shown as a hint here."""
+
+        def hinted(cid: str) -> QAction:
+            action = local[cid]
+            label = AC17_COMMANDS[cid][0]
+            keys = [k for k, _p in self.local_panel_keys.get(cid, [])] + list((self.local_keys or {}).get(cid, []))
+            q = qt_shortcut(keys[0]) if keys else ""
+            hint = QKeySequence(q).toString(QKeySequence.SequenceFormat.NativeText) if q else ""
+            action.setText(tr(label) + (f"\t{hint}" if hint else ""))
+            return action
+
+        file_menu = menus.get("menu.File")
+        if file_menu is not None:
+            browser = QMenu(tr("Media Browser"), file_menu.menu())
+            browser.setObjectName("menu.File.Media Browser")
+            for cid in MEDIA_BROWSER_COMMANDS:
+                browser.addAction(hinted(cid))
+            browser.aboutToShow.connect(self._update_media_browser_menu)
+            # greyed only while the menu is open: the keys (scoped to the panel) test the panel's own state
+            browser.aboutToHide.connect(self._enable_media_browser_menu)
+            items = file_menu.menu().actions()
+            imp = next((a for a in items if a.objectName() == "command.file.importFromMediaBrowser"), None)
+            if imp is not None:
+                # right after Import from Media Browser
+                after = items[items.index(imp) + 1] if items.index(imp) + 1 < len(items) else None
+            else:
+                # before the Qt-only group at the end (Load KDM … Quit stays last)
+                after = self.load_kdm_action if self.load_kdm_action in items else None
+                if after is not None and items.index(after) > 0 and items[items.index(after) - 1].isSeparator():
+                    after = items[items.index(after) - 1]
+            if after is not None:
+                file_menu.menu().insertMenu(after, browser)
+            else:
+                file_menu.menu().addMenu(browser)
+            self._media_browser_menu = browser
+        clip_menu = menus.get("menu.Clip")
+        if clip_menu is not None:
+            clip_menu.menu().addSeparator()
+            for cid in ("effects.applySelected", "effects.removeSelected"):
+                clip_menu.menu().addAction(hinted(cid))
+
+    def _enable_media_browser_menu(self) -> None:
+        for cid in MEDIA_BROWSER_COMMANDS:
+            action = self.registry.local_actions.get(cid)
+            if action is not None:
+                action.setEnabled(True)
+
+    def _update_media_browser_menu(self) -> None:
+        """File ▸ Media Browser as the panel's toolbar and menu show it: nowhere to go greys a Go item, and
+        the favorite item says Add or Remove for the folder shown."""
+        panel = self.media_browser
+        for cid, key in (("mediaBrowser.goBack", "back"), ("mediaBrowser.goForward", "forward"), ("mediaBrowser.goUp", "up")):
+            action = self.registry.local_actions.get(cid)
+            if action is not None:
+                action.setEnabled(panel.nav[key].isEnabled())
+        fav = self.registry.local_actions.get("mediaBrowser.toggleFavorite")
+        if fav is not None:
+            _hint = fav.text().partition("\t")[2]
+            label = tr("Remove from Favorites") if panel.data.get("favorite") else tr("Add to Favorites")
+            fav.setText(label + (f"\t{_hint}" if _hint else ""))
+            fav.setEnabled(bool(panel.data.get("dir")))
 
     def rebuild_window_menu(self) -> None:
         """A workspace was added: rebuild the menus (the engine's part comes from the registry)."""
@@ -1779,6 +1890,7 @@ class MainWindow(QMainWindow):
         dialog = PreferencesDialog(self, self.engine, page, devices=self.audio_devices, memory=self.memory_usage,
                                    commands=self.surface_commands, section=section)
         dialog.applied.connect(self._settings_applied)
+        dialog.finished.connect(self._settings_closed)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.settings_dialog = dialog
         self.last_dialog = dialog
@@ -1796,6 +1908,11 @@ class MainWindow(QMainWindow):
             self.tts.audio_output = name
 
         self.engine.execute("prefs.get", {"key": "audioHardware"}, on_reply=got)
+
+    def _settings_closed(self, _result: int) -> None:
+        """MG6 S3 (D5): arming and combinations changed in Preferences reach the gesture layer
+        when the dialog closes, also where closing it does not reactivate the window."""
+        self.gestures.refresh()
 
     def _settings_applied(self, changes: dict[str, Any]) -> None:
         self.load_appearance()
@@ -2213,6 +2330,25 @@ class MainWindow(QMainWindow):
             # with parameters (an agent) the command runs as it is
             if self.confirm_delete_redoable():
                 self.execute(cid, {})
+            return True
+        if cid in MEDIA_BROWSER_COMMANDS and not params:
+            # File ▸ Media Browser and its keys: the panel's own back / forward / up and favorite
+            key = MEDIA_BROWSER_COMMANDS[cid]
+            if key == "favorite":
+                self.media_browser.toggle_favorite()
+            else:
+                self.media_browser.go(key)
+            return True
+        if cid == "effects.applySelected" and not params:
+            # Clip ▸ Apply Effect: the effect selected in the Effects panel on the selected clips; with no
+            # effect selected the engine answers "need `effect`"
+            command, p = self.effects.current_apply()
+            self.execute(command, p)
+            return True
+        if cid == "effects.removeSelected" and not params:
+            # Clip ▸ Remove Effect: the effect selected in Effect Controls; with none, the engine's "need `clip`"
+            sel = self.effect_controls.selected_effect()
+            self.execute("effects.remove", {"clip": sel[0], "index": sel[1]} if sel else {})
             return True
         if cid in dock_commands.COMMANDS:
             try:

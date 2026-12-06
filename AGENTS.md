@@ -35,7 +35,9 @@ Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[k�
 - **R1.11** Új témát csak akkor kezdesz, ha 30-nál kevesebb nyitott PR van, vagy a tulajdonos kifejezetten kéri. [kézi]
 - **R1.12** Kész PR-t „Ready for review”-nak jelölsz; magad nem olvasztod be. Munka végén nem marad PR nélküli vagy ideiglenes ágad. [kézi]
 - **R1.13** Kockázatos PR-on (coordination §2.9 listája) CodeRabbit-ellenőrzést kérsz, és csak hibátlanul adod át; máshol nem kérsz. [kézi]
-- **R1.14** Minden terv, jelentés és felmérés Markdown-fájlként a `docs/plans/` mappába kerül, PR-ral; nem maradhat a beszélgetésben vagy külső felületen. [kézi]
+- **R1.14** Minden terv, jelentés és felmérés Markdown-fájlként a `docs/plans/` mappába kerül; nem maradhat a beszélgetésben vagy külső felületen. A bevitel módját az R1.14a szabályozza. [kézi]
+- **R1.14a** (tulajdonosi döntés, 2026-12-05) A terv, jelentés és felmérés először csak Markdown-fájlként készül, jóváhagyásra, és PR-ban nem szerepelhet. A jóváhagyás után kerül változatlan tartalommal a `docs/plans/` mappába, és onnan a `main`-re. [kézi]
+  - Ez NEM jelenti, hogy a terv a jóváhagyás után nem kerülhet a `main`-re: oda kell kerülnie (VISION 6. alapelv, R1.7 szerint a gazda olvasztja be).
 - **R1.15** Kihagyott fizikai tesztről sort írsz a [`docs/development/deferred-physical-tests.md`](docs/development/deferred-physical-tests.md)-be. [kézi]
 - **R1.16** A saját PR-od ágára csak addig pusholsz, amíg az a tiéd. Ha a tulajdonos másik munkamenetnek adta át (`Átadva:`), vagy a gazda átvette (`Gazda átvette:`), nem pusholsz rá többet, csak megjegyzést írsz (coordination §2.12–2.13). [CI: `cfa4-branch-ownership`]
 - **R1.17** A gazdát csak a tulajdonos jelöli ki (`/gazda`). Fejlesztő munkamenet nem lép gazda szerepbe, a gazda pedig csak a tulajdonos utasítására cselekszik. [kézi]

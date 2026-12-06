@@ -42,6 +42,7 @@
 	Anti-flicker Filter	Villódzásgátló szűrő
 	Apply Audio Transition	Hangátmenet alkalmazása
 	Apply Default Transitions to Selection	Alapértelmezett átmenetek a kijelölésre
+	Apply Effect	Effekt alkalmazása
 	Apply Video Transition	Videóátmenet alkalmazása
 	Arrange	Elrendezés
 	Assembly	Összeállítás
@@ -5036,6 +5037,27 @@ export.summary	Low	alacsony
 	Thresholds	Küszöbök
 	Trail	Nyomvonal
 	Use gestures in the window	Gesztusok használata az ablakban
+	Add to selection	Hozzáadás a kijelöléshez
+	Alt	Alt
+	Area selection	Területkijelölés
+	Combination	Kombináció
+	Ctrl	Ctrl
+	Deselect	Kijelölés megszüntetése
+	Meta	Meta
+	Multi-button gesture	Többgombos gesztus
+	On release	Felengedéskor
+	Rocker	Billentés
+	Wheel	Görgő
+	Wheel down	Görgetés le
+	Wheel left	Görgetés balra
+	Wheel right	Görgetés jobbra
+	Wheel up	Görgetés fel
+	after	rajzolás után:
+	area	terület
+	gesture	gesztus
+	rocker	billentés
+	selection	kijelölés
+	wheel	görgő
 	DVD-Video PAL 16:9	DVD-Video PAL 16:9
 	DVD-Video folder (VIDEO_TS): MPEG-2 720×576 at 25 fps, 16:9 anamorphic, 6 Mbps, GOP 15, AC-3 192 kbps, chapters from the sequence's Chapter markers	DVD-Video mappa (VIDEO_TS): MPEG-2 720×576, 25 fps, 16:9 anamorf, 6 Mbps, GOP 15, AC-3 192 kbps, fejezetek a szekvencia Fejezet jelölőiből
 	DVD-Video NTSC 16:9	DVD-Video NTSC 16:9

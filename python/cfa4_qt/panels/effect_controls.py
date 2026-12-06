@@ -1866,6 +1866,10 @@ class EffectControlsPanel(QWidget):
         """The user preferences the recent-effects list lives in (``None``: no list is kept)."""
         self.settings = settings
 
+    def selected_effect(self) -> tuple[int, int] | None:
+        """(clip, index) of the effect selected in the panel (what Clip ▸ Remove Effect removes)."""
+        return next(((cid, idx) for (cid, idx), h in self.headers.items() if h.highlight), None)
+
     def selected_clips(self) -> list[int]:
         """The selected clip ids (what the bulk buttons and Recent effects act on)."""
         return [c for c in (self._wanted[0] or []) if isinstance(c, int)]

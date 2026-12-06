@@ -211,6 +211,23 @@ fn import_the_selection_and_open_in_source() {
     assert_eq!(r["items"].as_array().unwrap().len(), 1);
 }
 
+/// AC-17 (István Horváth, 2026-12-05, 3.B): File ▸ Import from Media Browser runs `mediaBrowser.import`:
+/// a folder becomes a bin, and with nothing selected it is that command that refuses.
+#[test]
+fn file_import_from_media_browser_runs_media_browser_import() {
+    let mut fs = FakeFs::new();
+    let wav = cfa4_media::wav::write_wav16(&[0.0; 4800], 2, 48_000);
+    fs.dirs.push("/Shoot".into());
+    fs.files.get_mut().unwrap().insert("/Shoot/slate.wav".into(), wav);
+    let mut s = Session::new(Arc::new(fs));
+    let e = s.execute("file.importFromMediaBrowser", json!({})).unwrap_err().to_string();
+    assert!(e.contains("mediaBrowser.import") && e.contains("select files"), "{e}");
+    let r = s.execute("file.importFromMediaBrowser", json!({"paths": ["/Shoot"]})).unwrap();
+    assert_eq!(r["items"].as_array().unwrap().len(), 1, "{r}");
+    assert_eq!(r["bins"].as_array().unwrap().len(), 1, "a folder becomes a bin, as in the Media Browser: {r}");
+    assert_eq!(crate::commands::find("file.importFromMediaBrowser").unwrap().shortcut, Some("Cmd+Alt+I"), "the key and the single menu item stay");
+}
+
 /// Importing a folder keeps its structure (#411): the folder becomes a bin named after it, each
 /// sub-folder with media a bin inside that, and every file lands in its folder's bin.
 #[test]

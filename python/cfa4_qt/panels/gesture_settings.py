@@ -10,7 +10,7 @@ import copy
 from typing import Any
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QMouseEvent, QWheelEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gesture_hud import engine_modifiers
 from ..i18n import tr
 
 
@@ -76,6 +77,14 @@ class StrokePad(QWidget):
         self._page.sample("release", qt_int(event.button()) or self._code, event)
         event.accept()
 
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        # MG5: in the editor every wheel step is a sample, with or without a button held.
+        delta = event.angleDelta()
+        self._page.sample_body(
+            {"op": "wheel", "dx": int(delta.x()), "dy": int(delta.y()), "from": "editor", "modifiers": engine_modifiers(event.modifiers())}
+        )
+        event.accept()
+
     def keyPressEvent(self, event: Any) -> None:
         if event.key() == Qt.Key.Key_Escape:
             self._page.sample_body({"op": "cancel", "from": "editor"})
@@ -93,6 +102,9 @@ class GesturePage(QGroupBox):
         self._snapshot: dict[str, Any] | None = None
         self._state: dict[str, Any] = {}
         self._filling = False
+        # MG0 decision 6 and its V-19 amendment, as the engine reports them (``commandRules``).
+        self._rules: dict[str, Any] = {}
+        self._command_combos: list[QComboBox] = []
         root = QVBoxLayout(self)
         root.addWidget(self._switch_row())
         root.addWidget(self._profiles())
@@ -121,7 +133,7 @@ class GesturePage(QGroupBox):
             "x": int(pos.x()),
             "y": int(pos.y()),
             "from": "editor",
-            "modifiers": qt_int(event.modifiers()),
+            "modifiers": engine_modifiers(event.modifiers()),
         }
         self.sample_body(body)
 
@@ -226,7 +238,6 @@ class GesturePage(QGroupBox):
         box = QGroupBox(tr("Combination editor"), self)
         box.setObjectName("settings.controlSurfaces.gesture.combinations")
         layout = QVBoxLayout(box)
-        layout.addWidget(self._note(box, tr("A stored combination does not run a command yet.")))
         self._combo_list = QListWidget(box)
         self._combo_list.setObjectName("settings.controlSurfaces.gesture.combos")
         layout.addWidget(self._combo_list)
@@ -234,13 +245,67 @@ class GesturePage(QGroupBox):
         self._combo_roles = QLineEdit(box)
         self._combo_roles.setObjectName("settings.controlSurfaces.gesture.comboRoles")
         self._combo_roles.setPlaceholderText(tr("Roles"))
+        self._combo_hold = QCheckBox(tr("Hold"), box)
+        self._combo_hold.setObjectName("settings.controlSurfaces.gesture.comboHold")
         self._combo_command = self._commands(box, "settings.controlSurfaces.gesture.comboCommand")
         row.addWidget(self._combo_roles)
+        row.addWidget(self._combo_hold)
         row.addWidget(self._combo_command, 1)
         row.addWidget(self._button(box, "settings.controlSurfaces.gesture.comboAdd", tr("Add combination"), self._add_combo))
         row.addWidget(self._button(box, "settings.controlSurfaces.gesture.comboRemove", tr("Remove"), self._remove_combo))
         layout.addLayout(row)
+        layout.addLayout(self._advanced_row(box))
+        self._combo_warnings = QLabel("", box)
+        self._combo_warnings.setObjectName("settings.controlSurfaces.gesture.comboWarnings")
+        self._combo_warnings.setWordWrap(True)
+        layout.addWidget(self._combo_warnings)
         return box
+
+    def _advanced_row(self, box: QWidget) -> QHBoxLayout:
+        """MG5: wheel, rocker, multi-button gesture and area selection (plan §10–§13)."""
+        row = QHBoxLayout()
+        self._combo_trigger = QComboBox(box)
+        self._combo_trigger.setObjectName("settings.controlSurfaces.gesture.comboTrigger")
+        for key, label in (
+            ("chord", tr("Combination")),
+            ("wheel", tr("Wheel")),
+            ("rocker", tr("Rocker")),
+            ("gesture", tr("Multi-button gesture")),
+            ("area", tr("Area selection")),
+        ):
+            self._combo_trigger.addItem(label, key)
+        self._combo_wheel = QComboBox(box)
+        self._combo_wheel.setObjectName("settings.controlSurfaces.gesture.comboWheel")
+        for key, label in (("up", tr("Wheel up")), ("down", tr("Wheel down")), ("left", tr("Wheel left")), ("right", tr("Wheel right"))):
+            self._combo_wheel.addItem(label, key)
+        self._combo_gesture = QLineEdit(box)
+        self._combo_gesture.setObjectName("settings.controlSurfaces.gesture.comboGesture")
+        self._combo_gesture.setPlaceholderText(tr("Gesture"))
+        self._combo_timeout = QSpinBox(box)
+        self._combo_timeout.setObjectName("settings.controlSurfaces.gesture.comboTimeout")
+        self._combo_timeout.setRange(0, 10_000)
+        self._combo_timeout.setSuffix(" ms")
+        self._combo_timeout.setSpecialValueText(tr("Default"))
+        self._combo_release = QCheckBox(tr("On release"), box)
+        self._combo_release.setObjectName("settings.controlSurfaces.gesture.comboRelease")
+        self._combo_area = QComboBox(box)
+        self._combo_area.setObjectName("settings.controlSurfaces.gesture.comboArea")
+        for key, label in (("select", tr("Select")), ("add", tr("Add to selection")), ("deselect", tr("Deselect"))):
+            self._combo_area.addItem(label, key)
+        self._combo_modifiers: dict[int, QCheckBox] = {}
+        for bit, label, name in ((1, tr("Ctrl"), "Ctrl"), (2, tr("Shift"), "Shift"), (4, tr("Alt"), "Alt"), (8, tr("Meta"), "Meta")):
+            check = QCheckBox(label, box)
+            check.setObjectName(f"settings.controlSurfaces.gesture.combo{name}")
+            self._combo_modifiers[bit] = check
+        row.addWidget(self._combo_trigger)
+        row.addWidget(self._combo_wheel)
+        row.addWidget(self._combo_gesture)
+        row.addWidget(self._combo_timeout)
+        row.addWidget(self._combo_release)
+        row.addWidget(self._combo_area)
+        for check in self._combo_modifiers.values():
+            row.addWidget(check)
+        return row
 
     def _mapping(self) -> QGroupBox:
         box = QGroupBox(tr("Mapping"), self)
@@ -351,6 +416,11 @@ class GesturePage(QGroupBox):
     def _fill(self, state: dict[str, Any]) -> None:
         self._filling = True
         try:
+            rules = state.get("commandRules")
+            if isinstance(rules, dict) and rules != self._rules:
+                self._rules = rules
+                for combo in self._command_combos:
+                    self._fill_commands(combo)
             self._enabled.setChecked(bool(state.get("enabled")))
             self._armed.setChecked(bool(state.get("armed")))
             self._mirror.setChecked(bool(state.get("mirror")))
@@ -375,13 +445,32 @@ class GesturePage(QGroupBox):
                 if isinstance(template, dict):
                     self._templates.addItem(f"{template.get('id')} ({len(template.get('points') or [])})")
             self._maps.clear()
+            seen: set[tuple[str, str]] = set()
             for mapping in state.get("mappings") or []:
                 if isinstance(mapping, dict):
-                    self._maps.addItem(f"{mapping.get('id')} → {mapping.get('command')} [{mapping.get('context')}]")
+                    ident = str(mapping.get("id") or "")
+                    context = str(mapping.get("context") or "global")
+                    seen.add((ident, context))
+                    self._maps.addItem(f"{ident} → {mapping.get('command')} [{context}]")
+            for profile in state.get("profiles") or []:
+                if not isinstance(profile, dict):
+                    continue
+                context = str(profile.get("context") or "")
+                for mapping in profile.get("mappings") or []:
+                    if not isinstance(mapping, dict) or mapping.get("source") != "builtin":
+                        continue
+                    ident = str(mapping.get("id") or "")
+                    if (ident, context) in seen:
+                        continue
+                    self._maps.addItem(f"{ident} → {mapping.get('command')} [{context}]")
             self._combo_list.clear()
             for combo in state.get("combinations") or []:
                 if isinstance(combo, dict):
-                    self._combo_list.addItem(f"{combo.get('key')} → {combo.get('command')}")
+                    context = str(combo.get("context") or "global")
+                    target = combo.get("command") or tr("selection")
+                    self._combo_list.addItem(f"{combo.get('key')} → {target}{_combo_suffix(combo)} [{context}]")
+            warnings = [row for row in state.get("comboWarnings") or [] if isinstance(row, dict)]
+            self._combo_warnings.setText("\n".join(f"{row.get('key')} [{row.get('context')}]: {row.get('warning')}" for row in warnings))
             self._button_list.clear()
             buttons = [row for row in state.get("buttons") or [] if isinstance(row, dict)]
             for button in buttons:
@@ -492,24 +581,62 @@ class GesturePage(QGroupBox):
         for part in self._combo_roles.text().replace(" ", "").split(","):
             if part.isdigit():
                 roles.append(int(part))
-        self._ask(
-            "surface.gesture.combo",
-            {"op": "set", "roles": roles, "modifiers": 0, "command": str(self._combo_command.currentData() or ""), "context": "global"},
-            self._edited,
-        )
+        kind = str(self._combo_trigger.currentData() or "chord")
+        trigger = "hold" if kind == "chord" and self._combo_hold.isChecked() else kind
+        context = self._map_context.text().strip() or "global"
+        modifiers = sum(bit for bit, check in self._combo_modifiers.items() if check.isChecked())
+        body: dict[str, Any] = {
+            "op": "set",
+            "roles": roles,
+            "modifiers": modifiers,
+            "command": str(self._combo_command.currentData() or ""),
+            "context": context,
+            "trigger": trigger,
+        }
+        gesture = self._combo_gesture.text().strip()
+        if trigger in ("wheel", "rocker", "gesture") and gesture:
+            body["gesture"] = gesture
+        if trigger in ("wheel", "rocker") and self._combo_timeout.value() > 0:
+            body["timeoutMs"] = self._combo_timeout.value()
+        if trigger == "wheel":
+            body["wheel"] = str(self._combo_wheel.currentData() or "up")
+        if trigger == "rocker":
+            body["activation"] = "release" if self._combo_release.isChecked() else "press"
+        if trigger == "area":
+            body["area"] = str(self._combo_area.currentData() or "select")
+            del body["command"]
+        self._ask("surface.gesture.combo", body, self._edited)
 
     def _remove_combo(self) -> None:
+        row = self._combo_list.currentRow()
+        rows = [item for item in self._state.get("combinations") or [] if isinstance(item, dict)]
+        if 0 <= row < len(rows) and isinstance(rows[row].get("trigger"), str):
+            combo = rows[row]
+            body = {"op": "remove", "roles": combo.get("roles") or [], "modifiers": combo.get("modifiers") or 0, "context": combo.get("context") or "global"}
+            for key in ("trigger", "wheel", "gesture", "area"):
+                if combo.get(key):
+                    body[key] = combo[key]
+            self._ask("surface.gesture.combo", body, self._edited)
+            return
         text = self._combo_list.currentItem().text() if self._combo_list.currentItem() is not None else ""
         key = text.split(" ", 1)[0]
         roles: list[int] = []
         modifiers = 0
+        trigger = "hold" if "· hold" in text else "chord"
+        context = "global"
+        if "[" in text and text.endswith("]"):
+            context = text[text.rfind("[") + 1 : -1] or "global"
         if "+" in key:
             left, right = key.split("+", 1)
             roles = [int(part) for part in left.split(",") if part.isdigit()]
             if right.isdigit():
                 modifiers = int(right)
-        if len(roles) >= 2:
-            self._ask("surface.gesture.combo", {"op": "remove", "roles": roles, "modifiers": modifiers, "context": "global"}, self._edited)
+        if (trigger == "hold" and len(roles) == 1) or len(roles) >= 2:
+            self._ask(
+                "surface.gesture.combo",
+                {"op": "remove", "roles": roles, "modifiers": modifiers, "context": context, "trigger": trigger},
+                self._edited,
+            )
 
     def _profile(self, op: str) -> None:
         self._ask("surface.gesture.profile", {"op": op}, self._edited)
@@ -544,14 +671,26 @@ class GesturePage(QGroupBox):
     def _commands(self, parent: QWidget, name: str) -> QComboBox:
         combo = QComboBox(parent)
         combo.setObjectName(name)
+        self._command_combos.append(combo)
+        self._fill_commands(combo)
+        return combo
+
+    def _fill_commands(self, combo: QComboBox) -> None:
+        """The commands a gesture may run (MG0 decision 6, V-19 amendment); the choice is kept."""
+        current = combo.currentData()
         source = getattr(self._dialog, "commands", None)
         rows = source() if callable(source) else []
-        allowed = [row for row in rows if isinstance(row, tuple) and len(row) >= 1 and str(row[0]).split(".", 1)[0] in {"playback", "playhead", "window"}]
+        allowed = [row for row in rows if isinstance(row, tuple) and len(row) >= 2 and _rule_allows(self._rules, str(row[0]))]
         if not allowed:
             allowed = [(command, command) for command in _COMMANDS]
-        for command, label in allowed:
+        combo.blockSignals(True)
+        combo.clear()
+        for command, label, *_rest in allowed:
             combo.addItem(str(label), str(command))
-        return combo
+        index = combo.findData(current)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+        combo.blockSignals(False)
 
     def _check(self, parent: QWidget, name: str, label: str, slot: Any) -> QCheckBox:
         box = QCheckBox(label, parent)
@@ -570,6 +709,34 @@ class GesturePage(QGroupBox):
         label = QLabel(text, parent)
         label.setWordWrap(True)
         return label
+
+
+def _combo_suffix(combo: dict[str, Any]) -> str:
+    trigger = combo.get("trigger")
+    if trigger == "hold":
+        return " · hold"
+    if trigger == "wheel":
+        after = f" {tr('after')} {combo.get('gesture')}" if combo.get("gesture") else ""
+        return f" · {tr('wheel')} {combo.get('wheel')}{after}"
+    if trigger == "rocker":
+        drawn = f" {combo.get('gesture')}" if combo.get("gesture") else ""
+        return f" · {tr('rocker')}{drawn} ({combo.get('activation') or 'press'})"
+    if trigger == "gesture":
+        return f" · {tr('gesture')} {combo.get('gesture')}"
+    if trigger == "area":
+        return f" · {tr('area')} {combo.get('area')}"
+    return ""
+
+
+def _rule_allows(rules: dict[str, Any], command: str) -> bool:
+    """Whether a gesture may run ``command``: the namespaces of MG0 decision 6 and the exact ids of
+    its V-19 amendment (option C, 2026-11-29). Before the engine answers, only the namespaces."""
+    namespaces = rules.get("namespaces") if isinstance(rules.get("namespaces"), list) else ["playback", "playhead", "window"]
+    exact = [*(rules.get("targeted") or []), *(rules.get("free") or [])]
+    if command in exact:
+        return True
+    head, _dot, rest = command.partition(".")
+    return bool(rest) and head in (namespaces or [])
 
 
 def _pointer_device(state: dict[str, Any]) -> dict[str, Any]:

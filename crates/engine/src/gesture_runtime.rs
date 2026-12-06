@@ -246,6 +246,57 @@ impl GestureRuntime {
         self.learning = false;
     }
 
+    /// MG6 D1 (István, 2026-12-01): the learned Qt code → learned role table, sorted by code, so
+    /// it can be stored in `gesture-ui.json` and put back after a restart.
+    pub fn learned_table(&self) -> Vec<(u32, u32)> {
+        let mut rows: Vec<(u32, u32)> = self
+            .buttons
+            .iter()
+            .filter(|((path, _), _)| *path == InputPath::Qt)
+            .filter_map(|(_, rec)| match (rec.physical, rec.role) {
+                (PhysicalCode::Qt(code), Some(LogicalRole::Learned(n))) => Some((code, n)),
+                _ => None,
+            })
+            .collect();
+        rows.sort_unstable();
+        rows
+    }
+
+    /// MG6 D1: give a stored learned role back to a Qt code. Refused (false) for a fixed button
+    /// (left, right, middle), a code that already has a role, or a role another code holds.
+    /// Later Learn numbers continue after the highest restored role.
+    pub fn restore_learned(&mut self, code: u32, n: u32) -> bool {
+        if logical_role(RolePath::Qt, &PhysicalCode::Qt(code), false).is_some() || n == u32::MAX {
+            return false;
+        }
+        let key = (InputPath::Qt, qt_control(code));
+        if self.buttons.get(&key).is_some_and(|rec| rec.role.is_some()) {
+            return false;
+        }
+        if self.buttons.values().any(|rec| rec.role == Some(LogicalRole::Learned(n))) {
+            return false;
+        }
+        let rec =
+            self.buttons.entry(key).or_insert(ButtonRec { physical: PhysicalCode::Qt(code), role: None, pressed: false, pressed_at_ns: None, hold: false });
+        rec.role = Some(LogicalRole::Learned(n));
+        self.next_learned = self.next_learned.max(n.saturating_add(1));
+        let view = self.button_view(code, false);
+        self.learned.push(view);
+        true
+    }
+
+    /// MG6 D1: forget every learned role (profile delete, or a stored table about to be put
+    /// back). Fixed buttons keep their roles; the next Learn starts from learned role 0.
+    pub fn clear_learned(&mut self) {
+        for rec in self.buttons.values_mut() {
+            if matches!(rec.role, Some(LogicalRole::Learned(_))) {
+                rec.role = None;
+            }
+        }
+        self.learned.clear();
+        self.next_learned = 0;
+    }
+
     /// Record a Qt button. An unknown code is stored and does not fail. During Learn no stroke
     /// starts, so nothing is injected.
     pub fn press(&mut self, code: u32, t_ns: u64) -> ButtonView {
@@ -353,6 +404,56 @@ impl GestureRuntime {
         roles.sort_unstable();
         roles.dedup();
         Combination { roles, modifiers: self.modifiers }
+    }
+
+    /// Modifier bits for the next sample. The Qt path passes the event's modifiers.
+    pub fn set_modifiers(&mut self, modifiers: u8) {
+        self.modifiers = modifiers;
+    }
+
+    /// Role indexes that have been down for at least `hold_ms`.
+    pub fn held_roles(&self) -> Vec<u32> {
+        let mut roles = Vec::new();
+        for rec in self.buttons.values() {
+            if rec.pressed
+                && rec.hold
+                && let Some(role) = rec.role
+            {
+                roles.push(role.index());
+            }
+        }
+        roles.sort_unstable();
+        roles.dedup();
+        roles
+    }
+
+    /// The open stroke has left the slop box around its first sample. No samples is not travel.
+    pub fn moved_past_slop(&self) -> bool {
+        let Some(first) = self.samples.first() else { return false };
+        let slop = i64::from(self.thresholds.slop_px);
+        self.samples.iter().any(|sample| {
+            let dx = i64::from(sample.x_px).saturating_sub(i64::from(first.x_px)).saturating_abs();
+            let dy = i64::from(sample.y_px).saturating_sub(i64::from(first.y_px)).saturating_abs();
+            dx > slop || dy > slop
+        })
+    }
+
+    /// The open stroke recognised so far, without closing it (MG5: a rocker drawn with a
+    /// gesture). `None` while nothing is recognised.
+    pub fn peek(&self, templates: &[Template]) -> Option<String> {
+        if !self.stroke_open {
+            return None;
+        }
+        match gesture::recognize(&self.samples, templates, &self.thresholds).ok()? {
+            Recognize::Direction(direction) => Some(direction.as_id().to_string()),
+            Recognize::Match { id, .. } => Some(id),
+            Recognize::None | Recognize::Cancelled => None,
+        }
+    }
+
+    /// Count one gesture-path `surfaceAction`. Does not touch MIDI or HID triggers.
+    pub fn note_dispatched(&mut self) {
+        self.commands = self.commands.saturating_add(1);
     }
 
     /// Known buttons, sorted by Qt code. Order does not follow the map's hash order.

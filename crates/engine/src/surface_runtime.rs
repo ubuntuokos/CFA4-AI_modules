@@ -122,6 +122,9 @@ pub struct Runtime {
     /// Runtime fault state, separate from the preference `enabled` flag.
     faults: HashMap<String, Fault>,
     kernel_dropped: u64,
+    /// MG5 context-aware drag: the object under the pointer for the gesture being delivered.
+    /// Set and cleared by `gesture_ui` around one delivery. MIDI and HID never read it.
+    gesture_target: Value,
     pub events: Vec<Value>,
 }
 
@@ -136,12 +139,17 @@ impl Default for Runtime {
             counters: HashMap::new(),
             faults: HashMap::new(),
             kernel_dropped: 0,
+            gesture_target: Value::Null,
             events: Vec::new(),
         }
     }
 }
 
 impl Runtime {
+    pub fn set_gesture_target(&mut self, target: Value) {
+        self.gesture_target = target;
+    }
+
     pub fn take_events(&mut self) -> Vec<Value> {
         std::mem::take(&mut self.events)
     }
@@ -396,10 +404,11 @@ impl Runtime {
             return GestureOutcome::plain("unbound", context_key, "", "");
         };
         if !crate::control_surfaces::gesture_command_allowed(&binding.command) {
-            return GestureOutcome::plain("refused", context_key, &binding.command, "gesture commands are playback, playhead or window");
+            return GestureOutcome::plain("refused", context_key, &binding.command, crate::control_surfaces::GESTURE_COMMAND_REFUSAL);
         }
         let control = ControlId::Gesture { id: id.to_string() };
-        let action = Action { command: binding.command.clone(), params: binding.params.clone() };
+        let params = crate::gesture_ui::target_params(&binding.command, binding.params.clone(), &self.gesture_target);
+        let action = Action { command: binding.command.clone(), params };
         let event = action_event(device, &control, action, seq);
         let feedback = json!({
             "status": "dispatched",
@@ -407,6 +416,15 @@ impl Runtime {
             "context": context_key,
         });
         GestureOutcome { events: vec![event], feedback }
+    }
+
+    /// One `surfaceAction` from the gesture path (a stored combination, a hold, or a built-in
+    /// context profile). [`Triggers`] is not updated. MIDI and HID lookup are not consulted.
+    pub fn emit_gesture_action(&mut self, device: &str, control: ControlId, command: &str, params: Value, context: &str) -> Value {
+        let seq = self.next_seq(device);
+        let event = action_event(device, &control, Action { command: command.to_string(), params }, seq);
+        self.events.push(event);
+        json!({"seq": seq, "feedback": {"status": "dispatched", "command": command, "context": context}})
     }
 }
 

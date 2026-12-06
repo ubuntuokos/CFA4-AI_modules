@@ -903,6 +903,17 @@ class MediaBrowserPanel(QWidget):
     def navigate(self, params: dict[str, Any]) -> None:
         self.send("mediaBrowser.navigate", params)
 
+    def go(self, key: str) -> None:
+        """File ▸ Media Browser ▸ Go Back / Go Forward / Up One Level, as the toolbar's buttons: nothing
+        happens when there is nowhere to go."""
+        button = self.nav.get(key)
+        if button is not None and button.isEnabled():
+            self.navigate({key: True})
+
+    def toggle_favorite(self) -> None:
+        """File ▸ Media Browser ▸ Add to / Remove from Favorites for the folder shown (the panel menu's item)."""
+        self.send("mediaBrowser.favorite", {"remove": bool(self.data.get("favorite"))})
+
     def _path_entered(self) -> None:
         text = self.path.text().strip()
         if text and text != self.data.get("dir"):
@@ -1062,7 +1073,7 @@ class MediaBrowserPanel(QWidget):
         add("refresh", N_("Refresh"), self._refresh_all)
         menu.addSeparator()
         fav = bool(d.get("favorite"))
-        add("favorite", N_("Remove from Favorites") if fav else N_("Add to Favorites"), lambda: self.send("mediaBrowser.favorite", {"remove": fav}))
+        add("favorite", N_("Remove from Favorites") if fav else N_("Add to Favorites"), self.toggle_favorite, hint="Alt+Shift+F")
         add("clearRecent", N_("Clear Recent Directories"), lambda: self.send("mediaBrowser.clearRecent", {}), enabled=bool(d.get("recent")))
         add("import", N_("Import"), lambda: self.send("mediaBrowser.import", {}), enabled=has_sel)
         add("openInSource", N_("Open In Source Monitor"), lambda: self.send("mediaBrowser.openInSource", {}), enabled=has_sel, hint="Shift+O")
