@@ -2,3 +2,5 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
+# Minimum supported Rust version (Cargo.toml rust-version; the toolchain itself is pinned in rust-toolchain.toml).
+msrv = "1.97"

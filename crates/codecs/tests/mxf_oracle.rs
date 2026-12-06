@@ -1,6 +1,6 @@
 //! MXF against ffmpeg: ffmpeg writes the files (OP1a, OP-Atom, D-10) and decodes them as the
-//! oracle. Our decode must match frame for frame (H.264 bit-exact, VC-3 ±2, ProRes ±1 LSB), seek
-//! to random frames exactly, and give sample-exact PCM.
+//! oracle. Our decode must match frame for frame (H.264 bit-exact, VC-3 ±2, ProRes ±1 LSB, JPEG
+//! 2000 5/3 bit-exact and 9/7 ±1), seek to random frames exactly, and give sample-exact PCM.
 
 mod common;
 
@@ -105,6 +105,15 @@ fn spec(name: &str) -> Vec<String> {
                 "mxf_d10",
             ],
         ]),
+        // JPEG 2000 (ffmpeg's encoder): 5/3 lossless 4:2:2 10-bit, 9/7 4:2:0, R'G'B' (RCT), gray
+        "mxf_j2k_422p10.mxf" => cat(&[V25, TONE, &["-t", "0.4", "-c:v", "jpeg2000", "-pred", "1", "-pix_fmt", "yuv422p10le", "-c:a", "pcm_s24le"]]),
+        "mxf_j2k_420_97.mxf" => cat(&[V25, &["-t", "0.4", "-c:v", "jpeg2000", "-pred", "0", "-pix_fmt", "yuv420p"]]),
+        "mxf_j2k_rgb.mxf" => cat(&[V25, &["-t", "0.2", "-c:v", "jpeg2000", "-pred", "1", "-pix_fmt", "rgb24"]]),
+        "mxf_j2k_gray.mxf" => cat(&[V25, &["-t", "0.2", "-c:v", "jpeg2000", "-pred", "1", "-pix_fmt", "gray"]]),
+        // a DCP-style picture track: DCI 2K, 12-bit X'Y'Z', 9/7. The codestreams come from our
+        // cinema-profile encoder (`dci2k_codestreams`; ffmpeg builds without libopenjpeg have no
+        // cinema encoder), ffmpeg wraps them.
+        "mxf_j2k_dci2k.mxf" => cat(&[&["-framerate", "24", "-i", DCI2K_PATTERN.as_str()], &["-c:v", "copy"]]),
         other => panic!("unknown fixture {other}"),
     }
 }
@@ -119,9 +128,47 @@ pub const ALL: &[&str] = &[
     "mxf_atom_dnxhr.mxf",
     "mxf_atom_pcm.mxf",
     "mxf_d10.mxf",
+    "mxf_j2k_422p10.mxf",
+    "mxf_j2k_420_97.mxf",
+    "mxf_j2k_rgb.mxf",
+    "mxf_j2k_gray.mxf",
+    "mxf_j2k_dci2k.mxf",
 ];
 
+static DCI2K_PATTERN: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| dir().join("dci2k_j2c").join("f%d.j2c").to_string_lossy().into_owned());
+
+/// Two DCI 2K codestreams (`f1.j2c`, `f2.j2c`) of ffmpeg's test pattern, its 16-bit R'G'B'
+/// taken as 12-bit X'Y'Z' code values (the test only compares decoders).
+fn dci2k_codestreams(ff: &Path) -> Option<()> {
+    let (w, h) = (2048u32, 1080u32);
+    let d = dir().join("dci2k_j2c");
+    if (1..=2).all(|i| d.join(format!("f{i}.j2c")).exists()) {
+        return Some(());
+    }
+    std::fs::create_dir_all(&d).ok()?;
+    let raw = ffmpeg_out(ff, &["-f", "lavfi", "-i", "testsrc2=size=2048x1080:rate=24", "-frames:v", "2", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-"]);
+    let size = (w * h * 6) as usize;
+    for (i, frame) in raw.chunks_exact(size).enumerate() {
+        let comp = |c: usize| cfa4_j2k::Plane {
+            width: w,
+            height: h,
+            precision: 12,
+            signed: false,
+            dx: 1,
+            dy: 1,
+            data: frame.as_chunks::<6>().0.iter().map(|px| i32::from(u16::from_le_bytes([px[2 * c], px[2 * c + 1]]) >> 4)).collect(),
+        };
+        let image = cfa4_j2k::Image { width: w, height: h, components: vec![comp(0), comp(1), comp(2)], mct: false };
+        let j2c = cfa4_j2k::encode(&image, &cfa4_j2k::EncodeOptions::cinema_2k(24)).ok()?;
+        std::fs::write(d.join(format!("f{}.j2c", i + 1)), j2c).ok()?;
+    }
+    Some(())
+}
+
 fn make(ff: &Path, name: &str) -> PathBuf {
+    if name == "mxf_j2k_dci2k.mxf" {
+        dci2k_codestreams(ff).unwrap_or_else(|| panic!("could not encode the codestreams of {name}"));
+    }
     let args = spec(name);
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     fixture(ff, name, &refs).unwrap_or_else(|| panic!("could not generate {name}"))
@@ -261,6 +308,118 @@ fn prores_op1a_within_one_lsb() {
     check_audio_exact(&ff, &f, &[]);
 }
 
+#[test]
+fn j2k_lossless_422_10bit_bit_exact() {
+    let ff = cfa4_testkit::require_ffmpeg!();
+    let f = make(&ff, "mxf_j2k_422p10.mxf");
+    let src = open(&f);
+    let v = src.info().video.as_ref().unwrap();
+    assert_eq!((v.codec.as_str(), v.pixel_format.as_str()), ("JPEG 2000", "YUV 4:2:2 10-bit"));
+    check_video(&ff, &f, "yuv422p10le", (2, 1), 2, 0, 6);
+    check_audio_exact(&ff, &f, &[]);
+}
+
+#[test]
+fn j2k_irreversible_420_within_one_lsb() {
+    let ff = cfa4_testkit::require_ffmpeg!();
+    let f = make(&ff, "mxf_j2k_420_97.mxf");
+    check_video(&ff, &f, "yuv420p", (2, 2), 1, 1, 6);
+}
+
+/// R'G'B' pictures become BT.709 video-range Y'CbCr 4:4:4; ffmpeg's swscale makes the same
+/// conversion from its R'G'B' decode, within its rounding.
+#[test]
+fn j2k_rgb_stays_rgb() {
+    let ff = cfa4_testkit::require_ffmpeg!();
+    let f = make(&ff, "mxf_j2k_rgb.mxf");
+    let src = open(&f);
+    let v = src.info().video.clone().unwrap();
+    assert_eq!(v.pixel_format, "RGB 8-bit");
+    let (w, h) = (v.width as usize, v.height as usize);
+    let raw = ffmpeg_out(&ff, &["-i", f.to_str().unwrap(), "-f", "rawvideo", "-pix_fmt", "gbrp", "-"]);
+    let n = raw.len() / (w * h * 3);
+    assert!(n >= 4);
+    for i in 0..n {
+        let fr = src.video_frame(FrameRequest::full(v.frame_rate.tick_of(i as i64))).unwrap();
+        assert!(matches!(fr.data, cfa4_frame::PixelData::Rgba8(_)), "{}", fr.format_label());
+        // gbrp: G, B, R planes
+        let [g, b, r]: [Vec<u16>; 3] = raw_planes(&raw[i * w * h * 3..(i + 1) * w * h * 3], w, h, w, h, 1).try_into().unwrap();
+        let d = max_diff(&planes(&fr), &[r, g, b]);
+        assert!(d <= 1, "frame {i} differs by {d}");
+    }
+}
+
+#[test]
+fn j2k_gray_luma_bit_exact() {
+    let ff = cfa4_testkit::require_ffmpeg!();
+    let f = make(&ff, "mxf_j2k_gray.mxf");
+    let src = open(&f);
+    let v = src.info().video.clone().unwrap();
+    assert_eq!(v.pixel_format, "Gray 8-bit");
+    let (w, h) = (v.width as usize, v.height as usize);
+    let raw = ffmpeg_frames(&ff, &f, "gray");
+    assert!(raw.len() >= 4 * w * h);
+    for (i, want) in raw.chunks_exact(w * h).enumerate() {
+        let fr = src.video_frame(FrameRequest::full(v.frame_rate.tick_of(i as i64))).unwrap();
+        let p = planes(&fr);
+        assert!(p[0].iter().zip(want).all(|(&a, &b)| a == u16::from(b)), "frame {i}");
+        assert!(p[1].iter().chain(&p[2]).all(|&c| c == 128), "neutral chroma");
+    }
+}
+
+/// The DCP picture track: ffmpeg's X'Y'Z' decode, put through an independent f64 reference of
+/// the DCI decode (ST 428-1 gamma 2.6, 48 cd/m² white), XYZ → P3-D65, gamma 1/2.4 and BT.709
+/// video-range Y'CbCr, matches ours.
+#[test]
+fn j2k_dci_xyz_decodes_to_p3() {
+    let ff = cfa4_testkit::require_ffmpeg!();
+    let f = make(&ff, "mxf_j2k_dci2k.mxf");
+    let src = open(&f);
+    let v = src.info().video.clone().unwrap();
+    assert_eq!((v.codec.as_str(), v.pixel_format.as_str()), ("JPEG 2000 (digital cinema)", "X'Y'Z' 12-bit"));
+    assert_eq!((v.width, v.height), (2048, 1080));
+    assert_eq!(v.color.primaries, cfa4_color::Primaries::P3D65);
+    let (w, h) = (v.width as usize, v.height as usize);
+    let raw = ffmpeg_frames(&ff, &f, "xyz12le");
+    let n = raw.len() / (w * h * 6);
+    assert_eq!(n, 2);
+    // SMPTE EG 432-1 P3-D65 primaries, D65 white
+    let m = cfa4_color::spaces::inverse(&cfa4_color::spaces::npm([[0.680, 0.320], [0.265, 0.690], [0.150, 0.060]], [0.3127, 0.3290]));
+    let reference = |xyz: [u16; 3]| -> [f64; 3] {
+        let lin = xyz.map(|c| (f64::from(c >> 4) / 4095.0).powf(2.6) * 52.37 / 48.0);
+        // encoded with the sRGB curve the pipeline decodes P3-D65 frames with (`Curve::Sdr`)
+        let srgb = |c: f64| if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+        let rgb = cfa4_color::spaces::mul_vec(&m, lin).map(|c| srgb(c.clamp(0.0, 1.0)));
+        rgb.map(|c| c * 4095.0)
+    };
+    let (mut worst, mut total, mut count, mut over) = (0.0f64, 0.0f64, 0usize, 0usize);
+    for i in 0..n {
+        let fr = src.video_frame(FrameRequest::full(v.frame_rate.tick_of(i as i64))).unwrap();
+        assert_eq!(fr.color.primaries, cfa4_color::Primaries::P3D65);
+        assert!(matches!(fr.data, cfa4_frame::PixelData::Rgb16 { bits: 12, .. }), "{}", fr.format_label());
+        let p = planes(&fr);
+        let frame = &raw[i * w * h * 6..(i + 1) * w * h * 6];
+        for (k, px) in frame.as_chunks::<6>().0.iter().enumerate().step_by(7) {
+            let xyz = [u16::from_le_bytes([px[0], px[1]]), u16::from_le_bytes([px[2], px[3]]), u16::from_le_bytes([px[4], px[5]])];
+            let want = reference(xyz);
+            for c in 0..3 {
+                let d = (f64::from(p[c][k]) - want[c]).abs();
+                worst = worst.max(d);
+                total += d;
+                count += 1;
+                over += usize::from(d > 4.0);
+            }
+        }
+    }
+    let mean = total / count.max(1) as f64;
+    eprintln!("DCI X'Y'Z': mean diff {mean:.3}, max {worst:.1}, {over} of {count} over 4");
+    // The decoders may differ by 1 in X'Y'Z' (9/7). Near black the sRGB curve is steep enough
+    // to turn that into tens of 12-bit codes, so the bound is on the mean and the share of
+    // samples off by more than 4.
+    assert!(mean < 0.75, "mean diff {mean}");
+    assert!(over * 10_000 < count, "{over} of {count} samples differ by more than 4");
+}
+
 /// MPEG-2 frames are compared within the IDCT tolerance of `cfa4-mpeg2v` (an
 /// IEEE 1180-accurate IDCT against ffmpeg's integer one).
 const MPEG2_TOL: u16 = 4;
@@ -329,10 +488,84 @@ fn d10_aes3_elements_sample_exact() {
     check_video(&ff, &f, "yuv422p", (2, 1), 1, MPEG2_TOL, 4);
 }
 
+/// Uncompressed pictures (ST 384), our writer packing ffmpeg's `testsrc2` frames: our decode and
+/// ffmpeg's decode of our file both give back the source planes exactly (ffmpeg reads the layout
+/// labels and the v210 word order as we do).
+#[test]
+fn uncompressed_layouts_bit_exact() {
+    use cfa4_mxf::{FrameInfo, MxfWriter, PackageIds, Pattern, PictureCoding, PictureDesc, Rational, UncompressedLayout, WriterConfig};
+    let ff = cfa4_testkit::require_ffmpeg!();
+    let (w, h, n) = (96usize, 64usize, 5usize);
+    let cases = [
+        (UncompressedLayout::Uyvy8, "yuv422p", (2, 1), 1, "uyvy"),
+        (UncompressedLayout::Yuy2x8, "yuv422p", (2, 1), 1, "yuy2"),
+        (UncompressedLayout::V210, "yuv422p10le", (2, 1), 2, "v210"),
+        (UncompressedLayout::CbYCr444x8, "yuv444p", (1, 1), 1, "444"),
+        (UncompressedLayout::Planar420x8, "yuv420p", (2, 2), 1, "420"),
+    ];
+    // ffmpeg reads these layouts (it has no pixel format for the others)
+    let ffmpeg_reads = |l| matches!(l, UncompressedLayout::Uyvy8 | UncompressedLayout::Yuy2x8 | UncompressedLayout::V210);
+    for (layout, pix_fmt, chroma, bps, tag) in cases {
+        let src = ffmpeg_out(
+            &ff,
+            &["-f", "lavfi", "-i", &format!("testsrc2=size={w}x{h}:rate=25"), "-frames:v", &n.to_string(), "-f", "rawvideo", "-pix_fmt", pix_fmt, "-"],
+        );
+        let (cw, ch) = (w / chroma.0, h / chroma.1);
+        let fsize = (w * h + 2 * cw * ch) * bps;
+        assert_eq!(src.len(), n * fsize);
+        let frames: Vec<Vec<Vec<u16>>> = (0..n).map(|i| raw_planes(&src[i * fsize..(i + 1) * fsize], w, h, cw, ch, bps)).collect();
+        for pattern in [Pattern::Op1a, Pattern::OpAtom] {
+            let mut cfg = WriterConfig::new(pattern, Rational::new(25, 1), PackageIds::from_seed(tag, "Uncompressed"));
+            cfg.picture = Some(PictureDesc::new(PictureCoding::Uncompressed { layout }, w as u32, h as u32));
+            let mut wr = MxfWriter::new(std::io::Cursor::new(Vec::new()), cfg).unwrap();
+            for p in &frames {
+                wr.push_picture(&layout.pack(w as u32, h as u32, [&p[0], &p[1], &p[2]]), FrameInfo::intra()).unwrap();
+            }
+            let bytes = wr.finish().unwrap().into_inner();
+            let file = dir().join(format!("mxf_raw_{tag}_{pattern:?}.mxf"));
+            std::fs::create_dir_all(dir()).unwrap();
+            std::fs::write(&file, &bytes).unwrap();
+            let ours = open(&file);
+            let v = ours.info().video.clone().unwrap();
+            assert_eq!((v.width, v.height), (w as u32, h as u32));
+            assert!(v.codec.starts_with("Uncompressed"), "{}", v.codec);
+            for (i, want) in frames.iter().enumerate() {
+                let f = ours.video_frame(FrameRequest::full(v.frame_rate.tick_of(i as i64))).unwrap();
+                assert_eq!(max_diff(&planes(&f), want), 0, "{tag} {pattern:?}: our frame {i}");
+            }
+            // truncated and mutated copies never panic
+            let mut rng = Rng(0x5EED);
+            for k in 1..=8 {
+                let mut g = bytes[..bytes.len() * k / 9].to_vec();
+                for _ in 0..k * 4 {
+                    let at = rng.below(g.len() as u64) as usize;
+                    g[at] = rng.below(256) as u8;
+                }
+                if let Ok(s) = MxfSource::open("hostile.mxf", g.into())
+                    && let Some(v) = s.info().video.clone()
+                {
+                    for i in 0..n as i64 {
+                        let _ = s.video_frame(FrameRequest::full(v.frame_rate.tick_of(i)));
+                    }
+                }
+            }
+            if !ffmpeg_reads(layout) {
+                continue;
+            }
+            let theirs = ffmpeg_frames(&ff, &file, pix_fmt);
+            assert_eq!(theirs.len(), n * fsize, "{tag} {pattern:?}: ffmpeg frame count");
+            for (i, want) in frames.iter().enumerate() {
+                let got = raw_planes(&theirs[i * fsize..(i + 1) * fsize], w, h, cw, ch, bps);
+                assert_eq!(max_diff(&got, want), 0, "{tag} {pattern:?}: ffmpeg's frame {i}");
+            }
+        }
+    }
+}
+
 #[test]
 fn truncated_and_corrupt_files_never_panic() {
     let ff = cfa4_testkit::require_ffmpeg!();
-    for name in ["mxf_h264_bf2.mxf", "mxf_atom_pcm.mxf", "mxf_prores.mxf"] {
+    for name in ["mxf_h264_bf2.mxf", "mxf_atom_pcm.mxf", "mxf_prores.mxf", "mxf_j2k_420_97.mxf"] {
         let f = make(&ff, name);
         let full = std::fs::read(&f).unwrap();
         let mut rng = Rng(0xDEAD_BEEF);
@@ -385,9 +618,61 @@ fn generate_fixtures() {
     for n in ALL {
         let out = dir().join(n);
         cfa4_testkit::fixtures::generate_and_report(n, std::slice::from_ref(&out), || {
+            if *n == "mxf_j2k_dci2k.mxf" {
+                dci2k_codestreams(&ff)?;
+            }
             let args = spec(n);
             let refs: Vec<&str> = args.iter().map(String::as_str).collect();
             fixture(&ff, n, &refs)
         });
+    }
+}
+
+/// #1008: an OP3a edit list of two clips of the same H.264 long-GOP essence (B pictures, index
+/// without temporal offsets), the first starting inside a GOP: every presented picture is the one
+/// the OP1a file shows at that position, so each clip is cut in H.264 presentation order.
+#[test]
+fn h264_edit_list_clips_without_temporal_offsets_play_in_presentation_order() {
+    use cfa4_mxf::testing::{Comp, build_edit_list};
+    let ff = cfa4_testkit::require_ffmpeg!();
+    let f = make(&ff, "mxf_h264_bf2.mxf");
+    let op1a = open(&f);
+    let raw = std::fs::read(&f).unwrap();
+    let file = op1a.file();
+    let vi = file.track_of_kind(cfa4_mxf::TrackKind::Picture).unwrap();
+    let t = &file.tracks[vi];
+    let aus: Vec<Vec<u8>> = (0..t.samples.len()).map(|i| file.read_sample(&raw, vi, i).unwrap()).collect();
+    let flags: Vec<u8> = t
+        .samples
+        .iter()
+        .map(|s| {
+            if s.key {
+                0xC0
+            } else if s.b_picture {
+                0x33
+            } else {
+                0x22
+            }
+        })
+        .collect();
+    let n = aus.len();
+    let comps = [Comp::Clip { pkg: 0, start: 14, dur: 10 }, Comp::Clip { pkg: 1, start: 0, dur: 12 }];
+    let mut g = build_edit_list(&comps, [n, n], |_, i| aus[i].clone(), &[], &flags);
+    let patch = |g: &mut Vec<u8>, from: &[u8], to: &[u8]| {
+        while let Some(at) = g.windows(from.len()).position(|w| w == from) {
+            g[at..at + to.len()].copy_from_slice(to);
+        }
+    };
+    // H.264 picture coding and the fixture's 320x240 frame
+    patch(&mut g, &[0x04, 0x01, 0x02, 0x02, 0x03, 0x06, 0x03, 0x00], &[0x04, 0x01, 0x02, 0x02, 0x01, 0x31, 0x40, 0x01]);
+    patch(&mut g, &[0x32, 0x03, 0, 4, 0, 0, 0, 64], &[0x32, 0x03, 0, 4, 0, 0, 1, 64]);
+    patch(&mut g, &[0x32, 0x02, 0, 4, 0, 0, 0, 32], &[0x32, 0x02, 0, 4, 0, 0, 0, 240]);
+    let op3 = MxfSource::open("op3a.mxf", g.into()).unwrap();
+    assert!(op3.file().warnings.iter().all(|w| !w.contains("stored order")), "{:?}", op3.file().warnings);
+    let rate = FrameRate::FPS_25;
+    for d in 0..22i64 {
+        let want = op1a.video_frame(FrameRequest::full(rate.tick_of(if d < 10 { 14 + d } else { d - 10 }))).unwrap();
+        let got = op3.video_frame(FrameRequest::full(rate.tick_of(d))).unwrap();
+        assert_eq!(max_diff(&planes(&got), &planes(&want)), 0, "presentation {d}");
     }
 }

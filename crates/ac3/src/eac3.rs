@@ -2,7 +2,7 @@
 //! the audio frame (§E2.2.3) and spectral extension (§E2.2.4, §E3.6). The audio blocks share the
 //! AC-3 decoder (`Decoder::audio_block`), which reads the E-AC-3 differences from [`FrameInfo`].
 
-use crate::{Bits, Error, Header, NFCHANS, Result};
+use crate::{Bits, Error, Header, NFCHANS, Result, independent_only};
 
 /// Sample rates by fscod, and by fscod2 when fscod is 3 (Tables E2.2, E2.3).
 const RATES: [u32; 3] = [48_000, 44_100, 32_000];
@@ -116,10 +116,18 @@ pub(crate) struct Bsi {
     /// reduced rates.
     pub fscod: usize,
     pub numblkscod: usize,
+    /// Custom channel map of a dependent substream (`chanmap`, when `chanmape` is set).
+    pub chanmap: Option<u16>,
+    /// The fields the ISOBMFF `dec3` box carries (ETSI TS 102 366 Annex F): the coded `fscod`
+    /// (3 at the reduced rates), `bsmod` (0 without informational metadata) and the `addbsi`
+    /// bytes (where Dolby Atmos signals its joint object coding).
+    pub raw_fscod: u8,
+    pub bsmod: u8,
+    pub addbsi: Vec<u8>,
 }
 
 /// Read syncinfo and bsi (§E2.2.1-2), leaving `r` at the audio frame.
-pub(crate) fn read_bsi(r: &mut Bits) -> Result<Bsi> {
+pub(crate) fn read_bsi(r: &mut Bits<'_>) -> Result<Bsi> {
     r.skip(16); // syncword
     let strmtyp = r.read(2) as u8;
     r.skip(3 + 11); // substreamid, frmsiz
@@ -146,9 +154,10 @@ pub(crate) fn read_bsi(r: &mut Bits) -> Result<Bsi> {
             r.skip(8); // compr2
         }
     }
-    if strmtyp == 1 && r.bit() {
-        r.skip(16); // chanmap
+    if strmtyp == 0 {
+        independent_only(r.pos..r.pos); // where a dependent substream has chanmape
     }
+    let chanmap = if strmtyp == 1 && r.bit() { Some(r.read(16) as u16) } else { None };
     if r.bit() {
         // mixing metadata
         if acmod > 2 {
@@ -164,6 +173,7 @@ pub(crate) fn read_bsi(r: &mut Bits) -> Result<Bsi> {
             r.skip(5); // lfemixlevcod
         }
         if strmtyp == 0 {
+            let at = r.pos;
             if r.bit() {
                 r.skip(6); // pgmscl
             }
@@ -203,11 +213,14 @@ pub(crate) fn read_bsi(r: &mut Bits) -> Result<Bsi> {
                     }
                 }
             }
+            independent_only(at..r.pos);
         }
     }
+    let mut bsmod = 0;
     if r.bit() {
         // informational metadata
-        r.skip(5); // bsmod, copyrightb, origbs
+        bsmod = r.read(3) as u8;
+        r.skip(2); // copyrightb, origbs
         if acmod == 2 {
             r.skip(4); // dsurmod, dheadphonmod
         }
@@ -225,16 +238,18 @@ pub(crate) fn read_bsi(r: &mut Bits) -> Result<Bsi> {
         }
     }
     if strmtyp == 0 && numblkscod != 3 {
+        independent_only(r.pos..r.pos + 1);
         r.skip(1); // convsync
     }
     if strmtyp == 2 && (numblkscod == 3 || r.bit()) {
         r.skip(6); // blkid → frmsizecod
     }
+    let mut addbsi = Vec::new();
     if r.bit() {
         let l = r.read(6) as usize;
-        r.skip((l + 1) * 8); // addbsi
+        addbsi = (0..=l).map(|_| r.read(8) as u8).collect();
     }
-    Ok(Bsi { strmtyp, fscod: rate_code, numblkscod })
+    Ok(Bsi { strmtyp, fscod: rate_code, numblkscod, chanmap, raw_fscod: fscod as u8, bsmod, addbsi })
 }
 
 /// The audio frame (§E2.2.3) and the state that runs from block to block within a syncframe.
@@ -265,7 +280,7 @@ pub(crate) struct FrameInfo {
 
 impl FrameInfo {
     /// Read the audio frame. `words` is the syncframe size in 16-bit words.
-    pub(crate) fn read(r: &mut Bits, bsi: &Bsi, acmod: usize, lfeon: bool, nblocks: usize, words: usize) -> Result<FrameInfo> {
+    pub(crate) fn read(r: &mut Bits<'_>, bsi: &Bsi, acmod: usize, lfeon: bool, nblocks: usize, words: usize) -> Result<FrameInfo> {
         let nf = NFCHANS[acmod & 7];
         let six = bsi.numblkscod == 3;
         let (expstre, ahte) = if six { (r.bit(), r.bit()) } else { (true, false) };
@@ -331,8 +346,12 @@ impl FrameInfo {
                 e.lfeexpstr[blk] = r.read(1) as u8;
             }
         }
-        if bsi.strmtyp == 0 && (six || r.bit()) {
-            r.skip(5 * nf); // convexpstr
+        if bsi.strmtyp == 0 {
+            let at = r.pos;
+            if six || r.bit() {
+                r.skip(5 * nf); // convexpstr
+            }
+            independent_only(at..r.pos);
         }
         if ahte {
             // AHT flags exist for channels whose exponents are sent once in the frame (§E3.4.2)
@@ -423,7 +442,7 @@ impl Spx {
     }
 
     /// Read the strategy and coordinates of block `blk`.
-    pub(crate) fn read(&mut self, r: &mut Bits, blk: usize, acmod: usize, nf: usize) -> Result<()> {
+    pub(crate) fn read(&mut self, r: &mut Bits<'_>, blk: usize, acmod: usize, nf: usize) -> Result<()> {
         if blk == 0 || r.bit() {
             self.inu = r.bit();
             if self.inu {

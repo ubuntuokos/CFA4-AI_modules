@@ -19,7 +19,7 @@
 //! Every decision carries its reasons, and the estimate is a range with its confidence, never a
 //! single promised number.
 
-use cfa4_accel::Vendor;
+use cfa4_route::Vendor;
 use serde::{Deserialize, Serialize};
 
 use crate::class::{RamProfile, ram_profile};

@@ -10,7 +10,10 @@
 //! - **Vertical Gap**: an empty row is one gap unit; a number in this column between two blocks
 //!   replaces that gap (`2` = two units, `40px` = 40 pixels).
 //! - **Content Style** applies to this and every following block until another is named.
-//! - **Spine Position**: horizontal offset (pixels from the frame centre) of the following blocks.
+//! - **Spine Position**: horizontal offset (pixels from the frame centre) of the following blocks;
+//!   on a card page also a vertical one, with `Below` / `Above` (see [`CardPoint`]).
+//! - **Voice** (`Hang`, `Szinkronhang`): who dubs the character on that row; it stands beside
+//!   the body cell of its row in its own column (content style `voice*` fields).
 //! - **Page Style** starts a new page with that style.
 //! - **Page Runtime** sets the current page's duration; **Page Gap** the empty time after it.
 //!   Durations are timecodes (`00:00:12:00`), seconds (`12s`, `1.5s`) or frames (`300f`).
@@ -42,7 +45,72 @@ pub enum Column {
     Page,
     Runtime,
     PageGap,
+    /// The voice: who dubs the character (F10-C16, `Voice` / `Hang`).
+    Voice,
 }
+
+/// The `Voice` column's name in CFA4's languages (lower case, without spaces, `-` and `_`).
+const VOICE_HEADERS: &[&str] = &[
+    "voice",
+    "voices",
+    "voiceactor",
+    "dubbing",
+    "hang",
+    "szinkronhang",
+    "szinkron",
+    "stimme",
+    "synchronstimme",
+    "sprecher",
+    "voix",
+    "doublage",
+    "voz",
+    "doblaje",
+    "voce",
+    "doppiaggio",
+    "dublagem",
+    "stem",
+    "röst",
+    "dubbning",
+    "ääni",
+    "hääl",
+    "balsas",
+    "głos",
+    "dubbingowanie",
+    "hlas",
+    "dabing",
+    "glas",
+    "sinhronizacija",
+    "глас",
+    "синхронизация",
+    "голос",
+    "озвучка",
+    "озвучування",
+    "дубляж",
+    "дублювання",
+    "дауыс",
+    "ხმა",
+    "φωνή",
+    "μεταγλώττιση",
+    "ses",
+    "seslendirme",
+    "dublaj",
+    "suara",
+    "sulihsuara",
+    "giọng",
+    "lồngtiếng",
+    "声",
+    "声優",
+    "吹き替え",
+    "吹替",
+    "목소리",
+    "성우",
+    "더빙",
+    "配音",
+    "声音",
+    "聲音",
+    "గొంతు",
+    "డబ్బింగ్",
+];
 
 impl Column {
     /// Recognise a header cell.
@@ -58,7 +126,9 @@ impl Column {
             "pagestyle" | "page" | "oldal" | "oldalstílus" => Column::Page,
             "pageruntime" | "runtime" | "játékidő" | "oldalhossz" => Column::Runtime,
             "pagegap" | "oldalköz" => Column::PageGap,
-            _ => return None,
+            v if VOICE_HEADERS.contains(&v) => Column::Voice,
+            // Cinecred's names in its other languages
+            _ => return crate::cinecred::column(cell),
         })
     }
 }
@@ -126,10 +196,104 @@ pub struct Block {
     pub body: Vec<String>,
     /// Tails with the index of the body cell they stand beside (row by row).
     pub tails: Vec<(usize, String)>,
+    /// Voices (the `Voice` column: who dubs the character) with the index of their body cell.
+    pub voices: Vec<(usize, String)>,
     /// Pictures shown in place of a body (a body cell holding only `{{Pic …}}` tags).
     pub pictures: Vec<Picture>,
+    /// A portrait beside each body cell (a cell with a picture tag and a name), or `None`;
+    /// empty when the block has none.
+    pub portraits: Vec<Option<Picture>>,
+    /// 1-based spreadsheet row of each body cell (rows of heads or tails alone are skipped).
+    pub body_rows: Vec<usize>,
+    /// Starts a parallel column: the block stands beside the column before it, from the same
+    /// top (`Spine Position` `-400 parallel` / `párhuzamos`).
+    pub parallel: bool,
+    /// Starts a spine hooked onto an earlier one (`Spine Position` `Hook 1 Bottom-Top 0 40`).
+    pub hook: Option<Hook>,
+    /// A `Spine Position` cell came before the block (since the block before it): after a
+    /// hooked spine, that starts a new spine even at the same offset.
+    pub spine_cell: bool,
+    /// Where a card page puts the spine vertically (`Spine Position` `150 -50`, `0 50 Below`);
+    /// `None` when the cell gave no vertical position or anchor. Scroll and crawl pages ignore it.
+    pub card_point: Option<CardPoint>,
     /// 1-based row of the block's first cell.
     pub row: usize,
+}
+
+/// A point along a spine (a column of blocks): its top, middle or bottom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpinePoint {
+    Top,
+    Middle,
+    Bottom,
+}
+
+impl SpinePoint {
+    fn parse(w: &str) -> Option<Self> {
+        match w {
+            "top" | "teteje" | "fent" => Some(Self::Top),
+            "middle" | "közepe" | "közép" => Some(Self::Middle),
+            "bottom" | "alja" | "lent" => Some(Self::Bottom),
+            _ => None,
+        }
+    }
+}
+
+/// A spine hooked onto an earlier spine of its page: point `from` of the spine `back` spines
+/// before it meets point `to` of this one, moved by `dx`, `dy` (1080-high pixels; `dx` is
+/// where this spine stands from the other's).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hook {
+    pub back: u32,
+    pub from: SpinePoint,
+    pub to: SpinePoint,
+    pub dx: f64,
+    pub dy: f64,
+}
+
+/// A hook in a `Spine Position` cell: `Hook N`, then optionally `From-To` (`Bottom-Top` when
+/// left out) and a horizontal and a vertical distance in pixels (`Horog` works too).
+fn parse_hook(s: &str) -> Option<Hook> {
+    let t = s.trim().to_lowercase().replace(',', ".");
+    let mut words = t.split_whitespace();
+    if !matches!(words.next()?, "hook" | "horog") {
+        return None;
+    }
+    let back: u32 = words.next()?.parse().ok().filter(|n| (1..=1000).contains(n))?;
+    let mut rest: Vec<&str> = words.collect();
+    let (mut from, mut to) = (SpinePoint::Bottom, SpinePoint::Top);
+    if let Some((a, b)) = rest.first().and_then(|w| w.split_once('-')).and_then(|(a, b)| SpinePoint::parse(a).zip(SpinePoint::parse(b))) {
+        (from, to) = (a, b);
+        rest.remove(0);
+    }
+    let num = |w: &str| w.strip_suffix("px").unwrap_or(w).parse::<f64>().ok().filter(|v| v.is_finite() && v.abs() <= 100_000.0);
+    let (dx, dy) = match rest.as_slice() {
+        [] => (0.0, 0.0),
+        [x] => (num(x)?, 0.0),
+        [x, y] => (num(x)?, num(y)?),
+        _ => return None,
+    };
+    Some(Hook { back, from, to, dx, dy })
+}
+
+/// Which part of a card spine stands at its point.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CardAnchor {
+    /// The spine is centred vertically on the point (the default).
+    #[default]
+    Middle,
+    /// The spine starts at the point and runs down (`Below` / `alatta`).
+    Below,
+    /// The spine ends at the point (`Above` / `fölötte`).
+    Above,
+}
+
+/// A card spine's point: `y` pixels below the frame centre (1080-high pixels; negative is up)
+/// and which part of the spine stands there.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CardPoint {
+    pub y: f64,
+    pub anchor: CardAnchor,
 }
 
 /// A picture tag: `{{Pic file}}` or `{{Pic file 120}}` (height in pixels of a 1080-high frame;
@@ -139,9 +303,24 @@ pub struct Picture {
     /// As written: a file name relative to the spreadsheet's folder, or an absolute path.
     pub file: String,
     pub height: Option<f64>,
+    /// A video (`{{Video …}}`), placed and moved like a picture, playing from its start.
+    pub video: bool,
+    /// A video that starts again from its beginning until its page ends (`{{Video walk.mp4 loop}}`);
+    /// otherwise a video shorter than its page ends early.
+    pub repeat: bool,
 }
 
 const PIC_TAGS: [&str; 4] = ["pic", "picture", "kép", "logo"];
+/// Tags of a video in a cell.
+const VIDEO_TAGS: [&str; 3] = ["video", "videó", "mozgókép"];
+/// Words after a video's file name that loop it.
+const LOOP_WORDS: [&str; 3] = ["loop", "ismétlés", "ismételve"];
+
+/// A picture height after the file name (`120`, `120px`, `120,5`), within 0–10 000.
+fn picture_height(word: &str) -> Option<f64> {
+    let n = word.strip_suffix("px").unwrap_or(word).replace(',', ".");
+    n.parse::<f64>().ok().filter(|v| v.is_finite() && *v > 0.0 && *v <= 10_000.0)
+}
 
 /// Take the picture tags out of a cell: the rest of the cell and the pictures, in order.
 pub fn take_pictures(cell: &str) -> (String, Vec<Picture>) {
@@ -154,20 +333,25 @@ pub fn take_pictures(cell: &str) -> (String, Vec<Picture>) {
         let tag = after.get(..j).unwrap_or("").trim();
         let (word, arg) = tag.split_once(char::is_whitespace).unwrap_or((tag, ""));
         let lower = word.to_lowercase();
-        if PIC_TAGS.contains(&lower.as_str()) && !arg.trim().is_empty() && pics.len() < 64 {
-            let arg = arg.trim();
-            let (file, height) = match arg.rsplit_once(char::is_whitespace) {
-                Some((f, h)) => {
-                    let n = h.trim().to_lowercase();
-                    match n.strip_suffix("px").unwrap_or(&n).replace(',', ".").parse::<f64>() {
-                        Ok(v) if v.is_finite() && v > 0.0 && v <= 10_000.0 => (f.trim(), Some(v)),
-                        _ => (arg, None),
-                    }
+        let video = VIDEO_TAGS.contains(&lower.as_str()) || crate::cinecred::is_video_word(&lower);
+        if (video || PIC_TAGS.contains(&lower.as_str()) || crate::cinecred::is_pic_word(&lower)) && !arg.trim().is_empty() && pics.len() < 64 {
+            // after the file name: an optional height and, for a video, a loop word (either order)
+            let mut file = arg.trim();
+            let (mut height, mut repeat) = (None, false);
+            for _ in 0..2 {
+                let Some((f, word)) = file.rsplit_once(char::is_whitespace) else { break };
+                let w = word.trim().to_lowercase();
+                if video && !repeat && LOOP_WORDS.contains(&w.as_str()) {
+                    repeat = true;
+                } else if let Some(v) = height.is_none().then(|| picture_height(&w)).flatten() {
+                    height = Some(v);
+                } else {
+                    break;
                 }
-                None => (arg, None),
-            };
+                file = f.trim_end();
+            }
             out.push_str(rest.get(..i).unwrap_or(""));
-            pics.push(Picture { file: file.to_string(), height });
+            pics.push(Picture { file: file.to_string(), height, video, repeat });
         } else {
             out.push_str(rest.get(..i + 2 + j + 2).unwrap_or(""));
         }
@@ -198,8 +382,9 @@ pub struct Credits {
 pub const MAX_PAGES: usize = 1_000;
 pub const MAX_BLOCKS: usize = 50_000;
 
-/// Replace inline markup: `{{Blank}}` becomes an empty line; other `{{…}}` tags (letter styles,
-/// videos, and pictures not standing alone in a body cell) are removed. Returns the text and whether anything was removed.
+/// Replace inline markup: `{{Blank}}` becomes an empty line; letter-style tags (`{{Style …}}`,
+/// see [`crate::markup`]) stay; other `{{…}}` tags (videos, and pictures not standing alone in a
+/// body cell) are removed. Returns the text and whether anything was removed.
 pub fn clean_markup(cell: &str) -> (String, bool) {
     let mut out = String::with_capacity(cell.len());
     let mut rest = cell;
@@ -213,7 +398,10 @@ pub fn clean_markup(cell: &str) -> (String, bool) {
             break;
         };
         let tag = after.get(..j).unwrap_or("").trim();
-        if !tag.eq_ignore_ascii_case("blank") {
+        if crate::markup::style_tag(tag).is_some() {
+            // letter styles stay for the layout
+            out.push_str(rest.get(i..i + 2 + j + 2).unwrap_or(""));
+        } else if !crate::cinecred::is_blank_word(tag) {
             dropped = true;
         }
         rest = after.get(j + 2..).unwrap_or("");
@@ -235,11 +423,29 @@ fn parse_gap(s: &str) -> Option<Gap> {
     Some(if px { Gap::Px(v) } else { Gap::Units(v) })
 }
 
-fn parse_spine(s: &str) -> Option<f64> {
+/// A spine position: a pixel offset, optionally `parallel` (`párhuzamos`) to the column before;
+/// or a horizontal and a vertical offset (`150 -50`), optionally with `Below` / `Above`
+/// (`alatta` / `fölötte`), for a card page. Returns the horizontal offset, whether it is
+/// parallel, and the card point when a vertical offset or an anchor was given.
+fn parse_spine(s: &str) -> Option<(f64, bool, Option<CardPoint>)> {
     let t = s.trim().to_lowercase().replace(',', ".");
-    let n = t.strip_suffix("px").unwrap_or(&t).trim();
-    let v: f64 = n.parse().ok()?;
-    (v.is_finite() && v.abs() <= 100_000.0).then_some(v)
+    let mut words: Vec<&str> = t.split_whitespace().collect();
+    let last = words.last().copied().unwrap_or("");
+    let parallel = last == "parallel" || last == "párhuzamos" || crate::cinecred::is_parallel_word(last);
+    let anchor = match last {
+        "below" | "alatta" | "alá" => Some(CardAnchor::Below),
+        "above" | "fölötte" | "felette" | "fölé" => Some(CardAnchor::Above),
+        _ => None,
+    };
+    if parallel || anchor.is_some() {
+        words.pop();
+    }
+    let num = |w: &str| w.strip_suffix("px").unwrap_or(w).trim().parse::<f64>().ok().filter(|v| v.is_finite() && v.abs() <= 100_000.0);
+    match (words.as_slice(), parallel) {
+        ([x], _) => Some((num(x)?, parallel, anchor.map(|anchor| CardPoint { y: 0.0, anchor }))),
+        ([x, y], false) => Some((num(x)?, false, Some(CardPoint { y: num(y)?, anchor: anchor.unwrap_or_default() }))),
+        _ => None,
+    }
 }
 
 /// Interpret a table (rows of cells) as credits.
@@ -257,6 +463,10 @@ pub fn read_sheet(rows: &[Vec<String>], default_page: &str, default_content: &st
     let mut page = Page { style: default_page.to_string(), runtime: None, gap_after: None, blocks: vec![], row: header + 2 };
     let mut style = default_content.to_string();
     let mut spine = 0.0;
+    let mut parallel_next = false;
+    let mut hook_next: Option<Hook> = None;
+    let mut spine_cell_next = false;
+    let mut card_point: Option<CardPoint> = None;
     let mut pending_units = 0.0f64;
     let mut explicit_gap: Option<Gap> = None;
     let mut open = false; // the last block still takes body cells
@@ -265,22 +475,24 @@ pub fn read_sheet(rows: &[Vec<String>], default_page: &str, default_content: &st
     for (i, r) in rows.iter().enumerate().skip(header + 1) {
         let rowno = i + 1;
         let raw_body = cols.iter().position(|k| *k == Some(Column::Body)).and_then(|j| r.get(j)).map(String::as_str).unwrap_or("");
-        // a body cell of only picture tags is a picture block
+        // a body cell of only picture tags is a picture block; a picture tag with a name is a
+        // portrait beside that name
         let (pic_rest, pics) = take_pictures(raw_body);
-        let pics = if pic_rest.trim().is_empty() { pics } else { Vec::new() };
+        let (pics, portrait) = if pic_rest.trim().is_empty() { (pics, None) } else { (Vec::new(), pics.into_iter().next()) };
         let pic_only = !pics.is_empty();
         let mut cell = |c: Column| -> String {
             if c == Column::Body && pic_only {
                 return String::new();
             }
             let raw = cols.iter().position(|k| *k == Some(c)).and_then(|j| r.get(j)).map(String::as_str).unwrap_or("");
+            let raw = if c == Column::Body && portrait.is_some() { pic_rest.trim() } else { raw };
             let (t, dropped) = clean_markup(raw);
             if dropped && !warned_markup {
                 warned_markup = true;
                 warn(
                     &mut out,
                     rowno,
-                    "letter styles and videos in `{{…}}` are not supported yet, and a picture needs a body cell of its own; the tags were removed".into(),
+                    "a picture or video tag stands alone in a body cell (or with one name, as a portrait); the other tags were removed".into(),
                 );
             }
             t
@@ -288,7 +500,8 @@ pub fn read_sheet(rows: &[Vec<String>], default_page: &str, default_content: &st
         let (head, body, tail) = (cell(Column::Head), cell(Column::Body), cell(Column::Tail));
         let (gap, cstyle, spine_s) = (cell(Column::Gap), cell(Column::Style), cell(Column::Spine));
         let (pstyle, runtime, pgap) = (cell(Column::Page), cell(Column::Runtime), cell(Column::PageGap));
-        let body_blank = raw_body.trim().eq_ignore_ascii_case("{{blank}}");
+        let voice = cell(Column::Voice);
+        let body_blank = raw_body.trim().strip_prefix("{{").and_then(|x| x.strip_suffix("}}")).is_some_and(crate::cinecred::is_blank_word);
 
         // a new page
         if !pstyle.trim().is_empty() {
@@ -323,9 +536,23 @@ pub fn read_sheet(rows: &[Vec<String>], default_page: &str, default_content: &st
             open = false;
         }
         if !spine_s.trim().is_empty() {
-            match parse_spine(&spine_s) {
-                Some(v) => spine = v,
-                None => warn(&mut out, rowno, format!("spine position `{}` is not supported (a pixel offset is)", spine_s.trim())),
+            spine_cell_next = true;
+            match (parse_spine(&spine_s), parse_hook(&spine_s)) {
+                (Some((v, par, point)), _) => {
+                    spine = v;
+                    parallel_next = par;
+                    card_point = point;
+                    hook_next = None;
+                }
+                (None, Some(h)) => {
+                    hook_next = Some(h);
+                    parallel_next = false;
+                }
+                (None, None) => warn(
+                    &mut out,
+                    rowno,
+                    format!("spine position `{}` is not supported (a pixel offset, optionally `parallel`, or `Hook N Bottom-Top dx dy` is)", spine_s.trim()),
+                ),
             }
             open = false;
         }
@@ -341,7 +568,8 @@ pub fn read_sheet(rows: &[Vec<String>], default_page: &str, default_content: &st
         let has_pics = !pics.is_empty();
         let has_body = (!body.trim().is_empty() || body_blank) && !has_pics;
         let has_tail = !tail.trim().is_empty();
-        if !has_head && !has_body && !has_tail && !has_pics {
+        let has_voice = !voice.trim().is_empty();
+        if !has_head && !has_body && !has_tail && !has_voice && !has_pics {
             // an empty row (or one with only settings): ends the block; empty rows add a unit
             let settings_only = [&gap, &cstyle, &spine_s, &pstyle, &runtime, &pgap].iter().any(|v| !v.trim().is_empty());
             if !settings_only {
@@ -363,8 +591,15 @@ pub fn read_sheet(rows: &[Vec<String>], default_page: &str, default_content: &st
                 gap_before,
                 head: has_head.then(|| head.trim().to_string()),
                 body: if has_body { vec![body_text] } else { vec![] },
+                body_rows: if has_body { vec![rowno] } else { vec![] },
                 tails: vec![],
+                voices: vec![],
+                portraits: if has_body && portrait.is_some() { vec![portrait.clone()] } else { vec![] },
                 pictures: pics,
+                parallel: std::mem::take(&mut parallel_next),
+                hook: hook_next.take(),
+                spine_cell: std::mem::take(&mut spine_cell_next),
+                card_point,
                 row: rowno,
             });
             pending_units = 0.0;
@@ -372,10 +607,20 @@ pub fn read_sheet(rows: &[Vec<String>], default_page: &str, default_content: &st
             open = !has_pics;
         } else if has_body && let Some(b) = page.blocks.last_mut() {
             b.body.push(body_text);
+            b.body_rows.push(rowno);
+            if portrait.is_some() || !b.portraits.is_empty() {
+                // portraits line up with the body cells
+                b.portraits.resize(b.body.len() - 1, None);
+                b.portraits.push(portrait.clone());
+            }
         }
         if has_tail && let Some(b) = page.blocks.last_mut() {
             let at = b.body.len().saturating_sub(1);
             b.tails.push((at, tail.trim().to_string()));
+        }
+        if has_voice && let Some(b) = page.blocks.last_mut() {
+            let at = b.body.len().saturating_sub(1);
+            b.voices.push((at, voice.trim().to_string()));
         }
     }
     if !page.blocks.is_empty() || out.pages.is_empty() {

@@ -10,10 +10,11 @@
 //! Parsed LUTs are cached by content, so a library LUT is parsed once however many clips use it.
 
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use cfa4_color::{ColorSpace, Lut, Lut3d, LutFormat, Range};
-use cfa4_project::Project;
+use cfa4_project::{MAX_LUT_TEXT_BYTES, Project};
 
 /// A built-in LUT: id, label, and how it is made.
 pub struct Builtin {
@@ -26,7 +27,17 @@ pub struct Builtin {
 enum BuiltinKind {
     LogTo709(ColorSpace),
     Look(u32),
+    /// A shipped CC0 `.cube` creative look (KDN-21), embedded from `assets/luts/`.
+    Cube(&'static str),
 }
+
+/// The shipped creative-look cubes: id, label, file text (Kdenlive data set, CC0-1.0).
+const CUBE_LOOKS: &[(&str, &str, &str)] = &[
+    ("cc0-blue-tint", "Blue Tint (CC0)", include_str!("../../../assets/luts/BLUE_TINT.cube")),
+    ("cc0-cinematic", "Cinematic (CC0)", include_str!("../../../assets/luts/CINEMATIC.cube")),
+    ("cc0-green-tint", "Green Tint (CC0)", include_str!("../../../assets/luts/GREEN_TINT.cube")),
+    ("cc0-teal-orange", "Teal and Orange (CC0)", include_str!("../../../assets/luts/TEAL_ORANGE.cube")),
+];
 
 /// Built-in LUTs offered in the Input LUT menu (camera conversions) and the Look menu.
 pub fn builtins() -> &'static [Builtin] {
@@ -43,6 +54,9 @@ pub fn builtins() -> &'static [Builtin] {
             .unwrap_or(&[]);
         for (i, name) in looks.iter().enumerate().skip(1) {
             v.push(Builtin { id: format!("look-{}", slug(name)), label: (*name).to_string(), kind: BuiltinKind::Look(i as u32) });
+        }
+        for (id, label, text) in CUBE_LOOKS {
+            v.push(Builtin { id: (*id).to_string(), label: (*label).to_string(), kind: BuiltinKind::Cube(text) });
         }
         v
     })
@@ -68,24 +82,55 @@ fn slug(s: &str) -> String {
 impl Builtin {
     /// Generate the LUT (33³; our own procedural work).
     pub fn generate(&self) -> Lut {
+        if let BuiltinKind::Cube(text) = self.kind {
+            // the embedded files are checked by a test; an unreadable one falls back to identity
+            return Lut::parse(text, Some(LutFormat::Cube)).unwrap_or_else(|_| Lut::from_cube(Lut3d::from_fn(2, |c| c)));
+        }
         let mut cube = match self.kind {
             BuiltinKind::LogTo709(cs) => {
                 let t = cfa4_color::InputTransform::new(cs, Range::Limited, &cfa4_color::ColorPipeline::REC709, None);
                 Lut3d::from_fn(33, |c| t.convert(c).map(|v| cfa4_color::linear_to_srgb(v.clamp(0.0, 1.0))))
             }
             BuiltinKind::Look(n) => Lut3d::from_fn(33, |c| crate::effects::apply_look(n, c).map(|v| v.clamp(0.0, 1.0))),
+            BuiltinKind::Cube(_) => Lut3d::from_fn(2, |c| c),
         };
         cube.title = format!("CFA4 {}", self.label);
         Lut::from_cube(cube)
     }
 }
 
-fn cache() -> &'static Mutex<HashMap<String, Arc<Lut>>> {
-    static C: OnceLock<Mutex<HashMap<String, Arc<Lut>>>> = OnceLock::new();
+/// Identity of immutable project LUT text. Pointer equality is intentional: an `Arc<str>` changes
+/// identity whenever a project edit replaces its text, while clones of an unchanged project share
+/// it. Keeping the Arc in the cache also prevents allocator-address reuse from aliasing old LUTs.
+#[derive(Clone, Debug)]
+struct LutText(Arc<str>);
+
+impl PartialEq for LutText {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for LutText {}
+
+impl Hash for LutText {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        (Arc::as_ptr(&self.0) as *const ()).hash(state);
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum CacheKey {
+    Builtin(String),
+    Library { text: LutText, format: String },
+}
+
+fn cache() -> &'static Mutex<HashMap<CacheKey, Arc<Lut>>> {
+    static C: OnceLock<Mutex<HashMap<CacheKey, Arc<Lut>>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
-fn cached(key: String, make: impl FnOnce() -> Option<Lut>) -> Option<Arc<Lut>> {
+fn cached(key: CacheKey, make: impl FnOnce() -> Option<Lut>) -> Option<Arc<Lut>> {
     if let Some(l) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         return Some(l.clone());
     }
@@ -103,23 +148,16 @@ pub fn resolve(project: Option<&Project>, spec: &str) -> Option<Arc<Lut>> {
     let spec = spec.trim();
     if let Some(id) = spec.strip_prefix("builtin:") {
         let b = builtins().iter().find(|b| b.id == id)?;
-        return cached(format!("builtin:{id}"), || Some(b.generate()));
+        return cached(CacheKey::Builtin(id.to_string()), || Some(b.generate()));
     }
     let id = spec.strip_prefix("lib:")?;
     let entry = project?.luts.iter().find(|l| l.id == id)?;
-    let key = format!("lib:{:016x}", hash(&entry.text));
+    if entry.text.len() > MAX_LUT_TEXT_BYTES {
+        return None;
+    }
+    let key = CacheKey::Library { text: LutText(entry.text.clone()), format: entry.format.clone() };
     let fmt = LutFormat::from_path(&format!("x.{}", entry.format));
     cached(key, || Lut::parse(&entry.text, fmt).ok())
-}
-
-fn hash(s: &str) -> u64 {
-    // FNV-1a
-    let mut h = 0xcbf2_9ce4_8422_2325u64;
-    for b in s.as_bytes() {
-        h ^= *b as u64;
-        h = h.wrapping_mul(0x100_0000_01b3);
-    }
-    h ^ s.len() as u64
 }
 
 /// Human-readable name of a LUT reference (for panels).
@@ -160,6 +198,21 @@ mod tests {
     }
 
     #[test]
+    fn shipped_cc0_cube_looks_load_and_differ_from_identity() {
+        for (id, _, text) in CUBE_LOOKS {
+            let parsed = Lut::parse(text, Some(LutFormat::Cube)).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            let l = resolve(None, &format!("builtin:{id}")).unwrap_or_else(|| panic!("{id} does not resolve"));
+            let c = [0.25, 0.5, 0.75];
+            assert_eq!(l.apply(c), parsed.apply(c), "{id}: same output as loading the .cube directly");
+            let out = l.apply(c);
+            assert!((0..3).any(|k| (out[k] - c[k]).abs() > 0.01), "{id} must change the colour: {out:?}");
+            assert!(out.iter().all(|v| v.is_finite() && (-0.01..=1.01).contains(v)), "{id}: {out:?}");
+        }
+        assert!(builtins().iter().filter(|b| b.id.starts_with("cc0-")).count() == 4);
+        assert!(input_builtins().all(|b| !b.id.starts_with("cc0-")), "creative looks are not camera conversions");
+    }
+
+    #[test]
     fn library_luts_resolve_by_content() {
         let mut p = Project::new("t");
         let text = Lut::from_cube(Lut3d::from_fn(5, |c| [c[2], c[1], c[0]])).to_cube();
@@ -168,5 +221,32 @@ mod tests {
         assert_eq!(l.apply([1.0, 0.0, 0.0]), [0.0, 0.0, 1.0]);
         assert_eq!(label(Some(&p), "lib:lut1"), "Swap");
         assert_eq!(label(Some(&p), "lib:x"), "x (missing)");
+    }
+
+    #[test]
+    fn library_cache_uses_retained_text_identity_without_rehashing_source() {
+        let text: Arc<str> = Lut::from_cube(Lut3d::from_fn(3, |c| c)).to_cube().into();
+        let a = CacheKey::Library { text: LutText(text.clone()), format: "cube".into() };
+        let b = CacheKey::Library { text: LutText(text), format: "cube".into() };
+        let c = CacheKey::Library { text: LutText(Arc::<str>::from(a_match_source_but_not_identity())), format: "cube".into() };
+        assert_eq!(a, b, "unchanged project snapshots share their LUT identity");
+        assert_ne!(a, c, "replacement text gets a new cache identity even when bytes match");
+    }
+
+    fn a_match_source_but_not_identity() -> String {
+        Lut::from_cube(Lut3d::from_fn(3, |c| c)).to_cube()
+    }
+
+    #[test]
+    fn oversized_embedded_lut_is_not_parsed() {
+        let mut p = Project::new("t");
+        p.luts.push(cfa4_project::ProjectLut {
+            id: "too-big".into(),
+            name: "too-big".into(),
+            source_path: None,
+            format: "cube".into(),
+            text: "#".repeat(MAX_LUT_TEXT_BYTES + 1).into(),
+        });
+        assert!(resolve(Some(&p), "lib:too-big").is_none());
     }
 }

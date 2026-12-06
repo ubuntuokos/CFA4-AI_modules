@@ -16,8 +16,8 @@ use serde_json::{Value, json};
 
 use crate::{EngineError, Result, Session};
 
-type Run = fn(&mut Session, &Value) -> Result<Value>;
-type Enabled = fn(&Session) -> std::result::Result<(), String>;
+pub(crate) type Run = fn(&mut Session, &Value) -> Result<Value>;
+pub(crate) type Enabled = fn(&Session) -> std::result::Result<(), String>;
 
 /// Metadata + implementation for one command.
 pub struct CommandSpec {
@@ -25,7 +25,7 @@ pub struct CommandSpec {
     pub label: &'static str,
     /// Menu placement, e.g. `["Sequence"]` or `["File", "New"]`. Empty = not in menus.
     pub menu: &'static [&'static str],
-    /// Default shortcut (egui-style names, `Cmd` = ⌘ on macOS / Ctrl elsewhere).
+    /// Default shortcut (egui-style names, `Cmd` = Ctrl).
     pub shortcut: Option<&'static str>,
     /// Parameter description (JSON-ish, for agents and the MCP schema).
     pub params: &'static str,
@@ -79,6 +79,11 @@ pub(crate) fn has_selection(s: &Session) -> std::result::Result<(), String> {
     has_seq(s)?;
     if s.state.selection.is_empty() { Err("no clips selected".into()) } else { Ok(()) }
 }
+/// Clips or captions selected (Copy / Cut work on either).
+fn has_clips_or_captions(s: &Session) -> std::result::Result<(), String> {
+    has_seq(s)?;
+    if s.state.selection.is_empty() && s.state.caption_selection.is_empty() { Err("no clips or captions selected".into()) } else { Ok(()) }
+}
 /// Clips or captions selected (Clear / Ripple Delete work on either).
 fn has_any_selection(s: &Session) -> std::result::Result<(), String> {
     has_seq(s)?;
@@ -107,6 +112,9 @@ fn can_undo(s: &Session) -> std::result::Result<(), String> {
 fn can_redo(s: &Session) -> std::result::Result<(), String> {
     if s.history.can_redo() { Ok(()) } else { Err("nothing to redo".into()) }
 }
+fn has_history(s: &Session) -> std::result::Result<(), String> {
+    if s.history.can_undo() || s.history.can_redo() { Ok(()) } else { Err("the history is empty".into()) }
+}
 fn has_in_out(s: &Session) -> std::result::Result<(), String> {
     let seq = s.active_sequence().ok_or("no sequence is open")?;
     if seq.mark_in.is_some() || seq.mark_out.is_some() { Ok(()) } else { Err("mark an In or Out point first".into()) }
@@ -120,7 +128,7 @@ pub(crate) fn has_project_selection(s: &Session) -> std::result::Result<(), Stri
 }
 fn has_clipboard(s: &Session) -> std::result::Result<(), String> {
     has_seq(s)?;
-    if s.state.clipboard.is_empty() { Err("clipboard is empty".into()) } else { Ok(()) }
+    if s.state.clipboard.is_empty() && s.state.caption_clipboard.is_empty() { Err("clipboard is empty".into()) } else { Ok(()) }
 }
 
 /// The ids a caller named under `many` (a list) or `one` (a single id), when the command documents
@@ -197,6 +205,24 @@ pub(crate) fn marker_color_p(p: &Value, cmd: &str) -> Result<Option<Label>> {
         bad(cmd, format!("unknown marker color {v}; use one of: {}", names.join(", ")))
     })
 }
+/// The marker `kind` parameter (`comment`, `chapter`, `segmentation`, `webLink`, `flashCue`, any
+/// case); `None` when absent. Segmentation markers with a duration are the AS-11 programme parts
+/// of an MXF export (#1254).
+pub(crate) fn marker_kind_p(p: &Value, cmd: &str) -> Result<Option<MarkerKind>> {
+    let v = match p.get("kind") {
+        None | Some(Value::Null) => return Ok(None),
+        Some(v) => v,
+    };
+    let kind = match v.as_str().map(str::to_ascii_lowercase).as_deref() {
+        Some("comment") => MarkerKind::Comment,
+        Some("chapter") => MarkerKind::Chapter,
+        Some("segmentation") => MarkerKind::Segmentation,
+        Some("weblink") => MarkerKind::WebLink,
+        Some("flashcue") => MarkerKind::FlashCue,
+        _ => return Err(bad(cmd, format!("unknown marker kind {v}; use one of: comment, chapter, segmentation, webLink, flashCue"))),
+    };
+    Ok(Some(kind))
+}
 pub(crate) fn str_p<'a>(p: &'a Value, k: &str) -> Option<&'a str> {
     p.get(k).and_then(Value::as_str)
 }
@@ -272,6 +298,26 @@ pub(crate) fn sequence_time_p(s: &Session, p: &Value, prefix: &str, cmd: &str) -
     Ok(Some(t))
 }
 
+/// A time stored under `key`: integer ticks, or an object in any of the formats [`time_p_at`]
+/// reads (`{"frame": n}`, `{"seconds": n}`, `{"timecode": "…"}`, `{"time": ticks}`), against
+/// `rate`. `Ok(None)` when the key is absent or null; a value in none of those forms is an error
+/// of `cmd`, never silently ignored.
+pub(crate) fn tick_or_time_p(p: &Value, key: &str, rate: FrameRate, drop_frame: bool, cmd: &str) -> Result<Option<Tick>> {
+    let wrong = || bad(cmd, format!("`{key}` must be ticks or a time object like {{\"seconds\": n}}, {{\"frame\": n}} or {{\"timecode\": \"…\"}}"));
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => {
+            if let Some(t) = v.as_i64() {
+                return Ok(Some(Tick(t)));
+            }
+            if !v.is_object() {
+                return Err(wrong());
+            }
+            time_p_at(v, "", rate, drop_frame, Tick::ZERO).map(Some).ok_or_else(wrong)
+        }
+    }
+}
+
 pub(crate) fn clip_p(p: &Value, k: &str) -> Option<ClipId> {
     u64_p(p, k).map(ClipId)
 }
@@ -300,6 +346,31 @@ pub(crate) fn clips_p(s: &Session, p: &Value) -> Vec<ClipId> {
         Some(a) => a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect(),
         None => clip_p(p, "clip").map(|c| vec![c]).unwrap_or_else(|| s.state.selection.clone()),
     }
+}
+
+/// The clips a destructive command was explicitly told to act on, strictly validated.
+/// `Ok(None)` only when NEITHER `clip` nor `clips` is present (the caller then falls back to the
+/// selection). A key that is present must be valid: `null`, a wrong type, an empty list,
+/// non-integer elements, ids of no clip in the active sequence, or both keys together are errors
+/// (bad parameters of `cmd`), so a malformed target never silently deletes the selection.
+pub(crate) fn target_clips_p(s: &Session, p: &Value, cmd: &str) -> Result<Option<Vec<ClipId>>> {
+    let ids: Vec<u64> = match (p.get("clip"), p.get("clips")) {
+        (None, None) => return Ok(None),
+        (Some(_), Some(_)) => return Err(bad(cmd, "give either `clip` or `clips`, not both")),
+        (Some(c), None) => vec![c.as_u64().ok_or_else(|| bad(cmd, "`clip` must be an integer clip id"))?],
+        (None, Some(clips)) => {
+            let arr = clips.as_array().ok_or_else(|| bad(cmd, "`clips` must be an array of clip ids"))?;
+            if arr.is_empty() {
+                return Err(bad(cmd, "`clips` must name at least one clip id"));
+            }
+            arr.iter().map(|v| v.as_u64().ok_or_else(|| bad(cmd, "`clips` elements must be integer clip ids"))).collect::<Result<_>>()?
+        }
+    };
+    let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    if let Some(missing) = ids.iter().find(|id| seq.find_item(ClipId(**id)).is_none()) {
+        return Err(bad(cmd, format!("no clip {missing} in the active sequence (clip ids are the `clip` numbers of the items in sequence.inspect)")));
+    }
+    Ok(Some(ids.into_iter().map(ClipId).collect()))
 }
 /// The track parameter `k` names: a track id, or "V1" / "A2" (kind and 1-based number).
 /// `Ok(None)` when the parameter is absent. Naming a track the active sequence does not have is
@@ -344,10 +415,10 @@ pub(crate) fn item_p(p: &Value, k: &str) -> Option<ItemId> {
 /// as `copied`.
 fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "timeline.move";
-    let mut listed: Vec<(ClipId, TrackId, Tick)> = Vec::new();
-    let mut new_moves = Vec::new();
+    let mut listed: Vec<(ClipId, TrackId, Tick, bool)> = Vec::new();
     for m in p.get("moves").and_then(Value::as_array).into_iter().flatten() {
-        let track = if str_p(m, "track").is_some_and(|t| t.eq_ignore_ascii_case("new")) {
+        let new_track = str_p(m, "track").is_some_and(|t| t.eq_ignore_ascii_case("new"));
+        let track = if new_track {
             let clip = clip_p(m, "clip").ok_or_else(|| bad(CMD, "new track needs a clip"))?;
             let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
             let (source, _) = q.find_item(clip).ok_or(edit::EditError::NoItem(clip))?;
@@ -357,13 +428,12 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
             if m.get("time").and_then(Value::as_i64).is_none() {
                 return Err(bad(CMD, "new track needs a time"));
             }
-            new_moves.push((clip, source));
             Some(source)
         } else {
             track_p(s, m, "track", CMD)?
         };
         if let (Some(clip), Some(track), Some(time)) = (clip_p(m, "clip"), track, m.get("time").and_then(Value::as_i64)) {
-            listed.push((clip, track, Tick(time)));
+            listed.push((clip, track, Tick(time), new_track));
         }
     }
     if listed.is_empty() {
@@ -371,32 +441,32 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let follow = bool_p(p, "linked").unwrap_or(s.state.linked_selection);
     let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
-    // (clip, destination track, new start, where a partner starts now). `time` is any i64: the
-    // sums are done in i128, where a few i64 values cannot overflow, and checked on the way back.
-    let mut plan: Vec<(ClipId, TrackId, i128, Option<i128>)> = Vec::new();
-    for &(clip, track, time) in &listed {
-        plan.push((clip, track, i128::from(time.0), None));
+    // (clip, destination track, new start, where a partner starts now, new track requested).
+    // `time` is any i64: sums use i128 and are checked on the way back.
+    let mut plan: Vec<(ClipId, TrackId, i128, Option<i128>, bool)> = Vec::new();
+    for &(clip, track, time, new_track) in &listed {
+        plan.push((clip, track, i128::from(time.0), None, new_track));
         let Some((_, it)) = q.find_item(clip) else { continue }; // `edit::move_items` reports it
         let Some(link) = it.link.filter(|_| follow) else { continue };
         let offset = i128::from(time.0) - i128::from(it.start.0);
         for t in q.all_tracks().filter(|t| !t.locked) {
             for partner in t.items.iter().filter(|i| i.link == Some(link)) {
                 if !listed.iter().any(|m| m.0 == partner.id) && !plan.iter().any(|m| m.0 == partner.id) {
-                    plan.push((partner.id, t.id, i128::from(partner.start.0) + offset, Some(i128::from(partner.start.0))));
+                    plan.push((partner.id, t.id, i128::from(partner.start.0) + offset, Some(i128::from(partner.start.0)), false));
                 }
             }
         }
     }
     let late = plan.iter().map(|m| -m.2).max().unwrap_or(0).max(0);
-    let mut moves: Vec<(ClipId, TrackId, Tick)> = Vec::with_capacity(plan.len());
-    for (clip, track, start, was) in plan {
+    let mut moves: Vec<(ClipId, TrackId, Tick, bool)> = Vec::with_capacity(plan.len());
+    for (clip, track, start, was, new_track) in plan {
         // a partner that ends up where it is does not move (its listed clip only changed track):
         // re-placing it would drop the transitions at its edges
         if was == Some(start + late) {
             continue;
         }
         let start = i64::try_from(start + late).ok().map(Tick).filter(|t| *t <= Tick::MAX).ok_or_else(|| bad(CMD, "`time` is out of range"))?;
-        moves.push((clip, track, start));
+        moves.push((clip, track, start, new_track));
     }
     let ins = bool_p(p, "insert").unwrap_or(false);
     let copy = bool_p(p, "copy").unwrap_or(false);
@@ -409,7 +479,7 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     // Allocate destinations in the same transaction as the move: an invalid edit leaves
     // neither empty tracks nor history entries. Each source track keeps its clips together.
     let prepare = |q: &mut cfa4_project::Sequence, ctx: &mut edit::EditCtx<'_>| -> Result<Vec<(ClipId, TrackId, Tick)>> {
-        let sources: Vec<_> = q.all_tracks().filter(|t| new_moves.iter().any(|m| m.1 == t.id)).map(|t| (t.id, t.kind, t.channels)).collect();
+        let sources: Vec<_> = q.all_tracks().filter(|t| moves.iter().any(|m| m.3 && m.1 == t.id)).map(|t| (t.id, t.kind, t.channels)).collect();
         for kind in [TrackKind::Video, TrackKind::Audio] {
             let added = sources.iter().filter(|s| s.1 == kind).count();
             if added > 0 && q.tracks(kind).len().saturating_add(added) > crate::sequence_tools::MAX_TRACKS {
@@ -428,8 +498,9 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(moves
             .iter()
-            .map(|&(clip, track, time)| {
-                let dest = new_moves.iter().find(|m| m.0 == clip).and_then(|m| destinations.iter().find(|d| d.0 == m.1)).map_or(track, |d| d.1);
+            .map(|&(clip, track, time, new_track)| {
+                // A copy can list the same source again with a different destination.
+                let dest = destinations.iter().find(|d| new_track && d.0 == track).map_or(track, |d| d.1);
                 (clip, dest, time)
             })
             .collect())
@@ -575,12 +646,17 @@ pub fn linked_roll_pairs(seq: &cfa4_project::Sequence, left: ClipId, right: Clip
     pairs
 }
 
-/// Expand a clip selection with linked partners (when linked selection is on).
+/// Keep each selected identity once, then expand linked partners when linked selection is on.
 pub fn with_links(s: &Session, clips: &[ClipId]) -> Vec<ClipId> {
-    let Some(seq) = s.active_sequence() else { return clips.to_vec() };
-    let mut out = clips.to_vec();
+    let mut out = Vec::new();
+    for c in clips {
+        if !out.contains(c) {
+            out.push(*c);
+        }
+    }
+    let Some(seq) = s.active_sequence() else { return out };
     if s.state.linked_selection {
-        let links: Vec<u64> = clips.iter().filter_map(|c| seq.find_item(*c).and_then(|(_, i)| i.link)).collect();
+        let links: Vec<u64> = out.iter().filter_map(|c| seq.find_item(*c).and_then(|(_, i)| i.link)).collect();
         for t in seq.all_tracks() {
             for i in &t.items {
                 if i.link.is_some_and(|l| links.contains(&l)) && !out.contains(&i.id) {
@@ -592,9 +668,47 @@ pub fn with_links(s: &Session, clips: &[ClipId]) -> Vec<ClipId> {
     out
 }
 
+/// `clips` plus every clip grouped with them (`clip.group`) and, when linked selection is on, their
+/// linked partners, repeated until nothing more joins: the partner of a grouped clip brings the
+/// group along. Groups always select together; Alt-click (`linked: false`) picks one member.
+pub fn with_groups_and_links(s: &Session, clips: &[ClipId]) -> Vec<ClipId> {
+    let mut out = with_links(s, &with_groups(s, clips));
+    loop {
+        // both steps only add, so an unchanged length means nothing joined
+        let next = with_links(s, &with_groups(s, &out));
+        if next.len() == out.len() {
+            return out;
+        }
+        out = next;
+    }
+}
+
+/// Keep each selected identity once, then add every clip that shares a group with one of them.
+fn with_groups(s: &Session, clips: &[ClipId]) -> Vec<ClipId> {
+    let mut out = Vec::new();
+    for c in clips {
+        if !out.contains(c) {
+            out.push(*c);
+        }
+    }
+    let Some(seq) = s.active_sequence() else { return out };
+    let groups: Vec<u64> = out.iter().filter_map(|c| seq.find_item(*c).and_then(|(_, i)| i.group)).collect();
+    if groups.is_empty() {
+        return out;
+    }
+    for t in seq.all_tracks() {
+        for i in &t.items {
+            if i.group.is_some_and(|g| groups.contains(&g)) && !out.contains(&i.id) {
+                out.push(i.id);
+            }
+        }
+    }
+    out
+}
+
 /// The delta a trim of `clips` (a clip and its linked partners) can apply together: `delta`
 /// clamped by each one's media and neighbours.
-fn clamp_trim_linked(q: &cfa4_project::Sequence, clips: &[ClipId], edge: Edge, mode: TrimMode, delta: Tick, ctx: &edit::EditCtx) -> Result<Tick> {
+fn clamp_trim_linked(q: &cfa4_project::Sequence, clips: &[ClipId], edge: Edge, mode: TrimMode, delta: Tick, ctx: &edit::EditCtx<'_>) -> Result<Tick> {
     let mut d = delta;
     let mut any = false;
     for c in clips {
@@ -619,12 +733,59 @@ fn clamp_trim_linked(q: &cfa4_project::Sequence, clips: &[ClipId], edge: Edge, m
 /// trim drag shows this, so the edge stops at the end of the media or the neighbouring clip
 /// instead of following the pointer past it (#653).
 pub fn trim_delta(s: &Session, clip: ClipId, edge: Edge, mode: TrimMode, delta: Tick) -> Result<Tick> {
+    trim_delta_linked(s, clip, edge, mode, delta, true)
+}
+
+/// [`trim_delta`] for a trim that, with `linked` false (Alt held), leaves the clip's linked
+/// partners alone (#3300).
+pub fn trim_delta_linked(s: &Session, clip: ClipId, edge: Edge, mode: TrimMode, delta: Tick, linked: bool) -> Result<Tick> {
     let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let durations = |id: ItemId| crate::media_duration(&s.project, &s.media, id);
     let starts = |id: ItemId| crate::media_start(&s.project, id);
     let mut next = s.project.next_id;
     let ctx = edit::EditCtx { next_id: &mut next, media_duration: &durations, media_start: &starts, min_duration: q.settings.frame_rate.frame_duration() };
-    clamp_trim_linked(q, &with_links(s, &[clip]), edge, mode, delta, &ctx)
+    let clips = if linked { with_links(s, &[clip]) } else { vec![clip] };
+    clamp_trim_linked(q, &clips, edge, mode, delta, &ctx)
+}
+
+/// `clip` and, unless `p` has `"linked": false` (Alt held), its linked partners.
+fn with_links_p(s: &Session, p: &Value, clip: ClipId) -> Vec<ClipId> {
+    if bool_p(p, "linked").unwrap_or(true) { with_links(s, &[clip]) } else { vec![clip] }
+}
+
+/// The delta a roll of every cut in `pairs` can apply together: `delta` clamped by each pair's
+/// media and the frame left in each clip, each tried on a copy of `q`. 0 when a pair would roll
+/// by another amount (a clip whose Out point is past the end of its media rolls the other way).
+fn clamp_roll_linked(q: &cfa4_project::Sequence, pairs: &[(ClipId, ClipId)], delta: Tick, ctx: &mut edit::EditCtx<'_>) -> Result<Tick> {
+    let mut d = delta;
+    for &(pl, pr) in pairs {
+        let mut probe = q.clone();
+        let x = edit::roll(&mut probe, pl, pr, d, ctx)?;
+        if x.abs() < d.abs() {
+            d = x;
+        }
+    }
+    if d != Tick::ZERO {
+        for &(pl, pr) in pairs {
+            let mut probe = q.clone();
+            if edit::roll(&mut probe, pl, pr, d, ctx)? != d {
+                return Ok(Tick::ZERO);
+            }
+        }
+    }
+    Ok(d)
+}
+
+/// The delta `timeline.roll` would apply for `delta`, without editing anything: the Timeline's
+/// Rolling Edit drag shows this, so the cut stops where the roll on release stops instead of
+/// following the pointer past the media.
+pub fn roll_delta(s: &Session, left: ClipId, right: ClipId, delta: Tick) -> Result<Tick> {
+    let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    let durations = |id: ItemId| crate::media_duration(&s.project, &s.media, id);
+    let starts = |id: ItemId| crate::media_start(&s.project, id);
+    let mut next = s.project.next_id;
+    let mut ctx = edit::EditCtx { next_id: &mut next, media_duration: &durations, media_start: &starts, min_duration: q.settings.frame_rate.frame_duration() };
+    clamp_roll_linked(q, &linked_roll_pairs(q, left, right, s.state.linked_selection), delta, &mut ctx)
 }
 
 /// Sequence settings matching a media clip (New Sequence From Clip, New Sequence from an item):
@@ -673,7 +834,16 @@ pub fn import_image_sequence(s: &mut Session, path: &str, bin: Option<cfa4_proje
     let missing: Vec<usize> = frames.iter().enumerate().filter(|(_, f)| f.is_none()).map(|(i, _)| i).collect();
     let src = crate::media_pool::open_image_sequence(path, &*s.services, rate, &name)?;
     let identity = crate::relink::identity_of(&*s.services, path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    let id = import_source(s, path, name, src, identity, bin)?;
+    let id = import_source(s, path, name.clone(), src, identity, bin)?;
+    if !missing.is_empty() {
+        // numbers are shown 1-based from the first frame, a long list cut short
+        let shown: Vec<String> = missing.iter().take(8).map(|i| (i + 1).to_string()).collect();
+        let more = if missing.len() > shown.len() { ", …" } else { "" };
+        s.warn_toast(
+            "import",
+            format!("{name}: {} missing frame(s) of {} (no. {}{more}); the previous frame is held", missing.len(), frames.len(), shown.join(", ")),
+        );
+    }
     Ok((id, frames.len(), missing))
 }
 
@@ -841,9 +1011,22 @@ pub(crate) fn ensure_audio_tracks(p: &mut Project, seq_id: ItemId, first: usize,
 
 /// `timeline.place` for one item (`item`).
 fn place_one(s: &mut Session, p: &Value) -> Result<Value> {
-    if crate::sequence_tools::wants_new_track(p) {
-        return crate::sequence_tools::place_on_new_tracks(s, p);
-    }
+    let item = item_p(p, "item").ok_or_else(|| bad("timeline.place", "need `item`"))?;
+    let pi = s.project.item(item).ok_or_else(|| bad("timeline.place", "no such item"))?;
+    // Everything that can be refused from the parameters alone is checked before the first change:
+    // `track`/`audioTrack` `"new"` adds tracks, and a refused call must leave the project, its
+    // revision and its redo history as they were.
+    let seq_rate = s.sequence_rate();
+    let seq_df = s.active_sequence().map(|q| q.settings.drop_frame).unwrap_or(false);
+    // a subclip's own frame_rate() is the default; its frames are the parent media's (as source_mark_time)
+    let src_rate = crate::clip_ops::source_view(s, item).map(|v| v.rate).unwrap_or_else(|| pi.frame_rate());
+    let src_df = s.project.sequence(item).map(|q| q.settings.drop_frame).unwrap_or(false);
+    let not_negative = |t: Option<Tick>, key: &str| match t {
+        Some(t) if t < Tick::ZERO => Err(bad("timeline.place", format!("`{key}` must not be negative"))),
+        t => Ok(t),
+    };
+    let sin_param = not_negative(tick_or_time_p(p, "sourceIn", src_rate, src_df, "timeline.place")?, "sourceIn")?;
+    let dur_param = not_negative(tick_or_time_p(p, "duration", seq_rate, seq_df, "timeline.place")?, "duration")?;
     let stream_flag = |key: &str| match p.get(key) {
         None => Ok(true),
         Some(Value::Bool(v)) => Ok(*v),
@@ -853,10 +1036,17 @@ fn place_one(s: &mut Session, p: &Value) -> Result<Value> {
     if !video && !audio {
         return Err(bad("timeline.place", "enable video, audio, or both"));
     }
-    let item = item_p(p, "item").ok_or_else(|| bad("timeline.place", "need `item`"))?;
     let at = sequence_time_p(s, p, "", "timeline.place")?.unwrap_or(s.playhead());
+    if crate::sequence_tools::wants_new_track(p) {
+        // a track that is named (not `"new"`) has to exist
+        for key in ["track", "audioTrack"] {
+            if !p.get(key).and_then(Value::as_str).is_some_and(|v| v.eq_ignore_ascii_case("new")) {
+                track_p(s, p, key, "timeline.place")?;
+            }
+        }
+        return crate::sequence_tools::place_on_new_tracks(s, p);
+    }
     let tg = s.targeting();
-    let pi = s.project.item(item).ok_or_else(|| bad("timeline.place", "no such item"))?;
     let (has_video, has_audio) = s.project.source_streams(item);
     let is_audio = |t: TrackId| s.active_sequence().is_some_and(|q| q.audio_tracks.iter().any(|x| x.id == t));
     // `track` is where the picture goes and `audioTrack` where the sound goes. A caller that
@@ -889,8 +1079,11 @@ fn place_one(s: &mut Session, p: &Value) -> Result<Value> {
         ItemKind::Subclip { range, .. } => (Some(range.start), Some(range.end())),
         _ => (None, None),
     };
-    let sin = p.get("sourceIn").and_then(Value::as_i64).map(Tick).or(mi).unwrap_or_default();
-    let dur = p.get("duration").and_then(Value::as_i64).map(Tick).unwrap_or_else(|| mo.unwrap_or(full) - sin);
+    let sin = sin_param.or(mi).unwrap_or_default();
+    let dur = match dur_param {
+        Some(d) => d,
+        None => mo.unwrap_or(full) - sin,
+    };
     // The clip goes on the frame grid: its start and its end (`time + duration`) each snap to the
     // nearest frame, so a sub-frame `time` never pushes the end past the one asked for and the
     // sequence never ends between frames (#1101).
@@ -1133,6 +1326,7 @@ fn marker_list_mut(s: &mut Session) -> Result<(ItemId, Tick)> {
     Ok((seq, s.playhead()))
 }
 
+/// Builds the command registry shared by the UI, CLI and control interfaces.
 fn build() -> Vec<CommandSpec> {
     let mut v = vec![
         // ================= File =================
@@ -1140,6 +1334,7 @@ fn build() -> Vec<CommandSpec> {
             let name = str_p(p, "name").unwrap_or("Untitled").to_string();
             s.project = std::sync::Arc::new(cfa4_project::Project::new(&name));
             s.history = Default::default();
+            s.voiceover.abandon();
             s.history.limit = 200;
             s.state = crate::Session::default().state;
             if s.path.take().is_some() {
@@ -1148,12 +1343,14 @@ fn build() -> Vec<CommandSpec> {
             s.revision += 1;
             s.saved_revision = s.revision;
             s.events.push(crate::Event::ProjectChanged { revision: s.revision });
-            Ok(Value::Null)
+            // the project as `project_inspect` names it (#1545: an agent needs no extra round trip)
+            Ok(json!({"name": name, "revision": s.revision}))
         }),
         cmd!("file.openDemoProject", "Demo Project", ["File", "New"], None, "{}", always, |s, _| {
             let (p, seq) = crate::demo::demo_project(&s.media);
             s.project = std::sync::Arc::new(p);
             s.history = Default::default();
+            s.voiceover.abandon();
             s.history.limit = 200;
             s.state = crate::Session::default().state;
             s.state.active_sequence = Some(seq);
@@ -1173,7 +1370,7 @@ fn build() -> Vec<CommandSpec> {
             "Sequence…",
             ["File", "New"],
             Some("Cmd+N"),
-            r#"{"name":str,"width":u32=1920,"height":u32=1080,"fps":f64=23.976,"sampleRate":u32=48000,"video":n=3,"audio":n=3,"mix":"Stereo|Mono|5.1|Adaptive"?,"trackType":"Standard|Mono|5.1|Adaptive"?,"fromItem":itemId?,"fromItems":[itemId]?}"#,
+            r#"{"name":str,"width":u32=1920,"height":u32=1080,"fps":f64=23.976,"sampleRate":u32=48000,"video":n=3,"audio":n=3,"mix":"Stereo|Mono|5.1|7.1|7.1.2|Adaptive"?,"trackType":"Standard|Mono|5.1|7.1|7.1.2|Adaptive"?,"fromItem":itemId?,"fromItems":[itemId]?}"#,
             always,
             |s, p| s.edit_group("New Sequence", |s| {
                 // `fromItems` is `fromItem` for a list: the first sets the sequence, the rest follow it back to back
@@ -1204,13 +1401,13 @@ fn build() -> Vec<CommandSpec> {
                     st.sample_rate = sr;
                 }
                 if let Some(m) = str_p(p, "mix") {
-                    st.audio_master =
-                        crate::mixer::channels_from(m).ok_or_else(|| bad("file.newSequence", format!("unknown mix `{m}` (Stereo, Mono, 5.1, Adaptive)")))?;
+                    st.audio_master = crate::mixer::channels_from(m)
+                        .ok_or_else(|| bad("file.newSequence", format!("unknown mix `{m}` (Stereo, Mono, 5.1, 7.1, 7.1.2, Adaptive)")))?;
                 }
                 let track_type = match str_p(p, "trackType") {
                     Some(t) => Some(
                         crate::mixer::channels_from(t)
-                            .ok_or_else(|| bad("file.newSequence", format!("unknown track type `{t}` (Standard, Mono, 5.1, Adaptive)")))?,
+                            .ok_or_else(|| bad("file.newSequence", format!("unknown track type `{t}` (Standard, Mono, 5.1, 7.1, 7.1.2, Adaptive)")))?,
                     ),
                     None => None,
                 };
@@ -1350,7 +1547,13 @@ fn build() -> Vec<CommandSpec> {
             // Settings ▸ Media ▸ Import image sequences on, a single numbered still is detected.
             let as_sequence = p.get("imageSequence").and_then(Value::as_bool).unwrap_or(false);
             let detect = !as_sequence && s.prefs.media.import_image_sequences && paths.len() == 1;
+            // OP-Atom files already imported with their clip (Avid / P2: picture and sound files
+            // of one clip are one item)
+            let mut clip_files: std::collections::HashSet<String> = std::collections::HashSet::new();
             for path in paths {
+                if clip_files.contains(&path) {
+                    continue;
+                }
                 if as_sequence || (detect && detect_image_sequence(s, &path)) {
                     match import_image_sequence(s, &path, bin) {
                         Ok((id, frames, missing)) => {
@@ -1361,16 +1564,62 @@ fn build() -> Vec<CommandSpec> {
                     }
                     continue;
                 }
+                // A DCP folder, asset map or composition playlist: one sequence per playlist.
+                if let Some(r) = crate::dcp_import::import_package(s, &path, bin) {
+                    match r {
+                        Ok(r) => {
+                            sequences.extend(r["sequences"].as_array().cloned().unwrap_or_default());
+                            reports.push(r);
+                        }
+                        Err(e) => errors.push(format!("{path}: {e}")),
+                    }
+                    continue;
+                }
+                // An AMWA AS-02 bundle: one sequence per version file.
+                if let Some(r) = crate::as02_import::import_package(s, &path, bin) {
+                    match r {
+                        Ok(r) => {
+                            sequences.extend(r["sequences"].as_array().cloned().unwrap_or_default());
+                            reports.push(r);
+                        }
+                        Err(e) => errors.push(format!("{path}: {e}")),
+                    }
+                    continue;
+                }
+                // DCP / IMF subtitles: timed text track files are caption tracks, not media.
+                if let Some(r) = crate::captions::import_timed_text_mxf(s, &path) {
+                    match r {
+                        Ok(r) => reports.push(r),
+                        Err(e) => errors.push(format!("{path}: {e}")),
+                    }
+                    continue;
+                }
+                // Broadcast MXF: closed captions in the ANC data become a caption track; the
+                // picture and sound still import as media below.
+                if let Some(r) = crate::captions::import_anc_captions(s, &path) {
+                    match r {
+                        Ok(r) => reports.extend(r),
+                        Err(e) => errors.push(format!("{path}: {e}")),
+                    }
+                }
                 // Media files through the host's reader (no whole-file read) when it has one.
                 let streamed = cfa4_media::is_importable(std::path::Path::new(&path)) && s.services.reader(&path).is_some();
                 let read = if streamed { Ok(Vec::new()) } else { s.services.read_file(&path) };
                 match read {
                     Ok(_) if streamed => match import_streamed(s, &path, bin) {
-                        Ok(id) => ids.push(id.0),
+                        Ok(id) => {
+                            ids.push(id.0);
+                            clip_files.extend(s.media.op_atom_clip_files(&path, &*s.services).unwrap_or_default());
+                        }
                         Err(e) => errors.push(format!("{path}: {e}")),
                     },
                     Ok(b) => {
-                        if let Some(fmt) = crate::captions::detect(&path, &b) {
+                        if crate::captions::is_dcst(&path, &b) {
+                            match crate::captions::import_dcst(s, &path, &b) {
+                                Ok(r) => reports.push(r),
+                                Err(e) => errors.push(format!("{path}: {e}")),
+                            }
+                        } else if let Some(fmt) = crate::captions::detect(&path, &b) {
                             match crate::captions::import(s, &path, &b, fmt, None) {
                                 Ok(r) => reports.push(r),
                                 Err(e) => errors.push(format!("{path}: {e}")),
@@ -1520,18 +1769,27 @@ fn build() -> Vec<CommandSpec> {
             let all = bool_p(p, "all").unwrap_or(false);
             let id = str_p(p, "id").map(str::to_string);
             let Some(per) = s.persistence.as_mut() else { return Ok(json!({"discarded": 0})) };
-            let mut n = 0;
+            let mut n = 0usize;
             let mut keep = Vec::new();
+            let mut failure = None;
             for (i, c) in std::mem::take(&mut per.candidates).into_iter().enumerate() {
                 let hit = all || id.as_deref().map_or(i == 0, |want| want == c.id);
-                if hit {
-                    crate::autosave::discard_candidate(&c).map_err(|e| EngineError::Other(e.to_string()))?;
-                    n += 1;
+                if hit && failure.is_none() {
+                    match crate::autosave::discard_candidate(&c) {
+                        Ok(()) => n = n.saturating_add(1),
+                        Err(e) => {
+                            failure = Some(EngineError::Other(format!("could not discard recovery session {}: {e}", c.id)));
+                            keep.push(c);
+                        }
+                    }
                 } else {
                     keep.push(c);
                 }
             }
             per.candidates = keep;
+            if let Some(e) = failure {
+                return Err(e);
+            }
             if n == 0 {
                 return Err(bad("file.discardRecovery", "no such recovery session"));
             }
@@ -1565,6 +1823,37 @@ fn build() -> Vec<CommandSpec> {
             let files = cfa4_format::autosave::list_auto_saves(&dir, &auto_save_name(s));
             Ok(json!({"dir": dir, "files": files.iter().rev().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>()}))
         }),
+        query!("media.backends", "Media Backends", "{}", |_s, _p| {
+            // the own engine first, then the supplementary backends in the order they are tried
+            let mut list = vec![json!({
+                "id": "builtin",
+                "name": "CFA4 engine",
+                "role": "Own Rust decoders and encoders: always used first, and the fallback when a supplementary backend fails",
+                "compiledIn": true,
+                "available": true,
+                "enabled": true,
+                "canDisable": false,
+                "hardwareDecoding": cfa4_codecs::hw::hardware_decoding(),
+            })];
+            // the router's order (ADR 0005 step 2): `tried` is the place after the engine, `null`
+            // for a backend that is off, not in this build or left out of the routing table
+            let tried: Vec<&str> = cfa4_media::fallbacks().iter().map(|f| f.id).collect();
+            let mut supplementary: Vec<(usize, Value)> = cfa4_media::backend_reports()
+                .into_iter()
+                .map(|r| {
+                    let place = tried.iter().position(|id| *id == r.id);
+                    let mut v = serde_json::to_value(&r).unwrap_or_else(|_| json!({}));
+                    v["canDisable"] = json!(true);
+                    v["preference"] = json!(format!("mediaBackends.{}", r.id));
+                    v["tried"] = json!(place.map(|i| i.saturating_add(1)));
+                    (place.unwrap_or(usize::MAX), v)
+                })
+                .collect();
+            supplementary.sort_by_key(|(place, _)| *place);
+            list.extend(supplementary.into_iter().map(|(_, v)| v));
+            let route = cfa4_route::report::snapshot().chains.into_iter().find(|c| c.task.as_str() == crate::media_route::FALLBACK_TASK);
+            Ok(json!({"backends": list, "route": route, "importable": cfa4_media::importable_extensions()}))
+        }),
         query!("prefs.get", "Get Preferences", r#"{"key":str?}"#, |s, p| match str_p(p, "key") {
             Some(k) => s.prefs.get(k).ok_or_else(|| bad("prefs.get", format!("unknown preference `{k}`"))),
             None => Ok(json!({"values": s.prefs.to_value(), "keys": s.prefs.keys()})),
@@ -1575,7 +1864,9 @@ fn build() -> Vec<CommandSpec> {
                 next.set(k, p.get("value").cloned().ok_or_else(|| bad("prefs.set", "need `value`"))?).map_err(|e| bad("prefs.set", e))?;
             }
             if let Some(m) = p.get("values").and_then(Value::as_object) {
-                for (k, v) in m {
+                // Units first: each `set` sanitizes, so a duration is clamped against its new unit.
+                let (units, rest): (Vec<_>, Vec<_>) = m.iter().partition(|(k, _)| crate::settings::is_unit_key(k));
+                for (k, v) in units.into_iter().chain(rest) {
                     next.set(k, v.clone()).map_err(|e| bad("prefs.set", e))?;
                 }
             }
@@ -1599,14 +1890,41 @@ fn build() -> Vec<CommandSpec> {
             "Media…",
             ["File", "Export"],
             None,
-            r#"{"path":str,"preset":str?,"settings":ExportSettings?,"format":"h264|hevc|prores|dnxhr|apv|mjpeg|mxf-op1a|mxf-opatom|png|tiff|bmp|jpg|tga|dpx|exr|gif|wav|aiff|aac|flac"?,"audioCodec":"auto|aac|pcm|flac"?,"flacLevel":0..8=5,"width":u32?,"height":u32?,"fps":f64?,"bitrateKbps":u32?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|crf"?,"crf":0..51=23,"hardwareEncoding":"off|auto"?,"scale":f32=1,"audio":bool=true,"quality":0..100,"burnCaptions":bool=false,"alpha":bool=false,"exrCompression":"none|rle|zips|zip"?,"captionSidecar":"srt|vtt"?,"loudnessLufs":f64?,"proresProfile":"proxy|lt|standard|hq|4444|4444xq"?,"dnxProfile":"lb|sq|hq|hqx"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"mxfVideoCodec":"dnxhr|proRes|h264"?,"sequence":id?,"range":"entire|inOut|workArea|custom"?,"startSeconds":f64?,"endSeconds":f64?,"wait":bool=false}"#,
+            r#"{"path":str,"preset":str?,"settings":ExportSettings?,"format":"h264|hevc|prores|dnxhr|apv|cineform|mjpeg|mxf-op1a|mxf-opatom|mpeg2|dcp|imf|png|tiff|bmp|jpg|tga|dpx|exr|gif|wav|aiff|aac|flac"?,"audioCodec":"auto|aac|pcm|flac|opus|ac3|mp2"?,"flacLevel":0..8=5,"width":u32?,"height":u32?,"fps":f64?,"bitrateKbps":u32?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|crf"?,"crf":0..51=23,"hardwareEncoding":"off|auto"?,"scale":f32=1,"audio":bool=true,"quality":0..100,"burnCaptions":bool=false,"dashManifest":bool=false,"alpha":bool=false,"exrCompression":"none|rle|zips|zip|piz"?,"captionSidecar":"srt|vtt"?,"loudnessLufs":f64?,"proresProfile":"proxy|lt|standard|hq|4444|4444xq"?,"dnxProfile":"lb|sq|hq|hqx|hd1235|hd1241|hd1242|hd1243|hd1237|hd1238|hd1250|hd1251|hd1252|hd1253"?,"dnxFfmpegCompat":bool=false,"dpxBitDepth":"10|12|16"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"cineformProfile":"422|444|4444"?,"cineformQuality":"filmscan3|filmscan2|filmscan1|high|medium|low"?,"mxfVideoCodec":"dnxhr|proRes|h264|mpeg2|d10|xdcamHd422|v210|uyvy"?,"mxfAncCaptions":bool=false,"mxfAs02":bool=false,"mxfAs02Versions":[id]?,"mxfAs02Share":bool=true,"mxfAs11Core":str?,"mxfAs11Segments":str?,"mxfAs11Ukdpp":str?,"mxfAs03":str?,"mxfAs12":str?,"mxfAs10":str?,"mpeg2Container":"ps|ts|m2ts|es|dvd"?,"mpeg2Chroma":"420|422"?,"mpeg2Quantizer":1..31?,"mpeg2BFrames":0..7?,"dcpResolution":"2k|4k"?,"dcpAspect":"flat|scope|full"?,"dcpContentKind":"feature|trailer|teaser|short|advertisement|test|transitional|rating|policy|psa"?,"dcpImmersive":"off|bed|file"?,"dcpIabSource":str?,"dcpIabFallback":"5.1|mix|none"?,"dcpLanguage":str?,"dcpSubtitles":bool?,"dcpSubtitleLanguage":str?,"dcpSubtitleFont":str?,"imfLossless":bool?,"imfContentKind":"feature|trailer|teaser|short|advertisement|test|transitional|rating|psa|episode|highlights|event"?,"imfTimedTextKind":"subtitles|captions|forcedNarrative"?,"fieldOrder":"progressive|upperFirst|lowerFirst"?,"sequence":id?,"range":"entire|inOut|workArea|custom"?,"startSeconds":f64?,"endSeconds":f64?,"wait":bool=false}"#,
             has_seq,
             crate::export_tools::export_media
         ),
         query!("jobs.list", "List Jobs", "{}", |s, _| Ok(Value::Array(s.jobs.iter().map(|j| crate::export_tools::job_json(s, j)).collect()))),
         // ACS-6: the CFA4 task queue the heavy work goes through (state, request, why it waits)
         query!("tasks.list", "List Tasks", "{}", |s, _| Ok(s.tasks.to_json())),
+        // ACS-5: the user's decision on a task that has not started, e.g. after a missed start
+        cmd!("tasks.decide", "Decide on a Task", [], None, r#"{"id":str,"action":"runNow|nextSlot|cancel"}"#, always, |s, p| {
+            let id = str_p(p, "id").ok_or_else(|| bad("tasks.decide", "need `id`"))?;
+            let action = str_p(p, "action").ok_or_else(|| bad("tasks.decide", "need `action` (runNow, nextSlot, cancel)"))?;
+            let state = s.tasks.decide(id, action).map_err(|e| bad("tasks.decide", e))?;
+            crate::export_tools::pump_queue(s, false);
+            Ok(serde_json::json!({"id": id, "state": state}))
+        }),
+        // ACS-5: would a task asked for now start, wait (and why) or not run here? Nothing is reserved.
+        query!(
+            "tasks.check",
+            "Check Task Resources",
+            r#"{"class":"interactive|background|speculative|finalRender"=background,"ramBytes":u64=0,"cpuMilli":u64=0}"#,
+            |s, p| {
+                use cfa4_tasks::manager::Class;
+                let class = match str_p(p, "class").unwrap_or("background") {
+                    "interactive" => Class::Interactive,
+                    "background" => Class::Background,
+                    "speculative" => Class::Speculative,
+                    "finalRender" => Class::FinalRender,
+                    other => return Err(bad("tasks.check", format!("unknown class `{other}`"))),
+                };
+                let v = s.tasks.preview(class, u64_p(p, "ramBytes").unwrap_or(0), u64_p(p, "cpuMilli").unwrap_or(0));
+                Ok(serde_json::json!({"verdict": v.verdict, "reasons": v.reasons, "ahead": v.ahead}))
+            }
+        ),
         query!("perf.stats", "Performance Statistics", "{}", |s, _| Ok(crate::perf::stats(s))),
+        query!("security.status", "Security Status", "{}", |s, _| Ok(crate::security::status(s))),
         cmd!("jobs.cancel", "Cancel Job", [], None, r#"{"job":id}"#, always, |s, p| {
             let id = u64_p(p, "job").ok_or_else(|| bad("jobs.cancel", "need `job`"))?;
             let j = s.jobs.iter().find(|j| j.id == id).ok_or_else(|| bad("jobs.cancel", "no such job"))?;
@@ -1616,7 +1934,16 @@ fn build() -> Vec<CommandSpec> {
         // ================= Edit =================
         cmd!("edit.undo", "Undo", ["Edit"], Some("Cmd+Z"), "{}", can_undo, |s, _| Ok(json!({"undone": s.undo()}))),
         cmd!("edit.redo", "Redo", ["Edit"], Some("Cmd+Shift+Z"), "{}", can_redo, |s, _| Ok(json!({"redone": s.redo()}))),
-        cmd!("edit.cut", "Cut", ["Edit"], Some("Cmd+X"), "{}", has_selection, |s, _| {
+        // the History panel menu; neither one changes the project or its unsaved state
+        cmd!("history.deleteRedoable", "Delete Redoable Actions", [], None, "{}", can_redo, |s, _| Ok(json!({"deleted": s.history.delete_redoable()}))),
+        cmd!("history.clear", "Clear History", [], None, "{}", has_history, |s, _| Ok(json!({"deleted": s.history.clear()}))),
+        cmd!("edit.cut", "Cut", ["Edit"], Some("Cmd+X"), "{}", has_clips_or_captions, |s, _| {
+            if s.state.selection.is_empty() {
+                crate::captions::copy(s);
+                let caps = s.state.caption_selection.clone();
+                crate::captions::delete(s, &caps, false)?;
+                return Ok(Value::Null);
+            }
             copy_selection(s);
             let sel = with_links(s, &s.state.selection.clone());
             s.edit_sequence("Cut", |q, _, st| {
@@ -1626,60 +1953,87 @@ fn build() -> Vec<CommandSpec> {
             })?;
             Ok(Value::Null)
         }),
-        cmd!("edit.copy", "Copy", ["Edit"], Some("Cmd+C"), "{}", has_selection, |s, _| {
+        cmd!("edit.copy", "Copy", ["Edit"], Some("Cmd+C"), "{}", has_clips_or_captions, |s, _| {
+            if s.state.selection.is_empty() {
+                return Ok(json!({"copied": crate::captions::copy(s)}));
+            }
             copy_selection(s);
             Ok(json!({"copied": s.state.clipboard.len()}))
         }),
         cmd!("edit.paste", "Paste", ["Edit"], Some("Cmd+V"), "{}", has_clipboard, |s, _| paste(s, false)),
         cmd!("edit.pasteInsert", "Paste Insert", ["Edit"], Some("Cmd+Shift+V"), "{}", has_clipboard, |s, _| paste(s, true)),
-        cmd!("edit.clear", "Clear", ["Edit"], Some("Backspace"), r#"{"clips":[id]?}"#, has_any_selection, |s, p| {
-            if p.get("clips").is_none() && p.get("clip").is_none() && s.state.selection.is_empty() {
-                // a selected transition (clicked in the Timeline) goes, as a clip would
-                if !s.state.transition_selection.is_empty() {
-                    let ids = s.state.transition_selection.clone();
-                    return remove_transitions(s, &ids, "Clear");
-                }
-                // a selected gap closes, as in Premiere Pro (#648, #668)
-                if s.state.caption_selection.is_empty()
-                    && let Some(g) = s.state.gap_selection
-                {
-                    return ripple_delete_gap(s, g);
-                }
-                let caps = s.state.caption_selection.clone();
-                return crate::captions::delete(s, &caps, false);
-            }
-            // An Alt selection is already exact; explicit targets keep the command's linked behavior.
-            let sel = if p.get("clips").is_some() || p.get("clip").is_some() { with_links(s, &clips_p(s, p)) } else { s.state.selection.clone() };
-            s.edit_sequence("Clear", |q, _, st| {
-                edit::delete_items(q, &sel);
-                st.selection.clear();
-                Ok(())
-            })?;
-            Ok(Value::Null)
-        }),
-        cmd!("edit.rippleDelete", "Ripple Delete", ["Edit"], Some("Shift+Delete"), r#"{"clips":[id]?}"#, has_clip_or_caption_selection, |s, p| {
-            if p.get("clips").is_none() && p.get("clip").is_none() && s.state.selection.is_empty() {
-                if s.state.caption_selection.is_empty()
-                    && let Some(g) = s.state.gap_selection
-                {
-                    return ripple_delete_gap(s, g);
-                }
-                let caps = s.state.caption_selection.clone();
-                return crate::captions::delete(s, &caps, true);
-            }
-            let sel = if p.get("clips").is_some() || p.get("clip").is_some() { with_links(s, &clips_p(s, p)) } else { s.state.selection.clone() };
-            s.edit_sequence("Ripple Delete", |q, _, st| {
-                let spans = edit::ripple_delete_items(q, &sel)?;
-                if st.ripple_sequence_markers {
-                    for r in spans.iter().rev() {
-                        crate::sequence_tools::ripple_markers(&mut q.markers, r.end(), -r.duration);
+        cmd!(
+            "edit.clear",
+            "Clear",
+            ["Edit"],
+            Some("Backspace"),
+            r#"{"clips":[id]?,"clip":id?} (explicit clips work without a selection)"#,
+            has_any_selection,
+            |s, p| {
+                let target = target_clips_p(s, p, "edit.clear")?;
+                if target.is_none() && s.state.selection.is_empty() {
+                    // a selected transition (clicked in the Timeline) goes, as a clip would
+                    if !s.state.transition_selection.is_empty() {
+                        let ids = s.state.transition_selection.clone();
+                        return remove_transitions(s, &ids, "Clear");
                     }
+                    // a selected gap closes, as in Premiere Pro (#648, #668)
+                    if s.state.caption_selection.is_empty()
+                        && let Some(g) = s.state.gap_selection
+                    {
+                        return ripple_delete_gap(s, g);
+                    }
+                    let caps = s.state.caption_selection.clone();
+                    return crate::captions::delete(s, &caps, false);
                 }
-                st.selection.clear();
-                Ok(())
-            })?;
-            Ok(Value::Null)
-        }),
+                // An Alt selection is already exact; explicit targets keep the command's linked behavior.
+                let sel = match target {
+                    Some(clips) => with_links(s, &clips),
+                    None => s.state.selection.clone(),
+                };
+                s.edit_sequence("Clear", |q, _, st| {
+                    edit::delete_items(q, &sel);
+                    st.selection.clear();
+                    Ok(())
+                })?;
+                Ok(Value::Null)
+            }
+        ),
+        cmd!(
+            "edit.rippleDelete",
+            "Ripple Delete",
+            ["Edit"],
+            Some("Shift+Delete"),
+            r#"{"clips":[id]?,"clip":id?} (explicit clips work without a selection)"#,
+            has_clip_or_caption_selection,
+            |s, p| {
+                let target = target_clips_p(s, p, "edit.rippleDelete")?;
+                if target.is_none() && s.state.selection.is_empty() {
+                    if s.state.caption_selection.is_empty()
+                        && let Some(g) = s.state.gap_selection
+                    {
+                        return ripple_delete_gap(s, g);
+                    }
+                    let caps = s.state.caption_selection.clone();
+                    return crate::captions::delete(s, &caps, true);
+                }
+                let sel = match target {
+                    Some(clips) => with_links(s, &clips),
+                    None => s.state.selection.clone(),
+                };
+                s.edit_sequence("Ripple Delete", |q, _, st| {
+                    let spans = edit::ripple_delete_items(q, &sel)?;
+                    if st.ripple_sequence_markers {
+                        for r in spans.iter().rev() {
+                            crate::sequence_tools::ripple_markers(&mut q.markers, r.end(), -r.duration);
+                        }
+                    }
+                    st.selection.clear();
+                    Ok(())
+                })?;
+                Ok(Value::Null)
+            }
+        ),
         cmd!("edit.rippleDeleteHead", "Ripple Delete Head Frame", ["Edit"], None, r#"{"clips":[id]?,"clip":id?}"#, has_selection, |s, p| {
             // #1357: remove the head — from each selected clip's in point through the playhead —
             // and ripple the sequence closed. Linked clips ripple as one group (the engine's
@@ -1741,6 +2095,7 @@ fn build() -> Vec<CommandSpec> {
         cmd!("edit.deselectAll", "Deselect All", ["Edit"], Some("Cmd+Shift+A"), "{}", always, |s, _| {
             s.state.selection.clear();
             s.state.caption_selection.clear();
+            s.state.transition_selection.clear();
             s.state.gap_selection = None;
             Ok(Value::Null)
         }),
@@ -1750,7 +2105,8 @@ fn build() -> Vec<CommandSpec> {
                 let mut out = Vec::new();
                 for id in sel {
                     if let Some(it) = p.item(id).cloned() {
-                        let nid = p.add_item(&format!("{} Copy", it.name), it.label, it.kind.clone(), None);
+                        let bin = p.root.parent_of(id);
+                        let nid = p.add_item(&format!("{} Copy", it.name), it.label, it.kind.clone(), bin);
                         out.push(nid);
                     }
                 }
@@ -1851,7 +2207,8 @@ fn build() -> Vec<CommandSpec> {
         // Each clip flips on its own, as in Premiere (#484): with one enabled and one disabled clip
         // selected, Enable swaps them rather than first making both the same.
         cmd!("clip.enable", "Enable", ["Clip"], Some("Shift+E"), r#"{"clips":[id]?}"#, has_selection, |s, p| {
-            let mut sel = with_links(s, &clips_p(s, p));
+            // An Alt selection is already exact (#3031); explicit targets keep the linked behavior.
+            let mut sel = if p.get("clips").is_some() || p.get("clip").is_some() { with_links(s, &clips_p(s, p)) } else { s.state.selection.clone() };
             // a clip named twice must still flip once
             sel.sort();
             sel.dedup();
@@ -1867,11 +2224,24 @@ fn build() -> Vec<CommandSpec> {
         }),
         cmd!("clip.link", "Link", ["Clip"], Some("Cmd+L"), r#"{"clips":[id]?}"#, has_selection, |s, p| {
             let sel = clips_p(s, p);
-            let linked = sel.iter().all(|c| s.active_sequence().and_then(|q| q.find_item(*c)).is_some_and(|(_, i)| i.link.is_some()));
+            // Unlink when any selected clip is linked, as the Timeline's context menu says (#1103):
+            // a title or a music clip among the selection must not turn Unlink into a re-link
+            let linked = sel.iter().any(|c| s.active_sequence().and_then(|q| q.find_item(*c)).is_some_and(|(_, i)| i.link.is_some()));
             s.edit_sequence(if linked { "Unlink" } else { "Link" }, |q, ctx, _| {
                 if linked {
+                    let mut links = Vec::new();
                     for c in &sel {
                         if let Some((_, i)) = q.find_item_mut(*c) {
+                            links.extend(i.link.take());
+                        }
+                    }
+                    // a partner left alone in its link (one half unlinked on its own) is unlinked
+                    // too: a one-member link would read as "linked" with nothing to follow
+                    for l in links {
+                        let members: Vec<ClipId> = q.all_tracks().flat_map(|t| t.items.iter()).filter(|i| i.link == Some(l)).map(|i| i.id).collect();
+                        if let [lonely] = members[..]
+                            && let Some((_, i)) = q.find_item_mut(lonely)
+                        {
                             i.link = None;
                         }
                     }
@@ -2081,13 +2451,19 @@ fn build() -> Vec<CommandSpec> {
         cmd!("sequence.lift", "Lift", ["Sequence"], Some(";"), "{}", has_in_out, |s, _| {
             let r = in_out_range(s)?;
             let tg = s.targeting().targeted;
-            s.edit_sequence("Lift", |q, ctx, _| Ok(edit::lift(q, &tg, r, ctx)))?;
-            Ok(Value::Null)
+            let cut = s.edit_sequence("Lift", |q, ctx, st| {
+                let cut = cut_range(q, &tg, r, ctx, st.copy_paste_sequence_markers);
+                edit::lift(q, &tg, r, ctx);
+                Ok(cut)
+            })?;
+            let copied = store_cut(s, cut);
+            Ok(json!({"copied": copied}))
         }),
         cmd!("sequence.extract", "Extract", ["Sequence"], Some("'"), "{}", has_in_out, |s, _| {
             let r = in_out_range(s)?;
             let tg = s.targeting().targeted;
-            s.edit_sequence("Extract", |q, ctx, st| {
+            let cut = s.edit_sequence("Extract", |q, ctx, st| {
+                let cut = cut_range(q, &tg, r, ctx, st.copy_paste_sequence_markers);
                 edit::extract(q, &tg, r, ctx);
                 if st.ripple_sequence_markers {
                     crate::sequence_tools::ripple_markers(&mut q.markers, r.end(), -r.duration);
@@ -2095,10 +2471,11 @@ fn build() -> Vec<CommandSpec> {
                 q.mark_in = None;
                 q.mark_out = None;
                 q.split = Default::default();
-                Ok(())
+                Ok(cut)
             })?;
+            let copied = store_cut(s, cut);
             s.set_playhead(r.start);
-            Ok(Value::Null)
+            Ok(json!({"copied": copied}))
         }),
         cmd!(
             "sequence.applyVideoTransition",
@@ -2123,7 +2500,7 @@ fn build() -> Vec<CommandSpec> {
             "Edit Transition Settings",
             [],
             None,
-            r#"{"transition":id,"params":{param:value}?,"reverse":bool?,"reset":bool?,"duration":ticks?|"frames":n?,"align":"center"|"start"|"end"?|"start":ticks?,"merge":bool?,"begin":bool?}"#,
+            r#"{"transition":id,"params":{param:value}?,"reverse":bool?,"reset":bool?,"duration":ticks?|"frames":n?|"timecode":"hh:mm:ss:ff"?,"align":"center"|"start"|"end"?|"start":ticks?|"drag":{"edge":"in"|"out"|null,"delta":ticks,"start":ticks,"duration":ticks}?,"merge":bool?,"begin":bool?}"#,
             has_seq,
             set_transition
         ),
@@ -2138,12 +2515,14 @@ fn build() -> Vec<CommandSpec> {
             remove_transitions(s, &ids, "Clear Transition")
         }),
         cmd!("sequence.closeGap", "Close Gap", ["Sequence"], None, r#"{"track":"V1"|id?,"time":ticks?}"#, has_seq, |s, p| {
-            // Shortcuts and menus have no parameters. Resolve that form from the selected gap
-            // (#1135); explicit requests keep their existing track/time validation.
+            // Shortcuts and menus have no parameters. That form closes the selected gap (#1135),
+            // or with none selected every gap between In and Out, as Premiere's Sequence ▸ Close
+            // Gap does (#1986); explicit requests keep their existing track/time validation.
             if p.as_object().is_some_and(|p| p.is_empty()) {
-                let gap = s.state.gap_selection.ok_or_else(|| bad("sequence.closeGap", "select a gap or provide `track`"))?;
-                ripple_delete_gap(s, gap)?;
-                return Ok(Value::Null);
+                return match s.state.gap_selection {
+                    Some(gap) => ripple_delete_gap(s, gap).map(|_| Value::Null),
+                    None => close_sequence_gaps(s),
+                };
             }
             let tr = track_p(s, p, "track", "sequence.closeGap")?.ok_or_else(|| bad("sequence.closeGap", "need `track`"))?;
             let t = time_p(s, p, "").unwrap_or(s.playhead());
@@ -2186,14 +2565,16 @@ fn build() -> Vec<CommandSpec> {
             "Sequence Settings…",
             ["Sequence"],
             None,
-            r#"{"width":u32?,"height":u32?,"fps":f64?,"name":str?,"sampleRate":u32?,"mix":"Stereo|Mono|5.1|Adaptive"?,"dropFrame":bool?,"maxRenderQuality":bool?,"workingSpace":"rec709"|"rec2100-pq"|"rec2100-hlg"?,"wideGamut":bool?,"autoToneMap":bool?,"scaleMotion":bool=false}"#,
+            r#"{"width":u32?,"height":u32?,"fps":f64?,"name":str?,"sampleRate":u32?,"mix":"Stereo|Mono|5.1|7.1|7.1.2|Adaptive"?,"dropFrame":bool?,"maxRenderQuality":bool?,"workingSpace":"rec709"|"rec2100-pq"|"rec2100-hlg"?,"wideGamut":bool?,"autoToneMap":bool?,"scaleMotion":bool=false}"#,
             has_seq,
             |s, p| {
                 const CMD: &str = "sequence.settings";
                 let id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
                 let fps = fps_p(p, CMD)?;
                 let mix = match str_p(p, "mix") {
-                    Some(m) => Some(crate::mixer::channels_from(m).ok_or_else(|| bad(CMD, format!("unknown mix `{m}` (Stereo, Mono, 5.1, Adaptive)")))?),
+                    Some(m) => {
+                        Some(crate::mixer::channels_from(m).ok_or_else(|| bad(CMD, format!("unknown mix `{m}` (Stereo, Mono, 5.1, 7.1, 7.1.2, Adaptive)")))?)
+                    }
                     None => None,
                 };
                 let working = match str_p(p, "workingSpace") {
@@ -2267,6 +2648,55 @@ fn build() -> Vec<CommandSpec> {
             crate::previews::delete(s, true)
         }),
         query!("sequence.renderBar", "Render Bar", "{}", |s, _| crate::previews::bar_json(s)),
+        // ================= Work area bar =================
+        cmd!("sequence.workAreaBar", "Work Area Bar", [], None, r#"{"show":bool?}"#, has_seq, |s, p| {
+            let shown = s.active_sequence().ok_or(EngineError::NoSequence)?.work_area.is_some();
+            let show = bool_p(p, "show").unwrap_or(!shown);
+            if show == shown {
+                return Ok(json!({"show": show}));
+            }
+            let fd = s.sequence_rate().frame_duration();
+            s.edit_sequence("Work Area Bar", |q, _, _| {
+                // shown again, the bar spans the whole sequence
+                q.work_area = show.then(|| TimeRange::from_bounds(Tick::ZERO, q.duration().max(fd)));
+                Ok(())
+            })?;
+            Ok(json!({"show": show}))
+        }),
+        cmd!(
+            "sequence.setWorkAreaIn",
+            "Set Work Area Bar In Point",
+            [],
+            None,
+            r#"{"time":ticks?,"frame":i64?,"seconds":f64?,"timecode":str?}"#,
+            has_seq,
+            |s, p| set_work_area_point(s, p, true)
+        ),
+        cmd!(
+            "sequence.setWorkAreaOut",
+            "Set Work Area Bar Out Point",
+            [],
+            None,
+            r#"{"time":ticks?,"frame":i64?,"seconds":f64?,"timecode":str?}"#,
+            has_seq,
+            |s, p| set_work_area_point(s, p, false)
+        ),
+        cmd!("sequence.setWorkArea", "Set Work Area", [], None, r#"{"start":ticks,"end":ticks}"#, has_seq, |s, p| {
+            const CMD: &str = "sequence.setWorkArea";
+            let tick = |key: &str| p.get(key).and_then(Value::as_i64).map(Tick).ok_or_else(|| bad(CMD, format!("need `{key}` (ticks)")));
+            let (start, end) = (tick("start")?, tick("end")?);
+            if start < Tick::ZERO {
+                return Err(bad(CMD, "`start` must not be negative"));
+            }
+            if end <= start {
+                return Err(bad(CMD, "`end` must be after `start`"));
+            }
+            s.edit_sequence("Set Work Area", |q, _, _| {
+                q.work_area = Some(TimeRange::from_bounds(start, end));
+                Ok(())
+            })?;
+            Ok(json!({"start": start.0, "end": end.0}))
+        }),
         cmd!("sequence.matchFrame", "Match Frame", ["Sequence"], Some("F"), "{}", has_seq, |s, _| {
             let t = s.playhead();
             let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
@@ -2389,7 +2819,7 @@ fn build() -> Vec<CommandSpec> {
             "Add Marker",
             ["Markers"],
             Some("M"),
-            r#"{"target":"program|source","time":ticks?,"name":str?,"comment":str?,"color":label?,"durationFrames":i64?}"#,
+            r#"{"target":"program|source","time":ticks?,"name":str?,"comment":str?,"color":label?,"durationFrames":i64?,"kind":"comment|chapter|segmentation|webLink|flashCue"?}"#,
             always,
             |s, p| {
                 if let Some(v) = crate::source_monitor::route(s, "markers.add", p)? {
@@ -2401,9 +2831,10 @@ fn build() -> Vec<CommandSpec> {
                 let comment = str_p(p, "comment").unwrap_or("").to_string();
                 let color = marker_color_p(p, "markers.add")?.unwrap_or(Label::Green);
                 let dur = p.get("durationFrames").and_then(Value::as_i64).map(|f| s.sequence_rate().tick_of(f)).unwrap_or_default();
+                let kind = marker_kind_p(p, "markers.add")?.unwrap_or(MarkerKind::Comment);
                 let id = s.edit_sequence("Add Marker", |q, ctx, _| {
                     let id = MarkerId(ctx.alloc());
-                    q.markers.push(Marker { id, start: t, duration: dur, name, comment, kind: MarkerKind::Comment, color });
+                    q.markers.push(Marker { id, start: t, duration: dur, name, comment, kind, color });
                     q.markers.sort_by_key(|m| m.start);
                     Ok(id)
                 })?;
@@ -2467,7 +2898,7 @@ fn build() -> Vec<CommandSpec> {
             "Edit Marker…",
             [],
             None,
-            r#"{"target":"program|source","marker":id,"name":str?,"comment":str?,"color":label?,"durationFrames":i64?}"#,
+            r#"{"target":"program|source","marker":id,"name":str?,"comment":str?,"color":label?,"durationFrames":i64?,"kind":"comment|chapter|segmentation|webLink|flashCue"?}"#,
             always,
             |s, p| {
                 if let Some(v) = crate::source_monitor::route(s, "markers.edit", p)? {
@@ -2476,6 +2907,7 @@ fn build() -> Vec<CommandSpec> {
                 let id = u64_p(p, "marker").map(MarkerId).ok_or_else(|| bad("markers.edit", "need `marker`"))?;
                 let rate = s.sequence_rate();
                 let color = marker_color_p(p, "markers.edit")?;
+                let kind = marker_kind_p(p, "markers.edit")?;
                 let p = p.clone();
                 s.edit_sequence("Edit Marker", |q, _, _| {
                     let m = q.markers.iter_mut().find(|m| m.id == id).ok_or_else(|| bad("markers.edit", "no such marker"))?;
@@ -2487,6 +2919,9 @@ fn build() -> Vec<CommandSpec> {
                     }
                     if let Some(c) = color {
                         m.color = c;
+                    }
+                    if let Some(k) = kind {
+                        m.kind = k;
                     }
                     if let Some(f) = p.get("durationFrames").and_then(Value::as_i64) {
                         m.duration = rate.tick_of(f);
@@ -2570,9 +3005,25 @@ fn build() -> Vec<CommandSpec> {
             Ok(json!({"time": s.state.source_playhead.0}))
         }),
         query!("source.inspect", "Inspect Source Monitor", "{}", |s, _| {
-            let Some(item) = s.state.source_item else { return Ok(json!({"item": null})) };
+            // the Source panel menu's recently opened clips (#313)
+            let recent: Vec<Value> = s.state.source_history.iter().filter_map(|i| s.project.item(*i).map(|it| json!({"item": i.0, "name": it.name}))).collect();
+            let Some(item) = s.state.source_item else { return Ok(json!({"item": null, "recent": recent})) };
             let v = crate::clip_ops::source_view(s, item).ok_or_else(|| bad("source.inspect", "the source item is gone"))?;
-            Ok(v.to_json(s.state.source_playhead))
+            let mut out = v.to_json(s.state.source_playhead);
+            // what a drag from the picture or the waveform can carry to the Timeline
+            let media = s.project.item(v.media);
+            let range = v.selected_range();
+            if let Some(o) = out.as_object_mut() {
+                o.insert("name".into(), json!(s.project.item(item).map(|i| i.name.clone())));
+                o.insert("hasVideo".into(), json!(media.is_some_and(|m| m.has_video())));
+                o.insert("hasAudio".into(), json!(media.is_some_and(|m| m.has_audio())));
+                o.insert("selected".into(), json!({"start": range.start.0, "duration": range.duration.0}));
+                o.insert("recent".into(), json!(recent));
+                // an encrypted clip whose content keys are not loaded: the monitor offers Load KDM (#1053)
+                let missing = s.media.source_for(&s.project, v.media, &*s.services).map(|src| src.missing_keys()).unwrap_or_default();
+                o.insert("needsKey".into(), json!(missing));
+            }
+            Ok(out)
         }),
         cmd!("source.insert", "Insert", ["Clip"], Some(","), "{}", has_source, |s, _| edit_at_source(s, true)),
         cmd!("source.overwrite", "Overwrite", ["Clip"], Some("."), "{}", has_source, |s, _| edit_at_source(s, false)),
@@ -2582,11 +3033,26 @@ fn build() -> Vec<CommandSpec> {
             "Place Clip",
             [],
             None,
-            r#"{"item":id|"items":[id] (back to back, one undo step),"track":"V1"|id|"A1" (sound only)|"new" (a video track after the last)?,"audioTrack":"A1"|id|"new"?,"time":ticks|"frame":i64|"seconds":f64,"insert":bool,"sourceIn":ticks?,"duration":ticks?,"video":bool=true,"audio":bool=true}"#,
+            r#"{"item":id|"items":[id] (back to back, one undo step),"track":"V1"|id|"A1" (sound only)|"new" (a video track after the last)?,"audioTrack":"A1"|id|"new"?,"time":ticks|"frame":i64|"seconds":f64,"insert":bool,"sourceIn":ticks|{"frame"|"seconds"|"timecode"}?,"duration":ticks|{"frame"|"seconds"|"timecode"}?,"video":bool=true,"audio":bool=true}"#,
             has_seq,
             |s, p| match p.get("items") {
                 Some(items) => place_items(s, p, items),
                 None => place_one(s, p),
+            }
+        ),
+        cmd!(
+            "timeline.delete",
+            "Delete Clips",
+            [],
+            None,
+            r#"{"clips":[id]?,"clip":id?,"ripple":bool?} (deletes the named clips, else the selection; ripple closes the gap)"#,
+            has_seq,
+            |s, p| {
+                let ripple = match p.get("ripple") {
+                    None | Some(Value::Null) => false,
+                    Some(v) => v.as_bool().ok_or_else(|| bad("timeline.delete", "`ripple` must be a boolean"))?,
+                };
+                s.execute(if ripple { "edit.rippleDelete" } else { "edit.clear" }, p.clone())
             }
         ),
         cmd!("timeline.select", "Select Clips", [], None, r#"{"clips":[id],"transitions":[id]?,"add":bool,"toggle":bool,"linked":bool?}"#, has_seq, |s, p| {
@@ -2595,29 +3061,34 @@ fn build() -> Vec<CommandSpec> {
             }
             let clips: Vec<ClipId> =
                 p.get("clips").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect()).unwrap_or_default();
-            let clips = if bool_p(p, "linked").unwrap_or(true) { with_links(s, &clips) } else { clips };
+            // a toggle adds or removes the requested clips as a whole, decided once from their own
+            // selection state, so a partly selected group never ends up half flipped
+            let toggle_off = !clips.is_empty() && clips.iter().all(|c| s.state.selection.contains(c));
+            let clips = if bool_p(p, "linked").unwrap_or(true) { with_groups_and_links(s, &clips) } else { clips };
             // selecting clips leaves trim mode (Premiere: clip and edit point selections are exclusive)
             s.state.edit_points.clear();
             s.state.trim_shift = Default::default();
             // and a clip selection replaces a transition or gap one
             s.state.transition_selection.clear();
             s.state.gap_selection = None;
-            if bool_p(p, "toggle").unwrap_or(false) {
-                for c in clips {
-                    if let Some(i) = s.state.selection.iter().position(|x| *x == c) {
-                        s.state.selection.remove(i);
-                    } else {
-                        s.state.selection.push(c);
-                    }
-                }
-            } else if bool_p(p, "add").unwrap_or(false) {
+            if bool_p(p, "toggle").unwrap_or(false) && toggle_off {
+                s.state.selection.retain(|x| !clips.contains(x));
+            } else if bool_p(p, "toggle").unwrap_or(false) || bool_p(p, "add").unwrap_or(false) {
                 for c in clips {
                     if !s.state.selection.contains(&c) {
                         s.state.selection.push(c);
                     }
                 }
             } else {
-                s.state.selection = clips;
+                // a raw (unlinked) id list may repeat a clip; keep the first of each, in order
+                let mut seen = std::collections::HashSet::with_capacity(clips.len());
+                let mut unique: Vec<ClipId> = Vec::with_capacity(clips.len());
+                for c in clips {
+                    if seen.insert(c) {
+                        unique.push(c);
+                    }
+                }
+                s.state.selection = unique;
                 s.state.caption_selection.clear();
             }
             Ok(json!({"selection": s.state.selection.iter().map(|c| c.0).collect::<Vec<_>>()}))
@@ -2637,7 +3108,7 @@ fn build() -> Vec<CommandSpec> {
             "Trim Edit",
             [],
             None,
-            r#"{"clip":id,"edge":"in|out","mode":"regular|ripple","delta":ticks|"deltaFrames":i64}"#,
+            r#"{"clip":id,"edge":"in|out","mode":"regular|ripple","delta":ticks|"deltaFrames":i64,"linked":bool?}"#,
             has_seq,
             |s, p| {
                 let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.trim", "need `clip`"))?;
@@ -2649,7 +3120,7 @@ fn build() -> Vec<CommandSpec> {
                     .map(Tick)
                     .or_else(|| p.get("deltaFrames").and_then(Value::as_i64).map(|f| s.sequence_rate().tick_of(f)))
                     .unwrap_or_default();
-                let clips = with_links(s, &[c]);
+                let clips = with_links_p(s, p, c);
                 let applied = s.edit_sequence(if mode == TrimMode::Ripple { "Ripple Trim" } else { "Trim" }, |q, ctx, st| {
                     if q.find_item(c).is_some_and(|(t, _)| q.track(t).is_some_and(|tr| tr.locked)) {
                         return Err(edit::EditError::Locked.into());
@@ -2724,9 +3195,15 @@ fn build() -> Vec<CommandSpec> {
         cmd!("trim.applyDefaultTransition", "Apply Default Transitions to Selection", ["Sequence"], None, "{}", has_edit_points, |s, _| {
             crate::trim::apply_default_transitions(s)
         }),
-        cmd!("trim.shuttle", "Dynamic Trim (Shuttle)", [], None, r#"{"direction":"forward|reverse","slow":bool?,"clock":seconds}"#, has_edit_points, |s, p| {
-            crate::trim::shuttle(s, p)
-        }),
+        cmd!(
+            "trim.shuttle",
+            "Dynamic Trim (Shuttle)",
+            [],
+            None,
+            r#"{"direction":"forward|reverse","slow":bool?,"speed":f64?,"clock":seconds}"#,
+            has_edit_points,
+            |s, p| { crate::trim::shuttle(s, p) }
+        ),
         cmd!("trim.shuttleStop", "Dynamic Trim Stop", [], None, r#"{"clock":seconds?}"#, has_seq, |s, p| crate::trim::stop(s, p)),
         cmd!("trim.cancelDynamic", "Cancel Dynamic Trim", [], None, "{}", has_seq, |s, _| crate::trim::cancel(s)),
         cmd!("trim.playAround", "Play Around Edit", [], None, r#"{"clock":seconds,"loop":bool=true,"toggle":bool?}"#, has_seq, |s, p| {
@@ -2772,19 +3249,12 @@ fn build() -> Vec<CommandSpec> {
                 .map(Tick)
                 .or_else(|| p.get("deltaFrames").and_then(Value::as_i64).map(|f| s.sequence_rate().tick_of(f)))
                 .unwrap_or_default();
-            // `followLinks: false` rolls only this pair: Trim mode already lists linked partners as edit points of their own
+            // `followLinks: false` rolls only this pair; the default clamps linked cuts together.
             let follow = s.state.linked_selection && p.get("followLinks").and_then(Value::as_bool).unwrap_or(true);
             let (x, n, linked) = s.edit_sequence("Rolling Edit", |q, ctx, _| {
                 let pairs = linked_roll_pairs(q, l, r, follow);
                 let linked = pairs.len() > 1;
-                let mut d = d;
-                for &(pl, pr) in &pairs {
-                    let mut probe = q.clone();
-                    let x = edit::roll(&mut probe, pl, pr, d, ctx)?;
-                    if x.abs() < d.abs() {
-                        d = x;
-                    }
-                }
+                let d = clamp_roll_linked(q, &pairs, d, ctx)?;
                 if d != Tick::ZERO {
                     for &(pl, pr) in &pairs {
                         edit::roll(q, pl, pr, d, ctx)?;
@@ -2793,6 +3263,16 @@ fn build() -> Vec<CommandSpec> {
                 Ok((d, pairs.len(), linked))
             })?;
             Ok(json!({"delta": x.0, "pairs": n, "linked": linked}))
+        }),
+        // What `timeline.roll` would apply, without editing (a frontend's Rolling Edit drag shows it,
+        // so the cut stops where the roll on release stops: upstream #3155).
+        query!("timeline.rollDelta", "Rolling Edit Limit", r#"{"left":id,"right":id,"delta":ticks}"#, |s, p| {
+            let (l, r) = (
+                clip_p(p, "left").ok_or_else(|| bad("timeline.rollDelta", "need `left`"))?,
+                clip_p(p, "right").ok_or_else(|| bad("timeline.rollDelta", "need `right`"))?,
+            );
+            let d = Tick(p.get("delta").and_then(Value::as_i64).ok_or_else(|| bad("timeline.rollDelta", "need `delta` (ticks)"))?);
+            Ok(json!({"delta": roll_delta(s, l, r, d)?.0}))
         }),
         cmd!("timeline.slip", "Slip", [], None, r#"{"clip":id,"delta":ticks|"deltaFrames":i64}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.slip", "need `clip`"))?;
@@ -2830,7 +3310,7 @@ fn build() -> Vec<CommandSpec> {
             })?;
             Ok(Value::Null)
         }),
-        cmd!("timeline.rateStretch", "Rate Stretch", [], None, r#"{"clip":id,"edge":"in|out","delta":ticks}"#, has_seq, |s, p| {
+        cmd!("timeline.rateStretch", "Rate Stretch", [], None, r#"{"clip":id,"edge":"in|out","delta":ticks,"linked":bool?}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.rateStretch", "need `clip`"))?;
             let edge = if str_p(p, "edge") == Some("in") { Edge::In } else { Edge::Out };
             let d = p
@@ -2839,7 +3319,7 @@ fn build() -> Vec<CommandSpec> {
                 .map(Tick)
                 .or_else(|| p.get("deltaFrames").and_then(Value::as_i64).map(|f| s.sequence_rate().tick_of(f)))
                 .unwrap_or_default();
-            let clips = with_links(s, &[c]);
+            let clips = with_links_p(s, p, c);
             let sp = s.edit_sequence("Rate Stretch", |q, ctx, _| Ok(edit::rate_stretch_items(q, &clips, edge, d, ctx)?))?;
             Ok(json!({"speed": sp}))
         }),
@@ -2956,25 +3436,41 @@ fn build() -> Vec<CommandSpec> {
             }
             let (fw, fh) = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
             let label = format!("Apply {}", def.name);
-            s.edit_sequence(&label, |q, _, _| {
-                let mut n = 0;
+            // standard effects run on the clip's source picture, so "auto" points (the centre) are
+            // measured in it, not in the sequence frame
+            let source_sizes: std::collections::BTreeMap<ClipId, (u32, u32)> = s
+                .active_sequence()
+                .map(|q| clips.iter().filter_map(|c| q.find_item(*c).and_then(|(_, i)| s.project.source_size(i.item)).map(|sz| (*c, sz))).collect())
+                .unwrap_or_default();
+            // Answer `{"applied":[{"clip","index","effect"}]}`: where each instance landed, so an
+            // agent can address it (`effects.setParam`, `effects.remove`) without a `sequence_inspect`
+            // round trip, as `timeline.place` answers with its clips (#1545).
+            let applied = s.edit_sequence(&label, |q, _, _| {
+                let mut applied = Vec::new();
                 for t in q.all_tracks_mut() {
                     if (t.kind == TrackKind::Audio) != is_audio {
                         continue;
                     }
                     for i in t.items.iter_mut().filter(|i| clips.contains(&i.id)) {
                         let mut inst = def.instance();
-                        resolve_auto_points(&mut inst, (fw, fh), (fw, fh));
+                        let size = source_sizes.get(&i.id).copied().unwrap_or((fw, fh));
+                        // intrinsic effects (Motion) are laid out in the sequence frame, as `reset_params` does
+                        let frame = if def.intrinsic { (fw, fh) } else { size };
+                        resolve_auto_points(&mut inst, frame, size);
                         // standard effects go before the intrinsic ones (render order)
                         let pos = i.effects.iter().position(|e| e.def().is_some_and(|d| d.intrinsic)).unwrap_or(i.effects.len());
                         let pos = if is_audio { i.effects.len() } else { pos };
                         i.effects.insert(pos, inst);
-                        n += 1;
+                        applied.push(json!({"clip": i.id.0, "index": pos, "effect": def.id}));
                     }
                 }
-                Ok(n)
+                // a video effect on only audio clips changes nothing: refuse before the edit commits an empty undo step
+                if applied.is_empty() {
+                    return Err(bad("effects.apply", format!("`{}` does not apply to the selected clips", def.name)));
+                }
+                Ok(applied)
             })?;
-            Ok(Value::Null)
+            Ok(json!({"applied": applied}))
         }),
         cmd!("effects.remove", "Remove Effect", [], None, r#"{"clip":id,"index":n}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("effects.remove", "need `clip`"))?;
@@ -3014,6 +3510,14 @@ fn build() -> Vec<CommandSpec> {
             run: select_effect,
             journal: false,
         },
+        query!("transitions.inspect", "Inspect Transition", r#"{"transition":id? (default: the first selected transition)}"#, |s, p| inspect_transition(s, p)),
+        query!("effects.inspect", "Inspect Clip Effects", r#"{"clip":id? (default: the first selected clip)}"#, |s, p| inspect_effects(s, p)),
+        query!(
+            "effects.graph",
+            "Graph Effect Parameter",
+            r#"{"clip":id,"effect":index|id,"param":str,"mask":n?,"samples":n? (8..2000, default 200)}"#,
+            |s, p| graph_param(s, p)
+        ),
         cmd!(
             "effects.setParam",
             "Set Effect Parameter",
@@ -3041,7 +3545,7 @@ fn build() -> Vec<CommandSpec> {
                 if bool_p(p, "begin").unwrap_or(false) {
                     s.history.merge_key = None;
                 }
-                let keyframes = s.edit_sequence_as("Change Effect Parameter", merge.as_deref(), |q, _, _| {
+                let (keyframes, value) = s.edit_sequence_as("Change Effect Parameter", merge.as_deref(), |q, _, _| {
                     let (_, it) = q.find_item_mut(c).ok_or(cfa4_edit::EditError::NoItem(c))?;
                     let mt = it.source_time_at(at.unwrap_or_else(|| ph.clamp(it.start, (it.end() - Tick(1)).max(it.start))));
                     let e = match &eff {
@@ -3078,6 +3582,13 @@ fn build() -> Vec<CommandSpec> {
                     let (keyframes, v) = {
                         let prm = crate::masks::target_param(e, &pq, &pid).ok_or_else(|| bad("effects.setParam", format!("no param `{pid}`")))?;
                         let v = json_to_param(&prm.value, &val).ok_or_else(|| bad("effects.setParam", "value has the wrong type"))?;
+                        // the parameter's hard range, which `effects.list` publishes: a value outside it
+                        // (a factor where a percentage is meant, #2679) is refused, not saved
+                        if let (Some(cfa4_project::ParamKind::Float { min, max, .. }), ParamValue::Float(x)) = (def.map(|d| &d.kind), &v)
+                            && !(*min..=*max).contains(x)
+                        {
+                            return Err(bad("effects.setParam", format!("`{pid}` must be between {min} and {max}, got {x}")));
+                        }
                         let keyframes = if keyframe {
                             // the stopwatch and the value in one step
                             prm.put_keyframe(mt, v.clone());
@@ -3088,6 +3599,8 @@ fn build() -> Vec<CommandSpec> {
                         };
                         (keyframes, v)
                     };
+                    let accepted_value = param_value_to_json(&v);
+
                     if e.effect == "ultra_key"
                         && pid == "setting"
                         && let ParamValue::Choice(setting) = v
@@ -3102,10 +3615,10 @@ fn build() -> Vec<CommandSpec> {
                             }
                         }
                     }
-                    Ok(keyframes)
+                    Ok((keyframes, accepted_value))
                 })?;
                 // 0 keyframes: the value is static (`time` was not used)
-                Ok(json!({"keyframes": keyframes}))
+                Ok(json!({"keyframes": keyframes, "param": pid, "value": value}))
             }
         ),
         cmd!("effects.toggleAnimation", "Toggle Animation", [], None, r#"{"clip":id,"effect":str|index,"param":str,"mask":n?}"#, has_seq, |s, p| {
@@ -3135,28 +3648,108 @@ fn build() -> Vec<CommandSpec> {
             })?;
             Ok(Value::Null)
         }),
-        cmd!("effects.toggleEnabled", "Toggle Effect", [], None, r#"{"clip":id,"index":n}"#, has_seq, |s, p| {
-            let c = clip_p(p, "clip").ok_or_else(|| bad("effects.toggleEnabled", "need `clip`"))?;
-            let idx = u64_p(p, "index").unwrap_or(0) as usize;
-            s.edit_sequence("Toggle Effect", |q, _, _| {
-                let (_, it) = q.find_item_mut(c).ok_or(cfa4_edit::EditError::NoItem(c))?;
-                if let Some(e) = it.effects.get_mut(idx) {
-                    e.enabled = !e.enabled;
+        cmd!(
+            "effects.toggleEnabled",
+            "Toggle Effect",
+            [],
+            None,
+            r#"{"clip":id|"clips":[id],"index":n|"indices":[n]?,"effect":str?,"all":bool?,"enabled":bool?}"#,
+            has_seq,
+            |s, p| {
+                // SC-4: one or many clips (default: the selection) and one or many effects, one undo
+                // step. Without `enabled` every matched effect gets the opposite of "all enabled"
+                // (so one effect flips as before and a mixed set is switched on). The params text lists
+                // `clip`/`clips` as required on purpose: the command then stays out of the bindable
+                // shortcut list (and its i18n catalog rows).
+                const CMD: &str = "effects.toggleEnabled";
+                let clips = match target_clips_p(s, p, CMD)? {
+                    Some(c) => c,
+                    None => s.state.selection.clone(),
+                };
+                let indices: Vec<usize> = match (p.get("index"), p.get("indices")) {
+                    (Some(_), Some(_)) => return Err(bad(CMD, "give either `index` or `indices`, not both")),
+                    (None, Some(a)) => a
+                        .as_array()
+                        .ok_or_else(|| bad(CMD, "`indices` must be an array of effect indices"))?
+                        .iter()
+                        .map(|v| v.as_u64().and_then(|n| usize::try_from(n).ok()).ok_or_else(|| bad(CMD, "`indices` elements must be non-negative integers")))
+                        .collect::<Result<_>>()?,
+                    (Some(v), None) => {
+                        vec![v.as_u64().and_then(|n| usize::try_from(n).ok()).ok_or_else(|| bad(CMD, "`index` must be a non-negative integer"))?]
+                    }
+                    (None, None) => {
+                        if p.get("effect").is_some() || p.get("all").is_some_and(|v| v.as_bool() == Some(true)) {
+                            Vec::new()
+                        } else {
+                            vec![0]
+                        }
+                    }
+                };
+                let by_id = match p.get("effect") {
+                    None | Some(Value::Null) => None,
+                    Some(v) => Some(v.as_str().ok_or_else(|| bad(CMD, "`effect` must be an effect id string"))?.to_string()),
+                };
+                let forced = match p.get("enabled") {
+                    None | Some(Value::Null) => None,
+                    Some(v) => Some(v.as_bool().ok_or_else(|| bad(CMD, "`enabled` must be true or false"))?),
+                };
+                // `all`: every applied (non-intrinsic) effect of each clip, whatever its stack
+                let all = match p.get("all") {
+                    None | Some(Value::Null) => false,
+                    Some(v) => v.as_bool().ok_or_else(|| bad(CMD, "`all` must be true or false"))?,
+                };
+                let indices = if all && p.get("index").is_none() && p.get("indices").is_none() { Vec::new() } else { indices };
+                let matches = |it: &cfa4_project::TrackItem| -> Vec<usize> {
+                    let mut m: Vec<usize> = (0..it.effects.len())
+                        .filter(|i| {
+                            indices.contains(i)
+                                || (all && it.effects.get(*i).is_some_and(|e| !e.def().is_some_and(|d| d.intrinsic)))
+                                || by_id.as_deref().is_some_and(|id| it.effects.get(*i).is_some_and(|e| e.effect == id))
+                        })
+                        .collect();
+                    m.dedup();
+                    m
+                };
+                let (mut total, mut all_on) = (0usize, true);
+                if let Some(q) = s.active_sequence() {
+                    for c in &clips {
+                        if let Some((_, it)) = q.find_item(*c) {
+                            for i in matches(it) {
+                                total += 1;
+                                all_on &= it.effects.get(i).is_some_and(|e| e.enabled);
+                            }
+                        }
+                    }
                 }
-                Ok(())
-            })?;
-            Ok(Value::Null)
-        }),
+                if total == 0 {
+                    return Ok(json!({"changed": 0, "enabled": Value::Null}));
+                }
+                let target = forced.unwrap_or(!all_on);
+                s.edit_sequence("Toggle Effect", |q, _, _| {
+                    for c in &clips {
+                        let (_, it) = q.find_item_mut(*c).ok_or(cfa4_edit::EditError::NoItem(*c))?;
+                        for i in matches(it) {
+                            if let Some(e) = it.effects.get_mut(i) {
+                                e.enabled = target;
+                            }
+                        }
+                    }
+                    Ok(())
+                })?;
+                Ok(json!({"changed": total, "enabled": target}))
+            }
+        ),
         cmd!("effects.reset", "Reset Effect", [], None, r#"{"clip":id,"index":n}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("effects.reset", "need `clip`"))?;
             let idx = u64_p(p, "index").unwrap_or(0) as usize;
             let frame = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
+            let source = s.active_sequence().and_then(|q| q.find_item(c)).and_then(|(_, i)| s.project.source_size(i.item)).unwrap_or(frame);
             let ph = s.playhead();
             s.edit_sequence("Reset Effect", |q, _, _| {
                 let (_, it) = q.find_item_mut(c).ok_or(cfa4_edit::EditError::NoItem(c))?;
                 let mt = it.source_time_at(ph.clamp(it.start, (it.end() - Tick(1)).max(it.start)));
                 if let Some(e) = it.effects.get_mut(idx) {
-                    reset_params(e, None, frame, mt);
+                    reset_params(e, None, frame, source, mt);
                 }
                 Ok(())
             })?;
@@ -3167,6 +3760,7 @@ fn build() -> Vec<CommandSpec> {
             let pid = str_p(p, "param").ok_or_else(|| bad("effects.resetParam", "need `param`"))?.to_string();
             let eff = p.get("effect").cloned().unwrap_or(json!("motion"));
             let frame = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
+            let source = s.active_sequence().and_then(|q| q.find_item(c)).and_then(|(_, i)| s.project.source_size(i.item)).unwrap_or(frame);
             let ph = s.playhead();
             s.edit_sequence("Reset Parameter", |q, _, _| {
                 let (_, it) = q.find_item_mut(c).ok_or(cfa4_edit::EditError::NoItem(c))?;
@@ -3177,7 +3771,7 @@ fn build() -> Vec<CommandSpec> {
                     _ => None,
                 }
                 .ok_or_else(|| bad("effects.resetParam", "no such effect on clip"))?;
-                if !reset_params(e, Some(&pid), frame, mt) {
+                if !reset_params(e, Some(&pid), frame, source, mt) {
                     return Err(bad("effects.resetParam", format!("no param `{pid}`")));
                 }
                 Ok(())
@@ -3219,7 +3813,7 @@ fn build() -> Vec<CommandSpec> {
             "Keyframe Interpolation",
             [],
             None,
-            r#"{"clip":id,"effect":str|index,"param":str,"mediaTime":ticks,"interpolation":"linear|bezier|autoBezier|continuousBezier|hold|easeIn|easeOut"}"#,
+            r#"{"clip":id,"effect":str|index,"param":str,"mediaTime":ticks,"interpolation":"linear|bezier|autoBezier|continuousBezier|hold|easeIn|easeOut|sine|expo|circ|overshoot|elastic|bounce"}"#,
             has_seq,
             |s, p| keyframe_op(s, p, "interp")
         ),
@@ -3395,8 +3989,12 @@ fn build() -> Vec<CommandSpec> {
                 command_specs()
                     .iter()
                     .map(|c| {
-                        let all: Vec<&str> = s.shortcuts.for_command(c.id).iter().map(|b| b.keys.as_str()).collect();
-                        json!({"id": c.id, "label": c.label, "menu": c.menu, "shortcut": s.shortcuts.primary(c.id), "shortcuts": all, "defaultShortcut": c.shortcut, "params": c.params, "enabled": (c.enabled)(s).is_ok()})
+                        let bindings = s.shortcuts.for_command(c.id);
+                        let all: Vec<&str> = bindings.iter().map(|b| b.keys.as_str()).collect();
+                        // bindings that only apply with one panel focused (History ▸ Left = Undo):
+                        // a frontend without panel-scoped dispatch must not bind them window-wide
+                        let panel: Vec<Value> = bindings.iter().filter_map(|b| b.panel.as_ref().map(|p| json!({"keys": b.keys, "panel": p}))).collect();
+                        json!({"id": c.id, "label": c.label, "menu": c.menu, "shortcut": s.shortcuts.primary(c.id), "shortcuts": all, "panelShortcuts": panel, "defaultShortcut": c.shortcut, "params": c.params, "enabled": (c.enabled)(s).is_ok()})
                     })
                     .collect(),
             ))
@@ -3421,24 +4019,60 @@ fn build() -> Vec<CommandSpec> {
     crate::sequence_tools::splice(&mut v);
     v.extend(crate::captions::commands());
     v.extend(crate::settings::commands());
+    v.extend(crate::timecode_sync::commands());
+    v.extend(crate::control_surfaces::commands());
+    v.extend(crate::gesture_ui::commands());
+    v.extend(crate::ltc_read::commands());
     v.extend(crate::mixer::commands());
     v.extend(crate::multicam::commands());
     v.extend(crate::essential_sound::commands());
+    v.extend(crate::vdb::commands());
     v.extend(crate::color::commands());
     v.extend(crate::graphics::commands());
     v.extend(crate::graphic_templates::commands());
     v.extend(crate::credits::commands());
+    v.extend(crate::live::commands());
+    v.extend(crate::studio::commands());
+    v.extend(crate::dialog_defaults::commands());
+    v.extend(crate::legibility::commands());
     v.extend(crate::shortcuts::commands());
     v.extend(crate::relink::commands());
+    v.extend(crate::kdm::commands());
+    v.extend(crate::atrac_convert::commands());
+    v.extend(crate::dcpomatic::commands());
     v.extend(crate::proxies::commands());
+    v.extend(crate::camera_proxies::commands());
+    v.extend(crate::raw_adapter::commands());
+    v.extend(crate::short_clips::commands());
+    v.extend(crate::marker_exports::commands());
+    v.extend(crate::captions_titles::commands());
+    v.extend(crate::contact_sheet::commands());
     v.extend(crate::project_manager::commands());
     v.extend(crate::masks::commands());
+    v.extend(crate::objects_track::commands());
+    v.extend(crate::program_overlay::commands());
+    v.extend(crate::eyedropper::commands());
+    v.extend(crate::fx_editor::commands());
     v.extend(crate::presets::commands());
+    v.extend(crate::sequence_profiles::commands());
     v.extend(crate::export_tools::commands());
+    v.extend(crate::smart_cut::commands());
+    v.extend(crate::qc::commands());
+    v.extend(crate::dcp_validation::commands());
+    v.extend(crate::dcp_package::commands());
+    v.extend(crate::dcp_repair::commands());
+    v.extend(crate::dcp_export::commands());
     v.extend(crate::transcript::commands());
     v.extend(crate::panels::commands());
+    v.extend(crate::render_job::commands());
     v.extend(crate::scopes::commands());
     v.extend(crate::remix::commands());
+    v.extend(crate::beat_markers::commands());
+    v.extend(crate::silence::commands());
+    v.extend(crate::social::commands());
+    v.extend(crate::delivery_check::commands());
+    v.extend(crate::project_check::commands());
+    v.extend(crate::variants::commands());
     v.extend(crate::voiceover::commands());
     v.extend(crate::narration::commands());
     v.extend(crate::keyboard::commands());
@@ -3457,11 +4091,12 @@ fn build() -> Vec<CommandSpec> {
 /// Put `e`'s parameters (all of them, or only `only`) back to their defaults, as Premiere's reset
 /// buttons do: a parameter that is not animated gets its default as its static value, and an
 /// animated one keeps its keyframes and gets the default as a keyframe at media time `mt`.
-/// Masks are left alone. Returns whether any parameter was reset.
-fn reset_params(e: &mut cfa4_project::EffectInstance, only: Option<&str>, frame: (u32, u32), mt: Tick) -> bool {
+/// Masks are left alone. Returns whether any parameter was reset. "Auto" points are centred as
+/// when the effect was added: a standard effect's in the clip's `source` picture it runs on.
+fn reset_params(e: &mut cfa4_project::EffectInstance, only: Option<&str>, frame: (u32, u32), source: (u32, u32), mt: Tick) -> bool {
     let Some(d) = e.def() else { return false };
     let mut fresh = d.instance();
-    resolve_auto_points(&mut fresh, frame, frame);
+    resolve_auto_points(&mut fresh, if d.intrinsic { frame } else { source }, source);
     let mut any = false;
     for (id, prm) in fresh.params {
         if only.is_some_and(|o| o != id) {
@@ -3478,11 +4113,17 @@ fn reset_params(e: &mut cfa4_project::EffectInstance, only: Option<&str>, frame:
     any
 }
 
+/// `effects.addKeyframe` / `deleteKeyframe` / `moveKeyframe` / `setKeyframe` / `setKeyframeInterpolation`.
+/// An explicit `time` keeps its place, outside the clip too (#1055, as in `effects.setParam`); only
+/// the playhead fallback is pinned to the clip's last tick. `add` replies `{added, mediaTime}`:
+/// whether it added the keyframe or (it is a toggle) removed the one there, and the media time of
+/// that keyframe. `delete` replies `{removed}`: whether a keyframe sat exactly at `mediaTime`.
 fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
     let c = clip_p(p, "clip").ok_or_else(|| bad("keyframe", "need `clip`"))?;
     let pid = str_p(p, "param").ok_or_else(|| bad("keyframe", "need `param`"))?.to_string();
     let eff = p.get("effect").cloned().unwrap_or(json!("motion"));
-    let ph = time_p(s, p, "").unwrap_or(s.playhead());
+    let at = time_p(s, p, "");
+    let playhead = s.playhead();
     let mtime = p.get("mediaTime").and_then(Value::as_i64).map(Tick);
     let to = p.get("to").and_then(Value::as_i64).map(Tick);
     let interp = str_p(p, "interpolation").map(str::to_string);
@@ -3499,8 +4140,9 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
         s.history.merge_key = None;
     }
     s.edit_sequence_as(label, merge.as_deref(), |q, _, _| {
+        let mut reply = Value::Null;
         let (_, it) = q.find_item_mut(c).ok_or(cfa4_edit::EditError::NoItem(c))?;
-        let mt_now = it.source_time_at(ph.clamp(it.start, (it.end() - Tick(1)).max(it.start)));
+        let mt_now = it.source_time_at(at.unwrap_or_else(|| playhead.clamp(it.start, (it.end() - Tick(1)).max(it.start))));
         let e = match &eff {
             Value::Number(n) => it.effects.get_mut(n.as_u64().unwrap_or(0) as usize),
             Value::String(sid) => it.effects.iter_mut().find(|e| &e.effect == sid),
@@ -3511,12 +4153,15 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
         match op {
             "add" => {
                 // toggle: remove if a keyframe sits at the playhead, else add
-                if !prm.remove_keyframe_at(mt_now) {
+                let added = !prm.remove_keyframe_at(mt_now);
+                if added {
                     prm.add_keyframe(mt_now);
                 }
+                reply = json!({"added": added, "mediaTime": mt_now.0});
             }
             "delete" => {
-                prm.remove_keyframe_at(mtime.ok_or_else(|| bad("keyframe", "need `mediaTime`"))?);
+                let removed = prm.remove_keyframe_at(mtime.ok_or_else(|| bad("keyframe", "need `mediaTime`"))?);
+                reply = json!({"removed": removed});
             }
             "move" => {
                 let from = mtime.ok_or_else(|| bad("keyframe", "need `mediaTime`"))?;
@@ -3554,15 +4199,20 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
                     "hold" => cfa4_project::Interpolation::Hold,
                     "easein" => cfa4_project::Interpolation::EaseIn,
                     "easeout" => cfa4_project::Interpolation::EaseOut,
+                    "sine" => cfa4_project::Interpolation::Sine,
+                    "expo" => cfa4_project::Interpolation::Expo,
+                    "circ" => cfa4_project::Interpolation::Circ,
+                    "overshoot" => cfa4_project::Interpolation::Overshoot,
+                    "elastic" => cfa4_project::Interpolation::Elastic,
+                    "bounce" => cfa4_project::Interpolation::Bounce,
                     _ => cfa4_project::Interpolation::Linear,
                 };
                 let k = prm.keyframes.iter_mut().find(|k| k.time == at).ok_or_else(|| bad("keyframe", "no keyframe at that time"))?;
                 k.interp = kind;
             }
         }
-        Ok(())
-    })?;
-    Ok(Value::Null)
+        Ok(reply)
+    })
 }
 
 fn in_out_range(s: &Session) -> Result<TimeRange> {
@@ -3606,6 +4256,33 @@ fn mark(s: &mut Session, p: &Value, is_in: bool) -> Result<Value> {
     Ok(Value::Null)
 }
 
+/// Set Work Area Bar In / Out Point: the work area starts (`is_in`) or ends at `time`, else at the
+/// playhead. An In point at or after the end moves the end to the end of the sequence, or to one
+/// frame after the In point when the In point is at or past the end of the sequence; an Out point
+/// at or before the start moves the start to 0. With no work area yet, the other end is the end
+/// or the start of the sequence.
+fn set_work_area_point(s: &mut Session, p: &Value, is_in: bool) -> Result<Value> {
+    let cmd = if is_in { "sequence.setWorkAreaIn" } else { "sequence.setWorkAreaOut" };
+    let t = sequence_time_p(s, p, "", cmd)?.unwrap_or(s.playhead());
+    let fd = s.sequence_rate().frame_duration();
+    let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    let (start, end) = seq.work_area.map(|w| (w.start, w.end())).unwrap_or((Tick::ZERO, seq.duration()));
+    let (start, end) = if is_in {
+        (t, if end > t { end } else { seq.duration().max(t + fd) })
+    } else {
+        if t <= Tick::ZERO {
+            return Err(bad(cmd, "the Out point must be after the start of the sequence"));
+        }
+        (if start < t { start } else { Tick::ZERO }, t)
+    };
+    s.edit_sequence(if is_in { "Set Work Area Bar In Point" } else { "Set Work Area Bar Out Point" }, |q, _, _| {
+        q.work_area = Some(TimeRange::from_bounds(start, end));
+        Ok(())
+    })?;
+    Ok(json!({"start": start.0, "end": end.0}))
+}
+
+/// Decodes caller JSON using the stored parameter as a type template.
 pub(crate) fn json_to_param(template: &ParamValue, v: &Value) -> Option<ParamValue> {
     Some(match template {
         ParamValue::Float(_) => ParamValue::Float(v.as_f64()?),
@@ -3615,22 +4292,43 @@ pub(crate) fn json_to_param(template: &ParamValue, v: &Value) -> Option<ParamVal
         }
         ParamValue::Color(_) => match v {
             Value::String(s) => ParamValue::Color(cfa4_color::parse_hex(s)?),
-            Value::Array(a) => ParamValue::Color([
-                a.first()?.as_f64()? as f32,
-                a.get(1)?.as_f64()? as f32,
-                a.get(2)?.as_f64()? as f32,
-                a.get(3).and_then(Value::as_f64).unwrap_or(1.0) as f32,
-            ]),
+            Value::Array(a) => {
+                let c = [
+                    a.first()?.as_f64()? as f32,
+                    a.get(1)?.as_f64()? as f32,
+                    a.get(2)?.as_f64()? as f32,
+                    a.get(3).and_then(Value::as_f64).unwrap_or(1.0) as f32,
+                ];
+                // a finite f64 such as 1e300 saturates to an infinite f32, which a saved project cannot reload
+                if !c.iter().all(|x| x.is_finite()) {
+                    return None;
+                }
+                ParamValue::Color(c)
+            }
             _ => return None,
         },
         ParamValue::Bool(_) => ParamValue::Bool(v.as_bool()?),
-        ParamValue::Choice(_) => ParamValue::Choice(v.as_u64()? as u32),
+        ParamValue::Choice(_) => ParamValue::Choice(u32::try_from(v.as_u64()?).ok()?),
         ParamValue::Text(_) => ParamValue::Text(v.as_str()?.to_string()),
         ParamValue::Path(_) => ParamValue::Path(crate::masks::path_from_json(v)?),
         ParamValue::Curve(_) => {
             ParamValue::Curve(v.as_array()?.iter().filter_map(|p| Some([p.get(0)?.as_f64()? as f32, p.get(1)?.as_f64()? as f32])).collect())
         }
     })
+}
+
+/// Encode the accepted parameter value in the JSON shape returned to command callers.
+fn param_value_to_json(value: &ParamValue) -> Value {
+    match value {
+        ParamValue::Float(value) => json!(value),
+        ParamValue::Vec2(value) => json!([value.x, value.y]),
+        ParamValue::Color(value) => json!(value),
+        ParamValue::Bool(value) => json!(value),
+        ParamValue::Choice(value) => json!(value),
+        ParamValue::Text(value) => json!(value),
+        ParamValue::Curve(value) => json!(value),
+        ParamValue::Path(value) => crate::masks::path_to_json(value),
+    }
 }
 
 fn copy_selection(s: &mut Session) {
@@ -3654,28 +4352,90 @@ fn copy_selection(s: &mut Session) {
             }
         }
     }
-    s.state.clipboard = clip;
-    s.state.clipboard_markers = markers;
+    set_clipboard(&mut s.state, (clip, markers));
 }
 
+/// Timeline clips (track kind, track index, item) and the sequence markers that go with them.
+type Clipboard = (Vec<(TrackKind, usize, cfa4_project::TrackItem)>, Vec<Marker>);
+
+fn set_clipboard(st: &mut crate::EditorState, (clips, markers): Clipboard) {
+    st.clipboard = clips;
+    st.clipboard_markers = markers;
+    // timeline clips on the clipboard replace copied captions (#3041): Paste pastes what was copied last
+    st.caption_clipboard.clear();
+}
+
+/// Put a Lift or Extract cut on the clipboard; returns how many clips it holds (0 leaves the
+/// clipboard as it was).
+fn store_cut(s: &mut Session, cut: Option<Clipboard>) -> usize {
+    let Some(cut) = cut else { return 0 };
+    let copied = cut.0.len();
+    set_clipboard(&mut s.state, cut);
+    copied
+}
+
+/// What Lift and Extract put on the clipboard, as in Premiere (#3019): the clips of the unlocked
+/// `tracks` (the targeted ones) in `range`, cut at its edges and held the way Copy holds them.
+/// Extract also cuts sync-locked tracks only to keep them in sync; that material is not copied.
+/// Reads the sequence before the edit; None when the range has no clips on those tracks.
+fn cut_range(q: &cfa4_project::Sequence, tracks: &[TrackId], range: TimeRange, ctx: &mut edit::EditCtx<'_>, with_markers: bool) -> Option<Clipboard> {
+    let mut links = std::collections::HashMap::new();
+    let mut clips = Vec::new();
+    for (kind, list) in [(TrackKind::Video, &q.video_tracks), (TrackKind::Audio, &q.audio_tracks)] {
+        for (ti, t) in list.iter().enumerate().filter(|(_, t)| !t.locked && tracks.contains(&t.id)) {
+            let mut t = t.clone();
+            edit::split_track_at(&mut t, range.start, ctx, &mut links);
+            edit::split_track_at(&mut t, range.end(), ctx, &mut links);
+            clips.extend(t.items.into_iter().filter(|i| i.start >= range.start && i.end() <= range.end()).map(|i| (kind, ti, i)));
+        }
+    }
+    let min = clips.iter().map(|c| c.2.start).min()?;
+    let max = clips.iter().map(|c| c.2.end()).max()?;
+    for c in &mut clips {
+        c.2.start -= min;
+    }
+    let markers = if with_markers {
+        q.markers.iter().filter(|m| m.start >= min && m.start < max).map(|m| Marker { start: m.start - min, ..m.clone() }).collect()
+    } else {
+        Vec::new()
+    };
+    Some((clips, markers))
+}
+
+/// Paste the clipboard at the playhead (`insert` ripples later clips right instead of
+/// overwriting). Caption clipboards go to the caption track. Pasted clips get fresh ids, links
+/// and groups of their own, are selected, and the playhead moves to their end.
 fn paste(s: &mut Session, insert: bool) -> Result<Value> {
+    if !s.state.caption_clipboard.is_empty() {
+        return crate::captions::paste(s, insert);
+    }
     let at = s.playhead();
     let clip = s.state.clipboard.clone();
     let markers = if s.state.copy_paste_sequence_markers { s.state.clipboard_markers.clone() } else { Vec::new() };
     let end = s.edit_sequence(if insert { "Paste Insert" } else { "Paste" }, |q, ctx, st| {
         let mut placements = Vec::new();
         let mut links = std::collections::HashMap::new();
+        // pasted clips get groups of their own, as their links: sharing the originals' group
+        // would select (and so drag or delete) the originals with them
+        let mut groups = std::collections::HashMap::new();
+        let mut ids = std::collections::HashMap::new();
         for (kind, ti, item) in clip {
             let tracks = q.tracks(kind);
             let Some(t) = tracks.get(ti).or(tracks.last()) else { continue };
             let mut it = item.clone();
             it.id = ClipId(ctx.alloc());
+            ids.insert(item.id, it.id);
             it.start += at;
             if let Some(l) = it.link {
                 it.link = Some(*links.entry(l).or_insert_with(|| ctx.alloc()));
             }
+            if let Some(g) = it.group {
+                it.group = Some(*groups.entry(g).or_insert_with(|| ctx.alloc()));
+            }
             placements.push((t.id, it));
         }
+        // pasted credits pages form a credits group of their own
+        cfa4_project::graphic_design::remap_copied_credits(placements.iter_mut().map(|(_, it)| it), &ids, || ctx.alloc());
         let end = placements.iter().map(|p| p.1.end()).max().unwrap_or(at);
         let ids = if insert { edit::insert(q, placements, ctx)? } else { edit::overwrite(q, placements, ctx)? };
         if insert && st.ripple_sequence_markers {
@@ -3892,6 +4652,280 @@ fn list_effects(p: &Value) -> Value {
     Value::Array(out)
 }
 
+/// A parameter value as the JSON `effects.setParam` takes back: numbers, `[x, y]` points (an
+/// automatic coordinate is `null`), `[r, g, b, a]` colours, booleans, choice indexes, text, curves.
+fn param_value_json(v: &ParamValue) -> Value {
+    let num = |x: f64| if x.is_finite() { json!(x) } else { Value::Null };
+    match v {
+        ParamValue::Float(x) => num(*x),
+        ParamValue::Vec2(p) => json!([num(p.x), num(p.y)]),
+        ParamValue::Color(c) => json!(c),
+        ParamValue::Bool(b) => json!(b),
+        ParamValue::Choice(i) => json!(i),
+        ParamValue::Text(t) => json!(t),
+        ParamValue::Curve(c) => json!(c),
+        ParamValue::Path(_) => serde_json::to_value(v).unwrap_or_default(),
+    }
+}
+
+/// The interpolation name `effects.setInterpolation` takes.
+fn interpolation_id(i: cfa4_project::Interpolation) -> &'static str {
+    use cfa4_project::Interpolation as I;
+    match i {
+        I::Linear => "linear",
+        I::Hold => "hold",
+        I::Bezier => "bezier",
+        I::AutoBezier => "autoBezier",
+        I::ContinuousBezier => "continuousBezier",
+        I::EaseIn => "easeIn",
+        I::EaseOut => "easeOut",
+        I::Sine => "sine",
+        I::Expo => "expo",
+        I::Circ => "circ",
+        I::Overshoot => "overshoot",
+        I::Elastic => "elastic",
+        I::Bounce => "bounce",
+    }
+}
+
+/// Timeline time at which `it` shows media time `m` (the inverse of `moving_source_time_at`),
+/// for drawing keyframes; `None` for a frame hold or a zero speed.
+pub(crate) fn timeline_time_of(it: &cfa4_project::TrackItem, m: Tick) -> Option<Tick> {
+    let speed = it.speed.abs();
+    if it.frame_hold.is_some() || !speed.is_finite() || speed <= 0.0 {
+        return None;
+    }
+    let rel = if it.reverse {
+        let last = it.source_in.0 as f64 + (it.duration.0 as f64 * speed).round() - 1.0;
+        (last - m.0 as f64) / speed
+    } else {
+        m.0.saturating_sub(it.source_in.0) as f64 / speed
+    };
+    let t = it.start.0 as f64 + rel.round();
+    (t.is_finite() && t.abs() < i64::MAX as f64).then_some(Tick(t as i64))
+}
+
+/// `effects.inspect`: a clip's effects with their parameter definitions, static values, the value
+/// at the playhead and the keyframes, in the shapes `effects.setParam` / `effects.setKeyframe` take.
+fn inspect_effects(s: &Session, p: &Value) -> Result<Value> {
+    let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    let kind_of = |c: ClipId| q.find_item(c).and_then(|(tid, _)| q.track(tid)).map(|t| t.kind);
+    // as egui's panel: the first selected video clip, else the first selected clip
+    let c = match clip_p(p, "clip") {
+        Some(c) => c,
+        None => s
+            .state
+            .selection
+            .iter()
+            .copied()
+            .find(|c| kind_of(*c) == Some(TrackKind::Video))
+            .or_else(|| s.state.selection.first().copied())
+            .ok_or_else(|| bad("effects.inspect", "no clip selected"))?,
+    };
+    let (tid, it) = q.find_item(c).ok_or_else(|| bad("effects.inspect", "no such clip in the active sequence"))?;
+    let kind = q.track(tid).map_or(TrackKind::Video, |t| t.kind);
+    // the audio linked to a video clip, shown under it when that audio is selected too or linked
+    // selection is on (so clip audio effects stay in reach on A/V pairs)
+    let linked_audio = match (kind, it.link) {
+        (TrackKind::Video, Some(link)) => s
+            .state
+            .selection
+            .iter()
+            .copied()
+            .find(|a| kind_of(*a) == Some(TrackKind::Audio) && q.find_item(*a).is_some_and(|(_, ai)| ai.link == Some(link)))
+            .or_else(|| {
+                s.state.linked_selection.then(|| q.audio_tracks.iter().find_map(|t| t.items.iter().find(|i| i.link == Some(link)).map(|i| i.id))).flatten()
+            }),
+        _ => None,
+    };
+    let selected_effect = s.state.selected_effect.as_ref().filter(|e| e.clip == c).and_then(|e| e.index(&it.effects));
+    let ph = s.playhead();
+    let inside = ph >= it.start && ph < it.end();
+    let at = it.effect_time_at(ph.clamp(it.start, (it.end() - Tick(1)).max(it.start)));
+    let effects: Vec<Value> = it
+        .effects
+        .iter()
+        .enumerate()
+        .map(|(index, e)| {
+            let def = e.def();
+            let params: Vec<Value> = def.map(|d| d.params.iter().map(|pd| param_state_json(s, it, at, pd, e.params.get(pd.id), &e.effect)).collect()).unwrap_or_default();
+            // masks of a maskable effect (video effects and Opacity, not Motion or graphic layers)
+            let maskable = def
+                .is_some_and(|d| d.kind == cfa4_project::EffectKind::Video && (!d.intrinsic || e.effect == "opacity") && !cfa4_project::graphic::is_layer(e));
+            let mask_list: Vec<Value> = e
+                .masks
+                .iter()
+                .enumerate()
+                .map(|(k, m)| {
+                    let target = crate::masks::MaskSel { clip: c, effect: index, mask: k };
+                    let path = m.path_at(at);
+                    let shape = if path.vertices.iter().all(|v| v.is_corner()) {
+                        "polygon"
+                    } else if path.len() == 4 {
+                        "ellipse"
+                    } else {
+                        "bezier"
+                    };
+                    let job = s.mask_jobs.iter().find(|j| j.target == target).map(|j| j.job);
+                    let progress = job.and_then(|id| s.jobs.iter().find(|j| j.id == id)).map(|j| {
+                        use std::sync::atomic::Ordering::Relaxed;
+                        json!([j.progress.done.load(Relaxed), j.progress.total.load(Relaxed)])
+                    });
+                    json!({
+                        "mask": k,
+                        "name": m.name,
+                        "mode": m.mode.label(),
+                        "inverted": m.inverted,
+                        "trackMethod": m.track_method.label(),
+                        "tracker": m.tracker.label(),
+                        "shape": shape,
+                        "selected": s.state.selected_mask == Some(target),
+                        "trackJob": job,
+                        "trackProgress": progress,
+                        "params": cfa4_project::mask::mask_param_defs().iter().map(|pd| param_state_json(s, it, at, pd, m.param(pd.id), "mask")).collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+            json!({
+                "index": index,
+                "effect": e.effect,
+                "name": def.map(|d| d.name).unwrap_or(e.effect.as_str()),
+                "enabled": e.enabled,
+                "intrinsic": def.is_some_and(|d| d.intrinsic),
+                "selected": selected_effect == Some(index),
+                "masks": e.masks.len(),
+                "maskable": maskable,
+                "maskList": mask_list,
+                "params": params,
+            })
+        })
+        .collect();
+    Ok(json!({
+        "clip": c.0,
+        "name": it.name,
+        "kind": if kind == TrackKind::Audio { "audio" } else { "video" },
+        "linkedAudio": linked_audio.map(|a| a.0),
+        "sequenceName": s.state.active_sequence.and_then(|id| s.project.item(id)).map(|i| i.name.clone()).unwrap_or_default(),
+        "frame": q.settings.frame_rate.frame_duration().0,
+        "dropFrame": q.settings.drop_frame,
+        "start": it.start.0,
+        "end": it.end().0,
+        "sourceIn": it.source_in.0,
+        "speed": it.speed,
+        "reverse": it.reverse,
+        "playhead": ph.0,
+        "playheadInside": inside,
+        "mediaTimeAtPlayhead": at.0,
+        "effects": effects,
+    }))
+}
+
+/// `effects.graph`: an animated scalar or point parameter sampled evenly across its clip (`values`:
+/// one `[x]` or `[x, y]` per sample, `null` where a value is not finite), for Effect Controls'
+/// value and velocity graphs; `seconds` is the clip's media length the samples span.
+fn graph_param(s: &Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "effects.graph";
+    let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    let c = clip_p(p, "clip").ok_or_else(|| bad(CMD, "need `clip`"))?;
+    let (_, it) = q.find_item(c).ok_or_else(|| bad(CMD, "no such clip in the active sequence"))?;
+    let e = match p.get("effect") {
+        Some(Value::Number(n)) => n.as_u64().and_then(|i| usize::try_from(i).ok()).and_then(|i| it.effects.get(i)),
+        Some(Value::String(id)) => it.effects.iter().find(|e| &e.effect == id),
+        _ => None,
+    }
+    .ok_or_else(|| bad(CMD, "no such effect on clip"))?;
+    let pid = str_p(p, "param").ok_or_else(|| bad(CMD, "need `param`"))?;
+    let prm = match p.get("mask").and_then(Value::as_u64) {
+        Some(m) => usize::try_from(m).ok().and_then(|m| e.masks.get(m)).and_then(|m| m.param(pid)),
+        None => e.params.get(pid),
+    }
+    .ok_or_else(|| bad(CMD, "no such param"))?;
+    let n = p.get("samples").and_then(Value::as_u64).unwrap_or(200).clamp(8, 2000) as usize;
+    let speed = it.speed.abs();
+    let speed = if speed.is_finite() { speed.max(1e-6) } else { 1.0 };
+    let span = it.duration.0.max(1) as f64 * speed;
+    let num = |x: f64| if x.is_finite() { json!(x) } else { Value::Null };
+    // evenly across the clip in timeline order, through the clip's own timeline-to-effect-time
+    // mapping (a reversed clip's curve runs backwards like its keyframes and its picture)
+    let last = it.end().0.saturating_sub(1).max(it.start.0);
+    let values: Vec<Value> = (0..=n)
+        .map(|i| {
+            let offset = (i as f64 / n as f64 * it.duration.0.max(0) as f64) as i64;
+            let t = Tick(it.start.0.saturating_add(offset).min(last));
+            match prm.value_at(it.effect_time_at(t)) {
+                ParamValue::Float(x) => json!([num(x)]),
+                ParamValue::Vec2(v) => json!([num(v.x), num(v.y)]),
+                _ => json!([]),
+            }
+        })
+        .collect();
+    Ok(json!({"values": values, "seconds": span / cfa4_time::TICKS_PER_SECOND as f64}))
+}
+
+/// One parameter as `effects.inspect` lists it: its definition, static value, the value at media
+/// time `at`, and the keyframes in media and timeline time. A parameter the effect has not stored
+/// yet reads as its default.
+fn param_state_json(
+    s: &Session,
+    it: &cfa4_project::TrackItem,
+    at: Tick,
+    pd: &cfa4_project::ParamDef,
+    prm: Option<&cfa4_project::Param>,
+    effect: &str,
+) -> Value {
+    let mut j = param_info(pd);
+    // where an automatic (null) coordinate of a point is, so an editor can show it and keep it
+    // when only the other coordinate is edited
+    if matches!(pd.kind, cfa4_project::ParamKind::Point) {
+        j["auto"] = auto_point_at(s, it, effect, pd.id).map_or(Value::Null, |(x, y)| json!([x, y]));
+    }
+    let fallback;
+    let prm = match prm {
+        Some(prm) => prm,
+        None => {
+            fallback = cfa4_project::Param::new(pd.default.clone());
+            &fallback
+        }
+    };
+    j["value"] = param_value_json(&prm.value);
+    j["valueAtPlayhead"] = param_value_json(&prm.value_at(at));
+    j["animated"] = json!(prm.is_animated());
+    // a LUT reference reads as the LUT's name
+    if let cfa4_project::ParamValue::Text(spec) = &prm.value
+        && pd.id.ends_with("_lut")
+    {
+        j["display"] = json!(cfa4_render::luts::label(Some(&s.project), spec));
+    }
+    j["keyframes"] = Value::Array(
+        prm.keyframes
+            .iter()
+            .map(|k| {
+                json!({
+                    "mediaTime": k.time.0,
+                    "time": timeline_time_of(it, k.time).map(|t| t.0),
+                    "value": param_value_json(&k.value),
+                    "interpolation": interpolation_id(k.interp),
+                    "inInfluence": k.in_influence,
+                    "outInfluence": k.out_influence,
+                })
+            })
+            .collect(),
+    );
+    j
+}
+
+/// Where the render puts an automatic point parameter: Motion's Position at the sequence frame's
+/// centre, other points at their effect's place in the clip's picture (its centre by default).
+fn auto_point_at(s: &Session, it: &cfa4_project::TrackItem, effect: &str, param: &str) -> Option<(f64, f64)> {
+    let q = s.active_sequence()?;
+    if effect == "motion" && param == "position" {
+        return Some((f64::from(q.settings.width) / 2.0, f64::from(q.settings.height) / 2.0));
+    }
+    let (w, h) = cfa4_render::source_size(&s.project, it.item).unwrap_or((q.settings.width, q.settings.height));
+    let (fx, fy) = cfa4_project::effect::auto_point(effect, param).unwrap_or((0.5, 0.5));
+    Some((f64::from(w) * fx, f64::from(h) * fy))
+}
+
 fn param_info(p: &cfa4_project::ParamDef) -> Value {
     use cfa4_project::ParamKind as K;
     let mut j = json!({"id": p.id, "label": p.label, "animatable": p.animatable, "default": serde_json::to_value(&p.default).unwrap_or_default()});
@@ -3900,9 +4934,12 @@ fn param_info(p: &cfa4_project::ParamDef) -> Value {
             j["options"] = json!(opts);
             "choice"
         }
-        K::Float { min, max, unit, .. } => {
+        K::Float { min, max, soft_min, soft_max, unit, decimals } => {
             j["min"] = json!(min);
             j["max"] = json!(max);
+            j["softMin"] = json!(soft_min);
+            j["softMax"] = json!(soft_max);
+            j["decimals"] = json!(decimals);
             j["unit"] = json!(unit);
             "float"
         }
@@ -4058,6 +5095,28 @@ fn ripple_delete_gap(s: &mut Session, g: crate::GapSelection) -> Result<Value> {
     Ok(json!({"closed": g.range.duration.0}))
 }
 
+/// `sequence.closeGap` with no gap selected: every span where no track has anything, between In
+/// and Out (the whole sequence without them), closes in one undo step (#1986).
+fn close_sequence_gaps(s: &mut Session) -> Result<Value> {
+    let within = in_out_range(s)?;
+    let gaps = s.active_sequence().map(|q| crate::sequence_extras::sequence_gaps(q, Some(within))).unwrap_or_default();
+    let Some(first) = gaps.first().copied() else {
+        return Err(bad("sequence.closeGap", "no gaps to close"));
+    };
+    s.edit_sequence("Close Gap", |q, _, st| {
+        // a locked track would stay put while everything else moved past it
+        if q.all_tracks().any(|t| t.locked && t.items.iter().any(|i| i.start >= first.end())) {
+            return Err(edit::EditError::Locked.into());
+        }
+        for g in gaps.iter().rev() {
+            crate::sequence_extras::close_sequence_gap(q, *g, st.ripple_sequence_markers);
+        }
+        Ok(())
+    })?;
+    let closed = gaps.iter().fold(Tick::ZERO, |sum, g| sum + g.duration);
+    Ok(json!({"gaps": gaps.len(), "closed": closed.0}))
+}
+
 /// `sequence.closeGap`: ripple the gap on `track` at `t` closed (one undo step, "Ripple Delete").
 fn close_gap(s: &mut Session, tr: TrackId, t: Tick) -> Result<()> {
     s.edit_sequence("Ripple Delete", |q, _, st| {
@@ -4095,7 +5154,16 @@ fn set_transition(s: &mut Session, p: &Value) -> Result<Value> {
     let (lo, cut, hi) = edit::transitions::bounds(track, &cur).ok_or_else(|| bad(CMD, "the transition's clips are gone"))?;
     // times outside the clips it joins are refused before any frame arithmetic (hostile input)
     let room = Tick(hi.0.saturating_sub(lo.0));
-    let duration = match (p.get("frames").and_then(Value::as_i64), p.get("duration").and_then(Value::as_i64)) {
+    // a typed duration may be timecode (Effect Controls' field, Set Transition Duration)
+    let typed = match str_p(p, "timecode") {
+        Some(tc) => Some(parse_timecode(tc, rate, q.settings.drop_frame, 0).map_err(|e| bad(CMD, format!("timecode: {e:?}")))?),
+        None => None,
+    };
+    let frames = match (typed, p.get("frames").and_then(Value::as_i64)) {
+        (Some(_), Some(_)) => return Err(bad(CMD, "give `frames` or `timecode`, not both")),
+        (t, f) => t.or(f),
+    };
+    let duration = match (frames, p.get("duration").and_then(Value::as_i64)) {
         (Some(_), Some(_)) => return Err(bad(CMD, "give `duration` or `frames`, not both")),
         (Some(f), None) if (1..=10_000_000).contains(&f) && rate.tick_of(f) <= room => Some(rate.tick_of(f)),
         (None, Some(d)) if d > 0 && d <= room.0 => Some(rate.snap_nearest(Tick(d)).max(frame)),
@@ -4114,7 +5182,30 @@ fn set_transition(s: &mut Session, p: &Value) -> Result<Value> {
     if start.is_some() && align.is_some() {
         return Err(bad(CMD, "give `start` or `align`, not both"));
     }
-    let span = if duration.is_some() || align.is_some() || start.is_some() {
+    // a drag in a timeline: from where it began, by `delta`, as the Timeline's rules put it
+    let dragged = match p.get("drag") {
+        Some(d) => {
+            if duration.is_some() || align.is_some() || start.is_some() {
+                return Err(bad(CMD, "give `drag` alone, without `duration`, `frames`, `align` or `start`"));
+            }
+            let edge = match d.get("edge") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(e)) if e == "in" => Some(Edge::In),
+                Some(Value::String(e)) if e == "out" => Some(Edge::Out),
+                Some(_) => return Err(bad(CMD, "`drag.edge` is \"in\", \"out\" or null (the middle)")),
+            };
+            let at = |k: &str| d.get(k).and_then(Value::as_i64);
+            let st = at("start").filter(|t| (lo.0..=hi.0).contains(t)).ok_or_else(|| bad(CMD, "`drag.start`: where the transition began, inside its clips"))?;
+            let du = at("duration").filter(|t| *t > 0 && *t <= room.0).ok_or_else(|| bad(CMD, "`drag.duration`: its duration when the drag began"))?;
+            let delta = Tick(at("delta").ok_or_else(|| bad(CMD, "need `drag.delta`"))?.clamp(-room.0, room.0));
+            let was = cfa4_project::Transition { start: Tick(st), duration: Tick(du), ..cur.clone() };
+            Some(edit::transitions::drag_span(track, &was, edge, rate.snap_nearest(delta), frame).ok_or_else(|| bad(CMD, "the transition's clips are gone"))?)
+        }
+        None => None,
+    };
+    let span = if let Some(span) = dragged {
+        Some(span)
+    } else if duration.is_some() || align.is_some() || start.is_some() {
         let d = duration.unwrap_or(cur.duration);
         let st = match start {
             Some(st) => st,
@@ -4165,6 +5256,64 @@ fn set_transition(s: &mut Session, p: &Value) -> Result<Value> {
         })
         .map(|(x, cut)| edit::transitions::alignment(&x, cut, frame).id());
     Ok(json!({"transition": id, "effect": cur.effect.effect, "reverse": cur.reverse, "start": st.0, "duration": d.0, "align": al}))
+}
+
+/// `transitions.inspect`: a transition for Effect Controls (egui's transition view): its settings
+/// with their definitions, Duration (`frames`, at most `maxFrames`), Alignment, Reverse, where it
+/// may be (`lo` .. `hi` over the `cut`) and the clips it joins (`a` outgoing, `b` incoming), for
+/// its own timeline.
+fn inspect_transition(s: &Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "transitions.inspect";
+    let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    let exists = |id: TransitionId| q.all_tracks().any(|t| t.transitions.iter().any(|x| x.id == id));
+    let id = match p.get("transition") {
+        Some(v) => TransitionId(v.as_u64().ok_or_else(|| bad(CMD, "`transition` is an id"))?),
+        None => s.state.transition_selection.iter().copied().find(|id| exists(*id)).ok_or_else(|| bad(CMD, "no transition selected"))?,
+    };
+    let (track, x) =
+        q.all_tracks().find_map(|tr| tr.transitions.iter().find(|x| x.id == id).map(|x| (tr, x))).ok_or_else(|| bad(CMD, format!("no transition {}", id.0)))?;
+    let (lo, cut, hi) = edit::transitions::bounds(track, x).ok_or_else(|| bad(CMD, "the transition's clips are gone"))?;
+    let rate = q.settings.frame_rate.sane();
+    let frame = rate.frame_duration();
+    let clip = |c: Option<ClipId>| c.and_then(|c| track.item(c)).map(|it| json!({"clip": it.id.0, "start": it.start.0, "end": it.end().0, "name": it.name}));
+    let def = x.effect.def();
+    let params: Vec<Value> = def
+        .map(|d| {
+            d.params
+                .iter()
+                .map(|pd| {
+                    let mut j = param_info(pd);
+                    j["value"] = param_value_json(x.effect.params.get(pd.id).map_or(&pd.default, |p| &p.value));
+                    j
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(json!({
+        "transition": id.0,
+        "effect": x.effect.effect,
+        "name": def.map_or(x.effect.effect.as_str(), |d| d.name),
+        "kind": if def.is_some_and(|d| d.kind == cfa4_project::EffectKind::AudioTransition) { "audio" } else { "video" },
+        "track": track.id.0,
+        "sequenceName": s.state.active_sequence.and_then(|i| s.project.item(i)).map(|i| i.name.clone()).unwrap_or_default(),
+        "frameSize": [q.settings.width, q.settings.height],
+        "frame": frame.0,
+        "dropFrame": q.settings.drop_frame,
+        "start": x.start.0,
+        "duration": x.duration.0,
+        "frames": rate.frame_at(x.duration).max(1),
+        "maxFrames": rate.frame_at(Tick(hi.0.saturating_sub(lo.0))).max(1),
+        "align": edit::transitions::alignment(x, cut, frame).id(),
+        "oneSided": x.from.is_none() || x.to.is_none(),
+        "reverse": x.reverse,
+        "lo": lo.0,
+        "cut": cut.0,
+        "hi": hi.0,
+        "a": clip(x.from),
+        "b": clip(x.to),
+        "playhead": s.playhead().0,
+        "params": params,
+    }))
 }
 
 fn apply_transition(s: &mut Session, p: &Value, kind: TrackKind) -> Result<Value> {
@@ -4243,7 +5392,17 @@ pub fn preview_transition(s: &Session, p: &Value, kind: TrackKind) -> Result<(Tr
     } else {
         cut - dur
     };
-    let tr = Transition { id: TransitionId(0), effect: instance, start: rate.snap(start), duration: dur, from, to, align: Default::default(), reverse };
+    let tr = Transition {
+        id: TransitionId(0),
+        effect: instance,
+        start: rate.snap(start),
+        duration: dur,
+        from,
+        to,
+        align: Default::default(),
+        reverse,
+        interchange: Default::default(),
+    };
     Ok((track, tr))
 }
 
@@ -4280,14 +5439,24 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &cfa4_project::Sequence) -> 
         json!({
             "id": t.id.0, "name": t.name, "locked": t.locked, "syncLock": t.sync_lock, "enabled": t.enabled, "muted": t.muted, "solo": t.solo,
             "label": t.label.map(|l| l.name()),
-            "items": t.items.iter().map(|i| json!({
+            "items": t.items.iter().map(|i| (i, json!({
                 "clip": i.id.0, "item": i.item.0, "name": i.name, "start": i.start.0, "duration": i.duration.0,
-                "startFrame": rate.frame_at(i.start), "durationFrames": rate.frame_at(i.duration), "sourceIn": i.source_in.0, "speed": i.speed, "reverse": i.reverse,
-                "end": i.end().0, "endFrame": rate.frame_at(i.end()), "sourceOut": i.source_out().0, "gainDb": i.gain_db,
+                "startFrame": rate.frame_at(i.start), "durationFrames": rate.frame_at(i.duration), "sourceIn": i.source_in.0, "speed": i.speed, "reverse": i.reverse, "frameHold": i.frame_hold.map(|t| t.0),
+                "end": i.end().0, "endFrame": rate.frame_at(i.end()), "sourceOut": i.source_out().0, "gainDb": i.gain_db, "audioStream": i.audio_stream,
                 "enabled": i.enabled, "link": i.link, "label": i.label.name(),
+                // the clip menu's Multi-Camera submenu: nested sequences, their switch and cameras
+                "nested": s.project.sequence(i.item).is_some(),
+                "multicam": i.multicam.map(|m| json!({"enabled": m.enabled, "angle": m.angle})),
+                "cameras": i.multicam.filter(|m| m.enabled).and_then(|_| s.project.sequence(i.item)).map(|q| q.cameras().video_angles().map(|(a, c)| json!({"angle": a, "name": c.name})).collect::<Vec<_>>()),
                 "effects": i.effects.iter().map(|e| json!({"effect": e.effect, "enabled": e.enabled, "masks": e.masks.len(), "params": e.params.iter().map(|(k, p)| (k.clone(), json!({"value": format!("{:?}", p.value), "keyframes": p.keyframes.len()}))).collect::<serde_json::Map<_, _>>()})).collect::<Vec<_>>(),
-            })).collect::<Vec<_>>(),
-            "transitions": t.transitions.iter().map(|x| json!({"id": x.id.0, "effect": x.effect.effect, "start": x.start.0, "duration": x.duration.0, "from": x.from.map(|c| c.0), "to": x.to.map(|c| c.0), "reverse": x.reverse, "align": cfa4_edit::transitions::bounds(t, x).map(|b| cfa4_edit::transitions::alignment(x, b.1, rate.frame_duration()).id()), "params": x.effect.params.iter().map(|(k, v)| (k.clone(), serde_json::to_value(&v.value).unwrap_or_default())).collect::<serde_json::Map<_, _>>()})).collect::<Vec<_>>(),
+            }))).map(|(i, mut v)| {
+                // the Timeline's Volume line (apart: one `json!` this deep overflows the macro)
+                v["volume"] = volume_line(i);
+                // a Text to Speech narration (the Qt GUI asks `tts.inspect` only for those)
+                v["narration"] = json!(s.project.narrations.contains_key(&i.item));
+                v
+            }).collect::<Vec<_>>(),
+            "transitions": t.transitions.iter().map(|x| json!({"id": x.id.0, "effect": x.effect.effect, "name": x.effect.def().map_or(x.effect.effect.as_str(), |d| d.name), "start": x.start.0, "duration": x.duration.0, "from": x.from.map(|c| c.0), "to": x.to.map(|c| c.0), "reverse": x.reverse, "align": cfa4_edit::transitions::bounds(t, x).map(|b| cfa4_edit::transitions::alignment(x, b.1, rate.frame_duration()).id()), "params": x.effect.params.iter().map(|(k, v)| (k.clone(), serde_json::to_value(&v.value).unwrap_or_default())).collect::<serde_json::Map<_, _>>()})).collect::<Vec<_>>(),
         })
     };
     // the frames export renders, a partial last frame included
@@ -4301,14 +5470,152 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &cfa4_project::Sequence) -> 
         "playhead": s.state.playheads.get(&id).map(|t| t.0),
         "in": q.mark_in.map(|t| t.0),
         "out": q.mark_out.map(|t| t.0),
+        // the work area bar, when shown (Qt GUI; upstream #3087)
+        "workArea": q.work_area.map(|w| json!({"start": w.start.0, "end": w.end().0})),
         "split": q.split,
         "markers": q.markers.iter().map(|m| json!({"id": m.id.0, "start": m.start.0, "duration": m.duration.0, "kind": format!("{:?}", m.kind), "name": m.name, "comment": m.comment, "color": m.color.name()})).collect::<Vec<_>>(),
         "video": q.video_tracks.iter().map(tr).collect::<Vec<_>>(),
-        "audio": q.audio_tracks.iter().map(tr).collect::<Vec<_>>(),
+        // an audio track's automation lanes too (the Timeline's track keyframes)
+        "audio": q.audio_tracks.iter().map(|t| {
+            let mut v = tr(t);
+            v["lanes"] = track_lanes(t);
+            v
+        }).collect::<Vec<_>>(),
         "selection": s.state.selection.iter().map(|c| c.0).collect::<Vec<_>>(),
         "transitionSelection": s.state.transition_selection.iter().map(|t| t.0).collect::<Vec<_>>(),
         "gapSelection": s.state.gap_selection.map(|g| json!({"track": g.track.0, "start": g.range.start.0, "end": g.range.end().0})),
+        // the selected edit points ({clip, out, kind}) and the through edits (the edit point menu)
+        "editPoints": if s.state.active_sequence == Some(id) { serde_json::to_value(&s.state.edit_points).unwrap_or_default() } else { json!([]) },
+        "throughEdits": cfa4_edit::through::through_edits(q).iter().map(|e| json!({"left": e.left.0, "right": e.right.0})).collect::<Vec<_>>(),
+        // Show Duplicate Frame Markers (the Qt GUI draws them; upstream #3212): the switch, and while
+        // it is on the clips with media frames another video clip also shows
+        "showDuplicateFrameMarkers": s.state.show_duplicate_frame_markers,
+        "duplicateFrames": if s.state.show_duplicate_frame_markers {
+            crate::sequence_tools::duplicate_frames(&s.project, q)
+                .iter()
+                .map(|d| json!({"clip": d.clip.0, "color": d.color, "ranges": d.ranges.iter().map(|r| json!({"start": r.start.0, "end": r.end().0})).collect::<Vec<_>>()}))
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        },
+        // the active sequence's track targeting and source patching (the track header switches)
+        "targeting": if s.state.active_sequence == Some(id) {
+            let t = s.targeting();
+            json!({"targeted": t.targeted.iter().map(|x| x.0).collect::<Vec<_>>(), "videoDest": t.video_dest.map(|x| x.0), "audioDest": t.audio_dest.map(|x| x.0)})
+        } else {
+            Value::Null
+        },
+        // the Mix (master) fader, shown on the Timeline's Mix row
+        "masterVolumeDb": q.master_volume_db,
+        // the Timeline's tabs: the open sequences in tab order (`sequence.open` / `close` / `moveTab`)
+        "openSequences": s.state.open_sequences.iter().filter_map(|i| s.project.sequence(*i).map(|_| json!({"id": i.0, "name": s.project.item(*i).map(|x| x.name.clone())}))).collect::<Vec<_>>(),
+        // the timeline toolbar's toggles and Display Settings (session-wide)
+        "toggles": {"snapping": s.state.snapping, "linkedSelection": s.state.linked_selection, "nest": !s.state.sequences_as_clips, "showThroughEdits": s.state.show_through_edits},
+        // the caption track rows above the video tracks and the selected captions
+        "captionTracks": caption_tracks(q),
+        "captionSelection": if s.state.active_sequence == Some(id) { s.state.caption_selection.iter().map(|c| c.0).collect::<Vec<_>>() } else { Vec::new() },
     })
+}
+
+/// The caption tracks the Timeline draws above the video tracks (egui's `timeline_captions`):
+/// header state and each caption's span and plain text.
+fn caption_tracks(q: &cfa4_project::Sequence) -> Value {
+    q.caption_tracks
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            json!({
+                "id": t.id.0,
+                "label": format!("C{}", i + 1),
+                "name": t.name,
+                "format": t.format.label(),
+                "enabled": t.enabled,
+                "locked": t.locked,
+                "captions": t.captions.iter().map(|c| json!({"id": c.id.0, "start": c.start.0, "end": c.end().0, "text": cfa4_project::plain_text(&c.text)})).collect::<Vec<_>>(),
+            })
+        })
+        .collect()
+}
+
+/// The automation lanes an audio track can show in the Timeline (egui's `lane_options`): each
+/// with its label parts, range, whether it holds between keyframes, whether it is on the fader
+/// scale, its static value and its keyframes `[time, value, hold]` in sequence time.
+fn track_lanes(t: &cfa4_project::Track) -> Value {
+    use cfa4_project::mixer::{LANE_MUTE, LANE_PAN, LANE_VOLUME, fx_lane, lane_info, send_lane};
+    let num = |x: f64| if x.is_finite() { json!(x) } else { Value::Null };
+    let lane = |key: String, label: Value, (min, max, hold): (f64, f64, bool)| {
+        let keys: Vec<Value> = t
+            .lane_keyframes(&key)
+            .iter()
+            .map(|k| json!([k.time.0, num(k.value.as_f64().unwrap_or(0.0)), k.interp == cfa4_project::keyframe::Interpolation::Hold]))
+            .collect();
+        let fader = key == LANE_VOLUME || key.starts_with("send.");
+        json!({"key": key, "label": label, "min": num(min), "max": num(max), "hold": hold, "fader": fader, "static": num(t.lane_static(&key).unwrap_or(0.0)), "keys": keys})
+    };
+    let info = |key: &str| lane_info(key).map_or((0.0, 1.0, false), |i| (i.min, i.max, i.hold));
+    let mut out = vec![
+        lane(LANE_VOLUME.to_string(), json!({"text": "Volume"}), info(LANE_VOLUME)),
+        lane(LANE_PAN.to_string(), json!({"text": "Panner"}), info(LANE_PAN)),
+        lane(LANE_MUTE.to_string(), json!({"text": "Mute"}), info(LANE_MUTE)),
+    ];
+    for i in 0..t.mixer.sends.len() {
+        let k = send_lane(i);
+        let r = info(&k);
+        out.push(lane(k, json!({"send": i + 1}), r));
+    }
+    for (slot, e) in t.effects.iter().enumerate() {
+        let Some(def) = e.def() else { continue };
+        for p in def.params.iter().filter(|p| p.animatable) {
+            if let cfa4_project::ParamKind::Float { soft_min, soft_max, .. } = p.kind {
+                out.push(lane(fx_lane(slot, p.id), json!({"effect": def.name, "param": p.label}), (soft_min, soft_max, false)));
+            }
+        }
+    }
+    Value::Array(out)
+}
+
+/// An audio clip's Volume line for the Timeline: the level at the clip's head, whether it is
+/// keyframed, its keyframes (media and timeline time, dB) and, when keyframed, the level as
+/// `[fraction of the clip, dB]` points: sampled evenly across the clip and at every keyframe (and
+/// just before and after it, for a hold), so a short dip on a long clip is not lost between samples.
+/// `null` without a Volume effect.
+fn volume_line(it: &cfa4_project::TrackItem) -> Value {
+    const SAMPLES: usize = 128;
+    let Some(p) = it.effect("volume").and_then(|e| e.param("level")) else { return Value::Null };
+    let num = |x: f64| if x.is_finite() { json!(x) } else { Value::Null };
+    let keys: Vec<Value> = p
+        .keyframes
+        .iter()
+        .map(|k| json!({"mediaTime": k.time.0, "time": timeline_time_of(it, k.time).map(|t| t.0), "db": num(k.value.as_f64().unwrap_or(0.0))}))
+        .collect();
+    const MAX_KEYS: usize = 10_000;
+    let last = it.end().0.saturating_sub(1).max(it.start.0);
+    let dur = it.duration.0.max(0);
+    let curve: Vec<Value> = if p.is_animated() {
+        let mut offsets: Vec<i64> = (0..=SAMPLES).map(|i| (i as f64 / SAMPLES as f64 * dur as f64) as i64).collect();
+        for k in p.keyframes.iter().take(MAX_KEYS) {
+            let Some(t) = timeline_time_of(it, k.time) else { continue };
+            let off = t.0.saturating_sub(it.start.0);
+            if (0..=dur).contains(&off) {
+                // both sides of a hold's step (after the key on a reversed clip)
+                offsets.push(off);
+                offsets.push(off.saturating_sub(1).max(0));
+                offsets.push(off.saturating_add(1).min(dur));
+            }
+        }
+        offsets.sort_unstable();
+        offsets.dedup();
+        offsets
+            .into_iter()
+            .map(|off| {
+                let f = if dur > 0 { off as f64 / dur as f64 } else { 0.0 };
+                json!([f, num(p.f64_at(it.source_time_at(Tick(it.start.0.saturating_add(off).min(last)))))])
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    json!({"db": num(p.f64_at(it.source_time_at(it.start))), "animated": p.is_animated(), "keys": keys, "curve": curve})
 }
 
 /// Seconds → ticks helper for callers.
@@ -4381,6 +5688,7 @@ fn install_project(s: &mut Session, proj: cfa4_project::Project, path: Option<St
     s.media.add_stored(&proj, path.as_deref());
     s.project = std::sync::Arc::new(proj);
     s.history = Default::default();
+    s.voiceover.abandon();
     s.history.limit = 200;
     s.state = crate::Session::default().state;
     s.state.active_sequence = first;

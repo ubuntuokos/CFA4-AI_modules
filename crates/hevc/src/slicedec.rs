@@ -3,7 +3,7 @@
 //! compensation, scaling and inverse transforms. In-loop filters and row publication live in
 //! `filter.rs`.
 
-use crate::cabac::{Cabac, Contexts, init_contexts};
+use crate::cabac::{Cabac, Contexts, LOG2_RES_SCALE_ABS, RES_SCALE_SIGN, STAT_COEFF, init_contexts};
 use crate::error::{Result, ensure, invalid};
 use crate::inter;
 use crate::intra::{self, Refs};
@@ -11,7 +11,7 @@ use crate::params::{Layout, Pps, Sps};
 use crate::picture::{FrameRef, RefPic, Sample};
 use crate::slice::{SliceHeader, SliceType};
 use crate::spec_tables::*;
-use crate::tables::{CTX_IDX_MAP, LEVEL_SCALE, SCAN_4, qpc_420, scan_order};
+use crate::tables::{CTX_IDX_MAP, LEVEL_SCALE, MODE_422, SCAN_4, qpc, scan_order};
 use crate::transform;
 use std::sync::Arc;
 
@@ -23,6 +23,8 @@ pub const F_NOFILTER: u8 = 4;
 pub const F_CBF: u8 = 8;
 /// Block has been decoded.
 pub const F_CODED: u8 = 16;
+/// `intra_chroma_pred_mode` 4 (chroma uses the luma mode; 4:4:4 cross-component prediction).
+pub const F_CHROMA_DM: u8 = 32;
 
 pub const E_TU_V: u8 = 1;
 pub const E_PU_V: u8 = 2;
@@ -37,6 +39,8 @@ pub struct Blk {
     pub qp: i8,
     /// IntraPredModeY (DC for non-intra / PCM blocks, as used by the MPM derivation).
     pub ipm: u8,
+    /// IntraPredModeC (after the 4:2:2 mapping of 8.4.3).
+    pub cpm: u8,
     pub edges: u8,
 }
 
@@ -106,6 +110,9 @@ pub struct PicState<S> {
     pub height: usize,
     pub cwidth: usize,
     pub cheight: usize,
+    /// log2 SubWidthC / SubHeightC of the chroma planes (see [`crate::picture::Frame::sx`]).
+    pub sx: u32,
+    pub sy: u32,
     pub w4: usize,
     pub h4: usize,
     pub log2_ctb: u32,
@@ -139,7 +146,8 @@ pub struct PicState<S> {
 impl<S: Sample> PicState<S> {
     pub fn new(frame: FrameRef, sps: Arc<Sps>, pps: Arc<Pps>, layout: Arc<Layout>, scaling: Option<Arc<Vec<Vec<u8>>>>) -> Self {
         let (width, height) = (sps.width as usize, sps.height as usize);
-        let (cwidth, cheight) = (width / 2, height / 2);
+        let (sx, sy) = sps.chroma_shift();
+        let (cwidth, cheight) = (width >> sx, height >> sy);
         let (w4, h4) = (width.div_ceil(4), height.div_ceil(4));
         let log2_ctb = sps.log2_ctb;
         let (wctb, hctb) = (sps.pic_width_in_ctbs() as usize, sps.pic_height_in_ctbs() as usize);
@@ -156,6 +164,8 @@ impl<S: Sample> PicState<S> {
             height,
             cwidth,
             cheight,
+            sx,
+            sy,
             w4,
             h4,
             log2_ctb,
@@ -251,10 +261,16 @@ pub struct SliceDecoder<'a, S> {
     pub log2_min_cu_qp_delta: u32,
     pub qp_cb: i32,
     pub qp_cr: i32,
+    /// CuQpOffsetCb / CuQpOffsetCr (range extensions, 7.4.9.14).
+    pub cu_qp_offset_cb: i32,
+    pub cu_qp_offset_cr: i32,
+    pub is_cu_chroma_qp_offset_coded: bool,
+    pub log2_min_cu_chroma_qp_offset: u32,
+    /// Luma residual of the current transform unit (cross-component prediction).
+    pub luma_res: Vec<i32>,
     // current CU
     pub cu_transquant_bypass: bool,
     pub cu_intra: bool,
-    pub intra_chroma_mode: u32,
     pub max_trafo_depth: u32,
     pub intra_split: bool,
     pub cu_part: PartMode,
@@ -273,6 +289,30 @@ pub struct SliceDecoder<'a, S> {
 }
 
 impl<'a, S: Sample> SliceDecoder<'a, S> {
+    /// Monochrome (4:0:0, `ChromaArrayType` 0): no chroma syntax, prediction or residual; the
+    /// chroma planes stay mid-grey.
+    fn mono(&self) -> bool {
+        self.sps.chroma_array_type() == 0
+    }
+
+    /// 4:4:4: chroma blocks have the luma block's size, also at 4x4.
+    fn c444(&self) -> bool {
+        self.sps.chroma_array_type() == 3
+    }
+
+    fn mv_ctx(&self) -> crate::mvpred::MvCtx<'_, S> {
+        crate::mvpred::MvCtx {
+            pic: self.pic,
+            sh: self.sh,
+            pps: self.pps,
+            sps: self.sps,
+            refs: self.refs,
+            col: self.col.as_ref(),
+            no_backward_pred: self.no_backward_pred,
+            slice_addr: self.slice_addr,
+        }
+    }
+
     #[inline(always)]
     fn dd(&mut self, ctx: usize) -> u32 {
         self.c.decode_decision(ctx)
@@ -374,9 +414,13 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             log2_min_cu_qp_delta,
             qp_cb: 0,
             qp_cr: 0,
+            cu_qp_offset_cb: 0,
+            cu_qp_offset_cr: 0,
+            is_cu_chroma_qp_offset_coded: false,
+            log2_min_cu_chroma_qp_offset: sps.log2_ctb.saturating_sub(pps.rext.diff_cu_chroma_qp_offset_depth),
+            luma_res: if pps.rext.cross_component_prediction { vec![0; 32 * 32] } else { Vec::new() },
             cu_transquant_bypass: false,
             cu_intra: false,
-            intra_chroma_mode: 0,
             max_trafo_depth: 0,
             intra_split: false,
             cu_part: PartMode::P2Nx2N,
@@ -522,13 +566,14 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             }
             let bd = if c == 0 { self.pic.bd_y } else { self.pic.bd_c };
             let cmax = (1u32 << (bd.min(10) - 5)) - 1;
+            let scale = if c == 0 { self.pps.rext.log2_sao_offset_scale_luma } else { self.pps.rext.log2_sao_offset_scale_chroma };
             let mut abs = [0i16; 4];
             for a in abs.iter_mut() {
                 let mut v = 0;
                 while v < cmax && self.bypass() == 1 {
                     v += 1;
                 }
-                *a = v as i16;
+                *a = (v << scale) as i16;
             }
             if p.type_idx[c] == 1 {
                 for a in abs.iter_mut() {
@@ -571,6 +616,9 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
         if self.pps.cu_qp_delta_enabled && log2 >= self.log2_min_cu_qp_delta {
             self.is_cu_qp_delta_coded = false;
             self.cu_qp_delta = 0;
+        }
+        if self.sh.cu_chroma_qp_offset_enabled && log2 >= self.log2_min_cu_chroma_qp_offset {
+            self.is_cu_chroma_qp_offset_coded = false;
         }
         if split {
             let half = size >> 1;
@@ -625,10 +673,11 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
         let off = 6 * (self.pic.bd_y as i32 - 8);
         self.qp_y = ((self.qp_y_pred + self.cu_qp_delta + 52 + 2 * off) % (52 + off)) - off;
         let offc = 6 * (self.pic.bd_c as i32 - 8);
-        let qpi_cb = (self.qp_y + self.pps.cb_qp_offset + self.sh.cb_qp_offset).clamp(-offc, 57);
-        let qpi_cr = (self.qp_y + self.pps.cr_qp_offset + self.sh.cr_qp_offset).clamp(-offc, 57);
-        self.qp_cb = qpc_420(qpi_cb) + offc;
-        self.qp_cr = qpc_420(qpi_cr) + offc;
+        let qpi_cb = (self.qp_y + self.pps.cb_qp_offset + self.sh.cb_qp_offset + self.cu_qp_offset_cb).clamp(-offc, 57);
+        let qpi_cr = (self.qp_y + self.pps.cr_qp_offset + self.sh.cr_qp_offset + self.cu_qp_offset_cr).clamp(-offc, 57);
+        let cat = self.sps.chroma_array_type();
+        self.qp_cb = qpc(cat, qpi_cb) + offc;
+        self.qp_cr = qpc(cat, qpi_cr) + offc;
     }
 
     fn coding_unit(&mut self, x0: i32, y0: i32, log2: u32, depth: u32) -> Result<()> {
@@ -690,7 +739,7 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             }
             self.parse_intra_modes(x0, y0, n, part)?;
             self.max_trafo_depth = self.sps.max_th_depth_intra + self.intra_split as u32;
-            self.transform_tree(x0, y0, x0, y0, log2, 0, 0, [true, true])?;
+            self.transform_tree(x0, y0, x0, y0, log2, 0, 0, [[true; 2]; 2])?;
         } else {
             self.intra_split = false;
             let mut merge2nx2n = false;
@@ -721,7 +770,7 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             let root_cbf = if !merge2nx2n { self.dd(RQT_ROOT_CBF) == 1 } else { true };
             if root_cbf {
                 self.max_trafo_depth = self.sps.max_th_depth_inter;
-                self.transform_tree(x0, y0, x0, y0, log2, 0, 0, [true, true])?;
+                self.transform_tree(x0, y0, x0, y0, log2, 0, 0, [[true; 2]; 2])?;
             }
         }
         self.finish_cu(x0, y0, n);
@@ -794,23 +843,27 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
         let data = self.c.data();
         let n = 1usize << log2;
         let (bl, bc) = (self.sps.pcm_bit_depth_luma, self.sps.pcm_bit_depth_chroma);
-        let total_bits = n * n * bl as usize + 2 * (n / 2) * (n / 2) * bc as usize;
+        let chroma_planes = if self.mono() { 0 } else { 2 };
+        let (sx, sy) = (self.pic.sx, self.pic.sy);
+        let (nw, nh) = (n >> sx, n >> sy);
+        let total_bits = n * n * bl as usize + chroma_planes * nw * nh * bc as usize;
         ensure!(start + total_bits.div_ceil(8) <= data.len(), "PCM samples truncated");
         let mut r = cfa4_bitstream::BitReader::new(&data[start..]);
-        let (sy, sc) = (self.pic.bd_y - bl, self.pic.bd_c - bc);
+        let (shl, shc) = (self.pic.bd_y.saturating_sub(bl), self.pic.bd_c.saturating_sub(bc));
         let w = self.pic.width;
         for y in 0..n {
             for x in 0..n {
                 let v = r.read_bits(bl)? as u16;
-                self.pic.planes[0][(y0 as usize + y) * w + x0 as usize + x] = S::from_u16(v << sy);
+                self.pic.planes[0][(y0 as usize + y) * w + x0 as usize + x] = S::from_u16(v << shl);
             }
         }
         let cw = self.pic.cwidth;
-        for c in 1..3 {
-            for y in 0..n / 2 {
-                for x in 0..n / 2 {
+        let (xc, yc) = ((x0 as usize) >> sx, (y0 as usize) >> sy);
+        for c in 1..1 + chroma_planes {
+            for y in 0..nh {
+                for x in 0..nw {
                     let v = r.read_bits(bc)? as u16;
-                    self.pic.planes[c][(y0 as usize / 2 + y) * cw + x0 as usize / 2 + x] = S::from_u16(v << sc);
+                    self.pic.planes[c][(yc + y) * cw + xc + x] = S::from_u16(v << shc);
                 }
             }
         }
@@ -878,20 +931,39 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
                 self.fill_blk(xp, yp, pb, pb, |b| b.ipm = mode as u8);
             }
         }
-        // chroma mode (4:2:0: one per CU, derived from the first PU's luma mode)
-        let icpm = if self.dd(INTRA_CHROMA) == 0 { 4 } else { self.bypass_bits(2) };
-        let luma = self.pic.blk_at(x0, y0).ipm as u32;
-        self.intra_chroma_mode = match icpm {
-            4 => luma,
-            _ => {
-                let m = [0, 26, 10, 1][icpm as usize];
-                if m == luma { 34 } else { m }
+        if self.mono() {
+            return Ok(());
+        }
+        // chroma modes (8.4.3): one per PU in 4:4:4, else one per CU from the first PU's luma mode
+        let pus = if self.c444() { nb } else { 1 };
+        let cb = n / pus;
+        for j in 0..pus {
+            for i in 0..pus {
+                let (xp, yp) = (x0 + i * cb, y0 + j * cb);
+                let icpm = if self.dd(INTRA_CHROMA) == 0 { 4 } else { self.bypass_bits(2) };
+                let luma = self.pic.blk_at(xp, yp).ipm as u32;
+                let mode = match icpm {
+                    4 => luma,
+                    _ => {
+                        let m = [0, 26, 10, 1][icpm as usize];
+                        if m == luma { 34 } else { m }
+                    }
+                };
+                // 4:2:2 maps the mode to the chroma block's aspect (Table 8-3)
+                let mode = if self.sps.chroma_array_type() == 2 { MODE_422.get(mode as usize).copied().unwrap_or(1) as u32 } else { mode };
+                self.fill_blk(xp, yp, cb, cb, |b| {
+                    b.cpm = mode as u8;
+                    if icpm == 4 {
+                        b.flags |= F_CHROMA_DM;
+                    }
+                });
             }
-        };
+        }
         Ok(())
     }
 
-    fn transform_tree(&mut self, x0: i32, y0: i32, xb: i32, yb: i32, log2: u32, depth: u32, blk_idx: u32, parent_cbf_c: [bool; 2]) -> Result<()> {
+    /// `parent_cbf_c[c][k]`: cbf_cb / cbf_cr of the parent node, k = 1 the lower chroma block of 4:2:2.
+    fn transform_tree(&mut self, x0: i32, y0: i32, xb: i32, yb: i32, log2: u32, depth: u32, blk_idx: u32, parent_cbf_c: [[bool; 2]; 2]) -> Result<()> {
         let split = if log2 <= self.sps.log2_max_tb && log2 > self.sps.log2_min_tb && depth < self.max_trafo_depth && !(self.intra_split && depth == 0) {
             self.dd(SPLIT_TRANSFORM + (5 - log2 as usize)) == 1
         } else {
@@ -899,19 +971,21 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             let inter_split = self.sps.max_th_depth_inter == 0 && !self.cu_intra && self.cu_part != PartMode::P2Nx2N && depth == 0;
             log2 > self.sps.log2_max_tb || (self.intra_split && depth == 0) || inter_split
         };
-        let mut cbf_c = [false, false];
-        if log2 > 2 {
+        let mut cbf_c = [[false; 2]; 2];
+        if (log2 > 2 || self.c444()) && !self.mono() {
+            // 4:2:2: a second cbf for the lower chroma block where the chroma is coded
+            let two = self.sps.chroma_array_type() == 2 && (!split || log2 == 3);
             for (c, cbf) in cbf_c.iter_mut().enumerate() {
-                if depth == 0 || parent_cbf_c[c] {
-                    *cbf = self.dd(CBF_CHROMA + depth as usize) == 1;
+                if depth == 0 || parent_cbf_c[c][0] {
+                    cbf[0] = self.dd(CBF_CHROMA + depth as usize) == 1;
+                    if two {
+                        cbf[1] = self.dd(CBF_CHROMA + depth as usize) == 1;
+                    }
                 }
             }
-        } else {
+        } else if depth > 0 {
             // 4x4 luma blocks: chroma cbfs are those of the parent (coded at blkIdx 3)
             cbf_c = parent_cbf_c;
-            if depth == 0 {
-                cbf_c = [false, false];
-            }
         }
         if split {
             let h = 1 << (log2 - 1);
@@ -921,7 +995,8 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             self.transform_tree(x0 + h, y0 + h, x0, y0, log2 - 1, depth + 1, 3, cbf_c)?;
             return Ok(());
         }
-        let cbf_luma = if self.cu_intra || depth != 0 || cbf_c[0] || cbf_c[1] { self.dd(CBF_LUMA + if depth == 0 { 1 } else { 0 }) == 1 } else { true };
+        let cbf_luma =
+            if self.cu_intra || depth != 0 || cbf_c.iter().flatten().any(|&b| b) { self.dd(CBF_LUMA + if depth == 0 { 1 } else { 0 }) == 1 } else { true };
         let n = 1 << log2;
         if depth > 0 {
             self.mark_edges(x0, y0, n, n, E_TU_V, E_TU_H);
@@ -929,10 +1004,11 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
         self.transform_unit(x0, y0, xb, yb, log2, blk_idx, cbf_luma, cbf_c)
     }
 
-    fn transform_unit(&mut self, x0: i32, y0: i32, xb: i32, yb: i32, log2: u32, blk_idx: u32, cbf_luma: bool, cbf_c: [bool; 2]) -> Result<()> {
+    #[allow(clippy::too_many_arguments)]
+    fn transform_unit(&mut self, x0: i32, y0: i32, xb: i32, yb: i32, log2: u32, blk_idx: u32, cbf_luma: bool, cbf_c: [[bool; 2]; 2]) -> Result<()> {
         let n = 1i32 << log2;
-        let chroma_here = log2 > 2 || blk_idx == 3;
-        let cbf_chroma = cbf_c[0] || cbf_c[1];
+        let chroma_here = log2 > 2 || blk_idx == 3 || self.c444();
+        let cbf_chroma = cbf_c.iter().flatten().any(|&b| b);
         if (cbf_luma || cbf_chroma) && self.pps.cu_qp_delta_enabled && !self.is_cu_qp_delta_coded {
             // cu_qp_delta_abs: prefix TU(5) with ctx 0,1,1,1,1, suffix EG0
             let mut v = 0;
@@ -957,6 +1033,22 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             self.cu_qp_delta = v;
             self.update_qp();
         }
+        if cbf_chroma && !self.cu_transquant_bypass && self.sh.cu_chroma_qp_offset_enabled && !self.is_cu_chroma_qp_offset_coded {
+            // chroma_qp_offset(): cu_chroma_qp_offset_flag, cu_chroma_qp_offset_idx (TR, all bins one context)
+            let len = self.pps.rext.chroma_qp_offset_list.len();
+            let flag = self.dd(CU_CHROMA_QP_OFFSET_FLAG) == 1;
+            let mut idx = 0;
+            if flag && len > 1 {
+                while idx < len - 1 && self.dd(CU_CHROMA_QP_OFFSET_IDX) == 1 {
+                    idx += 1;
+                }
+            }
+            self.is_cu_chroma_qp_offset_coded = true;
+            let (cb, cr) = if flag { self.pps.rext.chroma_qp_offset_list.get(idx).copied().unwrap_or((0, 0)) } else { (0, 0) };
+            self.cu_qp_offset_cb = cb;
+            self.cu_qp_offset_cr = cr;
+            self.update_qp();
+        }
         // luma
         if self.cu_intra {
             let mode = self.pic.blk_at(x0, y0).ipm as u32;
@@ -965,21 +1057,54 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
         if cbf_luma {
             let qp_bd = 6 * (self.pic.bd_y as i32 - 8);
             let qp = self.qp_y + qp_bd;
-            self.residual(x0, y0, log2, 0, qp)?;
+            self.residual(x0, y0, log2, 0, qp, 0)?;
             self.fill_blk(x0, y0, n, n, |b| b.flags |= F_CBF);
         }
-        if !chroma_here {
+        if !chroma_here || self.mono() {
             return Ok(());
         }
-        let (xc, yc, log2c) = if log2 > 2 { (x0 / 2, y0 / 2, log2 - 1) } else { (xb / 2, yb / 2, 2) };
+        let (sx, sy) = (self.pic.sx, self.pic.sy);
+        // chroma block(s) of this transform unit: 4:2:0 / 4:2:2 at half the luma size (4x4 luma
+        // units carry theirs at blkIdx 3, covering the parent), 4:4:4 at the luma size; 4:2:2 has
+        // two square blocks stacked vertically
+        let (xl, yl, log2c) = if self.c444() {
+            (x0, y0, log2)
+        } else if log2 > 2 {
+            (x0, y0, log2 - 1)
+        } else {
+            (xb, yb, 2)
+        };
+        let (xc, yc) = (xl >> sx, yl >> sy);
+        let subs = if self.sps.chroma_array_type() == 2 { 2 } else { 1 };
+        let (mode, dm) = {
+            let b = self.pic.blk_at(xl, yl);
+            (b.cpm as u32, b.flags & F_CHROMA_DM != 0)
+        };
+        let ccp = self.pps.rext.cross_component_prediction && cbf_luma && (!self.cu_intra || dm);
         for c in 1..3 {
-            if self.cu_intra {
-                let mode = self.intra_chroma_mode;
-                self.intra_predict(xc, yc, log2c, c, mode);
+            let mut res_scale = 0;
+            if ccp {
+                // cross_comp_pred(): log2_res_scale_abs_plus1 (TR cMax 4, ctx 4 c + binIdx), res_scale_sign_flag
+                let mut v = 0;
+                while v < 4 && self.dd(LOG2_RES_SCALE_ABS + 4 * (c - 1) + v) == 1 {
+                    v += 1;
+                }
+                if v != 0 {
+                    let neg = self.dd(RES_SCALE_SIGN + c - 1) == 1;
+                    res_scale = (1 << (v - 1)) * if neg { -1 } else { 1 };
+                }
             }
-            if cbf_c[c - 1] {
+            for (k, &cbf) in cbf_c[c - 1].iter().enumerate().take(subs) {
+                let ycs = yc + ((k as i32) << log2c);
+                if self.cu_intra {
+                    self.intra_predict(xc, ycs, log2c, c, mode);
+                }
                 let qp = if c == 1 { self.qp_cb } else { self.qp_cr };
-                self.residual(xc, yc, log2c, c, qp)?;
+                if cbf {
+                    self.residual(xc, ycs, log2c, c, qp, res_scale)?;
+                } else if res_scale != 0 {
+                    self.cross_component_only(xc, ycs, log2c, c, res_scale);
+                }
             }
         }
         Ok(())
@@ -987,60 +1112,27 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
 
     /// Intra prediction of an n x n block of component `c` at component position (x0, y0).
     fn intra_predict(&mut self, x0: i32, y0: i32, log2: u32, c: usize, mode: u32) {
-        let n = 1usize << log2;
-        let sc = if c == 0 { 1 } else { 2 };
-        let (xl, yl) = (x0 * sc, y0 * sc);
-        let unit = 4 / sc as usize; // component samples per 4x4 luma block
-        let stride = if c == 0 { self.pic.width } else { self.pic.cwidth };
-        let constrained = self.pps.constrained_intra_pred;
-        let mut al = [false; 129];
-        let mut at = [false; 129];
-        let addr = self.slice_addr;
-        let avail =
-            |pic: &PicState<S>, xn: i32, yn: i32| -> bool { pic.zavail(xl, yl, xn, yn, addr) && (!constrained || pic.blk_at(xn, yn).flags & F_INTRA != 0) };
-        let plane = &self.pic.planes[c];
-        let r = &mut self.refs_buf;
-        // corner
-        if avail(self.pic, xl - 1, yl - 1) {
-            al[0] = true;
-            at[0] = true;
-            let v = plane[(y0 - 1) as usize * stride + (x0 - 1) as usize].to_u16();
-            r.left[0] = v;
-            r.top[0] = v;
-        }
-        let mut k = 0;
-        while k < 2 * n {
-            let yn = y0 + k as i32;
-            if avail(self.pic, xl - 1, yn * sc) {
-                for i in 0..unit {
-                    al[1 + k + i] = true;
-                    r.left[1 + k + i] = plane[(yn as usize + i) * stride + (x0 - 1) as usize].to_u16();
-                }
-            }
-            let xn = x0 + k as i32;
-            if avail(self.pic, xn * sc, yl - 1) {
-                let o = (y0 - 1) as usize * stride + xn as usize;
-                for i in 0..unit {
-                    at[1 + k + i] = true;
-                    r.top[1 + k + i] = plane[o + i].to_u16();
-                }
-            }
-            k += unit;
-        }
-        let bd = if c == 0 { self.pic.bd_y } else { self.pic.bd_c };
-        intra::substitute(r, &al, &at, n, bd);
-        if c == 0 {
-            intra::filter(r, mode, n, self.sps.strong_intra_smoothing, true, bd);
-        }
-        let off = y0 as usize * stride + x0 as usize;
-        intra::predict(r, mode, n, c == 0, bd, &mut self.pic.planes[c][off..], stride);
+        let (strong, constrained) = (self.sps.strong_intra_smoothing, self.pps.constrained_intra_pred);
+        let rx = self.sps.rext;
+        let flags = IntraFlags { smoothing_disabled: rx.intra_smoothing_disabled, no_boundary: rx.implicit_rdpcm && self.cu_transquant_bypass };
+        predict_intra_ext(self.pic, &mut self.refs_buf, strong, constrained, flags, self.slice_addr, x0, y0, log2, c, mode);
     }
 
     /// residual_coding() + scaling + transform + reconstruction for one transform block.
-    fn residual(&mut self, x0: i32, y0: i32, log2: u32, c: usize, qp: i32) -> Result<()> {
+    fn residual(&mut self, x0: i32, y0: i32, log2: u32, c: usize, qp: i32, res_scale: i32) -> Result<()> {
         let n = 1usize << log2;
         let bypass = self.cu_transquant_bypass;
-        let ts = if self.pps.transform_skip && !bypass && log2 == 2 { self.dd(TRANSFORM_SKIP + (c > 0) as usize) == 1 } else { false };
+        let rx = self.sps.rext;
+        let ts = if self.pps.transform_skip && !bypass && log2 <= self.pps.rext.log2_max_transform_skip_size {
+            self.dd(TRANSFORM_SKIP + (c > 0) as usize) == 1
+        } else {
+            false
+        };
+        // explicit_rdpcm_flag / explicit_rdpcm_dir_flag (inter blocks)
+        let mut explicit_rdpcm = None;
+        if !self.cu_intra && rx.explicit_rdpcm && (ts || bypass) && self.dd(EXPLICIT_RDPCM + (c > 0) as usize) == 1 {
+            explicit_rdpcm = Some(self.dd(EXPLICIT_RDPCM_DIR + (c > 0) as usize) == 1);
+        }
         // last significant coefficient
         let cmax = (log2 << 1) - 1;
         let (off, shift) = if c == 0 { (3 * (log2 - 2) + ((log2 - 1) >> 2), (log2 + 1) >> 2) } else { (15, log2 - 2) };
@@ -1063,8 +1155,15 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             ly = (1 << nb) * (2 + (py & 1)) + self.bypass_bits(nb);
         }
         // scanIdx (7.4.9.11)
-        let scan_idx = if self.cu_intra && (log2 == 2 || (log2 == 3 && c == 0)) {
-            let m = if c == 0 { self.pic.blk_at(x0, y0).ipm as u32 } else { self.intra_chroma_mode };
+        let pred_mode = if !self.cu_intra {
+            0
+        } else if c == 0 {
+            self.pic.blk_at(x0, y0).ipm as u32
+        } else {
+            self.pic.blk_at(x0 << self.pic.sx, y0 << self.pic.sy).cpm as u32
+        };
+        let scan_idx = if self.cu_intra && (log2 == 2 || (log2 == 3 && (c == 0 || self.c444()))) {
+            let m = pred_mode;
             if (6..=14).contains(&m) {
                 2
             } else if (22..=30).contains(&m) {
@@ -1088,7 +1187,16 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
         self.coeffs[..n * n].fill(0);
         let mut csbf = [0u8; 64];
         let mut prev_g1: Option<u32> = None;
-        let sdh = self.pps.sign_data_hiding && !bypass;
+        // residual DPCM: implicit for intra blocks (modes 10 / 26), explicit for inter blocks
+        let implicit_rdpcm = self.cu_intra && rx.implicit_rdpcm && (ts || bypass) && (pred_mode == 10 || pred_mode == 26);
+        let rdpcm = if implicit_rdpcm { Some(pred_mode == 26) } else { explicit_rdpcm };
+        // sign hiding is off for lossless blocks and for blocks with residual DPCM
+        let sdh = self.pps.sign_data_hiding
+            && !bypass
+            && !(self.cu_intra && rx.implicit_rdpcm && ts && (pred_mode == 10 || pred_mode == 26))
+            && explicit_rdpcm.is_none();
+        let ts_ctx = rx.transform_skip_context && (ts || bypass);
+        let sb_type = 2 * (c == 0) as usize + (ts || bypass) as usize;
         let (mut max_x, mut max_y) = (0usize, 0usize);
         let c_off_sig = if c == 0 { 0 } else { 27 };
         for i in (0..=last_sb).rev() {
@@ -1120,7 +1228,9 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
                     let (xp, yp) = (pos_scan[np as usize].0 as usize, pos_scan[np as usize].1 as usize);
                     let (xc, yc) = (xs * 4 + xp, ys * 4 + yp);
                     if np > 0 || !infer_dc {
-                        let sig_ctx = if log2 == 2 {
+                        let sig_ctx = if ts_ctx {
+                            if c == 0 { 42 } else { 16 }
+                        } else if log2 == 2 {
                             CTX_IDX_MAP[(yc << 2) + xc] as usize
                         } else if xc + yc == 0 {
                             0
@@ -1191,6 +1301,7 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             let mut g1ctx = 1u32;
             let mut gt1 = [0u8; 16];
             let mut first_g1: Option<usize> = None;
+            let mut escape = nsig > 8;
             let c_off_g1 = if c > 0 { 16 } else { 0 };
             for k in 0..nsig.min(8) {
                 let inc = ctx_set * 4 + g1ctx.min(3) as usize + c_off_g1;
@@ -1200,6 +1311,8 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
                     g1ctx = 0;
                     if first_g1.is_none() {
                         first_g1 = Some(k);
+                    } else {
+                        escape = true;
                     }
                 } else if g1ctx > 0 {
                     g1ctx += 1;
@@ -1210,6 +1323,10 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             if let Some(k) = first_g1 {
                 gt2 = self.c.decode_decision(GT2 + ctx_set + if c > 0 { 4 } else { 0 }) as u8;
                 let _ = k;
+                escape |= gt2 != 0;
+            }
+            if rx.cabac_bypass_alignment && escape {
+                self.c.align_bypass();
             }
             // signs
             let last_sig_pos = sig[0] as i32;
@@ -1218,7 +1335,8 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             let nsigns = if sign_hidden { nsig - 1 } else { nsig };
             let mut signs = if nsigns > 0 { self.bypass_bits(nsigns as u32) << (32 - nsigns) } else { 0 };
             // remaining levels
-            let mut rice = 0u32;
+            let mut rice = if rx.persistent_rice_adaptation { (self.c.ctx[STAT_COEFF + sb_type] / 4) as u32 } else { 0 };
+            let mut first_rem = true;
             let mut sum_abs = 0i32;
             for k in 0..nsig {
                 let mut base = 1 + gt1[k] as i32;
@@ -1228,10 +1346,20 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
                 let thresh = if k < 8 { if Some(k) == first_g1 { 3 } else { 2 } } else { 1 };
                 let mut level = base;
                 if base == thresh {
-                    let rem = self.coeff_abs_level_remaining(rice)?;
+                    let rem = self.coeff_abs_level_remaining(rice, c)?;
+                    if rx.persistent_rice_adaptation && first_rem {
+                        let st = &mut self.c.ctx[STAT_COEFF + sb_type];
+                        let sh = (*st / 4) as u32;
+                        if rem >= (3 << sh) {
+                            *st += 1;
+                        } else if 2 * rem < (1 << sh) && *st > 0 {
+                            *st -= 1;
+                        }
+                    }
+                    first_rem = false;
                     level = base + rem;
                     if level > 3 * (1 << rice) {
-                        rice = (rice + 1).min(4);
+                        rice = if rx.persistent_rice_adaptation { rice + 1 } else { (rice + 1).min(4) };
                     }
                 }
                 let np = sig[k] as usize;
@@ -1254,10 +1382,33 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
                 max_y = max_y.max(yc);
             }
         }
-        self.reconstruct(x0, y0, log2, c, qp, ts, max_x, max_y)
+        self.reconstruct(x0, y0, log2, c, qp, ts, rdpcm, res_scale, max_x, max_y)
     }
 
-    fn coeff_abs_level_remaining(&mut self, rice: u32) -> Result<i32> {
+    fn coeff_abs_level_remaining(&mut self, rice: u32, c: usize) -> Result<i32> {
+        if self.sps.rext.extended_precision {
+            // prefix: TR with cMax 4 << rice, then the limited EGk suffix of 9.3.3.4 (riceParam + 1)
+            let mut prefix = 0u32;
+            while prefix < 4 && self.bypass() == 1 {
+                prefix += 1;
+            }
+            if prefix < 4 {
+                return Ok(((prefix << rice) + self.bypass_bits(rice)) as i32);
+            }
+            let bd = if c == 0 { self.pic.bd_y } else { self.pic.bd_c };
+            let log2_range = (bd + 6).max(15);
+            let max_ext = 28 - log2_range;
+            let k = rice + 1;
+            let mut ext = 0u32;
+            while ext < max_ext && self.bypass() == 1 {
+                ext += 1;
+            }
+            let esc = if ext == max_ext { log2_range } else { ext + k };
+            ensure!(esc <= 32, "invalid coeff_abs_level_remaining");
+            let v = (((1u64 << ext) - 1) << k) + self.bypass_bits(esc) as u64 + (4u64 << rice);
+            ensure!(v < (1 << 30), "coeff_abs_level_remaining too large");
+            return Ok(v as i32);
+        }
         let mut prefix = 0u32;
         while prefix < 32 && self.bypass() == 1 {
             prefix += 1;
@@ -1273,55 +1424,128 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
     }
 
     /// Scaling, transform and addition to the prediction.
-    fn reconstruct(&mut self, x0: i32, y0: i32, log2: u32, c: usize, qp: i32, ts: bool, max_x: usize, max_y: usize) -> Result<()> {
+    #[allow(clippy::too_many_arguments)]
+    fn reconstruct(
+        &mut self,
+        x0: i32,
+        y0: i32,
+        log2: u32,
+        c: usize,
+        qp: i32,
+        ts: bool,
+        rdpcm: Option<bool>,
+        res_scale: i32,
+        max_x: usize,
+        max_y: usize,
+    ) -> Result<()> {
+        let (intra, bypass) = (self.cu_intra, self.cu_transquant_bypass);
+        if !self.sps.rext.any() && !self.pps.rext.cross_component_prediction {
+            reconstruct(self.pic, &mut self.coeffs, intra, bypass, x0, y0, log2, c, qp, ts, max_x, max_y);
+            return Ok(());
+        }
         let n = 1usize << log2;
         let bd = if c == 0 { self.pic.bd_y } else { self.pic.bd_c };
-        let coeffs = &mut self.coeffs[..n * n];
-        let mut dc_only = false;
-        if !self.cu_transquant_bypass {
-            // scaling (8.6.3)
-            let bd_shift = bd + log2 - 5;
+        let rx = self.sps.rext;
+        let ext = rx.extended_precision;
+        let rotate = rx.transform_skip_rotation && n == 4 && intra;
+        if bypass {
+            if rotate {
+                self.coeffs[..n * n].reverse();
+            }
+        } else {
+            // scaling (8.6.3) with the extended dynamic range
+            let log2_range = if ext { (bd + 6).max(15) } else { 15 };
+            let (cmin, cmax) = (-(1i64 << log2_range), (1i64 << log2_range) - 1);
+            let bd_shift = bd + log2 + 10 - log2_range;
             let round = 1i64 << (bd_shift - 1);
             let scale = (LEVEL_SCALE[(qp % 6) as usize] as i64) << (qp / 6);
             let m: Option<&[u8]> = match &self.pic.scaling {
-                Some(s) if !(ts && n > 4) => {
-                    let size_id = (log2 - 2) as usize;
-                    let matrix_id = if self.cu_intra { c } else { 3 + c };
-                    Some(&s[size_id * 6 + matrix_id])
+                Some(sc) if !(ts && n > 4) => {
+                    let matrix_id = if intra { c } else { 3 + c };
+                    Some(&sc[(log2 - 2) as usize * 6 + matrix_id])
                 }
                 _ => None,
             };
+            let coeffs = &mut self.coeffs[..n * n];
             for y in 0..=max_y {
                 for x in 0..=max_x {
                     let v = coeffs[y * n + x];
                     if v != 0 {
                         let f = m.map_or(16, |m| m[y * n + x] as i64);
-                        coeffs[y * n + x] = ((v as i64 * f * scale + round) >> bd_shift).clamp(-32768, 32767) as i32;
+                        coeffs[y * n + x] = ((v as i64 * f * scale + round) >> bd_shift).clamp(cmin, cmax) as i32;
                     }
                 }
             }
-            let bd_shift = 20 - bd;
+            let shift = (20 - bd as i32).max(if ext { 11 } else { 0 }) as u32;
             if ts {
-                transform::transform_skip(coeffs, n, bd_shift);
-            } else if max_x == 0 && max_y == 0 && !(self.cu_intra && c == 0 && n == 4) {
-                let v = transform::inverse_dc(coeffs[0], bd_shift);
-                coeffs.fill(v);
-                dc_only = true;
+                if rotate {
+                    coeffs.reverse();
+                }
+                if ext {
+                    transform::transform_skip_wide(coeffs, n, shift);
+                } else {
+                    transform::transform_skip(coeffs, n, shift);
+                }
             } else {
-                let dst = self.cu_intra && c == 0 && n == 4;
-                transform::inverse_transform(coeffs, n, dst, max_x, max_y, bd_shift);
+                let dst = intra && c == 0 && n == 4;
+                if ext {
+                    transform::inverse_transform_wide(coeffs, n, dst, shift, cmin, cmax);
+                } else if max_x == 0 && max_y == 0 && !dst {
+                    let v = transform::inverse_dc(coeffs[0], shift);
+                    coeffs.fill(v);
+                } else {
+                    transform::inverse_transform(coeffs, n, dst, max_x, max_y, shift);
+                }
             }
         }
-        let _ = dc_only;
+        if let Some(vertical) = rdpcm {
+            let coeffs = &mut self.coeffs[..n * n];
+            if vertical {
+                for i in n..n * n {
+                    coeffs[i] += coeffs[i - n];
+                }
+            } else {
+                for y in 0..n {
+                    for x in 1..n {
+                        coeffs[y * n + x] += coeffs[y * n + x - 1];
+                    }
+                }
+            }
+        }
+        self.finish_residual(x0, y0, log2, c, res_scale);
+        Ok(())
+    }
+
+    /// Cross-component prediction (8.6.6) of a chroma block without coded residual of its own.
+    fn cross_component_only(&mut self, x0: i32, y0: i32, log2: u32, c: usize, res_scale: i32) {
+        let n = 1usize << log2;
+        self.coeffs[..n * n].fill(0);
+        self.finish_residual(x0, y0, log2, c, res_scale);
+    }
+
+    /// The residual of the block is in `coeffs`: keep the luma one for cross-component
+    /// prediction, add the scaled luma residual to a chroma one, add it to the prediction.
+    fn finish_residual(&mut self, x0: i32, y0: i32, log2: u32, c: usize, res_scale: i32) {
+        let n = 1usize << log2;
+        if self.pps.rext.cross_component_prediction {
+            if c == 0 {
+                self.luma_res[..n * n].copy_from_slice(&self.coeffs[..n * n]);
+            } else if res_scale != 0 {
+                let (bdy, bdc) = (self.pic.bd_y, self.pic.bd_c);
+                for (r, &ry) in self.coeffs[..n * n].iter_mut().zip(&self.luma_res[..n * n]) {
+                    *r += ((res_scale as i64 * (((ry as i64) << bdc) >> bdy)) >> 3) as i32;
+                }
+            }
+        }
+        let bd = if c == 0 { self.pic.bd_y } else { self.pic.bd_c };
         let (stride, max) = (if c == 0 { self.pic.width } else { self.pic.cwidth }, (1i32 << bd) - 1);
         let plane = &mut self.pic.planes[c];
         for y in 0..n {
             let row = &mut plane[(y0 as usize + y) * stride + x0 as usize..][..n];
             for (x, s) in row.iter_mut().enumerate() {
-                *s = S::from_i32((s.to_i32() + coeffs[y * n + x]).clamp(0, max));
+                *s = S::from_i32((s.to_i32() + self.coeffs[y * n + x]).clamp(0, max));
             }
         }
-        Ok(())
     }
 
     /// prediction_unit(): parse, derive motion, store it and predict. Returns merge_flag.
@@ -1340,7 +1564,7 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             } else {
                 0
             };
-            self.derive_merge(xc, yc, ncb, xp, yp, w, h, part_idx, part, idx as usize)
+            self.mv_ctx().derive_merge(xc, yc, ncb, xp, yp, w, h, part_idx, part, idx as usize)
         } else {
             let pred_idc = if self.sh.is_b() {
                 if w + h != 12 {
@@ -1384,7 +1608,7 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
                 if ref_idx[l] < 0 {
                     continue;
                 }
-                let mvp = self.derive_amvp(xc, yc, ncb, xp, yp, w, h, part_idx, l, ref_idx[l] as usize, mvp_flag[l] as usize);
+                let mvp = self.mv_ctx().derive_amvp(xc, yc, ncb, xp, yp, w, h, part_idx, l, ref_idx[l] as usize, mvp_flag[l] as usize);
                 // mvLX = (mvp + mvd) wrapped to 16 bits (8-94)
                 f.mv[l] = [(mvp[0] as i32 + mvd[l][0]) as i16, (mvp[1] as i32 + mvd[l][1]) as i16];
             }
@@ -1445,71 +1669,9 @@ impl<'a, S: Sample> SliceDecoder<'a, S> {
             SliceType::B => self.pps.weighted_bipred,
             SliceType::I => false,
         };
-        let bi = f.pred(0) && f.pred(1);
         let pwt = self.sh.pwt.as_ref().filter(|_| weighted);
-        for c in 0..3 {
-            let (x, y, bw, bh, bd) = if c == 0 { (xp, yp, w, h, self.pic.bd_y) } else { (xp / 2, yp / 2, w / 2, h / 2, self.pic.bd_c) };
-            // Explicit weights equal to the default ones (weight 2^denom and offset 0 for every
-            // list used, as signalled for most slices of a weighted-prediction stream) give exactly
-            // the default prediction: with log2WD = denom + shift1 the weighted sums of 8-265 /
-            // 8-266 are those of 8-262 / 8-263 multiplied by 2^denom.
-            let pwt = pwt.filter(|pwt| !default_weights(pwt, f, c));
-            // Uni-prediction at a full-sample position without weighting: the prediction
-            // ((s << shift3) + off) >> shift3 (8-228, 8-262) is the reference sample itself.
-            if !bi && pwt.is_none() {
-                let l = if f.pred(0) { 0 } else { 1 };
-                let frac = if c == 0 { 3 } else { 7 };
-                let mv = f.mv[l];
-                if f.pred(l) && mv[0] & frac == 0 && mv[1] & frac == 0 {
-                    let sh = if c == 0 { 2 } else { 3 };
-                    let stride = if c == 0 { self.pic.width } else { self.pic.cwidth };
-                    let frame = &self.refs[l][f.ref_idx[l] as usize].frame;
-                    let dst = &mut self.pic.planes[c][y as usize * stride + x as usize..];
-                    frame.copy_block(c, x + (mv[0] as i32 >> sh), y + (mv[1] as i32 >> sh), bw, bh, dst, stride);
-                    continue;
-                }
-            }
-            let mut lists = [false; 2];
-            for l in 0..2 {
-                if !f.pred(l) {
-                    continue;
-                }
-                lists[l] = true;
-                let frame = &self.refs[l][f.ref_idx[l] as usize].frame;
-                let buf = if l == 0 || !bi { &mut self.pred0 } else { &mut self.pred1 };
-                if c == 0 {
-                    inter::mc_luma::<S>(frame, x, y, f.mv[l], bw, bh, buf, &mut self.mc);
-                } else {
-                    inter::mc_chroma::<S>(frame, c - 1, x, y, f.mv[l], bw, bh, buf, &mut self.mc);
-                }
-            }
-            let stride = if c == 0 { self.pic.width } else { self.pic.cwidth };
-            let dst = &mut self.pic.planes[c][y as usize * stride + x as usize..];
-            let Some(pwt) = pwt else {
-                if bi {
-                    inter::put_bi(&self.pred0, &self.pred1, bw, bh, bd, dst, stride);
-                } else {
-                    inter::put_uni(&self.pred0, bw, bh, bd, dst, stride);
-                }
-                continue;
-            };
-            let shift1 = 14 - bd;
-            let log2wd = if c == 0 { pwt.luma_log2_denom } else { pwt.chroma_log2_denom } + shift1;
-            let get = |l: usize| -> (i32, i32) {
-                let e = &pwt.l[l][f.ref_idx[l] as usize];
-                let (wt, o) = if c == 0 { e.luma } else { e.chroma[c - 1] };
-                (wt, o << (bd - 8))
-            };
-            if bi {
-                let (w0, o0) = get(0);
-                let (w1, o1) = get(1);
-                inter::put_weighted_bi(&self.pred0, &self.pred1, bw, bh, bd, log2wd, w0, w1, o0, o1, dst, stride);
-            } else {
-                let l = if lists[0] { 0 } else { 1 };
-                let (wt, o) = get(l);
-                inter::put_weighted_uni(&self.pred0, bw, bh, bd, log2wd, wt, o, dst, stride);
-            }
-        }
+        let mono = self.mono();
+        motion_compensate(self.pic, self.refs, pwt, mono, &mut self.pred0, &mut self.pred1, &mut self.mc, xp, yp, w, h, f);
     }
 }
 
@@ -1523,4 +1685,251 @@ fn default_weights(pwt: &crate::slice::PredWeightTable, f: &MvField, c: usize) -
             wt == 1 << denom && o == 0
         })
     })
+}
+
+/// Intra prediction of an n x n block of component `c` at component position (x0, y0) into the
+/// picture (8.4.4.2): neighbour availability, substitution, filtering and the prediction itself.
+#[allow(clippy::too_many_arguments)]
+pub fn predict_intra<S: Sample>(
+    pic: &mut PicState<S>,
+    r: &mut Refs,
+    strong: bool,
+    constrained: bool,
+    slice_addr: u32,
+    x0: i32,
+    y0: i32,
+    log2: u32,
+    c: usize,
+    mode: u32,
+) {
+    predict_intra_ext(pic, r, strong, constrained, IntraFlags::default(), slice_addr, x0, y0, log2, c, mode)
+}
+
+/// Range-extension switches of the intra prediction.
+#[derive(Clone, Copy, Default)]
+pub struct IntraFlags {
+    /// `intra_smoothing_disabled_flag`: no filtering of the neighbouring samples.
+    pub smoothing_disabled: bool,
+    /// `disableIntraBoundaryFilter` (implicit RDPCM with transquant bypass).
+    pub no_boundary: bool,
+}
+
+/// [`predict_intra`] with the range-extension switches.
+#[allow(clippy::too_many_arguments)]
+pub fn predict_intra_ext<S: Sample>(
+    pic: &mut PicState<S>,
+    r: &mut Refs,
+    strong: bool,
+    constrained: bool,
+    flags: IntraFlags,
+    slice_addr: u32,
+    x0: i32,
+    y0: i32,
+    log2: u32,
+    c: usize,
+    mode: u32,
+) {
+    let n = 1usize << log2;
+    let (sx, sy) = if c == 0 { (0, 0) } else { (pic.sx, pic.sy) };
+    let (xl, yl) = (x0 << sx, y0 << sy);
+    // component samples per 4x4 luma block, across and down
+    let (ux, uy) = (4usize >> sx, 4usize >> sy);
+    let stride = if c == 0 { pic.width } else { pic.cwidth };
+    let filter_refs = !flags.smoothing_disabled && (c == 0 || (pic.sx == 0 && pic.sy == 0));
+    let mut al = [false; 129];
+    let mut at = [false; 129];
+    let avail =
+        |pic: &PicState<S>, xn: i32, yn: i32| -> bool { pic.zavail(xl, yl, xn, yn, slice_addr) && (!constrained || pic.blk_at(xn, yn).flags & F_INTRA != 0) };
+    let plane = &pic.planes[c];
+    // corner
+    if avail(&*pic, xl - 1, yl - 1) {
+        al[0] = true;
+        at[0] = true;
+        let v = plane[(y0 - 1) as usize * stride + (x0 - 1) as usize].to_u16();
+        r.left[0] = v;
+        r.top[0] = v;
+    }
+    for k in (0..2 * n).step_by(uy) {
+        let yn = y0 + k as i32;
+        if avail(&*pic, xl - 1, yn << sy) {
+            for i in 0..uy {
+                al[1 + k + i] = true;
+                r.left[1 + k + i] = plane[(yn as usize + i) * stride + (x0 - 1) as usize].to_u16();
+            }
+        }
+    }
+    for k in (0..2 * n).step_by(ux) {
+        let xn = x0 + k as i32;
+        if avail(&*pic, xn << sx, yl - 1) {
+            let o = (y0 - 1) as usize * stride + xn as usize;
+            for i in 0..ux {
+                at[1 + k + i] = true;
+                r.top[1 + k + i] = plane[o + i].to_u16();
+            }
+        }
+    }
+    let bd = if c == 0 { pic.bd_y } else { pic.bd_c };
+    intra::substitute(r, &al, &at, n, bd);
+    // neighbouring samples are filtered for luma, and for chroma in 4:4:4 (8.4.4.2.3)
+    if filter_refs {
+        intra::filter(r, mode, n, strong, c == 0, bd);
+    }
+    let off = y0 as usize * stride + x0 as usize;
+    intra::predict_ext(r, mode, n, c == 0, flags.no_boundary, bd, &mut pic.planes[c][off..], stride);
+}
+
+/// Scaling (8.6.2 - 8.6.4) of the coefficient levels in `coeffs` (row-major n x n, non-zero only up to
+/// (max_x, max_y)), inverse transform and addition to the prediction already in the picture.
+#[allow(clippy::too_many_arguments)]
+pub fn reconstruct<S: Sample>(
+    pic: &mut PicState<S>,
+    coeffs: &mut [i32],
+    intra: bool,
+    bypass: bool,
+    x0: i32,
+    y0: i32,
+    log2: u32,
+    c: usize,
+    qp: i32,
+    ts: bool,
+    max_x: usize,
+    max_y: usize,
+) {
+    let n = 1usize << log2;
+    let bd = if c == 0 { pic.bd_y } else { pic.bd_c };
+    let coeffs = &mut coeffs[..n * n];
+    let mut dc_only = false;
+    if !bypass {
+        // scaling (8.6.3)
+        let bd_shift = bd + log2 - 5;
+        let round = 1i64 << (bd_shift - 1);
+        let scale = (LEVEL_SCALE[(qp % 6) as usize] as i64) << (qp / 6);
+        let m: Option<&[u8]> = match &pic.scaling {
+            Some(s) if !(ts && n > 4) => {
+                let size_id = (log2 - 2) as usize;
+                let matrix_id = if intra { c } else { 3 + c };
+                Some(&s[size_id * 6 + matrix_id])
+            }
+            _ => None,
+        };
+        for y in 0..=max_y {
+            for x in 0..=max_x {
+                let v = coeffs[y * n + x];
+                if v != 0 {
+                    let f = m.map_or(16, |m| m[y * n + x] as i64);
+                    coeffs[y * n + x] = ((v as i64 * f * scale + round) >> bd_shift).clamp(-32768, 32767) as i32;
+                }
+            }
+        }
+        let bd_shift = 20 - bd;
+        if ts {
+            transform::transform_skip(coeffs, n, bd_shift);
+        } else if max_x == 0 && max_y == 0 && !(intra && c == 0 && n == 4) {
+            let v = transform::inverse_dc(coeffs[0], bd_shift);
+            coeffs.fill(v);
+            dc_only = true;
+        } else {
+            let dst = intra && c == 0 && n == 4;
+            transform::inverse_transform(coeffs, n, dst, max_x, max_y, bd_shift);
+        }
+    }
+    let _ = dc_only;
+    let (stride, max) = (if c == 0 { pic.width } else { pic.cwidth }, (1i32 << bd) - 1);
+    let plane = &mut pic.planes[c];
+    for y in 0..n {
+        let row = &mut plane[(y0 as usize + y) * stride + x0 as usize..][..n];
+        for (x, s) in row.iter_mut().enumerate() {
+            *s = S::from_i32((s.to_i32() + coeffs[y * n + x]).clamp(0, max));
+        }
+    }
+}
+
+/// Motion compensation of one PU into the picture (8.5.3.3), with explicit weighted prediction when
+/// `pwt` is given.
+#[allow(clippy::too_many_arguments)]
+pub fn motion_compensate<S: Sample>(
+    pic: &mut PicState<S>,
+    refs: &[Vec<RefPic>; 2],
+    pwt: Option<&crate::slice::PredWeightTable>,
+    mono: bool,
+    pred0: &mut [i16],
+    pred1: &mut [i16],
+    mc: &mut crate::inter::McScratch,
+    xp: i32,
+    yp: i32,
+    w: usize,
+    h: usize,
+    f: &MvField,
+) {
+    let bi = f.pred(0) && f.pred(1);
+    let (sx, sy) = (pic.sx, pic.sy);
+    for c in 0..if mono { 1 } else { 3 } {
+        let (x, y, bw, bh, bd) = if c == 0 { (xp, yp, w, h, pic.bd_y) } else { (xp >> sx, yp >> sy, w >> sx, h >> sy, pic.bd_c) };
+        // luma mvs in quarter samples; chroma ones in eighths of a chroma sample (8-228 ff.):
+        // mvC = mv * 2 / SubWidthC (SubHeightC)
+        let mv_of = |l: usize| -> [i32; 2] {
+            let mv = f.mv[l];
+            if c == 0 { [mv[0] as i32, mv[1] as i32] } else { [(mv[0] as i32) << (1 - sx), (mv[1] as i32) << (1 - sy)] }
+        };
+        // Explicit weights equal to the default ones (weight 2^denom and offset 0 for every
+        // list used, as signalled for most slices of a weighted-prediction stream) give exactly
+        // the default prediction: with log2WD = denom + shift1 the weighted sums of 8-265 /
+        // 8-266 are those of 8-262 / 8-263 multiplied by 2^denom.
+        let pwt = pwt.filter(|pwt| !default_weights(pwt, f, c));
+        // Uni-prediction at a full-sample position without weighting: the prediction
+        // ((s << shift3) + off) >> shift3 (8-228, 8-262) is the reference sample itself.
+        if !bi && pwt.is_none() {
+            let l = if f.pred(0) { 0 } else { 1 };
+            let frac = if c == 0 { 3 } else { 7 };
+            let mv = mv_of(l);
+            if f.pred(l) && mv[0] & frac == 0 && mv[1] & frac == 0 {
+                let sh = if c == 0 { 2 } else { 3 };
+                let stride = if c == 0 { pic.width } else { pic.cwidth };
+                let frame = &refs[l][f.ref_idx[l] as usize].frame;
+                let dst = &mut pic.planes[c][y as usize * stride + x as usize..];
+                frame.copy_block(c, x + (mv[0] >> sh), y + (mv[1] >> sh), bw, bh, dst, stride);
+                continue;
+            }
+        }
+        let mut lists = [false; 2];
+        for l in 0..2 {
+            if !f.pred(l) {
+                continue;
+            }
+            lists[l] = true;
+            let frame = &refs[l][f.ref_idx[l] as usize].frame;
+            let buf = if l == 0 || !bi { &mut *pred0 } else { &mut *pred1 };
+            if c == 0 {
+                inter::mc_luma::<S>(frame, x, y, f.mv[l], bw, bh, buf, mc);
+            } else {
+                inter::mc_chroma::<S>(frame, c - 1, x, y, mv_of(l), bw, bh, buf, mc);
+            }
+        }
+        let stride = if c == 0 { pic.width } else { pic.cwidth };
+        let dst = &mut pic.planes[c][y as usize * stride + x as usize..];
+        let Some(pwt) = pwt else {
+            if bi {
+                inter::put_bi(&*pred0, &*pred1, bw, bh, bd, dst, stride);
+            } else {
+                inter::put_uni(&*pred0, bw, bh, bd, dst, stride);
+            }
+            continue;
+        };
+        let shift1 = 14 - bd;
+        let log2wd = if c == 0 { pwt.luma_log2_denom } else { pwt.chroma_log2_denom } + shift1;
+        let get = |l: usize| -> (i32, i32) {
+            let e = &pwt.l[l][f.ref_idx[l] as usize];
+            let (wt, o) = if c == 0 { e.luma } else { e.chroma[c - 1] };
+            (wt, o << if pwt.high_precision { 0 } else { bd - 8 })
+        };
+        if bi {
+            let (w0, o0) = get(0);
+            let (w1, o1) = get(1);
+            inter::put_weighted_bi(&*pred0, &*pred1, bw, bh, bd, log2wd, w0, w1, o0, o1, dst, stride);
+        } else {
+            let l = if lists[0] { 0 } else { 1 };
+            let (wt, o) = get(l);
+            inter::put_weighted_uni(&*pred0, bw, bh, bd, log2wd, wt, o, dst, stride);
+        }
+    }
 }

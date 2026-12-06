@@ -6,6 +6,16 @@ use crate::spec_tables::{DEFAULT_SCALING_INTER, DEFAULT_SCALING_INTRA};
 use crate::tables::scan_diag;
 use cfa4_bitstream::BitReader;
 
+/// HEVC picture state includes several per-pixel and per-block work buffers. This permits 8K
+/// pictures while rejecting dimensions that could exhaust memory during decode.
+pub const MAX_LUMA_SAMPLES: u64 = 1 << 26;
+
+fn check_picture_size(width: u32, height: u32) -> Result<()> {
+    ensure!(width > 0 && height > 0 && width <= 16888 && height <= 16888, "picture size {width}x{height} out of range");
+    ensure!(u64::from(width) * u64::from(height) <= MAX_LUMA_SAMPLES, "picture size {width}x{height} exceeds the decoded-frame budget");
+    Ok(())
+}
+
 /// General profile / tier / level information.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProfileTierLevel {
@@ -18,7 +28,7 @@ pub struct ProfileTierLevel {
     pub level_idc: u8,
 }
 
-pub fn parse_ptl(r: &mut BitReader, profile_present: bool, max_sub_layers_minus1: u32) -> Result<ProfileTierLevel> {
+pub fn parse_ptl(r: &mut BitReader<'_>, profile_present: bool, max_sub_layers_minus1: u32) -> Result<ProfileTierLevel> {
     let mut p = ProfileTierLevel::default();
     if profile_present {
         p.profile_space = r.read_bits(2)? as u8;
@@ -55,7 +65,7 @@ pub fn parse_ptl(r: &mut BitReader, profile_present: bool, max_sub_layers_minus1
     Ok(p)
 }
 
-fn skip_sub_layer_hrd(r: &mut BitReader, cpb_cnt: u32, sub_pic: bool) -> Result<()> {
+fn skip_sub_layer_hrd(r: &mut BitReader<'_>, cpb_cnt: u32, sub_pic: bool) -> Result<()> {
     for _ in 0..cpb_cnt {
         r.read_ue()?;
         r.read_ue()?;
@@ -69,7 +79,7 @@ fn skip_sub_layer_hrd(r: &mut BitReader, cpb_cnt: u32, sub_pic: bool) -> Result<
 }
 
 /// hrd_parameters() (E.2.2), skipped.
-pub fn skip_hrd(r: &mut BitReader, common: bool, max_sub_layers_minus1: u32) -> Result<()> {
+pub fn skip_hrd(r: &mut BitReader<'_>, common: bool, max_sub_layers_minus1: u32) -> Result<()> {
     let (mut nal, mut vcl, mut sub_pic) = (false, false, false);
     if common {
         nal = r.read_flag()?;
@@ -135,6 +145,8 @@ impl Vps {
 pub struct Vui {
     pub sar: (u16, u16),
     pub full_range: bool,
+    /// `video_signal_type_present_flag`: `full_range` was signalled, not defaulted.
+    pub range_signalled: bool,
     pub colour_primaries: u8,
     pub transfer_characteristics: u8,
     pub matrix_coefficients: u8,
@@ -144,7 +156,16 @@ pub struct Vui {
 
 impl Default for Vui {
     fn default() -> Self {
-        Vui { sar: (0, 0), full_range: false, colour_primaries: 2, transfer_characteristics: 2, matrix_coefficients: 2, field_seq: false, timing: None }
+        Vui {
+            sar: (0, 0),
+            full_range: false,
+            range_signalled: false,
+            colour_primaries: 2,
+            transfer_characteristics: 2,
+            matrix_coefficients: 2,
+            field_seq: false,
+            timing: None,
+        }
     }
 }
 
@@ -168,7 +189,7 @@ const SAR_TABLE: [(u16, u16); 17] = [
     (2, 1),
 ];
 
-fn parse_vui(r: &mut BitReader, max_sub_layers_minus1: u32) -> Result<Vui> {
+fn parse_vui(r: &mut BitReader<'_>, max_sub_layers_minus1: u32) -> Result<Vui> {
     let mut v = Vui::default();
     if r.read_flag()? {
         let idc = r.read_bits(8)?;
@@ -184,6 +205,7 @@ fn parse_vui(r: &mut BitReader, max_sub_layers_minus1: u32) -> Result<Vui> {
     if r.read_flag()? {
         r.skip(3)?;
         v.full_range = r.read_flag()?;
+        v.range_signalled = true;
         if r.read_flag()? {
             v.colour_primaries = r.read_bits(8)? as u8;
             v.transfer_characteristics = r.read_bits(8)? as u8;
@@ -243,7 +265,7 @@ impl ScalingList {
         ScalingList { lists, dc: [[16; 6]; 2] }
     }
 
-    pub fn parse(r: &mut BitReader) -> Result<Self> {
+    pub fn parse(r: &mut BitReader<'_>) -> Result<Self> {
         let mut sl = Self::default_lists();
         for size in 0..4 {
             let step = if size == 3 { 3 } else { 1 };
@@ -338,7 +360,7 @@ impl StRps {
 
     /// st_ref_pic_set(idx) with the previously parsed candidate sets `sets` (idx == sets.len() for a
     /// slice-header RPS).
-    pub fn parse(r: &mut BitReader, idx: usize, sets: &[StRps], num_sets: usize) -> Result<StRps> {
+    pub fn parse(r: &mut BitReader<'_>, idx: usize, sets: &[StRps], num_sets: usize) -> Result<StRps> {
         let inter = if idx != 0 { r.read_flag()? } else { false };
         if inter {
             let delta_idx = if idx == num_sets { r.read_ue()? as usize + 1 } else { 1 };
@@ -415,6 +437,62 @@ impl StRps {
     }
 }
 
+/// `sps_range_extension()` flags (H.265 7.3.2.2.2).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SpsRext {
+    pub transform_skip_rotation: bool,
+    pub transform_skip_context: bool,
+    pub implicit_rdpcm: bool,
+    pub explicit_rdpcm: bool,
+    pub extended_precision: bool,
+    pub intra_smoothing_disabled: bool,
+    pub high_precision_offsets: bool,
+    pub persistent_rice_adaptation: bool,
+    pub cabac_bypass_alignment: bool,
+}
+
+impl SpsRext {
+    /// Any tool outside Main / Main 10 is on.
+    pub fn any(&self) -> bool {
+        *self != SpsRext::default()
+    }
+}
+
+/// `pps_range_extension()` fields (H.265 7.3.2.3.2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PpsRext {
+    /// Largest transform skip block, log2 (2 without the extension).
+    pub log2_max_transform_skip_size: u32,
+    pub cross_component_prediction: bool,
+    pub chroma_qp_offset_list_enabled: bool,
+    pub diff_cu_chroma_qp_offset_depth: u32,
+    /// (cb_qp_offset_list, cr_qp_offset_list).
+    pub chroma_qp_offset_list: Vec<(i32, i32)>,
+    pub log2_sao_offset_scale_luma: u32,
+    pub log2_sao_offset_scale_chroma: u32,
+}
+
+impl Default for PpsRext {
+    fn default() -> Self {
+        PpsRext {
+            log2_max_transform_skip_size: 2,
+            cross_component_prediction: false,
+            chroma_qp_offset_list_enabled: false,
+            diff_cu_chroma_qp_offset_depth: 0,
+            chroma_qp_offset_list: Vec::new(),
+            log2_sao_offset_scale_luma: 0,
+            log2_sao_offset_scale_chroma: 0,
+        }
+    }
+}
+
+impl PpsRext {
+    /// Any tool outside Main / Main 10 is on.
+    pub fn any(&self) -> bool {
+        *self != PpsRext::default()
+    }
+}
+
 /// Sequence parameter set.
 #[derive(Clone, Debug)]
 pub struct Sps {
@@ -460,6 +538,8 @@ pub struct Sps {
     pub vui: Option<Vui>,
     /// Range extension flags that change decoding (any set -> unsupported for now).
     pub range_extension: bool,
+    /// The range extension flags (all off without `sps_range_extension`).
+    pub rext: SpsRext,
     pub extension_flags: u8,
 }
 
@@ -478,7 +558,7 @@ impl Sps {
         let separate_colour_plane = if chroma_format_idc == 3 { r.read_flag()? } else { false };
         let width = r.read_ue()?;
         let height = r.read_ue()?;
-        ensure!(width > 0 && height > 0 && width <= 16888 && height <= 16888, "picture size {width}x{height} out of range");
+        check_picture_size(width, height)?;
         let mut conf_win = (0, 0, 0, 0);
         if r.read_flag()? {
             conf_win = (r.read_ue()?, r.read_ue()?, r.read_ue()?, r.read_ue()?);
@@ -546,15 +626,29 @@ impl Sps {
         let strong_intra_smoothing = r.read_flag()?;
         let vui = if r.read_flag()? { Some(parse_vui(&mut r, max_sub_layers_minus1)?) } else { None };
         let mut range_extension = false;
+        let mut rext = SpsRext::default();
         let mut extension_flags = 0;
         if r.read_flag()? {
             extension_flags = r.read_bits(8)? as u8;
             if extension_flags & 0x80 != 0 {
                 // sps_range_extension(): any enabled tool is outside Main / Main 10
-                let bits = r.read_bits(9)?;
-                range_extension = bits != 0;
+                rext = SpsRext {
+                    transform_skip_rotation: r.read_flag()?,
+                    transform_skip_context: r.read_flag()?,
+                    implicit_rdpcm: r.read_flag()?,
+                    explicit_rdpcm: r.read_flag()?,
+                    extended_precision: r.read_flag()?,
+                    intra_smoothing_disabled: r.read_flag()?,
+                    high_precision_offsets: r.read_flag()?,
+                    persistent_rice_adaptation: r.read_flag()?,
+                    cabac_bypass_alignment: r.read_flag()?,
+                };
+                range_extension = rext.any();
             }
         }
+        // 4:0:0 has no chroma: the synthesized chroma planes take the luma bit depth, so that
+        // their neutral value is mid-grey at the picture's bit depth whatever was coded
+        let bit_depth_chroma = if chroma_format_idc == 0 { bit_depth_luma } else { bit_depth_chroma };
         Ok(Sps {
             vps_id,
             max_sub_layers_minus1,
@@ -594,6 +688,7 @@ impl Sps {
             strong_intra_smoothing,
             vui,
             range_extension,
+            rext,
             extension_flags,
         })
     }
@@ -607,6 +702,15 @@ impl Sps {
     }
     pub fn sub_height_c(&self) -> u32 {
         if self.chroma_format_idc == 1 { 2 } else { 1 }
+    }
+    /// log2 of the chroma plane subsampling (x, y) as the decoder stores it: monochrome pictures
+    /// keep 4:2:0 geometry for their grey chroma planes.
+    pub fn chroma_shift(&self) -> (u32, u32) {
+        match self.chroma_format_idc {
+            2 => (1, 0),
+            3 => (0, 0),
+            _ => (1, 1),
+        }
     }
     pub fn ctb_size(&self) -> u32 {
         1 << self.log2_ctb
@@ -632,10 +736,21 @@ impl Sps {
         (x, y, w, h)
     }
 
-    /// Features this decoder does not handle yet.
+    /// What the software decoder cannot decode (a subset of the range extensions is supported).
+    pub fn check_decodable(&self) -> Result<()> {
+        if self.separate_colour_plane {
+            return unsupported("separate_colour_plane (4:4:4 coded as three monochrome planes)");
+        }
+        if self.extension_flags & 0x7f != 0 {
+            return unsupported("SPS multilayer / 3D / SCC extensions");
+        }
+        Ok(())
+    }
+
+    /// Features the hardware paths do not take (Main / Main 10 / 4:2:2 / 4:4:4 up to 12 bits).
     pub fn check_supported(&self) -> Result<()> {
-        if self.chroma_format_idc != 1 {
-            return unsupported(format!("chroma_format_idc {} (only 4:2:0)", self.chroma_format_idc));
+        if self.separate_colour_plane {
+            return unsupported("separate_colour_plane (4:4:4 coded as three monochrome planes)");
         }
         if self.bit_depth_luma > 12 || self.bit_depth_chroma > 12 {
             return unsupported(format!("bit depth {}/{}", self.bit_depth_luma, self.bit_depth_chroma));
@@ -693,6 +808,8 @@ pub struct Pps {
     pub log2_parallel_merge_level: u32,
     pub slice_header_extension_present: bool,
     pub range_extension: bool,
+    /// The range extension fields (defaults without `pps_range_extension`).
+    pub rext: PpsRext,
     pub extension_flags: u8,
 }
 
@@ -762,18 +879,33 @@ impl Pps {
         ensure!(log2_parallel_merge_level <= 6, "log2_parallel_merge_level out of range");
         let slice_header_extension_present = r.read_flag()?;
         let mut range_extension = false;
+        let mut rext = PpsRext::default();
         let mut extension_flags = 0;
         if r.read_flag()? {
             extension_flags = r.read_bits(8)? as u8;
             if extension_flags & 0x80 != 0 {
-                // pps_range_extension(): treated as unsupported when it enables anything
-                let mut any = false;
+                // pps_range_extension()
                 if transform_skip {
-                    any |= r.read_ue()? != 0;
+                    let v = r.read_ue()? + 2;
+                    ensure!(v <= 5, "log2_max_transform_skip_block_size_minus2 out of range");
+                    rext.log2_max_transform_skip_size = v;
                 }
-                any |= r.read_flag()?; // cross_component_prediction
-                any |= r.read_flag()?; // chroma_qp_offset_list
-                range_extension = any;
+                rext.cross_component_prediction = r.read_flag()?;
+                rext.chroma_qp_offset_list_enabled = r.read_flag()?;
+                if rext.chroma_qp_offset_list_enabled {
+                    rext.diff_cu_chroma_qp_offset_depth = r.read_ue()?;
+                    let n = r.read_ue()? + 1;
+                    ensure!(n <= 6, "chroma_qp_offset_list_len_minus1 out of range");
+                    for _ in 0..n {
+                        let (cb, cr) = (r.read_se()?, r.read_se()?);
+                        ensure!((-12..=12).contains(&cb) && (-12..=12).contains(&cr), "chroma QP offset list entry out of range");
+                        rext.chroma_qp_offset_list.push((cb, cr));
+                    }
+                }
+                rext.log2_sao_offset_scale_luma = r.read_ue()?;
+                rext.log2_sao_offset_scale_chroma = r.read_ue()?;
+                ensure!(rext.log2_sao_offset_scale_luma <= 6 && rext.log2_sao_offset_scale_chroma <= 6, "log2_sao_offset_scale out of range");
+                range_extension = rext.any();
             }
         }
         Ok(Pps {
@@ -816,10 +948,20 @@ impl Pps {
             log2_parallel_merge_level,
             slice_header_extension_present,
             range_extension,
+            rext,
             extension_flags,
         })
     }
 
+    /// What the software decoder cannot decode.
+    pub fn check_decodable(&self) -> Result<()> {
+        if self.extension_flags & 0x7f != 0 {
+            return unsupported("PPS multilayer / 3D / SCC extensions");
+        }
+        Ok(())
+    }
+
+    /// Features the hardware paths do not take: any range extension tool.
     pub fn check_supported(&self) -> Result<()> {
         if self.range_extension {
             return unsupported("PPS range extension tools");
@@ -919,5 +1061,69 @@ impl Layout {
     #[inline]
     pub fn tile_of_rs(&self, rs: u32) -> u32 {
         self.tile_id[self.rs_to_ts[rs as usize] as usize]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cfa4_bitstream::BitWriter;
+
+    /// A minimal SPS RBSP: 64x64, one sub-layer, no optional tools.
+    fn sps(chroma_format_idc: u32, bd_luma_minus8: u32, bd_chroma_minus8: u32) -> Vec<u8> {
+        let mut w = BitWriter::new();
+        w.write_bits(0, 4); // sps_video_parameter_set_id
+        w.write_bits(0, 3); // sps_max_sub_layers_minus1
+        w.write_bit(true); // temporal_id_nesting
+        w.write_bits(0, 2); // profile_space
+        w.write_bit(false); // tier
+        w.write_bits(2, 5); // Main 10
+        w.write_bits(0, 32);
+        w.write_bits(0, 32);
+        w.write_bits(0, 16);
+        w.write_bits(90, 8); // level 3
+        w.write_ue(0); // sps id
+        w.write_ue(chroma_format_idc);
+        w.write_ue(64);
+        w.write_ue(64);
+        w.write_bit(false); // conformance window
+        w.write_ue(bd_luma_minus8);
+        w.write_ue(bd_chroma_minus8);
+        w.write_ue(4); // log2_max_pic_order_cnt_lsb_minus4
+        w.write_bit(true); // ordering info for all sub-layers
+        for _ in 0..3 {
+            w.write_ue(0);
+        }
+        w.write_ue(0); // log2_min_luma_coding_block_size_minus3
+        w.write_ue(3); // CTB 64
+        w.write_ue(0); // log2_min_luma_transform_block_size_minus2
+        w.write_ue(3); // max transform 32
+        w.write_ue(0);
+        w.write_ue(0);
+        for _ in 0..4 {
+            w.write_bit(false); // scaling lists, AMP, SAO, PCM
+        }
+        w.write_ue(0); // short-term RPS sets
+        for _ in 0..5 {
+            w.write_bit(false); // long-term refs, TMVP, strong smoothing, VUI, extensions
+        }
+        w.rbsp_trailing();
+        w.finish()
+    }
+
+    #[test]
+    fn monochrome_chroma_takes_the_luma_bit_depth() {
+        let s = Sps::parse(&sps(0, 2, 0)).unwrap();
+        assert_eq!((s.bit_depth_luma, s.bit_depth_chroma), (10, 10));
+        s.check_supported().unwrap();
+        let s = Sps::parse(&sps(1, 2, 0)).unwrap();
+        assert_eq!((s.bit_depth_luma, s.bit_depth_chroma), (10, 8));
+    }
+
+    #[test]
+    fn picture_size_has_an_aggregate_pixel_budget() {
+        check_picture_size(8192, 8192).unwrap();
+        let err = check_picture_size(8192, 8193).unwrap_err();
+        assert!(err.to_string().contains("decoded-frame budget"));
     }
 }

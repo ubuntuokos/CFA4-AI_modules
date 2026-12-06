@@ -165,6 +165,11 @@ pub enum CodecConfig {
     Avc(AvcConfig),
     Hevc(HevcConfig),
     Av1(Av1Config),
+    /// AV2 (`av02`). `av2c` is the `av2C` payload, kept opaque: the AV2-in-ISOBMFF mapping is still
+    /// a working draft (AV2 plan II.1), so CFA4 only identifies the codec. Empty when absent.
+    Av2 {
+        av2c: Vec<u8>,
+    },
     Vp9(VpcConfig),
     /// Apple ProRes; fourcc is `apch`/`apcn`/`apcs`/`apco`/`ap4h`/`ap4x`.
     ProRes {
@@ -176,6 +181,12 @@ pub enum CodecConfig {
     },
     /// Avid DNxHD/DNxHR (`AVdn`, `AVdh`).
     Dnx {
+        fourcc: FourCc,
+    },
+    /// GoPro CineForm (`CFHD`).
+    Cineform,
+    /// DV / DVCPRO / DVCPRO HD (`dvc `, `dvcp`, `dvpp`, `dv5n`, `dv5p`, `dvh1`…, `AVdv`, `AVd1`).
+    Dv {
         fourcc: FourCc,
     },
     /// Advanced Professional Video (`apv1` + `apvC`).
@@ -199,6 +210,15 @@ pub enum CodecConfig {
     Eac3 {
         dec3: Vec<u8>,
     },
+    /// DTS (`dtsc` core, `dtsh` / `dtsl` DTS-HD): the `ddts` payload (ETSI TS 102 114 Annex E),
+    /// empty when absent.
+    Dts {
+        ddts: Vec<u8>,
+    },
+    /// Dolby TrueHD (`mlpa`); `dmlp` payload.
+    TrueHd {
+        dmlp: Vec<u8>,
+    },
     Timecode(TimecodeConfig),
     /// Anything else; `raw` is the full sample entry payload (after the 8-byte box header).
     Unknown {
@@ -214,10 +234,13 @@ impl CodecConfig {
             CodecConfig::Avc(_) => "h264",
             CodecConfig::Hevc(_) => "hevc",
             CodecConfig::Av1(_) => "av1",
+            CodecConfig::Av2 { .. } => "av2",
             CodecConfig::Vp9(_) => "vp9",
             CodecConfig::ProRes { .. } => "prores",
             CodecConfig::Jpeg { .. } => "mjpeg",
             CodecConfig::Dnx { .. } => "dnxhd",
+            CodecConfig::Cineform => "cfhd",
+            CodecConfig::Dv { .. } => "dvvideo",
             CodecConfig::Apv(_) => "apv",
             CodecConfig::Aac(_) => "aac",
             CodecConfig::Mp3 => "mp3",
@@ -227,6 +250,8 @@ impl CodecConfig {
             CodecConfig::Flac(_) => "flac",
             CodecConfig::Ac3 { .. } => "ac3",
             CodecConfig::Eac3 { .. } => "eac3",
+            CodecConfig::Dts { .. } => "dts",
+            CodecConfig::TrueHd { .. } => "truehd",
             CodecConfig::Timecode(_) => "timecode",
             CodecConfig::Unknown { .. } => "unknown",
         }
@@ -586,11 +611,11 @@ impl AacConfig {
 /// Decode (audio object type, sampling frequency, channel configuration) from an AudioSpecificConfig.
 pub fn parse_asc(asc: &[u8]) -> Option<(u8, u32, u8)> {
     let mut r = BitReader::new(asc);
-    let aot = |r: &mut BitReader| -> Option<u8> {
+    let aot = |r: &mut BitReader<'_>| -> Option<u8> {
         let t = r.read_bits(5).ok()? as u8;
         if t == 31 { Some(32 + r.read_bits(6).ok()? as u8) } else { Some(t) }
     };
-    let rate = |r: &mut BitReader| -> Option<u32> {
+    let rate = |r: &mut BitReader<'_>| -> Option<u32> {
         let i = r.read_bits(4).ok()? as usize;
         if i == 15 { r.read_bits(24).ok() } else { AAC_RATES.get(i).copied() }
     };
@@ -847,6 +872,7 @@ fn is_video_fourcc(f: &[u8; 4]) -> bool {
             | b"hvc1"
             | b"hev1"
             | b"av01"
+            | b"av02"
             | b"vp09"
             | b"vp08"
             | b"apch"
@@ -861,6 +887,20 @@ fn is_video_fourcc(f: &[u8; 4]) -> bool {
             | b"mjpb"
             | b"AVdn"
             | b"AVdh"
+            | b"dvc "
+            | b"dvcp"
+            | b"dvpp"
+            | b"dv5n"
+            | b"dv5p"
+            | b"dvh1"
+            | b"dvh2"
+            | b"dvh3"
+            | b"dvh5"
+            | b"dvh6"
+            | b"dvhp"
+            | b"dvhq"
+            | b"AVdv"
+            | b"AVd1"
             | b"mp4v"
             | b"encv"
             | b"raw "
@@ -887,6 +927,10 @@ fn is_audio_fourcc(f: &[u8; 4]) -> bool {
             | b"fLaC"
             | b"ac-3"
             | b"ec-3"
+            | b"dtsc"
+            | b"dtsh"
+            | b"dtsl"
+            | b"mlpa"
             | b".mp3"
             | b".mp2"
             | b"enca"
@@ -949,6 +993,7 @@ pub(crate) fn parse_sample_entry(format: FourCc, payload: &[u8], handler: FourCc
                 b"avcC" if matches!(f, b"avc1" | b"avc3") => codec = Some(CodecConfig::Avc(AvcConfig::parse(p)?)),
                 b"hvcC" if matches!(f, b"hvc1" | b"hev1") => codec = Some(CodecConfig::Hevc(HevcConfig::parse(p)?)),
                 b"av1C" if f == b"av01" => codec = Some(CodecConfig::Av1(Av1Config::parse(p)?)),
+                b"av2C" if f == b"av02" => codec = Some(CodecConfig::Av2 { av2c: p.to_vec() }),
                 b"vpcC" if f == b"vp09" => codec = Some(CodecConfig::Vp9(VpcConfig::parse(p)?)),
                 b"apvC" if f == b"apv1" => codec = Some(CodecConfig::Apv(ApvConfig::parse(p)?)),
                 b"colr" => v.color = parse_colr(p).ok(),
@@ -982,7 +1027,12 @@ pub(crate) fn parse_sample_entry(format: FourCc, payload: &[u8], handler: FourCc
                 b"apch" | b"apcn" | b"apcs" | b"apco" | b"ap4h" | b"ap4x" => CodecConfig::ProRes { fourcc: format },
                 b"jpeg" | b"mjpa" | b"mjpb" => CodecConfig::Jpeg { fourcc: format },
                 b"AVdn" | b"AVdh" => CodecConfig::Dnx { fourcc: format },
+                b"CFHD" => CodecConfig::Cineform,
+                b"dvc " | b"dvcp" | b"dvpp" | b"dv5n" | b"dv5p" | b"dvh1" | b"dvh2" | b"dvh3" | b"dvh5" | b"dvh6" | b"dvhp" | b"dvhq" | b"AVdv" | b"AVd1" => {
+                    CodecConfig::Dv { fourcc: format }
+                }
                 b"apv1" => CodecConfig::Apv(ApvConfig::default()),
+                b"av02" => CodecConfig::Av2 { av2c: Vec::new() },
                 _ => unknown(),
             },
         };
@@ -996,7 +1046,9 @@ pub(crate) fn parse_sample_entry(format: FourCc, payload: &[u8], handler: FourCc
         a.sample_size = c.u16()?;
         a.compression_id = c.i16()?;
         let _packet_size = c.u16()?;
-        a.sample_rate = c.u32()? as f64 / 65536.0;
+        let rate = c.u32()?;
+        // Dolby TrueHD stores the rate as a 32-bit integer (192 kHz does not fit 16.16)
+        a.sample_rate = if format.0 == *b"mlpa" { f64::from(rate) } else { f64::from(rate) / 65536.0 };
         if is_qt && a.qt_version == 1 {
             a.samples_per_packet = c.u32()?;
             a.bytes_per_packet = c.u32()?;
@@ -1049,6 +1101,8 @@ pub(crate) fn parse_sample_entry(format: FourCc, payload: &[u8], handler: FourCc
             },
             b"ac-3" => CodecConfig::Ac3 { dac3: get(b"dac3").unwrap_or(&[]).to_vec() },
             b"ec-3" => CodecConfig::Eac3 { dec3: get(b"dec3").unwrap_or(&[]).to_vec() },
+            b"dtsc" | b"dtsh" | b"dtsl" => CodecConfig::Dts { ddts: get(b"ddts").unwrap_or(&[]).to_vec() },
+            b"mlpa" => CodecConfig::TrueHd { dmlp: get(b"dmlp").unwrap_or(&[]).to_vec() },
             b"lpcm" | b"sowt" | b"twos" | b"in24" | b"in32" | b"fl32" | b"fl64" | b"raw " | b"NONE" => CodecConfig::Pcm(qt_pcm(f, &a)),
             b"ipcm" | b"fpcm" => {
                 let mut pcm =
@@ -1122,7 +1176,7 @@ fn parse_colr(p: &[u8]) -> Result<ColorInfo> {
     })
 }
 
-fn descriptor(c: &mut Cur) -> Result<(u8, usize)> {
+fn descriptor(c: &mut Cur<'_>) -> Result<(u8, usize)> {
     let tag = c.u8()?;
     let mut len = 0usize;
     for _ in 0..4 {
@@ -1179,6 +1233,8 @@ fn parse_esds(p: &[u8]) -> Result<CodecConfig> {
         }
         return Ok(match oti {
             0x69 | 0x6B => CodecConfig::Mp3,
+            // DTS, DTS-HD High Resolution, DTS-HD Master Audio (as ffmpeg writes DTS in MP4)
+            0xA9..=0xAB => CodecConfig::Dts { ddts: Vec::new() },
             _ => {
                 let mut a = AacConfig::from_asc(asc);
                 a.max_bitrate = max_bitrate;
@@ -1285,6 +1341,10 @@ impl SampleEntry {
     pub fn av1(cfg: Av1Config, width: u16, height: u16) -> Self {
         Self::video(FourCc(*b"av01"), CodecConfig::Av1(cfg), width, height)
     }
+    /// AV2 entry (`av02`); `av2c` is written as an opaque `av2C` box when not empty.
+    pub fn av2(av2c: Vec<u8>, width: u16, height: u16) -> Self {
+        Self::video(FourCc(*b"av02"), CodecConfig::Av2 { av2c }, width, height)
+    }
     /// ProRes entry; `fourcc` one of `apch`/`apcn`/`apcs`/`apco`/`ap4h`/`ap4x`.
     pub fn prores(fourcc: FourCc, width: u16, height: u16) -> Self {
         let mut e = Self::video(fourcc, CodecConfig::ProRes { fourcc }, width, height);
@@ -1300,6 +1360,24 @@ impl SampleEntry {
         let mut e = Self::video(fourcc, CodecConfig::Dnx { fourcc }, width, height);
         if let Some(v) = e.video.as_mut() {
             v.depth = 24;
+        }
+        e
+    }
+    /// GoPro CineForm entry (`CFHD`).
+    pub fn cineform(width: u16, height: u16) -> Self {
+        let mut e = Self::video(FourCc(*b"CFHD"), CodecConfig::Cineform, width, height);
+        if let Some(v) = e.video.as_mut() {
+            v.depth = 24;
+            v.compressor_name = "GoPro CineForm".into();
+        }
+        e
+    }
+    /// DV entry (`dvc ` for DV25, `dvcp` for DVCPRO 25 at 625 lines, …).
+    pub fn dv(fourcc: FourCc, width: u16, height: u16) -> Self {
+        let mut e = Self::video(fourcc, CodecConfig::Dv { fourcc }, width, height);
+        if let Some(v) = e.video.as_mut() {
+            v.depth = 24;
+            v.compressor_name = "DV".into();
         }
         e
     }
@@ -1390,6 +1468,7 @@ impl SampleEntry {
                 CodecConfig::Avc(c) => b.leaf(b"avcC", &c.to_bytes()),
                 CodecConfig::Hevc(c) => b.leaf(b"hvcC", &c.to_bytes()),
                 CodecConfig::Av1(c) => b.leaf(b"av1C", &c.to_bytes()),
+                CodecConfig::Av2 { av2c } if !av2c.is_empty() => b.leaf(b"av2C", av2c),
                 CodecConfig::Vp9(c) => b.leaf(b"vpcC", &c.to_bytes()),
                 CodecConfig::Apv(c) => b.leaf(b"apvC", &c.to_bytes()),
                 _ => {}
@@ -1512,7 +1591,14 @@ impl SampleEntry {
             });
             b.i16(if version == 1 { a.compression_id } else { 0 });
             b.u16(0);
-            let sr = if a.sample_rate < 65536.0 { (a.sample_rate * 65536.0).round() as u32 } else { 0 };
+            // `mlpa` stores the rate as a plain integer (Dolby TrueHD in ISOBMFF), not 16.16
+            let sr = if format == *b"mlpa" {
+                a.sample_rate.round().clamp(0.0, f64::from(u32::MAX)) as u32
+            } else if a.sample_rate < 65536.0 {
+                (a.sample_rate * 65536.0).round() as u32
+            } else {
+                0
+            };
             b.u32(sr);
             if version == 1 {
                 b.u32(a.samples_per_packet);
@@ -1541,6 +1627,11 @@ impl SampleEntry {
             }
             CodecConfig::Ac3 { dac3 } => b.leaf(b"dac3", dac3),
             CodecConfig::Eac3 { dec3 } => b.leaf(b"dec3", dec3),
+            CodecConfig::Dts { .. } if format == *b"mp4a" => {
+                b.leaf(b"esds", &esds_payload(0xA9, &[], 0, 0, 0));
+            }
+            CodecConfig::Dts { ddts } if !ddts.is_empty() => b.leaf(b"ddts", ddts),
+            CodecConfig::TrueHd { dmlp } => b.leaf(b"dmlp", dmlp),
             CodecConfig::Pcm(p) if !qt => {
                 let m = b.start_full(b"pcmC", 0, 0);
                 b.u8(if p.big_endian { 0 } else { 1 });
@@ -1582,6 +1673,28 @@ mod tests {
         e.write(&mut b, qt).unwrap();
         let bx = crate::bytes::boxes(&b.buf).next().unwrap().unwrap();
         parse_sample_entry(bx.kind, bx.payload, FourCc(*handler), qt).unwrap()
+    }
+
+    #[test]
+    fn mlpa_rate_round_trips_as_an_integer() {
+        for rate in [48_000.0, 96_000.0, 192_000.0] {
+            let e = SampleEntry::audio(FourCc(*b"mlpa"), CodecConfig::TrueHd { dmlp: vec![1, 2, 3] }, 6, rate, 16);
+            let back = roundtrip(&e, false, b"soun");
+            assert_eq!(back.audio.unwrap().sample_rate, rate);
+            assert_eq!(back.codec, e.codec);
+        }
+    }
+
+    /// AV2 plan X/4: `av02` is identified as AV2 (not "unknown"), with or without `av2C`.
+    #[test]
+    fn av02_entry_is_identified_and_round_trips() {
+        let e = SampleEntry::av2(vec![0x81, 0x04, 0x08], 352, 288);
+        let back = roundtrip(&e, false, b"vide");
+        assert_eq!(back, e);
+        assert_eq!(back.codec.name(), "av2");
+        let bare = roundtrip(&SampleEntry::av2(Vec::new(), 64, 48), false, b"vide");
+        assert_eq!(bare.codec, CodecConfig::Av2 { av2c: Vec::new() });
+        assert_eq!(bare.video.map(|v| (v.width, v.height)), Some((64, 48)));
     }
 
     #[test]

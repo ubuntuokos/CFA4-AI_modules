@@ -276,7 +276,7 @@ mod tests {
     use super::*;
     use crate::resources::{Current, GpuCurrent, GpuNominal};
     use crate::system::Pressure;
-    use cfa4_accel::Vendor;
+    use cfa4_route::Vendor;
 
     const GIB: u64 = 1 << 30;
 

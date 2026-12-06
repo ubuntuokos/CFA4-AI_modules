@@ -10,9 +10,13 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-cfa4-accel = { workspace = true }
+cfa4-route = { workspace = true }
 serde = { workspace = true }
 log = { workspace = true }
+chrono = { workspace = true }
+# IANA time zone database (bundled, so every build resolves zones the same way); chrono-tz is
+# unmaintained (RUSTSEC-2026-0555). Calendar arithmetic stays in chrono.
+jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 
 [dev-dependencies]
 serde_json = { workspace = true }

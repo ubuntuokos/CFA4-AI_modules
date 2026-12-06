@@ -7,7 +7,7 @@
 //!
 //! - [`Store::connect`] opens the pool and checks one connection. A missing or stopped server is
 //!   [`StoreError::Unavailable`] with how to install it: editing, playback and saving never
-//!   depend on the database, only the queue and the AI do (`AGENTS.md` §0).
+//!   depend on the database, only the queue and the AI do (`docs/rules/never-crash.md` §0).
 //! - [`Store::migrate`] brings every component's schema up to date, [`Store::rollback`] takes
 //!   one step back; each step runs in its own transaction.
 //! - [`tasks::TaskStore`] keeps the `cfa4-tasks` queue in the `tasks` schema. The queue's rules
@@ -21,8 +21,15 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+pub mod ai;
+pub mod backend;
+pub mod cache;
 pub mod dbtoml;
+pub mod listen;
+pub mod mi;
 pub mod migrate;
+pub mod mirror;
+pub mod outbox;
 pub(crate) mod role;
 pub mod setup;
 pub mod tasks;
@@ -33,6 +40,7 @@ use deadpool_postgres::{Pool, PoolConfig, Runtime, Timeouts};
 use serde::{Deserialize, Serialize};
 use tokio_postgres::NoTls;
 
+pub use backend::{MemoryTaskStore, TaskBackend};
 pub use tasks::TaskStore;
 
 /// How to reach the CFA4 cluster. The defaults are the local Unix socket (`/var/run/postgresql`)
@@ -181,13 +189,23 @@ impl StoreError {
         }
     }
 
-    pub(crate) fn query(e: impl std::fmt::Display) -> Self {
+    /// A failed query. A connection that is gone (the server stopped, restarted or terminated the
+    /// session) is [`StoreError::Unavailable`], not a failed query: the caller must not tell
+    /// "the database is not there" from "the database refused" by which call happened to be first.
+    pub(crate) fn query<E: std::error::Error + 'static>(e: E) -> Self {
+        let any: &(dyn std::error::Error + 'static) = &e;
+        if any.downcast_ref::<tokio_postgres::Error>().is_some_and(is_connection_loss) {
+            return StoreError::unavailable(e);
+        }
         StoreError::Query { detail: e.to_string() }
     }
 
     /// `tokio_postgres::Error`'s `Display` is often only "db error"; the SQLSTATE and message
     /// are what the caller can act on.
     pub(crate) fn postgres(e: tokio_postgres::Error) -> Self {
+        if is_connection_loss(&e) {
+            return StoreError::unavailable(e);
+        }
         StoreError::Query { detail: postgres_detail(&e) }
     }
 
@@ -199,6 +217,29 @@ impl StoreError {
     pub(crate) fn config(detail: impl std::fmt::Display) -> Self {
         StoreError::Config { detail: detail.to_string() }
     }
+}
+
+/// Input checks shared by the typed schemas: every value from a caller is hostile, so lengths,
+/// the SHA-256 form and the UUID form are checked before they reach SQL (which checks them again).
+pub(crate) fn check_text(field: &str, value: &str, min: usize, max: usize) -> Result<(), StoreError> {
+    let n = value.chars().count();
+    if n < min || n > max || value.contains('\0') {
+        return Err(StoreError::Query { detail: format!("{field} must be {min}..={max} characters without NUL") });
+    }
+    Ok(())
+}
+
+pub(crate) fn check_sha256(field: &str, value: &str) -> Result<(), StoreError> {
+    if value.len() == 64 && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        Ok(())
+    } else {
+        Err(StoreError::Query { detail: format!("{field} must be 64 lowercase hex characters") })
+    }
+}
+
+pub(crate) fn check_uuid(field: &str, value: &str) -> Result<(), StoreError> {
+    let ok = value.len() == 36 && value.bytes().enumerate().all(|(i, b)| if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() });
+    if ok { Ok(()) } else { Err(StoreError::Query { detail: format!("{field} must be a UUID") }) }
 }
 
 pub(crate) fn postgres_detail(e: &tokio_postgres::Error) -> String {
@@ -235,12 +276,29 @@ fn error_chain(err: &dyn std::error::Error) -> String {
     if joined.len() <= 2_000 { joined } else { joined.get(..2_000).unwrap_or(&joined).to_owned() }
 }
 
+/// The session is gone, not the statement wrong: the connection closed or broke (`Closed`, an I/O
+/// error on the socket), or the server ended it on purpose (SQLSTATE class 57: `57P01` administrator
+/// shutdown or terminate, `57P02` crash shutdown, `57P03` cannot connect now).
+pub(crate) fn is_connection_loss(e: &tokio_postgres::Error) -> bool {
+    if e.is_closed() {
+        return true;
+    }
+    if let Some(db) = e.as_db_error() {
+        return db.code().code().starts_with("57P");
+    }
+    std::error::Error::source(e).is_some_and(|s| s.downcast_ref::<std::io::Error>().is_some())
+}
+
 pub(crate) fn classify_unavailable(detail: &str) -> ErrorCode {
     let d = detail.to_ascii_lowercase();
     if d.contains("authentication failed") || d.contains("pg_hba") || d.contains("peer authentication") {
         return ErrorCode::DbAuthFailed;
     }
     if d.contains("connection refused")
+        || d.contains("connection closed")
+        || d.contains("terminating connection")
+        || d.contains("connection reset")
+        || d.contains("broken pipe")
         || d.contains("timed out")
         || d.contains("timeout")
         || d.contains("os error 111")
@@ -277,6 +335,7 @@ impl std::error::Error for StoreError {}
 #[derive(Clone)]
 pub struct Store {
     pool: Pool,
+    config: StoreConfig,
 }
 
 impl Store {
@@ -297,7 +356,7 @@ impl Store {
         let pool = pg.create_pool(Some(Runtime::Tokio1), NoTls).map_err(StoreError::unavailable)?;
         let client = pool.get().await.map_err(StoreError::unavailable)?;
         client.simple_query("SELECT 1").await.map_err(StoreError::unavailable)?;
-        Ok(Store { pool })
+        Ok(Store { pool, config: config.clone() })
     }
 
     pub(crate) async fn client(&self) -> Result<deadpool_postgres::Object, StoreError> {
@@ -315,6 +374,32 @@ impl Store {
         migrate::down(self, component).await
     }
 
+    /// A connection of its own that listens for task changes (the scheduler's wake-up).
+    pub async fn listen(&self) -> Result<listen::Listener, StoreError> {
+        let mut pg = tokio_postgres::Config::new();
+        pg.host(&self.config.host).port(self.config.port).user(&self.config.user).dbname(&self.config.dbname).application_name("cfa4-listen");
+        pg.connect_timeout(Duration::from_millis(self.config.connect_timeout_ms.max(1)));
+        if let Some(p) = &self.config.password {
+            pg.password(p);
+        }
+        listen::Listener::connect(&pg).await
+    }
+
+    /// The AI job store, model registry and licence acceptances in the `ai` schema.
+    pub fn ai(&self) -> ai::AiStore {
+        ai::AiStore::new(self.clone())
+    }
+
+    /// The Media Intelligence index in the `mi` schema.
+    pub fn mi(&self) -> mi::MiStore {
+        mi::MiStore::new(self.clone())
+    }
+
+    /// The cache index in the `cache` schema.
+    pub fn cache(&self) -> cache::CacheIndex {
+        cache::CacheIndex::new(self.clone())
+    }
+
     /// The task queue in the `tasks` schema.
     pub fn tasks(&self, config: cfa4_tasks::QueueConfig) -> TaskStore {
         TaskStore::new(self.clone(), config)
@@ -323,6 +408,9 @@ impl Store {
 
 #[cfg(test)]
 pub(crate) mod testdb;
+
+#[cfg(test)]
+mod pg2_gate;
 
 #[cfg(test)]
 mod error_tests {

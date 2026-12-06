@@ -34,6 +34,14 @@ pub enum Gamut {
     Awg4,
     /// DJI D-Gamut.
     DGamut,
+    /// RED REDWideGamutRGB.
+    RedWideGamutRgb,
+    /// Fujifilm F-Gamut C (F-Log2 C). F-Gamut itself has the BT.2020 primaries.
+    FGamutC,
+    /// CIE 1931 XYZ (digital cinema X'Y'Z', SMPTE ST 428-1): the "RGB" channels are X, Y and Z,
+    /// so its matrix to XYZ is the identity. Picture mastered for a D65 white converts to the D65
+    /// gamuts here without adaptation.
+    Xyz,
 }
 
 impl Gamut {
@@ -51,6 +59,10 @@ impl Gamut {
             Gamut::Awg3 => [[0.6840, 0.3130], [0.2210, 0.8480], [0.0861, -0.1020]],
             Gamut::Awg4 => [[0.7347, 0.2653], [0.1424, 0.8576], [0.0991, -0.0308]],
             Gamut::DGamut => [[0.71, 0.31], [0.21, 0.88], [0.09, -0.08]],
+            Gamut::RedWideGamutRgb => [[0.780_308, 0.304_253], [0.121_595, 1.493_994], [0.095_612, -0.084_589]],
+            Gamut::FGamutC => [[0.7347, 0.2653], [0.0263, 0.9737], [0.1173, -0.0224]],
+            // the corners of the XYZ triangle (its matrix to XYZ is the identity, see `to_xyz`)
+            Gamut::Xyz => [[1.0, 0.0], [0.0, 1.0], [0.0, 0.0]],
         }
     }
 
@@ -58,6 +70,7 @@ impl Gamut {
         match p {
             Primaries::Bt2020 => Gamut::Bt2020,
             Primaries::P3D65 => Gamut::P3D65,
+            Primaries::Xyz => Gamut::Xyz,
             // BT.601 primaries are close enough to BT.709 that NLEs treat them as such.
             _ => Gamut::Bt709,
         }
@@ -65,6 +78,9 @@ impl Gamut {
 
     /// RGB → CIE XYZ (normalised so white Y = 1).
     pub fn to_xyz(self) -> Mat3 {
+        if self == Gamut::Xyz {
+            return IDENTITY;
+        }
         npm(self.primaries(), D65)
     }
 
@@ -165,12 +181,20 @@ pub enum ColorSpace {
     /// Apple Log (BT.2020 primaries).
     AppleLog,
     DLogDGamut,
+    /// RED Log3G10 / REDWideGamutRGB (REDCINE-X exports, #91).
+    Log3G10Rwg,
+    /// Fujifilm F-Log / F-Gamut (BT.2020 primaries).
+    FLogFGamut,
+    /// Fujifilm F-Log2 / F-Gamut (BT.2020 primaries).
+    FLog2FGamut,
+    /// Fujifilm F-Log2 C / F-Gamut C.
+    FLog2CFGamutC,
     /// Linear light with BT.709 primaries (EXR-style float sources).
     Linear709,
 }
 
 impl ColorSpace {
-    pub const ALL: [ColorSpace; 16] = [
+    pub const ALL: [ColorSpace; 20] = [
         ColorSpace::Rec709,
         ColorSpace::Srgb,
         ColorSpace::Rec2020,
@@ -186,6 +210,10 @@ impl ColorSpace {
         ColorSpace::LogC4Awg4,
         ColorSpace::AppleLog,
         ColorSpace::DLogDGamut,
+        ColorSpace::Log3G10Rwg,
+        ColorSpace::FLogFGamut,
+        ColorSpace::FLog2FGamut,
+        ColorSpace::FLog2CFGamutC,
         ColorSpace::Linear709,
     ];
 
@@ -207,6 +235,10 @@ impl ColorSpace {
             ColorSpace::LogC4Awg4 => "logc4-awg4",
             ColorSpace::AppleLog => "applelog",
             ColorSpace::DLogDGamut => "dlog-dgamut",
+            ColorSpace::Log3G10Rwg => "log3g10-rwg",
+            ColorSpace::FLogFGamut => "flog-fgamut",
+            ColorSpace::FLog2FGamut => "flog2-fgamut",
+            ColorSpace::FLog2CFGamutC => "flog2c-fgamutc",
             ColorSpace::Linear709 => "linear709",
         }
     }
@@ -228,6 +260,10 @@ impl ColorSpace {
             ColorSpace::LogC4Awg4 => "ARRI LogC4 / ARRI Wide Gamut 4",
             ColorSpace::AppleLog => "Apple Log / Rec. 2020",
             ColorSpace::DLogDGamut => "DJI D-Log / D-Gamut",
+            ColorSpace::Log3G10Rwg => "RED Log3G10 / REDWideGamutRGB",
+            ColorSpace::FLogFGamut => "Fujifilm F-Log / F-Gamut",
+            ColorSpace::FLog2FGamut => "Fujifilm F-Log2 / F-Gamut",
+            ColorSpace::FLog2CFGamutC => "Fujifilm F-Log2 C / F-Gamut C",
             ColorSpace::Linear709 => "Linear (Rec. 709 primaries)",
         }
     }
@@ -242,7 +278,9 @@ impl ColorSpace {
     pub fn gamut(self) -> Gamut {
         match self {
             ColorSpace::Rec709 | ColorSpace::Srgb | ColorSpace::Linear709 => Gamut::Bt709,
-            ColorSpace::Rec2020 | ColorSpace::Rec2100Pq | ColorSpace::Rec2100Hlg | ColorSpace::AppleLog => Gamut::Bt2020,
+            ColorSpace::Rec2020 | ColorSpace::Rec2100Pq | ColorSpace::Rec2100Hlg | ColorSpace::AppleLog | ColorSpace::FLogFGamut | ColorSpace::FLog2FGamut => {
+                Gamut::Bt2020
+            }
             ColorSpace::P3D65 => Gamut::P3D65,
             ColorSpace::SLog3SGamut3Cine => Gamut::SGamut3Cine,
             ColorSpace::SLog3SGamut3 => Gamut::SGamut3,
@@ -251,6 +289,8 @@ impl ColorSpace {
             ColorSpace::LogC3Awg3 => Gamut::Awg3,
             ColorSpace::LogC4Awg4 => Gamut::Awg4,
             ColorSpace::DLogDGamut => Gamut::DGamut,
+            ColorSpace::Log3G10Rwg => Gamut::RedWideGamutRgb,
+            ColorSpace::FLog2CFGamutC => Gamut::FGamutC,
         }
     }
 
@@ -269,6 +309,9 @@ impl ColorSpace {
             ColorSpace::LogC4Awg4 => Curve::Log(LogCurve::LogC4),
             ColorSpace::AppleLog => Curve::Log(LogCurve::AppleLog),
             ColorSpace::DLogDGamut => Curve::Log(LogCurve::DLog),
+            ColorSpace::Log3G10Rwg => Curve::Log(LogCurve::Log3G10),
+            ColorSpace::FLogFGamut => Curve::Log(LogCurve::FLog),
+            ColorSpace::FLog2FGamut | ColorSpace::FLog2CFGamutC => Curve::Log(LogCurve::FLog2),
         }
     }
 
@@ -392,7 +435,7 @@ mod tests {
             }
         }
         // white maps to white for every gamut pair
-        for a in [Gamut::SGamut3Cine, Gamut::Awg4, Gamut::CinemaGamut, Gamut::DGamut, Gamut::VGamut] {
+        for a in [Gamut::SGamut3Cine, Gamut::Awg4, Gamut::CinemaGamut, Gamut::DGamut, Gamut::VGamut, Gamut::RedWideGamutRgb] {
             let w = mul_vec(&gamut_matrix(a, Gamut::Bt709), [1.0, 1.0, 1.0]);
             assert!(w.iter().all(|v| (v - 1.0).abs() < 1e-9), "{a:?}: {w:?}");
             let back = mul(&gamut_matrix(Gamut::Bt709, a), &gamut_matrix(a, Gamut::Bt709));
@@ -402,6 +445,57 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// REDWideGamutRGB against RED's white paper: its RGB→XYZ matrix and the matrices to and from
+    /// Rec. 2020 to six places; Rec. 709 to 3e-4 (the paper's Rec. 709 matrix is derived from a
+    /// rounded Rec. 709 RGB→XYZ).
+    #[test]
+    fn red_wide_gamut_matches_the_white_paper() {
+        let check = |m: Mat3, want: Mat3, tol: f64, what: &str| {
+            for i in 0..3 {
+                for j in 0..3 {
+                    assert!((m[i][j] - want[i][j]).abs() <= tol, "{what} {i}{j}: {} vs {}", m[i][j], want[i][j]);
+                }
+            }
+        };
+        let rwg = Gamut::RedWideGamutRgb;
+        check(rwg.to_xyz(), [[0.735_275, 0.068_609, 0.146_571], [0.286_694, 0.842_979, -0.129_673], [-0.079_681, -0.347_343, 1.516_081]], 1.5e-6, "RWG→XYZ");
+        check(
+            inverse(&rwg.to_xyz()),
+            // the paper prints the first entry of the second row without its minus sign: with it
+            // the product with RWG→XYZ is the identity
+            [[1.412_807, -0.177_523, -0.151_771], [-0.486_203, 1.290_697, 0.157_401], [-0.037_139, 0.286_376, 0.687_680]],
+            1.5e-6,
+            "XYZ→RWG",
+        );
+        check(
+            gamut_matrix(rwg, Gamut::Bt2020),
+            [[1.180_431, -0.094_040, -0.086_391], [-0.028_017, 1.311_442, -0.283_425], [-0.074_360, -0.362_078, 1.436_437]],
+            1.5e-6,
+            "RWG→2020",
+        );
+        check(
+            gamut_matrix(Gamut::Bt2020, rwg),
+            [[0.853_263, 0.079_695, 0.067_042], [0.029_375, 0.809_195, 0.161_430], [0.051_575, 0.208_097, 0.740_329]],
+            1.5e-6,
+            "2020→RWG",
+        );
+        check(
+            gamut_matrix(rwg, Gamut::Bt709),
+            [[1.981_880, -0.900_388, -0.081_540], [-0.178_143, 1.500_467, -0.322_325], [-0.101_811, -0.535_343, 1.637_304]],
+            3e-4,
+            "RWG→709",
+        );
+        check(
+            gamut_matrix(Gamut::Bt709, rwg),
+            [[0.541_973, 0.360_148, 0.097_891], [0.076_993, 0.767_969, 0.155_019], [0.058_875, 0.273_495, 0.667_533]],
+            3e-4,
+            "709→RWG",
+        );
+        let cs = ColorSpace::Log3G10Rwg;
+        assert_eq!((cs.gamut(), cs.curve(), cs.is_log()), (rwg, Curve::Log(LogCurve::Log3G10), true));
+        assert_eq!(ColorSpace::parse("RED Log3G10 / REDWideGamutRGB"), Some(cs));
     }
 
     #[test]
@@ -415,5 +509,21 @@ mod tests {
         let hdr = ColorInfo { transfer: Transfer::Hlg, primaries: Primaries::Bt2020, ..ColorInfo::REC709 };
         assert_eq!(ColorSpace::from_info(&hdr), ColorSpace::Rec2100Hlg);
         assert_eq!(ColorSpace::from_info(&ColorInfo::REC709), ColorSpace::Rec709);
+    }
+
+    /// CFA4-PROCODEC-002 1a: CIE XYZ is a gamut whose matrix to XYZ is the identity, so the D65
+    /// white (x 0.3127, y 0.3290, Y 1) lands on RGB (1, 1, 1) in every D65 gamut.
+    #[test]
+    fn xyz_gamut_converts_d65_white_to_rgb_white() {
+        assert_eq!(Gamut::Xyz.to_xyz(), IDENTITY);
+        assert_eq!(Gamut::from_primaries(Primaries::Xyz), Gamut::Xyz);
+        assert_eq!(Gamut::Xyz.luma(), [0.0, 1.0, 0.0]);
+        let white = [D65[0] / D65[1], 1.0, (1.0 - D65[0] - D65[1]) / D65[1]];
+        for g in [Gamut::Bt709, Gamut::Bt2020, Gamut::P3D65] {
+            let rgb = mul_vec(&gamut_matrix(Gamut::Xyz, g), white);
+            assert!(rgb.iter().all(|v| (v - 1.0).abs() < 1e-9), "{g:?}: {rgb:?}");
+            let back = mul_vec(&gamut_matrix(g, Gamut::Xyz), [1.0, 1.0, 1.0]);
+            assert!(back.iter().zip(white).all(|(a, b)| (a - b).abs() < 1e-9), "{g:?}: {back:?}");
+        }
     }
 }

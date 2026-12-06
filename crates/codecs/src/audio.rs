@@ -5,37 +5,179 @@ use std::sync::Arc;
 use cfa4_frame::{AudioBuffer, VideoFrame};
 use cfa4_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource};
 use cfa4_time::Tick;
-use symphonia::core::audio::SampleBuffer;
-use symphonia::core::codecs::{CODEC_TYPE_AAC, CODEC_TYPE_ALAC, CODEC_TYPE_FLAC, CODEC_TYPE_MP3, CodecParameters, CodecType, Decoder, DecoderOptions};
-use symphonia::core::formats::{FormatOptions, Packet};
+use symphonia::core::codecs::audio::well_known::{CODEC_ID_AAC, CODEC_ID_ALAC, CODEC_ID_FLAC, CODEC_ID_MP3};
+use symphonia::core::codecs::audio::{AudioCodecId, AudioCodecParameters, AudioDecoder, AudioDecoderOptions};
+use symphonia::core::formats::probe::Hint;
+use symphonia::core::formats::{FormatOptions, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
-use symphonia::core::probe::Hint;
+use symphonia::core::packet::Packet;
+use symphonia::core::units::{Duration as SymDuration, Timestamp};
 
 use crate::{CodecError, Result};
+
+#[cfg(test)]
+#[path = "audio_panic_tests.rs"]
+mod panic_tests;
+
+/// A decoder that unwound may have partially changed its state. Keep it quarantined, including
+/// across seeks, until its owner creates a fresh decoder. Ordinary decode errors remain retryable.
+struct SymphoniaDecoder {
+    decoder: Box<dyn AudioDecoder>,
+    failed: bool,
+}
+
+fn audio_panic(operation: &str) -> CodecError {
+    CodecError::Decode(format!("audio decoder panicked while {operation}; reopen the media to retry"))
+}
+
+/// Converts decoder panics to `CodecError::Decode` only when built with `panic = "unwind"`.
+/// The default `wasm32-unknown-unknown` target uses `panic = "abort"`, so decoder panics cannot
+/// be caught or converted. Process aborts and allocation failures that abort remain unrecoverable.
+fn guard_audio<T>(operation: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(|_| audio_panic(operation))?
+}
+
+impl SymphoniaDecoder {
+    /// `gapless`: trim the encoder delay and padding the packets declare (symphonia 0.6 moved this
+    /// from the format reader to the decoder). Our own packets declare none.
+    fn new(params: &AudioCodecParameters, gapless: bool) -> Result<Self> {
+        guard_audio("initializing Symphonia", || {
+            let opts = AudioDecoderOptions::default().gapless(gapless);
+            let decoder = symphonia::default::get_codecs().make_audio_decoder(params, &opts).map_err(|e| CodecError::Unsupported(e.to_string()))?;
+            Ok(Self { decoder, failed: false })
+        })
+    }
+
+    fn call<T>(&mut self, operation: &str, f: impl FnOnce(&mut dyn AudioDecoder) -> T) -> Result<T> {
+        if self.failed {
+            return Err(CodecError::Decode("audio decoder is unavailable after a panic; reopen the media to retry".into()));
+        }
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self.decoder.as_mut()))) {
+            Ok(result) => Ok(result),
+            Err(_) => {
+                self.failed = true;
+                Err(audio_panic(operation))
+            }
+        }
+    }
+
+    // Keep the two errors distinct: standalone imports skip ordinary corrupt packets, but must
+    // stop on a panic rather than report partially decoded audio as a successful import.
+    fn decode(&mut self, packet: &Packet) -> Result<symphonia::core::errors::Result<Vec<Vec<f32>>>> {
+        self.call("decoding a Symphonia packet", |decoder| {
+            let buf = decoder.decode(packet)?;
+            let mut out = Vec::new();
+            buf.copy_to_vecs_planar::<f32>(&mut out);
+            Ok(out)
+        })
+    }
+}
 
 enum Inner {
     /// Our own AAC-LC decoder. `up` interpolates HE-AAC's core to the output rate (see [`Upsample2x`]).
     /// Surround output is reordered to WAV/SMPTE order (see [`aac_to_wav_order`]).
-    Aac { dec: Box<cfa4_aac::Decoder>, asc: Vec<u8>, up: Option<Box<Upsample2x>> },
+    Aac {
+        dec: Box<cfa4_aac::Decoder>,
+        asc: Vec<u8>,
+        up: Option<Box<Upsample2x>>,
+    },
     /// AAC whose configuration arrives with the first frame (ADTS / LATM).
     AacPending,
+    /// xHE-AAC (USAC, audio object type 42), decoded at the stream's own level: DRC and loudness
+    /// normalization ([`cfa4_aac::drc`]) are a playback-side choice, not applied on import.
+    Usac {
+        dec: Box<cfa4_aac::usac::UsacDecoder>,
+        asc: Vec<u8>,
+    },
     /// MPEG audio at this rate whose layer arrives with the first frame (MP4 / QuickTime name the
     /// codec, not the layer; layers I / II go to our decoder, layer III to symphonia's).
     MpegPending(u32),
     /// Our own Opus decoder (always 48 kHz output; pre-skip is left to container timestamps).
     /// `order` maps output channel → decoded channel (Vorbis → WAV/SMPTE order for surround).
-    Opus { dec: Box<cfa4_opus::Decoder>, order: Option<&'static [usize]> },
+    Opus {
+        dec: Box<cfa4_opus::Decoder>,
+        order: Option<&'static [usize]>,
+    },
     /// Bootstrap decoders (MP3, ALAC, FLAC, HE-AAC…) via symphonia.
-    Symphonia(Box<dyn Decoder>),
+    Symphonia(SymphoniaDecoder),
     /// Our AC-3 and E-AC-3 decoder (ATSC A/52, Annex E).
     Ac3(Box<cfa4_ac3::Decoder>),
+    /// DTS: the core, DTS-HD High Resolution and Master Audio (`cfa4-dts`).
+    Dts(Box<cfa4_dts::cfa4::Decoder>),
     /// Our MPEG-1/2 audio Layer I and II decoder (ISO/IEC 11172-3, 13818-3).
     Mpa(Box<cfa4_mpa::Decoder>),
+    /// Dolby TrueHD and MLP (`cfa4-truehd`, ported from the Apache-2.0 `truehd` crate).
+    TrueHd(Box<cfa4_truehd::cfa4::Decoder>),
+    /// G.711, G.722, IMA and Microsoft ADPCM (`cfa4-adpcm`).
+    Adpcm(Box<cfa4_adpcm::Decoder>),
+    Mace(Box<cfa4_mace::Decoder>),
+    /// AMR-NB and AMR-WB (`cfa4-amr`): packets hold storage-format frames.
+    Amr(cfa4_amr::Decoder),
+    /// TTA (`cfa4-tta`): each packet is one frame with its CRC.
+    Tta(cfa4_tta::Decoder),
+    /// ATRAC1 (`cfa4-realaudio`): each packet is one 212-byte sound unit per channel.
+    Atrac1(Box<cfa4_realaudio::atrac1::Decoder>),
+    /// DSP Group TrueSpeech (`cfa4-truespeech`): packets hold whole 32-byte frames.
+    TrueSpeech(Box<cfa4_truespeech::Decoder>),
+    /// QDesign Music 2 (`cfa4-qdm2`): one packet is one superblock; `extra` rebuilds the decoder
+    /// on a reset.
+    Qdm2 {
+        dec: Box<cfa4_qdm2::Decoder>,
+        extra: Vec<u8>,
+    },
 }
+
+/// Packets between two saved decoder states (see [`Checkpoints`]).
+pub const CHECKPOINT_INTERVAL: usize = 250;
+
+/// Decoder states saved every [`CHECKPOINT_INTERVAL`] packets, for codecs whose state never
+/// converges after a jump: AMR's long-term predictor carries any difference on for as long as
+/// the speech is voiced, so no fixed pre-roll gives the continuous decode back. A jump restores
+/// the nearest earlier state (decoding from the start when there is none yet) and decodes
+/// forward, so every read equals playback from the start.
+#[derive(Default)]
+pub struct Checkpoints(std::collections::BTreeMap<usize, PacketDecoder>);
+
+impl Checkpoints {
+    /// Prepares `d` for a jump to packet `i`: the first packet to decode, or `None` when `d`'s
+    /// codec does not use checkpoints (the caller resets and pre-rolls as usual).
+    pub fn restore(&self, d: &mut PacketDecoder, i: usize) -> Option<usize> {
+        d.snapshot()?;
+        match self.0.range(..=i).next_back().and_then(|(&k, cp)| Some((k, cp.snapshot()?))) {
+            Some((k, cp)) => {
+                *d = cp;
+                Some(k)
+            }
+            None => {
+                d.reset();
+                Some(0)
+            }
+        }
+    }
+
+    /// Call before decoding packet `next`: saves `d`'s state at every interval.
+    pub fn record(&mut self, d: &PacketDecoder, next: usize) {
+        if next.is_multiple_of(CHECKPOINT_INTERVAL)
+            && !self.0.contains_key(&next)
+            && let Some(cp) = d.snapshot()
+        {
+            self.0.insert(next, cp);
+        }
+    }
+}
+
+/// G.722 packets decoded before a random-access target: its adaptive quantizers and predictors
+/// settle within a few hundred samples, so a seek converges onto the continuous decode.
+pub const G722_PRE_ROLL_PACKETS: usize = 8;
 
 /// Opus always decodes at 48 kHz (RFC 7845 §5.1: the input rate in the header is informational).
 pub const OPUS_RATE: u32 = 48_000;
+
+/// DTS frames decoded before a random-access target. DTS-HD Master Audio may smooth its peak bit
+/// rate by delaying lossless frames (`xll_delay_nframes`) behind a sync point: from one packet
+/// back the decoder would still be buffering at the target and give silence there.
+pub const DTS_PRE_ROLL_PACKETS: usize = 16;
 
 /// Opus pre-roll decoded before a random-access target, in 48 kHz frames: 320 ms.
 ///
@@ -105,13 +247,13 @@ pub struct PacketDecoder {
 }
 
 impl PacketDecoder {
-    pub fn new(codec: CodecType, sample_rate: u32, extra: Option<Vec<u8>>) -> Result<Self> {
-        let mut p = CodecParameters::new();
+    pub fn new(codec: AudioCodecId, sample_rate: u32, extra: Option<Vec<u8>>) -> Result<Self> {
+        let mut p = AudioCodecParameters::new();
         p.for_codec(codec).with_sample_rate(sample_rate);
         if let Some(x) = extra {
             p.with_extra_data(x.into_boxed_slice());
         }
-        let dec = symphonia::default::get_codecs().make(&p, &DecoderOptions::default()).map_err(|e| CodecError::Unsupported(e.to_string()))?;
+        let dec = SymphoniaDecoder::new(&p, false)?;
         Ok(Self { inner: Inner::Symphonia(dec), channels: 0 })
     }
     /// AAC: our decoder for AAC-LC and the AAC-LC core of HE-AAC (v1/v2); symphonia for other
@@ -122,7 +264,10 @@ impl PacketDecoder {
             let up = upsamples_core(dec.sample_rate(), sample_rate).then(|| Box::new(Upsample2x::new(dec.channels())));
             return Ok(Self { inner: Inner::Aac { dec: Box::new(dec), asc: asc.to_vec(), up }, channels: 0 });
         }
-        Self::new(CODEC_TYPE_AAC, sample_rate, Some(asc.to_vec()))
+        if let Ok(dec) = cfa4_aac::usac::UsacDecoder::new(asc) {
+            return Ok(Self { inner: Inner::Usac { dec: Box::new(dec), asc: asc.to_vec() }, channels: 0 });
+        }
+        Self::new(CODEC_ID_AAC, sample_rate, Some(asc.to_vec()))
     }
     /// Opus from an `OpusHead` (Matroska `CodecPrivate`, Ogg) or a `dOps` box payload. Output is
     /// 48 kHz; pre-skip is *not* trimmed here (Matroska `CodecDelay` / MP4 edit lists do that).
@@ -138,7 +283,7 @@ impl PacketDecoder {
     pub fn mpeg_audio(layer: u8, sample_rate: u32) -> Result<Self> {
         let codec = match layer {
             1 | 2 => return Ok(Self { inner: Inner::Mpa(Box::default()), channels: 0 }),
-            _ => CODEC_TYPE_MP3,
+            _ => CODEC_ID_MP3,
         };
         Self::new(codec, sample_rate, None)
     }
@@ -167,6 +312,69 @@ impl PacketDecoder {
     pub fn ac3() -> Result<Self> {
         Ok(Self { inner: Inner::Ac3(Box::new(cfa4_ac3::Decoder::new())), channels: 0 })
     }
+    /// DTS (core, DTS-HD High Resolution, DTS-HD Master Audio). Packets hold whole frames.
+    pub fn dts() -> Self {
+        Self { inner: Inner::Dts(Box::default()), channels: 0 }
+    }
+    /// Packets to decode before a random-access target when the codec has no pre-roll of its
+    /// own: one, or [`DTS_PRE_ROLL_PACKETS`] for DTS.
+    pub fn pre_roll_packets(&self) -> usize {
+        match &self.inner {
+            Inner::Dts(_) => DTS_PRE_ROLL_PACKETS,
+            Inner::Adpcm(d) if *d.codec() == cfa4_adpcm::Codec::G722 => G722_PRE_ROLL_PACKETS,
+            _ => 1,
+        }
+    }
+    /// Dolby TrueHD and MLP. After a reset nothing decodes until the next major sync: callers
+    /// pre-roll [`cfa4_truehd::cfa4::MAJOR_SYNC_INTERVAL`] access units (see [`truehd_preroll`]).
+    pub fn truehd() -> Self {
+        Self { inner: Inner::TrueHd(Box::default()), channels: 0 }
+    }
+    /// G.711, G.722, IMA or Microsoft ADPCM with `channels` channels.
+    pub fn adpcm(codec: cfa4_adpcm::Codec, channels: usize) -> Result<Self> {
+        let d = cfa4_adpcm::Decoder::new(codec, channels).map_err(|e| CodecError::Unsupported(e.to_string()))?;
+        Ok(Self { inner: Inner::Adpcm(Box::new(d)), channels })
+    }
+    /// Apple MACE 3:1 or 6:1 with `channels` channels.
+    pub fn mace(version: cfa4_mace::Version, channels: usize) -> Result<Self> {
+        let d = cfa4_mace::Decoder::new(version, channels).map_err(|e| CodecError::Unsupported(e.to_string()))?;
+        Ok(Self { inner: Inner::Mace(Box::new(d)), channels })
+    }
+    /// A copy of the decoder state, for codecs that seek through [`Checkpoints`] (AMR, TrueSpeech).
+    pub fn snapshot(&self) -> Option<Self> {
+        match &self.inner {
+            Inner::Amr(d) => Some(Self { inner: Inner::Amr(d.clone()), channels: self.channels }),
+            Inner::TrueSpeech(d) => Some(Self { inner: Inner::TrueSpeech(d.clone()), channels: self.channels }),
+            Inner::Mace(d) => Some(Self { inner: Inner::Mace(d.clone()), channels: self.channels }),
+            _ => None,
+        }
+    }
+    /// DSP Group TrueSpeech (8 kHz mono).
+    pub fn truespeech() -> Self {
+        Self { inner: Inner::TrueSpeech(Box::default()), channels: 1 }
+    }
+    /// QDesign Music 2 from the QuickTime sample description (it holds the `QDCA` configuration).
+    pub fn qdm2(extra: &[u8]) -> Result<Self> {
+        let d = cfa4_qdm2::Decoder::new(extra).map_err(|e| CodecError::Unsupported(format!("QDM2: {e}")))?;
+        let channels = d.channels;
+        Ok(Self { inner: Inner::Qdm2 { dec: Box::new(d), extra: extra.to_vec() }, channels })
+    }
+    /// AMR wideband (`wide`) or narrowband, mono.
+    pub fn amr(wide: bool) -> Self {
+        Self { inner: Inner::Amr(cfa4_amr::Decoder::new(wide)), channels: 1 }
+    }
+    /// TTA (Matroska `A_TTA1`) with the track's channels, bits per sample and rate.
+    pub fn tta(channels: u16, bits: u16, sample_rate: u32) -> Result<Self> {
+        let info = cfa4_tta::Info { format: cfa4_tta::FORMAT_SIMPLE, channels, bits, sample_rate, samples: u32::MAX };
+        let d = cfa4_tta::Decoder::new(info, None).map_err(|e| CodecError::Unsupported(format!("TTA: {e}")))?;
+        Ok(Self { inner: Inner::Tta(d), channels: usize::from(channels) })
+    }
+    /// ATRAC1 (Matroska `A_ATRAC/AT1`) with the track's channel count.
+    pub fn atrac1(channels: usize) -> Result<Self> {
+        let d = cfa4_realaudio::atrac1::Decoder::new(channels, cfa4_realaudio::atrac1::SU_SIZE.saturating_mul(channels))
+            .map_err(|e| CodecError::Unsupported(format!("ATRAC1: {e}")))?;
+        Ok(Self { inner: Inner::Atrac1(Box::new(d)), channels })
+    }
     /// Whether this decodes Opus (which needs [`OPUS_PRE_ROLL`] of pre-roll after a seek).
     pub fn is_opus(&self) -> bool {
         matches!(self.inner, Inner::Opus { .. })
@@ -177,10 +385,16 @@ impl PacketDecoder {
             C::Aac(a) => Self::aac(&a.asc, if rate > 0 { rate } else { a.sample_rate }),
             C::Mp3 => Ok(Self::lazy_mpeg_audio(rate)),
             C::Ac3 { .. } | C::Eac3 { .. } => Self::ac3(),
-            C::Alac { cookie } => Self::new(CODEC_TYPE_ALAC, rate, Some(cookie.clone())),
+            C::Dts { .. } => Ok(Self::dts()),
+            C::TrueHd { .. } => Ok(Self::truehd()),
+            C::Alac { cookie } => Self::new(CODEC_ID_ALAC, rate, Some(cookie.clone())),
             // the decoder needs the STREAMINFO body: `dfLa` holds it after the 4-byte block header
-            C::Flac(f) => Self::new(CODEC_TYPE_FLAC, rate, f.metadata_blocks.get(4..38).map(<[u8]>::to_vec)),
+            C::Flac(f) => Self::new(CODEC_ID_FLAC, rate, f.metadata_blocks.get(4..38).map(<[u8]>::to_vec)),
             C::Opus(o) => Self::opus(cfa4_opus::OpusHead::from_dops(&o.to_bytes()).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?),
+            C::Unknown { fourcc, raw } if fourcc.0 == *b"QDM2" => Self::qdm2(raw),
+            C::Unknown { fourcc, .. } if fourcc.0 == *b"samr" => Ok(Self::amr(false)),
+            C::Unknown { fourcc, .. } if fourcc.0 == *b"sawb" => Ok(Self::amr(true)),
+            C::Unknown { fourcc, .. } if fourcc.0 == *b"a3ds" => Err(CodecError::Unsupported(AURO_CX_UNSUPPORTED.into())),
             other => Err(CodecError::Unsupported(format!("{} audio", other.name()))),
         }
     }
@@ -200,6 +414,12 @@ impl PacketDecoder {
                 self.channels = out.len();
                 return Ok(out);
             }
+            Inner::Usac { dec, .. } => {
+                let out = dec.decode(data).map_err(|e| CodecError::Decode(e.to_string()))?;
+                let out = reorder(out, aac_to_wav_order(dec.config().channel_configuration_index));
+                self.channels = out.len();
+                return Ok(out);
+            }
             Inner::Opus { dec, order } => {
                 // A corrupt packet is concealed like a lost one (keeps timing and decoder state).
                 let out = match dec.decode(Some(data)) {
@@ -215,12 +435,13 @@ impl PacketDecoder {
             Inner::MpegPending(_) => return Err(CodecError::Decode("MPEG audio: no frame header".into())),
             Inner::Ac3(d) => {
                 // a packet may hold several syncframes (MP4 / Matroska); E-AC-3 dependent
-                // substreams and further programs decode to no channels and are skipped
+                // substreams join their program (7.1), further programs decode to no channels and
+                // are skipped
                 let mut out: Vec<Vec<f32>> = Vec::new();
                 let mut p = 0;
                 while p < data.len() {
-                    let f = d.decode(&data[p..]).map_err(|e| CodecError::Decode(e.to_string()))?;
-                    p += f.header.frame_bytes;
+                    let (f, used) = d.decode_program(&data[p..]).map_err(|e| CodecError::Decode(e.to_string()))?;
+                    p += used;
                     if f.channels.is_empty() {
                         continue;
                     }
@@ -234,6 +455,51 @@ impl PacketDecoder {
                 }
                 self.channels = out.len();
                 return Ok(out);
+            }
+            Inner::Dts(d) => {
+                let out = d.decode_packet(data).map_err(|e| CodecError::Decode(e.to_string()))?.channels;
+                self.channels = out.len();
+                return Ok(out);
+            }
+            Inner::TrueHd(d) => {
+                let out = d.decode(data).map_err(|e| CodecError::Decode(e.to_string()))?.channels;
+                self.channels = out.len();
+                return Ok(out);
+            }
+            Inner::Adpcm(d) => {
+                let planes = d.decode(data).map_err(|e| CodecError::Decode(e.to_string()))?;
+                return Ok(planes.into_iter().map(|p| p.into_iter().map(|s| f32::from(s) / 32768.0).collect()).collect());
+            }
+            Inner::Mace(d) => {
+                let planes = d.decode(data).map_err(|e| CodecError::Decode(format!("MACE: {e}")))?;
+                return Ok(planes.into_iter().map(|p| p.into_iter().map(|s| f32::from(s) / 32768.0).collect()).collect());
+            }
+            Inner::Tta(d) => {
+                let planes = d.decode_packet(data).map_err(|e| CodecError::Decode(format!("TTA: {e}")))?;
+                let info = *d.info();
+                return Ok(planes.into_iter().map(|p| p.into_iter().map(|v| info.to_f32(v)).collect()).collect());
+            }
+            Inner::Atrac1(d) => return d.decode(data).map_err(|e| CodecError::Decode(format!("ATRAC1: {e}"))),
+            Inner::TrueSpeech(d) => {
+                let pcm = d.decode(data).map_err(|e| CodecError::Decode(e.to_string()))?;
+                self.channels = 1;
+                return Ok(vec![pcm.into_iter().map(|s| f32::from(s) / 32768.0).collect()]);
+            }
+            Inner::Qdm2 { dec, .. } => {
+                let pcm = dec.decode(data).map_err(|e| CodecError::Decode(format!("QDM2: {e}")))?;
+                let ch = dec.channels.max(1);
+                self.channels = ch;
+                let mut out = vec![Vec::with_capacity(pcm.len() / ch); ch];
+                for (i, v) in pcm.into_iter().enumerate() {
+                    out[i % ch].push(f32::from(v) / 32768.0);
+                }
+                return Ok(out);
+            }
+            Inner::Amr(d) => {
+                let mut pcm = Vec::new();
+                d.decode_packet(data, &mut pcm).map_err(|e| CodecError::Decode(format!("AMR: {e}")))?;
+                self.channels = 1;
+                return Ok(vec![pcm.into_iter().map(|s| f32::from(s) / 32768.0).collect()]);
             }
             Inner::Mpa(d) => {
                 // a packet holds one frame or several; a damaged first frame is an error, damage
@@ -261,21 +527,9 @@ impl PacketDecoder {
                 return Ok(out);
             }
         };
-        let pkt = Packet::new_from_slice(0, ts, 0, data);
-        let buf = dec.decode(&pkt).map_err(|e| CodecError::Decode(e.to_string()))?;
-        let spec = *buf.spec();
-        let ch = spec.channels.count().max(1);
-        self.channels = ch;
-        let mut sb = SampleBuffer::<f32>::new(buf.capacity() as u64, spec);
-        sb.copy_interleaved_ref(buf);
-        let s = sb.samples();
-        let n = s.len() / ch;
-        let mut out = vec![Vec::with_capacity(n); ch];
-        for i in 0..n {
-            for (c, o) in out.iter_mut().enumerate() {
-                o.push(s[i * ch + c]);
-            }
-        }
+        let pkt = Packet::new(0, Timestamp::new(i64::try_from(ts).unwrap_or(i64::MAX)), SymDuration::new(0), data);
+        let out = dec.decode(&pkt)?.map_err(|e| CodecError::Decode(e.to_string()))?;
+        self.channels = out.len();
         Ok(out)
     }
     pub fn reset(&mut self) {
@@ -288,11 +542,36 @@ impl PacketDecoder {
                     up.reset();
                 }
             }
+            Inner::Usac { dec, asc } => {
+                if let Ok(d) = cfa4_aac::usac::UsacDecoder::new(asc) {
+                    **dec = d;
+                }
+            }
             Inner::Mpa(d) => d.reset(),
             Inner::Opus { dec, .. } => dec.reset(),
-            Inner::Symphonia(d) => d.reset(),
+            Inner::Symphonia(d) => {
+                // The legacy reset API cannot return an error. Log it now and keep the failure
+                // latched so the next decode reports it to the caller as well.
+                if !d.failed
+                    && let Err(error) = d.call("resetting Symphonia", |decoder| decoder.reset())
+                {
+                    log::error!("{error}");
+                }
+            }
             Inner::Ac3(d) => d.reset(),
-            Inner::AacPending | Inner::MpegPending(_) => {}
+            Inner::Dts(d) => d.reset(),
+            Inner::TrueHd(d) => d.reset(),
+            Inner::Adpcm(d) => d.reset(),
+            Inner::Mace(d) => d.reset(),
+            Inner::Amr(d) => d.reset(),
+            Inner::TrueSpeech(d) => d.reset(),
+            Inner::Qdm2 { dec, extra } => {
+                if let Ok(fresh) = cfa4_qdm2::Decoder::new(extra) {
+                    **dec = fresh;
+                }
+            }
+            Inner::Atrac1(d) => d.reset(),
+            Inner::AacPending | Inner::MpegPending(_) | Inner::Tta(_) => {}
         }
     }
 }
@@ -312,7 +591,9 @@ pub fn mpeg_audio_layer(frame: &[u8]) -> Option<u8> {
 /// AAC-LC config at 24 kHz or less) SBR is only visible as fill-element data in the access units,
 /// so the first ones are decoded to look for it. `None` if `asc` is not one our decoder reads.
 pub fn aac_output_rate<'a>(asc: &[u8], first_units: impl IntoIterator<Item = &'a [u8]>) -> Option<u32> {
-    let mut dec = cfa4_aac::Decoder::new(asc).ok()?;
+    let Ok(mut dec) = cfa4_aac::Decoder::new(asc) else {
+        return cfa4_aac::usac::UsacDecoder::new(asc).ok().map(|d| d.sample_rate());
+    };
     let core = dec.sample_rate();
     if let Some(ext) = dec.config().extension_sample_rate {
         return Some(ext);
@@ -333,6 +614,12 @@ fn upsamples_core(core: u32, rate: u32) -> bool {
     core.checked_mul(2) == Some(rate)
 }
 
+/// Samples to decode before a random-access position in a TrueHD / MLP stream at `rate`, so the
+/// decoder has met a major sync by then.
+pub fn truehd_preroll(rate: u32) -> i64 {
+    cfa4_truehd::cfa4::samples_per_au(rate).unwrap_or(160) * cfa4_truehd::cfa4::MAJOR_SYNC_INTERVAL
+}
+
 /// A codec whose packets all decode to the same number of samples (see [`fixed_packet_samples`]).
 #[derive(Clone, Copy, Debug)]
 pub enum FixedFrames<'a> {
@@ -345,6 +632,8 @@ pub enum FixedFrames<'a> {
     /// E-AC-3 packets of whole syncframes (MP4, Matroska): an access unit may hold several
     /// syncframes and dependent substreams.
     Eac3,
+    /// DTS packets of whole frames (a core frame and its extension substream).
+    Dts,
 }
 
 /// Samples each packet decodes to at the stream's output `rate`, for codecs where that is the same
@@ -353,10 +642,14 @@ pub enum FixedFrames<'a> {
 /// syncframes of the program we decode in `first`. `None` when it is not known: an AAC
 /// configuration our decoder does not read, a header that does not parse, or a header whose rate
 /// is not `rate`.
-pub fn fixed_packet_samples(codec: FixedFrames, first: &[u8], rate: u32) -> Option<i64> {
+pub fn fixed_packet_samples(codec: FixedFrames<'_>, first: &[u8], rate: u32) -> Option<i64> {
     let mpegts = match codec {
         FixedFrames::Aac(asc) => {
-            let core = cfa4_aac::Decoder::new(asc).ok()?.sample_rate();
+            let Ok(dec) = cfa4_aac::Decoder::new(asc) else {
+                let usac = cfa4_aac::usac::UsacDecoder::new(asc).ok()?;
+                return (usac.sample_rate() == rate).then_some(usac.frame_length() as i64);
+            };
+            let core = dec.sample_rate();
             return Some(if upsamples_core(core, rate) { 2048 } else { 1024 });
         }
         FixedFrames::Eac3 => {
@@ -372,6 +665,13 @@ pub fn fixed_packet_samples(codec: FixedFrames, first: &[u8], rate: u32) -> Opti
                 p += h.frame_bytes;
             }
             return i64::try_from(samples).ok().filter(|&n| n > 0);
+        }
+        FixedFrames::Dts => {
+            // DTS-HD may decode at another rate than its core (96 kHz over a 48 kHz core): the
+            // decode of `first` says what a packet gives
+            let d = cfa4_dts::cfa4::Decoder::new().decode_packet(first).ok()?;
+            let n = d.channels.first().map_or(0, Vec::len);
+            return (d.sample_rate == rate).then_some(n as i64).filter(|&n| n > 0);
         }
         FixedFrames::MpegAudio => cfa4_mpegts::Codec::MpegAudio,
         FixedFrames::Ac3 => cfa4_mpegts::Codec::Ac3,
@@ -524,13 +824,13 @@ pub struct LatmConfig {
 
 const AAC_RATES: [u32; 13] = [96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000, 12_000, 11_025, 8_000, 7_350];
 
-fn latm_value(r: &mut cfa4_bitstream::BitReader) -> Option<u32> {
+fn latm_value(r: &mut cfa4_bitstream::BitReader<'_>) -> Option<u32> {
     let n = r.read_bits(2).ok()? + 1;
     r.read_bits(8 * n).ok()
 }
 
 /// StreamMuxConfig after `audioMuxVersion`, leaving the reader after it.
-fn stream_mux_config(r: &mut cfa4_bitstream::BitReader) -> Option<LatmConfig> {
+fn stream_mux_config(r: &mut cfa4_bitstream::BitReader<'_>) -> Option<LatmConfig> {
     let version = r.read_bits(1).ok()?;
     let version_a = if version == 1 { r.read_bits(1).ok()? } else { 0 };
     if version_a != 0 {
@@ -797,6 +1097,16 @@ pub struct AudioFileSource {
 
 impl AudioFileSource {
     pub fn decode(name: &str, bytes: Arc<[u8]>) -> Result<Self> {
+        Self::decode_with(name, bytes, SymphoniaDecoder::new)
+    }
+
+    fn decode_with(name: &str, bytes: Arc<[u8]>, make_decoder: impl FnOnce(&AudioCodecParameters, bool) -> Result<SymphoniaDecoder>) -> Result<Self> {
+        // Probing, demuxing, decoder construction and sample conversion can all see hostile input.
+        // Everything owned by this attempt is discarded if it unwinds; no partial source escapes.
+        guard_audio(&format!("opening {name}"), || Self::decode_inner(name, bytes, make_decoder))
+    }
+
+    fn decode_inner(name: &str, bytes: Arc<[u8]>, make_decoder: impl FnOnce(&AudioCodecParameters, bool) -> Result<SymphoniaDecoder>) -> Result<Self> {
         let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
         if matches!(ext.as_str(), "mp2" | "mp3")
             && let Some((layer, rate, samples)) = decode_mpeg_layer12(&bytes)
@@ -807,12 +1117,265 @@ impl AudioFileSource {
                 kind: MediaKind::AudioOnly,
                 duration: Tick::from_units(frames as i64, rate as i64),
                 video: None,
-                audio_streams: vec![AudioStreamInfo { sample_rate: rate, channels: samples.len() as u32, codec: format!("MP{layer}"), bits_per_sample: None }],
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: rate,
+                    channels: samples.len() as u32,
+                    codec: format!("MP{layer}"),
+                    bits_per_sample: None,
+                    speakers: Vec::new(),
+                }],
                 container: ext.to_uppercase(),
                 start_timecode: None,
                 file_size: Some(bytes.len() as u64),
             };
             return Ok(Self { info, rate, samples });
+        }
+        if matches!(ext.as_str(), "dts" | "dtshd") {
+            let (rate, codec, samples) = decode_raw_dts(&bytes)?.ok_or_else(|| CodecError::Decode(format!("{name}: no DTS frames")))?;
+            let frames = samples.first().map_or(0, Vec::len);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, rate as i64),
+                video: None,
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: rate,
+                    channels: samples.len() as u32,
+                    codec: codec.into(),
+                    // `..Default` keeps this literal valid whatever fields later PRs add (#323 adds `speakers`).
+                    ..AudioStreamInfo::default()
+                }],
+                container: "DTS".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate, samples });
+        }
+        if matches!(ext.as_str(), "amr" | "awb") {
+            let (pcm, rate) = cfa4_amr::decode_file(&bytes).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let wide = rate == cfa4_amr::wb::SAMPLE_RATE;
+            let samples = vec![pcm.into_iter().map(|s| f32::from(s) / 32768.0).collect::<Vec<f32>>()];
+            let frames = samples.first().map_or(0, Vec::len);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: rate,
+                    channels: 1,
+                    codec: if wide { "AMR-WB" } else { "AMR-NB" }.into(),
+                    ..AudioStreamInfo::default()
+                }],
+                container: "AMR".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate, samples });
+        }
+        if ext == "qcp" {
+            let pcm = cfa4_qcelp::decode_file(&bytes).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let rate = cfa4_qcelp::SAMPLE_RATE;
+            let frames = pcm.len();
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo { sample_rate: rate, channels: 1, codec: "QCELP".into(), ..AudioStreamInfo::default() }],
+                container: "QCP".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate, samples: vec![pcm] });
+        }
+        if ext == "shn" {
+            let (shn, planes) = cfa4_shorten::decode_file(&bytes).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let samples: Vec<Vec<f32>> = planes.into_iter().map(|p| p.into_iter().map(|v| shn.to_f32(v)).collect()).collect();
+            let frames = samples.first().map_or(0, Vec::len);
+            let rate = shn.sample_rate.max(1);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: rate,
+                    channels: samples.len() as u32,
+                    codec: "Shorten".into(),
+                    bits_per_sample: Some(u32::from(shn.bits_per_sample)),
+                    ..AudioStreamInfo::default()
+                }],
+                container: "Shorten".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate, samples });
+        }
+        if ext == "acm" {
+            let (acm, pcm) = cfa4_acm::decode_file(&bytes).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let ch = acm.channels as usize;
+            let samples: Vec<Vec<f32>> = (0..ch).map(|c| pcm.iter().skip(c).step_by(ch).map(|&v| f32::from(v) / 32768.0).collect()).collect();
+            let frames = samples.first().map_or(0, Vec::len);
+            let rate = acm.sample_rate.max(1);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: rate,
+                    channels: acm.channels,
+                    codec: "Interplay ACM".into(),
+                    bits_per_sample: Some(16),
+                    ..AudioStreamInfo::default()
+                }],
+                container: "Interplay ACM".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate, samples });
+        }
+        if ext == "tak" {
+            let (tak, planes) = cfa4_tak::decode_file(&bytes).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let samples: Vec<Vec<f32>> = planes.into_iter().map(|p| p.into_iter().map(|v| tak.to_f32(v)).collect()).collect();
+            let frames = samples.first().map_or(0, Vec::len);
+            let rate = tak.sample_rate.max(1);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: rate,
+                    channels: samples.len() as u32,
+                    codec: "TAK".into(),
+                    bits_per_sample: Some(u32::from(tak.bits_per_sample)),
+                    ..AudioStreamInfo::default()
+                }],
+                container: "TAK".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate, samples });
+        }
+        if ext == "g729" {
+            let pcm = cfa4_g729::decode_file(&bytes).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let rate = cfa4_g729::SAMPLE_RATE;
+            let samples = vec![pcm.into_iter().map(|s| f32::from(s) / 32768.0).collect::<Vec<f32>>()];
+            let frames = samples.first().map_or(0, Vec::len);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo { sample_rate: rate, channels: 1, codec: "G.729".into(), ..AudioStreamInfo::default() }],
+                container: "G.729".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate, samples });
+        }
+        if ext == "lbc" {
+            let pcm = cfa4_ilbc::decode_file(&bytes).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let rate = cfa4_ilbc::SAMPLE_RATE;
+            let samples = vec![pcm.into_iter().map(|s| f32::from(s) / 32768.0).collect::<Vec<f32>>()];
+            let frames = samples.first().map_or(0, Vec::len);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo { sample_rate: rate, channels: 1, codec: "iLBC".into(), ..AudioStreamInfo::default() }],
+                container: "iLBC".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate, samples });
+        }
+        if ext == "tta" {
+            let (tta, planes) = cfa4_tta::decode_file(&bytes, None).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let samples: Vec<Vec<f32>> = planes.into_iter().map(|p| p.into_iter().map(|v| tta.to_f32(v)).collect()).collect();
+            let frames = samples.first().map_or(0, Vec::len);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(tta.sample_rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: tta.sample_rate,
+                    channels: samples.len() as u32,
+                    codec: "TTA".into(),
+                    bits_per_sample: Some(u32::from(tta.bits)),
+                    ..AudioStreamInfo::default()
+                }],
+                container: "TTA".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate: tta.sample_rate, samples });
+        }
+        if ext == "adx" {
+            let (adx, planes) = cfa4_adx::decode_file(&bytes).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let samples: Vec<Vec<f32>> = planes.into_iter().map(|p| p.into_iter().map(cfa4_adx::Header::to_f32).collect()).collect();
+            let frames = samples.first().map_or(0, Vec::len);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(adx.sample_rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: adx.sample_rate,
+                    channels: samples.len() as u32,
+                    codec: "CRI ADX".into(),
+                    ..AudioStreamInfo::default()
+                }],
+                container: "CRI ADX".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate: adx.sample_rate, samples });
+        }
+        if ext == "hca" {
+            // An encrypted stream needs its key, which this opener has no way to take: it is refused.
+            let (hca, samples, _damaged) = cfa4_hca::decode_file(&bytes, None).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let frames = samples.first().map_or(0, Vec::len);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(hca.sample_rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: hca.sample_rate,
+                    channels: samples.len() as u32,
+                    codec: "CRI HCA".into(),
+                    ..AudioStreamInfo::default()
+                }],
+                container: "CRI HCA".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate: hca.sample_rate, samples });
+        }
+        if ext == "mpc" {
+            let (mpc, samples) = cfa4_musepack::decode_file(&bytes).map_err(|e| CodecError::Decode(format!("{name}: {e}")))?;
+            let frames = samples.first().map_or(0, Vec::len);
+            let info = MediaInfo {
+                name: name.to_string(),
+                kind: MediaKind::AudioOnly,
+                duration: Tick::from_units(frames as i64, i64::from(mpc.sample_rate)),
+                video: None,
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: mpc.sample_rate,
+                    channels: samples.len() as u32,
+                    codec: format!("Musepack SV{}", mpc.stream_version),
+                    ..AudioStreamInfo::default()
+                }],
+                container: "Musepack".into(),
+                start_timecode: None,
+                file_size: Some(bytes.len() as u64),
+            };
+            return Ok(Self { info, rate: mpc.sample_rate, samples });
         }
         if ext == "aac" {
             let (rate, samples) = decode_adts(&bytes)?.ok_or_else(|| CodecError::Decode(format!("{name}: no ADTS AAC frames")))?;
@@ -822,7 +1385,13 @@ impl AudioFileSource {
                 kind: MediaKind::AudioOnly,
                 duration: Tick::from_units(frames as i64, rate as i64),
                 video: None,
-                audio_streams: vec![AudioStreamInfo { sample_rate: rate, channels: samples.len() as u32, codec: "AAC".into(), bits_per_sample: None }],
+                audio_streams: vec![AudioStreamInfo {
+                    sample_rate: rate,
+                    channels: samples.len() as u32,
+                    codec: "AAC".into(),
+                    bits_per_sample: None,
+                    speakers: Vec::new(),
+                }],
                 container: "ADTS".into(),
                 start_timecode: None,
                 file_size: Some(bytes.len() as u64),
@@ -834,39 +1403,34 @@ impl AudioFileSource {
         hint.with_extension(&ext);
         // gapless: trim the encoder delay/padding that MP3 (LAME/Xing tag) files declare, so audio lands on the timeline where other editors put it.
         // MP3 only: the other formats' timing (AAC priming in MP4 edit lists, …) is handled elsewhere and checked against ffmpeg.
-        let fmt_opts = FormatOptions { enable_gapless: ext == "mp3", ..FormatOptions::default() };
-        let probed =
-            symphonia::default::get_probe().format(&hint, mss, &fmt_opts, &MetadataOptions::default()).map_err(|e| CodecError::Unsupported(e.to_string()))?;
-        let mut format = probed.format;
-        let track = format.default_track().ok_or_else(|| CodecError::Unsupported("no audio track".into()))?.clone();
-        let rate = track.codec_params.sample_rate.unwrap_or(48_000);
-        let mut dec =
-            symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default()).map_err(|e| CodecError::Unsupported(e.to_string()))?;
+        let mut format = symphonia::default::get_probe()
+            .probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())
+            .map_err(|e| CodecError::Unsupported(e.to_string()))?;
+        let track = format.default_track(TrackType::Audio).ok_or_else(|| CodecError::Unsupported("no audio track".into()))?.clone();
+        let params = track.codec_params.as_ref().and_then(|p| p.audio()).ok_or_else(|| CodecError::Unsupported("no audio track".into()))?.clone();
+        let rate = params.sample_rate.unwrap_or(48_000);
+        let mut dec = make_decoder(&params, ext == "mp3")?;
         let mut samples: Vec<Vec<f32>> = Vec::new();
-        while let Ok(pkt) = format.next_packet() {
-            if pkt.track_id() != track.id {
+        while let Ok(Some(pkt)) = format.next_packet() {
+            if pkt.track_id != track.id {
                 continue;
             }
-            let Ok(buf) = dec.decode(&pkt) else { continue };
-            let spec = *buf.spec();
-            let ch = spec.channels.count().max(1);
+            let Ok(channels) = dec.decode(&pkt)? else { continue };
             if samples.is_empty() {
-                samples = vec![Vec::new(); ch];
+                samples = vec![Vec::new(); channels.len()];
             }
-            let mut sb = SampleBuffer::<f32>::new(buf.capacity() as u64, spec);
-            sb.copy_interleaved_ref(buf);
-            for (i, v) in sb.samples().iter().enumerate() {
-                if let Some(c) = samples.get_mut(i % ch) {
-                    c.push(*v);
-                }
+            for (out, channel) in samples.iter_mut().zip(channels) {
+                out.extend(channel);
             }
         }
         if samples.is_empty() {
             return Err(CodecError::Decode("no audio decoded".into()));
         }
         let frames = samples[0].len();
-        let codec_name =
-            symphonia::default::get_codecs().get_codec(track.codec_params.codec).map(|d| d.short_name.to_uppercase()).unwrap_or_else(|| ext.to_uppercase());
+        let codec_name = symphonia::default::get_codecs()
+            .get_audio_decoder(params.codec)
+            .map(|d| d.codec.info.short_name.to_uppercase())
+            .unwrap_or_else(|| ext.to_uppercase());
         let info = MediaInfo {
             name: name.to_string(),
             kind: MediaKind::AudioOnly,
@@ -876,7 +1440,8 @@ impl AudioFileSource {
                 sample_rate: rate,
                 channels: samples.len() as u32,
                 codec: codec_name,
-                bits_per_sample: track.codec_params.bits_per_sample,
+                bits_per_sample: params.bits_per_sample,
+                speakers: Vec::new(),
             }],
             container: ext.to_uppercase(),
             start_timecode: None,
@@ -898,7 +1463,12 @@ fn id3v2_len(bytes: &[u8]) -> usize {
     }
 }
 
-/// Most samples (all channels together) a standalone ADTS file decodes into memory: 4 GiB of f32,
+/// Why an Auro-CX track (MP4 sample entry `a3ds`, #322) does not play: Auro-CX is a codec of its
+/// own, not an Auro-Codec carrier in PCM (`cfa4-auro`), and has no public specification or
+/// open decoder.
+pub const AURO_CX_UNSUPPORTED: &str = "Auro-CX audio (a3ds): there is no public specification or open decoder, so CFA4 cannot decode it";
+
+/// Most samples (all channels together) a standalone ADTS or DTS file decodes into memory: 4 GiB of f32,
 /// about three hours of 48 kHz stereo. Longer files are refused rather than allocated.
 const MAX_ADTS_SAMPLES: usize = 1 << 30;
 
@@ -919,26 +1489,124 @@ fn adts_frame_len(b: &[u8]) -> Option<usize> {
 /// up to the next header, frames with another configuration than the first are skipped, and a
 /// frame that does not decode keeps its duration as silence. HE-AAC is upsampled to its output
 /// rate. `Ok(None)` when no frame decodes.
-fn decode_adts(bytes: &[u8]) -> Result<Option<(u32, Vec<Vec<f32>>)>> {
-    let mut frames: Vec<(Vec<u8>, &[u8])> = Vec::new();
-    let mut p = id3v2_len(bytes);
-    while let Some(rest) = bytes.get(p..).filter(|r| r.len() >= 7) {
-        match adts_frame_len(rest).and_then(|len| Some((len, adts_split(rest.get(..len)?)?))) {
-            Some((len, f)) => {
-                frames.push(f);
-                p += len;
+/// A raw DTS elementary stream (`.dts`, `.dtshd`: core frames, extension substreams or both,
+/// #321) decoded whole: its sample rate, codec label and planar samples in CFA4's WAV order.
+/// Frames of another layout or rate than the first (a damaged or spliced stream) are left out.
+/// `None` when no frame decodes; an error past [`MAX_ADTS_SAMPLES`].
+fn decode_raw_dts(bytes: &[u8]) -> Result<Option<(u32, &'static str, Vec<Vec<f32>>)>> {
+    let mut dec = cfa4_dts::cfa4::Decoder::new();
+    let mut out = cfa4_dts::cfa4::Decoded::default();
+    let mut first_error = None;
+    let mut total = 0usize;
+    // duration of the frames in another layout (ticks) and the silence padded for them (samples)
+    let (mut foreign_ticks, mut padded) = (0u128, 0u128);
+    let stream = cfa4_dts::cfa4::stream_data(bytes);
+    let pieces = stream.chunks(1 << 20).map(Some).chain(std::iter::once(None));
+    for piece in pieces {
+        let frames = match piece {
+            Some(p) => dec.push_frames(p),
+            None => dec.flush_frames(),
+        };
+        for f in frames {
+            let a = f.audio;
+            let Some(n) = a.channels.first().map(Vec::len).filter(|&n| n > 0) else {
+                // a frame that fails before any frame decoded: the stream may still start later
+                // on, but if nothing ever decodes the error is what the import reports
+                first_error = first_error.or(f.error);
+                continue;
+            };
+            if out.channels.is_empty() {
+                out = cfa4_dts::cfa4::Decoded { channels: vec![Vec::new(); a.channels.len()], lossless: true, ..a.clone() };
             }
-            None => p += 1,
+            let other = a.sample_rate != out.sample_rate || a.speakers != out.speakers;
+            // the samples this frame adds to the output, at its rate: counted before they are
+            let added = if other {
+                // the frames in other layouts add up in exact ticks, so many of them at a rate that
+                // does not divide the output's lose no fraction of a sample each
+                let ticks = u128::from(cfa4_time::TICKS_PER_SECOND.unsigned_abs());
+                foreign_ticks = foreign_ticks.saturating_add((n as u128).saturating_mul(ticks) / u128::from(a.sample_rate.max(1)));
+                let owed = foreign_ticks.saturating_mul(u128::from(out.sample_rate)) / ticks;
+                let add = owed.saturating_sub(padded);
+                padded = owed;
+                usize::try_from(add).unwrap_or(usize::MAX)
+            } else {
+                n
+            };
+            total = total.saturating_add(added.saturating_mul(out.channels.len()));
+            if total > MAX_ADTS_SAMPLES {
+                return Err(CodecError::Decode(format!("DTS stream longer than {MAX_ADTS_SAMPLES} samples")));
+            }
+            if other {
+                // one source plays one layout: a frame in another one keeps its duration as
+                // silence, so the audio after it stays in sync
+                let n = added;
+                for o in &mut out.channels {
+                    o.resize(o.len().saturating_add(n), 0.0);
+                }
+                continue;
+            }
+            // a frame that failed after the layout was known comes as silence of its length
+            if f.error.is_none() {
+                out.lossless &= a.lossless;
+            }
+            for (o, c) in out.channels.iter_mut().zip(a.channels) {
+                o.extend(c);
+            }
         }
     }
-    let Some(asc) = frames.first().map(|f| f.0.clone()) else { return Ok(None) };
-    let Some(rate) = aac_output_rate(&asc, frames.iter().take(8).map(|f| f.1)) else { return Ok(None) };
+    if out.channels.first().is_none_or(Vec::is_empty) || out.sample_rate == 0 {
+        return match first_error {
+            Some(e) => Err(CodecError::Decode(e.to_string())),
+            None => Ok(None),
+        };
+    }
+    Ok(Some((out.sample_rate, if out.lossless { "DTS-HD MA" } else { "DTS" }, out.channels)))
+}
+
+fn decode_adts(bytes: &[u8]) -> Result<Option<(u32, Vec<Vec<f32>>)>> {
+    decode_aac_units(&aac_units(bytes.get(id3v2_len(bytes)..).unwrap_or_default()), usize::MAX)
+}
+
+/// The AAC access units of an ADTS or LOAS (LATM, ISO/IEC 14496-3 §1.7.2 AudioSyncStream)
+/// stream, whichever sync word comes first: (AudioSpecificConfig, raw data block) each. Damaged
+/// data is skipped up to the next frame header.
+pub(crate) fn aac_units(bytes: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
+    let mut units = Vec::new();
+    let mut latm: Option<LatmConfig> = None;
+    let mut p = 0usize;
+    while let Some(rest) = bytes.get(p..).filter(|r| r.len() >= 7) {
+        if let Some((len, (asc, raw))) = adts_frame_len(rest).and_then(|len| Some((len, adts_split(rest.get(..len)?)?))) {
+            units.push((asc, raw.to_vec()));
+            p += len;
+            continue;
+        }
+        // LOAS: 11-bit sync word 0x2B7, 13-bit audioMuxLengthBytes, then the AudioMuxElement
+        if rest[0] == 0x56 && rest[1] & 0xE0 == 0xE0 {
+            let len = 3 + ((usize::from(rest[1] & 0x1F) << 8) | usize::from(rest[2]));
+            if let Some(unit) = rest.get(..len).and_then(|f| latm_split(f, &mut latm)) {
+                units.push(unit);
+                p += len;
+                continue;
+            }
+        }
+        p += 1;
+    }
+    units
+}
+
+/// AAC access units decoded with our AAC decoder (HE-AAC upsampled to its output rate), at most
+/// `max_units` of them: (output sample rate, planar samples). Units with another configuration
+/// than the first are skipped, and a unit that does not decode keeps its duration as silence.
+/// `Ok(None)` when nothing decodes; an error past [`MAX_ADTS_SAMPLES`].
+pub(crate) fn decode_aac_units(units: &[(Vec<u8>, Vec<u8>)], max_units: usize) -> Result<Option<(u32, Vec<Vec<f32>>)>> {
+    let Some(asc) = units.first().map(|f| f.0.clone()) else { return Ok(None) };
+    let Some(rate) = aac_output_rate(&asc, units.iter().take(8).map(|f| f.1.as_slice())) else { return Ok(None) };
     let mut dec = PacketDecoder::aac(&asc, rate)?;
     let mut out: Vec<Vec<f32>> = Vec::new();
     let mut total = 0usize;
     let mut last = 0usize;
-    for (cfg, payload) in frames {
-        if cfg != asc {
+    for (cfg, payload) in units.iter().take(max_units) {
+        if *cfg != asc {
             continue;
         }
         let decoded = dec.decode(payload, 0).ok().filter(|c| out.is_empty() || c.len() == out.len());
@@ -961,7 +1629,7 @@ fn decode_adts(bytes: &[u8]) -> Result<Option<(u32, Vec<Vec<f32>>)>> {
         }
         total = total.saturating_add(last.saturating_mul(out.len()));
         if total > MAX_ADTS_SAMPLES {
-            return Err(CodecError::Unsupported("AAC file too long to import as raw ADTS (over 4 GiB decoded): remux it to .m4a".into()));
+            return Err(CodecError::Unsupported("AAC stream too long to import (over 4 GiB decoded): remux it to .m4a".into()));
         }
     }
     Ok(out.first().is_some_and(|c| !c.is_empty()).then_some((rate, out)))
@@ -1017,7 +1685,32 @@ impl MediaSource for AudioFileSource {
 
 pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<std::result::Result<SharedSource, MediaError>> {
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    if !matches!(ext.as_str(), "mp3" | "mp2" | "aac" | "flac" | "ogg" | "oga" | "aif" | "aiff" | "aifc") {
+    if !matches!(
+        ext.as_str(),
+        "mp3"
+            | "mp2"
+            | "aac"
+            | "dts"
+            | "dtshd"
+            | "flac"
+            | "ogg"
+            | "oga"
+            | "aif"
+            | "aiff"
+            | "aifc"
+            | "amr"
+            | "awb"
+            | "tta"
+            | "tak"
+            | "acm"
+            | "g729"
+            | "lbc"
+            | "qcp"
+            | "mpc"
+            | "shn"
+            | "adx"
+            | "hca"
+    ) {
         return None;
     }
     Some(AudioFileSource::decode(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
@@ -1353,5 +2046,18 @@ mod gapless_tests {
     fn mp3_encoder_delay_is_trimmed() {
         let src = AudioFileSource::decode("tagged.mp3", Arc::from(tagged_mp3())).unwrap();
         assert_eq!(src.samples[0].len(), AUDIO_FRAMES * 1152 - (576 + 529));
+    }
+}
+
+#[cfg(test)]
+mod pre_roll_tests {
+    use super::*;
+
+    /// DTS-HD smoothing delays lossless frames behind a sync point: one packet of pre-roll left a
+    /// seek inside the delay silent.
+    #[test]
+    fn dts_primes_more_than_one_packet() {
+        assert_eq!(PacketDecoder::dts().pre_roll_packets(), DTS_PRE_ROLL_PACKETS);
+        assert_eq!(PacketDecoder::lazy_aac().pre_roll_packets(), 1);
     }
 }
