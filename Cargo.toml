@@ -151,7 +151,6 @@ cfa4-tts-text = { path = "crates/tts-text" }
 cfa4-render = { path = "crates/render" }
 cfa4-gpu = { path = "crates/gpu" }
 cfa4-scopes = { path = "crates/scopes" }
-cfa4-objtrack = { path = "crates/objtrack" }
 cfa4-mi = { path = "crates/mi" }
 cfa4-qc = { path = "crates/qc" }
 cfa4-export = { path = "crates/export" }
@@ -161,8 +160,6 @@ cfa4-engine = { path = "crates/engine" }
 cfa4-ui-egui = { path = "crates/ui-egui" }
 cfa4-automation = { path = "crates/automation" }
 cfa4-platform = { path = "crates/platform" }
-cfa4-accel = { path = "crates/accel" }
-cfa4-tasks = { path = "crates/tasks" }
 cfa4-ai-models = { path = "crates/ai-models" }
 cfa4-testkit = { path = "crates/testkit" }
 cfa4-gstreamer = { path = "crates/gstreamer" }
