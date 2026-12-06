@@ -15,6 +15,7 @@ repository = "https://github.com/ubuntuokos/CinemaFundArchitecture4"
 # internal
 cfa4-time = { path = "crates/time" }
 cfa4-geom = { path = "crates/geom" }
+cfa4-objtrack = { path = "crates/objtrack" }
 cfa4-color = { path = "crates/color" }
 cfa4-bitstream = { path = "crates/bitstream" }
 cfa4-isobmff = { path = "crates/isobmff" }

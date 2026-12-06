@@ -286,7 +286,7 @@ A licenc- és hardverfüggő tesztek a `run-minspec.sh` alatt futnak, a referenc
 
 Automatikus letöltés, telepítés, frissítés vagy licencelfogadás; háttérletöltés beleegyezés nélkül; modulonkénti
 letöltő vagy modelltár; kötelező felhő vagy fiók; új adatbázis-motor; Windows, macOS, Android, ARM; az eredeti
-FilmCraft projekt módosítása; aktiválás ellenőrzés nélkül; jóváhagyás nélküli tárhely-áthelyezés.
+CFA4 projekt módosítása; aktiválás ellenőrzés nélkül; jóváhagyás nélküli tárhely-áthelyezés.
 
 ## 11. Mit nem tudtam ellenőrizni
 
