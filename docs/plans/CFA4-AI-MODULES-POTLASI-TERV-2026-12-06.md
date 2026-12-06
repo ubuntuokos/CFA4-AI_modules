@@ -1,6 +1,6 @@
 # Pótlási terv: CFA4-AI_modules és az AI-részek (2026-12-06)
 
-Állapot: **JÓVÁHAGYVA (István, 2026-12-06)**. PR nélkül készült (R1.14a); kódot csak jóváhagyás után írok. Alapja: `CFA4_AI_modules_hianylista_2026-12-06.md` (jóváhagyott).
+Állapot: **FINAL 1.0, JÓVÁHAGYVA (István, 2026-12-06)**. PR nélkül készült (R1.14a); kódot csak jóváhagyás után írok. Alapja: `CFA4_AI_modules_hianylista_2026-12-06.md` (jóváhagyott).
 
 ## Már eldöntött (István, 2026-12-06)
 

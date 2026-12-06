@@ -1,6 +1,6 @@
 # Hiánylista: CFA4-AI_modules és az AI-részek elhelyezése (2026-12-06)
 
-Állapot: **JÓVÁHAGYVA (István, 2026-12-06): a javaslatok elfogadva, rögzítve**; PR nélkül (R1.14a), új PR csak István kifejezett kérésére. Kódot jóváhagyásig nem írok. Kiegészíti a `CFA4_hianylista_es_potlasi_terv_2026-12-06.md` fájlt (CFA4-editor).
+Állapot: **FINAL 1.0, JÓVÁHAGYVA (István, 2026-12-06)**; PR nélkül (R1.14a), új PR csak István kifejezett kérésére. Kódot jóváhagyásig nem írok. Kiegészíti a `CFA4_hianylista_es_potlasi_terv_2026-12-06.md` fájlt (CFA4-editor).
 
 ## 1. Folyik-e a munka a CFA4-AI_modules tárolóban?
 
