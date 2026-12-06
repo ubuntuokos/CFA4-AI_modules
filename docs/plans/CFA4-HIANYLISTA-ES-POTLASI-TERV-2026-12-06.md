@@ -81,5 +81,6 @@ Szabványok csak a privát `CFA4-private` repóban, a publikus repóba nem kerü
 
 - A hiánylista és a pótlási terv FINAL 1.0, jóváhagyva.
 - A #58-at le kell zárni (a terv nem mehet PR-ban); a jóváhagyott terv külön, tiszta PR-ban kerül a `docs/plans/` alá, de csak István kifejezett kérésére a 30-as korlát felett. A #58 lezárását az SMPTE-szál végzi.
-- A #59-et (SD-04) és a #58-at ez a szál nem érinti.
+- A #59-et (SD-04) István tartalmilag elfogadta, bár a terv jóváhagyása előtt készült; a #59 az SMPTE-szál PR-ja, ezt a szál nem érinti.
+- Új PR-ok a 30-as korlát felett: István kifejezetten kérte (2026-12-06).
 - Az AI-tárolóra vonatkozó döntések: `CFA4_AI_modules_hianylista_2026-12-06.md` 6. szakasz.
