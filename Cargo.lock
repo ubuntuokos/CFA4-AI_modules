@@ -816,6 +816,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-models"
+version = "0.10.0"
+dependencies = [
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-apv"
 version = "0.10.0"
 dependencies = [
@@ -1294,6 +1305,13 @@ name = "cfa4-mxf"
 version = "0.10.0"
 dependencies = [
  "cfa4-testkit",
+]
+
+[[package]]
+name = "cfa4-objtrack"
+version = "0.10.0"
+dependencies = [
+ "cfa4-geom",
 ]
 
 [[package]]
