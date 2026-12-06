@@ -14,6 +14,9 @@ repository = "https://github.com/ubuntuokos/CinemaFundArchitecture4"
 [workspace.dependencies]
 # internal
 cfa4-time = { path = "crates/time" }
+# AI-MOVE-1: the editor's cfa4-time at a pinned commit, for the new AI worker crates (plan CFA4-AI-MODULES-ATHELYEZES-001 §3, phase 1).
+# Never "latest"; the rev changes only in a PR of its own. Renamed so it does not clash with the local copy above.
+cfa4-time-ed = { git = "https://github.com/ubuntuokos/CFA4-editor", rev = "1344e5ac687c2a04aaac0ed2624ceda8b3b7f48e", package = "cfa4-time" }
 cfa4-geom = { path = "crates/geom" }
 cfa4-objtrack = { path = "crates/objtrack" }
 cfa4-color = { path = "crates/color" }
