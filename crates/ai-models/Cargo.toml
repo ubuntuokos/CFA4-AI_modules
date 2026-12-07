@@ -12,6 +12,6 @@ workspace = true
 [dependencies]
 serde = { workspace = true }
 thiserror = { workspace = true }
-sha2 = "0.10"
+sha2 = "0.11"
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 serde_json = { workspace = true }
