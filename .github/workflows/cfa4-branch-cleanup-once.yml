@@ -1,0 +1,92 @@
+# Egyszeri ágtörlés (István jóváhagyta 2026-12-07). A futás után ez a fájl törlendő.
+# Csak a kódba írt, ellenőrzött listát törli; main-t és nyitott PR-os ágat soha.
+name: cfa4-branch-cleanup-once
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Csak kiírja, mit törölne (alapból igen)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ágak törlése
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -u
+          BRANCHES='
+          ai/adr0006-qt6-sorrend
+          ai/adr-0006-plan001
+          ai/conlang-mag
+          ai/conlang-ragozas
+          ai/f3-meroszkript
+          ai/hang-leltar
+          ai/kdenlive-ai-dontesek
+          ai/m1-alapok
+          ai/091-modellvalasztas
+          ai/091-sajat-tanitas-terv
+          ai/091-vsr-meroszkript
+          cb/ffv1
+          cb/huffyuv
+          claude/cfa4-dependabot-cooldown
+          claude/cfa4-deps-advisories
+          claude/cfa4-drop-gtk3-lock
+          claude/cfa4-flaky-tests
+          claude/cfa4-gate-phase1
+          claude/cfa4-gate-stage2
+          claude/cfa4-mypy
+          claude/cfa4-ruff-format
+          claude/cfa4-sbom
+          claude/cfa4-stage3-safety-lints
+          cursor/pg-1-cfa4-store-61cb
+          docs/codec-backlog
+          claude/project-thread-gtn8qj
+          dependabot/cargo/cargo-dependencies-2d5aa5bd02
+          dependabot/cargo/cargo-dependencies-05ac8ee728
+          dependabot/cargo/cargo-dependencies-7bce129eca
+          dependabot/cargo/cargo-dependencies-7e9f99e9f9
+          dependabot/cargo/cargo-dependencies-25ac33985c
+          dependabot/cargo/cargo-dependencies-577f03948d
+          dependabot/cargo/cargo-dependencies-855b58311f
+          dependabot/cargo/cargo-dependencies-a33cbd1fae
+          dependabot/cargo/cargo-dependencies-b02b04ac35
+          dependabot/cargo/cargo-dependencies-c0f87ef636
+          dependabot/cargo/cargo-dependencies-d27a5d596b
+          dependabot/cargo/cargo-dependencies-f92edf3831
+          dependabot/github_actions/actions-39d06df27f
+          dependabot/github_actions/actions-b32218deb3
+          '
+          OWNER="${REPO%%/*}"
+          n=0; deleted=0; skipped=0; missing=0; failed=0
+          for b in $BRANCHES; do
+            n=$((n+1))
+            case "$b" in main|master|"") echo "KIHAGY (védett): $b"; skipped=$((skipped+1)); continue;; esac
+            if ! gh api "repos/$REPO/git/ref/heads/$b" --jq .ref >/dev/null 2>&1; then
+              echo "NINCS MÁR: $b"; missing=$((missing+1)); continue
+            fi
+            open=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$OWNER:$b" -f per_page=100 --jq 'length')
+            if [ "$open" != "0" ]; then
+              echo "KIHAGY (nyitott PR: $open): $b"; skipped=$((skipped+1)); continue
+            fi
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "DRY-RUN törölné: $b"; continue
+            fi
+            if gh api -X DELETE "repos/$REPO/git/refs/heads/$b" >/dev/null 2>/tmp/err; then
+              echo "TÖRÖLVE: $b"; deleted=$((deleted+1))
+            else
+              echo "HIBA: $b: $(cat /tmp/err)"; failed=$((failed+1))
+            fi
+          done
+          echo "Lista: $n, törölve: $deleted, kihagyva: $skipped, már nincs: $missing, hiba: $failed, dry_run=$DRY_RUN"
+          [ "$failed" = "0" ]
