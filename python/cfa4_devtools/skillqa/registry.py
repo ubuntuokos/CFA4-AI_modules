@@ -142,3 +142,66 @@ def list_skills(root: Path) -> list[dict[str, Any]]:
             }
         )
     return rows
+
+
+STATE_VALIDATED = "validated"
+VALIDATIONS_FILE = "validations.jsonl"
+
+
+def resolve_id(root: Path, ident: str) -> Path:
+    """Registry directory of a full ``input_sha256`` or a unique prefix of at least 8 hex characters."""
+    from .errors import SKILL_AMBIGUOUS_ID, SKILL_UNKNOWN_ID
+
+    ident = ident.lower()
+    if len(ident) < 8 or len(ident) > 64 or any(c not in "0123456789abcdef" for c in ident):
+        raise SkillQaError(SKILL_UNKNOWN_ID, "not a skill directory and not an id (8-64 hex characters)")
+    try:
+        hits = sorted(p for p in root.iterdir() if p.is_dir() and p.name.startswith(ident))
+    except OSError:
+        hits = []
+    if not hits:
+        raise SkillQaError(SKILL_UNKNOWN_ID, "no imported skill has this id")
+    if len(hits) > 1:
+        raise SkillQaError(SKILL_AMBIGUOUS_ID, "the id prefix matches more than one skill")
+    return hits[0]
+
+
+def executable_paths(directory: Path) -> set[str]:
+    """Paths that had the execute bit in the original (the registry copy never keeps the bit)."""
+    try:
+        manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+        return {f["path"] for f in manifest["files"] if f.get("executable_in_source") is True}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def last_validation(directory: Path) -> dict[str, Any] | None:
+    try:
+        lines = (directory / VALIDATIONS_FILE).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        try:
+            value = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def record_validation(directory: Path, result: dict[str, Any]) -> None:
+    """Append the result (append-only) and the ``validated`` state. Only full and revalidate runs are recorded."""
+    line = json.dumps({**result, "at": _now()}, sort_keys=True, ensure_ascii=True) + "\n"
+    try:
+        fd = os.open(directory / VALIDATIONS_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_CLOEXEC, 0o600)
+        try:
+            os.write(fd, line.encode("ascii"))
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        seq = len(read_states(directory)) + 1
+        _append_state(directory, {"seq": seq, "state": STATE_VALIDATED, "at": _now(), "actor_kind": "os_user",
+                                  "mode": result.get("mode"), "rules_version": result.get("rules_version")})
+    except OSError as exc:
+        raise SkillQaError(SKILL_IO_ERROR, f"cannot record the validation: {exc.strerror}") from exc
