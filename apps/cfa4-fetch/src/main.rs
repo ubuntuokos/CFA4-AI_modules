@@ -150,6 +150,9 @@ fn hex(bytes: &[u8]) -> String {
 const BODY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(12 * 3600);
 
 fn agent(proxy: Option<ureq::Proxy>) -> ureq::Agent {
+    // rustls 0.23.48 deprecates the ring provider (no post-quantum key exchange). The behaviour stays the
+    // one CFA4 shipped with until now; moving to a provider with post-quantum groups is a separate decision.
+    #[allow(deprecated)]
     let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
     ureq::Agent::config_builder()
         .tls_config(
