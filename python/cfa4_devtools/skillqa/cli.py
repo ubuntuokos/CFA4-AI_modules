@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any
 
 from . import registry
-from .errors import SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
+from .errors import SCANNER_MISSING, SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
 from .intake import read_skill
+from .validate import DEFAULT_HARNESS, HARNESSES, MODES, diff_findings, validate
 
 ENVELOPE_SCHEMA = "cfa4.skillqa.result/1"
 
@@ -36,10 +37,43 @@ def _build_parser() -> _Parser:
     imp.add_argument("--origin", default=None)
     imp.add_argument("--registry", default=None)
     imp.add_argument("--json", action="store_true")
+    val = verbs.add_parser("validate", add_help=False)
+    val.add_argument("target")
+    val.add_argument("--mode", choices=MODES, default="full")
+    val.add_argument("--harness", choices=HARNESSES, default=DEFAULT_HARNESS)
+    val.add_argument("--origin", default=None)
+    val.add_argument("--registry", default=None)
+    val.add_argument("--json", action="store_true")
     lst = verbs.add_parser("list", add_help=False)
     lst.add_argument("--registry", default=None)
     lst.add_argument("--json", action="store_true")
     return parser
+
+
+def _validate(args: argparse.Namespace, root: Path) -> dict[str, Any]:
+    if args.mode == "security":
+        return _envelope(False, code=SCANNER_MISSING, detail="security checks need the SkillSpector adapter (D3)")
+    if Path(args.target).is_dir():  # a path is imported first (D1), then validated from the registry copy
+        source = read_skill(args.target)
+        directory, _ = registry.import_skill(source, root, args.origin)
+        dir_name: str | None = Path(args.target).resolve().name
+    else:
+        directory = registry.resolve_id(root, args.target)
+        source = read_skill(directory / "source")
+        dir_name = None
+    result = validate(source, args.mode, dir_name=dir_name, executable=registry.executable_paths(directory), harness=args.harness)
+    if source.input_sha256 != directory.name:
+        raise SkillQaError(SKILLQA_INTERNAL, "registry copy does not match its id")
+    if args.mode == "revalidate":
+        previous = registry.last_validation(directory)
+        result["previous"] = None if previous is None else {
+            "rules_version": previous.get("rules_version"),
+            "at": previous.get("at"),
+            "diff": diff_findings(previous.get("findings", []), result["findings"]),
+        }
+    if args.mode in ("full", "revalidate"):
+        registry.record_validation(directory, result)
+    return _envelope(True, {"validation": result, "registry_path": str(directory)})
 
 
 def run(argv: list[str]) -> dict[str, Any]:
@@ -62,6 +96,8 @@ def run(argv: list[str]) -> dict[str, Any]:
                     "registry_path": str(directory),
                 },
             )
+        if args.verb == "validate":
+            return _validate(args, root)
         return _envelope(True, {"skills": registry.list_skills(root)})
     except SkillQaError as exc:
         return _envelope(False, code=exc.code, detail=exc.detail)
