@@ -47,12 +47,12 @@ pub fn check_zone(name: &str) -> Result<(), ScheduleError> {
 /// The next slot after `now` for a start planned at `scheduled_at`, in time zone `name`.
 pub fn next_slot(scheduled_at: UtcMs, name: &str, now: UtcMs) -> Result<UtcMs, ScheduleError> {
     let tz = zone(name)?;
-    let local_time = ts(scheduled_at)?.to_zoned(tz.clone()).time();
+    let local_time = ts(scheduled_at)?.to_zoned_datetime(tz.clone()).time();
     let now_ts = ts(now)?;
-    let mut day = now_ts.to_zoned(tz.clone()).date();
+    let mut day = now_ts.to_zoned_datetime(tz.clone()).date();
     // today, or tomorrow; one more day covers a slot that falls into a gap pushed past `now`
     for _ in 0..3 {
-        let candidate = day.to_datetime(local_time).to_zoned(tz.clone()).map_err(|_| ScheduleError::OutOfRange)?.timestamp();
+        let candidate = day.to_datetime(local_time).to_zoned_datetime(tz.clone()).map_err(|_| ScheduleError::OutOfRange)?.timestamp();
         if candidate > now_ts {
             return ms(candidate);
         }
