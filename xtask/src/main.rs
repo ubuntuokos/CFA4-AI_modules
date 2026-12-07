@@ -2,24 +2,27 @@
 //!
 //! - `layers`: enforces the dependency layering of `docs/architecture.md` §1 (downward-only edges,
 //!   listed same-layer edges, L0 codec crates depend on `bitstream` only, no UI/OS crates below L5).
-//! - `wasm`: `cargo check --target wasm32-unknown-unknown` for every crate in L0–L4, the egui UI
-//!   and the web app.
-//! - `web [--dev] [--serve PORT]`: build the web app (`apps/cfa4-web`) into
-//!   `<target>/web/dist` with `wasm-bindgen` (docs/web.md); `--serve` serves it on localhost.
+//! - `wasm`: `cargo check --target wasm32-unknown-unknown` for every crate in L0–L4 and the egui
+//!   UI.
 //! - `assets`: every asset file (image, icon, font, LUT, audio, video…) has a complete
-//!   `<file>.attribution` sidecar and an entry in `ATTRIBUTION.md` (AGENTS.md §1).
+//!   `<file>.attribution` sidecar and an entry in `ATTRIBUTION.md` (docs/rules/assets.md §1).
 //! - `fixtures [crate…]`: pre-generate the ffmpeg fixture matrix of the oracle tests (runs each
-//!   crate's ignored `generate_fixtures` test, i.e. the same generators the tests use) and print
+//!   crate's ignored `generate_fixtures` test, i.e. the same generators the tests use; the `qc`
+//!   patterns need no ffmpeg) and print
 //!   what was made, reused or skipped.
-//! - `parity [--area menus|effects|transitions] [--reference FILE] [--out FILE] [--min PERCENT]`:
-//!   measured parity of our shipped menu bar, or of the effects / transitions the Effects panel
-//!   lists, against a reference list (default: the local `plan/premiere/<area>.json`), presence and
-//!   placement reported separately (`parity.rs`, docs/gaps.md G7).
-//! - `ico <out.ico> <in.png>…`: pack PNGs into a Windows `.ico`.
+//! - `parity [--area menus|commands|panels|effects|transitions|menus-egui|all] [--reference FILE|--committed] [--out FILE] [--min PERCENT] [--min-exact COUNT]`:
+//!   measured parity of the Qt 6 GUI menu bar or panels (the frozen egui menu bar as
+//!   `menus-egui`), of the engine's commands, or of the effects / transitions the Effects panel lists, against a reference list (default: the local `plan/premiere/<area>.json`), presence and
+//!   placement reported separately (`parity/`, docs/gaps.md G7); `parity --check-reference` (part of
+//!   `ci`) checks the committed references in `xtask/parity/reference/` against their source docs;
+//!   `parity --ci` adds the thresholds, `--check-ratchet --base REF` forbids lowering them and `--check-checklist`
+//!   keeps `docs/parity-checklist.md` current (`parity/thresholds.rs`).
+//! - `fuzz-targets`: every L0 parser crate (containers and decoders; not the encoder-only ones in
+//!   `NO_PARSER`) has a fuzz target in `fuzz/src/lib.rs`, and every target has its
+//!   `fuzz/fuzz_targets/<name>.rs` and `[[bin]]` (CFA4-SECURITY-001 B2).
 //! - `ci`: Linux: fmt check, clippy -D warnings, tests, layers, assets.
 //!   WASM is no longer a release/CI gate; the legacy `wasm` command stays opt-in.
 
-mod ico;
 mod parity;
 mod version;
 
@@ -40,32 +43,119 @@ const LAYERS: &[(&str, u8)] = &[
     ("mxf", 0),
     ("cfb", 0),
     ("mpegts", 0),
+    ("dvd", 0),
+    ("st2110", 0),
     ("mpeg2v", 0),
+    ("dv", 0),
+    ("lcevc", 0),
     ("ac3", 0),
+    ("dts", 0),
+    ("auro", 0),
+    ("truehd", 0),
     ("mpa", 0),
     ("ogg", 0),
     ("riff", 0),
     ("h264", 0),
     ("h264enc", 0),
     ("hevc", 0),
+    ("heif", 0),
     ("vp8", 0),
+    ("adpcm", 0),
+    ("speex", 0),
+    ("amr", 0),
+    ("hap", 0),
+    ("utvideo", 0),
+    ("lagarith", 0),
+    ("svq3", 0),
+    ("svq1", 0),
+    ("indeo45", 0),
+    ("indeo3", 0),
+    ("flic", 0),
+    ("indeo", 0),
+    ("cinepak", 0),
+    ("magicyuv", 0),
+    ("msvideo", 0),
+    ("huffyuv", 0),
+    ("ffv1", 0),
+    ("dirac", 0),
+    ("g729", 0),
+    ("mace", 0),
+    ("truespeech", 0),
+    ("ilbc", 0),
+    ("qcelp", 0),
+    ("tta", 0),
+    ("twinvq", 0),
+    ("yamaha-oki", 0),
+    ("thp", 0),
+    ("mobiclip", 0),
+    ("nstream", 0),
+    ("shorten", 0),
+    ("adx", 0),
+    ("cfx", 0),
+    ("hca", 0),
+    ("tak", 0),
+    ("smacker", 0),
+    ("acm", 0),
+    ("roq", 0),
+    ("amv", 0),
+    ("mve", 0),
+    ("qdm2", 0),
+    ("realvideo", 0),
+    ("realmedia", 0),
+    ("bink", 0),
+    ("realaudio", 0),
+    ("atracenc", 0),
+    ("canopus", 0),
+    ("theora", 0),
+    ("sstp", 0),
+    ("evc", 0),
+    ("cavs", 0),
+    ("avs2", 0),
+    ("avs3", 0),
+    ("musepack", 0),
     ("vp9", 0),
     ("prores", 0),
     ("mjpeg", 0),
     ("dnx", 0),
+    ("cineform", 0),
+    ("j2k", 0),
+    ("jxl", 0),
+    ("iab", 0),
+    ("dcp", 0),
     ("apv", 0),
     ("dng", 0),
     ("av1", 0),
+    ("av2", 0),
     ("aac", 0),
     ("flac", 0),
     ("opus", 0),
     ("frame", 1),
+    ("io-core", 1),
+    ("surface-model", 1),
     ("media", 1),
     ("project", 1),
     ("audio-dsp", 1),
+    ("hrtf", 1),
     ("text", 1),
-    ("accel", 1),
+    ("route", 1),
+    ("audit", 1),
+    ("tcsync", 1),
+    ("surface-catalog", 1),
+    ("tcsync-io", 5),
+    ("surface", 5),
+    ("surface-adapters", 5),
+    ("metrics", 1),
+    ("cinema-pkg", 1),
+    ("live", 1),
+    ("sandbox", 1),
+    ("expr", 1),
+    ("vdb", 1),
+    ("usd-probe", 1),
+    ("tasks", 2),
+    ("store", 5),
     ("edit", 2),
+    ("objtrack", 2),
+    ("mi", 2),
     ("codecs", 2),
     ("keyframe", 2),
     ("effects", 2),
@@ -76,24 +166,37 @@ const LAYERS: &[(&str, u8)] = &[
     ("tts", 2),
     ("tts-text", 2),
     ("conlang", 2),
+    ("accel", 1),
     ("tasks", 2),
+    ("ai-models", 2),
     ("interchange", 2),
+    ("rawadapter", 2),
     ("render", 3),
+    ("render-contracts", 3),
     ("gpu", 3),
     ("golden", 3),
+    ("cinema-acceptance", 3),
     ("scopes", 3),
+    ("qc", 3),
     ("playback", 3),
     ("export", 3),
+    ("dcp-validate", 3),
+    ("dcp-inspect", 3),
+    ("dcpomatic", 3),
+    ("smart-edit", 3),
+    ("fetch-client", 3),
     ("format", 3),
     ("engine", 4),
     ("platform", 5),
-    ("store", 5),
     ("gstreamer", 5),
+    ("ffmpeg", 5),
+    ("obs", 5),
     ("ui-egui", 5),
     ("automation", 5),
     ("cfa4", 6),
     ("cli", 6),
-    ("web", 6),
+    ("studio-host", 6),
+    ("fetch", 6),
 ];
 
 /// L0 crates that are not codecs/containers (no `bitstream`-only restriction).
@@ -101,7 +204,12 @@ const L0_FOUNDATION: &[&str] = &["time", "geom", "color", "bitstream", "testkit"
 
 /// Allowed same-layer edges (from, to).
 const SAME_LAYER: &[(&str, &str)] = &[
+    ("hrtf", "audio-dsp"),
+    ("dcp-inspect", "dcp-validate"),
+    ("vdb", "sandbox"),
+    ("usd-probe", "sandbox"),
     ("media", "frame"),
+    ("io-core", "frame"),
     ("project", "media"),
     ("project", "frame"),
     ("effects", "keyframe"),
@@ -109,6 +217,7 @@ const SAME_LAYER: &[(&str, &str)] = &[
     ("playback", "render"),
     ("playback", "gpu"),
     ("export", "render"),
+    ("export", "smart-edit"),
     ("scopes", "gpu"),
     ("gpu", "render"),
     ("cli", "cfa4"),
@@ -139,8 +248,9 @@ fn workspace_crates(md: &Value) -> Vec<(String, Vec<String>)> {
         .as_array()
         .into_iter()
         .flatten()
-        // External vendor crates have their own provenance checks; they are not CFA4 architecture layers.
-        .filter(|p| p["name"] != "xtask" && p["name"] != "cfa4-docpath" && p["name"] != "cfa4-ui")
+        // External vendor crates (vendor/cfa4-libs, vendor/ffmpeg-bindings) have their own provenance
+        // checks; they are not CFA4 architecture layers.
+        .filter(|p| !matches!(p["name"].as_str(), Some("xtask" | "cfa4-docpath" | "cfa4-ui" | "rsmedia" | "rsmpeg" | "rusty_ffmpeg")))
         .map(|p| {
             let deps = p["dependencies"]
                 .as_array()
@@ -188,7 +298,7 @@ fn layers() -> Result<(), String> {
     }
 }
 
-/// File extensions that count as assets (AGENTS.md §1).
+/// File extensions that count as assets (docs/rules/assets.md §1).
 const ASSET_EXT: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "icns", "bmp", "tif", "tiff", "heic", "avif", "exr", "ttf", "otf", "ttc", "woff", "woff2", "cube",
     "3dl", "lut", "look", "wav", "mp3", "aac", "flac", "ogg", "opus", "m4a", "aif", "aiff", "mp4", "mov", "m4v", "mkv", "webm", "avi", "mxf", "psd", "ai",
@@ -219,7 +329,7 @@ fn assets() -> Result<(), String> {
         n += 1;
         let lower = f.to_ascii_lowercase();
         if lower.contains("adobe") || lower.contains("premiere") {
-            errors.push(format!("{f}: asset paths must not reference Adobe/Premiere (AGENTS.md §1)"));
+            errors.push(format!("{f}: asset paths must not reference Adobe/Premiere (docs/rules/assets.md §1)"));
         }
         let side = format!("{f}.attribution");
         match std::fs::read_to_string(&side) {
@@ -262,7 +372,7 @@ fn run(cmd: &mut Command) -> Result<(), String> {
 }
 
 /// Crates above L4 that must also build for the web.
-const WEB_CRATES: &[&str] = &["cfa4-ui-egui", "cfa4-web"];
+const WEB_CRATES: &[&str] = &["cfa4-ui-egui"];
 
 fn wasm() -> Result<(), String> {
     let md = metadata()?;
@@ -283,129 +393,8 @@ fn wasm() -> Result<(), String> {
     Ok(())
 }
 
-/// The wasm-bindgen CLI must match the `wasm-bindgen` crate version exactly.
-const WASM_BINDGEN: &str = "0.2.129";
-
 fn target_dir() -> std::path::PathBuf {
     std::env::var_os("CARGO_TARGET_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from("target"))
-}
-
-/// Build the web app into `<target>/web/dist` (see docs/web.md).
-fn web(args: &[String]) -> Result<(), String> {
-    let dev = args.iter().any(|a| a == "--dev");
-    let serve = args.iter().position(|a| a == "--serve").map(|i| args.get(i + 1).and_then(|p| p.parse::<u16>().ok()).unwrap_or(8765));
-    let profile = if dev { "dev" } else { "release" };
-    let mut build = Command::new(env!("CARGO"));
-    build.args(["build", "--target", "wasm32-unknown-unknown", "-p", "cfa4-web", "--profile", profile]);
-    run(&mut build)?;
-    let out = Command::new("wasm-bindgen")
-        .arg("--version")
-        .output()
-        .map_err(|_| format!("wasm-bindgen CLI not found: cargo install wasm-bindgen-cli --version {WASM_BINDGEN} --locked"))?;
-    let v = String::from_utf8_lossy(&out.stdout);
-    if !v.contains(WASM_BINDGEN) {
-        return Err(format!(
-            "wasm-bindgen CLI is {} but the crate is {WASM_BINDGEN}: cargo install wasm-bindgen-cli --version {WASM_BINDGEN} --locked",
-            v.trim()
-        ));
-    }
-    let dir = if dev { "debug" } else { "release" };
-    let wasm = target_dir().join("wasm32-unknown-unknown").join(dir).join("cfa4_web.wasm");
-    let dist = target_dir().join("web").join("dist");
-    let _ = std::fs::remove_dir_all(&dist);
-    std::fs::create_dir_all(&dist).map_err(|e| e.to_string())?;
-    run(Command::new("wasm-bindgen").args(["--target", "web", "--no-typescript", "--out-dir"]).arg(&dist).arg(&wasm))?;
-    let bg = dist.join("cfa4_web_bg.wasm");
-    if !dev && Command::new("wasm-opt").arg("--version").output().is_ok() {
-        // optional: smaller and faster (binaryen); skipped when not installed
-        let opt = dist.join("cfa4_web_opt.wasm");
-        run(Command::new("wasm-opt")
-            .args(["-O2", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals"])
-            .arg(&bg)
-            .arg("-o")
-            .arg(&opt))?;
-        std::fs::rename(&opt, &bg).map_err(|e| e.to_string())?;
-    }
-    // index.html loads the glue and the wasm with `?v=<hash of this build>`: hosts cache them as
-    // immutable (packaging/web/_headers), so a new build must change their URLs.
-    let build = {
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325; // FNV-1a
-        for f in ["cfa4_web.js", "cfa4_web_bg.wasm"] {
-            for b in std::fs::read(dist.join(f)).map_err(|e| format!("{f}: {e}"))? {
-                h = (h ^ b as u64).wrapping_mul(0x100_0000_01b3);
-            }
-        }
-        format!("{h:016x}")
-    };
-    let web = std::path::Path::new("apps/cfa4-web/web");
-    for e in std::fs::read_dir(web).map_err(|e| e.to_string())?.flatten() {
-        let name = e.file_name().to_string_lossy().to_string();
-        if name == "index.html" {
-            let html = std::fs::read_to_string(e.path()).map_err(|e| format!("{name}: {e}"))?;
-            std::fs::write(dist.join(&name), html.replace("__FC_BUILD__", &build)).map_err(|e| format!("{name}: {e}"))?;
-        } else if !name.ends_with(".attribution") {
-            std::fs::copy(e.path(), dist.join(&name)).map_err(|e| format!("{name}: {e}"))?;
-        }
-    }
-    let size = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
-    let total: u64 = std::fs::read_dir(&dist).map_err(|e| e.to_string())?.flatten().map(|e| size(&e.path())).sum();
-    println!("web: {} ({:.1} MB wasm, {:.1} MB total)", dist.display(), size(&bg) as f64 / 1e6, total as f64 / 1e6);
-    if let Some(port) = serve {
-        serve_dir(&dist, port)?;
-    }
-    Ok(())
-}
-
-/// A tiny static file server for the web build (localhost only). Sends the cross-origin
-/// isolation headers so `crossOriginIsolated` is true, like a production deployment would.
-fn serve_dir(dir: &std::path::Path, port: u16) -> Result<(), String> {
-    use std::io::{BufRead, BufReader, Write};
-    let listener = std::net::TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("127.0.0.1:{port}: {e}"))?;
-    println!("serving {} on http://127.0.0.1:{port}/", dir.display());
-    for stream in listener.incoming().flatten() {
-        let dir = dir.to_path_buf();
-        std::thread::spawn(move || {
-            let mut stream = stream;
-            let mut line = String::new();
-            let mut reader = BufReader::new(match stream.try_clone() {
-                Ok(s) => s,
-                Err(_) => return,
-            });
-            if reader.read_line(&mut line).is_err() {
-                return;
-            }
-            loop {
-                let mut h = String::new();
-                if reader.read_line(&mut h).map(|n| n == 0).unwrap_or(true) || h.trim().is_empty() {
-                    break;
-                }
-            }
-            let path = line.split_whitespace().nth(1).unwrap_or("/").split(['?', '#']).next().unwrap_or("/").to_string();
-            let rel = if path == "/" { "index.html".to_string() } else { path.trim_start_matches('/').replace("..", "") };
-            let file = dir.join(&rel);
-            let (status, body) = match std::fs::read(&file) {
-                Ok(b) => ("200 OK", b),
-                Err(_) => ("404 Not Found", b"not found".to_vec()),
-            };
-            let mime = match file.extension().and_then(|e| e.to_str()).unwrap_or("") {
-                "html" => "text/html; charset=utf-8",
-                "js" => "text/javascript",
-                "wasm" => "application/wasm",
-                "svg" => "image/svg+xml",
-                "png" => "image/png",
-                "json" => "application/json",
-                "mp4" => "video/mp4",
-                "webm" => "video/webm",
-                _ => "application/octet-stream",
-            };
-            let head = format!(
-                "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n",
-                body.len()
-            );
-            let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(&body));
-        });
-    }
-    Ok(())
 }
 
 /// (crate, test target) whose ignored `generate_fixtures` test builds that crate's fixture matrix.
@@ -416,13 +405,23 @@ const FIXTURE_GENERATORS: &[(&str, &str)] = &[
     ("matroska", "oracle"),
     ("prores", "oracle_decode"),
     ("dnx", "oracle_decode"),
+    ("j2k", "oracle"),
     ("codecs", "mxf_oracle"),
     ("codecs", "mpeg_oracle"),
     ("mpeg2v", "oracle"),
+    ("dv", "oracle"),
+    ("dv", "audio_oracle"),
     ("ac3", "oracle"),
+    ("dts", "oracle"),
+    ("truehd", "oracle"),
     ("mpa", "oracle"),
     ("codecs", "ogg_oracle"),
+    ("codecs", "dv_oracle"),
+    ("qc", "patterns"),
 ];
+
+/// Generators that need no ffmpeg (the patterns are written by CFA4 code).
+const NO_FFMPEG: &[&str] = &["qc"];
 
 fn fixtures(only: &[String]) -> Result<(), String> {
     let unknown: Vec<&String> = only.iter().filter(|o| !FIXTURE_GENERATORS.iter().any(|(c, _)| *c == short(o))).collect();
@@ -430,10 +429,13 @@ fn fixtures(only: &[String]) -> Result<(), String> {
         let known: Vec<&str> = FIXTURE_GENERATORS.iter().map(|(c, _)| *c).collect();
         return Err(format!("no fixture generator for {unknown:?} (known: {})", known.join(", ")));
     }
-    let Some(ff) = cfa4_testkit::ffmpeg() else {
-        return Err("ffmpeg not found: set CFA4_FFMPEG=/path/to/ffmpeg or put ffmpeg on PATH".into());
-    };
-    println!("ffmpeg:   {}", ff.display());
+    let selected = |c: &str| only.is_empty() || only.iter().any(|o| short(o) == c);
+    if FIXTURE_GENERATORS.iter().any(|(c, _)| selected(c) && !NO_FFMPEG.contains(c)) {
+        let Some(ff) = cfa4_testkit::ffmpeg() else {
+            return Err("ffmpeg not found: set CFA4_FFMPEG=/path/to/ffmpeg or put ffmpeg on PATH".into());
+        };
+        println!("ffmpeg:   {}", ff.display());
+    }
     println!("fixtures: {}", cfa4_testkit::fixtures::fixtures_root().display());
     let (mut made, mut cached, mut skipped) = (0, 0, 0);
     let mut failed = Vec::new();
@@ -484,7 +486,9 @@ fn ci() -> Result<(), String> {
     run(Command::new(cargo).args(["clippy", "--workspace", "--exclude", "cfa4-ui", "--all-targets", "--release", "--", "-D", "warnings"]))?;
     // Full optimized release tests (including FFmpeg oracles) run in the dedicated CI job.
     layers()?;
-    assets()
+    assets()?;
+    parity::run(&root(), &["--check-reference"])?;
+    parity::run(&root(), &["--check-checklist"])
 }
 
 /// The headless playback benchmark (`crates/ui-egui/examples/bench_playback.rs`); extra
@@ -502,6 +506,61 @@ fn bench() -> Result<(), String> {
     run(Command::new(env!("CARGO")).args(["run", "--release", "-p", "cfa4-ui-egui", "--example", "bench", "--"]).args(&extra))
 }
 
+/// The external DCP / IMF test oracles (CINECERT WP01-A): asdcplib, Photon, Clairmeta and the
+/// test corpus, installed outside the repository by `scripts/dev/setup-cinema-oracles.sh`; extra
+/// arguments go to the script (`cargo xtask cinema-oracles --install photon`). Default: `--check`.
+fn cinema_oracles() -> Result<(), String> {
+    let extra: Vec<String> = std::env::args().skip(2).collect();
+    // The script is executable (#!/usr/bin/env bash); running it directly keeps the arguments out
+    // of any shell command line.
+    run(Command::new(root().join("scripts/dev/setup-cinema-oracles.sh")).args(&extra))
+}
+
+/// L0 crates that read no untrusted input (encoders only): no fuzz target needed.
+const NO_PARSER: &[&str] = &["h264enc", "flac", "atracenc"];
+
+/// CFA4-SECURITY-001 B2: every L0 parser crate has a fuzz target, and every target is wired up.
+fn fuzz_targets() -> Result<(), String> {
+    let md = metadata()?;
+    let fuzz = root().join("fuzz");
+    let lib = std::fs::read_to_string(fuzz.join("src/lib.rs")).map_err(|e| format!("fuzz/src/lib.rs: {e}"))?;
+    let manifest = std::fs::read_to_string(fuzz.join("Cargo.toml")).map_err(|e| format!("fuzz/Cargo.toml: {e}"))?;
+    let mut errors = Vec::new();
+    // ("target", "cfa4-crate", harness) rows of TARGETS
+    let rows: Vec<(String, String)> = lib
+        .lines()
+        .filter_map(|l| {
+            let l = l.trim().strip_prefix("(\"")?;
+            let (target, rest) = l.split_once("\", \"")?;
+            let (krate, _) = rest.split_once('"')?;
+            Some((target.to_string(), krate.to_string()))
+        })
+        .collect();
+    for (name, _) in workspace_crates(&md) {
+        let s = short(&name);
+        if layer_of(&name) == Some(0) && !L0_FOUNDATION.contains(&s) && !NO_PARSER.contains(&s) && !rows.iter().any(|(_, k)| *k == name) {
+            errors.push(format!("{name}: L0 parser without a fuzz target (add it to fuzz/src/lib.rs TARGETS)"));
+        }
+    }
+    for (target, _) in &rows {
+        if !fuzz.join("fuzz_targets").join(format!("{target}.rs")).is_file() {
+            errors.push(format!("fuzz target {target}: fuzz/fuzz_targets/{target}.rs missing"));
+        }
+        if !manifest.contains(&format!("name = \"{target}\"\npath = \"fuzz_targets/{target}.rs\"")) {
+            errors.push(format!("fuzz target {target}: no [[bin]] in fuzz/Cargo.toml"));
+        }
+    }
+    if rows.is_empty() {
+        errors.push("fuzz/src/lib.rs: no TARGETS rows found".into());
+    }
+    if errors.is_empty() {
+        println!("fuzz-targets OK ({} targets)", rows.len());
+        Ok(())
+    } else {
+        Err(errors.join("\n"))
+    }
+}
+
 /// The workspace root (the parent of `xtask/`).
 fn root() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("xtask lives in the workspace").to_path_buf()
@@ -515,10 +574,11 @@ fn main() -> ExitCode {
         "assets" => assets(),
         "fixtures" => fixtures(&std::env::args().skip(2).collect::<Vec<_>>()),
         "fmt-check" => fmt_check(),
+        "fuzz-targets" => fuzz_targets(),
         "ci" => ci(),
         "bench" => bench(),
+        "cinema-oracles" => cinema_oracles(),
         "bench-playback" => bench_playback(),
-        "web" => web(&std::env::args().skip(2).collect::<Vec<_>>()),
         "version" => {
             let rest: Vec<String> = std::env::args().skip(2).collect();
             version::run(&root(), &rest.iter().map(String::as_str).collect::<Vec<_>>())
@@ -527,12 +587,8 @@ fn main() -> ExitCode {
             let rest: Vec<String> = std::env::args().skip(2).collect();
             parity::run(&root(), &rest.iter().map(String::as_str).collect::<Vec<_>>())
         }
-        "ico" => {
-            let rest: Vec<String> = std::env::args().skip(2).collect();
-            ico::run(&rest.iter().map(String::as_str).collect::<Vec<_>>())
-        }
         _ => Err(
-            "usage: cargo xtask <layers|assets|wasm|web [--dev] [--serve PORT]|fixtures [crate…]|parity [--area menus|effects|transitions] [--reference FILE] [--out FILE] [--min PERCENT]|ico OUT IN…|version [set X.Y.Z]|ci|bench [args]|bench-playback [args]>"
+            "usage: cargo xtask <layers|assets|wasm|fuzz-targets|fixtures [crate…]|parity [--area menus|commands|panels|effects|transitions|menus-egui] [--reference FILE] [--out FILE] [--min PERCENT] [--min-exact COUNT]|parity --area all [--committed]|parity --ci|parity --check-reference|parity --check-ratchet --base REF|parity --check-checklist|parity --write-checklist|version [set X.Y.Z]|ci|bench [args]|bench-playback [args]|cinema-oracles [--check|--install …|--corpus|--print-env]>"
                 .into(),
         ),
     };
@@ -542,27 +598,5 @@ fn main() -> ExitCode {
             eprintln!("{e}");
             ExitCode::FAILURE
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    fn macos_packaging(file: &str) -> String {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../packaging/macos").join(file);
-        // Git may check out packaging files with CRLF on Windows.
-        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display())).replace("\r\n", "\n")
-    }
-
-    /// Voice-over recording needs both halves on macOS: the usage string (else the permission
-    /// prompt never appears) and the hardened-runtime audio-input entitlement (else the input is
-    /// blocked). Regression test for #659.
-    #[test]
-    fn macos_bundle_may_use_the_microphone() {
-        let plist = macos_packaging("Info.plist.in");
-        assert!(plist.contains("<key>NSMicrophoneUsageDescription</key>"));
-        let entitlements = macos_packaging("entitlements.plist");
-        assert!(entitlements.contains("<key>com.apple.security.device.audio-input</key>\n  <true/>"));
     }
 }

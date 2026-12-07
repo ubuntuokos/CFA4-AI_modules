@@ -17,8 +17,10 @@ struct U {
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var src: texture_2d<f32>;
 @group(0) @binding(2) var dst: texture_storage_2d<rgba32float, write>;
-// Unsharp Mask: the image before blurring.
+// Unsharp Mask and Low Light: the image before their first pass.
 @group(0) @binding(3) var aux: texture_2d<f32>;
+// Skin Smoothing: a second input plane.
+@group(0) @binding(4) var aux2: texture_2d<f32>;
 
 const OP_BRIGHTNESS_CONTRAST: u32 = 1u;
 const OP_PROC_AMP: u32 = 2u;
@@ -50,6 +52,30 @@ const OP_MIRROR: u32 = 28u;
 const OP_OFFSET: u32 = 29u;
 const OP_VIDEO_LIMITER: u32 = 30u;
 const OP_LUMETRI: u32 = 31u;
+const OP_SWAP_EYES: u32 = 32u;
+const OP_STEREO_TO_2D: u32 = 33u;
+const OP_FILM_GRAIN: u32 = 34u;
+const OP_STEREO_PARALLAX: u32 = 35u;
+const OP_SIX_POINT_PIN: u32 = 36u;
+const OP_LOW_LIGHT_PEAK: u32 = 37u;
+const OP_LOW_LIGHT_COEF: u32 = 38u;
+const OP_LOW_LIGHT_APPLY: u32 = 39u;
+const OP_SKIN_STATS_A: u32 = 40u;
+const OP_SKIN_STATS_B: u32 = 41u;
+const OP_SKIN_COEF_A: u32 = 42u;
+const OP_SKIN_COEF_B: u32 = 43u;
+const OP_SKIN_APPLY: u32 = 44u;
+const OP_SKIN_MASK: u32 = 45u;
+const OP_HALFTONE: u32 = 46u;
+const OP_DITHER: u32 = 47u;
+const OP_GLITCH_BIT_CRUSH: u32 = 48u;
+const OP_GLITCH_BLOCKS: u32 = 49u;
+const OP_GLITCH_DATABEND: u32 = 50u;
+const OP_GLITCH_VHS: u32 = 51u;
+const OP_GLITCH_SCAN: u32 = 52u;
+const OP_GLITCH_TILE: u32 = 53u;
+const OP_CRT: u32 = 54u;
+const OP_OIL_PAINT: u32 = 55u;
 
 fn size() -> vec2<i32> {
     return vec2<i32>(i32(u.i0.y), i32(u.i0.z));
@@ -130,6 +156,44 @@ fn enc(c: vec3<f32>) -> vec3<f32> {
 fn dec(c: vec3<f32>) -> vec3<f32> {
     let m = clamp(c, vec3(0.0), vec3(1.0));
     return vec3(srgb_to_linear1(m.x), srgb_to_linear1(m.y), srgb_to_linear1(m.z));
+}
+
+// `effects::enc(Image::unpremul(p))`: straight sRGB-encoded colour (black where transparent).
+fn straight_srgb(p: vec4<f32>) -> vec3<f32> {
+    if p.a <= 1e-6 {
+        return vec3(0.0);
+    }
+    return enc(p.rgb / p.a);
+}
+
+// `gpufx::low_light_peak`
+fn low_light_peak(c: vec3<f32>) -> f32 {
+    return clamp(max(c.x, max(c.y, c.z)), 0.0, 1.0);
+}
+
+// `gpufx::skin_guide`
+fn skin_guide(c: vec3<f32>) -> f32 {
+    return 0.299 * c.x + 0.587 * c.y + 0.114 * c.z;
+}
+
+// `gpufx::skin_mask`: m = (Cb, Cr, tolerance, softness) of the skin tone; whole = every pixel
+fn skin_mask(c: vec3<f32>, m: vec4<f32>, whole: bool) -> f32 {
+    if whole {
+        return 1.0;
+    }
+    let y = skin_guide(c);
+    let cb = 0.564 * (c.z - y);
+    let cr = 0.713 * (c.x - y);
+    let d = sqrt((cb - m.x) * (cb - m.x) + (cr - m.y) * (cr - m.y));
+    let t = clamp((d - m.z) / max(m.w, 1e-4), 0.0, 1.0);
+    return 1.0 - t * t * (3.0 - 2.0 * t);
+}
+
+// `gpufx::skin_coeffs` for one channel group: a (all three channels) from the box means
+fn skin_a(ma: vec4<f32>, mb: vec4<f32>, eps: f32) -> vec3<f32> {
+    let v = max(ma.y - ma.x * ma.x, 0.0);
+    let mp = vec3(ma.z, ma.w, mb.x);
+    return (mb.yzw - ma.x * mp) / (v + eps);
 }
 
 fn luma709(c: vec3<f32>) -> f32 {
@@ -305,7 +369,510 @@ fn limit_video(v: vec3<f32>, max_val: f32, comp: f32, axis: u32) -> vec3<f32> {
     return clamp(out_rgb, vec3(0.0), vec3(max_val));
 }
 
+// ---- Film Grain noise (`gpufx::pcg3d`, `gpufx::grain_noise`)
+
+// PCG3D (Jarzynski & Olano, JCGT 2020); u32 arithmetic wraps as `wrapping_*` does on the CPU.
+fn pcg3d(x: u32, y: u32, z: u32) -> u32 {
+    var v = vec3<u32>(x, y, z) * 1664525u + 1013904223u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    v ^= v >> vec3<u32>(16u);
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    return v.x;
+}
+
+fn grain_lattice(ix: i32, iy: i32, seed: u32, layer: u32) -> f32 {
+    let h = pcg3d(bitcast<u32>(ix), bitcast<u32>(iy), seed ^ (layer * 0x9E3779B9u));
+    return f32(h >> 8u) / 16777216.0 - 0.5;
+}
+
+fn grain_noise(p: vec2<i32>, inv_cell: f32, seed: u32, layer: u32) -> f32 {
+    let f = (vec2<f32>(p) + 0.5) * inv_cell;
+    let f0 = floor(f);
+    let t = f - f0;
+    let sm = t * t * (3.0 - 2.0 * t);
+    let i = vec2<i32>(f0);
+    let a = grain_lattice(i.x, i.y, seed, layer);
+    let b = grain_lattice(i.x + 1, i.y, seed, layer);
+    let c = grain_lattice(i.x, i.y + 1, seed, layer);
+    let d = grain_lattice(i.x + 1, i.y + 1, seed, layer);
+    let top = a + (b - a) * sm.x;
+    let bot = c + (d - c) * sm.x;
+    return top + (bot - top) * sm.y;
+}
+
+// ---- Halftone (`gpufx::halftone_ink`)
+
+fn halftone_ink(pc: vec2<f32>, sc: vec2<f32>, inv_cell: f32, soft: f32, lines: bool, v: f32) -> f32 {
+    if !(v > 0.0) {
+        return 0.0;
+    }
+    if v >= 1.0 {
+        return 1.0;
+    }
+    let u = (pc.x * sc.x + pc.y * sc.y) * inv_cell;
+    let w = (pc.y * sc.x - pc.x * sc.y) * inv_cell;
+    let fu = u - floor(u) - 0.5;
+    let fw = w - floor(w) - 0.5;
+    let tau = 6.2831855;
+    var spot: f32;
+    if lines {
+        spot = 1.0 - 4.0 * abs(fw);
+    } else {
+        spot = -(cos(tau * fu) + cos(tau * fw)) * 0.5;
+    }
+    let th = (1.0 - 2.0 * v) * (1.0 + soft);
+    return clamp((spot - th) / (2.0 * soft) + 0.5, 0.0, 1.0);
+}
+
+// ---- Dither (`gpufx::dither_threshold`, `gpufx::dither_px`, `gpufx::DITHER_PALETTES`)
+
+var<private> DITHER_COLORS: array<u32, 61> = array<u32, 61>(
+    0x000000u, 0xFFFFFFu, 0x000000u, 0x33FF33u, 0x000000u, 0xFFB000u, 0x0F380Fu, 0x306230u,
+    0x8BAC0Fu, 0x9BBC0Fu, 0x000000u, 0x55FFFFu, 0xFF55FFu, 0xFFFFFFu, 0x000000u, 0x0000AAu,
+    0x00AA00u, 0x00AAAAu, 0xAA0000u, 0xAA00AAu, 0xAA5500u, 0xAAAAAAu, 0x555555u, 0x5555FFu,
+    0x55FF55u, 0x55FFFFu, 0xFF5555u, 0xFF55FFu, 0xFFFF55u, 0xFFFFFFu, 0x000000u, 0x0000D7u,
+    0xD70000u, 0xD700D7u, 0x00D700u, 0x00D7D7u, 0xD7D700u, 0xD7D7D7u, 0x0000FFu, 0xFF0000u,
+    0xFF00FFu, 0x00FF00u, 0x00FFFFu, 0xFFFF00u, 0xFFFFFFu, 0x000000u, 0x1D2B53u, 0x7E2553u,
+    0x008751u, 0xAB5236u, 0x5F574Fu, 0xC2C3C7u, 0xFFF1E8u, 0xFF004Du, 0xFFA300u, 0xFFEC27u,
+    0x00E436u, 0x29ADFFu, 0x83769Cu, 0xFF77A8u, 0xFFCCAAu,
+);
+
+fn dither_color(i: u32) -> vec3<f32> {
+    let c = DITHER_COLORS[min(i, 60u)];
+    return vec3(f32((c >> 16u) & 0xFFu), f32((c >> 8u) & 0xFFu), f32(c & 0xFFu)) / 255.0;
+}
+
+fn dither_threshold(cx: u32, cy: u32, pattern: u32) -> f32 {
+    if pattern >= 3u {
+        return f32(pcg3d(cx, cy, 0x64697468u) >> 8u) / 16777216.0 - 0.5;
+    }
+    let n = pattern + 1u;
+    var v = 0u;
+    for (var i = 0u; i < n; i++) {
+        let xb = (cx >> i) & 1u;
+        let yb = (cy >> i) & 1u;
+        v = (v << 2u) | (((xb ^ yb) << 1u) | yb);
+    }
+    return (f32(v) + 0.5) / f32(1u << (2u * n)) - 0.5;
+}
+
+fn dither_px(e: vec3<f32>, d: f32, off: u32, len: u32, levels: f32, spread: f32) -> vec3<f32> {
+    if len == 0u {
+        let n = levels - 1.0;
+        return clamp(floor(e * n + d + 0.5), vec3(0.0), vec3(n)) / n;
+    }
+    if len == 2u {
+        let l = 0.2126 * e.x + 0.7152 * e.y + 0.0722 * e.z;
+        return dither_color(off + select(0u, 1u, l + d > 0.5));
+    }
+    let t = e + d * spread;
+    var best = 3.0e38;
+    var out = e;
+    for (var k = 0u; k < len; k++) {
+        let c = dither_color(off + k);
+        let q = t - c;
+        let dd = q.x * q.x + q.y * q.y + q.z * q.z;
+        if dd < best {
+            best = dd;
+            out = c;
+        }
+    }
+    return out;
+}
+
+// ---- Glitch folder (`cfa4_render::vfx::glitch`): glitchESP's hash and xorshift32 generator
+
+fn glitch_hash32(x0: u32) -> u32 {
+    var x = x0;
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+
+// `glitch::state_at`
+fn glitch_state(base: u32, index: u32) -> u32 {
+    let s = glitch_hash32(base ^ (index * 0x85ebca6bu));
+    return select(s, 0x01234567u, s == 0u);
+}
+
+fn glitch_next(st: ptr<function, u32>) -> u32 {
+    var x = *st;
+    x ^= x << 13u;
+    x ^= x >> 17u;
+    x ^= x << 5u;
+    *st = x;
+    return x;
+}
+
+// uniform in [0, 1)
+fn glitch_f(st: ptr<function, u32>) -> f32 {
+    return f32(glitch_next(st) >> 8u) * (1.0 / 16777216.0);
+}
+
+// uniform integer in [lo, hi] (no draw when hi <= lo)
+fn glitch_range(st: ptr<function, u32>, lo: i32, hi: i32) -> i32 {
+    if hi <= lo {
+        return lo;
+    }
+    let span = u32(hi - lo) + 1u;
+    return lo + i32(glitch_next(st) % span);
+}
+
+var<private> GLITCH_BAYER: array<u32, 16> = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
+
+fn rem_euclid_i(a: i32, n: i32) -> i32 {
+    let r = a % n;
+    return select(r, r + n, r < 0);
+}
+
+// `Image::unpremul`
+fn unpremul(p: vec4<f32>) -> vec3<f32> {
+    if p.a <= 1e-6 {
+        return vec3(0.0);
+    }
+    return p.rgb / p.a;
+}
+
+// Databend (`glitch::databend`) for one row: the breaks are rebuilt from the generator in every
+// invocation (at most 40, sorted stably by position like `sort_by_key`).
+fn glitch_databend_row(y: i32) {
+    let s = size();
+    let w = s.x;
+    var st = u.i1.x;
+    let n = clamp(u.i1.y, 1u, 40u);
+    let shift = clamp(u.p0.x, 0.0, 1.0);
+    let color = clamp(u.p0.y, 0.0, 1.0);
+    var at: array<u32, 40>;
+    var ord: array<u32, 40>;
+    for (var i = 0u; i < n; i++) {
+        at[i] = glitch_next(&st) >> 16u;
+        ord[i] = i;
+    }
+    for (var i = 1u; i < n; i++) {
+        let k = ord[i];
+        var j = i;
+        while j > 0u && at[ord[j - 1u]] > at[k] {
+            ord[j] = ord[j - 1u];
+            j--;
+        }
+        ord[j] = k;
+    }
+    var bshift: array<i32, 40>;
+    var bdc: array<vec3<f32>, 40>;
+    var bsmear: array<u32, 40>;
+    var bat: array<u32, 40>;
+    let max_shift = i32(shift * 96.0);
+    let max_c = i32(color * 10.0);
+    var sh = 0;
+    var dr = 0;
+    var dg = 0;
+    var db = 0;
+    for (var i = 0u; i < n; i++) {
+        let kind = glitch_next(&st) % 10u;
+        if kind == 0u {
+            sh = 0;
+            dr = 0;
+            dg = 0;
+            db = 0;
+        } else {
+            if max_shift > 0 {
+                sh += glitch_range(&st, -max_shift, max_shift);
+            }
+            if max_c > 0 {
+                dr = clamp(dr + glitch_range(&st, -max_c, max_c), -14, 14);
+                dg = clamp(dg + glitch_range(&st, -2 * max_c, 2 * max_c), -28, 28);
+                db = clamp(db + glitch_range(&st, -max_c, max_c), -14, 14);
+            }
+        }
+        bat[i] = at[ord[i]];
+        bshift[i] = sh;
+        bdc[i] = vec3(f32(dr) / 31.0, f32(dg) / 63.0, f32(db) / 31.0);
+        bsmear[i] = select(0u, 1u, kind == 1u && color > 0.0);
+    }
+    let bs = clamp(i32(u.i1.w), 1, max(w, s.y));
+    let cols = u32((w + bs - 1) / bs);
+    let total = cols * u32((s.y + bs - 1) / bs);
+    // (at · total) >> 16 without 64-bit integers: `at` has 16 bits
+    let t_hi = total >> 16u;
+    let t_lo = total & 0xFFFFu;
+    let first = u32(y / bs) * cols;
+    var i = 0u;
+    var cur = -1;
+    loop {
+        if i >= n {
+            break;
+        }
+        let blk = bat[i] * t_hi + ((bat[i] * t_lo) >> 16u);
+        if blk > first {
+            break;
+        }
+        cur = i32(i);
+        i++;
+    }
+    var x = 0;
+    // each round either ends the row or moves on to the next break
+    for (var guard = 0u; guard <= n + 1u && x < w; guard++) {
+        var end = w;
+        if i < n {
+            let blk = bat[i] * t_hi + ((bat[i] * t_lo) >> 16u);
+            if blk < first + cols {
+                end = min(i32(blk - min(blk, first)) * bs, w);
+            }
+        }
+        if end > x {
+            var sft = 0;
+            var dc = vec3(0.0);
+            var smear = false;
+            if cur >= 0 {
+                sft = bshift[cur];
+                dc = bdc[cur];
+                smear = bsmear[cur] != 0u;
+            }
+            let sx = rem_euclid_i(x + sft * w / 256, w);
+            for (var xx = x; xx < end; xx++) {
+                var j = sx;
+                if !smear {
+                    j = (sx + (xx - x)) % w;
+                }
+                var o = ld(vec2(j, y));
+                let a = o.a;
+                if a > 1e-6 && any(dc != vec3(0.0)) {
+                    let c = dec(enc(o.rgb / a) + dc);
+                    o = vec4(c * a, a);
+                }
+                textureStore(dst, vec2(xx, y), o);
+            }
+            x = end;
+        }
+        if x < w {
+            if i >= n {
+                break;
+            }
+            cur = i32(i);
+            i++;
+        }
+    }
+    // (the CPU leaves anything not covered as it was)
+    for (var xx = x; xx < w; xx++) {
+        textureStore(dst, vec2(xx, y), ld(vec2(xx, y)));
+    }
+}
+
+// VHS (`glitch::vhs`) for one row: the generator's draws in the CPU's order, then the row's
+// red/blue low-pass left to right.
+fn glitch_vhs_row(y: i32) {
+    let s = size();
+    let w = s.x;
+    let h = s.y;
+    var st = glitch_state(u.i1.x, u32(y));
+    let alpha = u.p0.x;
+    let wobble = clamp(u.p0.y, 0.0, f32(w));
+    var shift = i32(wobble * sin(f32(y) * u.p0.z + u.p0.w));
+    if wobble > 0.0 {
+        if (glitch_next(&st) & 7u) == 0u {
+            shift += glitch_range(&st, -1, 1);
+        }
+    }
+    var torn = false;
+    let head_rows = min(i32(u.i1.y), h);
+    let head_start = h - head_rows;
+    if head_rows > 0 && y >= head_start {
+        shift += (y - head_start) * 3 + glitch_range(&st, 0, max(i32(u.p2.z), 1));
+        torn = true;
+    }
+    let bar_top = i32(u.p1.x);
+    let bar_h = i32(u.p1.y);
+    if bar_h > 0 && y >= bar_top && y < bar_top + bar_h {
+        let j = max(i32(u.p1.z), 1);
+        shift += glitch_range(&st, -j, j);
+        torn = true;
+    }
+    let chance = u.p2.x + select(0.0, 0.6, torn);
+    var dashes = 0u;
+    if glitch_f(&st) < chance {
+        dashes = 1u + glitch_next(&st) % select(2u, 6u, torn);
+    }
+    var m0: array<i32, 6>;
+    var m1: array<i32, 6>;
+    var mc: array<f32, 6>;
+    for (var k = 0u; k < dashes; k++) {
+        let x0 = glitch_range(&st, 0, w - 1);
+        let len = glitch_range(&st, 2, max(i32(u.p1.w), 2));
+        m0[k] = x0;
+        m1[k] = x0 + len;
+        mc[k] = select(u.p2.w, 1.0, (glitch_next(&st) & 3u) != 0u);
+    }
+    var first = unpremul(ld(vec2(clamp(0 - shift, 0, w - 1), y)));
+    var r = first.x;
+    var b = first.z;
+    let d = select(1.0, u.p2.y, (y & 1) == 1);
+    for (var x = 0; x < w; x++) {
+        let sp = ld(vec2(clamp(x - shift, 0, w - 1), y));
+        let c = unpremul(sp);
+        r += (c.x - r) * alpha;
+        b += (c.z - b) * alpha;
+        var o = vec4(r * sp.a * d, sp.g * d, b * sp.a * d, sp.a);
+        for (var k = 0u; k < dashes; k++) {
+            if x >= m0[k] && x < m1[k] {
+                o = vec4(mc[k], mc[k], mc[k], 1.0);
+            }
+        }
+        textureStore(dst, vec2(x, y), o);
+    }
+}
+
 // ---- per-pixel colour effects on straight colour (`Image::map_rgb`)
+
+// ---- Six-Point Pin (`gpufx::six_point_source`)
+
+const SIX_POINT_STEPS: i32 = 8;
+
+// A quadratic Bézier edge (start a, control c, end b) at t: xy = point, zw = derivative.
+// `gpufx::crt_warp`: tube coordinates of a pixel centre, x < -2 outside the curved screen.
+fn crt_warp(pc: vec2<f32>, w: f32, h: f32, curve: f32) -> vec2<f32> {
+    let uu = pc.x / w * 2.0 - 1.0;
+    let vv = pc.y / h * 2.0 - 1.0;
+    let cu = uu * (1.0 + curve * vv * vv);
+    let cv = vv * (1.0 + curve * uu * uu);
+    if abs(cu) > 1.0 || abs(cv) > 1.0 {
+        return vec2(-4.0, 0.0);
+    }
+    return vec2(cu, cv);
+}
+
+fn crt_odd(v: f32) -> bool {
+    return v - 2.0 * floor(v * 0.5) >= 1.0;
+}
+
+// `gpufx::crt_shade`
+fn crt_shade(c: vec2<f32>, pc: vec2<f32>, scan: f32, lines: f32, mask: u32, mask_amt: f32, pitch: f32, corner: f32) -> vec3<f32> {
+    let t = (c.y + 1.0) * 0.5 * lines;
+    let beam = 1.0 - scan * (1.0 - sin(3.14159265358979 * (t - floor(t))));
+    var m = vec3(1.0);
+    if mask > 0u && mask_amt > 0.0 {
+        let tx = pc.x / pitch;
+        let col = floor(tx);
+        var lit = true;
+        var sx = tx;
+        if mask == 2u {
+            if crt_odd(floor(pc.y / pitch * 2.0)) {
+                sx += 0.5;
+            }
+        } else if mask == 3u {
+            let ty = pc.y / pitch + select(0.0, 0.5, crt_odd(col));
+            lit = ty - floor(ty) >= 0.25;
+        }
+        let k = min(u32(floor((sx - floor(sx)) * 3.0)), 2u);
+        m = vec3(1.0 - mask_amt);
+        if lit {
+            m[k] = 1.0;
+        }
+    }
+    let rim = sqrt(sqrt(max((1.0 - c.x * c.x) * (1.0 - c.y * c.y), 0.0)));
+    return m * (beam * (1.0 - corner * (1.0 - rim)));
+}
+
+// `gpufx::oil_sectors`
+fn oil_sectors(style: u32, dx: i32, dy: i32, r: i32) -> u32 {
+    if style != 0u && dx * dx + dy * dy > r * r {
+        return 0u;
+    }
+    let e = dx >= 0; let n = dy >= 0; let w = dx <= 0; let s = dy <= 0;
+    if style == 0u || style == 4u {
+        return select(0u, 1u, e && n) | select(0u, 2u, w && n) | select(0u, 4u, w && s) | select(0u, 8u, e && s);
+    }
+    return select(0u, 1u, e && n && dx >= dy)
+        | select(0u, 2u, e && n && dy >= dx)
+        | select(0u, 4u, w && n && dy >= -dx)
+        | select(0u, 8u, w && n && -dx >= dy)
+        | select(0u, 16u, w && s && -dx >= -dy)
+        | select(0u, 32u, w && s && -dy >= -dx)
+        | select(0u, 64u, e && s && -dy >= dx)
+        | select(0u, 128u, e && s && dx >= -dy);
+}
+
+// `gpufx::oil_texture`
+fn oil_texture(style: u32, p: vec2<i32>, r: u32, seed: u32) -> f32 {
+    let weave = f32((u32(p.x) / 2u + u32(p.y) / 2u) % 2u) - 0.5;
+    let rf = f32(max(r, 1u));
+    switch style {
+        case 2u: {
+            let ix = i32(floor((f32(p.x) + 0.5) / (8.0 * rf)));
+            let iy = i32(floor((f32(p.y) + 0.5) / max(rf / 3.0, 1.0)));
+            return 0.2 * weave + grain_lattice(ix, iy, seed, 0u);
+        }
+        case 3u: {
+            return 0.2 * weave + grain_noise(p, 1.0 / (4.0 * rf), seed, 0u);
+        }
+        case 5u: {
+            return clamp(2.0 * grain_noise(p, 2.0 / rf, seed, 0u), -0.5, 0.5);
+        }
+        default: {
+            return 0.4 * weave;
+        }
+    }
+}
+
+fn bezier2(a: vec2<f32>, c: vec2<f32>, b: vec2<f32>, t: f32) -> vec4<f32> {
+    let s = 1.0 - t;
+    let m = 2.0 * t * (1.0 - t);
+    let d = t * t;
+    let p = vec2(a.x * s * s + c.x * m + b.x * d, a.y * s * s + c.y * m + b.y * d);
+    let dp = vec2(2.0 * s * (c.x - a.x) + 2.0 * t * (b.x - c.x), 2.0 * s * (c.y - a.y) + 2.0 * t * (b.y - c.y));
+    return vec4(p, dp);
+}
+
+// The residual P(u, v) - q and the Jacobian's columns d/du and d/dv.
+struct SixRes {
+    r: vec2<f32>,
+    ju: vec2<f32>,
+    jv: vec2<f32>,
+};
+
+fn six_residual(uv: vec2<f32>, q: vec2<f32>) -> SixRes {
+    let t = bezier2(u.p0.xy, u.p0.zw, u.p1.xy, uv.x);
+    let b = bezier2(u.p1.zw, u.p2.xy, u.p2.zw, uv.x);
+    var o: SixRes;
+    o.r = vec2(t.x + uv.y * (b.x - t.x) - q.x, t.y + uv.y * (b.y - t.y) - q.y);
+    o.ju = vec2(t.z + uv.y * (b.z - t.z), t.w + uv.y * (b.w - t.w));
+    o.jv = vec2(b.x - t.x, b.y - t.y);
+    return o;
+}
+
+// The source position in 0..1 of the frame, or (-9, -9) outside the warped frame.
+fn six_point_source(q: vec2<f32>) -> vec2<f32> {
+    // inverse homography, row-major: p3.xyzw, p4.xyzw, p5.x
+    let den = u.p4.z * q.x + u.p4.w * q.y + u.p5.x;
+    var uv = vec2(0.5, 0.5);
+    if abs(den) > 1e-12 {
+        let su = (u.p3.x * q.x + u.p3.y * q.y + u.p3.z) / den;
+        let sv = (u.p3.w * q.x + u.p4.x * q.y + u.p4.y) / den;
+        if abs(su) <= 3.0e38 && abs(sv) <= 3.0e38 {
+            uv = vec2(clamp(su, -1.0, 2.0), clamp(sv, -1.0, 2.0));
+        }
+    }
+    for (var i = 0; i < SIX_POINT_STEPS; i++) {
+        let k = six_residual(uv, q);
+        let det = k.ju.x * k.jv.y - k.jv.x * k.ju.y;
+        if !(abs(det) > 1e-12 && abs(det) <= 3.0e38) {
+            break;
+        }
+        uv.x = clamp(uv.x - (k.r.x * k.jv.y - k.jv.x * k.r.y) / det, -1.0, 2.0);
+        uv.y = clamp(uv.y - (k.ju.x * k.r.y - k.r.x * k.ju.y) / det, -1.0, 2.0);
+    }
+    let k = six_residual(uv, q);
+    let inside = uv.x >= -1e-3 && uv.x <= 1.0 + 1e-3 && uv.y >= -1e-3 && uv.y <= 1.0 + 1e-3;
+    if inside && k.r.x * k.r.x + k.r.y * k.r.y <= 0.01 {
+        return uv;
+    }
+    return vec2(-9.0, -9.0);
+}
 
 fn color_op(op: u32, c: vec3<f32>) -> vec3<f32> {
     switch op {
@@ -600,6 +1167,77 @@ fn pixel(op: u32, p: vec2<i32>) -> vec4<f32> {
             }
             return o;
         }
+        case OP_LOW_LIGHT_PEAK: {
+            // `gpufx::low_light_peak` of the straight sRGB colour, and its square
+            let t = low_light_peak(straight_srgb(ld(p)));
+            return vec4(t, t * t, 0.0, 0.0);
+        }
+        case OP_LOW_LIGHT_COEF: {
+            // `gpufx::low_light_coeffs` from the box means
+            let m = ld(p);
+            let v = max(m.y - m.x * m.x, 0.0);
+            let a = v / (v + u.p0.x);
+            return vec4(a, m.x - a * m.x, 0.0, 0.0);
+        }
+        case OP_LOW_LIGHT_APPLY: {
+            // `gpufx::low_light_gain`: src = the averaged (a, b), aux = the original
+            let o = textureLoad(aux, p, 0);
+            let ab = ld(p);
+            let c = straight_srgb(o);
+            let t = clamp(ab.x * low_light_peak(c) + ab.y, 1e-3, 1.0);
+            var out = vec3(t);
+            if u.i1.x == 0u {
+                let g = min(powf(t, -u.p0.x), u.p0.y);
+                out = min(c * g, vec3(1.0));
+            }
+            return vec4(dec(out) * o.a, o.a);
+        }
+        case OP_SKIN_STATS_A: {
+            // the guide, its square, and the input's red and green (straight sRGB)
+            let c = straight_srgb(ld(p));
+            let g = skin_guide(c);
+            return vec4(g, g * g, c.x, c.y);
+        }
+        case OP_SKIN_STATS_B: {
+            // the input's blue, and guide × input
+            let c = straight_srgb(ld(p));
+            let g = skin_guide(c);
+            return vec4(c.z, g * c.x, g * c.y, g * c.z);
+        }
+        case OP_SKIN_COEF_A: {
+            // src = the statistics' means (A), aux = (B); eps in p0.x
+            return vec4(skin_a(ld(p), textureLoad(aux, p, 0), u.p0.x), 0.0);
+        }
+        case OP_SKIN_COEF_B: {
+            let ma = ld(p);
+            let mb = textureLoad(aux, p, 0);
+            let a = skin_a(ma, mb, u.p0.x);
+            let mp = vec3(ma.z, ma.w, mb.x);
+            return vec4(mp - a * ma.x, 0.0);
+        }
+        case OP_SKIN_APPLY: {
+            // `gpufx::skin_retouch`: src = averaged a, aux = the original, aux2 = averaged b;
+            // p0 = mask (Cb, Cr, tolerance, softness), p1.xy = amount, keep
+            let o = textureLoad(aux, p, 0);
+            let c = straight_srgb(o);
+            let m = skin_mask(c, u.p0, u.i1.x == 1u);
+            let amount = u.p1.x;
+            let keep = u.p1.y;
+            let k = amount * m;
+            if k <= 0.0 {
+                return o;
+            }
+            let g = skin_guide(c);
+            let smoothed = ld(p).xyz * g + textureLoad(aux2, p, 0).xyz;
+            let retouched = smoothed + (c - smoothed) * keep;
+            let out = c + (retouched - c) * k;
+            return vec4(dec(out) * o.a, o.a);
+        }
+        case OP_SKIN_MASK: {
+            let o = ld(p);
+            let m = skin_mask(straight_srgb(o), u.p0, u.i1.x == 1u);
+            return vec4(dec(vec3(m)) * o.a, o.a);
+        }
         case OP_CROP: {
             let x0 = u.p0.x; let x1 = u.p0.y; let y0 = u.p0.z; let y1 = u.p0.w; let fe = u.p1.x;
             let d = min(min(pc.x - x0, x1 - pc.x), min(pc.y - y0, y1 - pc.y));
@@ -631,6 +1269,73 @@ fn pixel(op: u32, p: vec2<i32>) -> vec4<f32> {
         case OP_VFLIP: {
             return ld(vec2(p.x, s.y - 1 - p.y));
         }
+        case OP_SWAP_EYES: {
+            // `gpufx::swap_eyes_src`: views of half the width (i1.x = 1, side by side) or height;
+            // an odd last column / row stays put
+            var q = p;
+            if u.i1.x == 1u {
+                let half = s.x / 2;
+                if p.x < half { q.x = p.x + half; } else if p.x < 2 * half { q.x = p.x - half; }
+            } else {
+                let half = s.y / 2;
+                if p.y < half { q.y = p.y + half; } else if p.y < 2 * half { q.y = p.y - half; }
+            }
+            return ld(q);
+        }
+        case OP_STEREO_TO_2D: {
+            // `gpufx::stereo_view_sample`: i1.x = side by side, i1.y = keep the right / bottom view
+            let sbs = u.i1.x == 1u;
+            var n = s.y; var at = p.y;
+            if sbs { n = s.x; at = p.x; }
+            if n < 2 {
+                return ld(p);
+            }
+            let vw = n / 2;
+            var v0 = 0;
+            if u.i1.y == 1u { v0 = vw; }
+            let scale = f32(vw) / f32(n);
+            let f = clamp(f32(v0) + (f32(at) + 0.5) * scale - 0.5, f32(v0), f32(v0 + vw - 1));
+            let lo = i32(floor(f));
+            let hi = min(lo + 1, v0 + vw - 1);
+            let t = f - f32(lo);
+            var a: vec4<f32>; var b: vec4<f32>;
+            if sbs {
+                a = ld(vec2(lo, p.y)); b = ld(vec2(hi, p.y));
+            } else {
+                a = ld(vec2(p.x, lo)); b = ld(vec2(p.x, hi));
+            }
+            return a + (b - a) * t;
+        }
+        case OP_STEREO_PARALLAX: {
+            // `gpufx::stereo_parallax_sample`: i1.x = side by side, i1.y = repeat edge, p0.x = shift
+            var vw = s.x; var x0 = 0; var left = true;
+            if u.i1.x == 1u {
+                vw = s.x / 2;
+                if p.x < vw { left = true; } else if p.x < 2 * vw { left = false; x0 = vw; } else { return ld(p); }
+            } else {
+                let half = s.y / 2;
+                if p.y < half { left = true; } else if p.y < 2 * half { left = false; } else { return ld(p); }
+            }
+            var off = u.p0.x;
+            if !left { off = -off; }
+            var fx = f32(p.x - x0) - off;
+            if u.i1.y == 1u {
+                fx = clamp(fx, 0.0, f32(vw - 1));
+            }
+            let lo = floor(fx);
+            let t = fx - lo;
+            var a = vec4(0.0); var b = vec4(0.0);
+            if lo >= 0.0 && lo < f32(vw) { a = ld(vec2(x0 + i32(lo), p.y)); }
+            if lo + 1.0 >= 0.0 && lo + 1.0 < f32(vw) { b = ld(vec2(x0 + i32(lo + 1.0), p.y)); }
+            return a + (b - a) * t;
+        }
+        case OP_SIX_POINT_PIN: {
+            let uv = six_point_source(pc);
+            if uv.x < -1.0 {
+                return vec4(0.0);
+            }
+            return sample_bilinear(uv.x * f32(s.x), uv.y * f32(s.y));
+        }
         case OP_MIRROR: {
             let c = u.p0.xy; let nrm = u.p0.zw;
             let d = (pc.x - c.x) * nrm.x + (pc.y - c.y) * nrm.y;
@@ -651,6 +1356,263 @@ fn pixel(op: u32, p: vec2<i32>) -> vec4<f32> {
             let q = sample_clamped(uu, vv);
             let o = ld(p);
             return q + (o - q) * u.p0.z;
+        }
+        case OP_HALFTONE: {
+            let o = ld(p);
+            let a = o.a;
+            if a <= 1e-6 {
+                return o;
+            }
+            let inv = u.p0.x;
+            let soft = u.p0.y;
+            let blend = u.p0.z;
+            let lines = u.i1.y != 0u;
+            let e = enc(o.rgb / a);
+            var out: vec3<f32>;
+            if u.i1.x != 0u {
+                let k = halftone_ink(pc, u.p2.zw, inv, soft, lines, 1.0 - (0.2126 * e.x + 0.7152 * e.y + 0.0722 * e.z));
+                out = u.p4.xyz + (u.p3.xyz - u.p4.xyz) * k;
+            } else {
+                let ec = clamp(e, vec3(0.0), vec3(1.0));
+                let k = 1.0 - max(max(ec.x, ec.y), ec.z);
+                var cmy = vec3(0.0);
+                if k < 1.0 {
+                    cmy = (vec3(1.0) - ec - vec3(k)) / (1.0 - k);
+                }
+                let ik = 1.0 - halftone_ink(pc, u.p2.zw, inv, soft, lines, k);
+                out = vec3(
+                    (1.0 - halftone_ink(pc, u.p1.xy, inv, soft, lines, cmy.x)) * ik,
+                    (1.0 - halftone_ink(pc, u.p1.zw, inv, soft, lines, cmy.y)) * ik,
+                    (1.0 - halftone_ink(pc, u.p2.xy, inv, soft, lines, cmy.z)) * ik,
+                );
+            }
+            return vec4(dec(out + (e - out) * blend) * a, a);
+        }
+        case OP_GLITCH_BIT_CRUSH: {
+            // `glitch::bit_crush` (on straight colour, like `Image::map_rgb`)
+            let o = ld(p);
+            let a = o.a;
+            if a <= 1e-6 {
+                return o;
+            }
+            let top = u.p0.x;
+            let cell = u.p0.y;
+            var t = 0.5;
+            if u.p0.z != 0.0 {
+                let bx = u32(f32(p.x) / cell) & 3u;
+                let by = u32(f32(p.y) / cell) & 3u;
+                t = (f32(GLITCH_BAYER[by * 4u + bx]) + 0.5) / 16.0;
+            }
+            let e = clamp(enc(o.rgb / a), vec3(0.0), vec3(1.0));
+            let q = min(floor(e * top + t), vec3(top)) / top;
+            return vec4(dec(q) * a, a);
+        }
+        case OP_GLITCH_BLOCKS: {
+            // `glitch::block_glitch`: replay the blocks; the last one written over this pixel wins
+            let count = min(u.i1.x, 400u);
+            let tw = clamp(i32(u.i1.y), 1, s.x);
+            let th = clamp(i32(u.i1.z), 1, s.y);
+            var st = u.i1.w;
+            let maxd = max(i32(u.p0.x), 0);
+            let snap = u.p0.y != 0.0;
+            let swap = u.p0.z != 0.0;
+            let xmax = s.x - tw;
+            let ymax = s.y - th;
+            var q = p;
+            for (var i = 0u; i < count; i++) {
+                let sx = glitch_range(&st, 0, xmax);
+                let sy = glitch_range(&st, 0, ymax);
+                var dx = clamp(sx + glitch_range(&st, -maxd, maxd), 0, xmax);
+                var dy = clamp(sy + glitch_range(&st, -maxd, maxd), 0, ymax);
+                let roll = glitch_f(&st);
+                if roll < 0.7 && snap {
+                    let gx = min(dx - dx % tw, xmax);
+                    let gy = min(dy - dy % th, ymax);
+                    if abs(gx - sx) <= maxd {
+                        dx = gx;
+                    }
+                    if abs(gy - sy) <= maxd {
+                        dy = gy;
+                    }
+                }
+                let in_d = p.x >= dx && p.x < dx + tw && p.y >= dy && p.y < dy + th;
+                let in_s = p.x >= sx && p.x < sx + tw && p.y >= sy && p.y < sy + th;
+                if in_d {
+                    q = p - vec2(dx, dy) + vec2(sx, sy);
+                } else if swap && in_s {
+                    q = p - vec2(sx, sy) + vec2(dx, dy);
+                }
+            }
+            return ld(q);
+        }
+        case OP_GLITCH_SCAN: {
+            // `glitch::scan_line_jitter`: a wrapped linear sample along the jittered line
+            let vertical = u.i1.z != 0u;
+            let line = select(p.y, p.x, vertical);
+            let n = select(s.x, s.y, vertical);
+            var st = glitch_state(u.i1.x, u32(line));
+            let r = glitch_f(&st) * 2.0 - 1.0;
+            var jit = 0.0;
+            if abs(r) >= u.p0.y {
+                jit = r * u.p0.x;
+            }
+            let pos = f32(select(p.x, p.y, vertical)) + 0.5 + jit * f32(n);
+            let f = pos - 0.5;
+            let i0f = floor(f);
+            let t = f - i0f;
+            let i0 = rem_euclid_i(i32(i0f), n);
+            let i1 = (i0 + 1) % n;
+            var a = vec4(0.0);
+            var b = vec4(0.0);
+            if vertical {
+                a = ld(vec2(p.x, i0));
+                b = ld(vec2(p.x, i1));
+            } else {
+                a = ld(vec2(i0, p.y));
+                b = ld(vec2(i1, p.y));
+            }
+            return a + (b - a) * t;
+        }
+        case OP_GLITCH_TILE: {
+            // `glitch::tile_jitter`: every other band slides (band parity from its floor, which is
+            // exact where `rem_euclid` is)
+            var band = pc.y / f32(s.y);
+            if u.p0.w == 0.0 {
+                band = pc.x / f32(s.x);
+            }
+            let fb = floor(band * u.p0.z);
+            if fb - 2.0 * floor(fb / 2.0) == 0.0 {
+                return sample_clamped(pc.x + u.p0.x, pc.y + u.p0.y);
+            }
+            return ld(p);
+        }
+        case OP_DITHER: {
+            let block = i32(max(u.i1.y, 1u));
+            let b = p / vec2(block);
+            let sp = min(b * block + vec2(block / 2), s - vec2(1));
+            let q = ld(sp);
+            let r = ld(p);
+            let ab = q.a;
+            let ao = r.a;
+            let blend = u.p0.z;
+            let has_d = ab > 1e-6;
+            let has_o = ao > 1e-6;
+            var o = vec3(0.0);
+            if has_d {
+                let d = dither_threshold(u32(b.x), u32(b.y), u.i1.x) + u.p0.x;
+                o = dither_px(enc(q.rgb / ab), d, u.i1.z, u.i1.w, u.p0.y, u.p0.w);
+            }
+            var e = vec3(0.0);
+            if has_o {
+                e = enc(r.rgb / ao);
+            }
+            var c = vec3(0.0);
+            if has_d && has_o {
+                c = o + (e - o) * blend;
+            } else if has_d {
+                c = o;
+            } else if has_o {
+                c = e;
+            }
+            let a = ab + (ao - ab) * blend;
+            if a <= 1e-6 {
+                return vec4(0.0);
+            }
+            return vec4(dec(c) * a, a);
+        }
+        case OP_CRT: {
+            let curve = u.p1.x;
+            let c = crt_warp(pc, f32(s.x), f32(s.y), curve);
+            if c.x < -2.0 {
+                return vec4(0.0);
+            }
+            var q = ld(p);
+            if curve != 0.0 {
+                q = sample_clamped((c.x + 1.0) * 0.5 * f32(s.x), (c.y + 1.0) * 0.5 * f32(s.y));
+            }
+            let a = q.a;
+            if a <= 1e-6 {
+                return q;
+            }
+            let k = crt_shade(c, pc, u.p0.x, u.p0.y, u.i1.x, u.p0.z, u.p0.w, u.p1.y);
+            return vec4(dec(enc(q.rgb / a) * k * u.p1.z) * a, a);
+        }
+        case OP_OIL_PAINT: {
+            let style = u.i1.x;
+            let r = i32(clamp(u.i1.y, 1u, 24u));
+            let q = u.p0.x;
+            let n = select(8u, 4u, style == 0u || style == 4u);
+            var sum: array<vec4<f32>, 8>;
+            var sq: array<vec3<f32>, 8>;
+            var cnt: array<f32, 8>;
+            for (var dy = -r; dy <= r; dy++) {
+                for (var dx = -r; dx <= r; dx++) {
+                    let m = oil_sectors(style, dx, dy, r);
+                    if m == 0u {
+                        continue;
+                    }
+                    let c = ld(clamp(p + vec2(dx, dy), vec2(0), s - vec2(1)));
+                    for (var k = 0u; k < n; k++) {
+                        if ((m >> k) & 1u) == 1u {
+                            sum[k] += c;
+                            sq[k] += c.rgb * c.rgb;
+                            cnt[k] += 1.0;
+                        }
+                    }
+                }
+            }
+            var mean: array<vec4<f32>, 8>;
+            var sd: array<f32, 8>;
+            var lo = 3.4e38;
+            for (var k = 0u; k < n; k++) {
+                let c = max(cnt[k], 1.0);
+                mean[k] = sum[k] / c;
+                let v = sq[k] / c - mean[k].rgb * mean[k].rgb;
+                sd[k] = sqrt(max(v.x + v.y + v.z, 0.0));
+                lo = min(lo, sd[k]);
+            }
+            var o = vec4(0.0);
+            var wsum = 0.0;
+            for (var k = 0u; k < n; k++) {
+                let wk = 1.0 / (1.0 + powf(sd[k] / (lo + 1e-4), q));
+                o += mean[k] * wk;
+                wsum += wk;
+            }
+            o = o / max(wsum, 1e-12);
+            let a = o.a;
+            if a <= 1e-6 {
+                return vec4(0.0);
+            }
+            let t = 1.0 + u.p0.y * oil_texture(style, p, u32(r), u.i1.z);
+            return vec4(dec(enc(o.rgb / a) * t) * a, a);
+        }
+        case OP_FILM_GRAIN: {
+            let o = ld(p);
+            let a = o.a;
+            if a <= 1e-6 {
+                return o;
+            }
+            let amt = u.p0.x;
+            let inv = u.p0.y;
+            let sh = u.p0.z;
+            let md = u.p0.w;
+            let hi = u.p1.x;
+            let col = u.p1.y;
+            let seed = u.i1.x;
+            let e = enc(o.rgb / a);
+            let l = clamp(0.2126 * e.x + 0.7152 * e.y + 0.0722 * e.z, 0.0, 1.0);
+            let m = 1.0 - l;
+            let k = amt * (sh * m * m + md * 2.0 * l * m + hi * l * l);
+            let n0 = grain_noise(p, inv, seed, 0u);
+            var n = vec3(n0);
+            if col > 0.0 {
+                n = vec3(
+                    n0 + (grain_noise(p, inv, seed, 1u) - n0) * col,
+                    n0 + (grain_noise(p, inv, seed, 2u) - n0) * col,
+                    n0 + (grain_noise(p, inv, seed, 3u) - n0) * col,
+                );
+            }
+            return vec4(dec(e + n * k) * a, a);
         }
         case OP_VIGNETTE: {
             let o = ld(p);
@@ -745,6 +1707,15 @@ fn fx_run(@builtin(global_invocation_id) id: vec3<u32>) {
     let lines = select(s.y, s.x, vertical);
     let line = i32(id.x);
     if line >= lines {
+        return;
+    }
+    // the Glitch folder's row effects (rows: i1.z = 0)
+    if u.i0.x == OP_GLITCH_DATABEND {
+        glitch_databend_row(line);
+        return;
+    }
+    if u.i0.x == OP_GLITCH_VHS {
+        glitch_vhs_row(line);
         return;
     }
     let r = i32(u.i1.x);

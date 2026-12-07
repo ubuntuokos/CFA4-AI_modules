@@ -141,6 +141,28 @@ impl EffectInstance {
     }
 }
 
+/// Frame layouts of the Stereoscopic 3D effects: the two views stacked (left eye on top) or side
+/// by side (left eye on the left).
+pub const STEREO_LAYOUTS: &[&str] = &["Over/Under", "Side by Side"];
+
+/// Halftone: four rotated CMYK screens, or one screen between paper and ink colours.
+pub const HALFTONE_MODES: &[&str] = &["Color (CMYK)", "Monochrome"];
+/// Halftone spot shapes.
+pub const HALFTONE_PATTERNS: &[&str] = &["Dot", "Line"];
+/// Dither threshold patterns.
+pub const DITHER_PATTERNS: &[&str] = &["Bayer 2×2", "Bayer 4×4", "Bayer 8×8", "Noise"];
+/// Dither palettes (`gpufx::DITHER_PALETTES`, in this order after "Input").
+pub const DITHER_PALETTES: &[&str] = &["Input Colors", "Black & White", "Green Phosphor", "Amber Monitor", "Game Boy", "CGA", "EGA", "ZX Spectrum", "PICO-8"];
+/// CRT phosphor masks (`gpufx::FxOp::Crt`, in this order).
+pub const CRT_MASKS: &[&str] = &["None", "Aperture Grille", "Shadow Mask", "Slot Mask"];
+/// Oil Paint brush styles (`gpufx::FxOp::OilPaint`, in this order).
+pub const OIL_STYLES: &[&str] = &["Facet", "Daubs", "Dry Brush", "Fresco", "Knife", "Sponge"];
+/// Pixel Sort keys and directions.
+pub const PIXEL_SORT_KEYS: &[&str] = &["Brightness", "Hue", "Saturation"];
+pub const PIXEL_SORT_ORDERS: &[&str] = &["Ascending", "Descending"];
+/// The view a Stereoscopic 3D effect keeps.
+pub const STEREO_EYES: &[&str] = &["Left", "Right"];
+
 pub const BLEND_MODES: &[&str] = &[
     "Normal",
     "Dissolve",
@@ -247,6 +269,32 @@ const NOISE: &[&str] = &["Video Effects", "Noise & Grain"];
 const PERSPECTIVE: &[&str] = &["Video Effects", "Perspective"];
 const STYLIZE: &[&str] = &["Video Effects", "Stylize"];
 const TRANSFORM: &[&str] = &["Video Effects", "Transform"];
+/// CFA4's own folder (not in Premiere's bin): effects on over/under or side-by-side stereo frames.
+pub const STEREO_3D: &[&str] = &["Video Effects", "Stereoscopic 3D"];
+/// CFA4's own folder (not in Premiere's bin): stylized looks (film grain, print and screen looks).
+pub const CREATIVE_LOOKS: &[&str] = &["Video Effects", "Creative Looks"];
+/// CFA4's own folder (not in Premiere's bin): retouch and picture-enhancement effects.
+pub const ENHANCE: &[&str] = &["Video Effects", "Enhance"];
+/// CFA4's own folder (not in Premiere's bin): digital and analogue damage looks.
+pub const GLITCH: &[&str] = &["Video Effects", "Glitch"];
+/// CFA4's own Video Effects folders, which Premiere's catalogue does not have.
+pub const CFA4_FOLDERS: &[&str] = &["Stereoscopic 3D", "Creative Looks", "Enhance", "Glitch"];
+/// CFA4's own effects that sit in one of Premiere's folders or in the Glitch folder.
+pub const CFA4_OWN: &[&str] = &[
+    "slit_scan",
+    "spill_suppress",
+    "six_point_pin",
+    "film_gate",
+    "particles",
+    "bit_crush",
+    "block_glitch",
+    "databend",
+    "vhs",
+    "scan_line_jitter",
+    "tile_jitter",
+    "datamosh_bloom",
+    "rack_focus",
+];
 const VIDEO: &[&str] = &["Video Effects", "Video"];
 const A_AMP: &[&str] = &["Audio Effects", "Amplitude and Compression"];
 const A_DELAY: &[&str] = &["Audio Effects", "Delay and Echo"];
@@ -604,6 +652,105 @@ fn build_effects() -> Vec<EffectDef> {
         ),
         video("horizontal_flip", "Horizontal Flip", TRANSFORM, vec![]),
         video("vertical_flip", "Vertical Flip", TRANSFORM, vec![]),
+        video("stereo_swap_eyes", "Swap Eyes", STEREO_3D, vec![ch("frame_layout", "Frame Layout", STEREO_LAYOUTS, 0)]),
+        video("stereo_to_2d", "Stereo to 2D", STEREO_3D, vec![ch("frame_layout", "Frame Layout", STEREO_LAYOUTS, 0), ch("eye", "Eye", STEREO_EYES, 0)]),
+        video(
+            "stereo_parallax",
+            "Stereo Parallax",
+            STEREO_3D,
+            vec![
+                ch("frame_layout", "Frame Layout", STEREO_LAYOUTS, 0),
+                fs("shift", "Horizontal Shift", 0.0, (-10.0, 10.0), (-5.0, 5.0), "%", 2),
+                b("repeat_edge", "Repeat Edge Pixels", false),
+            ],
+        ),
+        video(
+            "halftone",
+            "Halftone",
+            CREATIVE_LOOKS,
+            vec![
+                ch("mode", "Mode", HALFTONE_MODES, 0),
+                ch("pattern", "Pattern", HALFTONE_PATTERNS, 0),
+                fs("cell_size", "Cell Size", 8.0, (2.0, 128.0), (2.0, 48.0), "px", 1),
+                ang("cyan_angle", "Cyan Angle", 15.0),
+                ang("magenta_angle", "Magenta Angle", 75.0),
+                ang("yellow_angle", "Yellow Angle", 0.0),
+                ang("black_angle", "Black Angle", 45.0),
+                ang("mono_angle", "Monochrome Angle", 45.0),
+                fs("sharpness", "Sharpness", 80.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                col("ink", "Ink Color", [0.05, 0.05, 0.05, 1.0]),
+                col("paper", "Paper Color", [0.98, 0.96, 0.9, 1.0]),
+                fs("blend", "Blend With Original", 0.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+            ],
+        ),
+        video(
+            "dither",
+            "Dither",
+            CREATIVE_LOOKS,
+            vec![
+                ch("pattern", "Pattern", DITHER_PATTERNS, 1),
+                fs("pixel_size", "Pixel Size", 1.0, (1.0, 16.0), (1.0, 8.0), "px", 0),
+                fs("threshold", "Threshold", 0.0, (-50.0, 50.0), (-50.0, 50.0), "%", 1),
+                ch("palette", "Palette", DITHER_PALETTES, 0),
+                fs("levels", "Levels", 4.0, (2.0, 16.0), (2.0, 16.0), "", 0),
+                fs("blend", "Blend With Original", 0.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+            ],
+        ),
+        video(
+            "crt",
+            "CRT",
+            CREATIVE_LOOKS,
+            vec![
+                fs("scanlines", "Scanline Strength", 50.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                fs("line_count", "Line Count", 240.0, (60.0, 1080.0), (60.0, 1080.0), "", 0),
+                ch("mask", "Mask", CRT_MASKS, 1),
+                fs("mask_strength", "Mask Strength", 30.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                fs("curvature", "Curvature", 10.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                fs("corner_darkening", "Corner Darkening", 30.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                fs("flicker", "Flicker", 5.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                fs("seed", "Random Seed", 1.0, (1.0, 9999.0), (1.0, 100.0), "", 0),
+            ],
+        ),
+        video(
+            "oil_paint",
+            "Oil Paint",
+            CREATIVE_LOOKS,
+            vec![
+                ch("style", "Style", OIL_STYLES, 1),
+                fs("brush_size", "Brush Size", 6.0, (1.0, 12.0), (1.0, 12.0), "px", 0),
+                fs("detail", "Detail", 50.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                fs("texture", "Texture", 20.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                fs("seed", "Random Seed", 1.0, (1.0, 9999.0), (1.0, 100.0), "", 0),
+            ],
+        ),
+        video(
+            "pixel_sort",
+            "Pixel Sort",
+            CREATIVE_LOOKS,
+            vec![
+                ang("angle", "Angle", 0.0),
+                ch("sort_by", "Sort By", PIXEL_SORT_KEYS, 0),
+                fs("lower", "Lower Threshold", 25.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                fs("upper", "Upper Threshold", 80.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                ch("order", "Order", PIXEL_SORT_ORDERS, 0),
+                fs("blend", "Blend With Original", 0.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+            ],
+        ),
+        video(
+            "film_grain",
+            "Film Grain",
+            CREATIVE_LOOKS,
+            vec![
+                fs("intensity", "Intensity", 20.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                fs("size", "Grain Size", 1.5, (0.5, 10.0), (0.5, 6.0), "px", 2),
+                fs("shadows", "Shadows", 60.0, (0.0, 200.0), (0.0, 200.0), "%", 1),
+                fs("midtones", "Midtones", 100.0, (0.0, 200.0), (0.0, 200.0), "%", 1),
+                fs("highlights", "Highlights", 40.0, (0.0, 200.0), (0.0, 200.0), "%", 1),
+                fs("color", "Color Grain", 20.0, (0.0, 100.0), (0.0, 100.0), "%", 1),
+                b("animated", "Animated", true),
+                fs("seed", "Random Seed", 1.0, (1.0, 9999.0), (1.0, 100.0), "", 0),
+            ],
+        ),
         video("edge_feather", "Edge Feather", vfx::LEGACY, vec![fs("amount", "Amount", 0.0, (0.0, 100.0), (0.0, 100.0), "", 0)]),
         video(
             "transform",
@@ -723,6 +870,17 @@ fn build_effects() -> Vec<EffectDef> {
                 fs("tolerance", "Color Tolerance", 0.0, (0.0, 255.0), (0.0, 255.0), "", 0),
                 fs("thin", "Edge Thin", 0.0, (-5.0, 5.0), (-5.0, 5.0), "", 0),
                 fs("feather", "Edge Feather", 0.0, (0.0, 50.0), (0.0, 50.0), "", 1),
+            ],
+        ),
+        video(
+            "spill_suppress",
+            "Spill Suppress",
+            KEYING,
+            vec![
+                col("key_color", "Key Color", [0.0, 0.8, 0.2, 1.0]),
+                ch("method", "Method", &["Average", "Maximum"], 0),
+                f("amount", "Amount", 100.0, 0.0, 100.0, "%"),
+                f("luma", "Preserve Luminance", 0.0, 0.0, 100.0, "%"),
             ],
         ),
         video("luma_key", "Luma Key", KEYING, vec![f("threshold", "Threshold", 0.0, 0.0, 100.0, "%"), f("cutoff", "Cutoff", 0.0, 0.0, 100.0, "%")]),
@@ -891,5 +1049,29 @@ mod tests {
         assert!(effect_defs().len() > 90);
         assert_eq!(find_effect_by_name("Gaussian Blur").unwrap().id, "gaussian_blur");
         assert_eq!(intrinsic_video().len(), 3);
+    }
+
+    /// Everything an artist can apply has to be in a folder the Effects panel draws
+    /// (`panels/effects.rs` walks [`crate::vtransition::EFFECT_TOP_FOLDERS`]), else the effect
+    /// exists but nothing in the interface leads to it. Only three kinds have no folder on
+    /// purpose: the intrinsic parameter groups (Motion, Opacity, Volume…), which the Effect
+    /// Controls panel always shows, the graphic layer kinds, which Graphics ▸ New Layer creates,
+    /// and the obsolete transitions kept so old projects still render.
+    #[test]
+    fn every_effect_is_in_a_folder_the_effects_panel_shows() {
+        for d in effect_defs() {
+            if d.intrinsic || crate::graphic::is_layer_id(d.id) {
+                assert!(d.category.is_empty(), "{} has a folder but is not applied from the panel", d.id);
+                continue;
+            }
+            let top = d.category.first().copied().unwrap_or_default();
+            if top == "Obsolete" {
+                continue;
+            }
+            assert!(crate::vtransition::EFFECT_TOP_FOLDERS.contains(&top), "{} is in {:?}, which the Effects panel does not show", d.id, d.category);
+            // a sub-folder, or none: the panel lists folderless items (Balance, Mute, Volume…)
+            // after the folders of their top-level bin
+            assert!(d.category.len() <= 2, "{} has a path deeper than the panel's two levels: {:?}", d.id, d.category);
+        }
     }
 }

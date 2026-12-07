@@ -1,14 +1,22 @@
-//! Effects that look at other frames: Posterize Time, Echo, Auto Reframe and Warp Stabilizer.
+//! Effects that look at other frames: Posterize Time, Echo, Slit Scan, Auto Reframe and Warp
+//! Stabilizer.
 //!
 //! Warp Stabilizer is a 2-D (similarity / translation) stabilizer: on first use it analyses the
 //! clip — every frame decoded small, Shi–Tomasi features tracked frame to frame with pyramidal
 //! Lucas–Kanade and a RANSAC similarity fit (the mask tracker in [`crate::track`]) — and caches
 //! the per-frame steps in memory. Rendering smooths the accumulated camera path with a Gaussian
 //! (Smoothness) or holds it fixed (No Motion), warps each frame onto the smoothed path and frames
-//! the result (crop / auto-scale / synthesise edges). Perspective and Subspace Warp use the
-//! similarity model (no per-region warping).
+//! the result (crop / auto-scale / synthesise edges). Method = Perspective fits a
+//! homography per step instead ([`super::perspective`]); Method = Subspace Warp follows long
+//! feature trajectories and warps a mesh ([`super::subspace_warp`]).
+//!
+//! The analysis is also kept on disk (the media cache's `Analysis` folder, see
+//! [`set_analysis_cache_dir`]), keyed by the media's content fingerprint, the used source range
+//! and the analysis settings, so a clip is analysed once and not again after a restart. A missing,
+//! stale, truncated or corrupt file is ignored and the clip is analysed again.
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use cfa4_project::{EffectInstance, TrackMethod};
@@ -18,7 +26,7 @@ use super::*;
 use crate::track::{Gray, Prepared, track_step};
 
 /// Posterize Time: the clip shows a new frame only at the effect's frame rate.
-pub fn posterize_time(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
+pub fn posterize_time(img: &mut Image, e: &EffectInstance, cx: &FxCtx<'_>) {
     let Some(env) = cx.env else { return };
     let rate = fv(e, "rate", cx).max(0.01) as f64;
     let t = cx.seconds;
@@ -33,7 +41,7 @@ pub fn posterize_time(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
 }
 
 /// Echo: composites copies of the clip from earlier (negative Echo Time) or later frames.
-pub fn echo(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
+pub fn echo(img: &mut Image, e: &EffectInstance, cx: &FxCtx<'_>) {
     let Some(env) = cx.env else { return };
     let dt = fv(e, "time", cx) as f64;
     let n = fv(e, "count", cx).clamp(0.0, 30.0) as usize;
@@ -50,6 +58,62 @@ pub fn echo(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         }
     }
     *img = combine_echoes(&layers, op);
+}
+
+/// Slit Scan (time displacement): each band across the frame shows the clip from a different
+/// time, from now at the Current Frame At edge to Time Span seconds away at the opposite edge.
+/// Frames are fetched one at a time and accumulated, so memory stays at two images whatever the
+/// slice count. Blend Slices cross-fades neighbouring slices (a smooth time gradient).
+pub fn slit_scan(img: &mut Image, e: &EffectInstance, cx: &FxCtx<'_>) {
+    let Some(env) = cx.env else { return };
+    let span = fv(e, "time", cx) as f64;
+    if !span.is_finite() || span.abs() < 1e-6 {
+        return;
+    }
+    let (w, h) = (img.w, img.h);
+    if w == 0 || h == 0 || img.px.len() != w * h * 4 {
+        return;
+    }
+    // NaN casts to 0, so the max keeps at least two slices
+    let n = (fv(e, "slices", cx).clamp(2.0, 60.0) as usize).max(2);
+    let last = (n - 1) as f32;
+    let smooth = bv(e, "smooth");
+    let dir = chv(e, "direction");
+    // slice coordinate of pixel (x, y): 0 at the current-frame edge, n - 1 at the far edge
+    let along = move |x: usize, y: usize| -> f32 {
+        let p = match dir {
+            0 => (y as f32 + 0.5) / h as f32,
+            1 => 1.0 - (y as f32 + 0.5) / h as f32,
+            2 => (x as f32 + 0.5) / w as f32,
+            _ => 1.0 - (x as f32 + 0.5) / w as f32,
+        };
+        p * last
+    };
+    let weight = move |s: f32, k: usize| -> f32 {
+        let d = (s - k as f32).abs();
+        if smooth {
+            (1.0 - d).max(0.0)
+        } else if s.round() as usize == k {
+            1.0
+        } else {
+            0.0
+        }
+    };
+    let current = std::mem::replace(img, Image::new(w, h));
+    for k in 0..n {
+        let fetched =
+            if k == 0 { None } else { env.frame(span * k as f64 / (n - 1) as f64, e).filter(|f| f.w == w && f.h == h && f.px.len() == current.px.len()) };
+        // a time outside the media falls back to the current picture
+        let src = fetched.as_ref().unwrap_or(&current);
+        img.px.par_chunks_mut(4).zip(src.px.par_chunks(4)).enumerate().for_each(|(i, (o, p))| {
+            let wk = weight(along(i % w, i / w), k);
+            if wk > 0.0 {
+                for (o, p) in o.iter_mut().zip(p) {
+                    *o += p * wk;
+                }
+            }
+        });
+    }
 }
 
 /// Combine echo layers (index 0 = the current frame) with an Echo Operator.
@@ -148,7 +212,7 @@ fn centroid_cache() -> &'static CentroidCache {
 
 /// Auto Reframe: keeps the subject (a saliency centroid averaged over a time window set by the
 /// Motion Preset) in frame while zooming the clip to fill the sequence (or a chosen aspect).
-pub fn auto_reframe(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
+pub fn auto_reframe(img: &mut Image, e: &EffectInstance, cx: &FxCtx<'_>) {
     let (lw, lh) = (img.w as f64, img.h as f64);
     // the frame the layer must fill, in layer pixels (Motion at its defaults places the layer
     // centred in the sequence 1:1)
@@ -239,16 +303,126 @@ pub fn clear_stabilizer_cache() {
     if let Ok(mut c) = path_cache().lock() {
         c.clear();
     }
+    super::perspective::clear_cache();
+    super::subspace_warp::clear_cache();
 }
 
-/// Analyse (or fetch the cached analysis of) the clip `env` describes.
+/// Bump when the analysis changes (features, tracker, analysis size): old files stop matching.
+const ANALYSIS_VERSION: u64 = 1;
+const FILE_MAGIC: &[u8; 8] = b"CFA4STB1";
+
+fn analysis_dir() -> &'static Mutex<Option<PathBuf>> {
+    static D: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
+    D.get_or_init(Default::default)
+}
+
+/// Where analyses are kept between runs (`None`: memory only). The engine points this into the
+/// media cache folder, whose size policy and Delete… also cover these files.
+pub fn set_analysis_cache_dir(dir: Option<PathBuf>) {
+    if let Ok(mut d) = analysis_dir().lock() {
+        *d = dir;
+    }
+}
+
+fn mix(h: u64, v: u64) -> u64 {
+    (h ^ v).wrapping_mul(0x0100_0000_01b3)
+}
+
+/// The on-disk key of an analysis: the media/range key plus every setting the result depends on.
+fn disk_key(media: u64, n: usize, fps: f64, method: TrackMethod, detailed: bool) -> u64 {
+    [ANALYSIS_VERSION, media, n as u64, fps.to_bits(), method as u64, detailed as u64].into_iter().fold(0xcbf2_9ce4_8422_2325, mix)
+}
+
+fn file_for(dir: &Path, key: u64) -> PathBuf {
+    dir.join(format!("stabilizer-{key:016x}.bin"))
+}
+
+fn encode(key: u64, p: &StabilizerPath) -> Vec<u8> {
+    let mut b = Vec::with_capacity(36 + p.steps.len() * 48);
+    b.extend_from_slice(FILE_MAGIC);
+    b.extend_from_slice(&key.to_le_bytes());
+    b.extend_from_slice(&(p.w as u32).to_le_bytes());
+    b.extend_from_slice(&(p.h as u32).to_le_bytes());
+    b.extend_from_slice(&p.fps.to_le_bytes());
+    b.extend_from_slice(&(p.steps.len() as u32).to_le_bytes());
+    for m in &p.steps {
+        for v in [m.a, m.b, m.c, m.d, m.e, m.f] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+    b
+}
+
+/// A stored analysis, or `None` for anything that is not exactly what [`encode`] wrote for `key`.
+pub(crate) fn decode(key: u64, b: &[u8]) -> Option<StabilizerPath> {
+    let (magic, rest) = b.split_at_checked(8)?;
+    if magic != FILE_MAGIC {
+        return None;
+    }
+    let u64_at = |o: usize| Some(u64::from_le_bytes(rest.get(o..o + 8)?.try_into().ok()?));
+    let u32_at = |o: usize| Some(u32::from_le_bytes(rest.get(o..o + 4)?.try_into().ok()?));
+    if u64_at(0)? != key {
+        return None;
+    }
+    let (w, h, fps, n) = (u32_at(8)? as usize, u32_at(12)? as usize, f64::from_bits(u64_at(16)?), u32_at(24)? as usize);
+    if !(1..=16_384).contains(&w) || !(1..=16_384).contains(&h) || !fps.is_finite() || fps <= 0.0 || n > 20_000 {
+        return None;
+    }
+    let body = rest.get(28..)?;
+    if body.len() != n * 48 {
+        return None;
+    }
+    let mut steps = Vec::with_capacity(n);
+    for c in body.chunks_exact(48) {
+        let f = |i: usize| f64::from_le_bytes(c[i * 8..i * 8 + 8].try_into().unwrap_or([0; 8]));
+        let m = Affine { a: f(0), b: f(1), c: f(2), d: f(3), e: f(4), f: f(5) };
+        if ![m.a, m.b, m.c, m.d, m.e, m.f].iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        steps.push(m);
+    }
+    Some(StabilizerPath { w, h, steps, fps })
+}
+
+/// Write `p` under a temporary name first, then rename: a crash never leaves a half file under
+/// the real one.
+fn store(dir: &Path, key: u64, p: &StabilizerPath) {
+    let tmp = dir.join(format!(".stabilizer-{key:016x}.{}.tmp", std::process::id()));
+    let done = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&tmp, encode(key, p))).and_then(|_| std::fs::rename(&tmp, file_for(dir, key)));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
+/// Analyse (or fetch the cached analysis of) the clip `env` describes. Looks in memory, then in
+/// the analysis cache folder, and only then analyses the clip (and stores the result in both).
 pub fn stabilizer_path(env: &dyn FxEnv, now: f64, method: TrackMethod, detailed: bool) -> Option<Arc<StabilizerPath>> {
+    let dir = analysis_dir().lock().ok().and_then(|d| d.clone());
+    stabilizer_path_in(env, now, method, detailed, dir.as_deref())
+}
+
+pub(crate) fn stabilizer_path_in(env: &dyn FxEnv, now: f64, method: TrackMethod, detailed: bool, dir: Option<&Path>) -> Option<Arc<StabilizerPath>> {
     let key = env.clip_key() ^ (method as u64).wrapping_mul(0x9E37) ^ (detailed as u64).wrapping_mul(0x51_7CC1);
     if let Some(p) = path_cache().lock().ok().and_then(|c| c.get(&key).cloned()) {
         return Some(p);
     }
     let fps = env.frame_rate().max(1.0);
     let n = ((env.clip_seconds() * fps).round() as usize).clamp(1, 20_000);
+    let on_disk = dir.zip(env.media_key()).map(|(d, m)| (d, disk_key(m, n, fps, method, detailed)));
+    let remember = |path: Arc<StabilizerPath>| {
+        if let Ok(mut c) = path_cache().lock() {
+            if c.len() > 64 {
+                c.clear();
+            }
+            c.insert(key, path.clone());
+        }
+        path
+    };
+    if let Some((d, k)) = on_disk
+        && let Some(p) = std::fs::read(file_for(d, k)).ok().and_then(|b| decode(k, &b))
+    {
+        return Some(remember(Arc::new(p)));
+    }
     let src_w = env.source_size().0.max(1) as f32;
     let target_w = if detailed { 960.0 } else { 480.0 };
     let scale = (target_w / src_w).min(1.0);
@@ -274,14 +448,14 @@ pub fn stabilizer_path(env: &dyn FxEnv, now: f64, method: TrackMethod, detailed:
             _ => Affine::IDENTITY,
         })
         .collect();
-    let path = Arc::new(StabilizerPath { w, h, steps, fps });
-    if let Ok(mut c) = path_cache().lock() {
-        if c.len() > 64 {
-            c.clear();
-        }
-        c.insert(key, path.clone());
+    let path = StabilizerPath { w, h, steps, fps };
+    // a clip with frames that failed to decode stays in memory only: it may analyse fully later
+    if let Some((d, k)) = on_disk
+        && frames.iter().all(Option::is_some)
+    {
+        store(d, k, &path);
     }
-    Some(path)
+    Some(remember(Arc::new(path)))
 }
 
 /// Similarity parameters (tx, ty, angle, log-scale) of an affine.
@@ -380,8 +554,14 @@ pub(crate) fn cover_scale(corr: &Affine, w: f64, h: f64, max: f64) -> f64 {
 }
 
 /// Warp Stabilizer: see the module docs.
-pub fn warp_stabilizer(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
+pub fn warp_stabilizer(img: &mut Image, e: &EffectInstance, cx: &FxCtx<'_>) {
     let Some(env) = cx.env else { return };
+    if chv(e, "method") == 2 {
+        return super::perspective::warp_stabilizer(img, e, cx);
+    }
+    if chv(e, "method") == 3 {
+        return super::subspace_warp::warp_stabilizer(img, e, cx);
+    }
     let method = if chv(e, "method") == 0 { TrackMethod::Position } else { TrackMethod::PositionScaleRotation };
     let Some(path) = stabilizer_path(env, cx.seconds, method, bv(e, "detailed")) else { return };
     let n = path.steps.len() + 1;

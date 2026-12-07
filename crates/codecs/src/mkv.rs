@@ -9,8 +9,9 @@
 //! read; random access decodes `SeekPreRoll` (at least [`crate::audio::OPUS_PRE_ROLL`]) of preceding
 //! packets before the target. Packet starts are accumulated from TOC durations (see [`opus_starts`]).
 //!
-//! AAC, MPEG audio and AC-3 packets each decode to a fixed number of samples, which millisecond
-//! timestamps can't express: their packets run on from one another (see [`audio_starts`]).
+//! AAC, MPEG audio and AC-3 packets each decode to a fixed number of samples, and a PCM packet to
+//! its size in sample frames, which millisecond timestamps can't express: their packets run on
+//! from one another (see [`audio_starts`]).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -37,6 +38,25 @@ struct AudioState {
     packets: HashMap<usize, Arc<Vec<Vec<f32>>>>,
     order: Vec<usize>,
     last_decoded: Option<usize>,
+    /// Saved decoder states for exact jumps (AMR).
+    checkpoints: crate::audio::Checkpoints,
+    /// RealAudio (`A_REAL/*`): the decoder and the superblock it decodes next.
+    real: Option<RealState>,
+}
+
+/// The state of a RealAudio track: superblocks are decoded forward from the nearest checkpoint.
+struct RealState {
+    dec: crate::realmedia::MkvRealAudio,
+    next: usize,
+    checkpoints: std::collections::BTreeMap<usize, crate::realmedia::MkvRealAudio>,
+}
+
+/// Superblocks between saved RealAudio decoder states.
+const REAL_CHECKPOINT_GROUPS: usize = 32;
+
+/// The RealAudio decoder of an `A_REAL/*` track (`None` for any other track).
+fn real_audio(t: &cfa4_matroska::Track) -> Option<std::result::Result<crate::realmedia::MkvRealAudio, String>> {
+    matches!(&t.codec, Codec::Other(id) if id.starts_with("A_REAL/")).then(|| crate::realmedia::MkvRealAudio::new(&t.codec_private))
 }
 
 /// One playable audio track with its own decoder state and timing tables.
@@ -48,6 +68,8 @@ struct MkvAudio {
     starts: Vec<i64>,
     /// Decoder pre-roll after a seek, in source sample frames (0: prime with one packet).
     preroll: i64,
+    /// A Dolby TrueHD track's object decoding, for the headphone monitor.
+    objects: Option<crate::truehd_objects::TrueHdObjects>,
 }
 
 pub struct MkvSource {
@@ -58,10 +80,15 @@ pub struct MkvSource {
     /// Video codec as an ISO-BMFF sample entry (for the decoder factories).
     ventry: Option<SampleEntry>,
     video: GopCache,
+    /// Look frames up by the start of their frame: the video track's timestamp unit is half a frame
+    /// or longer and its samples sit on the nominal frame grid ([`crate::gop::snap_coarse_units`]).
+    snap: bool,
     /// The alpha layer of a VP8 / VP9 track with `AlphaMode` 1 (WebM transparency, #402).
     alpha: Option<Arc<crate::webm_alpha::AlphaLayer>>,
     /// The playable audio tracks in file order: `info.audio_streams[k]` describes `audios[k]`.
     audios: Vec<MkvAudio>,
+    /// LCEVC in the video track's T.35 SEI that is decoded on top of the base.
+    lcevc: Option<(cfa4_lcevc::BaseCodec, cfa4_lcevc::Framing)>,
 }
 
 /// Audio packet start positions in source sample frames.
@@ -70,7 +97,8 @@ pub struct MkvSource {
 /// tick: a 1024-sample AAC frame at 48 kHz lasts 21.33 ms. Packets that all decode to the same
 /// length (AAC, MPEG audio, AC-3, E-AC-3) therefore run on from one another, resynchronising to the
 /// timestamp only across gaps of more than half a packet (and more than two ticks); see
-/// [`crate::audio::contiguous_starts`]. Opus packets: [`opus_starts`]. Other codecs start at their
+/// [`crate::audio::contiguous_starts`]. PCM packets run on by their size in sample frames, across
+/// gaps of up to two ticks (#320). Opus packets: [`opus_starts`]. Other codecs start at their
 /// timestamps. Timestamps are taken with the exact `CodecDelay` off (see [`stamp_to_samples`]).
 fn audio_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, rate: i64) -> Vec<i64> {
     use crate::audio::{FixedFrames, PacketTime, contiguous_starts, fixed_packet_samples};
@@ -79,6 +107,22 @@ fn audio_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, rate: i64) -> Vec
         return opus_starts(file, bytes, ti, &h, rate);
     }
     let at = stamp_to_samples(t, rate, codec_delay_samples(t, rate));
+    if let Some(Ok(r)) = real_audio(t) {
+        // a superblock of `group_len` blocks is decoded at once and starts where its first block
+        // does: every block of it carries that start (the last one holds the samples)
+        let base = t.samples.first().map_or(0, |s| at(s.pts));
+        let (h, mut acc) = (r.group_len(), 0i64);
+        return (0..t.samples.len())
+            .map(|i| {
+                if r.blocked() {
+                    return base + (i / h) as i64 * i64::try_from(r.group_samples(0)).unwrap_or(0);
+                }
+                let start = base + acc;
+                acc += i64::try_from(r.group_samples(usize::try_from(t.sample_size(i).unwrap_or(0)).unwrap_or(0))).unwrap_or(0);
+                start
+            })
+            .collect();
+    }
     let first = || file.read_sample(bytes, ti, 0).unwrap_or_default();
     let out_rate = u32::try_from(rate).unwrap_or(0);
     let frame = match &t.codec {
@@ -86,8 +130,64 @@ fn audio_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, rate: i64) -> Vec
         Codec::Mp3 | Codec::Mp2 | Codec::Mp1 => fixed_packet_samples(FixedFrames::MpegAudio, &first(), out_rate),
         Codec::Ac3 => fixed_packet_samples(FixedFrames::Ac3, &first(), out_rate),
         Codec::Eac3 => fixed_packet_samples(FixedFrames::Eac3, &first(), out_rate),
+        Codec::Dts => fixed_packet_samples(FixedFrames::Dts, &first(), out_rate),
+        // ALAC packets are whole frames of the cookie's frame length
+        Codec::Other(id) if id == "A_ALAC" => alac_cookie(&t.codec_private).map(|c| i64::from(c.frame_length)).filter(|&n| n > 0),
         _ => None,
     };
+    if matches!(t.codec, Codec::TrueHd) {
+        // TrueHD packets hold whole access units, a fixed number of samples each
+        let packets = t.samples.iter().enumerate().map(|(i, s)| PacketTime {
+            stamp: at(s.pts),
+            stamped: own_stamp(s),
+            samples: file.read_sample(bytes, ti, i).ok().and_then(|p| cfa4_truehd::cfa4::packet_samples(&p, out_rate)),
+        });
+        let au = cfa4_truehd::cfa4::samples_per_au(out_rate).unwrap_or(0);
+        return contiguous_starts(packets, (au / 2).max(stamp_tolerance(t, rate)));
+    }
+    if let Codec::Pcm { bits, .. } = &t.codec {
+        // PCM packets hold whole sample frames: 1600 at 48 kHz are 33.33 ms, stamped 33 ms apart
+        let channels = t.audio.as_ref().map_or(1, |a| a.channels.max(1));
+        let frame_bytes = channels.saturating_mul(u64::from(*bits / 8)).max(1);
+        let packets = t.samples.iter().enumerate().map(|(i, s)| PacketTime {
+            stamp: at(s.pts),
+            stamped: own_stamp(s),
+            samples: t.sample_size(i).and_then(|b| i64::try_from(b / frame_bytes).ok()),
+        });
+        return contiguous_starts(packets, stamp_tolerance(t, rate));
+    }
+    if matches!(&t.codec, Codec::Other(id) if id == "A_TTA1") {
+        // TTA packets are whole frames of 256 × rate / 245 samples (the last one shorter)
+        let full = 256 * rate / 245;
+        let last = t.samples.len().saturating_sub(1);
+        let packets = t.samples.iter().enumerate().map(|(i, s)| PacketTime { stamp: at(s.pts), stamped: own_stamp(s), samples: (i < last).then_some(full) });
+        return contiguous_starts(packets, stamp_tolerance(t, rate));
+    }
+    if matches!(&t.codec, Codec::Other(id) if id == "A_ATRAC/AT1") {
+        // every ATRAC1 packet is one 512-sample sound unit per channel
+        let packets = t.samples.iter().map(|s| PacketTime { stamp: at(s.pts), stamped: own_stamp(s), samples: Some(512) });
+        return contiguous_starts(packets, stamp_tolerance(t, rate));
+    }
+    if truespeech_track(t) {
+        // TrueSpeech packets hold whole 32-byte frames of 240 samples
+        let packets = t.samples.iter().enumerate().map(|(i, s)| PacketTime {
+            stamp: at(s.pts),
+            stamped: own_stamp(s),
+            samples: t.sample_size(i).and_then(|b| i64::try_from(b / cfa4_truespeech::FRAME_BYTES as u64 * cfa4_truespeech::FRAME_SAMPLES as u64).ok()),
+        });
+        return contiguous_starts(packets, stamp_tolerance(t, rate));
+    }
+    if let Some(Ok(c)) = acm_codec(t) {
+        // G.711 / ADPCM packets hold whole frames or blocks: they run on like PCM
+        let channels = t.audio.as_ref().map_or(1, |a| a.channels.max(1));
+        let channels = usize::try_from(channels).unwrap_or(1);
+        let packets = t.samples.iter().enumerate().map(|(i, s)| PacketTime {
+            stamp: at(s.pts),
+            stamped: own_stamp(s),
+            samples: t.sample_size(i).and_then(|b| i64::try_from(c.frames_in(usize::try_from(b).unwrap_or(usize::MAX), channels)).ok()),
+        });
+        return contiguous_starts(packets, stamp_tolerance(t, rate));
+    }
     let Some(frame) = frame else {
         return t.samples.iter().map(|s| at(s.pts)).collect();
     };
@@ -140,6 +240,99 @@ fn codec_delay_ticks(t: &cfa4_matroska::Track) -> i64 {
     let (n, d) = tb(t);
     let scale_ns = (n as i128 * 1_000_000_000 / d as i128).max(1);
     i64::try_from((t.codec_delay_ns as i128 + scale_ns / 2) / scale_ns).unwrap_or(i64::MAX)
+}
+
+/// The stream description of an audio track, `None` when its advertised sample rate or channel
+/// count is out of range (see [`cfa4_media::bounded_audio_dimensions`]).
+fn audio_info(t: &cfa4_matroska::Track) -> Option<AudioStreamInfo> {
+    let a = t.audio.clone().unwrap_or_default();
+    let mut rate = a.output_sampling_frequency.unwrap_or(a.sampling_frequency).round().max(1.0) as u32;
+    let mut channels = (a.channels as u32).max(1);
+    if let Some(h) = opus_head(&t.codec) {
+        rate = crate::audio::OPUS_RATE;
+        channels = h.channels as u32;
+    }
+    let real = real_audio(t).and_then(Result::ok);
+    if let Some(r) = &real {
+        rate = r.sample_rate();
+        channels = r.channels() as u32;
+    }
+    let amr = amr_track(t);
+    if let Some(wide) = amr {
+        rate = if wide { cfa4_amr::wb::SAMPLE_RATE } else { cfa4_amr::nb::SAMPLE_RATE };
+        channels = 1;
+    }
+    if truespeech_track(t) {
+        rate = cfa4_truespeech::SAMPLE_RATE;
+        channels = 1;
+    }
+    let (rate, channels) = cfa4_media::bounded_audio_dimensions(rate, channels).ok()?;
+    // an `A_MS/ACM` track may leave BitDepth out: its WAVEFORMATEX has the sample size
+    let bits = match &t.codec {
+        Codec::Pcm { bits, .. } => a.bit_depth.or(Some(u64::from(*bits))),
+        _ => a.bit_depth,
+    };
+    let codec = match (amr, acm_codec(t)) {
+        (Some(wide), _) => if wide { "AMR-WB" } else { "AMR-NB" }.to_string(),
+        (_, Some(Ok(c))) => c.name().to_string(),
+        _ if truespeech_track(t) => "TrueSpeech".to_string(),
+        _ if real.is_some() => real.as_ref().map_or_else(String::new, |r| r.label().to_string()),
+        _ => codec_label(&t.codec),
+    };
+    Some(AudioStreamInfo { sample_rate: rate, channels, codec, bits_per_sample: bits.map(|b| b as u32), speakers: Vec::new() })
+}
+
+/// The fields of an ALAC `CodecPrivate` (the magic cookie, `ALACSpecificConfig` first, big-endian).
+struct AlacCookie {
+    frame_length: u32,
+    sample_rate: Option<u32>,
+}
+
+fn alac_cookie(private: &[u8]) -> Option<AlacCookie> {
+    let be32 = |at: usize| private.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+    if private.len() < 24 {
+        return None;
+    }
+    // frameLength u32, compatibleVersion u8, bitDepth u8, pb, mb, kb u8, numChannels u8, maxRun u16,
+    // maxFrameBytes u32, avgBitRate u32, sampleRate u32
+    Some(AlacCookie { frame_length: be32(0)?, sample_rate: be32(20).filter(|&r| r > 0) })
+}
+
+/// Whether the track is AMR, and wideband: `A_AMR/NB` / `A_AMR/WB`, or an `A_MS/ACM` track
+/// with ffmpeg's AMR format tags (0x0038 / 0x0057 narrowband, 0x0058 wideband).
+fn amr_track(t: &cfa4_matroska::Track) -> Option<bool> {
+    match &t.codec {
+        Codec::Other(id) if id == "A_AMR/NB" => Some(false),
+        Codec::Other(id) if id == "A_AMR/WB" => Some(true),
+        Codec::Other(id) if id == "A_MS/ACM" => match t.codec_private.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]])) {
+            Some(0x38 | 0x57) => Some(false),
+            Some(0x58) => Some(true),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Whether the track is DSP Group TrueSpeech: an `A_MS/ACM` track with format tag 0x0022.
+fn truespeech_track(t: &cfa4_matroska::Track) -> bool {
+    matches!(&t.codec, Codec::Other(id) if id == "A_MS/ACM") && t.codec_private.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]])) == Some(0x22)
+}
+
+/// The G.711 / G.722 / ADPCM codec of an `A_MS/ACM` track's `WAVEFORMATEX` (`CodecPrivate`);
+/// `None` for any other track or format tag.
+fn acm_codec(t: &cfa4_matroska::Track) -> Option<std::result::Result<cfa4_adpcm::Codec, cfa4_adpcm::Error>> {
+    if !matches!(&t.codec, Codec::Other(id) if id == "A_MS/ACM") {
+        return None;
+    }
+    let p = &t.codec_private;
+    let u16_at = |at: usize| p.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let mut tag = u16_at(0)?;
+    if tag == 0xFFFE {
+        // WAVEFORMATEXTENSIBLE: the SubFormat GUID's first two bytes are the tag
+        tag = u16_at(24)?;
+    }
+    let extra = p.get(18..).map(|x| x.get(..usize::from(u16_at(16).unwrap_or(0))).unwrap_or(x)).unwrap_or_default();
+    cfa4_adpcm::Codec::from_wave_format(tag, u16_at(12)?, u16_at(14)?, extra)
 }
 
 /// The track timestamp that media time zero stands for (#715): the earliest start among the
@@ -207,10 +400,11 @@ fn to_tick(t: &cfa4_matroska::Track, pts: i64) -> Tick {
 
 /// A time as the track timestamp to look a frame up by: rounded to the nearest tick, as muxers
 /// round frame times to `TimestampScale` (usually 1 ms). Flooring skipped every frame whose
-/// timestamp was rounded up (every third frame at 30 fps).
-fn from_tick(t: &cfa4_matroska::Track, time: Tick) -> i64 {
+/// timestamp was rounded up (every third frame at 30 fps). See [`crate::gop::lookup_time`] for
+/// `snap`, timestamp units as long as a frame.
+fn from_tick(t: &cfa4_matroska::Track, rate: FrameRate, time: Tick, snap: bool) -> i64 {
     let (n, d) = tb(t);
-    time.to_rational_round(n, d)
+    crate::gop::lookup_time(time, n, d, rate, snap)
 }
 
 /// VP9 configuration from the Matroska `CodecPrivate` feature list (ID / length / value triples:
@@ -256,12 +450,86 @@ fn sample_entry(c: &Codec, private: &[u8], v: Option<&cfa4_matroska::VideoInfo>,
         Codec::Hevc { hvcc } => SampleEntry::hevc(HevcConfig::parse(hvcc).ok()?, w, h),
         Codec::ProRes { fourcc } => SampleEntry::prores(FourCc(fourcc.unwrap_or(*b"apcn")), w, h),
         Codec::Mjpeg => SampleEntry::jpeg(w, h),
+        Codec::VfwFourcc { fourcc, .. } if fourcc.eq_ignore_ascii_case(b"CFHD") => SampleEntry::cineform(w, h),
         // MPEG-1/2 video: the factory finds `mp2v` (CodecPrivate holds the sequence header)
         Codec::Other(id) if id == "V_MPEG2" || id == "V_MPEG1" => {
             SampleEntry::video(FourCc(*b"mp2v"), CodecConfig::Unknown { fourcc: FourCc(*b"mp2v"), raw: private.to_vec() }, w, h)
         }
+        // FFV1: ffmpeg writes a VfW BITMAPINFOHEADER whose extra bytes are the configuration record
+        Codec::VfwFourcc { fourcc, bitmap_info_header } if fourcc.eq_ignore_ascii_case(b"FFV1") => {
+            crate::ffv1::sample_entry(bitmap_info_header.get(40..).unwrap_or_default(), w, h)
+        }
+        Codec::Other(id) if id == "V_FFV1" => crate::ffv1::sample_entry(private, w, h),
+        Codec::Other(id) if id == "V_DIRAC" => crate::dirac::sample_entry(w, h),
+        Codec::Theora { private } => crate::theora::sample_entry(private, w, h),
+        Codec::Other(id) if id == "V_CAVS" => crate::cavs::sample_entry(private, w, h),
+        // Matroska uncompressed video: the `UncompressedFourCC` names the layout
+        Codec::Other(id) if id == "V_UNCOMPRESSED" => {
+            let fourcc = v?.colour_space?;
+            crate::video::RawFormat::from_mov(fourcc, 0)?;
+            SampleEntry::video(FourCc(fourcc), CodecConfig::Unknown { fourcc: FourCc(fourcc), raw: Vec::new() }, w, h)
+        }
+        Codec::Other(id) if id == "V_JPEG2000" => crate::j2k::sample_entry(w, h),
+        // ffmpeg writes JPEG 2000 as a VfW `mjp2` track
+        Codec::VfwFourcc { fourcc, .. } if fourcc.eq_ignore_ascii_case(b"mjp2") => crate::j2k::sample_entry(w, h),
+        Codec::Other(id) if id.starts_with("V_REAL/") => crate::realmedia::mkv_sample_entry(id, private, w, h)?,
+        // Huffyuv: the VfW BITMAPINFOHEADER sets the stream up (bit count, extradata)
+        Codec::VfwFourcc { fourcc, bitmap_info_header } if fourcc.eq_ignore_ascii_case(b"HFYU") => crate::huffyuv::sample_entry(bitmap_info_header, w, h),
+        Codec::VfwFourcc { fourcc, bitmap_info_header } if fourcc.eq_ignore_ascii_case(b"HYMT") => crate::huffyuv::sample_entry_mt(bitmap_info_header, w, h),
+        Codec::VfwFourcc { fourcc, bitmap_info_header } if crate::svq3::is_svq3(fourcc) => {
+            crate::svq3::sample_entry(w, h, bitmap_info_header.get(40..).unwrap_or(&[]))
+        }
+        Codec::VfwFourcc { fourcc, .. } if crate::canopus::codec(fourcc).is_some() => crate::canopus::sample_entry(crate::canopus::codec(fourcc)?, w, h),
+        Codec::VfwFourcc { fourcc, .. } if crate::svq1::is_svq1(fourcc) => crate::svq1::sample_entry(w, h),
+        Codec::VfwFourcc { fourcc, .. } if crate::indeo45::is_indeo45(fourcc) => crate::indeo45::sample_entry(fourcc, w, h),
+        Codec::VfwFourcc { fourcc, .. } if crate::indeo3::is_indeo3(fourcc) => crate::indeo3::sample_entry(w, h),
+        Codec::VfwFourcc { fourcc, .. } if crate::indeo::is_indeo2(fourcc) => crate::indeo::sample_entry_indeo2(w, h),
+        // Cinepak: the VfW BITMAPINFOHEADER bit count (8: palette video) and the palette after it
+        Codec::VfwFourcc { fourcc, bitmap_info_header } if crate::cinepak::is_cinepak(fourcc) => {
+            let bits = bitmap_info_header.get(14..16).map_or(24, |b| u16::from_le_bytes([b[0], b[1]]));
+            crate::cinepak::sample_entry(bits, bitmap_info_header.get(40..).unwrap_or_default(), w, h)
+        }
+        // Lagarith: the VfW BITMAPINFOHEADER bit count sets the solid-frame layout
+        Codec::VfwFourcc { fourcc, bitmap_info_header } if crate::lagarith::is_lagarith(fourcc) => {
+            let bits = bitmap_info_header.get(14..16).map_or(24, |b| u16::from_le_bytes([b[0], b[1]]));
+            crate::lagarith::sample_entry(bits, w, h)
+        }
+        Codec::VfwFourcc { fourcc, .. } if crate::magicyuv::is_magicyuv(fourcc) => crate::magicyuv::sample_entry(w, h),
+        // Microsoft Video 1 / RLE: the bit count and the palette after the VfW BITMAPINFOHEADER
+        Codec::VfwFourcc { fourcc, bitmap_info_header } if let Some(kind) = crate::msvideo::kind(fourcc) => {
+            let bits = bitmap_info_header.get(14..16).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
+            let bih = crate::msvideo::bitmap_info_header(bits, bitmap_info_header.get(40..).unwrap_or_default());
+            crate::msvideo::sample_entry(kind, &bih, w, h)
+        }
+        // Ut Video: the extradata follows the VfW BITMAPINFOHEADER
+        Codec::VfwFourcc { fourcc, bitmap_info_header } if crate::utvideo::is_utvideo(fourcc) => {
+            crate::utvideo::sample_entry(*fourcc, bitmap_info_header.get(40..).unwrap_or_default(), w, h)
+        }
+        // Hap: the VfW FourCC (`Hap1`, `Hap5`, `HapY`, …) names the texture format
+        Codec::VfwFourcc { fourcc, .. } if crate::hap::is_hap(fourcc) => crate::hap::sample_entry(*fourcc, w, h),
+        // DV / DVCPRO: one DIF frame per block, the same decoder as in AVI and QuickTime
+        Codec::VfwFourcc { fourcc, .. } if is_dv_fourcc(fourcc) => cfa4_isobmff::SampleEntry::dv(FourCc(dv_sample_fourcc(fourcc)), w, h),
         _ => return None,
     })
+}
+
+/// The VfW FourCCs DV streams carry (case-insensitive), as in the AVI demuxer plus the QuickTime names.
+fn is_dv_fourcc(f: &[u8; 4]) -> bool {
+    let mut f = *f;
+    f.make_ascii_lowercase();
+    matches!(&f, b"dvsd" | b"dv25" | b"dv50" | b"dvhd" | b"dvsl" | b"cdvc" | b"dvcp" | b"dvpp" | b"dvc " | b"dv5n" | b"dv5p" | b"avdv" | b"avd1")
+        || (f.starts_with(b"dvh") && f[3].is_ascii_digit())
+}
+
+/// The QuickTime sample-entry FourCC of a VfW DV FourCC (the decoder reads the DIF frame, not the name).
+fn dv_sample_fourcc(f: &[u8; 4]) -> [u8; 4] {
+    let mut f = *f;
+    f.make_ascii_lowercase();
+    match &f {
+        b"dv50" => *b"dv5n",
+        b"dvsd" | b"dv25" | b"cdvc" | b"dvhd" | b"dvsl" => *b"dvc ",
+        _ => f,
+    }
 }
 
 /// HDR static metadata from the Matroska `Colour` element.
@@ -298,6 +566,12 @@ fn color_of(v: &cfa4_matroska::VideoInfo, w: u32, h: u32, stream: Option<ColorCo
     (crate::stream_color::resolve(w, h, &sources), explicit)
 }
 
+/// The label of a `V_UNCOMPRESSED` track, by its `UncompressedFourCC`.
+fn uncompressed_label(t: &cfa4_matroska::Track, v: &cfa4_matroska::VideoInfo) -> Option<String> {
+    matches!(&t.codec, Codec::Other(id) if id == "V_UNCOMPRESSED").then_some(())?;
+    v.colour_space.and_then(|f| crate::video::RawFormat::from_mov(f, 0)).map(|f| f.label().to_string())
+}
+
 fn codec_label(c: &Codec) -> String {
     match c {
         Codec::Avc { .. } => "H.264".into(),
@@ -311,6 +585,7 @@ fn codec_label(c: &Codec) -> String {
         },
         Codec::ProRes { .. } => "Apple ProRes".into(),
         Codec::Mjpeg => "Motion JPEG".into(),
+        Codec::VfwFourcc { fourcc, .. } if fourcc.eq_ignore_ascii_case(b"CFHD") => "GoPro CineForm".into(),
         Codec::Aac { .. } => "AAC".into(),
         Codec::Opus { .. } => "Opus".into(),
         Codec::Vorbis { .. } => "Vorbis".into(),
@@ -318,8 +593,39 @@ fn codec_label(c: &Codec) -> String {
         Codec::Pcm { bits, float, .. } => format!("PCM {bits}-bit{}", if *float { " float" } else { "" }),
         Codec::Mp3 => "MP3".into(),
         Codec::Mp2 | Codec::Mp1 => "MPEG Audio".into(),
+        Codec::TrueHd => "Dolby TrueHD".into(),
         Codec::Other(id) if id == "V_MPEG2" => "MPEG-2 Video".into(),
         Codec::Other(id) if id == "V_MPEG1" => "MPEG-1 Video".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::utvideo::is_utvideo(fourcc) => "Ut Video".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::lagarith::is_lagarith(fourcc) => "Lagarith".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::svq3::is_svq3(fourcc) => "Sorenson Video 3".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::svq1::is_svq1(fourcc) => "Sorenson Video 1".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::indeo45::is_indeo45(fourcc) => crate::indeo45::label(fourcc).into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::indeo3::is_indeo3(fourcc) => "Indeo 3".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::indeo::is_indeo2(fourcc) => "Indeo 2".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::cinepak::is_cinepak(fourcc) => "Cinepak".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::magicyuv::is_magicyuv(fourcc) => "MagicYUV".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::msvideo::kind(fourcc).is_some() => {
+            crate::msvideo::kind(fourcc).map_or("", crate::msvideo::Kind::label).into()
+        }
+        Codec::VfwFourcc { fourcc, .. } if crate::hap::is_hap(fourcc) => "Hap".into(),
+        Codec::VfwFourcc { fourcc, .. } if is_dv_fourcc(fourcc) => "DV".into(),
+        Codec::VfwFourcc { fourcc, .. } if fourcc.eq_ignore_ascii_case(b"HFYU") => "Huffyuv".into(),
+        Codec::VfwFourcc { fourcc, .. } if fourcc.eq_ignore_ascii_case(b"HYMT") => "Huffyuv MT".into(),
+        Codec::VfwFourcc { fourcc, .. } if crate::canopus::codec(fourcc).is_some() => {
+            crate::canopus::codec(fourcc).map_or("Canopus", crate::canopus::label).into()
+        }
+        Codec::Other(id) if id == "V_FFV1" => "FFV1".into(),
+        Codec::Other(id) if id == "V_DIRAC" => "VC-2 / Dirac".into(),
+        Codec::Theora { .. } => "Theora".into(),
+        Codec::Other(id) if id == "V_CAVS" => crate::cavs::NAME.into(),
+        Codec::Other(id) if id == "V_UNCOMPRESSED" => "Uncompressed video".into(),
+        Codec::Other(id) if id == "V_JPEG2000" => "JPEG 2000".into(),
+        Codec::VfwFourcc { fourcc, .. } if fourcc.eq_ignore_ascii_case(b"mjp2") => "JPEG 2000".into(),
+        Codec::Other(id) if id == "A_TTA1" => "TTA".into(),
+        Codec::Other(id) if id == "A_ATRAC/AT1" => "ATRAC1".into(),
+        Codec::Other(id) if id == "A_ALAC" => "ALAC".into(),
+        Codec::VfwFourcc { fourcc, .. } if fourcc.eq_ignore_ascii_case(b"FFV1") => "FFV1".into(),
         other => other.name().to_string(),
     }
 }
@@ -339,7 +645,9 @@ impl MkvSource {
             .tracks
             .iter()
             .enumerate()
-            .filter(|(_, t)| t.kind == TrackKind::Audio && !t.samples.is_empty())
+            // A track whose advertised dimensions are refused is no stream at all, so `atracks[k]` and
+            // `info.audio_streams[k]` stay the same track.
+            .filter(|(_, t)| t.kind == TrackKind::Audio && !t.samples.is_empty() && audio_info(t).is_some())
             .map(|(i, _)| i)
             .take(cfa4_media::MAX_AUDIO_STREAMS)
             .collect();
@@ -366,6 +674,7 @@ impl MkvSource {
         };
         let mut explicit_color = None;
         let mut ventry = None;
+        let mut lcevc = None;
         // display rotation from the track's Projection (portrait phone video is stored landscape)
         let rotation = vtrack.and_then(|i| file.tracks[i].video.as_ref()).and_then(|v| v.display_rotation()).unwrap_or(0);
         let video = vtrack.map(|i| {
@@ -386,7 +695,16 @@ impl MkvSource {
                     FrameRate::from_f64(1.0 / step)
                 }
             };
-            ventry = sample_entry(&t.codec, &t.codec_private, t.video.as_ref(), w as u16, h as u16);
+            // AVS1 in Matroska has no `CodecPrivate`: the sequence header of the first picture
+            // primes every decoder that starts at a later one
+            let avs1_seq = match &t.codec {
+                Codec::Other(id) if id == "V_CAVS" && t.codec_private.is_empty() && !t.samples.is_empty() => {
+                    file.read_sample(&bytes, i, 0).ok().and_then(|s| crate::cavs::first_sequence_header(&s))
+                }
+                _ => None,
+            };
+            let private = avs1_seq.as_deref().unwrap_or(&t.codec_private);
+            ventry = sample_entry(&t.codec, private, t.video.as_ref(), w as u16, h as u16);
             let (color, explicit) = color_of(&v, w, h, ventry.as_ref().and_then(|e| crate::stream_color::from_codec_config(&e.codec)));
             if explicit {
                 explicit_color = Some(color);
@@ -394,33 +712,34 @@ impl MkvSource {
             let secs = duration.seconds();
             let bitrate = (secs > 0.0).then(|| (t.samples.iter().map(|s| s.size as u64).sum::<u64>() as f64 * 8.0 / secs) as u64);
             let ((w, h), par) = if rotation % 2 == 1 { ((h, w), (v.pixel_aspect().1, v.pixel_aspect().0)) } else { ((w, h), v.pixel_aspect()) };
-            VideoStreamInfo {
+            let mut info = VideoStreamInfo {
                 width: w,
                 height: h,
                 frame_rate: rate,
                 par,
-                codec: codec_label(&t.codec),
+                codec: uncompressed_label(t, &v).unwrap_or_else(|| codec_label(&t.codec)),
                 pixel_format: String::new(),
                 color,
                 has_alpha: v.alpha_mode != 0,
                 bitrate,
                 hdr: v.colour.as_ref().and_then(hdr_metadata),
-            }
-        });
-        let audio_streams: Vec<AudioStreamInfo> = atracks
-            .iter()
-            .filter_map(|&i| file.tracks.get(i))
-            .map(|t| {
-                let a = t.audio.clone().unwrap_or_default();
-                let mut rate = a.output_sampling_frequency.unwrap_or(a.sampling_frequency).round().max(1.0) as u32;
-                let mut channels = (a.channels as u32).max(1);
-                if let Some(h) = opus_head(&t.codec) {
-                    rate = crate::audio::OPUS_RATE;
-                    channels = h.channels as u32;
+            };
+            // LCEVC enhancement data as T.35 SEI in the first pictures: decoded at its own size
+            if let Some(c) = ventry.as_ref().and_then(|e| crate::lcevc::base_of(&e.codec)).and_then(|(base, framing)| {
+                let heads =
+                    t.samples.iter().take(crate::lcevc::SCAN_SAMPLES).filter_map(|s| cfa4_media::reader::read_range(&*bytes.0, s.offset, s.size as usize).ok());
+                crate::lcevc::scan(heads, base, framing)
+            }) {
+                let mut size = (info.width, info.height);
+                if rotation % 2 == 1 {
+                    size = (size.1, size.0);
                 }
-                AudioStreamInfo { sample_rate: rate, channels, codec: codec_label(&t.codec), bits_per_sample: a.bit_depth.map(|b| b as u32) }
-            })
-            .collect();
+                lcevc = crate::lcevc::apply(name, c, &mut info.codec, &mut size);
+                (info.width, info.height) = if rotation % 2 == 1 { (size.1, size.0) } else { size };
+            }
+            info
+        });
+        let audio_streams: Vec<AudioStreamInfo> = atracks.iter().filter_map(|&i| file.tracks.get(i)).filter_map(audio_info).collect();
         let info = MediaInfo {
             name: name.to_string(),
             kind: if video.is_some() { MediaKind::Movie } else { MediaKind::AudioOnly },
@@ -444,10 +763,19 @@ impl MkvSource {
                         let container = (t.seek_pre_roll_ns as u128 * rate as u128).div_ceil(1_000_000_000) as i64;
                         container.max(crate::audio::OPUS_PRE_ROLL as i64 * rate / 48_000)
                     }
+                    Codec::TrueHd => crate::audio::truehd_preroll(ainfo.sample_rate),
                     _ => 0,
                 };
-                let state = Mutex::new(AudioState { decoder: None, packets: HashMap::new(), order: Vec::new(), last_decoded: None });
-                Some(MkvAudio { track: i, state, starts, preroll })
+                let state = Mutex::new(AudioState {
+                    decoder: None,
+                    packets: HashMap::new(),
+                    order: Vec::new(),
+                    last_decoded: None,
+                    checkpoints: Default::default(),
+                    real: None,
+                });
+                let objects = matches!(t.codec, Codec::TrueHd).then(crate::truehd_objects::TrueHdObjects::new);
+                Some(MkvAudio { track: i, state, starts, preroll, objects })
             })
             .collect();
         // WebM transparency: VP8 / VP9 alpha in each block's BlockAdditional (ID 1)
@@ -457,7 +785,12 @@ impl MkvSource {
                 && t.samples.iter().any(|s| s.addition.is_some())
         });
         let alpha = alpha.map(|t| Arc::new(crate::webm_alpha::AlphaLayer::new(bytes.clone(), t.samples.iter().map(|s| (s.pts, s.addition)))));
-        Ok(Self { info, bytes, file, vtrack, ventry, video: GopCache::new(explicit_color).with_rotation(rotation), alpha, audios })
+        let snap = vtrack.zip(info.video.as_ref()).is_some_and(|(i, v)| {
+            let t = &file.tracks[i];
+            let (n, d) = tb(t);
+            crate::gop::snap_coarse_units(t.samples.iter().map(|s| s.pts), n, d, v.frame_rate)
+        });
+        Ok(Self { info, bytes, file, vtrack, ventry, video: GopCache::new(explicit_color).with_rotation(rotation), snap, alpha, audios, lcevc })
     }
 
     fn read(&self, track: usize, i: usize) -> crate::Result<Vec<u8>> {
@@ -479,24 +812,91 @@ impl MkvSource {
         first.is_some_and(|b| b & 0x10 == 0)
     }
 
-    fn audio_decoder(&self, c: &Codec, rate: u32) -> crate::Result<PacketDecoder> {
-        use symphonia::core::codecs::{CODEC_TYPE_FLAC, CODEC_TYPE_MP3, CODEC_TYPE_VORBIS};
-        match c {
+    fn audio_decoder(&self, t: &cfa4_matroska::Track, ainfo: &AudioStreamInfo) -> crate::Result<PacketDecoder> {
+        use symphonia::core::codecs::audio::well_known::{CODEC_ID_FLAC, CODEC_ID_MP3, CODEC_ID_VORBIS};
+        let rate = ainfo.sample_rate;
+        if let Some(wide) = amr_track(t) {
+            return Ok(PacketDecoder::amr(wide));
+        }
+        if truespeech_track(t) {
+            return Ok(PacketDecoder::truespeech());
+        }
+        if let Some(c) = acm_codec(t) {
+            let c = c.map_err(|e| CodecError::Unsupported(e.to_string()))?;
+            return PacketDecoder::adpcm(c, ainfo.channels as usize);
+        }
+        if matches!(&t.codec, Codec::Other(id) if id == "A_TTA1") {
+            let bits = ainfo.bits_per_sample.unwrap_or(16);
+            return PacketDecoder::tta(u16::try_from(ainfo.channels).unwrap_or(0), u16::try_from(bits).unwrap_or(0), rate);
+        }
+        if matches!(&t.codec, Codec::Other(id) if id == "A_ATRAC/AT1") {
+            return PacketDecoder::atrac1(usize::try_from(ainfo.channels).unwrap_or(0));
+        }
+        if matches!(&t.codec, Codec::Other(id) if id == "A_ALAC") {
+            // the magic cookie: the 24-byte ALACSpecificConfig and the optional channel layout
+            let cookie = alac_cookie(&t.codec_private).ok_or_else(|| CodecError::Unsupported("ALAC: unreadable magic cookie".into()))?;
+            return PacketDecoder::new(
+                symphonia::core::codecs::audio::well_known::CODEC_ID_ALAC,
+                cookie.sample_rate.unwrap_or(rate),
+                Some(t.codec_private.clone()),
+            );
+        }
+        match &t.codec {
             Codec::Aac { asc } => PacketDecoder::aac(asc, rate),
             Codec::Opus { head } => PacketDecoder::opus(cfa4_opus::OpusHead::parse(head).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?),
-            Codec::Mp3 => PacketDecoder::new(CODEC_TYPE_MP3, rate, None),
+            Codec::Mp3 => PacketDecoder::new(CODEC_ID_MP3, rate, None),
             Codec::Mp2 => PacketDecoder::mpeg_audio(2, rate),
             Codec::Mp1 => PacketDecoder::mpeg_audio(1, rate),
             Codec::Ac3 | Codec::Eac3 => PacketDecoder::ac3(),
+            Codec::Dts => Ok(PacketDecoder::dts()),
+            Codec::TrueHd => Ok(PacketDecoder::truehd()),
             // symphonia wants the STREAMINFO block body: skip `fLaC` + the 4-byte block header.
-            Codec::Flac { private } => PacketDecoder::new(CODEC_TYPE_FLAC, rate, private.get(8..42).map(<[u8]>::to_vec)),
+            Codec::Flac { private } => PacketDecoder::new(CODEC_ID_FLAC, rate, private.get(8..42).map(<[u8]>::to_vec)),
             Codec::Vorbis { headers } if headers.len() == 3 => {
                 let mut extra = headers[0].clone();
                 extra.extend_from_slice(&headers[2]);
-                PacketDecoder::new(CODEC_TYPE_VORBIS, rate, Some(extra))
+                PacketDecoder::new(CODEC_ID_VORBIS, rate, Some(extra))
             }
             other => Err(CodecError::Unsupported(format!("{} audio", codec_label(other)))),
         }
+    }
+
+    /// RealAudio block `i`: nothing until the last block of its superblock, which brings the whole
+    /// superblock's samples (the blocks are sub-packets the deinterleaver puts back in order).
+    fn real_audio_packet(&self, ti: usize, track: &cfa4_matroska::Track, st: &mut AudioState, i: usize) -> crate::Result<Vec<Vec<f32>>> {
+        if st.real.is_none() {
+            let dec = crate::realmedia::MkvRealAudio::new(&track.codec_private).map_err(|e| CodecError::Unsupported(format!("RealAudio: {e}")))?;
+            st.real = Some(RealState { next: 0, checkpoints: std::collections::BTreeMap::from([(0, dec.clone())]), dec });
+        }
+        let Some(rs) = st.real.as_mut() else { return Ok(Vec::new()) };
+        let h = rs.dec.group_len();
+        if i % h != h - 1 {
+            return Ok(Vec::new());
+        }
+        let g = i / h;
+        // restore a checkpoint unless the decoder is already between it and `g`
+        if (rs.next > g || g - rs.next > REAL_CHECKPOINT_GROUPS)
+            && let Some((&j, d)) = rs.checkpoints.range(..=g).next_back()
+            && !(j <= rs.next && rs.next <= g)
+        {
+            rs.dec = d.clone();
+            rs.next = j;
+        }
+        let mut out = Vec::new();
+        while rs.next <= g {
+            let n = rs.next;
+            if n.is_multiple_of(REAL_CHECKPOINT_GROUPS) && !rs.checkpoints.contains_key(&n) {
+                rs.checkpoints.insert(n, rs.dec.clone());
+            }
+            // a block that cannot be read leaves a hole the deinterleaver zero-fills
+            let blocks: Vec<Vec<u8>> = (n * h..(n + 1) * h).map(|k| self.read(ti, k).unwrap_or_default()).collect();
+            let decoded = rs.dec.decode_group(&blocks);
+            rs.next = n + 1;
+            if n == g {
+                out = decoded;
+            }
+        }
+        Ok(out)
     }
 
     /// Decoded packet `i` of audio stream `a` (`ainfo` is its `AudioStreamInfo`; `st` its decoder state).
@@ -520,25 +920,36 @@ impl MkvSource {
                 };
                 decode_pcm(&data, &cfg)
             }
-            c => {
+            Codec::Other(id) if id.starts_with("A_REAL/") => self.real_audio_packet(ti, track, st, i)?,
+            _ => {
                 if st.decoder.is_none() {
-                    st.decoder = Some(self.audio_decoder(c, ainfo.sample_rate)?);
+                    st.decoder = Some(self.audio_decoder(track, ainfo)?);
                 }
                 // Non-sequential access: reset and prime with the preceding packets (codec pre-roll:
-                // one packet, or `SeekPreRoll` worth for Opus).
+                // a packet, more for DTS, or `SeekPreRoll` worth for Opus).
                 if st.last_decoded.is_none_or(|l| l + 1 != i) {
                     let d = st.decoder.as_mut().ok_or_else(|| CodecError::Decode("no audio decoder".into()))?;
-                    d.reset();
-                    let from = if a.preroll > 0 {
-                        a.starts.partition_point(|&x| x <= pk_start.saturating_sub(a.preroll)).saturating_sub(1)
-                    } else {
-                        i.saturating_sub(1)
+                    // Codecs that never converge after a jump (AMR) restart from a saved state.
+                    let from = match st.checkpoints.restore(d, i) {
+                        Some(from) => from,
+                        None => {
+                            d.reset();
+                            if a.preroll > 0 {
+                                a.starts.partition_point(|&x| x <= pk_start.saturating_sub(a.preroll)).saturating_sub(1)
+                            } else {
+                                i.saturating_sub(d.pre_roll_packets())
+                            }
+                        }
                     };
                     for j in from..i {
+                        st.checkpoints.record(d, j);
                         if let Ok(prev) = self.read(ti, j) {
                             let _ = d.decode(&prev, 0);
                         }
                     }
+                }
+                if let Some(d) = st.decoder.as_ref() {
+                    st.checkpoints.record(d, i);
                 }
                 let r = st.decoder.as_mut().ok_or_else(|| CodecError::Decode("no audio decoder".into()))?.decode(&data, pk_start.max(0) as u64);
                 st.last_decoded = Some(i);
@@ -595,7 +1006,7 @@ impl VideoSamples for MkvVideo<'_> {
         let Some(e) = &self.src.ventry else {
             return Err(CodecError::Unsupported(format!("no decoder for {} video", codec_label(&self.src.file.tracks[self.track].codec))));
         };
-        let color = make_video_decoder(e)?;
+        let color = crate::lcevc::LcevcDecoder::wrap(make_video_decoder(e)?, self.src.lcevc);
         let Some(layer) = &self.src.alpha else { return Ok(color) };
         // the alpha layer always goes through our own decoder (it is luma only)
         match crate::software_video_decoder(e) {
@@ -613,13 +1024,21 @@ impl MediaSource for MkvSource {
     fn video_frame(&self, req: FrameRequest) -> Result<Arc<VideoFrame>, MediaError> {
         let ti = self.vtrack.ok_or(MediaError::NoStream("video"))?;
         let t = req.time.max(Tick::ZERO);
-        let target = from_tick(&self.file.tracks[ti], t);
-        let late = cfa4_media::cancel::catch_up().map(|m| from_tick(&self.file.tracks[ti], t - m));
+        let rate = self.info.video.as_ref().map(|v| v.frame_rate).unwrap_or_default();
+        let target = from_tick(&self.file.tracks[ti], rate, t, self.snap);
+        let late = cfa4_media::cancel::catch_up().map(|m| from_tick(&self.file.tracks[ti], rate, t - m, self.snap));
         Ok(self.video.frame_late(&MkvVideo { src: self, track: ti }, target, late)?)
     }
 
     fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> Result<AudioBuffer, MediaError> {
         self.audio_stream(0, start, frames, sample_rate)
+    }
+
+    fn object_audio(&self, start: i64, frames: usize) -> Option<Result<cfa4_media::ObjectAudio, MediaError>> {
+        let a = self.audios.first()?;
+        let objects = a.objects.as_ref()?;
+        let rate = self.info.audio_streams.first()?.sample_rate;
+        objects.read(&a.starts, rate, a.preroll, start, frames, |i| self.read(a.track, i).map_err(|e| MediaError::Decode(e.to_string())))
     }
 
     fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> Result<AudioBuffer, MediaError> {
@@ -628,15 +1047,19 @@ impl MediaSource for MkvSource {
         let ainfo = self.info.audio_streams.get(stream).ok_or(MediaError::NoStream("audio"))?;
         let src_rate = ainfo.sample_rate;
         let ch = ainfo.channels.max(1) as usize;
+        let source_frames = cfa4_media::resample_source_frames(frames, src_rate, sample_rate)?;
+        let need = source_frames.checked_add(2).ok_or_else(|| MediaError::Decode("audio source window overflows".into()))?;
+        cfa4_media::validate_audio_buffer_shape(ch, need)?;
+        cfa4_media::validate_audio_buffer_shape(ch, frames)?;
         let ratio = src_rate as f64 / sample_rate as f64;
         let s0 = (start as f64 * ratio).floor() as i64;
-        let need = (frames as f64 * ratio).ceil() as i64 + 2;
-        let mut src: Vec<Vec<f32>> = vec![vec![0.0; need.max(0) as usize]; ch];
+        let need_i64 = i64::try_from(need).unwrap_or(i64::MAX);
+        let mut src: Vec<Vec<f32>> = vec![vec![0.0; need]; ch];
         let mut st = a.state.lock().unwrap_or_else(|e| e.into_inner());
         let mut i = a.starts.partition_point(|&x| x <= s0).saturating_sub(1);
         while i < n_packets {
             let Some(&pk_start) = a.starts.get(i) else { break };
-            if pk_start >= s0 + need {
+            if pk_start >= s0.saturating_add(need_i64) {
                 break;
             }
             let pk = self.audio_packet(a, ainfo, &mut st, i)?;
@@ -760,5 +1183,79 @@ mod origin_tests {
         let sound = src.audio(0, 48_000 * 2 / 5, 48_000).unwrap();
         assert!(sound.channels[0][9_590].abs() < 0.001, "silent before the delay");
         assert!((sound.channels[0][9_610] - 0.5).abs() < 0.001, "sound 0.2 s after the first picture");
+    }
+}
+
+#[cfg(test)]
+mod ms_acm_tests {
+    use cfa4_matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
+    use cfa4_media::MediaSource;
+
+    /// A `WAVEFORMATEXTENSIBLE` for little-endian integer PCM.
+    fn wave_format_extensible(channels: u16, rate: u32, bits: u16) -> Vec<u8> {
+        let mut w = Vec::new();
+        w.extend_from_slice(&0xFFFEu16.to_le_bytes());
+        w.extend_from_slice(&channels.to_le_bytes());
+        w.extend_from_slice(&rate.to_le_bytes());
+        w.extend_from_slice(&(rate * u32::from(channels * bits / 8)).to_le_bytes());
+        w.extend_from_slice(&(channels * bits / 8).to_le_bytes());
+        w.extend_from_slice(&bits.to_le_bytes());
+        w.extend_from_slice(&22u16.to_le_bytes());
+        w.extend_from_slice(&bits.to_le_bytes());
+        w.extend_from_slice(&0x3Fu32.to_le_bytes());
+        // KSDATAFORMAT_SUBTYPE_PCM
+        w.extend_from_slice(&[0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71]);
+        w
+    }
+
+    /// #320: 24-bit 5.1 PCM in an `A_MS/ACM` track (no BitDepth element, millisecond stamps, as
+    /// the Auro-3D channel tests have it) plays every sample exactly.
+    #[test]
+    fn ms_acm_pcm_plays_bit_exact() {
+        let mut t = TrackSpec::new(TrackKind::Audio, "A_MS/ACM");
+        t.audio = Some((48_000.0, 6, None));
+        t.codec_private = wave_format_extensible(6, 48_000, 24);
+        let mut w = MkvWriter::new(std::io::Cursor::new(Vec::new()), vec![t], MuxOptions::default()).unwrap();
+        let value = |i: i32, c: i32| ((i * 7919 + c * 1_048_573) % 8_388_607) - 4_194_303;
+        let frames = 4800;
+        let pcm: Vec<u8> = (0..frames).flat_map(|i| (0..6).flat_map(move |c| value(i, c).to_le_bytes()[..3].to_vec())).collect();
+        // 1600-frame packets last 33.33 ms but are stamped to the millisecond (0, 33, 67 ms):
+        // each must still run on from the one before
+        for (k, packet) in pcm.chunks(1600 * 18).enumerate() {
+            let k = k as i64;
+            w.write_frame(0, k * 100_000_000 / 3, true, packet, None).unwrap();
+        }
+        let src = super::MkvSource::open("acm.mkv", w.finish().unwrap().into_inner().into()).unwrap();
+        let a = src.info().audio().cloned().unwrap();
+        assert_eq!((a.channels, a.sample_rate, a.bits_per_sample), (6, 48_000, Some(24)), "{}", a.codec);
+        let got = src.audio(0, frames as usize, 48_000).unwrap().channels;
+        for (c, ch) in got.iter().enumerate() {
+            for (i, &v) in ch.iter().enumerate() {
+                assert_eq!((v * 8_388_608.0).round() as i32, value(i as i32, c as i32), "channel {c} sample {i}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod vfw_fourcc_tests {
+    use cfa4_matroska::Codec;
+
+    fn entry(fourcc: &[u8; 4]) -> Option<cfa4_isobmff::SampleEntry> {
+        let mut bih = vec![0u8; 40];
+        bih[16..20].copy_from_slice(fourcc);
+        let codec = Codec::VfwFourcc { fourcc: *fourcc, bitmap_info_header: bih.clone() };
+        super::sample_entry(&codec, &bih, None, 64, 32)
+    }
+
+    /// Every FourCC with a decoder of ours opens from a `V_MS/VFW/FOURCC` track: an entry a
+    /// decoder factory takes.
+    #[test]
+    fn decoders_open_from_vfw_fourcc() {
+        for f in [b"Hap1", b"Hap5", b"HapY", b"dvsd", b"DVSD", b"dv25", b"dv50", b"dvhd", b"dvcp", b"dvpp", b"cdvc", b"dvh1", b"LAGS", b"M8RG", b"CFHD"] {
+            let e = entry(f).unwrap_or_else(|| panic!("{} has no sample entry", String::from_utf8_lossy(f)));
+            assert!(crate::make_video_decoder(&e).is_ok(), "{} has no decoder", String::from_utf8_lossy(f));
+        }
+        assert!(entry(b"ZZZZ").is_none());
     }
 }

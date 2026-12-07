@@ -39,6 +39,10 @@
 //!   would drop them when saving.
 //! - **v15**: project notes (`Project::notes`, Window ▸ Project Notes). No-op step; older builds
 //!   would drop them when saving.
+//! - **v16** (CFA4-LIVE-STUDIO-001 S1): the live studio's scenes and sources (`Project::studio`).
+//!   No-op step; older builds would drop them when saving.
+//! - **v17** (CFA4-OBJECT-MASK-PLAN-001 OM-A1b): tracked objects (`Project::objects`). No-op step;
+//!   older builds would drop them when saving.
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
@@ -49,7 +53,7 @@ use cfa4_project::{Project, ProjectView};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use atomic::atomic_write;
+pub use atomic::{atomic_write, atomic_write_new};
 
 /// The `format` tag written in every envelope.
 pub const FORMAT_ID: &str = "cfa4.project";
@@ -59,8 +63,10 @@ pub type Migration = fn(Value) -> Result<Value, String>;
 
 /// `MIGRATIONS[i]` upgrades schema `i + 1` to `i + 2`. Append one function per schema bump; never
 /// edit a shipped one.
-pub const MIGRATIONS: &[Migration] =
-    &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15];
+pub const MIGRATIONS: &[Migration] = &[
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15,
+    v15_to_v16, v16_to_v17,
+];
 
 /// The schema version this build writes (and the newest it reads).
 pub const SCHEMA_VERSION: u32 = MIGRATIONS.len() as u32 + 1;
@@ -214,6 +220,17 @@ pub fn decode(bytes: &[u8]) -> Result<Loaded, FormatError> {
 /// Refuse only values that would overflow or exhaust memory later (`Sequence::check_bounds`);
 /// structural rules such as overlaps are left to the editor, so projects that open today still open.
 fn validate_loaded(mut loaded: Loaded) -> Result<Loaded, FormatError> {
+    // Embedded LUT text is rendered on the hot path. Drop oversize entries at load time so a
+    // hostile project cannot retain an unrenderable multi-megabyte source or repeatedly offer it
+    // to renderers. Clips that refer to one simply have no LUT, like a deleted library entry.
+    let max_lut = cfa4_project::MAX_LUT_TEXT_BYTES;
+    loaded.project.luts.retain(|lut| {
+        let keep = lut.text.len() <= max_lut;
+        if !keep {
+            log::warn!("LUT `{}`: {} bytes, dropping entry above {max_lut} byte limit", lut.name, lut.text.len());
+        }
+        keep
+    });
     // Out-of-range audio stream data is repaired, not refused: failing the load would lose the
     // whole project over one bad index. A media item keeps its first `MAX_AUDIO_STREAMS` streams; a
     // clip pointing past that plays stream 0.
@@ -221,9 +238,14 @@ fn validate_loaded(mut loaded: Loaded) -> Result<Loaded, FormatError> {
     for item in loaded.project.items.values_mut() {
         let name = item.name.clone();
         match &mut item.kind {
-            cfa4_project::ItemKind::Media(m) if m.info.audio_streams.len() > max => {
-                log::warn!("media `{name}`: {} audio streams, keeping the first {max}", m.info.audio_streams.len());
-                m.info.audio_streams.truncate(max);
+            cfa4_project::ItemKind::Media(m) => {
+                if let Some(video) = &m.info.video {
+                    cfa4_project::validate_frame_size(video.width, video.height).map_err(|e| FormatError::Corrupt(format!("media `{name}`: {e}")))?;
+                }
+                if m.info.audio_streams.len() > max {
+                    log::warn!("media `{name}`: {} audio streams, keeping the first {max}", m.info.audio_streams.len());
+                    m.info.audio_streams.truncate(max);
+                }
             }
             cfa4_project::ItemKind::Sequence(sequence) => {
                 let sequence = std::sync::Arc::make_mut(sequence);
@@ -241,6 +263,24 @@ fn validate_loaded(mut loaded: Loaded) -> Result<Loaded, FormatError> {
         if let cfa4_project::ItemKind::Sequence(sequence) = &item.kind {
             sequence.check_bounds().map_err(|e| FormatError::Corrupt(format!("sequence `{}`: {e}", item.name)))?;
         }
+    }
+    // The live studio's scenes are drawn by the studio host: numbers out of range and sources that
+    // cannot be shown are repaired or dropped here, never refused (the rest of the project opens).
+    let dropped = loaded.project.studio.repair();
+    if dropped > 0 {
+        log::warn!("live studio: {dropped} damaged scenes or sources dropped");
+    }
+    // Every new id is `next_id`, read from the file as is. One that lags behind the ids in it (an
+    // older build, a hand edit) would hand out an id in use, and the new item replace the old (#2809).
+    let project = &mut loaded.project;
+    let max = project.max_id();
+    let past = max.checked_add(1).ok_or_else(|| FormatError::Corrupt(format!("project ID space exhausted (id {max} in use)")))?;
+    if project.next_id < past {
+        log::warn!("next id {} is not past the largest id in the project, raised to {past}", project.next_id);
+        project.next_id = past;
+    }
+    if project.next_id > Project::MAX_NEXT_ID {
+        return Err(FormatError::Corrupt(format!("project ID space exhausted (next id {})", project.next_id)));
     }
     Ok(loaded)
 }
@@ -359,13 +399,23 @@ fn v14_to_v15(doc: Value) -> Result<Value, String> {
     Ok(doc)
 }
 
+/// v15 → v16: the live studio (`Project::studio`). Nothing to convert: older files have none.
+fn v15_to_v16(doc: Value) -> Result<Value, String> {
+    Ok(doc)
+}
+
+/// v16 → v17: tracked objects (`Project::objects`). Nothing to convert: older files have none.
+fn v16_to_v17(doc: Value) -> Result<Value, String> {
+    Ok(doc)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn schema_version_matches_table() {
-        assert_eq!(SCHEMA_VERSION, 15);
+        assert_eq!(SCHEMA_VERSION, 17);
     }
 
     #[test]
@@ -414,6 +464,20 @@ mod tests {
             assert!(!l.migrated());
             assert_eq!(l.generator.as_deref(), Some(generator().as_str()));
         }
+    }
+
+    #[test]
+    fn oversized_embedded_luts_are_dropped_on_load() {
+        let mut p = Project::new("LUT limit");
+        p.luts.push(cfa4_project::ProjectLut {
+            id: "huge".into(),
+            name: "huge".into(),
+            source_path: None,
+            format: "cube".into(),
+            text: "#".repeat(cfa4_project::MAX_LUT_TEXT_BYTES + 1).into(),
+        });
+        let loaded = decode(&encode(&p, false)).unwrap();
+        assert!(loaded.project.luts.is_empty());
     }
 
     /// What is open is stored beside the project. A file without it, or with one that cannot be
@@ -501,6 +565,93 @@ mod tests {
         assert_eq!(loaded.project.name, "Old project");
         let saved: Value = serde_json::from_slice(&encode(&loaded.project, false)).unwrap();
         assert_eq!(saved["format"], FORMAT_ID);
+    }
+
+    /// OM-A1b: tracked objects are saved with the project, an empty map writes no key, a v16 file
+    /// (no `objects`) loads and is upgraded, and a damaged track refuses to load.
+    #[test]
+    fn tracked_objects_round_trip_and_old_files_load() {
+        use cfa4_project::object::{ObjectId, ObjectSource, ObjectTrack};
+        let mut p = Project::new("Objects");
+        let item = p.alloc_id();
+        p.objects.insert(cfa4_project::ItemId(item), vec![ObjectTrack::new(ObjectId(1), "Dog", ObjectSource::Manual)]);
+        let loaded = decode(&encode(&p, false)).unwrap();
+        assert_eq!(loaded.project.objects, p.objects);
+        let plain: Value = serde_json::from_slice(&encode(&Project::new("x"), false)).unwrap();
+        assert!(plain["project"].get("objects").is_none());
+        // a v16 file has no `objects` key
+        let mut v: Value = serde_json::from_slice(&encode(&Project::new("Old"), false)).unwrap();
+        v["schema_version"] = Value::from(16);
+        let old = decode(&serde_json::to_vec(&v).unwrap()).unwrap();
+        assert!(old.project.objects.is_empty());
+        assert_eq!(old.schema_version, 16);
+        assert!(old.migrated());
+        // a track whose JSON breaks the rules (label too long) refuses to load
+        let mut v: Value = serde_json::from_slice(&encode(&p, false)).unwrap();
+        v["project"]["objects"][item.to_string()][0]["label"] = Value::from("x".repeat(10_000));
+        assert!(decode(&serde_json::to_vec(&v).unwrap()).is_err());
+    }
+
+    /// CFA4-LIVE-STUDIO-001 S1: the live studio's scenes are saved with the project, and a damaged
+    /// source is dropped on load instead of refusing the project.
+    #[test]
+    fn live_studio_scenes_round_trip_and_are_repaired() {
+        use cfa4_project::{SourceKind, SourceTransform, StudioScene, StudioSource};
+        let mut p = Project::new("Studio");
+        let scene = p.alloc_id();
+        let src = p.alloc_id();
+        p.studio.scenes.push(StudioScene {
+            id: scene,
+            name: "Main".into(),
+            sources: vec![StudioSource {
+                id: src,
+                name: "Title".into(),
+                kind: SourceKind::text("Hello"),
+                transform: SourceTransform::default(),
+                visible: true,
+            }],
+        });
+        p.studio.current = Some(scene);
+        let loaded = decode(&encode(&p, false)).unwrap();
+        assert_eq!(loaded.project.studio, p.studio);
+        // an empty studio writes no key
+        let plain: Value = serde_json::from_slice(&encode(&Project::new("x"), false)).unwrap();
+        assert!(plain["project"].get("studio").is_none());
+        // a position far off the canvas, an id past `next_id` and a current scene that is gone
+        let mut v: Value = serde_json::from_slice(&encode(&p, false)).unwrap();
+        v["project"]["studio"]["scenes"][0]["sources"][0]["transform"]["x"] = Value::from(1e300);
+        v["project"]["studio"]["scenes"][0]["sources"][0]["id"] = Value::from(5000);
+        v["project"]["studio"]["current"] = Value::from(77);
+        let loaded = decode(&serde_json::to_vec(&v).unwrap()).unwrap();
+        let st = &loaded.project.studio;
+        assert_eq!(st.current, Some(scene), "a missing current scene falls back to the first");
+        assert_eq!(st.scenes[0].sources[0].transform.x, cfa4_project::studio::MAX_POSITION);
+        assert!(loaded.project.next_id > 5000, "studio ids count for next_id");
+    }
+
+    /// READY-V2.6: a studio source of an unknown type does not stop the project from opening.
+    #[test]
+    fn a_studio_source_of_an_unknown_type_leaves_the_project_openable() {
+        let mut p = Project::new("x");
+        let scene = p.alloc_id();
+        let src = p.alloc_id();
+        p.studio.scenes.push(cfa4_project::StudioScene {
+            id: scene,
+            name: "Main".into(),
+            sources: vec![cfa4_project::StudioSource {
+                id: src,
+                name: "Title".into(),
+                kind: cfa4_project::SourceKind::text("Hello"),
+                transform: cfa4_project::SourceTransform::default(),
+                visible: true,
+            }],
+        });
+        let mut v: Value = serde_json::from_slice(&encode(&p, false)).unwrap();
+        let sources = v["project"]["studio"]["scenes"][0]["sources"].as_array_mut().unwrap();
+        sources.insert(0, serde_json::json!({"id": 900, "name": "Camera 1", "kind": {"type": "capture", "device": "card0"}}));
+        let loaded = decode(&serde_json::to_vec(&v).unwrap()).expect("the project opens");
+        assert_eq!(loaded.project.name, p.name);
+        assert_eq!(loaded.project.studio, p.studio, "the unknown source is left out, the rest is as saved");
     }
 
     #[test]

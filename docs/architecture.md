@@ -1,6 +1,6 @@
 # Architecture
 
-> **Last reviewed:** 2026-10-10 · **Last updated:** 2026-10-27 · **Change:** minor (`conlang` crate added at L2) · **Target:** Adobe Premiere Pro 2026 (26.5.2)
+> **Last reviewed:** 2026-10-27 · **Last updated:** 2026-10-27 · **Change:** minor (Ubuntu 26.04 only: VideoToolbox, Media Foundation and the macOS menu removed) · **Target:** Adobe Premiere Pro 2026 (26.5.2)
 
 CFA4 is a Cargo workspace of small crates with strictly enforced layering. The engine is
 headless: every feature can be reached without a window, and the egui UI is one client among the
@@ -16,25 +16,28 @@ Design principles:
    background readers (playback, export) hold a snapshot without locking.
 5. **CPU reference, GPU fast path.** The CPU compositor is the oracle. The GPU path is tested
    against it.
-6. **Pure Rust, clean-room.** Codecs and containers are written from public specifications
-   (see [AGENTS.md](../AGENTS.md)).
+6. **Pure Rust, from public specifications.** Codecs and containers are written from public
+   specifications by default; a port of an implementation with a permitted licence, recorded in
+   the reused-code register, is allowed ([`docs/rules/assets.md`](../docs/rules/assets.md) §2,
+   [licensing.md](licensing.md) §3, §5).
 
 ## 1. Layers
 
 ```text
- L6  apps/cfa4 · apps/cfa4-cli · apps/cfa4-web
- L5  ui-egui · automation · platform · store · gstreamer (cfa4-gstreamer, optional)
+ L6  apps/cfa4 · apps/cfa4-cli · apps/cfa4-studio-host · apps/cfa4-fetch
+ L5  ui-egui · automation · store (cfa4-store) · tcsync-io · surface · surface-adapters · platform · gstreamer (cfa4-gstreamer, optional) · ffmpeg (cfa4-ffmpeg, optional) · obs (cfa4-obs)
  L4  engine
  L3  render · gpu · export · golden (test-only)
- L2  edit · codecs · interchange · captions · credits · speech · tts · tts-text · conlang
+ L2  edit · objtrack · codecs · interchange · captions · credits · speech · tts · tts-text · conlang
  L1  frame · media · project · audio-dsp · text · accel
  L0  foundation: time · geom · color · bitstream · testkit (dev-dependency only)
-     codecs/containers: isobmff · matroska · mxf · cfb · mpegts · ogg · h264 · h264enc · hevc · vp9 · av1 · mpeg2v · prores · dnx · apv · dng · aac · ac3 · mpa · opus
+     codecs/containers: isobmff · matroska · mxf · cfb · mpegts · st2110 · ogg · h264 · h264enc · hevc · vp9 · av1 · mpeg2v · dv · lcevc · prores · dnx · apv · dng · aac · ac3 · dts · mpa · opus
+     documents: dcp
 ```
 
 Crates are named `cfa4-<dir>` (`crates/time` is `cfa4-time`); new CFA4 crates are named
-`cfa4-<dir>` (`crates/gstreamer` is `cfa4-gstreamer`). The apps are `cfa4`
-and `cfa4-cli`.
+`cfa4-<dir>` (`crates/gstreamer` is `cfa4-gstreamer`). The apps are `cfa4`,
+`cfa4-cli` and `cfa4-studio-host`.
 
 | Crate | Layer | Purpose |
 |---|---|---|
@@ -44,50 +47,146 @@ and `cfa4-cli`.
 | `bitstream` | L0 | bit reader/writer, Exp-Golomb, emulation prevention |
 | `isobmff` | L0 | MP4/MOV demux and mux |
 | `matroska` | L0 | MKV/WebM demux |
-| `mxf` | L0 | MXF demux and mux (SMPTE ST 377-1): OP1a / OP-Atom, index tables, AVC / VC-3 / ProRes / MPEG-2 identification, PCM / AES3 sound, timecode; writer for OP1a / OP-Atom with VC-3, ProRes, AVC and PCM ([README](../crates/mxf/README.md)) |
+| `mxf` | L0 | MXF demux and mux (SMPTE ST 377-1): OP1a / OP-Atom, index tables, AVC / VC-3 / ProRes / MPEG-2 identification, PCM / AES3 sound, timecode; ST 429-6 encrypted track files decrypted with keys from an in-memory key ring; writer for OP1a / OP-Atom with VC-3, ProRes, AVC and PCM ([README](../crates/mxf/README.md)) |
+| `dcp` | L0 | Digital Cinema Package documents: SMPTE and Interop asset map, volume index, packing list and composition playlist read into a serde model, problems as positioned issues (DCP-02); Key Delivery Messages (ST 430-1) opened with the recipient's RSA key ([README](../crates/dcp/README.md)) |
 | `cfb` | L0 | Compound File Binary ([MS-CFB] structured storage) reader and writer, the container of AAF ([README](../crates/cfb/README.md)) |
-| `mpegts` | L0 | MPEG-2 Systems demux (H.222.0): transport streams (188 / 192-byte BDAV / 204), program streams (MPEG-2 / MPEG-1, VOB, MOD), PSI, PES, PTS / PCR, access-unit index built on open ([README](../crates/mpegts/README.md)) |
+| `mpegts` | L0 | MPEG-2 Systems demux and mux (H.222.0): transport streams (188 / 192-byte BDAV / 204), program streams (MPEG-2 / MPEG-1, VOB, MOD), PSI, PES, PTS / PCR, access-unit index built on open; the transport stream muxer admits every packet against the T-STD buffers (TB, MB / EB, audio B) of the stream's declared video / audio parameters, with PCR packets in idle stretches ([README](../crates/mpegts/README.md)) |
+| `st2110` | L0 | SMPTE ST 2110 essence formats for the live studio: RTP packets, SDP (`ts-refclk`, `mediaclk`, `fmtp`), ST 2110-20 video packing and reassembly (GPM / BPM, interlace, 4:2:0, key), the -21 / -10:2022 SDP parameters; no sockets or clocks yet ([README](../crates/st2110/README.md)) |
 | `ogg` | L0 | Ogg demux (RFC 3533), Ogg Opus timing (RFC 7845 granules, pre-skip, end trimming), Vorbis headers |
 | `h264`, `h264enc` | L0 | H.264 decoder; H.264 encoder |
 | `hevc` | L0 | H.265 Main/Main 10 decoder |
+| `heif` | L0 | HEIF / HEIC still-image container reader: items, grids, transforms, alpha references ([README](../crates/heif/README.md)) |
 | `prores` | L0 | ProRes decoder and encoder |
 | `dnx` | L0 | DNxHD / DNxHR (SMPTE ST 2019-1 VC-3) decoder and DNxHR encoder |
+| `hap` | L0 | Hap video decoder: `Hap1`, `Hap5`, `HapY`, `HapM`, `HapA`; Snappy, chunks, DXT1 / DXT5 / RGTC1 / scaled YCoCg textures to RGBA ([README](../crates/hap/README.md)) |
+| `dirac` | L0 | Dirac and SMPTE VC-2 (ST 2042-1) decoder: VC-2 low-delay and high-quality pictures, all seven wavelets, symmetric and asymmetric transforms, 4:4:4 / 4:2:2 / 4:2:0 up to 16 bits, field coding; Dirac core syntax with arithmetic coding and overlapped block motion compensation ([README](../crates/dirac/README.md)) |
+| `ffv1` | L0 | FFV1 (IETF RFC 9043) lossless video decoder: versions 0, 1, 3, Golomb Rice and range coding, YCbCr / RGB, 8-16 bit, slices ([README](../crates/ffv1/README.md)) |
+| `huffyuv` | L0 | Huffyuv (`HFYU`) lossless video decoder: YUY2, RGB24, RGBA; left, gradient and median prediction; interlaced ([README](../crates/huffyuv/README.md)) |
+| `msvideo` | L0 | Microsoft Video 1 and Microsoft RLE video decoders (AVI, Matroska), ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/msvideo/README.md)) |
+| `bink` | L0 | Bink 1 video (revisions `b`, `f`–`k`, alpha) and RDFT / DCT audio decoders and the `.bik` demuxer, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/bink/README.md)) |
+| `lagarith` | L0 | Lagarith (`LAGS`) lossless video decoder: RGB24, RGBA, YUY2, YV12; range coder with zero runs; solid frames; ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/lagarith/README.md)) |
+| `svq1` | L0 | Sorenson Video 1 (`SVQ1`) video decoder: quad-tree vector quantisation with multi-stage codebooks, half-pel motion compensation with one or four vectors; ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/svq1/README.md)) |
+| `indeo45` | L0 | Intel Indeo Video Interactive 4 and 5 (`IV41`, `IV50`) video decoders: wavelet bands, slant / Haar transforms, motion compensation, B-frames (Indeo 4); ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/indeo45/README.md)) |
+| `indeo3` | L0 | Intel Indeo 3 (`IV31`, `IV32`) video decoder: vector quantisation, run-length cells, motion compensation; ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/indeo3/README.md)) |
+| `flic` | L0 | Autodesk Animator FLI / FLC (`.fli`, `.flc`) 8-bit paletted video decoder, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/flic/README.md)) |
+| `indeo` | L0 | Intel Indeo video decoders (Indeo 2 `RT21` so far; Indeo 3, 4, 5 to follow); ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/indeo/README.md)) |
+| `svq3` | L0 | Sorenson Video 3 (SVQ3, `SVQ3`) video decoder: intra 4x4 / 16x16, P and B pictures with full-, half- and third-pel motion compensation, the watermark key of the sequence header; ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/svq3/README.md)) |
+| `cinepak` | L0 | Cinepak (`cvid`) video decoder: V1 / V4 codebooks (4- and 6-element), strips, inter frames, 8-bit palette video; ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/cinepak/README.md)) |
+| `thp` | L0 | Nintendo THP movie layout, its JPEG video decoder (baseline, no byte stuffing, no restart markers, ffmpeg `simple_idct`) and THP ADPCM sound, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/thp/README.md)) |
+| `mobiclip` | L0 | Nintendo MobiClip (`.moflex`): MOFLEX container, the MobiClip video decoder, FastAudio / IMA ADPCM (MOFLEX) / PCM sound, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/mobiclip/README.md)) |
+| `utvideo` | L0 | Ut Video lossless video decoder: 8-bit YUV 4:2:0 / 4:2:2 / 4:4:4, RGB, RGBA; slices; left, gradient and median prediction ([README](../crates/utvideo/README.md)) |
+| `magicyuv` | L0 | MagicYUV (`MAGY`, `M8..` / `M0..` / `M2..` / `M4..`) lossless video decoder: 8-bit RGB / RGBA / YUV / YUVA / grey, 10-bit YUV / grey, 10- to 14-bit RGB / RGBA; slices; left, gradient and median prediction; interlaced; ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/magicyuv/README.md)) |
+| `realvideo` | L0 | RealVideo 1.0 / 2.0 (RV10, RV20) decoder, H.263-based with B-frames and the RV20 loop filter, and RealVideo 3.0 / 4.0 (RV30, RV40, H.264-like), ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/realvideo/README.md)) |
+| `realmedia` | L0 | RealMedia (`.rm`, `.rmvb`) demuxer: header chunks, index, packet sync, video frame reassembly and RealAudio packet deinterleaving, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/realmedia/README.md)) |
+| `realaudio` | L0 | RealAudio decoders: Cook (RealAudio G2), SIPR, RealAudio 1.0 (14.4) and 2.0 (28.8), ATRAC1, ATRAC3, ATRAC3plus and ATRAC9, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/realaudio/README.md)) |
+| `atracenc` | L0 | ATRAC3 encoder and the AT3 (RIFF WAVE) writer for the AT9/AT3 converter (Tools ▸ Audio Tools), ported from atracdenc 0.2.3 (LGPL-2.1-or-later) ([README](../crates/atracenc/README.md)) |
+| `sstp` | L0 | MPEG-4 Simple Studio Profile (Sony HDCAM SR / SRMASTER) intra video decoder: 10-bit 4:2:2, 4:4:4 and RGB, DCT and DPCM macroblocks, ported from FFmpeg (LGPL-2.1-or-later) ([README](../crates/sstp/README.md)) |
+| `cavs` | L0 | AVS1-P2 (GB/T 20090.2, Chinese AVS) Jizhun profile decoder: I / P / B pictures, quarter-sample MC, 2D-VLC residuals, deblocking, ported from FFmpeg (LGPL-2.1-or-later) ([README](../crates/cavs/README.md)) |
+| `avs2` | L0 | AVS2-P2 (IEEE 1857.4, GB/T 33475.2) Main / Main 10 decoder: quadtree CUs up to 64×64, I / P / B / F pictures, AMP, NSQT, SDIP, DHP, WSM, secondary transform, deblocking, SAO, ALF, 8- and 10-bit coding, ported from davs2 1.7 (GPL-2.0-or-later) ([README](../crates/avs2/README.md)) |
+| `avs3` | L0 | AVS3-P2 (IEEE 1857.10, GB/T 33475.2) baseline decoder (profiles 0x20 / 0x22): quadtree / binary / EQT coding units up to 128×128, I / P / B pictures, affine, UMVE, AMVR, EMVR, SMVD, HMVP, TSCPM, IPF, secondary transform, weighted quantisation, deblocking, SAO, ALF, 8- and 10-bit coding, ported from uavs3d 1.2 (BSD-3-Clause) ([README](../crates/avs3/README.md)) |
+| `evc` | L0 | MPEG-5 EVC (ISO/IEC 23094-1) Baseline profile decoder: quad-tree coding units, the Baseline intra and inter tools, deblocking, temporal-id reference structure, 4:0:0 / 4:2:0 at 8–12 bits, ported from Samsung xevd (BSD-3-Clause) ([README](../crates/evc/README.md)) |
+| `canopus` | L0 | Canopus HQ, HQA and HQX intra video decoder (8-bit 4:2:2 with alpha, 12-bit 4:2:2 / 4:4:4 with alpha), ported from FFmpeg (LGPL-2.1-or-later) ([README](../crates/canopus/README.md)) |
+| `theora` | L0 | Theora (VP3 family) video decoder, ported from FFmpeg (LGPL-2.1-or-later), format from the open Xiph specification ([README](../crates/theora/README.md)) |
 | `apv` | L0 | Advanced Professional Video (IETF RFC 9924) decoder and encoder ([README](../crates/apv/README.md)) |
+| `jxl` | L0 | JPEG XL decoder (ISO/IEC 18181): safe port of jxl-oxide, VarDCT and Modular, all restoration filters, patches, splines, noise; first frame of a file to interleaved floats; animation, ICC colour and encoder: #138–#141 ([README](../crates/jxl/README.md)) |
 | `dng` | L0 | DNG / CinemaDNG camera RAW decoder: TIFF container, uncompressed and lossless JPEG raw data, DNG processing to linear Rec. 709 ([README](../crates/dng/README.md)) |
 | `av1` | L0 | AV1 decoder (Main profile; bit-exact with libdav1d; see its README for the stage table) |
 | `mpeg2v` | L0 | MPEG-2 video (Main / 4:2:2 profile; frame and field pictures, dual prime) and MPEG-1 video decoder ([README](../crates/mpeg2v/README.md)) |
+| `dv` | L0 | DV video decoder: DV25 / DVCAM 4:1:1 and 4:2:0, DVCPRO 25 / 50, DVCPRO HD 1080i and 720p, 8-8 and 2-4-8 DCT ([README](../crates/dv/README.md)) |
+| `lcevc` | L0 | MPEG-5 LCEVC: finds enhancement data (T.35 SEI in H.264 / HEVC, `lvc1` tracks, TS stream type 0x36) and decodes it (LCEVCdec 4.3.1 port) ([README](../crates/lcevc/README.md)) |
 | `aac` | L0 | AAC-LC decoder and encoder |
 | `ac3` | L0 | AC-3 (ATSC A/52) decoder ([README](../crates/ac3/README.md)) |
+| `dts` | L0 | DTS core, DTS-HD MA / HRA decoder, FFmpeg-derived, LGPL-2.1-or-later ([README](../crates/dts/README.md)) |
+| `iab` | L0 | Immersive Audio Bitstream (SMPTE ST 2098-2, DCP / IMF object audio): parser, DLC lossless decoder and encoder, loudspeaker renderer, writer ([README](../crates/iab/README.md)) |
 | `mpa` | L0 | MPEG-1/2 Audio Layer I and II (MP1 / MP2) decoder ([README](../crates/mpa/README.md)) |
+| `speex` | L0 | Speex decoder (narrowband, wideband, ultra-wideband, VBR / DTX, in-band stereo), ported from the BSD-3-Clause libspeex 1.2.1 ([README](../crates/speex/README.md)) |
+| `adpcm` | L0 | G.711 μ-law / A-law, G.722, IMA ADPCM (WAV, QuickTime `ima4`) and Microsoft ADPCM decoders ([README](../crates/adpcm/README.md)) |
+| `amr` | L0 | AMR-NB and AMR-WB speech decoders, ported from opencore-amr (Apache-2.0) ([README](../crates/amr/README.md)) |
+| `g729` | L0 | ITU-T G.729 speech decoder with Annex B comfort noise, ported from bcg729 (GPL-3.0-or-later) ([README](../crates/g729/README.md)) |
+| `mace` | L0 | Apple MACE 3:1 and 6:1 audio decoders (QuickTime), ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/mace/README.md)) |
+| `truespeech` | L0 | DSP Group TrueSpeech speech decoder (WAV, AVI, Matroska), ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/truespeech/README.md)) |
+| `ilbc` | L0 | iLBC (RFC 3951) speech decoder, ported from WebRTC's fixed-point libilbc (BSD-3-Clause) ([README](../crates/ilbc/README.md)) |
+| `qcelp` | L0 | QCELP-13K (IS-733) speech decoder and QCP file reader, ported from FFmpeg (LGPL-2.1-or-later) ([README](../crates/qcelp/README.md)) |
+| `tta` | L0 | TTA (True Audio) lossless audio decoder, ported from libtta (LGPL-3.0) ([README](../crates/tta/README.md)) |
+| `twinvq` | L0 | NTT TwinVQ (VQF) and Voxware MetaSound audio decoder, all nine VQF modes and the MetaSound modes, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/twinvq/README.md)) |
+| `twinvq` | L0 | NTT TwinVQ (VQF) audio decoder, all nine VQF modes, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/twinvq/README.md)) |
+| `yamaha-oki` | L0 | Yamaha ADPCM (WAV 0x0020) and Dialogic OKI ADPCM (WAV 0x0010) decoders, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/yamaha-oki/README.md)) |
+| `nstream` | L0 | Nintendo BRSTM / BFSTM / BCSTM audio streams: header, block walk, PCM and DSP ADPCM sound, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/nstream/README.md)) |
+| `adx` | L0 | CRI ADX (`.adx`) ADPCM audio decoder, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/adx/README.md)) |
+| `cfx` | L0 | CFX restricted spatial expression language: parser, type checker, bytecode compiler, fuel-limited VM; pure Rust, no I/O in the language ([README](../crates/cfx/README.md); plan `CFA4-AX-INTERPRETER-001`) |
+| `hca` | L0 | CRI HCA (`.hca`) MDCT audio decoder with the keyed cipher, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/hca/README.md)) |
+| `shorten` | L0 | Shorten (`.shn`) lossless audio decoder, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/shorten/README.md)) |
+| `tak` | L0 | TAK (Tom's lossless Audio Kompressor) decoder, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/tak/README.md)) |
+| `smacker` | L0 | Smacker (`.smk`, SMK2 and SMK4) demuxer, paletted 4×4-block video decoder and packed Huffman audio decoder, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/smacker/README.md)) |
+| `musepack` | L0 | Musepack SV7 and SV8 audio decoder, ported from the reference library libmpcdec (BSD-3-Clause) in its floating-point build ([README](../crates/musepack/README.md)) |
+| `acm` | L0 | Interplay ACM audio decoder, ported from FFmpeg (ISC and LGPL-2.1-or-later, owner-approved exception) ([README](../crates/acm/README.md)) |
+| `amv` | L0 | AMV video (JPEG variant), IMA ADPCM audio and the `.amv` chunk layout, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/amv/README.md)) |
+| `roq` | L0 | id RoQ video and DPCM audio decoders and the `.roq` chunk layout, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/roq/README.md)) |
+| `mve` | L0 | Interplay MVE video (8-bit palette and 16-bit) and DPCM / PCM audio decoders and the `.mve` chunk layout, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/mve/README.md)) |
+| `qdm2` | L0 | QDesign Music 2 audio decoder, ported from FFmpeg (LGPL-2.1-or-later, owner-approved exception) ([README](../crates/qdm2/README.md)) |
 | `testkit` | L0 | test-only helpers, used only as a dev-dependency: ffmpeg/ffprobe discovery, fixture dirs, golden images ([testing.md](testing.md)) |
+| `io-core` | L1 | `cfa4-io-core`: shared media I/O core (CFA4-DECKLINK-READY-001 R1): the PTP state reader (`ptp4l` through `pmc`, TAI time, ST 2110 sender clock signalling), used by the live studio and later media I/O hosts; next the versioned frame ring ([README](../crates/io-core/README.md)) |
 | `frame` | L1 | `VideoFrame` (planar YUV / RGBA8 / linear RGBA f32, colour metadata), `AudioBuffer` |
-| `media` | L1 | `MediaSource` trait, probing/openers, frame cache, generators, stills, image sequences, WAV / Broadcast WAV |
+| `media` | L1 | `MediaSource` trait, probing/openers, frame cache, generators, stills, image sequences, WAV / Broadcast WAV (PCM, G.711, G.722, ADPCM) |
 | `project` | L1 | document model, effect definitions, keyframes |
 | `audio-dsp` | L1 | loudness metering (BS.1770 / R128), audio effects, channel layouts (BS.775 up/downmix, 5.1 panner), music remix analysis; no dependencies |
+| `hrtf` | L1 | HRTF sets (`.maudhrtf`, built-in SADIE II KU100) and binaural rendering for the headphone monitor: moving sources with near field, virtual loudspeakers 2.0…7.1.4 (port of Maul Audio, MIT; `CFA4-BINAURAL-MONITOR-001`); the spatial scene renderer with TrueHD Atmos and IAB adapters (depends on truehd, iab and, same layer, audio-dsp for its room) |
+| `tcsync` | L1 | external timecode sync: SMPTE LTC frame, biphase-mark encoder and decoder (either direction, varying speed); MIDI Timecode quarter-frame / full-frame generation and parsing; chase state machine (locate, lock, drift re-seek, freewheel, scrub) ([plan](plans/TIMECODE-SYNC-LTC-MTC-2026-11-11.md)); depends only on `time` |
+| `surface-catalog` | L1 | `cfa4-surface-catalog`: hardware control surface catalogue (TOML, one family per file), hardware test reports (`docs/audit/hw/*.yaml`) and the computed support status and editor gate of CFA4-HW-CONTROL-SURFACES-001; no device I/O ([README](../crates/surface-catalog/README.md), [integration annex](plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md)) |
+| `surface-model` | L1 | `cfa4-surface-model`: control surface types shared by the engine and the device I/O: `SurfaceEvent` / `SurfaceInput` (button, absolute 7/14-bit, relative with its encoding, jog, shuttle, touch, program change, pitch bend, SysEx, raw), `SurfaceFeedback`, `DeviceId`, device state and counters; serde only ([ADR 0012](adr/ADR-0012-control-surface.md)) |
 | `text` | L1 | text engine: font database (bundled OFL fonts + system fonts), shaping (harfrust), bidi, line breaking, paragraph layout, glyph/path rasteriser, strokes ([crates/text/README.md](../crates/text/README.md)) |
 | `accel` | L1 | vendor-neutral acceleration planning: sysfs GPU / NPU inventory, backend catalogue per workload, fallback chains ending on the CPU, vendor-neutrality coverage ([README](../crates/accel/README.md)) |
+| `route` | L1 | `cfa4-route`: compute router: per-task choice of backend and device (GPU, NPU, CPU) from the routing table (`routing.toml`), the `/sys` device probe and the user's preferences, with reasons and fallback order; backend catalogue (implemented / planned, vendor-locked) and the vendor-neutrality coverage report; no `unsafe`, no workspace dependencies ([ADR 0004](adr/ADR-0004-compute-routing.md), [README](../crates/route/README.md)) |
+| `metrics` | L1 | image fidelity metrics for output comparison (docs/gaps.md G1): CIEDE2000 ΔE between sRGB images, SSIM of planes; depends on `color` only ([README](../crates/metrics/README.md)) |
+| `cinema-pkg` | L1 | digital cinema / IMF package identifiers and names (CINECERT WP08, WP09, WP13): MXF-DIGEST of track files, IMF virtual track fingerprint, offline ISDCF registry snapshot and naming-convention checker, verified resumable delivery, read-only DCP drive check, provenance report and BagIt archive bags; depends on `sha1`, `sha2`, `roxmltree`, `serde_json`, `chrono` only ([README](../crates/cinema-pkg/README.md)) |
+| `cinema-acceptance` | L3 | test-only: CineCert pre-release acceptance tests (plan ch. 8) on exported DCP / IMF packages with `cinema-pkg` and the external oracles; empty library, dev-dependencies only ([README](../crates/cinema-acceptance/README.md)) |
+| `live` | L1 | `cfa4-live`: live graphics plumbing (credits plan C10): the live page server for OBS's Browser Source on **127.0.0.1 only** (the program picture as a transparent PNG, status, the cue's sound with byte ranges; other host names and methods refused), an obs-websocket 5 client over a minimal RFC 6455 WebSocket client; no rendering and no workspace dependencies ([README](../crates/live/README.md), [credits.md](credits.md)) |
+| `sandbox` | L1 | run-time security layer ([CFA4-SECURITY-001](plans/CFA4-SECURITY-001.md) B1): Landlock + seccomp profile of every CFA4 process kind (GUI, engine, media host, studio host, downloader, plug-in host, model converter), strict by default (D4), the report behind `security.status`; no `unsafe` (safe `landlock` and `seccompiler` crates), no workspace dependencies ([README](../crates/sandbox/README.md)) |
+| `expr` | L1 | `cfa4-expr`: the expression engine of CFA4-VFX-001 VFX-4 (one expression core, D-2): After Effects-style property expressions on boa (array maths by source rewrite, `wiggle`/`random` seeded by layer and property, `valueAtTime`, `loopIn/Out`), reading other properties only through the `Host` trait; deterministic, with a count-of-VM-instructions work budget instead of a clock, no `unsafe`; depends on `cfa4-time` only ([README](../crates/expr/README.md), [audit](plans/CFA4-VFX-001-VFX-4-EXPRESSION-CORE-AUDIT.md)) |
+| `usd-probe` | L1 | `cfa4-usd-probe`: host side of the OpenUSD probe worker (G-USD-1, [CFA4-OPENUSD-SOURCEBUILD-001](plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md) S5): runs `workers/usd-probe` as a separate process under the `cfa4-sandbox` launcher, bounds time, memory and output, turns every worker failure into an `Err`; no OpenUSD linkage in Rust, no `unsafe`, optional (not part of CI) |
+| `tasks` | L2 | `cfa4-tasks`: CFA4-wide task and resource infrastructure (ACS, [ADR 0008 in the AI repo](../docs/plans/CFA4-ADAPTIVE-CAPABILITY-001-osszevetes.md)): nominal and current resources kept apart (RAM, cgroup limits, PSI, VRAM from sysfs), the resource manager with atomic reservations and waiting reasons, the monitor with hysteresis, the execution-path planner with time estimates, the task queue (classes, priorities, timed starts in IANA zones through `chrono` with the IANA database bundled in `jiff`, leases, missed-start decisions); no `unsafe`, depends on `cfa4-route` for the device probe |
+| `render-contracts` | L3 | `cfa4-render-contracts`: render contracts v0 (phase C0 of `CFA4-RENDER-INTEGRATION-PLAN-001`): names the Frame ABI, job API and conversion types of `cfa4-frame`, `cfa4-tasks` and `cfa4-route` in one place and adds the thin new types (matte plane, capability decision, audio channel layout, worker protocol messages, capture trait); contract tests pin the shapes; no `unsafe`, no renderer, no queue |
+| `audit` | L1 | `cfa4-audit`: CFA4 common audit trail, AU-1 ([ADR 0008](adr/ADR-0008-cfa4-audit.md), [plan](plans/CFA4-AUDIT-001-1.0.md)): canonical form (RFC 8785, no floats) and SHA-256 hash of an audit event, **no database**; shared vectors `tests/vectors/audit/v1`, also read by the Python `cfa4_audit`. |
+| `store` | L5 | `cfa4-store`: CFA4's PostgreSQL client ([plan](plans/CFA4-TASKSTORE-PG-001.md), PG-1/PG-2): pool (`tokio-postgres` + `deadpool-postgres`, Unix socket), embedded migrations with one step back, the `cfa4-db-setup` cluster setup command, the `tasks` schema, and the `TaskBackend` trait with PostgreSQL and in-memory implementations of the `cfa4-tasks` queue; a missing server is a handled error, editing and playback never need it; no `unsafe` ([README](../crates/store/README.md)) |
 | `edit` | L2 | pure edit algebra (insert, overwrite, razor, ripple, roll, slip, slide, rate stretch…; text-based editing: `edit::transcript`) |
+| `objtrack` | L2 | `cfa4-objtrack`: multi-object box tracking for Object Mask: IoU, constant-velocity Kalman filter, Hungarian assignment and the SORT tracker; pure Rust, depends on `cfa4-geom` only ([README](../crates/objtrack/README.md)) |
 | `credits` | L2 | credits sequences from a spreadsheet: CSV/TSV reader, page / content / letter styles, layout into graphic clips (rolls and cards) ([README](../crates/credits/README.md), [credits.md](credits.md)) |
-| `speech` | L2 | speech-to-text: `Transcriber` trait, Whisper model catalogue + verified downloader (feature `download`), pure-Rust Whisper inference on candle with word timestamps (feature `whisper`), speaker labelling ([transcripts.md](transcripts.md)) |
+| `speech` | L2 | speech-to-text: `Transcriber` trait, Whisper model catalogue (downloads run in `cfa4-fetch`), pure-Rust Whisper inference on candle with word timestamps (feature `whisper`), speaker labelling ([transcripts.md](transcripts.md)) |
 | `tts` | L2 | text to speech: `Voice` trait, voice catalogue, pause markers, built-in formant voices; Kokoro-82M natural voices on candle and their pinned package catalogue (feature `kokoro`). Same-layer edge to `tts-text` |
 | `tts-text` | L2 | text front end for narration: normalizer (numbers, money, dates, acronyms, pauses) and English pronunciation (CMUdict + letter-to-sound) to Kokoro phonemes |
 | `conlang` | L2 | constructed-language generator (`AU-060`): seeded sound system, romanization and IPA, vocabulary with sound changes and a real-word filter, grammar sketch, eSpeak NG pronunciation files; serde stored form validated on load. No AI, no UI |
 | `codecs` | L2 | container + codec hub: MP4/MOV, MKV, MXF, Ogg and MPEG TS / PS / video elementary stream sources, GOP-aware seeking, decoder registry, audio decoding |
 | `interchange` | L2 | EDL, FCP7 XML, FCPXML, OTIO, AAF (on `cfb`) and OMF 2.0 import/export (no file I/O; the engine supplies rendered audio essence) ([README](../crates/interchange/README.md)) |
+| `rawadapter` | L2 | Camera RAW adapter protocol (plan [CFA4-PROCODEC-002](plans/CFA4-PROCODEC-002-2026-11-11.md) 11.1): a vendor SDK runs in a separate adapter program (own process group, cleared environment, timeout) and talks versioned, bounded messages over stdin/stdout; crash, hang, garbage and oversized frames become `AdapterError`; includes a mock adapter ([README](../crates/rawadapter/README.md)) |
 | `render` | L3 | sequence evaluation, CPU compositor, video effects (`effects`, `vfx`; effects needing other frames or tracks read them through `vfx::FxEnv`), transitions, audio mix |
 | `gpu` | L3 | wgpu compositor (WGSL) |
 | `golden` | L3 | test-only: golden-image tests of the CPU renderer and GPU-vs-CPU parity; empty library, dev-dependencies only |
 | `scopes` | L3 | video scope maths: waveform, parade, histogram, YUV / HLS vectorscopes, numeric summaries ([crates/scopes/README.md](../crates/scopes/README.md)) |
+| `qc` | L3 | media quality control: QC profiles (`cfa4-qc-profile/1`, TOML) with mandatory/optional checks and PASS/WARN/FAIL bounds, the versioned QC report (`cfa4-qc-report/1`, JSON) with SHA-256 file identities, tool versions and human review, input and integrity checks on a full decode, loudness / true peak / clipping / silence and black / luma-clipping / contact-sheet analysis, and a verdict that never passes a skipped or failed mandatory check ([media-qc.md](media-qc.md)) |
 | `export` | L3 | render → encode → mux pipeline, progress/cancel |
+| `dcp-validate` | L3 | DCP validation API (DCP-03): `DcpValidator` trait, seven result states and the package verdict, versioned profiles, `cfa4-dcp-report/1` JSON / Markdown report, safe package discovery, native backend ([README](../crates/dcp-validate/README.md)) |
+| `dcp-inspect` | L3 | DCP validation backend (DCP-04) that runs the isolated dcp_inspect reference engine as a separate process: argument array, own process group, private `HOME`/`TMPDIR`, timeout and cancel, `--dump-result` mapped onto the rule catalogue ([README](../crates/dcp-inspect/README.md)) |
+| `fetch-client` | L3 | `cfa4-fetch-client`: the engine's side of downloads ([CFA4-SECURITY-001](plans/CFA4-SECURITY-001.md) D5): the request (files pinned to an `https://` address, size and SHA-256) and progress protocol, finding and starting `cfa4-fetch`, cancelling it; no network code |
+| `dcpomatic` | L3 | DCP mastering with the DCP-o-matic build CFA4 ships (plan [CFA4-DCPOMATIC-001](plans/CFA4-DCPOMATIC-001-FINAL-1.0.md), ADR 0011): `dcpomatic2_create` and `dcpomatic2_cli make-dcp` as separate processes from `/usr/lib/cfa4/dcpomatic/` only (never `PATH`), argument array, own process group, private `HOME`/`TMPDIR`, timeout, cancel and progress ([README](../crates/dcpomatic/README.md)) |
+| `objtrack` | L2 | `cfa4-objtrack`: multi-object box tracking for Object Mask: IoU, constant-velocity Kalman filter, Hungarian assignment and the SORT tracker; pure Rust, depends on `cfa4-geom` only ([plan](plans/OBJECT-MASK-PLAN-001-2026-11-03.md) OM-A4, [README](../crates/objtrack/README.md)) |
+| `mi` | L2 | `cfa4-mi`: Media Intelligence core ([plan](plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md)): sampled SHA-256 media identity (`sha256s1`), `Tick` time anchors with the query time relations, provenance classes; pure logic, no database (the `mi` schema lives in `cfa4-store`) ([README](../crates/mi/README.md)) |
+| `smart-edit` | L3 | `cfa4-smart-edit`: Smart Cut / Smart Render planning: media capability registry (WP-01), later GOP index and render plans; decides, never executes ([plan](plans/CFA4-SMART-CUT-RENDER-R1.md), [baseline](audit/smart-edit-baseline.md), [README](../crates/smart-edit/README.md)) |
 | `engine` | L4 | `Session`, command registry, undo history, media pool, jobs, interchange glue |
 | `ui-egui` | L5 | the egui frontend: docking, panels, timeline, monitors, playback, control-channel handlers |
 | `gstreamer` | L5 | `cfa4-gstreamer`: optional GStreamer backend (feature `gstreamer`): installation probe with plugin licences, media discovery; supplements the Rust engine ([ADR 0002](adr/ADR-0002-gstreamer-backend.md), [README](../crates/gstreamer/README.md)) |
+| `ffmpeg` | L5 | `cfa4-ffmpeg`: FFmpeg (≥ `MIN_VERSION`, from `packaging/ffmpeg-version.env`; GPL-3 build) supplementary backend (feature `ffmpeg`): probe with licence and restricted-codec check, native-bit-depth decoding of what the engine cannot read yet, first fallback before GStreamer, `ffmpeg` route ([ADR 0005](adr/ADR-0005-media-backends.md), [README](../crates/ffmpeg/README.md)) |
+| `obs` | L5 | `cfa4-obs`: live studio core (CFA4-LIVE-STUDIO-001 S0–S1): the `StudioBackend` trait, scenes of still and moving layers (frame-ring feeds of a playing video and of the live graphics program), the libobs 33.0.1 binding (loaded at run time; `unsafe` only in `libobs::sys`, ADR 0001 addendum 2026-11-07; scenes of a CFA4 picture source registered from Rust), the pure-Rust software backend (the fallback and the reference compositor of a scene's layers), the shared-memory frame ring and the supervisor of `cfa4-studio-host` ([plan](plans/CFA4-LIVE-STUDIO-001.md), [README](../crates/obs/README.md)) |
+| `tcsync-io` | L5 | `cfa4-tcsync-io`: external timecode sync devices: LTC in and out through cpal (a chosen channel of a chosen device), MIDI Timecode in and out through the ALSA sequencer (client `CFA4`, ports `Timecode In` / `Timecode Out`), and the `SyncManager` that opens what the settings ask for, feeds the chase and returns locate / stop for the player; used by `cfa4-cli serve` ([plan](plans/TIMECODE-SYNC-LTC-MTC-2026-11-11.md)) |
+| `surface` | L5 | `cfa4-surface`: control surface devices: discovery of ALSA sequencer MIDI ports (not System, Midi Through or CFA4's own clients) and of Contour ShuttlePRO / ShuttleXpress through `/sys/class/hidraw` (no read permission is reported, not hidden); reading MIDI from them (`midi_in::MidiReader`: its own sequencer client, hot-plugged ports included, a bounded queue that counts what it drops) and the jog/shuttle devices (`hid_in::HidReader`, one thread per `/dev/hidrawN`, `poll` through `rustix`; `ShuttleDecoder` turns the 5-byte reports into buttons, shuttle position and jog steps); used by `cfa4-cli serve` (`surface.devices`, `surface.monitor`, `surface.learn`, `surfaceAction`) for Settings ▸ Control Surfaces, its MIDI Monitor and its assignments (stored in the engine's `controlSurfaces` preferences, which turn a press into a command), the jog/shuttle profiles' speeds and steps, and faders and knobs on mixer strips (coalesced per pass); encoders and feedback come next ([ADR 0012](adr/ADR-0012-control-surface.md)) |
+| `surface-adapters` | L5 | `cfa4-surface-adapters`: hardware control surface adapter processes ([README](../crates/surface-adapters/README.md), [integration annex](plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md)): the `cfa4-surface-adapter` JSON-lines wire protocol, the adapter loop (one task per device, a panic stays inside it), and the `mirabox-family` adapter (AJAZZ AKP153E and kin through mirajazz on async-hid), run as the child process `cfa4-cli surfaces --adapter mirabox-family` |
 | `automation` | L5 | MCP server (`rmcp`, stdio), headless or bridged to the running app |
 | `platform` | L5 | OS media FFI only: hardware video decoding (VideoToolbox H.264 / HEVC on macOS; Media Foundation / Direct3D 11 H.264 / HEVC / VP9 / AV1 on Windows; VA-API H.264 / HEVC on Linux, with our own parsers and DPBs driving the stateless hardware; a no-op elsewhere) behind `codecs::VideoDecoder`, with transparent fallback to our decoders, and hardware H.264 encoding (VideoToolbox, opt-in) and H.265 encoding (VideoToolbox, the only H.265 encoder; the format exists only where a hardware encoder does) and NVIDIA NVENC H.264 (Windows and 64-bit Linux, opt-in) and H.265 (Windows, CFA4's only H.265 encoder there) encoding behind `export::VideoEncoder`; H.264 declines to the built-in encoder for what the hardware does not take. The one crate allowed `unsafe` ([ADR 0001](adr/0001-platform-ffi.md), [README](../crates/platform/README.md)) |
+| `ai-models` | L2 | Model manager registry (MM-F1): model records with pinned revision, SHA-256 artifacts, source trust and status, four-part licence, stored model states, format detection by content, in-memory catalogue; no network, never downloads ([README](../crates/ai-models/README.md)) |
 | `store` | L5 | CFA4's PostgreSQL client (CFA4-TASKSTORE-PG-001, PG-1/PG-2): `tokio-postgres` with the `deadpool-postgres` pool, embedded migrations (one step back), and the `tasks` schema that keeps the `cfa4-tasks` queue with its own rules in transactions (`FOR UPDATE SKIP LOCKED`, lease, version, transition log, Event Fabric outbox). A missing server is a handled error with the install hint. L5 because it does socket operating-system I/O (a Unix-domain socket to PostgreSQL), the same class of OS I/O as `cfa4-platform` ([README](../crates/store/README.md)) |
 | `cfa4` | L6 | desktop binary: eframe/wgpu window, cpal audio output, file dialogs, native macOS menu, TCP control server |
 | `cfa4-cli` | L6 | headless CLI: `exec`, `run`, `inspect`, `describe`, `commands`, `import`, `export`, `render`, `probe`, `mcp`; `--bridge` targets the running app |
-| `cfa4-web` | L6 | the browser app (wasm32): eframe web runner on WebGPU/WebGL2, Blob-backed services, OPFS recovery, WebAudio, WebCodecs, `window.cfa4` API ([web.md](web.md)) |
+| `cfa4-studio-host` | L6 | the live studio's own process: runs libobs (or the software backend), shows the scene the engine sends (S1: the project's current studio scene, `live.studio.scene.*` / `live.studio.source.*`), writes program frames into the frame ring; started, watched and restarted by the engine (`live.studio.host.*`), so a libobs crash never ends the editor (plan D2) |
+| `cfa4-fetch` | L6 | the downloader process (D5): reads one request on stdin, confines itself with the `fetch` profile of `cfa4-sandbox` (writes only the target directory, TCP out only to port 443 or the configured HTTPS proxy, no program start; refuses to run without the protections, plan D4), downloads over HTTPS (ureq + rustls, HTTPS-only redirects), checks size and SHA-256, reports JSON lines |
 
 ### What `cargo xtask layers` enforces
 
@@ -99,13 +198,13 @@ are exempt):
 |---|---|
 | Every crate has a layer | A new crate fails the check until it is added to `LAYERS`. |
 | Only downward edges | A crate may not depend on a crate in a higher layer. |
-| Same-layer edges are listed | From L1 up, a same-layer edge must be in `SAME_LAYER`: `media→frame`, `project→media`, `project→frame`, `gpu→render`, `export→render`, `cli→cfa4`, plus a few reserved for planned crates. |
+| Same-layer edges are listed | From L1 up, a same-layer edge must be in `SAME_LAYER`: `media→frame`, `hrtf→audio-dsp`, `project→media`, `project→frame`, `gpu→render`, `export→render`, `export→smart-edit`, `cli→cfa4`, plus a few reserved for planned crates. |
 | L0 codecs stay standalone | L0 crates other than `time`, `geom`, `color`, `bitstream`, `testkit` may depend on no workspace crate except `cfa4-bitstream`. External crates such as `thiserror` and `rayon` are allowed. |
 | No UI/OS crates below L5 | `egui`, `eframe`, `egui-wgpu`, `winit`, `rfd`, `cpal`, `muda` are allowed only in L5 and L6. |
 
-`cargo xtask wasm` runs `cargo check --target wasm32-unknown-unknown` on every L0–L4 crate, the
-egui UI and the web app, so everything up to the engine stays web-portable and the web app builds
-([web.md](web.md)). `unsafe_code = "forbid"` applies workspace-wide, except in `platform`
+`cargo xtask wasm` (opt-in legacy, not a CI or release gate; nothing needs to build for wasm32) runs
+`cargo check --target wasm32-unknown-unknown` on every L0–L4 crate and the egui UI. CFA4 is Linux-only:
+the browser app `apps/cfa4-web` was removed (#286). `unsafe_code = "forbid"` applies workspace-wide, except in `platform`
 (`deny`, allowed only on its FFI modules; [ADR 0001](adr/0001-platform-ffi.md)).
 
 ## 2. Time base
@@ -175,7 +274,7 @@ pub struct CommandSpec {
     pub id: &'static str,                 // "sequence.addEdit"
     pub label: &'static str,              // "Add Edit"
     pub menu: &'static [&'static str],    // ["Sequence"]; empty = not in menus
-    pub shortcut: Option<&'static str>,   // "Cmd+K" (Cmd = ⌘ on macOS, Ctrl elsewhere)
+    pub shortcut: Option<&'static str>,   // "Cmd+K" (Cmd = Ctrl on Linux)
     pub params: &'static str,             // r#"{"time":ticks?}"#, shown to agents
     pub enabled: fn(&Session) -> Result<(), String>,  // Err carries the reason
     pub run: fn(&mut Session, &Value) -> Result<Value>,
@@ -212,7 +311,7 @@ pub struct CommandSpec {
 ```text
 file ──► codecs (MP4/MOV, MKV, audio)        demux + decode, GOP-aware seek
           │   decoder registry: h264, hevc, vp9, av1, prores, dnx, mjpeg (+ any registered first:
-          │   platform's VideoToolbox (macOS) or Media Foundation (Windows) H.264 / HEVC, falling back to ours)
+          │   platform's NVDEC or VA-API H.264 / HEVC, falling back to ours)
           ▼
         media::MediaSource ──► frame cache (byte-budgeted LRU, shared)
           ▼
@@ -252,45 +351,34 @@ file ──► codecs (MP4/MOV, MKV, audio)        demux + decode, GOP-aware see
   `codecs::VideoDecoder`. `register_video_decoder` puts a factory in front of the built-in ones, so a
   hardware decoder can take precedence. The GOP cache never holds its lock while decoding.
 - **Hardware decoding.** The apps (desktop, CLI / headless MCP, bench) call
-  `cfa4_platform::register()` at startup, which on macOS registers a VideoToolbox factory for
-  `avcC` / `hvcC` streams (8 / 10-bit, 4:2:0 and 4:2:2; elsewhere it does nothing), and on Windows a
-  Media Foundation one (below). The factory
+  `cfa4_platform::register()` at startup, which asks the compute router (`cfa4-route`) for the
+  hardware decoder to put in front of ours: NVDEC on NVIDIA GPUs with the proprietary driver,
+  then VA-API (Intel, AMD), for `avcC` / `hvcC` streams; with neither it does nothing. The factory
   declines (our decoder is used) when Settings ▸ Playback ▸ Hardware decoding is Off
   (`codecs::hw::set_hardware_decoding`, applied by the engine whenever preferences change), for
-  formats it does not take, and when the OS cannot create a *hardware* session for the stream.
-  Its decoder is a `platform::HybridDecoder`: VideoToolbox decodes asynchronously (two access
-  units in flight), a reorder buffer of the stream's own depth (`max_num_reorder_frames` /
-  `sps_max_num_reorder_pics`, from `codecs::hw::NalStreamInfo`) restores presentation order, and
-  the decoded biplanar `CVPixelBuffer` is copied into planar `Yuv8` / `Yuv16`. Colour, pixel
-  aspect, random-access and disposable answers come from the same helpers as the software
-  decoders (`video::vui_color`, `sar_par`, `h264_disposable`, `hevc_disposable`), so the two are
-  interchangeable (bit-exact in the parity tests). If the hardware fails mid-stream (decode error,
-  session lost to a GPU change or sleep, changed in-band parameter sets), the hybrid builds
-  `codecs::software_video_decoder` (built-in factories only), replays the samples since the last
-  restart point and continues in software for that instance; it is logged and counted. A source
-  already open keeps its decoder when the setting changes, until it is reopened. `perf.stats`
-  `decode.hardware` reports hardware vs software frames, sessions, declines and fallbacks, and the
-  registered `backend`.
-  On Windows the decoder (`platform::media_foundation`) is a Direct3D-aware decoder MFT driven at
-  the level of single access units (no Source Reader: the demuxer above already delivers the
-  samples): the `avcC` / `hvcC` sample becomes Annex B, the MFT is given the process's Direct3D 11
-  video device through an `IMFDXGIDeviceManager` so it decodes with DXVA, and its NV12 (8-bit) /
-  P010 (10-bit) texture is read back through a staging texture (the one GPU to CPU copy) into
-  planar `Yuv8` / `Yuv16`. H.264 Baseline / Main / High, HEVC Main / Main 10, VP9 profiles 0 / 2 and AV1 main
-  (8- and 10-bit), 4:2:0, progressive (VP9 / AV1 samples go in as they are, not as Annex B);
-  everything else, and any stream the GPU's DXVA decoder does not list, is declined. A decoder that
-  would hand back system-memory pictures (Microsoft's decoder MFTs do that when DXVA is not
-  available) fails the stream, so the hybrid continues with our decoder and Windows' software
-  decoding is never used in its place. Zero-copy (the texture straight to wgpu) is not done yet.
+  formats it does not take, and when the driver cannot create a *hardware* session for the stream.
+  Its decoder is a `platform::HybridDecoder` around the VA-API or NVDEC decoder, which uses our own
+  parsers and DPBs to drive the stateless hardware; a reorder buffer of the stream's own depth
+  (`max_num_reorder_frames` / `sps_max_num_reorder_pics`, from `codecs::hw::NalStreamInfo`)
+  restores presentation order, and the decoded biplanar surface is copied into planar `Yuv8` /
+  `Yuv16`. Colour, pixel aspect, random-access and disposable answers come from the same helpers
+  as the software decoders (`video::vui_color`, `sar_par`, `h264_disposable`, `hevc_disposable`),
+  so the two are interchangeable. If the hardware fails mid-stream (decode error, session lost,
+  changed in-band parameter sets), the hybrid builds `codecs::software_video_decoder` (built-in
+  factories only), replays the samples since the last restart point and continues in software for
+  that instance; it is logged and counted. A source already open keeps its decoder when the
+  setting changes, until it is reopened. `perf.stats` `decode.hardware` reports hardware vs
+  software frames, sessions, declines and fallbacks, and the registered `backend`. Zero-copy (the
+  surface straight to wgpu) is not done yet.
   Decoders run slices on rayon, so an export worker waiting inside a decode can pick up another
   frame of the same source. A request that finds the shared decoder busy decodes with a private
   decoder.
-- **Hardware encoding.** On Windows and 64-bit Linux, `platform::nvenc::export::factory` is registered with
+- **Hardware encoding.** On 64-bit Linux, `platform::nvenc::export::factory` is registered with
   `cfa4_export::register_encoder` (`register()` does this once), in front of the software H.264
   encoder. It takes an export only when Export ▸ Hardware encoding (`ExportSettings.hardwareEncoding`,
   `HardwareEncoding::Auto`) is Auto, which is off by default: hardware streams differ from ours, and
   exports are otherwise byte-identical from run to run. NVENC (`platform::nvenc`, the driver's
-  `nvEncodeAPI64.dll` / `libnvidia-encode.so.1` loaded at run time) then takes RGBA frames, converted to 4:2:0 by the software
+  `libnvidia-encode.so.1` loaded at run time) then takes RGBA frames, converted to 4:2:0 by the software
   encoder's own conversion, and produces the H.264 samples and `avcC` of an MP4 / MOV. It declines
   (the software encoder runs, counted in `export.hardware.declined`) two-pass VBR, HDR, MXF,
   interlaced output, sizes outside NVENC's limits, and systems without an NVIDIA GPU or driver.
@@ -300,7 +388,7 @@ file ──► codecs (MP4/MOV, MKV, audio)        demux + decode, GOP-aware see
   buffers, with the HDR10 static metadata as SEI on every IDR for PQ; the `hvcC` is built from the SPS
   the encoder wrote). An HDR sequence exports as HDR H.265 only where a registered probe says so
   (`cfa4_export::register_hdr_probe`, `hdr_available`; NVENC with 10-bit support), otherwise it is
-  tone-mapped to SDR as on macOS: `register()` hands `platform::nvenc::hevc_available` to
+  tone-mapped to SDR: `register()` hands `platform::nvenc::hevc_available` to
   `cfa4_export::register_format_probe`, so the H.265 format exists where an HEVC encoder does,
   and choosing it is the opt-in (the Hardware encoding toggle governs H.264 only). With no software
   H.265 encoder, what NVENC declines is counted and ends the export with an error that says why.
@@ -437,7 +525,8 @@ stereo / mono track ──5.1 panner───┼─► 5.1 submix / 5.1 Mix ─�
   `SequenceSettings::audio_master` (the Mix: Stereo, Mono, 5.1, Adaptive) existed already;
   `file.newSequence {mix, trackType}` and `sequence.settings {mix}` set them, `mixer.setStrip
   {channels}` / `mixer.addSubmix {channels}` per strip. The 5.1 panner is four lanes in
-  `MixerStrip::lanes` (`pan51.x`, `pan51.y` −100…100, `pan51.center` 0…100 %, `pan51.lfe` dB): a
+  `MixerStrip::lanes` (`pan51.x`, `pan51.y` −100…100, `pan51.center` 0…100 %, `pan51.lfe` dB,
+  `pan51.height` 0…100 %): a
   lane without keyframes stores the static value, so no new project fields were needed and the
   puck is automatable like any lane.
 - **Maths** (`audio_dsp::channels`). 5.1 order is L, R, C, LFE, Ls, Rs everywhere inside CFA4.
@@ -448,13 +537,27 @@ stereo / mono track ──5.1 panner───┼─► 5.1 submix / 5.1 Mix ─�
   Stereo sources sit at the puck ± 1 in x; 5.1 sources keep their layout moved by the puck's offset
   from front-centre (the default puck is the identity). LFE gets the source LFE (5.1) or the mean of
   the source channels (mono/stereo, default −∞) times the LFE level.
-- **Graph.** Buses are 2 or 6 channels wide (`render::mixer::width_of`); inserts are built for the
+- **Graph.** Buses are 2, 6, 8 or 10 channels wide (`render::mixer::width_of`); inserts are built for the
   strip's width; routes convert between widths (5.1 panner into 5.1 buses, BS.775 into stereo
   buses); meters have one value per channel. `mix_graph` returns the Mix's width;
   `audio::mix_sequence` always returns stereo, `mix_sequence_layout` any layout and mixdown. Clips
   on 5.1 tracks play the source's first six channels (or the six picked with Modify ▸ Audio
   Channels), mono/stereo sources upmixed; clip effects run on all six channels.
-- **Playback.** On a device with ≥ 6 output channels a 5.1 Mix plays as six channels; on a stereo
+- **7.1 and 7.1.2** (#374). Tracks, submixes and the Mix can also be 7.1 (8 ch: L R C LFE Lss Rss
+  Lrs Rrs, the SMPTE / DCP order) or 7.1.2 (10 ch: … Lts Rts). The surround panner
+  (`channels::pan_matrix`) puts a point source on the front, side and rear rows of a 7.1 bus
+  (`point_gains_71`, Σg² = 1); a 5.1 source's surrounds sit between the side and the rear speakers
+  (each split −3 dB); a 7.1.2 strip's heights pass through unpanned. On a 7.1.2 bus the lane
+  `pan51.height` (0…100 %, #406) lifts each floor source to Lts / Rts with constant power
+  (floor × cos(h·π/2), top × sin(h·π/2), left / right as on the floor); it is ignored on other
+  buses and recorded by a Write pass. Up- and downmixes go through 5.1 (`channels::matrix`): a 7.1 side and rear pair folds
+  into the 5.1 surround at −3 dB each, a 7.1.2 height folds into its side at −3 dB, the 5.1
+  surround splits −3 dB to side and rear. A 7.1 source plays as 7.1 on a 7.1 / 7.1.2 track (its
+  WAV-order back pair moved behind the sides). Exports stay mono / stereo / 5.1 except the DCP IAB
+  bed, which takes a 7.1 Mix as a 7.1 DS bed and a 7.1.2 Mix as a 9.1OH bed (the 5.1 fallback in
+  the main sound is the 5.1 fold).
+- **Playback.** On a device with ≥ 6 output channels a 5.1 Mix plays as six channels (a 7.1 / 7.1.2
+  Mix as its own channels on a device with as many, else as 5.1); on a stereo
   device it is folded with Preferences ▸ Audio ▸ 5.1 Mixdown Type (Front Only, Front + Rear
   Surround = BS.775, Front + LFE, Front + Rear Surround + LFE; `PreviewStore::mix_layout`).
 - **Export.** Audio Channels Mono / Stereo / 5.1: WAV writes `WAVE_FORMAT_EXTENSIBLE` with channel
@@ -540,13 +643,25 @@ with different vertex counts hold). Feather, Opacity and Expansion are ordinary 
   removeVertex / toggleVertexSmooth / roundCorners / select / list; `masks.add` takes a
   `cornerRadius` for a rounded rectangle); keyframe commands take `"mask": n`. The
   Program monitor overlay drags vertices, Bézier handles, the whole mask and the feather /
-  expansion handles; drags merge into one undo step.
+  expansion handles; a marquee from outside the shape or Shift-click selects several vertices,
+  which move together (`masks.moveVertex` `vertices`); drags merge into one undo step.
 - **Tracking** (`render::track`, `masks.track`): Shi–Tomasi features inside the mask, pyramidal
   Lucas–Kanade (4 levels, 15×15 window) with a forward–backward check, then RANSAC + least squares
   for Position / Position & Rotation / Position, Scale & Rotation (2D Procrustes). Each frame's
   transform moves the path, written as Mask Path keyframes while the background job runs (one undo
   step per run; `jobs.cancel` stops and keeps what was tracked). Frames are tracked at ≤ 960 px
   wide. On synthetic footage with known similarity motion the path stays within 0.3 px over 20 frames.
+- **Correlation tracker** (`render::cftrack`, `masks.track` with `"tracker": "correlation"`, stored
+  per mask as `Mask::tracker`, the wrench menu's Correlation tracker): an optional CFA4 mode for
+  objects the point tracker loses (little interior detail, deforming). A kernelized correlation
+  filter (KCF, Gaussian kernel) on HOG-like features (4 px cells, 9 orientations + intensity), a
+  Hann window multiplied by a spatial-reliability map from the mask's shape (after CSRT), a
+  DSST-style 1-D scale filter (16 scales, 2 % apart) for Position, Scale & Rotation, and a
+  peak-to-sidelobe confidence: below 6 the object counts as lost (occluded / gone) and the job
+  stops with what it tracked, below 10 the model is not updated. Position and scale only, no
+  rotation; the mask should outline the whole object. Own implementation from the papers (no
+  OpenCV code). On the synthetic disc (moving, turning 1.5°/frame, growing 1 %/frame) the centre
+  stays within 1.6 px over 16 frames and the scale within 5 %.
 
 ### 5.4 Colour management
 
@@ -595,9 +710,8 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
   (MaxCLL/MaxFALL 0 = unknown, they are not measured) plus the matching H.264 SEI. `sdr: true`
   exports the tone-mapped SDR picture instead; render previews always do.
 - **Monitors / display colour management.** The monitors are SDR (sRGB-encoded RGBA8 textures):
-  HDR sequences are shown tone mapped. macOS EDR (extended-range `CAMetalLayer` output) is not
-  wired up: there is no `platform` crate yet and eframe/wgpu do not expose an EDR surface, so HDR
-  values above SDR white are never sent to the display. The scopes of an HDR sequence show the
+  HDR sequences are shown tone mapped. HDR display output is not wired up: eframe/wgpu do not
+  expose an HDR surface, so HDR values above SDR white are never sent to the display. The scopes of an HDR sequence show the
   working-space values (waveform in cd/m² on a PQ scale, BT.2020 vectorscope).
 - **LUTs.** Lumetri Input LUT and Creative Look reference `lib:<id>` (the project's LUT library,
   `Project::luts`, embedded `.cube`/`.3dl` text) or `builtin:<id>` (code-generated camera
@@ -674,8 +788,10 @@ file.exportMedia {path, preset?, settings?, format?, range?, …}     export.qui
 | `dnxhr` | `cfa4-dnx` (LB / SQ / HQ / HQX) | MOV (`AVdh`) |
 | `mjpeg` | built in | MOV |
 | `aac` | `cfa4-aac` (AAC-LC, the audio settings' bitrate) | audio only: MPEG-4 audio `.m4a` (`isobmff`, priming in an edit list), or raw ADTS when the path ends in `.aac` |
-| `mxf-op1a` | DNxHR (default), ProRes or H.264 (Annex B, long GOP), `mxfVideoCodec`; PCM 16/24/32-bit integer | MXF OP1a (`cfa4-mxf` writer: frame-wrapped, index with temporal offsets, start timecode) |
+| `mxf-op1a` | DNxHR (default), ProRes, H.264 (Annex B, long GOP) or MPEG-2 (`cfa4-mpeg2v` long GOP, HD only: MP@HL / MP@H-14 / 422P@HL; the `mpeg2Chroma`, `mpeg2BFrames`, `mpeg2Quantizer` and keyframe distance settings apply)) or D-10 / IMX (`d10`: intra-only 4:2:2P@ML at 30 / 40 / 50 Mbit/s, 720x576 at 25 fps or 720x486 / 480 at 29.97, SDTI-CP content packages with one 8-channel AES3 element; OP1a only) or XDCAM HD422 (`xdcamHd422`: MPEG-2 4:2:2P@HL long GOP at 1920x1080 / 1280x720 in the SMPTE RDD 9 layout: system items, one AES3 element per channel, body partitions every 5 s; up to 8 channels of 16 / 24-bit 48 kHz; OP1a only) or uncompressed Y'CbCr 4:2:2 (`v210`: 10-bit, `uyvy`: 8-bit; SMPTE ST 384, Rec. 709 narrow range, OP1a and OP-Atom), `mxfVideoCodec`; PCM 16/24/32-bit integer | MXF OP1a (`cfa4-mxf` writer: frame-wrapped, index with temporal offsets, start timecode) |
 | `mxf-opatom` | as `mxf-op1a` | Avid-style MXF OP-Atom: clip-wrapped picture at `path`, one mono PCM file per channel (`<stem>_A1.mxf` …, `Report::extra_files`) |
+| `imf` | `cfa4-j2k` (the 2K / 4K / 8K IMF profile of the frame size, lossy or `imfLossless` reversible, 10-bit full-range R'G'B' 4:4:4) + 24-bit 48 kHz PCM | an IMF App 2E package folder at `path` (`imf_out.rs`, SMPTE ST 2067-21): image and audio track files (`cfa4-mxf` `Pattern::Imf`), CPL with RegXML essence descriptors, PKL, ASSETMAP, VOLINDEX; App 2E rates only (the nearest is chosen), at 29.97 / 59.94 the composition plays a multiple of 5 frames |
+| `mpeg2` | `cfa4-mpeg2v` (Main Profile 4:2:0, I/P pictures, average bitrate, keyframe distance = GOP) + 16- or 24-bit DVD LPCM or `cfa4-aac`, or AC-3 (`audioCodec: "ac3"`, `cfa4-ac3`), or MP2 (`audioCodec: "mp2"`, `cfa4-mpa` Layer II encoder, mono / stereo at 32 / 44.1 / 48 kHz and the MPEG-2 lower rates) | `cfa4-mpegts` muxer (transport streams respect the T-STD buffers of the encoder's profile / level and VBV), `mpeg2Container` or the path's extension: program stream `.mpg` (LPCM, AC-3 or MP2), transport stream `.ts` / BDAV `.m2ts` (AAC in ADTS, AC-3 or MP2), elementary stream `.m2v` (no audio), or `mpeg2Container: "dvd"`: a DVD-Video folder (the output path is a directory; VOB written with `Muxer::new_dvd`, then NAV packs and `VIDEO_TS.IFO/.BUP`, `VTS_01_0.IFO/.BUP`, `VTS_01_n.VOB` by `cfa4-dvd`; 25 / 29.97 fps, 720/704/352 wide, video at most 9000 kbps, GOP at most 15 / 18, AC-3 by default; Chapter markers become chapters) |
 | `png`, `tiff`, `bmp`, `jpg` | `image` | numbered stills `<name>000.<ext>`, `<name>001.<ext>` … |
 | `tga`, `dpx`, `exr` | built in (`raster.rs`: uncompressed Targa 24/32-bit; DPX 10-bit RGB, SMPTE ST 268; OpenEXR half-float linear RGB(A), uncompressed scan lines) | numbered stills, as above |
 | `gif`, `wav`, `aiff` | built in / `image` | GIF / RIFF WAVE (`WAVE_FORMAT_EXTENSIBLE` for 5.1; `WAVE_FORMAT_IEEE_FLOAT` + `fact` for float) / AIFF (16-, 24- or 32-bit PCM; 32-bit float as AIFF-C `fl32`) |
@@ -776,5 +892,5 @@ native menus) in `apps/cfa4`. [roadmap.md](roadmap.md) has the milestone status 
 
 | Date | Change | Summary |
 |---|---|---|
-| 2026-10-27 | minor | `conlang` crate (L2) added to the layer list and the crate table |
+| 2026-10-27 | minor | CFA4 targets Ubuntu 26.04 only: platform row, hardware decoding / encoding and monitor sections describe NVDEC, VA-API and NVENC; macOS / Windows backends removed |
 | 2026-10-10 | trivial | Status line and revision history added; milestone link points at docs/roadmap.md |

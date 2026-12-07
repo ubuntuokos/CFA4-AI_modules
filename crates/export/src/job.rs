@@ -63,19 +63,24 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use cfa4_isobmff::{Brand, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+use cfa4_isobmff::{Brand, CodecConfig, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
 use cfa4_project::{ItemId, Project};
 use cfa4_render::SourceProvider;
-use cfa4_time::FrameRate;
+use cfa4_time::{FrameRate, TimeRange};
 use rayon::prelude::*;
 
 use crate::audio_out::AudioOut;
+use crate::dcp_out::{DcpMux, DcpSetup};
+use crate::hls_out::{HlsMux, HlsSetup};
+use crate::imf_out::{ImfMux, ImfSetup};
+use crate::mpeg_out::{MpegAudio, MpegMux};
 use crate::mxf_out::{MxfMux, MxfSetup};
 use crate::pipeline::Pipeline;
 use crate::settings::{AudioCodec, BitrateMode};
+use crate::webm_out::{WebmMux, WebmSetup};
 use crate::{
-    AudioEncoder, ColorSignal, EncodedPacket, EncoderFrame, ExportError, ExportSettings, Format, H264Pass, Out, Progress, Report, Result, Stage, VideoEncoder,
-    audio_factories, export_range, frame_span, note_stage, timed, video_factories,
+    AudioEncoder, ColorSignal, EncodedPacket, EncoderFrame, ExportError, ExportSettings, Format, H264Pass, Out, PrepareAhead, Progress, Report, Result, Stage,
+    VideoEncoder, audio_factories, export_chapters, export_range, frame_span, note_stage, timed, video_factories,
 };
 
 /// Output frames per interleaved group: the video packets of these frames, then the audio up to
@@ -91,8 +96,21 @@ pub const IN_FLIGHT_BUDGET: u64 = 1 << 29;
 type Frame = (Vec<u8>, Vec<f32>);
 
 /// Bytes of one [`Frame`] of a `w` x `h` export (RGBA8, or three f32 per pixel for HDR).
-pub(crate) fn frame_bytes(w: u32, h: u32, hdr: bool) -> u64 {
-    u64::from(w).saturating_mul(u64::from(h)).saturating_mul(if hdr { 12 } else { 4 })
+/// Bytes of one rendered frame: RGBA8, HDR floats (`hdr`), or both for a deep SDR export (`deep`).
+pub(crate) fn frame_bytes(w: u32, h: u32, hdr: bool, deep: bool) -> u64 {
+    let per_pixel = match (hdr, deep) {
+        (true, _) => 12,
+        (false, true) => 16,
+        (false, false) => 4,
+    };
+    u64::from(w).saturating_mul(u64::from(h)).saturating_mul(per_pixel)
+}
+
+/// Whether an SDR export of `format` goes to a coder deeper than 8 bits, which then gets the
+/// R'G'B' floats along with the RGBA8 (CFA4-PROCODEC-002 1b): ProRes, DNxHR, APV and CineForm
+/// (10 / 12 bits), MXF (10-bit uncompressed and the deep coders in it) and the 12-bit DCP.
+pub(crate) fn deep_sdr_output(format: Format) -> bool {
+    matches!(format, Format::ProRes | Format::DnxHr | Format::Apv | Format::Cineform | Format::MxfOp1a | Format::MxfOpAtom | Format::Dcp)
 }
 
 /// Frames per batch when two batches are in flight: `batch` (what a sequential export would use),
@@ -113,7 +131,9 @@ struct Ahead {
 /// Render frames `f..end` in parallel. `None` when a source was not ready for one of them (the
 /// pending flag, taken after every frame because it is per thread): the batch is incomplete and
 /// must be rendered again.
-fn render_batch(pipe: &Pipeline, f: i64, end: i64, sources: &dyn SourceProvider) -> Option<Vec<Frame>> {
+/// `prepare` (the encoder's [`VideoEncoder::prepare_ahead`]) then works on each frame, numbered
+/// from `f0` like [`EncoderFrame::index`].
+fn render_batch(pipe: &Pipeline, f: i64, end: i64, sources: &dyn SourceProvider, prepare: Option<&PrepareAhead>, f0: i64) -> Option<Vec<Frame>> {
     let pending = AtomicBool::new(false);
     let frames: Vec<Frame> = (f..end)
         .into_par_iter()
@@ -121,6 +141,10 @@ fn render_batch(pipe: &Pipeline, f: i64, end: i64, sources: &dyn SourceProvider)
             let frame = pipe.frame(fi, sources);
             if cfa4_media::pending::take() {
                 pending.store(true, Ordering::Relaxed);
+            }
+            if let Some(prepare) = prepare {
+                let index = u64::try_from(fi - f0).unwrap_or(u64::MAX);
+                prepare(&EncoderFrame { width: pipe.w, height: pipe.h, rgba: &frame.0, hdr: pipe.float_out().then_some(frame.1.as_slice()), index });
             }
             frame
         })
@@ -147,6 +171,27 @@ pub enum Step {
 }
 
 /// An export of an encoded-video format, advanced one batch at a time.
+/// The first caption track of `seq` inside `range`, timed from the first exported frame, for the
+/// ANC data track of an MXF OP1a export (`ExportSettings::mxf_anc_captions`) or the subtitles of
+/// a DCP or an IMF package (`ExportSettings::dcp_subtitles`); `None` when not asked for or the sequence has none.
+fn export_captions(project: &Project, seq: ItemId, settings: &ExportSettings, range: TimeRange) -> Option<cfa4_captions::Document> {
+    let wanted = match settings.format {
+        Format::MxfOp1a => settings.mxf_anc_captions,
+        Format::Dcp | Format::Imf => settings.dcp_subtitles,
+        _ => false,
+    };
+    if !wanted {
+        return None;
+    }
+    let track = project.sequence(seq)?.caption_tracks.first()?;
+    let mut doc = cfa4_captions::document_from_track(track, range.start);
+    doc.cues.retain_mut(|cue| {
+        cue.end = cue.end.min(range.duration);
+        cue.start < cue.end
+    });
+    Some(doc)
+}
+
 pub struct Exporter {
     pipe: Arc<Pipeline>,
     settings: ExportSettings,
@@ -177,8 +222,24 @@ pub struct Exporter {
     mux: Option<Mp4Writer<Out>>,
     /// MXF exports write through this instead of `mux`.
     mxf: Option<MxfMux>,
+    /// WebM exports write through this instead of `mux`.
+    webm: Option<WebmMux>,
+    /// HLS exports write through this instead of `mux`.
+    hls: Option<HlsMux>,
+    /// MPEG-2 exports write through this.
+    mpeg: Option<MpegMux>,
+    /// DCP exports write through this.
+    dcp: Option<DcpMux>,
+    imf: Option<ImfMux>,
     seq: ItemId,
     project: Arc<Project>,
+    /// Chapters of MP4, MOV, HLS and WebM output ([`export_chapters`]).
+    chapters: Vec<cfa4_isobmff::Chapter>,
+    /// MXF OP1a closed captions (ANC data) or DCP subtitles, timed from the first exported frame.
+    captions: Option<cfa4_captions::Document>,
+    /// AS-11 programme parts of an MXF OP1a export from the sequence's segmentation markers
+    /// ([`crate::export_as11_parts`]).
+    as11_parts: Vec<(i64, i64)>,
     vt: usize,
     at: Option<usize>,
     t0: web_time::Instant,
@@ -188,20 +249,28 @@ pub struct Exporter {
 pub fn stepped(format: Format) -> bool {
     matches!(
         format,
-        Format::H264 | Format::Hevc | Format::Av1 | Format::ProRes | Format::DnxHr | Format::Apv | Format::Mjpeg | Format::MxfOp1a | Format::MxfOpAtom
+        Format::H264
+            | Format::Hevc
+            | Format::Av1
+            | Format::WebM
+            | Format::Hls
+            | Format::ProRes
+            | Format::DnxHr
+            | Format::Apv
+            | Format::Cineform
+            | Format::Mjpeg
+            | Format::MxfOp1a
+            | Format::MxfOpAtom
+            | Format::Mpeg2
+            | Format::Dcp
+            | Format::Imf
     )
 }
 
 /// Whether an export is HDR: an HDR working space, SDR not asked for, and a format whose encoder
-/// writes HDR (`hdr_available` says so for H.265, which has no built-in encoder).
-pub(crate) fn hdr_output(working_hdr: bool, sdr: bool, format: Format, hdr_available: impl Fn(Format) -> bool) -> bool {
-    working_hdr
-        && !sdr
-        && match format {
-            Format::H264 | Format::ProRes | Format::DnxHr | Format::Apv => true,
-            Format::Hevc => hdr_available(Format::Hevc),
-            _ => false,
-        }
+/// writes HDR.
+pub(crate) fn hdr_output(working_hdr: bool, sdr: bool, format: Format) -> bool {
+    working_hdr && !sdr && matches!(format, Format::H264 | Format::Hevc | Format::Av1 | Format::ProRes | Format::DnxHr | Format::Apv | Format::Cineform)
 }
 
 fn make_venc(settings: &ExportSettings, w: u32, h: u32, rate: FrameRate) -> Result<Box<dyn VideoEncoder>> {
@@ -214,6 +283,11 @@ fn make_venc(settings: &ExportSettings, w: u32, h: u32, rate: FrameRate) -> Resu
 }
 
 impl Exporter {
+    /// The DVD LPCM word length of an MPEG-2 program stream export: 24 when asked for, else 16.
+    fn lpcm_bits(&self) -> u32 {
+        if self.settings.audio.sample_format() == crate::SampleFormat::Int24 { 24 } else { 16 }
+    }
+
     /// Set up an export (encoder, output size, colour signalling); sets `progress.total`.
     pub fn new(project: Arc<Project>, seq: ItemId, settings: &ExportSettings, progress: &Progress) -> Result<Self> {
         timed(Stage::Setup, || Self::set_up(project, seq, settings, progress))
@@ -223,12 +297,22 @@ impl Exporter {
         if !stepped(settings.format) {
             return Err(ExportError::Unsupported(format!("{} is not a stepped export", settings.format.label())));
         }
-        settings.validate()?;
         let q = project.sequence(seq).ok_or(ExportError::NoSequence)?;
-        // HDR sequences export HDR (H.264 / ProRes / DNxHR / APV, and H.265 where a registered encoder
-        // writes Main 10) unless SDR is asked for; elsewhere H.265 is tone-mapped 8-bit SDR
+        // a DCP has a fixed container size, rate and sound format
+        let dcp;
+        let settings = if settings.format == Format::Dcp {
+            dcp = crate::dcp_out::normalize(settings, q.settings.frame_rate);
+            &dcp
+        } else if settings.format == Format::Imf {
+            dcp = crate::imf_out::normalize(settings, q.settings.frame_rate);
+            &dcp
+        } else {
+            settings
+        };
+        settings.validate()?;
+        // HDR sequences export HDR (H.264 / H.265 Main 10 / AV1 / ProRes / DNxHR / APV / CineForm) unless SDR is asked for
         let pipe = q.settings.color;
-        let hdr_out = hdr_output(pipe.working.is_hdr(), settings.sdr, settings.video_format(), crate::hdr_available);
+        let hdr_out = hdr_output(pipe.working.is_hdr(), settings.sdr, settings.video_format());
         let mut settings = settings.clone();
         settings.signal = match (hdr_out, pipe.working) {
             (true, cfa4_color::WorkingSpace::Rec2100Pq) => ColorSignal::PQ,
@@ -244,7 +328,7 @@ impl Exporter {
         let two_pass = settings.video_format() == Format::H264 && settings.bitrate_mode == BitrateMode::Vbr2Pass;
         settings.h264_pass = if two_pass { H264Pass::First } else { H264Pass::Single };
         let range = export_range(&project, seq, &settings)?;
-        let pipe = Arc::new(Pipeline::new(project.clone(), seq, &settings, hdr_out)?);
+        let pipe = Arc::new(Pipeline::new(project.clone(), seq, &settings, hdr_out)?.with_deep_sdr(deep_sdr_output(settings.video_format())));
         let (f0, f1) = frame_span(pipe.rate, range);
         let nframes = (f1 - f0) as u64;
         if !settings.part_of_batch {
@@ -264,6 +348,12 @@ impl Exporter {
             _ => None,
         };
         let measured = !settings.effects.loudness.enabled || audio.is_none();
+        let captions = export_captions(&project, seq, &settings, range);
+        let as11_parts = crate::export_as11_parts(&project, seq, &settings, range, pipe.rate);
+        if matches!(settings.format, Format::Dcp | Format::Imf) && settings.dcp_subtitles && captions.is_none() {
+            let what = if settings.format == Format::Dcp { "DCP" } else { "IMF" };
+            return Err(ExportError::Unsupported(format!("{what} subtitles: the sequence has no caption track")));
+        }
         Ok(Self {
             pipe,
             f0,
@@ -283,8 +373,16 @@ impl Exporter {
             queued: Vec::new(),
             mux: None,
             mxf: None,
+            webm: None,
+            hls: None,
+            mpeg: None,
+            dcp: None,
+            imf: None,
             seq,
             project: project.clone(),
+            chapters: export_chapters(&project, seq, &settings, range),
+            captions,
+            as11_parts,
             vt: 0,
             at: None,
             t0: web_time::Instant::now(),
@@ -337,19 +435,57 @@ impl Exporter {
     /// Frames in the next batch, bounded before Rayon can steal nested frame tasks.
     fn batch_len(&self) -> i64 {
         let batch = self.pipe.render_batch_limit(self.batch);
-        if self.overlapping() { overlap_batch(batch, frame_bytes(self.pipe.w, self.pipe.h, self.pipe.hdr_out), self.budget) } else { batch }
+        if self.overlapping() { overlap_batch(batch, frame_bytes(self.pipe.w, self.pipe.h, self.pipe.hdr_out, self.pipe.deep_sdr), self.budget) } else { batch }
     }
 
     fn sample_at_frame(&self, f: i64, sr: u32) -> i64 {
         self.pipe.rate.tick_of(f).to_units_floor(sr as i64)
     }
 
+    /// Whether the container writer exists (it is created after the first group is encoded).
+    fn mux_open(&self) -> bool {
+        self.mux.is_some() || self.mxf.is_some() || self.webm.is_some() || self.hls.is_some() || self.mpeg.is_some() || self.dcp.is_some() || self.imf.is_some()
+    }
+
     fn write_audio(&mut self, planar: Option<Vec<Vec<f32>>>) -> Result<()> {
+        if let Some(m) = self.imf.as_mut() {
+            return match planar {
+                Some(buf) => m.write_audio(&buf),
+                None => Ok(()),
+            };
+        }
+        if let Some(m) = self.dcp.as_mut() {
+            return match planar {
+                Some(buf) => m.write_audio(&buf),
+                None => Ok(()),
+            };
+        }
+        if let Some(m) = self.mpeg.as_mut() {
+            let Some(buf) = planar else { return Ok(()) };
+            return match self.aenc.as_mut() {
+                Some(a) => m.write_aac(a.encode(&buf)?, a.frame_size()),
+                None => m.write_pcm(&buf),
+            };
+        }
         if let Some(m) = self.mxf.as_mut() {
             return match planar {
                 Some(buf) => m.write_audio(&buf),
                 None => Ok(()),
             };
+        }
+        if let Some(m) = self.webm.as_mut() {
+            return match planar {
+                Some(buf) => m.write_audio(&buf),
+                None => Ok(()),
+            };
+        }
+        if let Some(m) = self.hls.as_mut() {
+            let (Some(a), Some(buf)) = (self.aenc.as_mut(), planar) else { return Ok(()) };
+            if buf.first().is_none_or(Vec::is_empty) {
+                return Ok(());
+            }
+            let n = a.frame_size();
+            return m.write_audio(a.encode(&buf)?.into_iter().map(|au| (au, n)).collect());
         }
         let (Some(at), Some(buf)) = (self.at, planar) else { return Ok(()) };
         let n = buf.first().map_or(0, Vec::len);
@@ -376,7 +512,22 @@ impl Exporter {
     }
 
     fn write_video(&mut self, packets: Vec<EncodedPacket>) -> Result<()> {
+        if let Some(m) = self.imf.as_mut() {
+            return m.write_video(&self.settings, packets);
+        }
+        if let Some(m) = self.dcp.as_mut() {
+            return m.write_video(packets);
+        }
         if let Some(m) = self.mxf.as_mut() {
+            return m.write_video(packets);
+        }
+        if let Some(m) = self.webm.as_mut() {
+            return m.write_video(packets);
+        }
+        if let Some(m) = self.hls.as_mut() {
+            return m.write_video(packets);
+        }
+        if let Some(m) = self.mpeg.as_mut() {
             return m.write_video(packets);
         }
         let mux = self.mux.as_mut().ok_or_else(|| ExportError::Encode("internal: the container writer was not created".into()))?;
@@ -389,6 +540,107 @@ impl Exporter {
 
     /// Create the muxer and its tracks (after the first batch was encoded).
     fn open_mux(&mut self) -> Result<()> {
+        if self.settings.format == Format::Imf {
+            let title = match self.settings.metadata.title.trim() {
+                "" => self.project.item(self.seq).map(|i| i.name.clone()).unwrap_or_default(),
+                t => t.to_string(),
+            };
+            let channels = self.audio.as_ref().map_or(0, |a| a.channels as u32);
+            self.imf = Some(ImfMux::new(ImfSetup {
+                settings: &self.settings,
+                title,
+                width: self.pipe.w,
+                height: self.pipe.h,
+                rate: self.pipe.rate,
+                channels,
+                subtitles: self.captions.clone(),
+            })?);
+            return Ok(());
+        }
+        if self.settings.format == Format::Dcp {
+            let title = match self.settings.metadata.title.trim() {
+                "" => self.project.item(self.seq).map(|i| i.name.clone()).unwrap_or_default(),
+                t => t.to_string(),
+            };
+            self.dcp = Some(DcpMux::new(DcpSetup {
+                settings: &self.settings,
+                title,
+                width: self.pipe.w,
+                height: self.pipe.h,
+                rate: self.pipe.rate,
+                audio: self.audio.is_some(),
+                active: self.pipe.content_size(),
+                subtitles: self.captions.clone(),
+            })?);
+            return Ok(());
+        }
+        if self.settings.format == Format::WebM {
+            self.webm = Some(WebmMux::new(WebmSetup {
+                settings: &self.settings,
+                width: self.pipe.w,
+                height: self.pipe.h,
+                rate: self.pipe.rate,
+                audio: self.audio.as_ref().map(|a| (a.sr, a.channels)),
+                chapters: self.chapters.clone(),
+                frames: self.f1 - self.f0,
+            })?);
+            return Ok(());
+        }
+        if self.settings.format == Format::Hls {
+            self.hls = Some(HlsMux::new(HlsSetup {
+                settings: &self.settings,
+                width: self.pipe.w,
+                height: self.pipe.h,
+                rate: self.pipe.rate,
+                video: self.venc.sample_entry(),
+                video_timescale: self.venc.timescale(),
+                video_delay: self.venc.media_start().unwrap_or(0),
+                chapters: self.chapters.clone(),
+                audio: match (&self.audio, &self.aenc) {
+                    (Some(a), Some(enc)) => Some((enc.sample_entry(), a.sr, enc.priming())),
+                    _ => None,
+                },
+            })?);
+            return Ok(());
+        }
+        if self.settings.format == Format::Mpeg2 {
+            let audio = match (&self.audio, &self.aenc) {
+                (None, _) => None,
+                (Some(a), Some(enc)) => {
+                    let SampleEntry { codec: CodecConfig::Aac(cfg), .. } = enc.sample_entry() else {
+                        return Err(ExportError::Encode("internal: MPEG-2 transport streams carry AAC".into()));
+                    };
+                    let header = crate::aac_out::AdtsHeader::from_asc(&cfg.asc)?;
+                    Some(MpegAudio::Aac { header, sample_rate: a.sr, priming: enc.priming() })
+                }
+                (Some(a), None) if self.settings.audio_codec() == AudioCodec::Ac3 => {
+                    let enc = cfa4_ac3::Encoder::new(a.sr, a.channels, self.settings.audio.bitrate_kbps)
+                        .map_err(|e| ExportError::Unsupported(format!("AC-3: {e}")))?;
+                    Some(MpegAudio::Ac3(Box::new(enc)))
+                }
+                (Some(a), None) if self.settings.audio_codec() == AudioCodec::Mp2 => Some(MpegAudio::mp2(a.sr, a.channels, self.settings.audio.bitrate_kbps)?),
+                (Some(a), None) => Some(MpegAudio::Lpcm { sample_rate: a.sr, channels: a.channels as u32, bits: self.lpcm_bits() }),
+            };
+            let audio_bps = match (&self.audio, &self.aenc) {
+                (Some(_), Some(_)) => u64::from(self.settings.audio.bitrate_kbps) * 1000,
+                (Some(_), None) if self.settings.audio_codec() == AudioCodec::Ac3 => u64::from(self.settings.audio.bitrate_kbps) * 1000,
+                (Some(a), None) if self.settings.audio_codec() == AudioCodec::Mp2 => {
+                    u64::from(crate::settings::mp2_bitrate_kbps(a.sr, a.channels, self.settings.audio.bitrate_kbps)) * 1000
+                }
+                (Some(a), None) => u64::from(a.sr) * a.channels as u64 * u64::from(self.lpcm_bits()),
+                _ => 0,
+            };
+            let peak = self.settings.max_bitrate_kbps.unwrap_or(self.settings.bitrate_kbps);
+            let dvd = if crate::Mpeg2Container::of(&self.settings) == crate::Mpeg2Container::Dvd {
+                let chapters: Vec<u64> = self.chapters.iter().map(|c| c.start_100ns * 9 / 1000).collect();
+                let channels = self.audio.as_ref().map_or(0, |a| a.channels);
+                Some(crate::mpeg_out::dvd_spec(&self.settings, self.pipe.w, self.pipe.h, self.pipe.rate, audio.as_ref(), channels, &chapters)?)
+            } else {
+                None
+            };
+            self.mpeg = Some(MpegMux::new(&self.settings, self.pipe.rate, audio, crate::mpeg_out::mux_rate(peak, audio_bps), dvd, self.venc.mpeg_video())?);
+            return Ok(());
+        }
         if self.settings.format.is_mxf() {
             let q = self.project.sequence(self.seq).ok_or(ExportError::NoSequence)?;
             // start timecode of the first exported frame, at the output rate
@@ -403,12 +655,16 @@ impl Exporter {
                 rate: self.pipe.rate,
                 audio: self.audio.as_ref().map(|a| (a.sr, a.channels)),
                 timecode: (start, q.settings.drop_frame),
+                mpeg: self.venc.mpeg_video(),
+                captions: self.captions.clone(),
+                as11_parts: self.as11_parts.clone(),
             })?);
             return Ok(());
         }
         let file = Out::create(&self.settings)?;
         let mut opts = WriterOptions::new(self.brand);
         opts.metadata = self.settings.metadata.udta();
+        opts.chapters = self.chapters.clone();
         let mut mux = Mp4Writer::new(file, opts).map_err(|e| ExportError::Io(e.to_string()))?;
         let mut vcfg = TrackConfig::new(self.venc.sample_entry(), self.venc.timescale());
         vcfg.media_start = self.venc.media_start();
@@ -433,12 +689,17 @@ impl Exporter {
                 Some(mux.add_track(TrackConfig::new(SampleEntry::pcm(pcm), a.sr)).map_err(|e| ExportError::Io(e.to_string()))?)
             }
         };
+        // QuickTime and iOS read only a chapter track, not `chpl`
+        if !self.chapters.is_empty() {
+            mux.add_chapter_track(self.vt, &self.chapters).map_err(|e| ExportError::Io(e.to_string()))?;
+        }
         self.mux = Some(mux);
         Ok(())
     }
 
     /// Render, encode and mux the next batch (or finish the file).
     pub fn step(&mut self, sources: &dyn SourceProvider, progress: &Progress) -> Result<Step> {
+        progress.wait_while_paused();
         if progress.cancel.load(Ordering::Relaxed) {
             self.ahead = None;
             return Err(ExportError::Cancelled);
@@ -480,13 +741,22 @@ impl Exporter {
         if cfa4_media::pending::take() {
             return Ok(Step::Pending);
         }
-        if self.mux.is_none() && self.mxf.is_none() {
+        if !self.mux_open() {
             self.open_mux()?;
         }
         let mut tail = std::mem::take(&mut self.queued);
         tail.extend(self.venc.flush()?);
         self.write_video(tail)?;
         self.write_audio(mixed)?;
+        if let (Some(m), Some(a)) = (self.hls.as_mut(), self.aenc.as_mut()) {
+            m.write_audio(a.flush_timed()?)?;
+        }
+        if let (Some(m), Some(a)) = (self.mpeg.as_mut(), self.aenc.as_mut()) {
+            m.write_aac(a.flush()?, a.frame_size())?;
+        }
+        if let Some(m) = self.mpeg.as_mut() {
+            m.flush_ac3()?;
+        }
         if let (Some(at), Some(a)) = (self.at, self.aenc.as_mut()) {
             let mux = self.mux.as_mut().ok_or_else(|| ExportError::Encode("internal: the container writer was not created".into()))?;
             for (au, duration) in a.flush_timed()? {
@@ -496,15 +766,22 @@ impl Exporter {
                 mux.set_sample_entry(at, entry).map_err(|e| ExportError::Io(e.to_string()))?;
             }
         }
-        let (bytes, extra_files) = match self.mxf.take() {
-            Some(m) => m.finish(&self.settings)?,
-            None => {
-                let w = self
-                    .mux
-                    .take()
-                    .ok_or_else(|| ExportError::Encode("internal: the container writer was not created".into()))?
-                    .finish()
-                    .map_err(|e| ExportError::Io(e.to_string()))?;
+        let cancelled = || progress.cancel.load(Ordering::Relaxed);
+        let dcp = match self.imf.take() {
+            Some(m) => Some(m.finish(&self.settings)?),
+            None => self.dcp.take().map(|m| m.finish(&self.settings, &cancelled)).transpose()?,
+        };
+        let (bytes, extra_files) = match (self.mxf.take(), self.webm.take(), self.hls.take(), self.mpeg.take()) {
+            _ if dcp.is_some() => dcp.unwrap_or_default(),
+            (Some(m), _, _, _) => m.finish(&self.settings)?,
+            (None, Some(m), _, _) => (m.finish(&self.settings)?, Vec::new()),
+            (None, None, Some(m), _) => m.finish()?,
+            (None, None, None, Some(m)) => (m.finish(&self.settings)?, Vec::new()),
+            (None, None, None, None) => {
+                let mux = self.mux.take().ok_or_else(|| ExportError::Encode("internal: the container writer was not created".into()))?;
+                // Upload services and progressive players need the MP4 metadata before media.
+                // The muxer relocates data in bounded chunks and adjusts every sample offset.
+                let w = if self.brand == Brand::Mp4 { mux.finish_faststart() } else { mux.finish() }.map_err(|e| ExportError::Io(e.to_string()))?;
                 (w.finish(&self.settings)?, Vec::new())
             }
         };
@@ -527,12 +804,14 @@ impl Exporter {
 
     /// Encode (and mux) the batch starting at `self.next`, rendering the one after it meanwhile.
     fn step_batch(&mut self, sources: &dyn SourceProvider, progress: &Progress) -> Result<Step> {
+        let prepare = self.venc.prepare_ahead();
+        let f0 = self.f0;
         let (f, frames) = match self.ahead.take() {
             Some(a) if a.first == self.next => (a.first, a.frames),
             _ => {
                 let (f, end) = (self.next, self.next.saturating_add(self.batch_len()).min(self.f1));
                 let pipe = &self.pipe;
-                match timed(Stage::Render, || render_batch(pipe, f, end, sources)) {
+                match timed(Stage::Render, || render_batch(pipe, f, end, sources, prepare.as_ref(), f0)) {
                     Some(frames) => (f, frames),
                     None => return Ok(Step::Pending),
                 }
@@ -560,7 +839,7 @@ impl Exporter {
         let mut encode_done: Option<web_time::Instant> = None;
         let encoded = rayon::in_place_scope(|s| {
             s.spawn(|_| {
-                slot = Some(catch_unwind(AssertUnwindSafe(|| timed(Stage::Render, || render_batch(&pipe, a, b, sources)))));
+                slot = Some(catch_unwind(AssertUnwindSafe(|| timed(Stage::Render, || render_batch(&pipe, a, b, sources, prepare.as_ref(), f0)))));
             });
             let r = self.encode_batch(f, frames, sources);
             encode_done = Some(web_time::Instant::now());
@@ -621,7 +900,7 @@ impl Exporter {
             self.queued.extend(packets);
             if cuts.contains(&(fi + 1)) {
                 timed(Stage::Mux, || -> Result<()> {
-                    if self.mux.is_none() && self.mxf.is_none() {
+                    if !self.mux_open() {
                         self.open_mux()?;
                     }
                     let packets = std::mem::take(&mut self.queued);
@@ -641,7 +920,7 @@ impl Exporter {
                 width: self.pipe.w,
                 height: self.pipe.h,
                 rgba,
-                hdr: self.pipe.hdr_out.then_some(hdr.as_slice()),
+                hdr: self.pipe.float_out().then_some(hdr.as_slice()),
                 index: (f - self.f0) as u64 + k as u64,
             };
             packets.extend(self.venc.encode(&fr)?);
@@ -658,25 +937,26 @@ mod tests {
 
     #[test]
     fn frame_bytes_by_format() {
-        assert_eq!(frame_bytes(1920, 1080, false), 1920 * 1080 * 4);
-        assert_eq!(frame_bytes(3840, 2160, true), 3840 * 2160 * 12);
-        assert_eq!(frame_bytes(u32::MAX, u32::MAX, true), u64::MAX, "saturates");
-        assert_eq!(frame_bytes(0, 1080, false), 0);
+        assert_eq!(frame_bytes(1920, 1080, false, false), 1920 * 1080 * 4);
+        assert_eq!(frame_bytes(3840, 2160, true, false), 3840 * 2160 * 12);
+        assert_eq!(frame_bytes(3840, 2160, false, true), 3840 * 2160 * 16);
+        assert_eq!(frame_bytes(u32::MAX, u32::MAX, true, false), u64::MAX, "saturates");
+        assert_eq!(frame_bytes(0, 1080, false, false), 0);
     }
 
     #[test]
     fn the_overlap_batch_fits_the_memory_budget() {
         let budget = IN_FLIGHT_BUDGET;
         // 1080p keeps the full 16 frames, 4K SDR (33 MB a frame) 8 + 8 in flight (2 x 8 x 33 MB = 512 MiB)
-        assert_eq!(overlap_batch(16, frame_bytes(1920, 1080, false), budget), 16);
-        assert_eq!(overlap_batch(16, frame_bytes(3840, 2160, false), budget), 8);
+        assert_eq!(overlap_batch(16, frame_bytes(1920, 1080, false, false), budget), 16);
+        assert_eq!(overlap_batch(16, frame_bytes(3840, 2160, false, false), budget), 8);
         // 4K HDR (100 MB a frame): 256 MiB per batch is 2 frames, not 16
-        let hdr4k = frame_bytes(3840, 2160, true);
+        let hdr4k = frame_bytes(3840, 2160, true, false);
         let n = overlap_batch(16, hdr4k, budget);
         assert_eq!(n, 2);
         assert!(2 * n as u64 * hdr4k <= budget);
         // 8K HDR: one frame at a time, even though two do not fit (never fewer than one)
-        assert_eq!(overlap_batch(16, frame_bytes(7680, 4320, true), budget), 1);
+        assert_eq!(overlap_batch(16, frame_bytes(7680, 4320, true, false), budget), 1);
         // a smaller batch (web: 1) is never raised, a degenerate one is one frame
         assert_eq!(overlap_batch(1, 4, budget), 1);
         assert_eq!(overlap_batch(0, 4, budget), 1);

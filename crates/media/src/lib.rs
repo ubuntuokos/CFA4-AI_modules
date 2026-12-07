@@ -9,13 +9,18 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
+pub mod aea;
 pub mod animated;
+mod animated_webp;
+pub mod auro;
+pub mod backends;
 pub mod cache;
 pub mod cancel;
 pub mod digits;
 pub mod dpx;
 pub mod fallback;
 pub mod generators;
+pub mod oma;
 pub mod pending;
 pub mod reader;
 pub mod sequence;
@@ -56,6 +61,59 @@ pub enum MediaError {
 
 pub type Result<T> = std::result::Result<T, MediaError>;
 
+/// Up to 384 kHz audio (surpassing professional 192 kHz formats).
+pub const MAX_AUDIO_SAMPLE_RATE: u32 = 384_000;
+/// Up to 64 discrete channels (exceeding standard 32-channel immersive layouts).
+pub const MAX_AUDIO_CHANNELS: u32 = 64;
+/// Bounded planar audio buffer: 64 channels * 192 kHz * 10 seconds of f32 is ~492 MiB.
+pub const MAX_AUDIO_BUFFER_BYTES: usize = 512 * 1024 * 1024;
+
+/// Bound container-advertised audio stream dimensions before they are trusted by the app or
+/// allocator.
+///
+/// Out-of-range values are rejected rather than clamped: publishing a lower sample rate without
+/// resampling the samples would make the stream play at the wrong speed, and a clamped channel
+/// count would misdescribe the interleaving.
+pub fn bounded_audio_dimensions(sample_rate: u32, channels: u32) -> Result<(u32, u32)> {
+    if sample_rate == 0 || sample_rate > MAX_AUDIO_SAMPLE_RATE {
+        return Err(MediaError::Decode(format!("unsupported audio sample rate {sample_rate}")));
+    }
+    if channels == 0 || channels > MAX_AUDIO_CHANNELS {
+        return Err(MediaError::Decode(format!("unsupported audio channel count {channels}")));
+    }
+    Ok((sample_rate, channels))
+}
+
+/// Check an adapter-owned planar `f32` audio allocation before constructing it.
+pub fn validate_audio_buffer_shape(channels: usize, frames: usize) -> Result<()> {
+    if channels == 0 || channels > MAX_AUDIO_CHANNELS as usize {
+        return Err(MediaError::Decode(format!("unsupported audio channel count {channels}")));
+    }
+    let bytes = channels
+        .checked_mul(frames)
+        .and_then(|samples| samples.checked_mul(std::mem::size_of::<f32>()))
+        .ok_or_else(|| MediaError::Decode("audio buffer dimensions overflow".into()))?;
+    if bytes > MAX_AUDIO_BUFFER_BYTES {
+        return Err(MediaError::Decode(format!("audio buffer of {bytes} bytes exceeds the {} byte limit", MAX_AUDIO_BUFFER_BYTES)));
+    }
+    Ok(())
+}
+
+/// Number of source frames needed to resample `frames` output frames. Arithmetic is checked so
+/// corrupted rates cannot wrap into a small allocation.
+pub fn resample_source_frames(frames: usize, source_rate: u32, output_rate: u32) -> Result<usize> {
+    if output_rate == 0 {
+        return Err(MediaError::Decode("zero requested audio sample rate".into()));
+    }
+    let source = usize::try_from(source_rate).map_err(|_| MediaError::Decode("invalid source sample rate".into()))?;
+    let output = usize::try_from(output_rate).map_err(|_| MediaError::Decode("invalid output sample rate".into()))?;
+    frames
+        .checked_mul(source)
+        .and_then(|n| n.checked_add(output.saturating_sub(1)))
+        .map(|n| n / output)
+        .ok_or_else(|| MediaError::Decode("resampled audio window overflows".into()))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MediaKind {
     /// Video, possibly with audio.
@@ -86,12 +144,16 @@ pub struct VideoStreamInfo {
 /// Most audio streams a source reports (the count comes from the file: never trusted).
 pub const MAX_AUDIO_STREAMS: usize = 64;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AudioStreamInfo {
     pub sample_rate: u32,
     pub channels: u32,
     pub codec: String,
     pub bits_per_sample: Option<u32>,
+    /// The loudspeaker of each channel in order (`"L"`, `"HL"`, …), when the source knows its
+    /// layout: an Auro-3D carrier's restored layout (#323). Empty when unknown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub speakers: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -170,18 +232,76 @@ pub trait MediaSource: Send + Sync {
     fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> Result<AudioBuffer> {
         if stream == 0 { self.audio(start, frames, sample_rate) } else { Err(MediaError::NoStream("audio")) }
     }
+    /// The source as its file stores it, when this one plays a layout decoded from it: an
+    /// Auro-3D carrier's own channels (#323), for "play as carrier". `None` for other sources.
+    fn carrier(&self) -> Option<SharedSource> {
+        None
+    }
+    /// Interpret Footage ▸ DNx conventions (CFA4-DNX-SPEC-001 R5, D2): decode DNx (VC-3) video
+    /// with FFmpeg's conventions (`Some(true)`), by SMPTE ST 2019-1 (`Some(false)`), or as the
+    /// source detects from its container (`None`). Decoders made afterwards use it: call it on a
+    /// freshly opened source, before its first frame. Sources without DNx video ignore it.
+    fn set_dnx_conventions(&self, _ffmpeg: Option<bool>) {}
+    /// What the source detects from its container for its DNx video, whatever
+    /// [`set_dnx_conventions`](Self::set_dnx_conventions) chose: `Some(true)` when FFmpeg encoded
+    /// it (FFmpeg's conventions), `Some(false)` for the standard's. `None` without DNx video.
+    fn dnx_ffmpeg_detected(&self) -> Option<bool> {
+        None
+    }
+    /// The Key IDs (UUID text) of encrypted essence (ST 429-6) whose content key is not loaded:
+    /// its picture is black and its sound silent until a KDM brings them (#1053). Read when
+    /// asked, so it is empty once the keys are there. Empty for sources that are not encrypted.
+    fn missing_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// The object audio of the primary stream from sample `start` (at the stream's own rate,
+    /// media time), unrendered, for the headphone monitor
+    /// (`docs/plans/CFA4-BINAURAL-MONITOR-001.md` B-03): `None` for a stream without objects (Dolby TrueHD
+    /// Atmos and IAB have them), an error when this block's objects cannot be decoded (the
+    /// rendered channels of [`audio`](Self::audio) still play).
+    fn object_audio(&self, _start: i64, _frames: usize) -> Option<Result<ObjectAudio>> {
+        None
+    }
+}
+
+/// Unrendered object audio of one block (see [`MediaSource::object_audio`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ObjectAudio {
+    /// The format's name, as a monitor shows it ("Dolby TrueHD Atmos", "IAB").
+    pub format: &'static str,
+    /// The stream's own rate.
+    pub sample_rate: u32,
+    /// The block's first sample.
+    pub start: i64,
+    /// One mono signal per object (beds first), each the block's length.
+    pub objects: Vec<Vec<f32>>,
+    /// Each object's last metadata update before `start` (offsets in media samples): its state
+    /// when playing starts here.
+    pub current: Vec<cfa4_truehd::render::Event>,
+    /// The updates within the block, in order (offsets in media samples).
+    pub events: Vec<cfa4_truehd::render::Event>,
 }
 
 pub type SharedSource = Arc<dyn MediaSource>;
 
 /// File extensions we recognise at import (the media browser filters on these).
-pub const STILL_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "hif", "tif", "tiff", "bmp", "tga", "dpx", "exr", "hdr", "dng"];
-pub const AUDIO_EXTENSIONS: &[&str] = &["wav", "wave", "bwf", "aif", "aiff", "mp3", "mp2", "m4a", "aac", "flac", "ogg", "opus"];
+pub const STILL_EXTENSIONS: &[&str] =
+    &["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "hif", "tif", "tiff", "bmp", "tga", "dpx", "exr", "hdr", "jxl", "dng"];
+pub const AUDIO_EXTENSIONS: &[&str] = &[
+    "wav", "wave", "bwf", "aif", "aiff", "mp3", "mp2", "m4a", "aac", "dts", "dtshd", "flac", "ogg", "opus", "spx", "amr", "awb", "tta", "at3", "at9", "oma",
+    "omg", "aa3", "aea", "tak", "acm", "g729", "lbc", "mpc", "shn", "adx", "hca", "vqf", "vql", "vqe", "omg", "aa3", "aea", "tak", "acm", "g729", "lbc", "mpc",
+    "shn", "adx", "hca", "qcp", "brstm", "bfstm", "bcstm",
+];
 pub const VIDEO_EXTENSIONS: &[&str] = &[
     "mp4", "m4v", "mov", "mkv", "webm", "avi", "mxf", "mts", "m2ts", "m2t", "ts", "mpg", "mpeg", "vob", "mod", "tod", "m2v", "m1v", "mpv", "3gp", "y4m", "apv",
+    "dv", "dif", "obu", "ivf", "rm", "rmvb", "bik", "thp", "moflex", "smk", "roq", "mve", "amv",
 ];
 
-pub use fallback::{Fallback, audio_extensions, importable_extensions, open_with_fallback, register_fallback, video_extensions};
+pub use backends::{BackendEntry, BackendReport, RestrictedItem, backend_enabled, backend_reports, register_backend, set_backend_enabled};
+pub use fallback::{
+    Fallback, audio_extensions, fallback_order, fallbacks, importable_extensions, open_with_fallback, register_fallback, registered_fallbacks,
+    set_fallback_order, video_extensions,
+};
 
 /// Whether `path` has an extension we import: the built-in lists plus those of registered
 /// [`fallback`] backends.
@@ -194,12 +314,17 @@ pub fn is_importable(path: &Path) -> bool {
 pub type Opener = fn(name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource>>;
 
 /// Open media from bytes, trying `extra` openers first, then the built-in ones (WAV, animated
-/// images, stills).
+/// images, stills). An Auro-3D carrier among the audio streams plays the layout it restores
+/// ([`auro`]).
 pub fn open_bytes(name: &str, bytes: Arc<[u8]>, extra: &[Opener]) -> Result<SharedSource> {
+    open_bytes_plain(name, bytes, extra).map(auro::wrap)
+}
+
+/// [`open_bytes`] without the Auro-3D step.
+pub(crate) fn open_bytes_plain(name: &str, bytes: Arc<[u8]>, extra: &[Opener]) -> Result<SharedSource> {
     // HEIF shares ISO-BMFF boxes with MP4. Sniff its still-image brand before
     // the video-container openers, so .heic never becomes a broken MP4 clip.
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    if still::heif::sniff(&bytes) {
+    if still::heic::sniff(&bytes) {
         return Ok(Arc::new(still::StillSource::decode(name, &bytes)?));
     }
     for o in extra {
@@ -213,10 +338,19 @@ pub fn open_bytes(name: &str, bytes: Arc<[u8]>, extra: &[Opener]) -> Result<Shar
     if still::hdr::sniff(&bytes) {
         return Ok(Arc::new(still::hdr::still(name, &bytes)?));
     }
+    if still::jxl::sniff(&bytes) {
+        return Ok(Arc::new(still::jxl::still(name, &bytes)?));
+    }
     if wav::sniff(&bytes) {
         return Ok(Arc::new(wav::WavSource::parse(name, bytes)?));
     }
-    // APNG and animated GIF play as movies (#402); single-frame files fall through to the stills
+    if oma::sniff(&bytes) {
+        return Ok(Arc::new(oma::open(name, Arc::new(reader::MemReader(bytes)))?));
+    }
+    if aea::sniff(&bytes) {
+        return Ok(Arc::new(aea::open(name, Arc::new(reader::MemReader(bytes)))?));
+    }
+    // APNG, animated GIF and animated WebP play as movies (#402, #87); single-frame files fall through to the stills
     if let Some(r) = animated::open(name, &bytes) {
         return Ok(Arc::new(r?));
     }
@@ -269,5 +403,16 @@ mod importable_tests {
             assert!(is_importable(Path::new(name)), "{name}");
         }
         assert!(!is_importable(Path::new("notes.txt")));
+    }
+
+    #[test]
+    fn hostile_audio_dimensions_are_bounded_before_adapters_allocate() {
+        assert!(bounded_audio_dimensions(0, 0).is_err());
+        assert!(bounded_audio_dimensions(u32::MAX, u32::MAX).is_err());
+        assert!(bounded_audio_dimensions(MAX_AUDIO_SAMPLE_RATE + 1, 2).is_err());
+        assert_eq!(bounded_audio_dimensions(48_000, 2).ok(), Some((48_000, 2)));
+        assert!(validate_audio_buffer_shape(MAX_AUDIO_CHANNELS as usize, MAX_AUDIO_BUFFER_BYTES / 4 / MAX_AUDIO_CHANNELS as usize).is_ok());
+        assert!(validate_audio_buffer_shape(MAX_AUDIO_CHANNELS as usize, MAX_AUDIO_BUFFER_BYTES / 4 / MAX_AUDIO_CHANNELS as usize + 1).is_err());
+        assert!(resample_source_frames(usize::MAX, MAX_AUDIO_SAMPLE_RATE, 1).is_err());
     }
 }

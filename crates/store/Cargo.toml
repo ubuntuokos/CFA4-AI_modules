@@ -11,12 +11,14 @@ workspace = true
 
 [dependencies]
 cfa4-tasks = { workspace = true }
+cfa4-mi = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
 tokio-postgres = { version = "0.7.18", features = ["with-serde_json-1"] }
 deadpool-postgres = "0.14.2"
-tokio = { version = "1.54.1", features = ["rt", "macros", "time"] }
+tokio = { version = "1.54.1", features = ["rt", "macros", "time", "sync"] }
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-cfa4-accel = { workspace = true }
+cfa4-route = { workspace = true }

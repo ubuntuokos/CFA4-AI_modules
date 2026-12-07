@@ -24,7 +24,7 @@
 //! event); the queue (ACS-4) owns the retry. The manager is plain data: the caller keeps it
 //! behind one lock.
 
-use cfa4_accel::Vendor;
+use cfa4_route::Vendor;
 use serde::{Deserialize, Serialize};
 
 use crate::budget::Budget;
@@ -363,7 +363,7 @@ mod tests {
     use crate::monitor::MonitorConfig;
     use crate::resources::{Current, GpuCurrent, GpuNominal, Nominal};
     use crate::system::Pressure;
-    use cfa4_accel::Vendor;
+    use cfa4_route::Vendor;
 
     const GIB: u64 = 1 << 30;
 

@@ -139,6 +139,62 @@ fn a_panic_in_a_group_rolls_back_and_keeps_the_history_limit() {
     }));
     assert!(outcome.is_err(), "the panic goes on");
     assert_eq!(s.history.limit, limit, "the history is not left unlimited");
+    assert_eq!(s.history.group_base, None, "and no group is left open");
     assert_eq!(s.history.undo.len(), steps);
     assert_eq!(s.project.to_json(), before);
+}
+
+/// A group of many edits keeps one "before" snapshot, not one whole-project copy per edit: with
+/// 2000 clips the snapshots alone were O(N²) (about 16 GB, the OOM-killer stopped the process).
+/// Before the fix the history inside the group grew by one entry per edit.
+#[test]
+fn a_group_keeps_one_snapshot_not_one_per_edit() {
+    let (mut s, items) = three();
+    let steps = s.history.undo.len();
+    let one = items[0].0;
+    let mut deepest = 0;
+    s.edit_group("Many", |s| {
+        for _ in 0..40 {
+            s.execute("timeline.place", json!({"item": one, "track": "V1", "time": 0, "insert": true}))?;
+            deepest = deepest.max(s.history.undo.len() - steps);
+        }
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(deepest, 1, "inside the group only the first edit keeps its before state");
+    assert_eq!(s.history.undo.len(), steps + 1);
+    assert_eq!(s.history.group_base, None);
+    assert_eq!(ends(&s).len(), 40);
+    s.undo();
+    assert!(ends(&s).is_empty(), "one undo still takes the whole group back");
+    s.redo();
+    assert_eq!(ends(&s).len(), 40);
+}
+
+/// A group inside a group is still one step, and a failing inner group rolls back only itself.
+#[test]
+fn nested_groups_are_one_step() {
+    let (mut s, items) = three();
+    let steps = s.history.undo.len();
+    let one = items[0].0;
+    s.edit_group("Outer", |s| {
+        s.execute("timeline.place", json!({"item": one, "track": "V1", "time": 0}))?;
+        s.edit_group("Inner", |s| {
+            s.execute("timeline.place", json!({"item": one, "track": "V1", "time": 0, "insert": true}))?;
+            s.execute("timeline.place", json!({"item": one, "track": "V1", "time": 0, "insert": true}))?;
+            Ok(())
+        })?;
+        let failed = s.edit_group::<()>("Bad", |s| {
+            s.execute("timeline.place", json!({"item": one, "track": "V1", "time": 0, "insert": true}))?;
+            Err(crate::EngineError::Other("nope".into()))
+        });
+        assert!(failed.is_err());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(ends(&s).len(), 3, "the failed inner group left nothing");
+    assert_eq!(s.history.undo.len(), steps + 1);
+    assert_eq!(s.history.group_base, None);
+    s.undo();
+    assert!(ends(&s).is_empty());
 }

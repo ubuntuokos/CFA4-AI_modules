@@ -16,6 +16,118 @@ pub enum Behaviour {
     /// Rolls up from below the frame to above it at a constant speed.
     #[default]
     Scroll,
+    /// A one-line ticker: the blocks stand side by side and run from right to left.
+    Crawl,
+    /// A title: each block fills a graphics template (`.fcgt`, default: the centred title) and
+    /// stands as a card of its own.
+    Title,
+    /// An opening credit (*a film by …*): like [`Behaviour::Title`], one graphic per block.
+    Opening,
+    /// A chapter title between parts (default: the boxed title).
+    Chapter,
+    /// A lower third (name and role over the picture), one graphic per block.
+    #[serde(alias = "lowerthird", alias = "lower_third")]
+    LowerThird,
+}
+
+impl Behaviour {
+    /// Rolls and crawls move at a constant speed; cards, titles and lower thirds stand still.
+    pub fn moves(self) -> bool {
+        matches!(self, Behaviour::Scroll | Behaviour::Crawl)
+    }
+
+    /// Shown, held and faded like a card (cards and the template pages).
+    pub fn is_card(self) -> bool {
+        !self.moves()
+    }
+
+    /// Each block fills a graphics template instead of being laid out as text.
+    pub fn uses_template(self) -> bool {
+        self.default_template().is_some()
+    }
+
+    /// The built-in graphics template a template page uses when its style names none.
+    pub fn default_template(self) -> Option<&'static str> {
+        match self {
+            Behaviour::Title | Behaviour::Opening => Some("builtin:title-centered"),
+            Behaviour::Chapter => Some("builtin:title-boxed"),
+            Behaviour::LowerThird => Some("builtin:lower-third-slab"),
+            Behaviour::Card | Behaviour::Scroll | Behaviour::Crawl => None,
+        }
+    }
+}
+
+/// What is behind a page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BackgroundKind {
+    /// Nothing: whatever is on the tracks below shows through (black on an empty sequence).
+    #[default]
+    None,
+    Color,
+    /// From `color` to `color2` along `angle`.
+    Gradient,
+    /// A still picture (`file`).
+    Image,
+    /// A video (`file`), from its start.
+    Video,
+}
+
+/// How a picture or video background meets the frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BackgroundFit {
+    /// Covers the whole frame; the overhang is cut off.
+    #[default]
+    Fill,
+    /// Fits inside the frame, whole; the rest stays empty.
+    Fit,
+}
+
+/// A page's background. It becomes its own clip below the page (it does not roll).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Background {
+    pub kind: BackgroundKind,
+    /// `#rrggbb`: the colour, or where the gradient starts.
+    pub color: String,
+    /// `#rrggbb`: where the gradient ends.
+    pub color2: String,
+    /// Gradient direction in degrees (0 = left to right, 90 = top to bottom).
+    pub angle: f64,
+    /// Picture or video: relative to the picture folder, or absolute.
+    pub file: String,
+    pub fit: BackgroundFit,
+    /// 0–100 %.
+    pub opacity: f64,
+    /// Blur radius in pixels of a 1080-high frame (0 = sharp).
+    pub blur: f64,
+    /// Video: start it again from the beginning until the page ends (for loops such as an
+    /// animated line-art scene); without it a video shorter than the page ends early.
+    #[serde(rename = "loop", skip_serializing_if = "std::ops::Not::not")]
+    pub repeat: bool,
+}
+
+impl Default for Background {
+    fn default() -> Self {
+        Background {
+            kind: BackgroundKind::None,
+            color: "#000000".into(),
+            color2: "#202020".into(),
+            angle: 90.0,
+            file: String::new(),
+            fit: BackgroundFit::Fill,
+            opacity: 100.0,
+            blur: 0.0,
+            repeat: false,
+        }
+    }
+}
+
+impl Background {
+    pub fn is_none(&self) -> bool {
+        self.kind == BackgroundKind::None
+    }
 }
 
 /// A page style (`Page Style` column).
@@ -33,6 +145,36 @@ pub struct PageStyle {
     pub scroll_px_per_frame: f64,
     /// Frames of empty screen after the page (negative: the next page starts earlier).
     pub gap_after_frames: i32,
+    /// Crawl: the line's centre, as a fraction of the frame height from the top (0–1).
+    pub crawl_line: f64,
+    /// Crawl: space between blocks (pixels), besides their own gaps.
+    pub crawl_gap: f64,
+    /// What is behind the page.
+    #[serde(skip_serializing_if = "Background::is_none")]
+    pub background: Background,
+    /// Transition into the next page: a video transition id (`cross_dissolve`, `push`, …) or
+    /// `dissolve` / `push` / `slide` / `wipe`; empty = a cut. Only where the pages touch
+    /// (page gap 0); it replaces the cards' fades at that cut.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub transition: String,
+    /// Transition length in frames.
+    pub transition_frames: u32,
+    /// Card: how the content comes in, over `entranceFrames`, from `entranceDistance` pixels away.
+    pub entrance: Entrance,
+    pub entrance_frames: u32,
+    pub entrance_distance: f64,
+    /// Card: each block comes in this many frames after the one before (0 = all together).
+    pub stagger_frames: u32,
+    /// Title, opening, chapter and lower-third pages: the graphics template each block fills
+    /// (id, name or `.fcgt` path; empty = the page type's built-in one).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub template: String,
+    /// Which text control of the template takes which part of the block: control id → `head`,
+    /// `body`, `tail` or `voice` (empty = by the controls' ids: the name or title takes the body,
+    /// the role or subtitle the head, the next free one the tail, a `voice` control the voice;
+    /// without one the voice joins the head).
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub fields: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for PageStyle {
@@ -45,6 +187,17 @@ impl Default for PageStyle {
             fade_out_frames: 12,
             scroll_px_per_frame: 3.0,
             gap_after_frames: 0,
+            crawl_line: 0.85,
+            crawl_gap: 120.0,
+            background: Background::default(),
+            transition: String::new(),
+            transition_frames: 12,
+            entrance: Entrance::None,
+            entrance_frames: 18,
+            entrance_distance: 120.0,
+            stagger_frames: 0,
+            template: String::new(),
+            fields: Default::default(),
         }
     }
 }
@@ -122,6 +275,45 @@ impl LetterStyle {
     }
 }
 
+/// Where a portrait stands next to its name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PortraitSide {
+    #[default]
+    Above,
+    Left,
+}
+
+/// How a card's content comes in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Entrance {
+    /// Only the card's fade.
+    #[default]
+    None,
+    /// From the right, moving left.
+    SlideLeft,
+    /// From the left, moving right.
+    SlideRight,
+    /// From below, moving up.
+    SlideUp,
+    /// From above, moving down.
+    SlideDown,
+}
+
+impl Entrance {
+    /// Where the content starts, relative to where it ends (unit vector).
+    pub fn from(self) -> (f64, f64) {
+        match self {
+            Entrance::None => (0.0, 0.0),
+            Entrance::SlideLeft => (1.0, 0.0),
+            Entrance::SlideRight => (-1.0, 0.0),
+            Entrance::SlideUp => (0.0, 1.0),
+            Entrance::SlideDown => (0.0, -1.0),
+        }
+    }
+}
+
 /// A content style (`Content Style` column).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -148,6 +340,31 @@ pub struct ContentStyle {
     pub flow_separator: String,
     /// Minimum space above and below the block.
     pub margin: f64,
+    /// Horizontal orientation: how heads stand in their column (`right`: against the body).
+    pub head_align: Align,
+    /// Horizontal orientation: every head of this style on a page gets the widest one's width,
+    /// so with `headAlign: left` the heads form one even column.
+    pub harmonize_heads: bool,
+    /// Grid layout: every body column of this style on a page gets the widest column's width
+    /// (Cinecred's "Harmonize Column Widths"), so tails and multi-column grids line up across
+    /// blocks.
+    pub harmonize_body: bool,
+    /// Horizontal orientation: a leader (e.g. `.` or ` .`) repeated from the end of the head to
+    /// the body; empty = none.
+    pub leader: String,
+    /// Space between the leader and the text on either side.
+    pub leader_gap: f64,
+    /// Portraits (`{{Pic face.jpg}} Name`): their height, side and gap to the name.
+    pub portrait_height: f64,
+    pub portrait_side: PortraitSide,
+    pub portrait_gap: f64,
+    /// Voices (`Voice` column, F10-C16): their letter style, a label before each name (e.g.
+    /// `voice: `, `hangja: `; empty = none) and the space between them and the body: beside it
+    /// (horizontal orientation, a column of their own) or below it (vertical).
+    pub voice: LetterStyle,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub voice_label: String,
+    pub voice_gap: f64,
 }
 
 impl Default for ContentStyle {
@@ -168,6 +385,17 @@ impl Default for ContentStyle {
             wrap_width: 1200.0,
             flow_separator: "  •  ".into(),
             margin: 0.0,
+            head_align: Align::Right,
+            harmonize_heads: false,
+            harmonize_body: false,
+            leader: String::new(),
+            leader_gap: 16.0,
+            portrait_height: 220.0,
+            portrait_side: PortraitSide::Above,
+            portrait_gap: 16.0,
+            voice: LetterStyle { size: 34.0, color: "#c8c8c8".into(), font_style: "Italic".into(), ..Default::default() },
+            voice_label: String::new(),
+            voice_gap: 48.0,
         }
     }
 }
@@ -184,11 +412,21 @@ pub struct Styling {
     pub default_content_style: String,
     pub page_styles: Vec<PageStyle>,
     pub content_styles: Vec<ContentStyle>,
+    /// Letter styles for parts of a cell (`{{Style Name}}`), see [`crate::markup`].
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub inline_styles: Vec<crate::markup::InlineStyle>,
 }
 
 impl Default for Styling {
     fn default() -> Self {
-        Styling { unit_px: 32.0, default_page_style: "Scroll".into(), default_content_style: "Gutter".into(), page_styles: vec![], content_styles: vec![] }
+        Styling {
+            unit_px: 32.0,
+            default_page_style: "Scroll".into(),
+            default_content_style: "Gutter".into(),
+            page_styles: vec![],
+            content_styles: vec![],
+            inline_styles: vec![],
+        }
     }
 }
 
@@ -196,9 +434,54 @@ fn norm(s: &str) -> String {
     s.trim().to_lowercase()
 }
 
-/// The built-in page styles: `Scroll` and `Card`.
+/// The built-in page styles: `Scroll`, `Card` and `Crawl` (4 px per frame, near the bottom), and
+/// the template pages `Title`, `Opening`, `Chapter` and `LowerThird` (a second apart).
 pub fn builtin_page_styles() -> Vec<PageStyle> {
-    vec![PageStyle::default(), PageStyle { name: "Card".into(), behaviour: Behaviour::Card, ..PageStyle::default() }]
+    let tpl = |name: &str, behaviour: Behaviour, card_frames: u32, fade: u32, gap: i32| PageStyle {
+        name: name.into(),
+        behaviour,
+        card_frames,
+        fade_in_frames: fade,
+        fade_out_frames: fade,
+        gap_after_frames: gap,
+        ..PageStyle::default()
+    };
+    vec![
+        PageStyle::default(),
+        PageStyle { name: "Card".into(), behaviour: Behaviour::Card, ..PageStyle::default() },
+        PageStyle { name: "Crawl".into(), behaviour: Behaviour::Crawl, scroll_px_per_frame: 4.0, ..PageStyle::default() },
+        tpl("Title", Behaviour::Title, 150, 18, 0),
+        tpl("Opening", Behaviour::Opening, 120, 12, 12),
+        tpl("Chapter", Behaviour::Chapter, 96, 12, 0),
+        tpl("LowerThird", Behaviour::LowerThird, 150, 9, 25),
+    ]
+}
+
+/// The built-in page style a Hungarian or spaced name stands for (`Alsó sáv`, `Lower Third`).
+fn builtin_page_alias(n: &str) -> Option<&'static str> {
+    let k: String = n.chars().filter(|c| !matches!(c, ' ' | '-' | '_')).collect();
+    Some(match k.as_str() {
+        "cím" | "főcím" => "Title",
+        "nyitó" | "nyitóképsor" | "openingcredits" | "openingtitles" => "Opening",
+        "fejezet" | "fejezetcím" | "chaptertitle" => "Chapter",
+        "lowerthird" | "alsósáv" | "alsóharmad" => "LowerThird",
+        _ => return None,
+    })
+}
+
+/// The video transition a page style's `transition` names, or `None` for a cut.
+pub fn transition_id(name: &str) -> Option<String> {
+    let n = norm(name);
+    let id = match n.as_str() {
+        "" | "none" | "cut" => return None,
+        "dissolve" | "crossdissolve" | "cross dissolve" | "áttűnés" => "cross_dissolve",
+        "push" | "eltolás" => "push",
+        "slide" => "slide",
+        "wipe" => "wipe",
+        "dip" | "dip to black" => "dip_to_black",
+        _ => n.as_str(),
+    };
+    Some(id.to_string())
 }
 
 /// The built-in content styles (original CFA4 designs).
@@ -215,6 +498,30 @@ pub fn builtin_content_styles() -> Vec<ContentStyle> {
             ..base.clone()
         },
         ContentStyle { name: "Centered".into(), ..base.clone() },
+        // Faces above names, four to a row.
+        ContentStyle { name: "Portraits".into(), columns: 4, body: LetterStyle::with(32.0, "Regular"), column_gap: 48.0, paragraph_gap: 40.0, ..base.clone() },
+        // Roles in an even left column, dots to the names.
+        ContentStyle {
+            name: "Leaders".into(),
+            orientation: Orientation::Horizontal,
+            head: LetterStyle { size: 34.0, color: "#c8c8c8".into(), ..Default::default() },
+            head_gap: 120.0,
+            tail_gap: 40.0,
+            head_align: Align::Left,
+            harmonize_heads: true,
+            leader: " .".into(),
+            ..base.clone()
+        },
+        // Character left of the spine, actor right of it, the voice in a third column (F10-C16).
+        ContentStyle {
+            name: "Voices".into(),
+            orientation: Orientation::Horizontal,
+            head: LetterStyle { size: 34.0, color: "#c8c8c8".into(), ..Default::default() },
+            head_gap: 40.0,
+            tail_gap: 40.0,
+            voice_gap: 56.0,
+            ..base.clone()
+        },
         ContentStyle {
             name: "Heading".into(),
             body: LetterStyle { tracking: 120.0, all_caps: true, ..LetterStyle::with(64.0, "Bold") },
@@ -246,7 +553,19 @@ impl Styling {
     /// The page style called `name` (case-insensitive): the styling's own first, then a built-in.
     pub fn page_style(&self, name: &str) -> Option<PageStyle> {
         let n = norm(name);
-        self.page_styles.iter().find(|p| norm(&p.name) == n).cloned().or_else(|| builtin_page_styles().into_iter().find(|p| norm(&p.name) == n))
+        let builtin = builtin_page_alias(&n).map(str::to_lowercase).unwrap_or_else(|| n.clone());
+        self.page_styles.iter().find(|p| norm(&p.name) == n).cloned().or_else(|| builtin_page_styles().into_iter().find(|p| norm(&p.name) == builtin))
+    }
+
+    /// The inline style called `name` (case-insensitive; built-ins also by their Hungarian name):
+    /// the styling's own first, then a built-in.
+    pub fn inline_style(&self, name: &str) -> Option<crate::markup::InlineStyle> {
+        let n = norm(name);
+        self.inline_styles
+            .iter()
+            .find(|c| norm(&c.name) == n)
+            .cloned()
+            .or_else(|| crate::markup::builtin_inline_styles().into_iter().find(|(c, hu)| norm(&c.name) == n || *hu == n).map(|(c, _)| c))
     }
 
     /// The content style called `name` (case-insensitive): the styling's own first, then a built-in.

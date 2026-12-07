@@ -31,6 +31,12 @@ pub enum Codec {
     Pcm,
     /// 8-channel AES3 element data (ST 331, D-10 sound).
     Aes3Element,
+    /// Immersive Audio Bitstream (SMPTE ST 2098-2; ST 429-18 in DCPs, ST 2067-201 in IMF): one
+    /// IABitstream frame per edit unit.
+    Iab,
+    /// MPEG-2 / MPEG-4 AAC (ST 381-4): the audio frames in the wrapper the encoder wrote (ADTS,
+    /// LATM/LOAS or ADIF), one or more per element.
+    Aac,
     Unknown,
 }
 
@@ -48,13 +54,23 @@ impl Codec {
             Codec::Uncompressed => "Uncompressed",
             Codec::Pcm => "PCM",
             Codec::Aes3Element => "AES3 PCM",
+            Codec::Iab => "IAB",
+            Codec::Aac => "AAC",
             Codec::Unknown => "unknown",
         }
     }
     /// Every picture is coded independently.
     pub fn intra_only(&self) -> bool {
-        matches!(self, Codec::Avc { intra: true } | Codec::Vc3 | Codec::ProRes { .. } | Codec::Jpeg2000 | Codec::Dv | Codec::Uncompressed)
+        matches!(self, Codec::Avc { intra: true } | Codec::Vc3 | Codec::ProRes { .. } | Codec::Jpeg2000 | Codec::Dv | Codec::Uncompressed | Codec::Iab)
     }
+}
+
+/// An AAC sound track (ST 381-4): the AAC essence container (Table 8: mapping kind 16h ADIF, 17h
+/// ADTS, 18h LATM/LOAS) or the AAC sound essence coding label (Table 5: MPEG audio compression,
+/// byte 14 03h MPEG-2 AAC or 04h MPEG-4 AAC).
+pub fn is_aac(container: Option<Ul>, coding: Option<Ul>) -> bool {
+    container.is_some_and(|c| c.is_smpte() && c.item_starts_with(&[0x0D, 0x01, 0x03, 0x01, 0x02]) && matches!(c.0[13], 0x16..=0x18))
+        || coding.is_some_and(|c| c.is_smpte() && c.item_starts_with(&[0x04, 0x02, 0x02, 0x02, 0x04]) && matches!(c.0[13], 0x03 | 0x04))
 }
 
 /// Identify a picture codec from the picture essence coding label and the essence container label.
@@ -145,6 +161,28 @@ pub struct PictureInfo {
     pub transfer_characteristic: Option<Ul>,
     pub coding_equations: Option<Ul>,
     pub color_primaries: Option<Ul>,
+    /// Luma precedes the colour difference samples (CDCI, deprecated; G.2.35).
+    pub reversed_byte_order: bool,
+    /// Bits after each pixel (CDCI; G.2.30).
+    pub padding_bits: u32,
+    /// Unused bytes before / after each stored picture (G.2.23, G.2.24).
+    pub image_start_offset: u32,
+    pub image_end_offset: u32,
+    /// Offsets of the sampled rectangle in the stored one and of the display rectangle in the
+    /// sampled one (G.1).
+    pub sampled_x_offset: i32,
+    pub sampled_y_offset: i32,
+    pub display_x_offset: i32,
+    pub display_y_offset: i32,
+    /// RGBA Pixel Layout (G.2.40): (component code, bits) pairs up to the terminator.
+    pub pixel_layout: Vec<(u8, u8)>,
+    /// RGBA Palette (G.2.37) and the layout of its entries (G.2.38), for a Pixel Layout with a
+    /// palette code `P`.
+    pub palette: Vec<u8>,
+    pub palette_layout: Vec<(u8, u8)>,
+    /// RGBA Component Min / Max Ref: the codes of black and white.
+    pub component_min_ref: Option<u32>,
+    pub component_max_ref: Option<u32>,
 }
 
 impl PictureInfo {
@@ -155,6 +193,11 @@ impl PictureInfo {
     }
     pub fn frame_width(&self) -> u32 {
         if self.display_width > 0 { self.display_width } else { self.stored_width }
+    }
+    /// The components are R, G, B: an RGBA descriptor, or coding equations of GBR (the identity
+    /// matrix, SMPTE RP 224 04.01.01.01.02.05).
+    pub fn rgb(&self) -> bool {
+        self.rgba || self.coding_equations.is_some_and(|ul| ul.0.get(8..14) == Some(&[0x04, 0x01, 0x01, 0x01, 0x02, 0x05][..]))
     }
     /// Full-range coding (black at 0 and white at the maximum code value).
     pub fn full_range(&self) -> bool {
@@ -170,6 +213,8 @@ pub enum SoundFormat {
     Pcm,
     /// ST 331 8-channel AES3 element data (4-byte header, 8 × 32-bit sub-frames per sample).
     Aes3Element,
+    /// Immersive Audio Bitstream frames, one per edit unit (in the track's `samples`).
+    Iab,
     /// A coding we do not decode.
     Other,
 }
@@ -254,7 +299,7 @@ pub fn decode_pcm(v: &[u8], format: SoundFormat, channels: usize, bits: u32, fra
             }
             Ok(out)
         }
-        SoundFormat::Other => Err(crate::Error::Unsupported("sound coding".into())),
+        SoundFormat::Iab | SoundFormat::Other => Err(crate::Error::Unsupported("sound coding".into())),
     }
 }
 

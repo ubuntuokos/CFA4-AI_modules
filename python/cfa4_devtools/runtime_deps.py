@@ -28,6 +28,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 SCHEMA = "cfa4-runtime-deps/1"
 MAX_BINARY_BYTES = 1 << 30
@@ -50,7 +51,9 @@ def run(argv: list[str]) -> str | None:
     # Parsers expect untranslated output (dpkg prints "diversion by" in English only under C).
     env = {**os.environ, "LC_ALL": "C", "LANGUAGE": ""}
     try:
-        result = subprocess.run(argv, capture_output=True, text=True, timeout=TOOL_TIMEOUT_S, check=False, env=env)
+        result = subprocess.run(
+            argv, capture_output=True, text=True, timeout=TOOL_TIMEOUT_S, check=False, env=env
+        )
     except (OSError, subprocess.SubprocessError):
         return None
     return result.stdout if result.returncode == 0 else None
@@ -120,8 +123,8 @@ def package_for(path: str) -> dict[str, str] | None:
     return None
 
 
-def audit_binary(path: Path) -> dict:
-    entry: dict = {"path": str(path)}
+def audit_binary(path: Path) -> dict[str, Any]:
+    entry: dict[str, Any] = {"path": str(path)}
     if not path.is_file():
         entry["error"] = "missing"
         return entry
@@ -143,7 +146,9 @@ def audit_binary(path: Path) -> dict:
     entry["symbol_versions"] = parse_symbol_versions(objdump_t) if objdump_t is not None else {}
     resolved = parse_ldd(ldd) if ldd is not None else {}
     entry["resolved"] = {name: resolved.get(name, "unresolved") for name in needed}
-    entry["packages"] = {name: pkg for name in needed if (pkg := package_for(entry["resolved"][name])) is not None}
+    entry["packages"] = {
+        name: pkg for name in needed if (pkg := package_for(entry["resolved"][name])) is not None
+    }
     entry["dlopen_candidates"] = embedded_libraries(data, needed)
     entry["tools_missing"] = [
         tool for tool, out in (("objdump -p", objdump_p), ("objdump -T", objdump_t), ("ldd", ldd)) if out is None
@@ -164,7 +169,7 @@ def read_os_release(path: Path = Path("/etc/os-release")) -> dict[str, str]:
     return values
 
 
-def host_info() -> dict:
+def host_info() -> dict[str, Any]:
     os_release = read_os_release()
     like = os_release.get("ID_LIKE", "").split()
     ubuntu = os_release.get("ID") == "ubuntu" or "ubuntu" in like
@@ -177,7 +182,7 @@ def host_info() -> dict:
     }
 
 
-def summarize(binaries: list[dict]) -> dict:
+def summarize(binaries: list[dict[str, Any]]) -> dict[str, Any]:
     symbols: dict[str, str] = {}
     packages: dict[str, str] = {}
     dlopen: set[str] = set()
@@ -198,7 +203,7 @@ def summarize(binaries: list[dict]) -> dict:
     }
 
 
-def to_markdown(report: dict) -> str:
+def to_markdown(report: dict[str, Any]) -> str:
     host = report["host"]
     lines = [
         "# CFA4 runtime dependencies (measured)",
@@ -237,11 +242,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-o", "--output-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     binaries = [audit_binary(path) for path in args.binaries]
-    host = host_info()
-    report = {
+    report: dict[str, Any] = {
         "schema": SCHEMA,
         "measured_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "host": host,
+        "host": host_info(),
         "binaries": binaries,
         "summary": summarize(binaries),
     }
@@ -256,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     if any("error" in b for b in binaries):
         print("runtime deps: some binaries could not be audited (see report)", file=sys.stderr)
         return 1
-    if not host["ubuntu_2604"]:
+    if not report["host"]["ubuntu_2604"]:
         print("runtime deps: host is not Ubuntu 26.04 AMD64; the report is NOT F9 evidence", file=sys.stderr)
     return 0
 

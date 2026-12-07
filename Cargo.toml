@@ -2,19 +2,35 @@
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
 default-members = ["crates/*", "apps/*", "xtask"]
-exclude = ["vendor/cfa4-libs/*"]
+# Cargo does not expand globs here: each vendored crate is named, so `--workspace` does not
+# build their tests (their dev-dependencies stay out of Cargo.lock; scripts/dev/test-vendored-ui.sh).
+exclude = [
+    # CFA4-SECURITY-001 B2: cargo-fuzz targets, their own workspace (nightly + libFuzzer; fuzz/README.md)
+    "fuzz",
+    "vendor/cfa4-libs/docpath",
+    "vendor/cfa4-libs/ui",
+    "vendor/ffmpeg-bindings/rsmedia",
+    "vendor/ffmpeg-bindings/rsmpeg",
+    "vendor/ffmpeg-bindings/rusty_ffmpeg",
+]
 
 [workspace.package]
 version = "0.10.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-rust-version = "1.95"
-repository = "https://github.com/ubuntuokos/CinemaFundArchitecture4"
+rust-version = "1.97"
+repository = "https://github.com/ubuntuokos/CFA4-editor"
 
 [workspace.dependencies]
 # internal
 cfa4-time = { path = "crates/time" }
+cfa4-route = { path = "crates/route" }
+cfa4-tasks = { path = "crates/tasks" }
+cfa4-store = { path = "crates/store" }
+cfa4-conlang = { path = "crates/conlang" }
+cfa4-accel = { path = "crates/accel" }
 cfa4-geom = { path = "crates/geom" }
+cfa4-objtrack = { path = "crates/objtrack" }
 cfa4-color = { path = "crates/color" }
 cfa4-bitstream = { path = "crates/bitstream" }
 cfa4-isobmff = { path = "crates/isobmff" }
@@ -23,19 +39,97 @@ cfa4-matroska = { path = "crates/matroska" }
 cfa4-mxf = { path = "crates/mxf" }
 cfa4-cfb = { path = "crates/cfb" }
 cfa4-mpegts = { path = "crates/mpegts" }
+cfa4-dvd = { path = "crates/dvd" }
+cfa4-st2110 = { path = "crates/st2110" }
+cfa4-io-core = { path = "crates/io-core" }
 cfa4-mpeg2v = { path = "crates/mpeg2v" }
+cfa4-dv = { path = "crates/dv" }
+cfa4-lcevc = { path = "crates/lcevc" }
 cfa4-ac3 = { path = "crates/ac3" }
+cfa4-dts = { path = "crates/dts" }
+cfa4-auro = { path = "crates/auro" }
+cfa4-truehd = { path = "crates/truehd" }
+cfa4-tcsync = { path = "crates/tcsync" }
+cfa4-surface-adapters = { path = "crates/surface-adapters" }
+cfa4-surface-catalog = { path = "crates/surface-catalog" }
+cfa4-tcsync-io = { path = "crates/tcsync-io" }
+cfa4-surface-model = { path = "crates/surface-model" }
+cfa4-surface = { path = "crates/surface" }
 cfa4-mpa = { path = "crates/mpa" }
 cfa4-ogg = { path = "crates/ogg" }
 cfa4-h264 = { path = "crates/h264" }
 cfa4-hevc = { path = "crates/hevc" }
+cfa4-heif = { path = "crates/heif" }
+cfa4-jxl = { path = "crates/jxl" }
 cfa4-vp8 = { path = "crates/vp8" }
+cfa4-adpcm = { path = "crates/adpcm" }
+cfa4-speex = { path = "crates/speex" }
+cfa4-amr = { path = "crates/amr" }
+cfa4-hap = { path = "crates/hap" }
+cfa4-utvideo = { path = "crates/utvideo" }
+cfa4-lagarith = { path = "crates/lagarith" }
+cfa4-svq3 = { path = "crates/svq3" }
+cfa4-svq1 = { path = "crates/svq1" }
+cfa4-indeo45 = { path = "crates/indeo45" }
+cfa4-indeo3 = { path = "crates/indeo3" }
+cfa4-flic = { path = "crates/flic" }
+cfa4-indeo = { path = "crates/indeo" }
+cfa4-cinepak = { path = "crates/cinepak" }
+cfa4-magicyuv = { path = "crates/magicyuv" }
+cfa4-msvideo = { path = "crates/msvideo" }
+cfa4-huffyuv = { path = "crates/huffyuv" }
+cfa4-ffv1 = { path = "crates/ffv1" }
+cfa4-canopus = { path = "crates/canopus" }
+cfa4-theora = { path = "crates/theora" }
+cfa4-sstp = { path = "crates/sstp" }
+cfa4-evc = { path = "crates/evc" }
+cfa4-cavs = { path = "crates/cavs" }
+cfa4-avs2 = { path = "crates/avs2" }
+cfa4-avs3 = { path = "crates/avs3" }
+cfa4-dirac = { path = "crates/dirac" }
 cfa4-vp9 = { path = "crates/vp9" }
 cfa4-prores = { path = "crates/prores" }
 cfa4-dnx = { path = "crates/dnx" }
+cfa4-cineform = { path = "crates/cineform" }
+cfa4-j2k = { path = "crates/j2k" }
+cfa4-iab = { path = "crates/iab" }
+cfa4-hrtf = { path = "crates/hrtf" }
+cfa4-dcp = { path = "crates/dcp" }
+cfa4-dcp-validate = { path = "crates/dcp-validate" }
+cfa4-dcp-inspect = { path = "crates/dcp-inspect" }
+cfa4-dcpomatic = { path = "crates/dcpomatic" }
+cfa4-rawadapter = { path = "crates/rawadapter" }
 cfa4-apv = { path = "crates/apv" }
 cfa4-dng = { path = "crates/dng" }
+cfa4-g729 = { path = "crates/g729" }
+cfa4-mace = { path = "crates/mace" }
+cfa4-truespeech = { path = "crates/truespeech" }
+cfa4-ilbc = { path = "crates/ilbc" }
+cfa4-qcelp = { path = "crates/qcelp" }
+cfa4-thp = { path = "crates/thp" }
+cfa4-mobiclip = { path = "crates/mobiclip" }
+cfa4-tta = { path = "crates/tta" }
+cfa4-twinvq = { path = "crates/twinvq" }
+cfa4-yamaha-oki = { path = "crates/yamaha-oki" }
+cfa4-nstream = { path = "crates/nstream" }
+cfa4-shorten = { path = "crates/shorten" }
+cfa4-adx = { path = "crates/adx" }
+cfa4-hca = { path = "crates/hca" }
+cfa4-tak = { path = "crates/tak" }
+cfa4-smacker = { path = "crates/smacker" }
+cfa4-acm = { path = "crates/acm" }
+cfa4-roq = { path = "crates/roq" }
+cfa4-amv = { path = "crates/amv" }
+cfa4-mve = { path = "crates/mve" }
+cfa4-qdm2 = { path = "crates/qdm2" }
+cfa4-realvideo = { path = "crates/realvideo" }
+cfa4-realmedia = { path = "crates/realmedia" }
+cfa4-bink = { path = "crates/bink" }
+cfa4-realaudio = { path = "crates/realaudio" }
+cfa4-atracenc = { path = "crates/atracenc" }
+cfa4-musepack = { path = "crates/musepack" }
 cfa4-av1 = { path = "crates/av1" }
+cfa4-av2 = { path = "crates/av2" }
 cfa4-aac = { path = "crates/aac" }
 cfa4-flac = { path = "crates/flac" }
 cfa4-opus = { path = "crates/opus" }
@@ -50,32 +144,54 @@ cfa4-interchange = { path = "crates/interchange" }
 cfa4-text = { path = "crates/text" }
 cfa4-captions = { path = "crates/captions" }
 cfa4-credits = { path = "crates/credits" }
+cfa4-live = { path = "crates/live" }
 cfa4-speech = { path = "crates/speech" }
 cfa4-tts = { path = "crates/tts" }
 cfa4-tts-text = { path = "crates/tts-text" }
-cfa4-conlang = { path = "crates/conlang" }
 cfa4-render = { path = "crates/render" }
 cfa4-gpu = { path = "crates/gpu" }
 cfa4-scopes = { path = "crates/scopes" }
+cfa4-mi = { path = "crates/mi" }
+cfa4-qc = { path = "crates/qc" }
 cfa4-export = { path = "crates/export" }
+cfa4-smart-edit = { path = "crates/smart-edit" }
 cfa4-format = { path = "crates/format" }
 cfa4-engine = { path = "crates/engine" }
 cfa4-ui-egui = { path = "crates/ui-egui" }
 cfa4-automation = { path = "crates/automation" }
 cfa4-platform = { path = "crates/platform" }
-cfa4-accel = { path = "crates/accel" }
-cfa4-tasks = { path = "crates/tasks" }
+cfa4-ai-models = { path = "crates/ai-models" }
 cfa4-testkit = { path = "crates/testkit" }
 cfa4-gstreamer = { path = "crates/gstreamer" }
+cfa4-ffmpeg = { path = "crates/ffmpeg" }
+cfa4-obs = { path = "crates/obs" }
+# FFmpeg bindings of cfa4-ffmpeg (ADR 0005), vendored snapshots (vendor/ffmpeg-bindings/*/SOURCE_MANIFEST.json)
+rsmedia = { version = "0.7.1", path = "vendor/ffmpeg-bindings/rsmedia", default-features = false, features = ["ndarray", "ffmpeg9", "link_system_ffmpeg"] }
+rsmpeg = { version = "0.18.1", path = "vendor/ffmpeg-bindings/rsmpeg", default-features = false, features = ["ffmpeg9", "link_system_ffmpeg"] }
+rusty_ffmpeg = { version = "0.18.1", path = "vendor/ffmpeg-bindings/rusty_ffmpeg" }
+cfa4-metrics = { path = "crates/metrics" }
+cfa4-sandbox = { path = "crates/sandbox" }
+cfa4-vdb = { path = "crates/vdb" }
+cfa4-usd-probe = { path = "crates/usd-probe" }
+cfa4-fetch-client = { path = "crates/fetch-client" }
 
 # foundation
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 log = "0.4"
+# All date/time conversion goes through chrono (no hand-rolled calendar code beyond the 400-year range extension; AGENTS.md).
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 rayon = "1"
 proptest = "1"
 roxmltree = "0.21"
+# D-Cinema decryption (ST 429-6 encrypted triplets, ST 430-1 KDM; #933): RustCrypto, MIT OR Apache-2.0
+aes = "0.9"
+hmac = "0.13"
+sha1 = "0.11"
+sha2 = "0.11"
+rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "pkcs1v15"] }
+base64 = "0.23"
 cfa4-docpath = { version = "0.1.0", path = "vendor/cfa4-libs/docpath" }
 
 # ui
@@ -84,10 +200,15 @@ cfa4-ui = { version = "0.1.0", path = "vendor/cfa4-libs/ui", features = ["serde"
 egui = "0.36"
 eframe = { version = "0.36", default-features = false }
 egui_kittest = "0.36"
-rfd = "0.17"
+rfd = "0.18"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+# CFA4-LINTS-001: no deprecated API, no future-incompatible code, idiomatic 2018+ Rust.
+# Lint groups need priority -1 so individual lints can still override them.
+deprecated = "deny"
+future_incompatible = { level = "deny", priority = -1 }
+rust_2018_idioms = { level = "deny", priority = -1 }
 
 [workspace.lints.clippy]
 dbg_macro = "warn"
@@ -95,6 +216,124 @@ todo = "warn"
 too_many_arguments = "allow"
 needless_range_loop = "allow"
 type_complexity = "allow"
+
+[profile.dev.package.cfa4-hap]
+opt-level = 3
+
+[profile.dev.package.cfa4-ffv1]
+opt-level = 3
+
+[profile.dev.package.cfa4-dirac]
+opt-level = 3
+
+[profile.dev.package.cfa4-g729]
+opt-level = 3
+
+[profile.dev.package.cfa4-mace]
+[profile.dev.package.cfa4-truespeech]
+opt-level = 3
+
+[profile.dev.package.cfa4-ilbc]
+opt-level = 3
+
+[profile.dev.package.cfa4-thp]
+opt-level = 3
+
+[profile.dev.package.cfa4-mobiclip]
+opt-level = 3
+
+[profile.dev.package.cfa4-qcelp]
+opt-level = 3
+
+[profile.dev.package.cfa4-tta]
+opt-level = 3
+
+[profile.dev.package.cfa4-twinvq]
+[profile.dev.package.cfa4-yamaha-oki]
+[profile.dev.package.cfa4-nstream]
+opt-level = 3
+
+[profile.dev.package.cfa4-shorten]
+opt-level = 3
+
+[profile.dev.package.cfa4-adx]
+opt-level = 3
+
+[profile.dev.package.cfa4-hca]
+opt-level = 3
+
+[profile.dev.package.cfa4-tak]
+opt-level = 3
+
+[profile.dev.package.cfa4-smacker]
+opt-level = 3
+
+[profile.dev.package.cfa4-acm]
+opt-level = 3
+
+[profile.dev.package.cfa4-roq]
+opt-level = 3
+
+[profile.dev.package.cfa4-amv]
+opt-level = 3
+
+[profile.dev.package.cfa4-mve]
+opt-level = 3
+
+[profile.dev.package.cfa4-qdm2]
+opt-level = 3
+
+[profile.dev.package.cfa4-realvideo]
+opt-level = 3
+
+[profile.dev.package.cfa4-realaudio]
+opt-level = 3
+
+[profile.dev.package.cfa4-atracenc]
+opt-level = 3
+
+[profile.dev.package.cfa4-canopus]
+opt-level = 3
+
+[profile.dev.package.cfa4-theora]
+opt-level = 3
+
+[profile.dev.package.cfa4-sstp]
+opt-level = 3
+
+[profile.dev.package.cfa4-avs3]
+opt-level = 3
+
+[profile.dev.package.cfa4-avs2]
+opt-level = 3
+
+[profile.dev.package.cfa4-cavs]
+opt-level = 3
+
+[profile.dev.package.cfa4-evc]
+opt-level = 3
+
+[profile.dev.package.cfa4-musepack]
+opt-level = 3
+
+[profile.dev.package.cfa4-huffyuv]
+opt-level = 3
+
+[profile.dev.package.cfa4-utvideo]
+opt-level = 3
+
+[profile.dev.package.cfa4-lagarith]
+opt-level = 3
+
+[profile.dev.package.cfa4-flic]
+[profile.dev.package.cfa4-cinepak]
+opt-level = 3
+
+[profile.dev.package.cfa4-magicyuv]
+opt-level = 3
+
+[profile.dev.package.cfa4-msvideo]
+opt-level = 3
 
 [profile.dev.package."*"]
 opt-level = 2
@@ -118,6 +357,12 @@ opt-level = 3
 [profile.dev.package.cfa4-dnx]
 opt-level = 3
 
+[profile.dev.package.cfa4-cineform]
+opt-level = 3
+
+[profile.dev.package.cfa4-j2k]
+opt-level = 3
+
 [profile.dev.package.cfa4-apv]
 opt-level = 3
 
@@ -137,6 +382,10 @@ opt-level = 3
 [profile.dev.package.cfa4-audio-dsp]
 opt-level = 3
 
+# Binaural rendering: realtime and long sweep tests.
+[profile.dev.package.cfa4-hrtf]
+opt-level = 3
+
 [profile.dev.package.cfa4-mxf]
 opt-level = 3
 
@@ -144,6 +393,15 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.cfa4-vp8]
+opt-level = 3
+
+[profile.dev.package.cfa4-speex]
+opt-level = 3
+
+[profile.dev.package.cfa4-adpcm]
+opt-level = 3
+
+[profile.dev.package.cfa4-amr]
 opt-level = 3
 
 [profile.dev.package.cfa4-vp9]

@@ -15,12 +15,12 @@ combines **Rust / Cargo**, **Python**, and **Qt 6**.
 1. Read [the Ubuntu 26.04 developer guide](docs/development/linux.md).
 2. Run `bash scripts/dev/bootstrap-ubuntu.sh --check` (non-modifying checks).
 3. Explicitly install prerequisites with `bash scripts/dev/bootstrap-ubuntu.sh --install` on Ubuntu/Debian.
-4. Install Rust with rustup (1.95.0 is selected by `rust-toolchain.toml`).
+4. Install Rust with rustup (1.97.1 is selected by `rust-toolchain.toml`).
 5. Create Python virtualenv: `python3 -m venv .venv`.
 6. Install developer tools: `.venv/bin/python -m pip install -e '.[dev,qt]'`.
 7. Check environment: `.venv/bin/cfa4-doctor --strict`.
-8. Run the Qt shell: `.venv/bin/cfa4-qt`.
-9. Build Rust CLI: `cargo build --release --locked -p cfa4-cli`.
+8. Build the Rust engine: `cargo build --release --locked -p cfa4-cli`.
+9. Run the Qt 6 GUI: `.venv/bin/cfa4-qt` (demo: `.venv/bin/cfa4-qt --demo --lang hu`; see [docs/qt-gui.md](docs/qt-gui.md)).
 10. Verify checks: `bash scripts/dev/verify-linux.sh`.
 
 ## Architecture and transition
@@ -28,7 +28,7 @@ combines **Rust / Cargo**, **Python**, and **Qt 6**.
 | Component | Current status |
 | --- | --- |
 | Existing media engine and CLI | Inherited Rust crates (renamed `cfa4-*`), retained without a rewrite |
-| Rust tooling | Pinned 1.95.0, Cargo workspace, existing xtask gates |
+| Rust tooling | Pinned 1.97.1, Cargo workspace, existing xtask gates |
 | Python tooling | Isolated venv, lint/tests, environment diagnostics |
 | Qt 6 | Experimental PySide6 Widgets shell and offscreen CI smoke |
 | Desktop editing GUI | Inherited egui implementation still in source; Qt port not complete |
@@ -42,12 +42,18 @@ its version; real editor operations require a future explicitly tested adapter.
 
 CFA4 is free software under the **GNU General Public License, version 3 or later**
 (`GPL-3.0-or-later`, see [LICENSE](LICENSE)). All of CFA4 is free of charge and free to use, change
-and redistribute: there is no paid edition, no paid extra or worker, no licence key and no
-watermark. CFA4 can be supported with a voluntary donation, which unlocks nothing (Ko-fi:
-<https://ko-fi.com/istvanhorvath>, Liberapay: <https://liberapay.com/CFA4Hugo>, PayPal:
-<https://paypal.me/hpitu>).
+and redistribute: there is no paid edition, no paid extra, no licence key and no watermark.
 [docs/licensing.md](docs/licensing.md) is the licensing policy, including the rules for reusing
 code from other projects.
+
+## Support CFA4
+
+CFA4 has no commercial part. If you want to support its development, you can do so with a
+voluntary donation; it unlocks nothing, because nothing is locked.
+
+- Ko-fi: <https://ko-fi.com/istvanhorvath>
+- Liberapay: <https://liberapay.com/CFA4Hugo>
+- PayPal: <https://paypal.me/hpitu>
 
 ## Upstream provenance
 
@@ -59,11 +65,21 @@ not made, sponsored or endorsed by the upstream authors.
 All upstream names, logos, icons and screenshots have been removed from the product, its
 crates, packaging and documentation; `python/tests/test_independence.py` keeps them out.
 
-GStreamer is an optional, dynamically linked system dependency (LGPL-2.1-or-later) for development
-and experimental builds, see [ADR 0002](docs/adr/ADR-0002-gstreamer-backend.md).
+The **CFA4 logo and icons are the owner's own design and are not open source**: they are not
+covered by the GPL and may only be used unmodified to identify CFA4
+([assets/cfa4/LICENSE-logo.txt](assets/cfa4/LICENSE-logo.txt)); modified versions must use
+their own logo. The code is GPL-3.0-or-later.
 
-PySide6/Qt6 is an **optional** developer dependency under LGPLv3 (compatible with CFA4's GPL)
-with its own licensing obligations. The Qt shell does not bundle Qt for distribution.
+Media: CFA4's own Rust engine is the base; FFmpeg (≥ `CFA4_FFMPEG_MIN_VERSION` (`packaging/ffmpeg-version.env`), GPL-3 build) and GStreamer
+(LGPL-2.1-or-later, dynamically linked) are supplementary backends picked by an automatic task
+router. The system GStreamer from Ubuntu's repositories is the default; an isolated CFA4-owned
+runtime is used only when a feature needs a newer version. See
+[ADR 0005](docs/adr/ADR-0005-media-backends.md) and [ADR 0002](docs/adr/ADR-0002-gstreamer-backend.md).
+
+PySide6/Qt6 is the Qt GUI's dependency under LGPLv3 (compatible with CFA4's GPL) with its own
+licensing obligations. The .deb and the tarball use Ubuntu's `python3-pyside6.*`; the AppImage and
+the Flatpak carry the pinned PySide6 / Qt 6 libraries unmodified, with their licences and source
+offer (`packaging/linux/stage-pyside6.py`, owner decision 2026-11-09).
 
 ## Project documentation
 
@@ -73,6 +89,5 @@ with its own licensing obligations. The Qt shell does not bundle Qt for distribu
 - [Known inherited gaps](docs/gaps.md)
 - [Licenses and attribution](ATTRIBUTION.md)
 
-The legacy `apps/cfa4-web`, Windows/macOS/FreeBSD packaging/source components
-are not removed in this preparation step to avoid breaking existing crate dependencies;
-none are supported CFA4 release targets.
+The macOS and Windows source paths, backends and tests have been removed (2026-10-27); FreeBSD
+and WebAssembly leftovers remain for now. None of these is a supported CFA4 target.

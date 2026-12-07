@@ -85,6 +85,8 @@ fn spawn(s: &mut Session, job: u64, task: String, name: &str, run: Run) -> Resul
 /// `need`; until then it waits. `run` is the guarded job body.
 pub fn start(s: &mut Session, job: u64, need: Need, name: &str, run: impl FnOnce() + Send + 'static) -> Result<()> {
     let task = s.tasks.new_id("job");
+    let label = s.jobs.iter().find(|j| j.id == job).map_or_else(|| name.to_owned(), |j| j.label.clone());
+    s.tasks.set_label(&task, &label);
     match s.tasks.admit(&task, |h| h.fit(need.class, need.ram_bytes, need.cpu_milli)) {
         Admission::Start => spawn(s, job, task, name, Box::new(run)),
         Admission::Wait(reasons) => {
@@ -217,7 +219,7 @@ mod tests {
         pump(&mut s);
         assert!(matches!(j.result.lock().unwrap().as_ref(), Some(Err(e)) if e == "cancelled"));
         assert!(!ran.load(Ordering::Relaxed));
-        assert_eq!(s.tasks.queue().tasks()[0].state, cfa4_tasks::State::Cancelled);
+        assert_eq!(s.tasks.tasks()[0].state, cfa4_tasks::State::Cancelled);
     }
 
     #[test]
@@ -229,6 +231,6 @@ mod tests {
         assert_eq!(s.background.waiting(), 0);
         settle(&mut s, &j);
         assert!(ran.load(Ordering::Relaxed));
-        assert_eq!(s.tasks.queue().tasks()[0].state, cfa4_tasks::State::Failed, "the body reported an error");
+        assert_eq!(s.tasks.tasks()[0].state, cfa4_tasks::State::Failed, "the body reported an error");
     }
 }

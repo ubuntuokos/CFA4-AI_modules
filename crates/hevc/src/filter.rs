@@ -7,7 +7,7 @@
 use crate::picture::{ColMv, FrameRow, Sample};
 use crate::slicedec::{E_PU_H, E_PU_V, E_TU_H, E_TU_V, F_CBF, F_CODED, F_INTRA, F_NOFILTER, MvField, PicState};
 use crate::spec_tables::{BETA_TABLE, TC_TABLE};
-use crate::tables::qpc_420;
+use crate::tables::qpc;
 
 /// Called after each decoded CTB of CTB row `ry`.
 pub fn ctb_decoded<S: Sample>(pic: &mut PicState<S>, ry: usize) {
@@ -164,10 +164,14 @@ fn deblock_row<S: Sample>(pic: &mut PicState<S>, r: usize) {
             filter_luma(&mut pic.planes[0], y * w + x, 1, w, tc, beta, nfp, nfq, bd);
         }
     }
-    // chroma vertical edges (8x8 chroma grid = 16 luma samples), bS == 2 only
+    // chroma vertical edges on the 8x8 chroma sample grid (16 luma samples apart in 4:2:0 / 4:2:2,
+    // 8 in 4:4:4), bS == 2 only, in segments of 4 chroma lines
     let cw = pic.cwidth;
-    for by in (y0 / 4..y1 / 4).step_by(2) {
-        for bx in (4..w4).step_by(4) {
+    let (sx, sy) = (pic.sx as usize, pic.sy as usize);
+    let cat = pic.sps.chroma_array_type();
+    let chroma = cat != 0;
+    for by in (y0 / 4..y1 / 4).step_by(1 << sy).filter(|_| chroma) {
+        for bx in (2 << sx..w4).step_by(2 << sx) {
             if bs_v[(by - y0 / 4) * w4 + bx] != 2 {
                 continue;
             }
@@ -178,9 +182,9 @@ fn deblock_row<S: Sample>(pic: &mut PicState<S>, r: usize) {
             let (nfp, nfq) = (p.flags & F_NOFILTER != 0, q.flags & F_NOFILTER != 0);
             for (c, off) in [(1, cb_off), (2, cr_off)] {
                 let qpi = ((p.qp as i32 + q.qp as i32 + 1) >> 1) + off;
-                let qt = (qpc_420(qpi) + 2 + tc_off).clamp(0, 53);
+                let qt = (qpc(cat, qpi) + 2 + tc_off).clamp(0, 53);
                 let tc = (TC_TABLE[qt as usize] as i32) << (bdc - 8);
-                filter_chroma(&mut pic.planes[c], (y / 2) * cw + x / 2, 1, cw, tc, nfp, nfq, bdc);
+                filter_chroma(&mut pic.planes[c], (y >> sy) * cw + (x >> sx), 1, cw, tc, nfp, nfq, bdc);
             }
         }
     }
@@ -208,8 +212,8 @@ fn deblock_row<S: Sample>(pic: &mut PicState<S>, r: usize) {
             filter_luma(&mut pic.planes[0], y * w + x, w, 1, tc, beta, nfp, nfq, bd);
         }
     }
-    for by in (y0 / 4..y1 / 4).filter(|b| b % 4 == 0 && *b > 0) {
-        for bx in (0..w4).step_by(2) {
+    for by in (y0 / 4..y1 / 4).filter(|b| b % (2 << sy) == 0 && *b > 0 && chroma) {
+        for bx in (0..w4).step_by(1 << sx) {
             if bs_h[(by - y0 / 4) * w4 + bx] != 2 {
                 continue;
             }
@@ -220,9 +224,9 @@ fn deblock_row<S: Sample>(pic: &mut PicState<S>, r: usize) {
             let (nfp, nfq) = (p.flags & F_NOFILTER != 0, q.flags & F_NOFILTER != 0);
             for (c, off) in [(1, cb_off), (2, cr_off)] {
                 let qpi = ((p.qp as i32 + q.qp as i32 + 1) >> 1) + off;
-                let qt = (qpc_420(qpi) + 2 + tc_off).clamp(0, 53);
+                let qt = (qpc(cat, qpi) + 2 + tc_off).clamp(0, 53);
                 let tc = (TC_TABLE[qt as usize] as i32) << (bdc - 8);
-                filter_chroma(&mut pic.planes[c], (y / 2) * cw + x / 2, cw, 1, tc, nfp, nfq, bdc);
+                filter_chroma(&mut pic.planes[c], (y >> sy) * cw + (x >> sx), cw, 1, tc, nfp, nfq, bdc);
             }
         }
     }
@@ -361,9 +365,10 @@ fn sao_row<S: Sample>(pic: &PicState<S>, r: usize) -> [Vec<S>; 3] {
     let ctb = 1usize << pic.log2_ctb;
     let mut out: [Vec<S>; 3] = [Vec::new(), Vec::new(), Vec::new()];
     for c in 0..3 {
-        let (w, h, cs) = if c == 0 { (pic.width, pic.height, ctb) } else { (pic.cwidth, pic.cheight, ctb / 2) };
-        let y0 = r * cs;
-        let y1 = (y0 + cs).min(h);
+        // CTB width and height in this component's samples
+        let (w, h, csx, csy) = if c == 0 { (pic.width, pic.height, ctb, ctb) } else { (pic.cwidth, pic.cheight, ctb >> pic.sx, ctb >> pic.sy) };
+        let y0 = r * csy;
+        let y1 = (y0 + csy).min(h);
         out[c] = pic.planes[c][y0 * w..y1 * w].to_vec();
         for rx in (0..pic.wctb).filter(|_| !pic.draft) {
             let rs = r * pic.wctb + rx;
@@ -379,8 +384,8 @@ fn sao_row<S: Sample>(pic: &PicState<S>, r: usize) -> [Vec<S>; 3] {
             if p.type_idx[c] == 0 {
                 continue;
             }
-            let x0 = rx * cs;
-            let x1 = (x0 + cs).min(w);
+            let x0 = rx * csx;
+            let x1 = (x0 + csx).min(w);
             sao_ctb(pic, c, rs, x0, x1, y0, y1, w, h, &p, &mut out[c]);
         }
     }
@@ -403,14 +408,14 @@ fn sao_ctb<S: Sample>(
 ) {
     let bd = if c == 0 { pic.bd_y } else { pic.bd_c };
     let max = (1i32 << bd) - 1;
-    let sc = if c == 0 { 0 } else { 1 };
+    let (sx, sy) = if c == 0 { (0, 0) } else { (pic.sx as usize, pic.sy as usize) };
     let offs = p.offsets[c].map(|v| v as i32);
     // samples of CUs that must not be modified
-    let nofilter = |pic: &PicState<S>, x: usize, y: usize| pic.blk[((y << sc) >> 2) * pic.w4 + ((x << sc) >> 2)].flags & F_NOFILTER != 0;
+    let nofilter = |pic: &PicState<S>, x: usize, y: usize| pic.blk[((y << sy) >> 2) * pic.w4 + ((x << sx) >> 2)].flags & F_NOFILTER != 0;
     let any_nofilter = {
         let mut a = false;
-        for by in ((y0 << sc) >> 2)..(((y1 << sc) + 3) >> 2).min(pic.h4) {
-            for bx in ((x0 << sc) >> 2)..(((x1 << sc) + 3) >> 2).min(pic.w4) {
+        for by in ((y0 << sy) >> 2)..(((y1 << sy) + 3) >> 2).min(pic.h4) {
+            for bx in ((x0 << sx) >> 2)..(((x1 << sx) + 3) >> 2).min(pic.w4) {
                 a |= pic.blk[by * pic.w4 + bx].flags & F_NOFILTER != 0;
             }
         }
@@ -446,12 +451,12 @@ fn sao_ctb<S: Sample>(
     };
     // Neighbouring CTBs whose samples may not be used (other slice / tile without cross-boundary
     // filtering), checked per sample only near CTB borders.
-    let s = pic.log2_ctb as usize - sc;
+    let (ssx, ssy) = (pic.log2_ctb as usize - sx, pic.log2_ctb as usize - sy);
     let cur_slice = pic.ctb_slice[rs];
     let lf_cur = pic.slices[cur_slice as usize].lf_across;
     let cur_ts = pic.layout.rs_to_ts[rs];
     let cross_ok = |pic: &PicState<S>, xn: usize, yn: usize| -> bool {
-        let nrs = (yn >> s) * pic.wctb + (xn >> s);
+        let nrs = (yn >> ssy) * pic.wctb + (xn >> ssx);
         if nrs == rs {
             return true;
         }
@@ -528,14 +533,24 @@ fn sao_ctb<S: Sample>(
     }
 }
 
-/// Lanes of the SAO loops (16-bit arithmetic: samples are at most 12 bits, offsets 7 bits).
+/// Lanes of the SAO loops (16-bit arithmetic: samples up to 14 bits, offsets up to 31 << 4).
 const SAO_LANES: usize = 16;
+/// Largest sample value handled by the 16-bit lanes; deeper pictures use 32-bit arithmetic.
+const WIDE_SAMPLE_MAX: i32 = 16383;
 
 /// Edge offset of a run of samples whose two neighbours (`na`, `nb`) are all usable: per lane
 /// the sum of the two neighbour signs selects the offset (no table lookup), so the loop
 /// vectorises; bit-exact with the per-sample form.
 #[inline(always)]
 fn sao_edge_run<S: Sample>(cur: &[S], na: &[S], nb: &[S], out: &mut [S], by_sum: &[i32; 5], max: i32) {
+    if max > WIDE_SAMPLE_MAX {
+        // above 14 bits the 16-bit lanes would overflow: 32-bit arithmetic
+        for i in 0..cur.len() {
+            let (v, a, b) = (cur[i].to_i32(), na[i].to_i32(), nb[i].to_i32());
+            out[i] = S::from_i32((v + by_sum[(2 + (v - a).signum() + (v - b).signum()) as usize]).clamp(0, max));
+        }
+        return;
+    }
     let o = by_sum.map(|v| v as i16);
     let max = max as i16;
     let lane = |v: i16, a: i16, b: i16| -> S {
@@ -574,6 +589,14 @@ fn lanes_mut<S>(s: &mut [S], i: usize) -> Option<&mut [S; SAO_LANES]> {
 /// four offsets per lane.
 #[inline(always)]
 fn sao_band_run<S: Sample>(src: &[S], out: &mut [S], shift: u32, (band_pos, offs): (i32, [i32; 4]), max: i32) {
+    if max > WIDE_SAMPLE_MAX {
+        for i in 0..src.len() {
+            let v = src[i].to_i32();
+            let k = (((v >> shift) - band_pos) & 31) as usize;
+            out[i] = S::from_i32((v + offs.get(k).copied().unwrap_or(0)).clamp(0, max));
+        }
+        return;
+    }
     let o = offs.map(|v| v as i16);
     let (bp, max) = (band_pos as i16, max as i16);
     let lane = |v: i16| -> S {
@@ -601,7 +624,7 @@ fn sao_band_run<S: Sample>(src: &[S], out: &mut [S], shift: u32, (band_pos, offs
 fn publish_row<S: Sample>(pic: &mut PicState<S>, r: usize) {
     let ctb = 1usize << pic.log2_ctb;
     let (y0, y1) = (r * ctb, ((r + 1) * ctb).min(pic.height));
-    let (c0, c1) = (y0 / 2, y1.div_ceil(2));
+    let (c0, c1) = (y0 >> pic.sy, y1.div_ceil(1 << pic.sy));
     let (w, cw) = (pic.width, pic.cwidth);
     let w16 = pic.width.div_ceil(16);
     let rows16 = (y1 - y0).div_ceil(16);
@@ -747,5 +770,58 @@ mod luma_filter_tests {
             }
         }
         assert!(filtered > 1000, "only {filtered} edges filtered");
+    }
+}
+
+#[cfg(test)]
+mod sao_tests {
+    use super::*;
+
+    fn xorshift(mut s: u64) -> impl FnMut() -> u64 {
+        move || {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            s
+        }
+    }
+
+    /// Edge and band offset on samples of every depth up to 16 bits match the per-sample formulas
+    /// (the 16-bit lanes are used up to 14 bits, 32-bit arithmetic above).
+    #[test]
+    fn edge_and_band_offsets_are_exact_up_to_16_bits() {
+        let mut next = xorshift(0x1234_5678_9abc_def1);
+        for bd in [8u32, 10, 12, 14, 15, 16] {
+            let max = (1i32 << bd) - 1;
+            let scale = bd.saturating_sub(10);
+            for _ in 0..200 {
+                let n = 37;
+                let near = |next: &mut dyn FnMut() -> u64, v: &[u16]| -> Vec<u16> {
+                    v.iter().map(|&x| (x as i64 + (next() % 5) as i64 - 2).clamp(0, max as i64) as u16).collect()
+                };
+                let cur: Vec<u16> = (0..n).map(|_| (next() % (max as u64 + 1)) as u16).collect();
+                let na = near(&mut next, &cur);
+                let nb = near(&mut next, &cur);
+                let offs: [i32; 4] = std::array::from_fn(|_| ((next() % 63) as i32 - 31) << scale);
+                // edge offset
+                let by_sum = [offs[0], offs[1], 0, offs[2], offs[3]];
+                let mut out = vec![0u16; n];
+                sao_edge_run(&cur, &na, &nb, &mut out, &by_sum, max);
+                for i in 0..n {
+                    let (v, a, b) = (cur[i] as i32, na[i] as i32, nb[i] as i32);
+                    let s = (v - a).signum() + (v - b).signum();
+                    assert_eq!(out[i] as i32, (v + by_sum[(2 + s) as usize]).clamp(0, max), "edge bd {bd}");
+                }
+                // band offset
+                let band_pos = (next() % 32) as i32;
+                let mut out = vec![0u16; n];
+                sao_band_run(&cur, &mut out, bd - 5, (band_pos, offs), max);
+                for i in 0..n {
+                    let v = cur[i] as i32;
+                    let k = (((v >> (bd - 5)) - band_pos) & 31) as usize;
+                    assert_eq!(out[i] as i32, (v + offs.get(k).copied().unwrap_or(0)).clamp(0, max), "band bd {bd}");
+                }
+            }
+        }
     }
 }

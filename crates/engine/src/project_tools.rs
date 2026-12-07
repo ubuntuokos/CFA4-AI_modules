@@ -98,20 +98,11 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Import from Media Browser",
             &["File"],
             Some("Cmd+Alt+I"),
-            r#"{"paths":[str]?,"imageSequence":bool?}"#,
+            r#"{"paths":[str]?,"imageSequence":bool?,"bin":id?}"#,
             always,
-            |s, p| {
-                // the Media Browser's selection unless `paths` are given
-                let paths = match p.get("paths").and_then(Value::as_array) {
-                    Some(a) => a.clone(),
-                    None => s.browser.selection.iter().map(|x| json!(x)).collect(),
-                };
-                if paths.is_empty() {
-                    return Err(bad("file.importFromMediaBrowser", "select files in the Media Browser"));
-                }
-                let seq = p.get("imageSequence").and_then(Value::as_bool).unwrap_or(false);
-                s.execute("file.import", json!({"paths": paths, "imageSequence": seq}))
-            },
+            // AC-17 (István Horváth, 2026-12-05): the File item runs `mediaBrowser.import`, the command the
+            // Media Browser and a gesture call: the selection unless `paths` are given, a folder becomes a bin
+            |s, p| s.execute("mediaBrowser.import", p.clone()),
         ),
         // File ▸ Import with "Image Sequence" checked (the UI asks for the first frame).
         spec("file.importImageSequence", "Import Image Sequence…", &["File"], None, r#"{"path":str,"bin":binId?}"#, always, |s, p| {
@@ -193,6 +184,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         ),
         // ---------------- Help ----------------
         query("help.systemReport", "System Compatibility Report", &[], None, "{}", always, |_, _| Ok(system_report())),
+        query("help.writeSessionLog", "Write Session Log", &[], None, "{}", always, |s, _| write_session_log(s)),
     ]
 }
 
@@ -403,7 +395,7 @@ fn has_audio_selection(s: &Session) -> std::result::Result<(), String> {
         Err("select a clip with audio".into())
     }
 }
-fn is_offline(s: &Session, id: ItemId) -> bool {
+pub(crate) fn is_offline(s: &Session, id: ItemId) -> bool {
     media_of(&s.project, id).is_some_and(|(mid, m)| m.offline || s.media.offline_status(mid).is_some())
 }
 fn has_offline_selection(s: &Session) -> std::result::Result<(), String> {
@@ -679,6 +671,7 @@ fn new_from_template(s: &mut Session, p: &Value) -> Result<Value> {
     proj.root.name = name;
     s.project = std::sync::Arc::new(proj);
     s.history = Default::default();
+    s.voiceover.abandon();
     s.history.limit = 200;
     s.state = Session::default().state;
     s.state.active_sequence = s.project.sequences().next().map(|i| i.id);
@@ -786,6 +779,7 @@ pub fn project_subset(p: &Project, keep: &BTreeSet<ItemId>) -> Project {
     prune(&mut out.root, keep);
     out.transcripts.retain(|id, _| keep.contains(id));
     out.narrations.retain(|id, _| keep.contains(id));
+    out.objects.retain(|id, _| keep.contains(id));
     out.search_bins.clear();
     out
 }
@@ -891,7 +885,7 @@ fn pair_p(p: &Value, k: &str) -> Option<(f64, f64)> {
 pub const RENDERER_GPU: &str = "CFA4 GPU Acceleration (wgpu)";
 pub const RENDERER_SOFTWARE: &str = "CFA4 Software Only (CPU)";
 
-fn general_json(st: &cfa4_project::ProjectSettings) -> Value {
+pub(crate) fn general_json(st: &cfa4_project::ProjectSettings) -> Value {
     json!({
         "renderer": st.renderer,
         "renderers": [RENDERER_GPU, RENDERER_SOFTWARE],
@@ -1027,7 +1021,7 @@ fn inside(dir: &std::path::Path, root: &std::path::Path) -> bool {
 
 /// Remember the Scratch Disks folders chosen in this session, so projects naming them may use
 /// them later (see [`trusted_scratch`]).
-fn remember_scratch_folders(s: &mut Session, dirs: &[String]) {
+pub(crate) fn remember_scratch_folders(s: &mut Session, dirs: &[String]) {
     const KEEP: usize = 64;
     let mut prefs = s.prefs.clone();
     let list = &mut prefs.auto_save.scratch_folders;
@@ -1402,7 +1396,7 @@ pub fn system_report() -> Value {
         "family": std::env::consts::FAMILY,
         "arch": std::env::consts::ARCH,
         "cpuThreads": cpus,
-        "decoders": ["H.264 (AVC)", "H.265 (HEVC) Main / Main 10", "VP8", "VP9", "AV1 Main", "Apple ProRes", "Avid DNxHD / DNxHR", "Motion JPEG", "AAC-LC", "Opus", "PCM"],
+        "decoders": ["H.264 (AVC)", "H.265 (HEVC) Main / Main 10", "VP8", "VP9", "AV1 Main", "Apple ProRes", "Avid DNxHD / DNxHR", "Motion JPEG", "AAC-LC", "xHE-AAC (USAC)", "Opus", "PCM"],
         "containers": ["MP4 / MOV (ISO BMFF)", "Matroska / WebM", "WAV", "PNG / JPEG stills"],
         "exportFormats": formats,
         "speechToText": crate::transcript::speech_available(),
@@ -1411,6 +1405,26 @@ pub fn system_report() -> Value {
             {"name": "CPU", "ok": cpus >= 4, "detail": format!("{cpus} hardware threads{}", if cpus < 4 { " — 4 or more recommended for 1080p playback" } else { "" })},
         ],
     })
+}
+
+/// Where Reveal Log Files points: `<data dir>/Logs` (the temp folder without a data directory).
+pub fn logs_dir(s: &Session) -> std::path::PathBuf {
+    s.prefs_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("Logs")).unwrap_or_else(|| crate::temp_dir().join("CFA4 Logs"))
+}
+
+/// Help ▸ Reveal Log Files: this session's log (the system report, then the last 2000 commands
+/// of the journal) written into [`logs_dir`]; answers `{"path"}` for the frontend to show.
+fn write_session_log(s: &mut Session) -> Result<Value> {
+    let dir = logs_dir(s);
+    std::fs::create_dir_all(&dir).map_err(|e| EngineError::Other(format!("{}: {e}", dir.display())))?;
+    let path = dir.join(format!("session-{}.log", std::process::id()));
+    let mut text = format!("{}\n", system_report());
+    let skip = s.journal.len().saturating_sub(2000);
+    for (id, p) in s.journal.iter().skip(skip) {
+        text.push_str(&format!("{}\n", json!({"command": id, "params": p})));
+    }
+    std::fs::write(&path, text).map_err(|e| EngineError::Other(format!("{}: {e}", path.display())))?;
+    Ok(json!({"path": path.to_string_lossy()}))
 }
 
 #[cfg(test)]

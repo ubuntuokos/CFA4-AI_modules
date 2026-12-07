@@ -8,7 +8,8 @@ Decision and rules: [ADR 0002](../../docs/adr/ADR-0002-gstreamer-backend.md).
 
 - `probe()`: GStreamer version and whether each element of `CATALOGUE` is installed, with the
   plugin, package and licence the plugin declares. The catalogue covers the planned areas:
-  vendor-neutral hardware decoding and encoding (VA-API, Vulkan Video), Qt6 preview
+  vendor-neutral hardware decoding and encoding (VA-API, Vulkan Video), OpenMAX IL elements from
+  `gst-omx` where a vendor ships OpenMAX components ([cinema-codecs.md](../../docs/cinema-codecs.md)), Qt6 preview
   (`qml6glsink`), capture (PipeWire, V4L2) and general pipeline elements.
 - `discover(path, timeout)`: container, duration (exact `Tick`s), seekability and the video,
   audio and subtitle streams of a file, through GStreamer's `Discoverer`.
@@ -16,14 +17,15 @@ Decision and rules: [ADR 0002](../../docs/adr/ADR-0002-gstreamer-backend.md).
   audio at the requested rate, accurate seeks, sequential reads without seeking).
 - `register()`: makes GStreamer the engine's fallback backend (`cfa4_media::fallback`). The
   built-in openers stay first; GStreamer takes files they reject as unsupported, or open without
-  the video they carry (Ogg Theora + Vorbis opened as audio only), and adds `.ogv`, `.flv`, `.wmv`,
+  the video they carry (an Ogg file whose video codec the engine lacks, opened as audio only), and adds `.ogv`, `.flv`, `.wmv`,
   `.wma` and similar extensions to import. The apps call it at startup when built with their
   `gstreamer` feature (`cargo run -p cfa4 --features gstreamer`).
 
 ## Building
 
 The `gstreamer` feature is **off by default**, so the workspace builds and tests without
-GStreamer. Without the feature, every entry point returns `Error::Unavailable`.
+GStreamer. Release packages build with it (`packaging/linux/package.sh`) and take GStreamer from
+Ubuntu's archive as package dependencies (ADR 0002 step 6, owner decision 2026-10-25). Without the feature, every entry point returns `Error::Unavailable`.
 
 ```sh
 sudo apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-tools
