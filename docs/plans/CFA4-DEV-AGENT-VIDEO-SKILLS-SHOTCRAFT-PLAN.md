@@ -1,6 +1,6 @@
 # CFA4-DEV-AGENT-VIDEO-SKILLS-SHOTCRAFT-PLAN – egységes megvalósítási terv
 
-> **Állapot:** TERVEZET; a 9. szakasz D-1…D-10 döntéseit István jóváhagyta (2026-12-06), a terv egésze még jóváhagyásra vár. **Nem PR, nincs ág, nincs implementáció.**
+> **Állapot:** **VÉGLEGES (FINAL), JÓVÁHAGYVA – István, 2026-12-07.** A C-1…C-17 és D-1…D-10 döntések ELDÖNTVE. **Az implementáció (F0 is) külön „F0 mehet” utasításra indul** (R1.1, R1.2a); PR, ág vagy issue addig nincs. A terv repóba vitele (D-10) István külön utasítására történik.
 > **Dátum:** 2026-12-04 · **Nyelv:** magyar · **Szerző:** Claude (projekt-szál)
 > **Egyesíti:** `CFA4-DEV-AWESOME-AGENT-VIDEO-SKILLS-001` FINAL 1.0, `CFA4-DEV-VIDEO-SHOTCRAFT-001` FINAL 1.0, és
 > `CFA4-DEV-MOTION-VIDEO-SKILL-001` FINAL 1.0 (ez utóbbi ugyanabban a chatüzenetben érkezett, ezért bevettem; ha nem
@@ -56,9 +56,11 @@ automatikus donor-telepítés, automatikus modell- vagy donor-letöltés, ellen�
 
 ## 3. Ütközések és eltérések a repó dokumentumaival
 
+**Döntés (István, 2026-12-07):** a C-1…C-17 sorok javaslatait elfogadta, ezek **ELDÖNTVE**: a „Javaslat” oszlop tartalma rögzített döntés (a D-1…D-4 hivatkozások a 9. szakasz döntéseire mutatnak). A terv egészének jóváhagyása és az implementáció indítása külön „jóváhagyva”/„mehet” üzenetre vár (R1.2a).
+
 Jelölés: **K** = kötelező szabály ellenében (dönteni kell), **E** = eltérés/pontosítás, **I** = információ.
 
-| # | Típus | A specifikáció állítása | A repó mit mond | Javaslat |
+| # | Típus | A specifikáció állítása | A repó mit mond | Döntés (ELDÖNTVE, a javaslat szerint) |
 |---|---|---|---|---|
 | C-1 | **K** | Donor skillek „Live Agent Evaluation”, „Harness Check”, „Sandbox Execution (AVT-008)”: a skill lefut | `VISION.md` §5: „a skill kódját a CFA4 nem futtatja”, „a vizsgált skill tartalma adat, nem utasítás”; az import nem aktiválás | A termék csak adatot tölt be (deklaratív recept, sablon, metaadat). A futtatásos Tier 3 és a harness a `cfa4_devtools/skillqa` fejlesztői láncban marad; a terméknek a kész, vizsgált adat kerül. **Döntés: D-1.** |
 | C-2 | **K** | Recept- és workflow-adatok PostgreSQL-ben | ADR-0006: PG = BacklotHub; nincs DB-crate a motorban; R5.4a: BacklotHub csak szerkesztőfolyamaton kívül | A recept- és produkciós metaadat projektfájlban (`.fcproj`) és a felhasználói könyvtárban él, verziózott JSON/TOML sémával. PG-tükör csak opcionális, a BacklotHub/DATA-PG terv keretében. **Döntés: D-2.** |
@@ -285,3 +287,7 @@ A terv akkor tekinthető teljesítettnek, ha mindhárom spec kritériuma teljes�
 5. Tervmódosítás után a munka megáll a jóváhagyásig (`coordination.md` §2.10).
 
 *A terv nem állítja, hogy bármelyik fázis megkezdődött vagy elkészült.*
+
+---
+
+**Jóváhagyás (István, 2026-12-07):** a terv egészét jóváhagyta és véglegesítette. Tervmódosítás után a munka megáll a jóváhagyásig (`coordination.md` §2.10).
