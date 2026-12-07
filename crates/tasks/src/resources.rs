@@ -14,9 +14,10 @@
 
 use std::path::Path;
 
-use cfa4_accel::{GpuMemory, GpuMemoryReport, Inventory, Vendor};
+use cfa4_route::{Inventory, Vendor};
 use serde::{Deserialize, Serialize};
 
+use crate::gpumem::{GpuMemory, GpuMemoryReport};
 use crate::system::{self, Pressure};
 
 /// One GPU, nominal part.
@@ -169,13 +170,32 @@ pub fn sample() -> Snapshot {
 /// The same under `root` (tests point it at a synthetic tree). Nominal is read again every time,
 /// so the monitor sees a GPU disappear or a cgroup limit change.
 pub fn sample_root(root: &Path) -> Snapshot {
-    let inventory = cfa4_accel::probe::probe_root(root);
-    let (gpu_memory, gpu_notes) = cfa4_accel::memory::gpu_memory_root(root, &inventory);
-    sample_from(root, &inventory, &gpu_memory, gpu_notes)
+    let inventory = cfa4_route::probe::probe(root);
+    let nodes = gpu_nodes(root, &inventory);
+    let (gpu_memory, gpu_notes) = crate::gpumem::gpu_memory_root(root, &nodes);
+    sample_from(root, &inventory, &nodes, &gpu_memory, gpu_notes)
 }
 
-fn sample_from(root: &Path, inventory: &Inventory, gpu_memory: &[GpuMemory], gpu_notes: Vec<String>) -> Snapshot {
-    let mut notes = inventory.notes.clone();
+/// The render node of each GPU in the inventory, in inventory order. A route device is named
+/// `gpu:<node>` (the case the router writes may differ from the kernel's); the node is the
+/// directory of `sys/class/drm` that matches it ignoring case, else the name as written (an
+/// NVIDIA GPU without a render node has no sysfs entry and stays unknown until NVML reports).
+fn gpu_nodes(root: &Path, inventory: &Inventory) -> Vec<String> {
+    let names: Vec<String> = std::fs::read_dir(root.join("sys").join("class").join("drm"))
+        .map(|rd| rd.flatten().filter_map(|e| e.file_name().into_string().ok()).take(512).collect())
+        .unwrap_or_default();
+    inventory
+        .gpus()
+        .map(|d| {
+            let id = d.id.to_string();
+            let node = id.strip_prefix("gpu:").unwrap_or(&id);
+            names.iter().find(|n| n.eq_ignore_ascii_case(node)).cloned().unwrap_or_else(|| node.to_owned())
+        })
+        .collect()
+}
+
+fn sample_from(root: &Path, inventory: &Inventory, nodes: &[String], gpu_memory: &[GpuMemory], gpu_notes: Vec<String>) -> Snapshot {
+    let mut notes = inventory.notes().to_vec();
     notes.extend(gpu_notes);
     let mem = system::meminfo(root);
     if mem.total.is_none() {
@@ -193,17 +213,17 @@ fn sample_from(root: &Path, inventory: &Inventory, gpu_memory: &[GpuMemory], gpu
     };
     let mut gpus_nominal = Vec::new();
     let mut gpus_current = Vec::new();
-    for device in inventory.gpus() {
-        let mem = gpu_memory.iter().find(|m| m.node == device.node);
+    for (device, node) in inventory.gpus().zip(nodes) {
+        let mem = gpu_memory.iter().find(|m| &m.node == node);
         gpus_nominal.push(GpuNominal {
-            node: device.node.clone(),
+            node: node.clone(),
             vendor: device.vendor,
-            driver: device.driver.clone(),
+            driver: device.driver.clone().unwrap_or_default(),
             vram_total_bytes: mem.and_then(|m| m.vram_total_bytes),
             drives_display: mem.and_then(|m| m.drives_display),
         });
         gpus_current.push(GpuCurrent {
-            node: device.node.clone(),
+            node: node.clone(),
             vram_used_bytes: mem.and_then(|m| m.vram_used_bytes),
             busy_percent: mem.and_then(|m| m.busy_percent),
         });

@@ -43,7 +43,8 @@ pub trait VideoDecoder: Send {
     /// Draft decoding for reduced-resolution playback (off by default; see
     /// [`cfa4_media::cancel::with_draft`]): samples fed from now on may be decoded with
     /// shortcuts that only change pictures nothing references, which come out flagged
-    /// [`DecodedFrame::draft`]. Decoders without such a mode ignore it.
+    /// [`DecodedFrame::draft`]; an intra-only decoder may decode at a lower resolution and
+    /// scale the picture back up (JPEG 2000). Decoders without such a mode ignore it.
     fn set_draft(&mut self, _on: bool) {}
     /// Made with fewer worker threads than a decoder for playback gets, because it was made for
     /// background work ([`cfa4_media::cancel::with_background`]). A request for a monitor
@@ -302,29 +303,46 @@ impl H264Decoder {
         Self { avcc: Vec::new(), dec: cfa4_h264::Decoder::with_threads(threads), length_size: 0, draft: false, threads }
     }
     fn convert(p: cfa4_h264::Picture) -> DecodedFrame {
+        use cfa4_h264::Plane;
         use std::sync::Arc;
         let draft = p.draft;
         let (w, h) = (p.width as usize, p.height as usize);
         let (cw, ch) = (p.chroma_width as usize, p.chroma_height as usize);
-        let y = tight_plane(p.y, p.y_stride, w, h);
-        let u = tight_plane(p.u, p.uv_stride, cw, ch);
-        let v = tight_plane(p.v, p.uv_stride, cw, ch);
+        let (ys, uvs) = (p.y_stride, p.uv_stride);
+        // monochrome pictures come with neutral 4:2:0 chroma planes
+        let chroma = match p.chroma_format {
+            3 => cfa4_frame::Chroma::C444,
+            2 => cfa4_frame::Chroma::C422,
+            _ => cfa4_frame::Chroma::C420,
+        };
+        let wide = |pl: Plane| -> Vec<u16> {
+            match pl {
+                Plane::U16(v) => v,
+                Plane::U8(v) => v.into_iter().map(u16::from).collect(),
+            }
+        };
+        let data = match (p.y, p.u, p.v) {
+            (Plane::U8(y), Plane::U8(u), Plane::U8(v)) => cfa4_frame::PixelData::Yuv8 {
+                planes: [Arc::new(tight_plane(y, ys, w, h)), Arc::new(tight_plane(u, uvs, cw, ch)), Arc::new(tight_plane(v, uvs, cw, ch))],
+                chroma,
+                alpha: None,
+            },
+            (y, u, v) => cfa4_frame::PixelData::Yuv16 {
+                planes: [Arc::new(tight_plane(wide(y), ys, w, h)), Arc::new(tight_plane(wide(u), uvs, cw, ch)), Arc::new(tight_plane(wide(v), uvs, cw, ch))],
+                chroma,
+                bits: p.bit_depth as u32,
+                alpha: None,
+            },
+        };
         let color = vui_color(p.width, p.height, p.color.primaries, p.color.matrix, p.color.transfer, p.color.full_range);
         let par = sar_par(p.sar);
-        let frame = VideoFrame {
-            width: p.width,
-            height: p.height,
-            data: cfa4_frame::PixelData::Yuv8 { planes: [Arc::new(y), Arc::new(u), Arc::new(v)], chroma: cfa4_frame::Chroma::C420, alpha: None },
-            color,
-            par,
-            pts: cfa4_time::Tick::ZERO,
-        };
+        let frame = VideoFrame { width: p.width, height: p.height, data, color, par, pts: cfa4_time::Tick::ZERO, layout: Default::default() };
         DecodedFrame { pts: p.pts, frame, draft }
     }
 }
 
-/// An H.264 decoder error as a [`CodecError`]: a feature the decoder does not implement (High
-/// 4:2:2, field pictures...) is [`CodecError::Unsupported`], so the media pool shows the
+/// An H.264 decoder error as a [`CodecError`]: a feature the decoder does not implement
+/// (monochrome, slice groups...) is [`CodecError::Unsupported`], so the media pool shows the
 /// unreadable slate instead of a black picture (#626); anything else is a decode error.
 fn h264_error(e: cfa4_h264::Error) -> CodecError {
     match e {
@@ -411,6 +429,11 @@ impl HevcDecoder {
         let (w, h) = (p.width as usize, p.height as usize);
         let (cw, ch) = (p.chroma_width as usize, p.chroma_height as usize);
         let (ys, uvs) = (p.y_stride, p.uv_stride);
+        let chroma = match p.chroma_format {
+            3 => cfa4_frame::Chroma::C444,
+            2 => cfa4_frame::Chroma::C422,
+            _ => cfa4_frame::Chroma::C420,
+        };
         let wide = |pl: Plane| -> Vec<u16> {
             match pl {
                 Plane::U16(v) => v,
@@ -420,19 +443,19 @@ impl HevcDecoder {
         let data = match (p.y, p.u, p.v) {
             (Plane::U8(y), Plane::U8(u), Plane::U8(v)) => cfa4_frame::PixelData::Yuv8 {
                 planes: [Arc::new(tight_plane(y, ys, w, h)), Arc::new(tight_plane(u, uvs, cw, ch)), Arc::new(tight_plane(v, uvs, cw, ch))],
-                chroma: cfa4_frame::Chroma::C420,
+                chroma,
                 alpha: None,
             },
             (y, u, v) => cfa4_frame::PixelData::Yuv16 {
                 planes: [Arc::new(tight_plane(wide(y), ys, w, h)), Arc::new(tight_plane(wide(u), uvs, cw, ch)), Arc::new(tight_plane(wide(v), uvs, cw, ch))],
-                chroma: cfa4_frame::Chroma::C420,
+                chroma,
                 bits: p.bit_depth,
                 alpha: None,
             },
         };
         let color = vui_color(p.width, p.height, p.color.primaries, p.color.matrix, p.color.transfer, p.color.full_range);
         let par = sar_par(p.sar);
-        let frame = VideoFrame { width: p.width, height: p.height, data, color, par, pts: cfa4_time::Tick::ZERO };
+        let frame = VideoFrame { width: p.width, height: p.height, data, color, par, pts: cfa4_time::Tick::ZERO, layout: Default::default() };
         DecodedFrame { pts: p.pts, frame, draft: p.draft }
     }
 }
@@ -495,15 +518,7 @@ pub struct Vp9Decoder {
 
 /// Colour primaries from an ISO/IEC 23091-2 code.
 pub(crate) fn primaries_from_code(c: u8) -> Option<cfa4_color::Primaries> {
-    use cfa4_color::Primaries;
-    match c {
-        1 => Some(Primaries::Bt709),
-        5 => Some(Primaries::Bt601_625),
-        6 => Some(Primaries::Bt601_525),
-        9 => Some(Primaries::Bt2020),
-        12 => Some(Primaries::P3D65),
-        _ => None,
-    }
+    cfa4_color::Primaries::from_code(c)
 }
 
 impl Vp9Decoder {
@@ -527,14 +542,17 @@ impl Vp9Decoder {
         let color = crate::hw_frame::vp9_color(p.width, p.height, p.color.color_space, p.color.full_range, self.transfer, self.primaries);
         let (pts, draft) = (p.pts, p.draft);
         if p.color.color_space == 7 {
-            // RGB (profiles 1 / 3, 4:4:4): the planes carry G, B, R.
-            let shift = p.bit_depth - 8;
-            let mut rgba = Vec::with_capacity(w * h * 4);
-            for i in 0..w * h {
-                rgba.extend_from_slice(&[(p.v.get(i) >> shift) as u8, (p.y.get(i) >> shift) as u8, (p.u.get(i) >> shift) as u8, 255]);
-            }
-            let mut frame = VideoFrame::rgba8(p.width, p.height, rgba);
-            frame.color = cfa4_color::ColorInfo { range: Range::Full, transfer: cfa4_color::Transfer::Srgb, ..color };
+            // RGB (profiles 1 / 3, 4:4:4): the planes carry G, B, R; 10 / 12 bits stay planar
+            // R'G'B' (CFA4-PROCODEC-002 1b)
+            let plane = |pl: &Plane| -> Vec<u16> {
+                match pl {
+                    Plane::U8(v) => v.iter().take(w * h).map(|&x| u16::from(x)).collect(),
+                    Plane::U16(v) => v.iter().take(w * h).copied().collect(),
+                }
+            };
+            let data = crate::j2k::rgb_data([plane(&p.v), plane(&p.y), plane(&p.u)], p.bit_depth, None);
+            let color = cfa4_color::ColorInfo { range: Range::Full, transfer: cfa4_color::Transfer::Srgb, ..color };
+            let frame = VideoFrame { width: p.width, height: p.height, data, color, par: (1, 1), pts: cfa4_time::Tick::ZERO, layout: Default::default() };
             return Some(DecodedFrame { pts, frame, draft });
         }
         // 4:4:0 has no frame format of its own: chroma rows are repeated to 4:4:4.
@@ -572,7 +590,11 @@ impl Vp9Decoder {
         // render_size (the intended display size) is not applied: the container's display
         // dimensions / pixel aspect describe the presentation.
         let par = (1, 1);
-        Some(DecodedFrame { pts, frame: VideoFrame { width: p.width, height: p.height, data, color, par, pts: cfa4_time::Tick::ZERO }, draft })
+        Some(DecodedFrame {
+            pts,
+            frame: VideoFrame { width: p.width, height: p.height, data, color, par, pts: cfa4_time::Tick::ZERO, layout: Default::default() },
+            draft,
+        })
     }
 }
 
@@ -627,7 +649,7 @@ impl Vp8Decoder {
         // color_space 0 is BT.601 YUV (RFC 6386 9.2), studio swing; a container's Colour wins
         let color = cfa4_color::ColorInfo { matrix: cfa4_color::Matrix::Bt601, ..cfa4_color::ColorInfo::REC709 };
         let data = PixelData::Yuv8 { planes: [Arc::new(p.y), Arc::new(p.u), Arc::new(p.v)], chroma: Chroma::C420, alpha: None };
-        let frame = VideoFrame { width: p.width, height: p.height, data, color, par: (1, 1), pts: cfa4_time::Tick::ZERO };
+        let frame = VideoFrame { width: p.width, height: p.height, data, color, par: (1, 1), pts: cfa4_time::Tick::ZERO, layout: Default::default() };
         DecodedFrame { pts: p.pts, frame, draft: false }
     }
 }
@@ -697,7 +719,11 @@ impl Av1Decoder {
         } else {
             cfa4_frame::PixelData::Yuv16 { planes: [Arc::new(y), Arc::new(u), Arc::new(v)], chroma, bits: p.bit_depth as u32, alpha: None }
         };
-        DecodedFrame { pts, frame: VideoFrame { width: p.width, height: p.height, data, color, par: (1, 1), pts: cfa4_time::Tick::ZERO }, draft }
+        DecodedFrame {
+            pts,
+            frame: VideoFrame { width: p.width, height: p.height, data, color, par: (1, 1), pts: cfa4_time::Tick::ZERO, layout: Default::default() },
+            draft,
+        }
     }
 }
 
@@ -781,6 +807,14 @@ impl VideoDecoder for ProResDecoder {
             color,
             par: (1, 1),
             pts: cfa4_time::Tick::ZERO,
+            layout: cfa4_frame::FrameLayout {
+                field_order: match f.interlace {
+                    cfa4_prores::Interlace::Progressive => cfa4_frame::FieldOrder::Progressive,
+                    cfa4_prores::Interlace::TopFieldFirst => cfa4_frame::FieldOrder::TopFirst,
+                    cfa4_prores::Interlace::BottomFieldFirst => cfa4_frame::FieldOrder::BottomFirst,
+                },
+                ..Default::default()
+            },
         };
         Ok(vec![DecodedFrame { pts, frame, draft: false }])
     }
@@ -837,7 +871,7 @@ pub fn apv_to_video_frame(f: cfa4_apv::Frame) -> VideoFrame {
     } else {
         cfa4_frame::PixelData::Yuv16 { planes: [Arc::new(f.y), Arc::new(cb), Arc::new(cr)], chroma, bits: f.bit_depth as u32, alpha: f.alpha.map(Arc::new) }
     };
-    VideoFrame { width: f.width, height: f.height, data, color, par: (1, 1), pts: cfa4_time::Tick::ZERO }
+    VideoFrame { width: f.width, height: f.height, data, color, par: (1, 1), pts: cfa4_time::Tick::ZERO, layout: Default::default() }
 }
 
 impl VideoDecoder for ApvDecoder {
@@ -862,10 +896,60 @@ pub fn apv_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 }
 
 /// Our DNxHD / DNxHR (VC-3) decoder (every frame is intra; macroblock rows decode in parallel).
-pub struct DnxDecoder;
+///
+/// By default it decodes by SMPTE ST 2019-1. `ffmpeg_compat` decodes as FFmpeg does, for files
+/// FFmpeg wrote (CFA4-DNX-SPEC-001 R5; [`written_by_ffmpeg`]).
+#[derive(Default)]
+pub struct DnxDecoder {
+    pub ffmpeg_compat: bool,
+}
 
-/// Convert a decoded VC-3 frame to a [`VideoFrame`]. RGB (4:4:4) frames are converted to
-/// BT.709 video-range Y'CbCr 4:4:4 at the coded depth.
+/// Interpret Footage ▸ DNx conventions for one source (CFA4-DNX-SPEC-001 R5): FFmpeg's, the
+/// standard's, or (by default) as the source detects from its container.
+#[derive(Debug, Default)]
+pub(crate) struct DnxChoice(std::sync::atomic::AtomicU8);
+
+impl DnxChoice {
+    pub(crate) fn set(&self, ffmpeg: Option<bool>) {
+        let v = match ffmpeg {
+            None => 0,
+            Some(false) => 1,
+            Some(true) => 2,
+        };
+        self.0.store(v, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// FFmpeg's conventions? The choice, or `detected` when there is none.
+    pub(crate) fn ffmpeg(&self, detected: bool) -> bool {
+        match self.0.load(std::sync::atomic::Ordering::Relaxed) {
+            1 => false,
+            2 => true,
+            _ => detected,
+        }
+    }
+}
+
+/// Did FFmpeg write this MXF file? From the Identification set's company / product (`FFmpeg`,
+/// `Lavf…`). FFmpeg's MXF muxer records no encoder, so this cannot tell FFmpeg-encoded essence
+/// from essence FFmpeg only rewrapped (CFA4-DNX-SPEC-001 R5, owner decision 2026-11-25).
+pub fn written_by_ffmpeg<'a>(tags: impl IntoIterator<Item = &'a str>) -> bool {
+    tags.into_iter().any(|t| {
+        let t = t.trim();
+        t.starts_with("Lavf") || t.eq_ignore_ascii_case("FFmpeg") || t.starts_with("FFmpeg ")
+    })
+}
+
+/// Did FFmpeg (libavcodec) encode this QuickTime / MP4 stream? From the sample entry's compressor
+/// name, which FFmpeg sets to `Lavc… <encoder>` (`Lavc <encoder>` when bit-exact) and keeps on a
+/// stream copy. The muxer's `©too` (`Lavf…`) is not enough: FFmpeg writes it on every file, also on
+/// a rewrapped standard stream (CFA4-DNX-SPEC-001 R5, owner decision 2026-11-25).
+pub fn encoded_by_ffmpeg(compressor_name: &str) -> bool {
+    compressor_name.trim().starts_with("Lavc")
+}
+
+/// Convert a decoded VC-3 frame to a [`VideoFrame`]. RGB (4:4:4) frames stay R'G'B': their
+/// video-range codes are expanded to full range at the coded depth (one code to one code, so
+/// nothing is lost) and returned as planar R'G'B' (RGBA8 at 8 bits).
 pub fn dnx_to_video_frame(f: cfa4_dnx::Frame) -> VideoFrame {
     use std::sync::Arc;
     let chroma = match f.chroma {
@@ -878,43 +962,63 @@ pub fn dnx_to_video_frame(f: cfa4_dnx::Frame) -> VideoFrame {
         color.matrix = cfa4_color::Matrix::Bt2020Ncl;
         color.primaries = cfa4_color::Primaries::Bt2020;
     }
-    let (mut y, mut cb, mut cr) = (f.y, f.cb, f.cr);
-    if f.rgb {
-        // planes hold G, B, R (video range); derive Y'CbCr with the stream's matrix
-        let (kr, kb) = color.matrix.kr_kb();
-        let kg = 1.0 - kr - kb;
-        let s = (1u32 << (f.bit_depth - 8)) as f32;
-        let max = ((1u32 << f.bit_depth) - 1) as f32;
-        let c = 224.0 / 219.0;
-        for i in 0..y.len() {
-            let (g, b, r) = (y[i] as f32, cb[i] as f32, cr[i] as f32);
-            let yy = kr * r + kg * g + kb * b;
-            let u = (b - yy) / (2.0 * (1.0 - kb)) * c + 128.0 * s;
-            let v = (r - yy) / (2.0 * (1.0 - kr)) * c + 128.0 * s;
-            y[i] = (yy + 0.5).clamp(0.0, max) as u16;
-            cb[i] = (u + 0.5).clamp(0.0, max) as u16;
-            cr[i] = (v + 0.5).clamp(0.0, max) as u16;
-        }
-    }
-    let par = match f.par {
-        (n, d) if n > 0 && d > 0 => (n as u32, d as u32),
-        // thin rasters (1440 / 960 wide) are anamorphic 16:9
-        _ if matches!(f.cid, 1244 | 1259 | 1260) => (4, 3),
-        _ if f.cid == 1258 => (4, 3),
-        _ => (1, 1),
+    let field_order = match f.interlace {
+        cfa4_dnx::Interlace::Progressive => cfa4_frame::FieldOrder::Progressive,
+        cfa4_dnx::Interlace::TopFieldFirst => cfa4_frame::FieldOrder::TopFirst,
     };
+    let layout = cfa4_frame::FrameLayout { field_order, ..Default::default() };
+    let par = dnx_par(&f);
+    if f.rgb {
+        color.range = cfa4_color::Range::Full;
+        let data = dnx_rgb_data(f.y, f.cb, f.cr, f.alpha, f.bit_depth, f.width as usize * f.height as usize);
+        return VideoFrame { width: f.width, height: f.height, data, color, par, pts: cfa4_time::Tick::ZERO, layout };
+    }
+    let (y, cb, cr) = (f.y, f.cb, f.cr);
     let data = if f.bit_depth == 8 {
         let to8 = |p: Vec<u16>| Arc::new(p.into_iter().map(|v| v as u8).collect::<Vec<u8>>());
         cfa4_frame::PixelData::Yuv8 { planes: [to8(y), to8(cb), to8(cr)], chroma, alpha: f.alpha.map(to8) }
     } else {
         cfa4_frame::PixelData::Yuv16 { planes: [Arc::new(y), Arc::new(cb), Arc::new(cr)], chroma, bits: f.bit_depth as u32, alpha: f.alpha.map(Arc::new) }
     };
-    VideoFrame { width: f.width, height: f.height, data, color, par, pts: cfa4_time::Tick::ZERO }
+    VideoFrame { width: f.width, height: f.height, data, color, par, pts: cfa4_time::Tick::ZERO, layout }
+}
+
+/// Pixel aspect ratio of a VC-3 frame: signalled, or implied by the thin rasters.
+fn dnx_par(f: &cfa4_dnx::Frame) -> (u32, u32) {
+    match f.par {
+        (n, d) if n > 0 && d > 0 => (n as u32, d as u32),
+        // thin rasters (1440 / 960 wide) are anamorphic 16:9
+        _ if matches!(f.cid, 1244 | 1259 | 1260 | 1258) => (4, 3),
+        _ => (1, 1),
+    }
+}
+
+/// Full-range R'G'B' pixel data of `n` pixels from VC-3 planes in coded order G, B, R
+/// (video range, `bits` deep) and a full-range alpha. Video range spans fewer codes than full
+/// range, so the expansion keeps every code distinct; codes outside video range clip. Packed by
+/// the shared [`crate::j2k::rgb_data`] (RGBA at 8 bits, [`cfa4_frame::PixelData::Rgb16`] above).
+fn dnx_rgb_data(g: Vec<u16>, b: Vec<u16>, r: Vec<u16>, alpha: Option<Vec<u16>>, bits: u8, n: usize) -> cfa4_frame::PixelData {
+    let bits = u32::from(bits.clamp(8, 16));
+    let s = f64::from(1u32 << (bits - 8));
+    let max = f64::from((1u32 << bits) - 1);
+    let (lo, span) = (16.0 * s, 219.0 * s);
+    let full = |p: Vec<u16>| -> Vec<u16> {
+        let mut out: Vec<u16> = p.into_iter().take(n).map(|v| ((f64::from(v) - lo) / span * max).round().clamp(0.0, max) as u16).collect();
+        out.resize(n, 0);
+        out
+    };
+    let alpha = alpha.map(|mut a| {
+        a.resize(n, max as u16);
+        a.iter_mut().for_each(|v| *v = (*v).min(max as u16));
+        a
+    });
+    crate::j2k::rgb_data([full(r), full(g), full(b)], bits, alpha)
 }
 
 impl VideoDecoder for DnxDecoder {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
-        let f = cfa4_dnx::decode_frame(sample).map_err(|e| CodecError::Decode(e.to_string()))?;
+        let opts = cfa4_dnx::DecodeOptions { ffmpeg_compat: self.ffmpeg_compat, ..Default::default() };
+        let f = cfa4_dnx::decode_frame_with(sample, &opts).map_err(|e| CodecError::Decode(e.to_string()))?;
         Ok(vec![DecodedFrame { pts, frame: dnx_to_video_frame(f), draft: false }])
     }
     fn flush(&mut self) -> Vec<DecodedFrame> {
@@ -930,7 +1034,163 @@ impl VideoDecoder for DnxDecoder {
 }
 
 pub fn dnx_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
-    matches!(e.codec, CodecConfig::Dnx { .. }).then(|| Ok(Box::new(DnxDecoder) as Box<dyn VideoDecoder>))
+    matches!(e.codec, CodecConfig::Dnx { .. }).then(|| Ok(Box::new(DnxDecoder::default()) as Box<dyn VideoDecoder>))
+}
+
+/// Our DV decoder (`cfa4-dv`: DV25 / DVCAM, DVCPRO 25 / 50, DVCPRO HD; every frame is intra,
+/// video segments decode in parallel).
+pub struct DvDecoder {
+    dec: cfa4_dv::Decoder,
+}
+
+impl Default for DvDecoder {
+    fn default() -> Self {
+        Self { dec: cfa4_dv::Decoder::new() }
+    }
+}
+
+/// Colour of DV: BT.601 matrix, video range; SMPTE 170M primaries at 525 lines, BT.470 BG at 625.
+pub fn dv_color(system: cfa4_dv::System) -> cfa4_color::ColorInfo {
+    let primaries = match system {
+        cfa4_dv::System::Lines525 => cfa4_color::Primaries::Bt601_525,
+        cfa4_dv::System::Lines625 => cfa4_color::Primaries::Bt601_625,
+    };
+    cfa4_color::ColorInfo { matrix: cfa4_color::Matrix::Bt601, primaries, ..cfa4_color::ColorInfo::REC709 }
+}
+
+/// Colour of a DV profile: BT.709 for DVCPRO HD (SMPTE 370M), [`dv_color`] for standard
+/// definition.
+pub fn dv_profile_color(p: &cfa4_dv::Profile) -> cfa4_color::ColorInfo {
+    if p.format == cfa4_dv::Format::DvcproHd { cfa4_color::ColorInfo::REC709 } else { dv_color(p.system) }
+}
+
+/// What a container's stream info shows for DV, read from its first frame: the format name, the
+/// pixel format the decoder returns (4:1:1 enters as 4:2:2), the sample aspect and the colour.
+pub struct DvStreamInfo {
+    pub profile: cfa4_dv::Profile,
+    pub codec: String,
+    pub pixel_format: String,
+    pub par: (u32, u32),
+    pub color: cfa4_color::ColorInfo,
+}
+
+pub fn dv_stream_info(first_frame: &[u8]) -> Option<DvStreamInfo> {
+    let profile = cfa4_dv::probe(first_frame)?;
+    let codec = match profile.format {
+        cfa4_dv::Format::Dv25 => "DV",
+        cfa4_dv::Format::Dvcpro25 => "DVCPRO 25",
+        cfa4_dv::Format::Dvcpro50 => "DVCPRO 50",
+        cfa4_dv::Format::DvcproHd => "DVCPRO HD",
+    };
+    let codec = if profile.is_supported() { codec.to_string() } else { format!("{codec} (unsupported)") };
+    let pixel_format = match profile.chroma {
+        cfa4_dv::ChromaFormat::Yuv420 => "YUV 4:2:0 8-bit",
+        cfa4_dv::ChromaFormat::Yuv411 | cfa4_dv::ChromaFormat::Yuv422 => "YUV 4:2:2 8-bit",
+    }
+    .to_string();
+    Some(DvStreamInfo { par: profile.sample_aspect(), color: dv_profile_color(&profile), codec, pixel_format, profile })
+}
+
+/// Convert a decoded DV picture to a [`VideoFrame`]. CFA4 has no 4:1:1 frame type (owner
+/// decision, 2026-11-01): 4:1:1 pictures are upsampled to 4:2:2.
+pub fn dv_to_video_frame(p: cfa4_dv::Picture) -> VideoFrame {
+    use std::sync::Arc;
+    let par = p.profile.sample_aspect();
+    let color = dv_profile_color(&p.profile);
+    let (chroma, cb, cr) = match p.chroma_422() {
+        Some((cb, cr)) => (cfa4_frame::Chroma::C422, cb, cr),
+        None => {
+            let c = match p.profile.chroma {
+                cfa4_dv::ChromaFormat::Yuv420 => cfa4_frame::Chroma::C420,
+                _ => cfa4_frame::Chroma::C422,
+            };
+            (c, p.cb, p.cr)
+        }
+    };
+    let data = cfa4_frame::PixelData::Yuv8 { planes: [Arc::new(p.y), Arc::new(cb), Arc::new(cr)], chroma, alpha: None };
+    // standard-definition DV is interlaced, bottom field first (IEC 61834-2, SMPTE 314M); the HD
+    // profiles say nothing here and keep the default
+    let field_order = if p.profile.format == cfa4_dv::Format::DvcproHd { cfa4_frame::FieldOrder::Progressive } else { cfa4_frame::FieldOrder::BottomFirst };
+    let layout = cfa4_frame::FrameLayout { field_order, ..Default::default() };
+    VideoFrame { width: p.width, height: p.height, data, color, par, pts: cfa4_time::Tick::ZERO, layout }
+}
+
+impl VideoDecoder for DvDecoder {
+    fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
+        let p = self.dec.decode(sample).map_err(|e| match e {
+            cfa4_dv::Error::Unsupported(_) => CodecError::Unsupported(e.to_string()),
+            _ => CodecError::Decode(e.to_string()),
+        })?;
+        Ok(vec![DecodedFrame { pts, frame: dv_to_video_frame(p), draft: false }])
+    }
+    fn flush(&mut self) -> Vec<DecodedFrame> {
+        Vec::new()
+    }
+    fn reset(&mut self) {}
+    fn name(&self) -> &str {
+        "CFA4 DV"
+    }
+    fn intra_only(&self) -> bool {
+        true
+    }
+    fn is_random_access(&self, _sample: &[u8]) -> Option<bool> {
+        Some(true)
+    }
+}
+
+pub fn dv_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
+    matches!(e.codec, CodecConfig::Dv { .. }).then(|| Ok(Box::new(DvDecoder::default()) as Box<dyn VideoDecoder>))
+}
+
+/// Our GoPro CineForm (CFHD) decoder (intra samples; channels reconstruct in parallel).
+pub struct CineformDecoder;
+
+/// Convert a decoded CineForm frame to a [`VideoFrame`]: 4:2:2 YUV as is (video range, BT.601
+/// for SD and BT.709 above), full-range RGB(A) as R'G'B' at the coded depth (planar
+/// [`cfa4_frame::PixelData::Rgb16`] above 8 bits) with straight alpha.
+pub fn cineform_to_video_frame(f: cfa4_cineform::Frame) -> Result<VideoFrame> {
+    use std::sync::Arc;
+    let bits = u32::from(f.bit_depth);
+    let mut planes = f.planes.into_iter().map(|p| p.data);
+    let (Some(a), Some(b), Some(c)) = (planes.next(), planes.next(), planes.next()) else {
+        return Err(CodecError::Decode("CineForm frame without three planes".into()));
+    };
+    let alpha = planes.next();
+    let mut color = cfa4_color::ColorInfo::REC709;
+    let data = match f.format {
+        cfa4_cineform::EncodedFormat::Yuv422 => {
+            // the bitstream carries no matrix: BT.601 for SD, BT.709 for HD, as other decoders do
+            color.matrix = cfa4_frame::default_matrix(f.width, f.height);
+            cfa4_frame::PixelData::Yuv16 { planes: [Arc::new(a), Arc::new(b), Arc::new(c)], chroma: cfa4_frame::Chroma::C422, bits, alpha: alpha.map(Arc::new) }
+        }
+        _ => {
+            // planes hold full-range R, G, B (CFA4-PROCODEC-002 1b: kept as they are)
+            color.range = cfa4_color::Range::Full;
+            crate::j2k::rgb_data([a, b, c], bits, alpha)
+        }
+    };
+    Ok(VideoFrame { width: f.width, height: f.height, data, color, par: (1, 1), pts: cfa4_time::Tick::ZERO, layout: Default::default() })
+}
+
+impl VideoDecoder for CineformDecoder {
+    fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
+        let f = cfa4_cineform::decode_frame(sample).map_err(|e| CodecError::Decode(e.to_string()))?;
+        Ok(vec![DecodedFrame { pts, frame: cineform_to_video_frame(f)?, draft: false }])
+    }
+    fn flush(&mut self) -> Vec<DecodedFrame> {
+        Vec::new()
+    }
+    fn reset(&mut self) {}
+    fn name(&self) -> &str {
+        "CFA4 CineForm"
+    }
+    fn intra_only(&self) -> bool {
+        true
+    }
+}
+
+pub fn cineform_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
+    matches!(e.codec, CodecConfig::Cineform).then(|| Ok(Box::new(CineformDecoder) as Box<dyn VideoDecoder>))
 }
 
 /// Our MPEG-1 / MPEG-2 video decoder (Main / 4:2:2 profile, field and frame pictures).
@@ -996,6 +1256,16 @@ pub fn mpeg2_to_video_frame(p: cfa4_mpeg2v::Picture) -> VideoFrame {
         color,
         par: if par.0 > 0 && par.1 > 0 { par } else { (1, 1) },
         pts: cfa4_time::Tick::ZERO,
+        // ISO/IEC 13818-2: a picture that is not a progressive frame is two fields in the order
+        // top_field_first says; chroma sits at type 0 (MPEG-2 4:2:0)
+        layout: cfa4_frame::FrameLayout {
+            field_order: match (p.progressive_frame, p.top_field_first) {
+                (true, _) => cfa4_frame::FieldOrder::Progressive,
+                (false, true) => cfa4_frame::FieldOrder::TopFirst,
+                (false, false) => cfa4_frame::FieldOrder::BottomFirst,
+            },
+            chroma_location: cfa4_frame::ChromaLocation::Left,
+        },
     }
 }
 
@@ -1088,6 +1358,13 @@ fn esds_object_type(raw: &[u8]) -> Option<u8> {
     raw.get(p).copied()
 }
 
+/// Uncompressed QuickTime / MP4 video (`raw ` 24-bit RGB, `2vuy`, `v210`, #2340).
+pub fn raw_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
+    let v = e.video.as_ref()?;
+    let format = RawFormat::from_mov(e.format.0, v.depth)?;
+    Some(RawVideoDecoder::new(format, u32::from(v.width), u32::from(v.height), false).map(|d| Box::new(d) as Box<dyn VideoDecoder>))
+}
+
 pub fn mpeg2_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
     match &e.codec {
         CodecConfig::Unknown { fourcc, raw } if is_mpeg2_entry(&fourcc.0, raw) => {
@@ -1162,6 +1439,11 @@ pub enum RawFormat {
     Nv12,
     /// Luma only (`Y800`, `GREY`, `Y8  `).
     Gray8,
+    /// 24-bit R, G, B; rows unpadded (QuickTime `raw ` at depth 24).
+    Rgb24,
+    /// 10-bit 4:2:2 Y'CbCr, six pixels in four little-endian words, rows padded to 128 bytes
+    /// (QuickTime `v210`); shown at 8 bits.
+    V210,
 }
 
 impl RawFormat {
@@ -1187,13 +1469,25 @@ impl RawFormat {
         })
     }
 
+    /// The layout of a QuickTime / MP4 video sample entry (`raw ` RGB at depth 24, `2vuy`, `v210`).
+    pub fn from_mov(fourcc: [u8; 4], depth: u16) -> Option<RawFormat> {
+        match (&fourcc, depth) {
+            (b"raw ", 24) => Some(RawFormat::Rgb24),
+            (b"2vuy", _) => Some(RawFormat::Uyvy),
+            (b"v210", _) => Some(RawFormat::V210),
+            // the YUV FourCCs of a Matroska `V_UNCOMPRESSED` track (`UncompressedFourCC`)
+            _ => Self::from_avi(fourcc, 0).filter(|f| !matches!(f, RawFormat::Bgr24 | RawFormat::Bgrx32)),
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
-            RawFormat::Bgr24 => "Uncompressed RGB 24-bit",
+            RawFormat::Bgr24 | RawFormat::Rgb24 => "Uncompressed RGB 24-bit",
             RawFormat::Bgrx32 => "Uncompressed RGB 32-bit",
             RawFormat::Yuy2 | RawFormat::Uyvy => "Uncompressed YUV 4:2:2",
             RawFormat::I420 | RawFormat::Yv12 | RawFormat::Nv12 => "Uncompressed YUV 4:2:0",
             RawFormat::Gray8 => "Uncompressed greyscale",
+            RawFormat::V210 => "Uncompressed YUV 4:2:2 10-bit",
         }
     }
 }
@@ -1225,6 +1519,7 @@ impl RawVideoDecoder {
             color: vui_color(self.width, self.height, 2, 2, 2, false),
             par: (1, 1),
             pts: cfa4_time::Tick::ZERO,
+            layout: Default::default(),
         }
     }
 
@@ -1247,6 +1542,42 @@ impl RawVideoDecoder {
                     }
                 }
                 VideoFrame::rgba8(self.width, self.height, rgba)
+            }
+            RawFormat::Rgb24 => {
+                let stride = w * 3;
+                if s.len() < stride * h {
+                    return Err(short());
+                }
+                let mut rgba = Vec::with_capacity(w * h * 4);
+                for px in s.get(..stride * h).unwrap_or_default().as_chunks::<3>().0 {
+                    rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
+                }
+                VideoFrame::rgba8(self.width, self.height, rgba)
+            }
+            RawFormat::V210 => {
+                // 6 pixels per 16 bytes; each row padded to a multiple of 128 bytes (48 pixels)
+                let stride = w.div_ceil(48) * 128;
+                if s.len() < stride * h {
+                    return Err(short());
+                }
+                let (mut y, mut u, mut v) = (Vec::with_capacity(w * h), Vec::with_capacity(cw * h), Vec::with_capacity(cw * h));
+                for row in s.chunks_exact(stride).take(h) {
+                    // the row's 10-bit samples in order: Cb Y Cr Y Cb Y Cr Y …, kept at 8 bits
+                    let mut comps = row.as_chunks::<4>().0.iter().flat_map(|b| {
+                        let word = u32::from_le_bytes(*b);
+                        [word & 0x3ff, (word >> 10) & 0x3ff, (word >> 20) & 0x3ff].map(|c| (c >> 2) as u8)
+                    });
+                    for x in 0..cw {
+                        let (Some(cb), Some(y0), Some(cr), Some(y1)) = (comps.next(), comps.next(), comps.next(), comps.next()) else { break };
+                        u.push(cb);
+                        v.push(cr);
+                        y.push(y0);
+                        if 2 * x + 1 < w {
+                            y.push(y1);
+                        }
+                    }
+                }
+                self.yuv([y, u, v], cfa4_frame::Chroma::C422)
             }
             RawFormat::Yuy2 | RawFormat::Uyvy => {
                 let stride = cw * 4;

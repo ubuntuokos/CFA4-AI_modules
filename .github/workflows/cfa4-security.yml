@@ -1,28 +1,27 @@
-name: CFA4 security scanning
+name: CFA4 security scanning (Semgrep, OSV)
 
-# Stage 2 of the CFA4 quality and security gate.
-# - Semgrep: CFA4 project rules in .semgrep/ (blocking, non-compiling, every PR).
-# - CodeQL: python and GitHub Actions on every PR (no build); Rust on main, weekly,
-#   manually or with the `cfa4-full-validation` label, because the Rust extractor
-#   analyses the whole 400k-line workspace (AGENTS.md: automatic PR checks stay quick).
-# - OSV-Scanner: lockfile-based vulnerability report for every ecosystem (report-only;
-#   the blocking Rust advisory check is cargo-deny in cfa4-gate.yml).
+# Complements codeql.yml; nothing here compiles CFA4 code.
+# - Semgrep: CFA4 project rules in .semgrep/ (blocking): network listeners only on loopback,
+#   no shell command execution, no `unsafe` outside crates/platform (docs/rules/never-crash.md §0).
+# - OSV-Scanner: lockfile vulnerability report for every ecosystem (report-only;
+#   the blocking Rust advisory check is cargo-deny).
 # Results go to GitHub code scanning (Security tab and PR annotations) as SARIF.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    branches: [main]
+  merge_group:
   push:
     branches: [main]
   schedule:
-    - cron: "41 4 * * 1"   # weekly full scan
+    - cron: "41 4 * * 1"   # weekly
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: cfa4-security-${{ github.ref }}
+  group: cfa4-security-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -32,7 +31,7 @@ jobs:
   semgrep:
     name: Semgrep (CFA4 rules)
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       security-events: write

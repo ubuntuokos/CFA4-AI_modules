@@ -1,0 +1,60 @@
+# CFA4 QC profile: broadcast delivery by EBU R 128 (programme loudness).
+#
+# Owner-approved bounds (2026-11-28): programme loudness -23 LUFS +-0.5 (EBU R 128 / Tech 3341
+# permit +-0.5; +-1 is accepted with a warning), maximum true peak -1 dBTP (R 128), no
+# clipped samples. Duration, frame count and A/V end are judged to one frame at 25 fps (40 ms).
+# A starting point for a broadcaster's own spec: copy the file, change the id and bounds, and
+# raise `version` whenever a bound changes: reports record id, version and the file's SHA-256.
+schema = "cfa4-qc-profile/1"
+id = "broadcast-ebu-r128"
+version = 1
+title = "Broadcast delivery (EBU R 128)"
+description = "Broadcast: full decode, frame count and duration against the render plan, programme loudness -23 LUFS +-0.5, true peak at most -1 dBTP, loudness range reported, and a human review."
+human_review = "mandatory"
+
+[checks."probe.open"]
+[checks."probe.video"]
+[checks."probe.color"]
+requirement = "optional"
+[checks."probe.audio"]
+[checks."probe.consistency"]
+
+[checks."integrity.decode"]
+[checks."integrity.frameCount"]
+pass = { min = 0.0, max = 0.0 }
+[checks."integrity.duration"]
+# one frame at 25 fps is 40 ms
+pass = { min = -40.0, max = 40.0 }
+accept = { min = -80.0, max = 80.0 }
+[checks."integrity.frames"]
+[checks."integrity.avOffset"]
+pass = { min = -40.0, max = 40.0 }
+accept = { min = -100.0, max = 100.0 }
+[checks."integrity.streams"]
+
+[checks."audio.silence"]
+requirement = "optional"
+[checks."audio.clipping"]
+pass = { max = 0.0 }
+[checks."audio.truePeak"]
+pass = { max = -1.0 }
+[checks."audio.loudness"]
+pass = { min = -23.5, max = -22.5 }
+accept = { min = -24.0, max = -22.0 }
+[checks."audio.loudnessRange"]
+requirement = "optional"
+pass = { max = 20.0 }
+[checks."audio.layout"]
+
+[checks."video.contactSheet"]
+requirement = "optional"
+[checks."video.black"]
+requirement = "optional"
+[checks."video.clipBlack"]
+requirement = "optional"
+pass = { max = 1.0 }
+accept = { max = 5.0 }
+[checks."video.clipWhite"]
+requirement = "optional"
+pass = { max = 1.0 }
+accept = { max = 5.0 }

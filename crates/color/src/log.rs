@@ -4,7 +4,8 @@
 //! scene-linear reflectance (18 % grey = 0.18) and *signal* is the curve's own normalised domain:
 //!
 //! * [`Domain::CodeValue`]: the specification is written in 10-bit code values / 1023 (full
-//!   scale). Sony, Panasonic, ARRI and DJI publish their curves this way (S-Log3 black = 95/1023).
+//!   scale). Sony, Panasonic, ARRI, DJI and RED publish their curves this way (S-Log3 black =
+//!   95/1023; RED's Log3G10 is written directly in full-scale 0..1).
 //! * [`Domain::Ire`]: the specification is written in "IRE" (video-range normalised: 0 = code 64,
 //!   1 = code 940). Canon publishes Canon Log 2/3 this way; Apple Log is treated the same.
 //!
@@ -42,11 +43,28 @@ pub enum LogCurve {
     AppleLog,
     /// DJI D-Log.
     DLog,
+    /// RED Log3G10.
+    Log3G10,
+    /// Fujifilm F-Log.
+    FLog,
+    /// Fujifilm F-Log2 (also the curve of F-Log2 C).
+    FLog2,
 }
 
 impl LogCurve {
-    pub const ALL: [LogCurve; 8] =
-        [LogCurve::SLog3, LogCurve::VLog, LogCurve::CLog2, LogCurve::CLog3, LogCurve::LogC3, LogCurve::LogC4, LogCurve::AppleLog, LogCurve::DLog];
+    pub const ALL: [LogCurve; 11] = [
+        LogCurve::SLog3,
+        LogCurve::VLog,
+        LogCurve::CLog2,
+        LogCurve::CLog3,
+        LogCurve::LogC3,
+        LogCurve::LogC4,
+        LogCurve::AppleLog,
+        LogCurve::DLog,
+        LogCurve::Log3G10,
+        LogCurve::FLog,
+        LogCurve::FLog2,
+    ];
 
     pub fn domain(self) -> Domain {
         match self {
@@ -65,6 +83,9 @@ impl LogCurve {
             LogCurve::LogC4 => "ARRI LogC4",
             LogCurve::AppleLog => "Apple Log",
             LogCurve::DLog => "DJI D-Log",
+            LogCurve::Log3G10 => "RED Log3G10",
+            LogCurve::FLog => "Fujifilm F-Log",
+            LogCurve::FLog2 => "Fujifilm F-Log2",
         }
     }
 
@@ -79,6 +100,9 @@ impl LogCurve {
             LogCurve::LogC4 => logc4_encode(x),
             LogCurve::AppleLog => apple_log_encode(x),
             LogCurve::DLog => dlog_encode(x),
+            LogCurve::Log3G10 => log3g10_encode(x),
+            LogCurve::FLog => fujifilm_encode(&FLOG, x),
+            LogCurve::FLog2 => fujifilm_encode(&FLOG2, x),
         }
     }
 
@@ -93,6 +117,9 @@ impl LogCurve {
             LogCurve::LogC4 => logc4_decode(y),
             LogCurve::AppleLog => apple_log_decode(y),
             LogCurve::DLog => dlog_decode(y),
+            LogCurve::Log3G10 => log3g10_decode(y),
+            LogCurve::FLog => fujifilm_decode(&FLOG, y),
+            LogCurve::FLog2 => fujifilm_decode(&FLOG2, y),
         }
     }
 
@@ -262,6 +289,51 @@ pub fn dlog_decode(y: f64) -> f64 {
     if y <= 0.14 { (y - 0.0929) / 6.025 } else { (10f64.powf(3.896_16 * y - 2.277_52) - 0.0108) / 0.9892 }
 }
 
+// ---------------------------------------------------------------- RED Log3G10
+// RED, "White Paper on REDWideGamutRGB and Log3G10" (Form 915-0187 Rev B, 2017): 18 % grey → 1/3,
+// 10 stops above it (184.32) → 1.0, a linear extension with the gradient at zero below −0.01.
+
+const LOG3G10: (f64, f64, f64, f64) = (0.224_282, 155.975_327, 0.01, 15.1927);
+
+pub fn log3g10_encode(x: f64) -> f64 {
+    let (a, b, c, g) = LOG3G10;
+    let x = x + c;
+    if x < 0.0 { x * g } else { a * (x * b + 1.0).log10() }
+}
+pub fn log3g10_decode(y: f64) -> f64 {
+    let (a, b, c, g) = LOG3G10;
+    if y < 0.0 { y / g - c } else { (10f64.powf(y / a) - 1.0) / b - c }
+}
+
+// ---------------------------------------------------------------- Fujifilm F-Log / F-Log2
+// Fujifilm, "GFX ETERNA Technical Guide - White Paper" v1.01 (2026), F-Log / F-Log2 C / F-Log2
+// conversion formulas (the same as the F-Log and F-Log2 data sheets). `in` is scene-linear
+// reflection, `out` 10-bit code value / 1023: 0 % → 95, 18 % → 470 (F-Log) / 400 (F-Log2).
+
+/// a, b, c, d, e, f, cut1 (encoding: scene-linear), cut2 (decoding: signal).
+struct Fujifilm {
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+    e: f64,
+    f: f64,
+    cut1: f64,
+    cut2: f64,
+}
+
+const FLOG: Fujifilm =
+    Fujifilm { a: 0.555_556, b: 0.009_468, c: 0.344_676, d: 0.790_453, e: 8.735_631, f: 0.092_864, cut1: 0.000_89, cut2: 0.100_537_775_223_865 };
+const FLOG2: Fujifilm =
+    Fujifilm { a: 5.555_556, b: 0.064_829, c: 0.245_281, d: 0.384_316, e: 8.799_461, f: 0.092_864, cut1: 0.000_889, cut2: 0.100_686_685_370_811 };
+
+fn fujifilm_encode(k: &Fujifilm, x: f64) -> f64 {
+    if x >= k.cut1 { k.c * (k.a * x + k.b).log10() + k.d } else { k.e * x + k.f }
+}
+fn fujifilm_decode(k: &Fujifilm, y: f64) -> f64 {
+    if y >= k.cut2 { 10f64.powf((y - k.d) / k.c) / k.a - k.b / k.a } else { (y - k.f) / k.e }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -317,6 +389,25 @@ mod tests {
         // DJI D-Log: 0 → 0.0929, 18 % → 0.398 (white paper).
         close(LogCurve::DLog.encode(0.0), 0.0929, 1e-9, "D-Log 0");
         close(LogCurve::DLog.encode(0.18), 0.398, 0.002, "D-Log 18%");
+        // RED Log3G10: the white paper's mapping table (six decimals).
+        for (x, y) in [(-0.01, 0.0), (0.0, 0.091_551), (0.18, 0.333_333), (1.0, 0.493_449), (184.322, 1.0)] {
+            close(LogCurve::Log3G10.encode(x), y, 6e-7, "Log3G10 table");
+        }
+        close(LogCurve::Log3G10.decode(1.0 / 3.0), 0.18, 1e-5, "Log3G10 mid grey");
+        close(LogCurve::Log3G10.peak_linear(), 184.32, 0.01, "Log3G10 peak");
+        // below −0.01 the line continues with the gradient at zero
+        close(LogCurve::Log3G10.encode(-0.11), -0.1 * 15.1927, 1e-12, "Log3G10 negative");
+        close(LogCurve::Log3G10.decode(-1.0), -1.0 / 15.1927 - 0.01, 1e-12, "Log3G10 negative decode");
+        // Fujifilm (white paper code-value table): 0 % → 95, 18 % → 470 / 400, 90 % → 705 / 570.
+        close(cv(LogCurve::FLog, 0.0), 95.0, 0.5, "F-Log 0%");
+        close(cv(LogCurve::FLog, 0.18), 470.0, 0.5, "F-Log 18%");
+        close(cv(LogCurve::FLog, 0.9), 705.0, 0.6, "F-Log 90%");
+        close(cv(LogCurve::FLog2, 0.0), 95.0, 0.5, "F-Log2 0%");
+        close(cv(LogCurve::FLog2, 0.18), 400.0, 0.5, "F-Log2 18%");
+        close(cv(LogCurve::FLog2, 0.9), 570.0, 0.5, "F-Log2 90%");
+        // the decoding cut is where the encoding's two pieces meet (within the published rounding)
+        close(LogCurve::FLog.encode(0.000_89), 0.100_537_775_223_865, 2e-4, "F-Log cut");
+        close(LogCurve::FLog2.encode(0.000_889), 0.100_686_685_370_811, 2e-4, "F-Log2 cut");
     }
 
     #[test]

@@ -21,7 +21,7 @@
 //! user is told before starting (ACS 4.1, SDK host report version 4 `outlook`), and a path's
 //! golden-output check (SDK manifest version 7, `validated.golden`) must lie within its tolerance.
 
-use cfa4_accel::Vendor;
+use cfa4_route::Vendor;
 use serde::{Deserialize, Serialize};
 
 use crate::class::{RamProfile, ram_profile};

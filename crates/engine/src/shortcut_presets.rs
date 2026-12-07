@@ -18,6 +18,20 @@ pub const CFA4_PANEL: &[Entry] = &[
     ("edit.undo", "Left", "History"),
     ("edit.redo", "Right", "History"),
     ("sequence.close", "Cmd+W", "Timeline"),
+    // AC-17 (István Horváth, 2026-12-05): the V-19 gesture commands get a key beside their menu item.
+    // Audio, targeted tracks: Sequence ▸ Mute / Solo Targeted Audio. The first pair (`Ctrl+Alt+M` /
+    // `Ctrl+Alt+S`) collided off macOS with `Cmd+Alt+M` (`markers.clearCurrent`) and `Cmd+Alt+S`
+    // (`file.saveCopy`); István chose `Alt+Shift+U` / `Alt+Shift+S` on every platform (2026-12-05).
+    ("timeline.toggleMuteTargetedAudio", "Alt+Shift+U", ""),
+    ("timeline.toggleSoloTargetedAudio", "Alt+Shift+S", ""),
+    // Clip ▸ Apply Effect / Remove Effect (the Qt GUI fills `effect` / `clip` + `index` from the panels)
+    ("effects.applySelected", "Alt+Shift+E", ""),
+    ("effects.removeSelected", "Cmd+Alt+Shift+E", ""),
+    // File ▸ Media Browser: the keys act only while the Media Browser has focus
+    ("mediaBrowser.goBack", "Alt+Left", "Media Browser"),
+    ("mediaBrowser.goForward", "Alt+Right", "Media Browser"),
+    ("mediaBrowser.goUp", "Alt+Up", "Media Browser"),
+    ("mediaBrowser.toggleFavorite", "Alt+Shift+F", "Media Browser"),
 ];
 
 /// Premiere Pro's default keyboard (macOS) mapped onto CFA4 commands. CFA4 Default takes
@@ -264,6 +278,7 @@ pub const PREMIERE: &[Entry] = &[
     ("source.open", "Shift+O", "Project"),
     ("edit.undo", "Left", "History"),
     ("edit.redo", "Right", "History"),
+    ("history.deleteRedoable", "Backspace", "History"),
 ];
 
 /// Premiere's panel-scoped default keys for the keyboard-only commands (M3.12). CFA4 Default
@@ -289,6 +304,8 @@ pub const PREMIERE_PANEL: &[Entry] = &[
     ("timeline.decreaseAudioHeight", "Alt+-", "Timeline"),
     ("timeline.nextScreen", "PageDown", "Timeline"),
     ("timeline.prevScreen", "PageUp", "Timeline"),
+    ("sequence.setWorkAreaIn", "Alt+[", "Timeline"),
+    ("sequence.setWorkAreaOut", "Alt+]", "Timeline"),
     ("graphics.nudgeLeft", "Cmd+Left", "Program"),
     ("graphics.nudgeRight", "Cmd+Right", "Program"),
     ("graphics.nudgeUp", "Cmd+Up", "Program"),
@@ -350,9 +367,26 @@ pub const PREMIERE_PANEL: &[Entry] = &[
     ("captions.merge", "Alt+M", "Text"),
     ("captions.split", "Alt+S", "Text"),
     ("playback.loop", "Cmd+L", "Audio Track Mixer"),
+    ("mixer.showHideTracks", "Cmd+Alt+T", "Audio Track Mixer"),
+    ("mixer.meterInputOnly", "Ctrl+Shift+I", "Audio Track Mixer"),
     ("playback.toggle", "Space", "Metadata"),
     ("playback.loop", "Cmd+L", "Metadata"),
     ("mediaBrowser.openInSource", "Shift+O", "Media Browser"),
+];
+
+/// Ids in the tables that only the Qt6 GUI runs (its own commands, `python/cfa4_qt/main_window.py`
+/// `local_commands`): the egui UI, frozen in CFA4, has no command for them, so its keyboard test
+/// accepts them by this list instead of reporting them as dangling.
+pub const QT_ONLY: &[&str] = &[
+    "mixer.showHideTracks",
+    "mixer.meterInputOnly",
+    // AC-17: the Qt GUI's menu and key forms of V-19 commands that need parameters the panels supply
+    "effects.applySelected",
+    "effects.removeSelected",
+    "mediaBrowser.goBack",
+    "mediaBrowser.goForward",
+    "mediaBrowser.goUp",
+    "mediaBrowser.toggleFavorite",
 ];
 
 /// The whole "Premiere Pro Compatible" table: [`PREMIERE`] plus [`PREMIERE_PANEL`].

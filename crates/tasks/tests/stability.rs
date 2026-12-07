@@ -7,7 +7,7 @@
 //! - a task that cannot resume is never started a second time;
 //! - nothing panics, whatever the caller sends (stale versions, wrong owners, unknown ids).
 
-use cfa4_accel::Vendor;
+use cfa4_route::Vendor;
 use cfa4_tasks::budget::{Budget, BudgetSettings};
 use cfa4_tasks::manager::{Class, GpuRequest, Request};
 use cfa4_tasks::resources::{Current, GpuCurrent, GpuNominal, Nominal};

@@ -1,5 +1,4 @@
-//! Bit-exactness against ffmpeg's decoder on libx265 / VideoToolbox fixtures (skipped when ffmpeg is
-//! absent).
+//! Bit-exactness against ffmpeg's decoder on libx265 fixtures (skipped when ffmpeg is absent).
 
 mod common;
 
@@ -56,10 +55,23 @@ fixture_tests!(
     open_gop,
     keyint5_idr,
     odd_1918x1078,
+    mono_intra,
+    mono_inter,
+    mono_main10,
+    mono_lossless,
+    c422_intra_main10,
+    c422_main10,
+    c422_main,
+    c422_tu4,
+    c422_lossless,
+    c444_intra,
+    c444_main,
+    c444_main12,
+    c444_tu4,
+    c444_scaling_list,
+    main12,
     hd_1080p,
     uhd_4k_main10,
-    vt_main,
-    vt_main10,
 );
 
 /// Draft mode: sub-layer non-reference pictures skip deblocking and SAO and are flagged; every

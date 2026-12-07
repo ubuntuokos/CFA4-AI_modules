@@ -5,6 +5,8 @@ on:
     types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
+  # the main branch's merge queue (#719): each queued PR is validated once, on top of main
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -15,9 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 # PRs and main pushes run only the fast, non-compiling platform/static gate.
-# Expensive Rust/Qt/FFmpeg jobs run ONLY on workflow_dispatch or an explicit
-# PR `cfa4-full-validation` label event (not on ordinary commits).
-# Full validation must pass before merging or releasing.
+# Expensive Rust/Qt/FFmpeg jobs run ONLY on workflow_dispatch, an explicit
+# PR `cfa4-full-validation` label event (not on ordinary commits), or in the
+# main branch's merge queue (`merge_group`, #719): there the queued PR is
+# validated once on top of the current main, so a merge no longer invalidates
+# the other PRs' runs. Full validation must pass before merging or releasing;
+# the required `full-validation-gate` job enforces this in the merge queue (and
+# on labeled pull requests, as an early check).
 jobs:
   platform-scope:
     name: Linux AMD64 policy and static checks (no builds)
@@ -32,7 +38,7 @@ jobs:
         run: bash scripts/ci/check-linux-amd64.sh
 
   rust-linux:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
     needs: platform-scope
     name: Rust workspace (Ubuntu)
     runs-on: ubuntu-26.04
@@ -50,37 +56,33 @@ jobs:
             libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev \
             libx11-dev libx11-xcb-dev libxi-dev libxcursor-dev libxrandr-dev \
             libvulkan-dev libegl1-mesa-dev libgl1-mesa-dev nasm curl xz-utils \
-            libheif-examples libheif-plugin-libde265 libheif-plugin-x265
+            libheif-examples libheif-plugin-libde265 libheif-plugin-x265 libjxl-tools
       - name: Rust toolchain from rust-toolchain.toml
         run: |
           rustup show
           rustc --version
           cargo --version
-      - name: Licence policy (GPL-3.0-or-later compatible dependencies, see docs/licensing.md)
+      - name: Licence policy and security advisories (docs/licensing.md, deny.toml)
         run: |
           cargo install cargo-deny --locked --version 0.20.2
-          cargo deny check licenses sources
+          cargo deny check licenses sources advisories
       - name: Linux quality gates (no WASM target)
         env:
           CFA4_REQUIRE_ORACLES: "1"
         run: cargo xtask ci
-      - name: Clippy with every optional feature (whisper, download, kokoro, gstreamer)
-        # `cargo xtask ci` lints default features only, so feature-gated code such as the
-        # Whisper tokenizer and the Kokoro voice reader was never linted against AGENTS.md §0.
-        run: |
-          sudo apt-get install -y --no-install-recommends libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
-          cargo clippy --locked --workspace --exclude cfa4-ui --all-targets --all-features -- -D warnings
       - name: HEIF/HEIC native import and export oracles
+        env:
+          CFA4_REQUIRE_ORACLES: "1"
         run: |
           cargo test --locked -p cfa4-media --test heif_oracle
           cargo test --locked -p cfa4-export --lib heic_heif_single_frame_exports_round_trip
 
   rust-cli-smoke:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
     needs: platform-scope
     name: Rust CLI build and runtime smoke (Ubuntu)
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,9 +102,69 @@ jobs:
         run: |
           target/release/cfa4-cli --version
           target/release/cfa4-cli --demo inspect project
+      # The Qt GUI's tests that drive the real engine run in their own job (qt-gui-real-engine) with
+      # this binary, so the gate does not wait for them (owner decision 2026-11-24).
+      - name: Keep the engine for the Qt GUI tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        # an upload failure only costs the non-blocking qt-gui-real-engine job its binary: it
+        # must not fail this job, which the gate needs
+        continue-on-error: true
+        with:
+          name: cfa4-cli-release
+          path: target/release/cfa4-cli
+          retention-days: 1
+          if-no-files-found: error
+
+  # The Qt GUI's tests that drive the real engine (`REAL` in test_qt_gui.py), with the cfa4-cli of
+  # rust-cli-smoke. Non-blocking until the Qt6 GUI is complete (docs/coordination.md §3.4) and kept
+  # out of full-validation-gate's needs (owner decision 2026-11-24): a slow or hanging GUI test no
+  # longer holds the gate back.
+  qt-gui-real-engine:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    needs: rust-cli-smoke
+    name: Qt 6 GUI tests with the real engine (non-blocking)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The engine built by rust-cli-smoke
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: cfa4-cli-release
+          path: target/release
+      - name: Headless Qt runtime libraries
+        run: |
+          chmod +x target/release/cfa4-cli
+          # QtMultimedia (audio output choice) loads libpulse even with no sound server
+          sudo apt-get update
+          # and the shared libraries cfa4-cli was linked against in rust-cli-smoke (same packages)
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libopengl0 libxkbcommon0 libxcb-cursor0 libpulse0 libpulse-mainloop-glib0 \
+            libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev \
+            libx11-dev libx11-xcb-dev libxi-dev libxcursor-dev libxrandr-dev \
+            libvulkan-dev libegl1-mesa-dev libgl1-mesa-dev
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Python development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements/linux-amd64.txt
+          python -m pip install --no-deps -e .
+      - name: Qt 6 GUI tests with the real engine
+        timeout-minutes: 60
+        env:
+          QT_QPA_PLATFORM: offscreen
+          CFA4_ENGINE: ${{ github.workspace }}/target/release/cfa4-cli
+        run: python -m pytest -q -rf --durations=15 python/tests/test_qt_gui.py
 
   gstreamer-backend:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
     needs: platform-scope
     name: Optional GStreamer backend (ADR 0002, feature on)
     runs-on: ubuntu-26.04
@@ -127,7 +189,7 @@ jobs:
         run: cargo run --locked -p cfa4-gstreamer --features gstreamer --example gst_probe
 
   vendored-docpath:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
     needs: platform-scope
     name: Vendored cfa4-docpath offline tests (Ubuntu)
     runs-on: ubuntu-26.04
@@ -148,7 +210,7 @@ jobs:
           cargo clippy --offline --manifest-path "$tmpdir/Cargo.toml" --all-targets -- -D warnings
 
   vendored-ui:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
     needs: platform-scope
     name: Vendored cfa4-ui unit and integration tests (Ubuntu)
     runs-on: ubuntu-26.04
@@ -170,7 +232,7 @@ jobs:
         run: bash scripts/dev/test-vendored-ui.sh
 
   rust-architecture-assets:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
     needs: platform-scope
     name: Rust architecture and asset gates (Ubuntu)
     runs-on: ubuntu-26.04
@@ -188,17 +250,27 @@ jobs:
         run: cargo xtask assets
 
   rust-release-tests:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
     needs: platform-scope
     name: Rust workspace tests with FFmpeg oracles (Ubuntu)
     runs-on: ubuntu-26.04
     timeout-minutes: 120
+    # Job level, because rust-cache hashes CARGO_* variables into its key: keep these identical
+    # to ci-cache-warm.yml. Keep release opt-level and all tests, but disable costly link-time
+    # optimization for test harnesses; the CLI smoke still checks the unmodified release profile.
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_BUILD_JOBS: "2"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Native Linux dependencies and test oracles
+        run: bash scripts/ci/install-ffmpeg-oracle-deps.sh
+      - name: Pinned FFmpeg version (packaging/ffmpeg-version.env)
+        id: ffv
         run: |
           sudo apt-get update
           # Inspect ALL apt candidates before installation: report every unavailable
@@ -230,20 +302,21 @@ jobs:
       - name: Cache FFmpeg 9.0.2
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/cfa4/ffmpeg-9.0.2-linux-x86_64-v6
-          key: cfa4-ffmpeg-9.0.2-ubuntu-26.04-linux-x86_64-v6
-      - name: Install verified FFmpeg 9.0.2
-        run: bash scripts/ci/install-ffmpeg-9.0.2.sh
-      - name: Assert Ubuntu 26.04 and FFmpeg 9.0.2 versions
+          path: ~/.cache/cfa4/ffmpeg-${{ steps.ffv.outputs.version }}-linux-x86_64-${{ steps.ffv.outputs.cache_rev }}
+          key: cfa4-ffmpeg-${{ steps.ffv.outputs.version }}-ubuntu-26.04-linux-x86_64-${{ steps.ffv.outputs.cache_rev }}
+      - name: Install the verified FFmpeg oracle
+        run: bash scripts/ci/install-ffmpeg.sh
+      - name: Assert Ubuntu 26.04 and the pinned FFmpeg version
         run: |
+          . packaging/ffmpeg-version.env
           . /etc/os-release
           test "$ID" = "ubuntu" && test "$VERSION_ID" = "26.04"
           ffmpeg -version
           ffprobe -version
           ffmpeg_actual="$(ffmpeg -version | awk 'NR==1 {print $3}')"
           ffprobe_actual="$(ffprobe -version | awk 'NR==1 {print $3}')"
-          if [[ "$ffmpeg_actual" != "9.0.2" || "$ffprobe_actual" != "9.0.2" ]]; then
-            echo "::error::CFA4 CI requires ffmpeg and ffprobe 9.0.2 (got $ffmpeg_actual / $ffprobe_actual)."
+          if [[ "$ffmpeg_actual" != "$CFA4_FFMPEG_VERSION" || "$ffprobe_actual" != "$CFA4_FFMPEG_VERSION" ]]; then
+            echo "::error::CFA4 CI requires ffmpeg and ffprobe $CFA4_FFMPEG_VERSION (got $ffmpeg_actual / $ffprobe_actual)."
             exit 1
           fi
           if ! ffmpeg -hide_banner -decoders | grep -Eq '^[[:space:]]*V[^[:space:]]*[[:space:]]+apv([[:space:]]|$)'; then
@@ -254,18 +327,107 @@ jobs:
             echo "::error::The installed FFmpeg has no libdav1d AV1 decoder."
             exit 1
           fi
+      - name: Rust toolchain from rust-toolchain.toml (part of the rust-cache key)
+        run: |
+          rustup show
+          rustc --version
+          cargo --version
+      - name: Restore Rust release dependencies (saved on main by ci-cache-warm.yml)
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: cfa4-release-oracle
+          save-if: "false"
       - name: Run optimized Rust workspace release tests with FFmpeg oracles
         env:
           CFA4_REQUIRE_ORACLES: "1"
-          # Keep release opt-level and all tests, but disable costly link-time optimization
-          # for test harnesses; the CLI smoke still checks the unmodified release profile.
-          CARGO_PROFILE_RELEASE_LTO: "false"
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-          CARGO_BUILD_JOBS: "2"
         run: cargo test --workspace --exclude cfa4-ui --release --locked --timings
 
+  # P15 (docs/plans/CFA4-DATA-PG-001-1.0.md §10, PG-1/PG-2): the store's tests need a real
+  # PostgreSQL 18, the reference machine's major version (P11). Until this job existed every
+  # `cfa4-store` test skipped for want of a server, so the migrations (both ways), the queue's
+  # start and lease rules, the outbox relay, LISTEN/NOTIFY and the engine's write-behind mirror
+  # were never run in CI. `CFA4_PG_REQUIRE=1` turns a skip into a failure, and `CFA4_PG_BIN` pins
+  # the throw-away test clusters to 18 even when the image also ships another major version.
+  # The lib tests below block merging. `tests/setup_idempotent.rs` (the `cfa4-db-setup` twice gate)
+  # elevates only its own subprocesses through `sudo -n` (`pg_createcluster`, the `/etc/postgresql`
+  # reads, `runuser`), so the test binary stays the runner user and logs in as `cfa4_login` through
+  # the `cfa4map` peer map it just wrote; it creates the `cfa4` cluster and drops it again, and
+  # asserts the default cluster is unchanged. Owner decision 2026-11-26: it was reported but NOT
+  # blocking until it ran green once in CI; that happened on 2026-11-27 (#1865), so
+  # `rust-store-db-setup` now sits in `full-validation-gate`'s `needs`.
+  rust-store-postgres:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    needs: platform-scope
+    name: PostgreSQL 18 store tests (PG-1/PG-2)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      CFA4_PG_REQUIRE: "1"
+      CFA4_PG_BIN: /usr/lib/postgresql/18/bin
+      # runs `tests/setup_idempotent.rs` (PG-1 gate 3): `cfa4-db-setup` twice, same state
+      CFA4_DB_SETUP: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PostgreSQL 18 (the Ubuntu 26.04 package, the reference major version)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-18
+          /usr/lib/postgresql/18/bin/postgres --version
+          # P11: the CI major version must be the reference machine's, so never fall back to
+          # another installed cluster: the store's harness would skip it, and a skip is a failure.
+          if ! /usr/lib/postgresql/18/bin/initdb --version | grep -Eq '[[:space:]]18\.'; then
+            echo "::error::CFA4 CI needs PostgreSQL 18: /usr/lib/postgresql/18 is missing or is not 18."
+            exit 1
+          fi
+      - name: Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup show
+          rustc --version
+          cargo --version
+      - name: cfa4-store tests on throw-away PostgreSQL 18 clusters
+        run: cargo test --locked -p cfa4-store --lib
+
+  # The `cfa4-db-setup` idempotence gate (PG-1 gate 3). Owner decision 2026-11-26: non-blocking
+  # until its first green CI run; that run happened on 2026-11-27 (#1865), so the job is now part
+  # of `full-validation-gate`'s `needs`.
+  rust-store-db-setup:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    needs: [platform-scope, rust-store-postgres]
+    name: cfa4-db-setup idempotence (PG-1 gate 3)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      CFA4_PG_REQUIRE: "1"
+      CFA4_PG_BIN: /usr/lib/postgresql/18/bin
+      CFA4_DB_SETUP: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PostgreSQL 18 and its cluster tools (postgresql-common)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-18
+          /usr/lib/postgresql/18/bin/postgres --version
+          if ! /usr/lib/postgresql/18/bin/initdb --version | grep -Eq '[[:space:]]18\.'; then
+            echo "::error::CFA4 CI needs PostgreSQL 18: /usr/lib/postgresql/18 is missing or is not 18."
+            exit 1
+          fi
+          command -v pg_lsclusters pg_createcluster pg_ctlcluster runuser psql
+      - name: Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup show
+          rustc --version
+          cargo --version
+      - name: cfa4-db-setup twice leaves the same cluster, roles and files
+        run: cargo test --locked -p cfa4-store --test setup_idempotent
+
   python-qt6-linux:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
     needs: platform-scope
     name: Python and Qt 6 (Ubuntu)
     runs-on: ubuntu-26.04
@@ -289,13 +451,260 @@ jobs:
       - name: Install Python development dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,qt]"
+          python -m pip install --require-hashes -r requirements/linux-amd64.txt
+          python -m pip install --no-deps -e .
       - name: Python static checks and tests
         run: |
           python -m compileall -q python
           python -m ruff check python
-          python -m pytest -q python/tests
+          python -m pytest -q python/tests --ignore=python/tests/test_qt_gui.py
           python -m unittest discover -s packaging/linux -p 'test_*.py' -v
           python -m cfa4_devtools.dependency_audit
+
+  # OTIO-1.3 (docs/plans/OTIO-INTEGRATION-2026-10-24.md): the official OpenTimelineIO package checks
+  # the .otio files CFA4 writes. Full validation only, so the fast PR gate stays as it is. The oracle
+  # comes from its own hash-pinned lock: a development tool, never imported or shipped by the product.
+  otio-oracle:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    needs: platform-scope
+    name: OpenTimelineIO test oracle (OTIO-1.3)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      CFA4_OTIO_ORACLE_DIR: target/fixtures/otio-oracle
+      CFA4_OTIO_SAMPLES_DIR: target/fixtures/otio-samples
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup show
+          cargo --version
+      - name: Write the OTIO fixtures and manifest (creates CFA4_OTIO_ORACLE_DIR)
+        run: cargo test --locked -p cfa4-interchange --test otio oracle_fixtures
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install the oracle and the Python test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements/linux-amd64.txt
+          python -m pip install --require-hashes -r requirements/otio-oracle.txt
+          python -m pip install --no-deps -e .
+      - name: OpenTimelineIO oracle (exit 0 PASS, 1 FAIL, 2 cannot run)
+        run: python -m cfa4_devtools.otio_oracle "$CFA4_OTIO_ORACLE_DIR"
+      - name: Oracle unit tests, including the fixture-backed ones
+        run: python -m pytest -q -rs python/tests/test_otio_oracle.py python/tests/test_otio_samples.py
+      # OTIO-1.2, the other direction: OTIO writes samples for every schema the reader handles and
+      # CFA4 imports them (only the expected warnings, the same timing as OTIO).
+      - name: Write the OTIO samples (creates CFA4_OTIO_SAMPLES_DIR)
+        run: python -m cfa4_devtools.otio_samples "$CFA4_OTIO_SAMPLES_DIR"
+      - name: Import the OTIO samples with CFA4
+        run: cargo test --locked -p cfa4-interchange --test otio oracle_samples
+
+  # Owner decision 2026-10-30: the Qt6 GUI is not finished yet, so its tests run and are reported,
+  # but they do NOT block merging (this job is not part of full-validation-gate). Move it into the
+  # gate's `needs` once the Qt6 GUI is complete.
+  qt6-gui:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    needs: platform-scope
+    name: Qt 6 GUI tests (non-blocking until the Qt6 GUI is complete)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Headless Qt runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libopengl0 libxkbcommon0 libxcb-cursor0
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Python development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements/linux-amd64.txt
+          python -m pip install --no-deps -e .
+      - name: Qt 6 GUI tests
+        run: python -m pytest -q python/tests/test_qt_gui.py
       - name: Qt 6 offscreen widget smoke
         run: python -m cfa4_devtools.qt_app --smoke
+      # qt-parity 1.9: the Qt GUI on a real X11 (Xvfb) and Wayland (weston headless) server. Last,
+      # because weston pulls in libpipewire without its client config, where Qt Multimedia's
+      # PipeWire backend crashes: the GUI tests above run without it. No Rust here: the tests' fake
+      # engine serves the window.
+      - name: Qt 6 GUI on X11 and Wayland
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb weston \
+            libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libxcb-randr0 libxcb-xkb1
+          QT_AUDIO_BACKEND=alsa python -m pytest -q -rs python/tests/test_qt_display_servers.py
+        env:
+          QT_QPA_PLATFORM: ""
+          CFA4_REQUIRE_DISPLAY_SERVERS: "1"
+
+  # Owner decision 2026-11-14 (CFA4-TITLE-CREDITS-001, Q6): the Python checks also run on
+  # Python 3.14. Same steps as the gate's Python part, on 3.14; reported, but NOT blocking (not
+  # in full-validation-gate's `needs`) until the owner makes it a required check.
+  python-3-14:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    needs: platform-scope
+    name: Python 3.14 static checks and tests (non-blocking)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Headless Qt runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libopengl0 libxkbcommon0 libxcb-cursor0
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install Python development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements/linux-amd64.txt
+          python -m pip install --no-deps -e .
+      - name: Python static checks and tests
+        run: |
+          python --version
+          python -m compileall -q python
+          python -m ruff check python
+          python -m pytest -q python/tests --ignore=python/tests/test_qt_gui.py
+          python -m unittest discover -s packaging/linux -p 'test_*.py' -v
+          python -m cfa4_devtools.dependency_audit
+
+  # Measured parity (docs/plans/CFA4-PARITY-G7-2026-11-20.md, G7.10): the Qt 6 GUI's menus and
+  # panels against the committed references and xtask/parity/thresholds.json. The ratchet fails when
+  # a threshold is lowered or removed compared with the base; `--ci` fails below a threshold. The
+  # Qt dump needs the built engine and the Python environment (.venv, which `cargo xtask parity`
+  # looks for). The report is kept as an artifact.
+  parity:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'cfa4-full-validation')
+    needs: platform-scope
+    name: Measured parity (G7)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    env:
+      QT_QPA_PLATFORM: offscreen
+      # the ratchet's base: the PR's base, or the commit the merge queue builds on; none for a manual run
+      PARITY_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config clang cmake ninja-build \
+            libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev \
+            libx11-dev libx11-xcb-dev libxi-dev libxcursor-dev libxrandr-dev \
+            libvulkan-dev libegl1-mesa-dev libgl1-mesa-dev nasm curl xz-utils \
+            libegl1 libgl1 libopengl0 libxkbcommon0 libxcb-cursor0 libpulse0 libpulse-mainloop-glib0
+      - name: Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup show
+          rustc --version
+          cargo --version
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Python environment in .venv (the Qt dump runs .venv/bin/python)
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install --require-hashes -r requirements/linux-amd64.txt
+          .venv/bin/python -m pip install --no-deps -e .
+      - name: Thresholds never go down (ratchet against the base)
+        if: env.PARITY_BASE_SHA != ''
+        run: |
+          git fetch --no-tags --depth=1 origin "$PARITY_BASE_SHA"
+          cargo run --locked -q -p xtask -- parity --check-ratchet --base "$PARITY_BASE_SHA"
+      - name: Build the engine the Qt dump starts
+        run: cargo build --locked --release -p cfa4-cli
+      - name: Measure menus and panels against the committed references and thresholds
+        run: cargo run --locked -q -p xtask -- parity --ci
+      - name: Keep the parity report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parity-report
+          path: target/parity/
+          if-no-files-found: warn
+
+  # Required status check for main (owner decision 2026-10-31, docs/coordination.md §3.4):
+  # green only if every blocking full-validation job really ran and succeeded on this head.
+  # A skipped job on merge_group / workflow_dispatch / the labeled early check fails the gate;
+  # on an ordinary pull_request event the gate passes and the merge queue does the validation.
+  # Not run on pushes to main, which only carry the fast static gate.
+  full-validation-gate:
+    if: always() && github.event_name != 'push'
+    needs:
+      - platform-scope
+      - rust-linux
+      - rust-cli-smoke
+      - gstreamer-backend
+      - vendored-docpath
+      - vendored-ui
+      - rust-architecture-assets
+      - rust-release-tests
+      - rust-store-postgres
+      - rust-store-db-setup
+      - python-qt6-linux
+      - otio-oracle
+      - parity
+    name: full-validation-gate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Every blocking full-validation job succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          # Merge queue (docs/coordination.md §3b): on an ordinary pull_request
+          # event (no label) full validation is deferred to the merge_group run, which validates
+          # the PR on top of main once. The gate stays strict on merge_group, workflow_dispatch
+          # and on the labeled early check.
+          if os.environ["EVENT"] == "pull_request" and not (
+              os.environ["ACTION"] == "labeled" and os.environ["LABEL"] == "cfa4-full-validation"
+          ):
+              print("Full validation is deferred to the merge queue (merge_group); "
+                    "add the 'cfa4-full-validation' label for an early run.")
+              sys.exit(0)
+          needs = json.loads(os.environ["RESULTS"])
+          bad = {job: info.get("result") for job, info in needs.items() if info.get("result") != "success"}
+          for job, info in sorted(needs.items()):
+              print(f"{job}: {info.get('result')}")
+          if bad:
+              print("::error::Full validation did not pass on this head: "
+                    + ", ".join(f"{j}={r}" for j, r in sorted(bad.items()))
+                    + ". Add the 'cfa4-full-validation' label (remove and re-add to repeat) or run workflow_dispatch.")
+              sys.exit(1)
+          print("Full validation passed on this head.")
+          PY

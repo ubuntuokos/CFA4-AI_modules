@@ -116,7 +116,7 @@ fn blocks_gaps_styles_and_pages() {
 
 #[test]
 fn hungarian_headers_and_unknown_markup_warn() {
-    let csv = "Fej;Törzs;Stílus\nRendező;{{Pic logo}}Kiss Anna;\n";
+    let csv = "Fej;Törzs;Stílus\nRendező;{{Hang zene.wav}}Kiss Anna;\n";
     let c = read(csv.as_bytes(), &Styling::default()).unwrap();
     assert_eq!(c.pages[0].blocks[0].body, vec!["Kiss Anna"]);
     assert_eq!(c.warnings.len(), 1);
@@ -282,8 +282,21 @@ fn tails_stand_beside_their_body_lines() {
 fn picture_tags_parse() {
     let (rest, p) = sheet::take_pictures("{{Pic logo.png}} {{Kép Alap logó.png 120px}}{{Bold}}x");
     assert_eq!(rest, " {{Bold}}x");
-    assert_eq!(p, vec![Picture { file: "logo.png".into(), height: None }, Picture { file: "Alap logó.png".into(), height: Some(120.0) }]);
-    assert_eq!(sheet::take_pictures("{{Pic}} {{Pic a b}}").1, vec![Picture { file: "a b".into(), height: None }]);
+    assert_eq!(
+        p,
+        vec![
+            Picture { file: "logo.png".into(), height: None, video: false, repeat: false },
+            Picture { file: "Alap logó.png".into(), height: Some(120.0), video: false, repeat: false }
+        ]
+    );
+    assert_eq!(sheet::take_pictures("{{Pic}} {{Pic a b}}").1, vec![Picture { file: "a b".into(), height: None, video: false, repeat: false }]);
+    // a video loops with a loop word, before or after its height; a picture never does
+    let v = |file: &str, height: Option<f64>, repeat: bool| Picture { file: file.into(), height, video: true, repeat };
+    assert_eq!(sheet::take_pictures("{{Video walk.mp4 loop}}").1, vec![v("walk.mp4", None, true)]);
+    assert_eq!(sheet::take_pictures("{{Video séta egy.mp4 120 ismétlés}}").1, vec![v("séta egy.mp4", Some(120.0), true)]);
+    assert_eq!(sheet::take_pictures("{{Mozgókép walk.mp4 Loop 80px}}").1, vec![v("walk.mp4", Some(80.0), true)]);
+    assert_eq!(sheet::take_pictures("{{Video loop}}").1, vec![v("loop", None, false)], "a file named loop is a file");
+    assert_eq!(sheet::take_pictures("{{Pic logo.png loop}}").1, vec![Picture { file: "logo.png loop".into(), height: None, video: false, repeat: false }]);
 }
 
 #[test]
@@ -321,4 +334,19 @@ fn card_pictures_report_the_fades() {
     assert_eq!(p.fade_out, p.fade_in);
     // the picture sits in the middle of the frame
     assert!((p.pictures[0].center.1 - 540.0).abs() < 1e-9);
+}
+
+#[test]
+fn scroll_runtime_stretches_gaps_and_keeps_the_speed() {
+    let csv = "Body,Page Runtime\nA,30s\n,\nB,\n,\nC,\n";
+    let laid = lay(csv, &Styling::default());
+    let p = &laid.pages[0];
+    assert!(laid.warnings.is_empty(), "{:?}", laid.warnings);
+    assert_eq!(p.duration, Tick(30 * TICKS_PER_SECOND));
+    // 3 px per frame for 750 frames: the content plus one frame height travels 2250 px
+    assert!((p.content_height + 1080.0 - 3.0 * 750.0).abs() < 1e-6, "{}", p.content_height);
+    // too short for the content: the speed changes instead, with a warning
+    let laid = lay("Body,Page Runtime\nA,1s\n,\nB,\n", &Styling::default());
+    assert_eq!(laid.pages[0].duration, Tick(TICKS_PER_SECOND));
+    assert_eq!(laid.warnings.len(), 1);
 }

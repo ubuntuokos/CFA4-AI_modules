@@ -45,6 +45,72 @@ Not represented: speed changes and frame holds (exported at 100 % with a report 
 graphics and synthetic media (gaps), video effects other than transitions, clip
 markers (written to the master mob, so they come back as media markers), OMF video and markers.
 
+## Other programs' OTIO metadata
+
+OTIO keeps each program's own data under its own key in `metadata` (Resolve `Resolve_OTIO`,
+Kdenlive `kdenlive`, CFA4 `cfa4`). On import every key but `cfa4` is kept in the project, in the
+`interchange` field of the sequence, track and clip it was on, and on export it is written back
+unchanged next to `cfa4` (OTIO-2.1). Where it is kept:
+
+| OTIO object | Kept on | Written back on |
+|---|---|---|
+| `Timeline` | the sequence | the `Timeline` |
+| top-level `Stack` (the timeline's tracks) | the sequence; a `Timeline` key of the same name wins | the `Timeline` |
+| `Track` | the track | the `Track` |
+| `Clip` | the clip | the `Clip` |
+| `Stack` inside a track | the nested sequence | the `Stack` |
+| (the clip instance of a nested sequence) | the clip | the `Stack`, under `cfa4.clip.interchange` |
+
+A clip's other media references (OTIO-2.4): CFA4 plays the active one of a `Clip.2`'s
+`media_references`. The others, and the active key when it is not `DEFAULT_MEDIA`, are kept in the
+clip's `interchange` under the `cfa4` entry (no other program's key) and written back unchanged
+under their own keys, with the same active key; that entry never goes into `metadata`. They count
+against the same 16 MB budget. A clip with only its default reference keeps nothing.
+
+Not kept yet: metadata on markers, transitions, effects and the active media reference. CFA4's own work has
+no such keys, and an empty field is not written to the project file.
+
+## Effects and transitions (OTIO-2.6)
+
+| OTIO | CFA4 | Written as |
+|---|---|---|
+| `LinearTimeWarp` (`time_scalar`) | clip speed and direction; 0 is a frame hold | `LinearTimeWarp` |
+| `FreezeFrame` | frame hold | `FreezeFrame` |
+| `Effect` whose `effect_name` is a CFA4 effect's name or id (video effect on a video track, audio effect on an audio track) | that effect, with its default settings (the effect's own settings are not in OTIO) | `Effect` with the effect's display name and `metadata.cfa4.id`; the settings are in `metadata.cfa4.effects` |
+| any other effect (any schema) | kept whole in the clip's `interchange` under `cfa4.effects`, named in the report, counted in the 16 MB budget | written back unchanged, once, also after a second trip through CFA4 |
+| `Transition` `SMPTE_Dissolve` | cross dissolve (audio: constant power) | `SMPTE_Dissolve` for the dissolves, else `Custom_Transition` |
+| `Transition` by name (`Dissolve`, `Cross Fade (0dB)`, `Wipe`, `Dip to Color Dissolve`, a CFA4 transition's name) | the matching CFA4 transition | its display name, with `metadata.cfa4.effect` |
+| any other transition | a dissolve, with a report entry | not kept yet: a transition has no `interchange` field in the project model |
+
+The intrinsic effects every item carries (motion, opacity, time remapping, volume, channel volume,
+panner) are not written as OTIO effects. Effects on tracks are not mapped.
+
+## Image sequences
+
+An OTIO `ImageSequenceReference` is CFA4 image-sequence media (OTIO-2.3). OTIO describes the frames
+as a pattern: `target_url_base` + `name_prefix` + the frame number padded to `frame_zero_padding`
+digits + `name_suffix`, from `start_frame`, at `rate`. CFA4 keeps the first frame's file, marks the
+media as an image sequence at that rate, and finds the other frames next to it when it plays (from
+that number up to the highest one present). The export writes the pattern back from that file name
+(the directory as the base, padding from the digits as written), so a reader without CFA4's
+metadata gets the same frames.
+
+Reported on import, because CFA4 does not do it: a `frame_step` other than 1 (every frame is
+played), `missing_frame_policy: "black"` (CFA4 shows the previous frame, which is `"hold"`; the
+export writes `"hold"`), and a pattern whose files are not numbered still images (imported as one
+file). A reference without a base is offline, as before.
+
+## Sequence size from the media
+
+OTIO has no picture size (OTIO-2.5). A CFA4 file stores its sequence settings in `metadata.cfa4`,
+and they are used as written. A sequence from another program's file starts at 1920×1080 and is
+listed in `Imported::size_from_media`. When the engine imports the file it opens the media, and
+such a sequence takes the picture size and pixel aspect of its first video clip: the file media
+clip that starts first, on the lowest track when several start together. That media is opened
+first, so clip anchors are placed in the final frame. The frame rate stays the document's. Without
+that media (offline, or a size the project cannot use) the sequence keeps 1920×1080.
+`first_video_media` and `size_from_media` do this for other hosts.
+
 ## Nested sequences
 
 For the formats Premiere Pro exports (FCP7 XML, OTIO, EDL, AAF, OMF) a nested sequence is written
@@ -76,7 +142,7 @@ none of the exports brings one back. Each such clip is named in the export `Repo
 | Format | Written as | On import into CFA4 |
 |---|---|---|
 | FCP7 XML | a clip item without media (its layers as CFA4 filter ids) | not read back; the import report names the skipped clip item |
-| FCPXML | a clip without media | not read back |
+| FCPXML | a gap on V1; left out on other tracks (a gap exists only in the primary storyline) | not read back |
 | OTIO | a clip with a `MissingReference` (effects in the `cfa4` metadata) | offline media |
 | EDL | an ordinary event with the reel the reel mode gives | an ordinary clip |
 | AAF | a gap | nothing |
@@ -85,6 +151,10 @@ OMF carries no video at all.
 
 ## Tests
 
+- `src/otio.rs` (unit tests): OTIO repeats a nested sequence for every use, so compound clips that each hold
+  several uses of the next are exponential (a 3 KB FCPXML nested 12 deep made the export run for minutes and grow to
+  gigabytes). After 25 000 clips written inside nested sequences the rest are gaps, with one warning; an ordinary
+  project is far below that and unchanged.
 - `tests/aaf_omf.rs`: AAF round trips at 25, 29.97 DF, 23.976 and 59.94 DF (clips, gaps,
   two-sided and one-sided transitions, links, markers, start timecodes, constant and keyframed
   gain, media markers and timecode); 512-byte sectors; breakout to mono; embedded trimmed audio
@@ -104,3 +174,59 @@ OMF carries no video at all.
   nested compositions tagged top-level) reads back as the same edit.
 - `src/omf/tests.rs`: the Bento label and TOC, the required properties of every OMF class
   written, reference resolution, embedded WAVE data, sequence lengths in samples.
+- `tests/otio.rs`: a hand-written OTIO document (gaps, transitions, markers, legacy `Clip.1`),
+  lossless round trips through the CFA4 metadata, collections, and a property test over random
+  edits at five frame rates. `oracle_fixtures` exports these sequences plus a fixed one per frame
+  rate (all transition alignments, speed, reverse, frame hold, a disabled clip, sub-frame audio)
+  for the external OpenTimelineIO oracle (OTIO-1.1, `docs/plans/OTIO-INTEGRATION-2026-10-24.md`).
+
+### OpenTimelineIO oracle
+
+The official `opentimelineio` Python package (Apache-2.0) checks the files CFA4 writes. It is a
+development tool only, like ffmpeg: never linked, imported by the product or shipped.
+
+```sh
+pip install -e '.[otio]'
+CFA4_OTIO_ORACLE_DIR=target/fixtures/otio-oracle cargo test -p cfa4-interchange --test otio oracle_fixtures
+python -m cfa4_devtools.otio_oracle target/fixtures/otio-oracle    # exit 0 PASS, 1 FAIL, 2 cannot run
+```
+
+A relative `CFA4_OTIO_ORACLE_DIR` is taken from the workspace root (Cargo runs the test from
+`crates/interchange`), so both commands above use the same directory.
+
+In CI (OTIO-1.3) the blocking `otio-oracle` job of the full validation (`workflow_dispatch` or the
+`cfa4-full-validation` PR label; the fast PR gate is unchanged) runs both commands and the
+fixture-backed oracle tests. It installs the oracle from its own hash-pinned lock,
+`requirements/otio-oracle.txt` (`scripts/dev/lock-python.sh` regenerates it with the main lock), so
+`opentimelineio` stays out of the development and Qt environment:
+
+```sh
+python -m pip install --require-hashes -r requirements/otio-oracle.txt
+```
+
+For each file it reads the document with OTIO, re-serialises it, and compares tracks, clip names,
+marker counts and every clip's position and length, as OTIO's own `range_in_parent` computes
+them, with `manifest.json` (exact ticks, 1 µs tolerance for OTIO's floating-point times).
+
+The other direction (OTIO-1.2): the library writes samples for every schema the reader handles
+(`Timeline.1`, `Stack.1`, `Track.1`, `Clip.1`/`Clip.2`, `Gap.1`, `Transition.1`,
+`Marker.1`/`Marker.2`, the external, missing, generator and image-sequence references,
+`LinearTimeWarp.1`, `FreezeFrame.1`, `Effect.1`, `SerializableCollection.1`, a bare track as the
+whole document, a clip with several media references and an active key), and `oracle_samples`
+imports them:
+
+```sh
+python -m cfa4_devtools.otio_samples target/fixtures/otio-samples
+CFA4_OTIO_SAMPLES_DIR=target/fixtures/otio-samples cargo test -p cfa4-interchange --test otio oracle_samples
+```
+
+`samples.json` holds what OTIO sees in each file: per timeline the frame rate and start timecode;
+tracks (video first, as CFA4 orders them); every clip's and nested stack's position and length;
+transition counts and positions; marker positions (clip markers in media time, from the start of
+the available range); per clip whether it is enabled, its speed, reverse and hold, and the media it
+points at (file path, generator, offline, or a nested sequence); and the import warnings that are
+expected (an unknown generator, an effect CFA4 does not know, a file reference without a path, a
+clip directly in a stack). Any other warning, or a missing expected one, fails the test. The rates
+are 23.976, 24, 25, 29.97, 30, 50, 59.94 and 60 fps. An image sequence is checked by its first
+frame's path (as OTIO's `target_url_for_image_number(0)` gives it) and its media kind. Every clip
+also expects the keys of its references that are not active, which CFA4 keeps to write back. Relative media paths resolve under `/media`, the base the test passes.

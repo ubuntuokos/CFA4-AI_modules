@@ -79,6 +79,19 @@ fn half_resolution_matches_full_downsampled() {
     }
 }
 
+/// The monitor conversion with alpha has the color of the opaque one and the image's alpha.
+#[test]
+fn over_black_with_alpha_keeps_the_color_and_the_alpha() {
+    let img = Image { w: 3, h: 1, px: vec![1.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.25, 0.0, 0.5] };
+    let opaque = img.over_black_rgba8();
+    let with_alpha = img.over_black_with_alpha_rgba8();
+    for i in 0..3 {
+        assert_eq!(with_alpha[i * 4..i * 4 + 3], opaque[i * 4..i * 4 + 3], "pixel {i}");
+    }
+    assert_eq!([with_alpha[3], with_alpha[7], with_alpha[11]], [255, 0, 128]);
+    assert_eq!([opaque[3], opaque[7], opaque[11]], [255, 255, 255]);
+}
+
 #[test]
 fn motion_scale_and_position() {
     let (mut p, red, _o, seq, map) = setup();
@@ -129,6 +142,7 @@ fn cross_dissolve_midpoint() {
         to: Some(b),
         align: Default::default(),
         reverse: false,
+        interchange: Default::default(),
     };
     p.sequence_mut(seq).unwrap().video_tracks[0].transitions.push(tr);
     let img = render_sequence(&p, seq, r.tick_of(24), RenderOptions::default(), &map);
@@ -229,6 +243,7 @@ fn push_plan_preserves_reference_track_order_and_reverse() {
         to: Some(b),
         align: Default::default(),
         reverse: false,
+        interchange: Default::default(),
     });
     for reverse in [false, true] {
         for scale in [1.0, 0.5] {
@@ -267,6 +282,7 @@ fn morph_cut_frames_render_on_the_cpu_with_the_morph() {
         to: Some(b),
         align: Default::default(),
         reverse: false,
+        interchange: Default::default(),
     });
     let opts = RenderOptions { scale: 0.5, ..Default::default() };
     assert!(plan::is_cpu_frame(&p, seq, rate.tick_of(24)));
@@ -274,6 +290,44 @@ fn morph_cut_frames_render_on_the_cpu_with_the_morph() {
     let plan = plan::plan_frame(&p, seq, rate.tick_of(24), opts, &map);
     assert!(matches!(plan, plan::FramePlan::Image(_)));
     assert_eq!(plan::execute_cpu(&plan).px, render_sequence(&p, seq, rate.tick_of(24), opts, &map).px);
+}
+
+#[test]
+fn datamosh_frames_mosh_on_the_cpu_from_b_earlier_frames() {
+    // Datamosh reads B's frames from the start of the transition: planned whole on the CPU, the
+    // same pictures whether played forward or rendered out of order, and not a dissolve
+    let (mut p, red, ocean, seq, map) = setup();
+    let a = place(&mut p, seq, 0, red, 0, 24);
+    let b = place(&mut p, seq, 0, ocean, 24, 24);
+    let rate = FrameRate::FPS_24;
+    let mut tr = cfa4_project::Transition {
+        id: cfa4_project::TransitionId(997),
+        effect: cfa4_project::find_effect("datamosh").unwrap().instance(),
+        start: rate.tick_of(18),
+        duration: rate.tick_of(12),
+        from: Some(a),
+        to: Some(b),
+        align: Default::default(),
+        reverse: false,
+        interchange: Default::default(),
+    };
+    p.sequence_mut(seq).unwrap().video_tracks[0].transitions.push(tr.clone());
+    let opts = RenderOptions { scale: 0.5, ..Default::default() };
+    assert!(plan::is_cpu_frame(&p, seq, rate.tick_of(24)));
+    let forward: Vec<Image> = (18..30).map(|f| render_sequence(&p, seq, rate.tick_of(f), opts, &map)).collect();
+    assert!(forward.iter().all(|i| i.px.iter().all(|v| v.is_finite())));
+    for f in [27, 20, 24] {
+        assert_eq!(render_sequence(&p, seq, rate.tick_of(f), opts, &map).px, forward[(f - 18) as usize].px, "frame {f}");
+    }
+    let plan = plan::plan_frame(&p, seq, rate.tick_of(24), opts, &map);
+    assert!(matches!(plan, plan::FramePlan::Image(_)));
+    assert_eq!(plan::execute_cpu(&plan).px, forward[6].px);
+    // the same frame as a cross dissolve is a different picture
+    tr.effect = cfa4_project::find_effect("cross_dissolve").unwrap().instance();
+    p.sequence_mut(seq).unwrap().video_tracks[0].transitions[0] = tr;
+    let dissolve = render_sequence(&p, seq, rate.tick_of(24), opts, &map);
+    let d = dissolve.px.iter().zip(&forward[6].px).map(|(x, y)| (x - y).abs()).sum::<f32>() / dissolve.px.len() as f32;
+    assert!(d > 1e-3, "datamosh looks like a dissolve ({d})");
 }
 
 /// A project with a 4 s bars-and-tone clip (1 kHz at −20 dBFS) on A1, with extra audio effects.
@@ -387,6 +441,7 @@ impl MediaSource for YuvSource {
             color: cfa4_color::ColorInfo::REC709,
             par: (1, 1),
             pts: Tick::ZERO,
+            layout: Default::default(),
         }))
     }
     fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> cfa4_media::Result<cfa4_frame::AudioBuffer> {
@@ -520,4 +575,29 @@ fn a_reversed_clip_shows_exactly_its_source_range() {
     // every timeline frame stays inside the clip's source range, each source frame shown once
     let all: Vec<i64> = (0..20).flat_map(|f| shown(&p, f, false)).collect();
     assert_eq!(all, (10..=29).rev().collect::<Vec<_>>());
+}
+
+#[test]
+fn over_black_rows_match_the_per_value_conversion() {
+    let mut v: Vec<f32> = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.0, 0.0, 1.0, 0.499_999_97, 1e-30, 0.999_999_9, 2.0, -1.0].to_vec();
+    // every table boundary and alpha half step, and the floats just around them
+    for k in 0..=4095 * 2 {
+        let b = (k as f32 * 0.5) / 4095.0;
+        v.extend([b, f32::from_bits(b.to_bits() + 1), f32::from_bits(b.to_bits().saturating_sub(1))]);
+    }
+    for k in 0..=255 * 2 {
+        let b = (k as f32 * 0.5) / 255.0;
+        v.extend([b, f32::from_bits(b.to_bits() + 1), f32::from_bits(b.to_bits().saturating_sub(1))]);
+    }
+    // a spread over all finite floats from 0 to 1
+    v.extend((0..1u32 << 16).map(|k| f32::from_bits((k * 0x3f80) % 0x3f80_0001)));
+    v.truncate(v.len() / 4 * 4);
+    let (mut opaque, mut with_alpha) = (vec![0; v.len()], vec![0; v.len()]);
+    crate::image::over_black_row(&v, &mut opaque, false);
+    crate::image::over_black_row(&v, &mut with_alpha, true);
+    for (i, s) in v.iter().enumerate() {
+        let want = if i % 4 == 3 { (s.clamp(0.0, 1.0) * 255.0).round() as u8 } else { cfa4_color::linear_to_srgb_u8(*s) };
+        assert_eq!(with_alpha[i], want, "{s:e} at {i}");
+        assert_eq!(opaque[i], if i % 4 == 3 { 255 } else { want }, "{s:e} at {i}");
+    }
 }
