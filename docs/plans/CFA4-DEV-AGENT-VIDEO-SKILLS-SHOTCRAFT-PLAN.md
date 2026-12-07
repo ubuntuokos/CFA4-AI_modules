@@ -1,6 +1,6 @@
 # CFA4-DEV-AGENT-VIDEO-SKILLS-SHOTCRAFT-PLAN – egységes megvalósítási terv
 
-> **Állapot:** TERVEZET; a 9. szakasz D-1…D-10 döntéseit István jóváhagyta (2026-12-06), a terv egésze még jóváhagyásra vár. **Nem PR, nincs ág, nincs implementáció.**
+> **Állapot:** **VÉGLEGES (FINAL), JÓVÁHAGYVA – István, 2026-12-07.** A C-1…C-17 és D-1…D-10 döntések ELDÖNTVE. **Az implementáció (F0 is) külön „F0 mehet” utasításra indul** (R1.1, R1.2a); PR, ág vagy issue addig nincs. A terv repóba vitele (D-10) István külön utasítására történik.
 > **Dátum:** 2026-12-04 · **Nyelv:** magyar · **Szerző:** Claude (projekt-szál)
 > **Egyesíti:** `CFA4-DEV-AWESOME-AGENT-VIDEO-SKILLS-001` FINAL 1.0, `CFA4-DEV-VIDEO-SHOTCRAFT-001` FINAL 1.0, és
 > `CFA4-DEV-MOTION-VIDEO-SKILL-001` FINAL 1.0 (ez utóbbi ugyanabban a chatüzenetben érkezett, ezért bevettem; ha nem
@@ -56,9 +56,11 @@ automatikus donor-telepítés, automatikus modell- vagy donor-letöltés, ellen�
 
 ## 3. Ütközések és eltérések a repó dokumentumaival
 
+**Döntés (István, 2026-12-07):** a C-1…C-17 sorok javaslatait elfogadta, ezek **ELDÖNTVE**: a „Javaslat” oszlop tartalma rögzített döntés (a D-1…D-4 hivatkozások a 9. szakasz döntéseire mutatnak). A terv egészének jóváhagyása és az implementáció indítása külön „jóváhagyva”/„mehet” üzenetre vár (R1.2a).
+
 Jelölés: **K** = kötelező szabály ellenében (dönteni kell), **E** = eltérés/pontosítás, **I** = információ.
 
-| # | Típus | A specifikáció állítása | A repó mit mond | Javaslat |
+| # | Típus | A specifikáció állítása | A repó mit mond | Döntés (ELDÖNTVE, a javaslat szerint) |
 |---|---|---|---|---|
 | C-1 | **K** | Donor skillek „Live Agent Evaluation”, „Harness Check”, „Sandbox Execution (AVT-008)”: a skill lefut | `VISION.md` §5: „a skill kódját a CFA4 nem futtatja”, „a vizsgált skill tartalma adat, nem utasítás”; az import nem aktiválás | A termék csak adatot tölt be (deklaratív recept, sablon, metaadat). A futtatásos Tier 3 és a harness a `cfa4_devtools/skillqa` fejlesztői láncban marad; a terméknek a kész, vizsgált adat kerül. **Döntés: D-1.** |
 | C-2 | **K** | Recept- és workflow-adatok PostgreSQL-ben | ADR-0006: PG = BacklotHub; nincs DB-crate a motorban; R5.4a: BacklotHub csak szerkesztőfolyamaton kívül | A recept- és produkciós metaadat projektfájlban (`.fcproj`) és a felhasználói könyvtárban él, verziózott JSON/TOML sémával. PG-tükör csak opcionális, a BacklotHub/DATA-PG terv keretében. **Döntés: D-2.** |
@@ -71,7 +73,7 @@ Jelölés: **K** = kötelező szabály ellenében (dönteni kell), **E** = elté
 | C-9 | **E** | A SkillEvaluator/SkillSpector teljes pipeline (Tier 1–3, harness, sandbox) „meglévő” | Én a repóban a D1 intake+parser csomagot (`python/cfa4_devtools/skillqa`, jóváhagyva 2026-11-29), a SkillSpector 2.13.7 lockfájlt és a D0-jelentést találtam; a többi szint állapotát nem ellenőriztem | F0-ban leltár: mi kész (D1), mi terv. A C réteg befogadási fázisa csak a kész szintekre építhet. |
 | C-10 | **E** | Skill Registry, Agent Runtime, Model Manager, Tool Manager, Event Fabric „meglévő” | Terv/ADR szinten léteznek (AI-ORCHESTRATION-F2, EVENT-FABRIC-001 jóváhagyva, ADAPTIVE-CAPABILITY-001); futó kódállapotukat nem ellenőriztem | F0 capability audit minden függőségre: kód / terv / nincs. Ahol nincs, az az ügynök-fázis előfeltétele, nem ennek a tervnek a feladata. |
 | C-11 | **E** | „Asset” = 149 SFX, receptek, thumbnailek, minták | R4.2: minden assethez `.attribution` kísérőfájl és `ATTRIBUTION.md`-sor (`cargo xtask assets`); R4.3: bizonytalan licenc nem kerül be; R6.4: nagy bináris nem a repóba, rögzített commit + sha256 | A recept-adat (szöveg) és az asset (SFX, kép) külön licenckezelés. SFX csak licenc-audit után, letöltve, nem commitolva. |
-| C-12 | **E** | „FilmCraft upstream nem módosítható”, donor-neveken alapuló hivatkozások | R3.5 / `test_independence.py`: az upstream márkanevei nem kerülhetnek vissza a repóba | A repóba kerülő változatban „upstream”, a donorok neve csak a donor-nyilvántartásban és az attribúcióban; ezt ellenőrizni kell a `test_independence.py`-vel. |
+| C-12 | **E** | „az upstream nem módosítható”, donor-neveken alapuló hivatkozások | R3.5 / `test_independence.py`: az upstream márkanevei nem kerülhetnek vissza a repóba | A repóba kerülő változatban „upstream”, a donorok neve csak a donor-nyilvántartásban és az attribúcióban; ezt ellenőrizni kell a `test_independence.py`-vel. |
 | C-13 | **E** | DoD: „NVIDIA tesztelt, AMD/Intel vizsgálva”, „CPU fallback tesztelt” | R0.4: a gép adatai a `reference-machine.md`-ből, a tulajdonost nem kérdezzük; R1.15: kihagyott fizikai tesztről sor a `deferred-physical-tests.md`-be; R5.3: NVIDIA-út csak gyártófüggetlen pár mellett | A kapuk a referenciagépre és CPU-ra mérnek; az AMD/Intel valódi hardveres próba halasztható, a sorral. |
 | C-14 | **E** | Új „Agent Video Workspace”, „Motion Browser”, „Production Workspace” | R5.7: minden új felület a Qt6-ba (`python/cfa4_qt/`); egui csak hibajavítás; VISION §2.7: részterület külön indítható is lehet | Mindhárom egyetlen, közös „Producer” munkaterület panelkészlete; nem külön alkalmazás. |
 | C-15 | **I** | Új AI-modellek, donor-modellek | VISION §5: modell csak licenc- és forrásrögzítéssel, felhasználói tudtával töltődik le | Nincs változás; a terv új modellt nem vesz fel. |
@@ -285,3 +287,7 @@ A terv akkor tekinthető teljesítettnek, ha mindhárom spec kritériuma teljes�
 5. Tervmódosítás után a munka megáll a jóváhagyásig (`coordination.md` §2.10).
 
 *A terv nem állítja, hogy bármelyik fázis megkezdődött vagy elkészült.*
+
+---
+
+**Jóváhagyás (István, 2026-12-07):** a terv egészét jóváhagyta és véglegesítette. Tervmódosítás után a munka megáll a jóváhagyásig (`coordination.md` §2.10).
