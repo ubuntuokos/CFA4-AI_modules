@@ -212,20 +212,36 @@ fn aac_priming_edit() {
     let data = std::fs::read(&src).unwrap();
     let f = open(data.as_slice()).unwrap();
     let t = &f.tracks[0];
-    let mut w = Mp4Writer::new(Cursor::new(Vec::new()), WriterOptions::new(Brand::Mp4)).unwrap();
-    let mut cfg = TrackConfig::new(t.entries[0].clone(), t.timescale);
-    cfg.media_start = Some(1024);
-    let k = w.add_track(cfg).unwrap();
-    for (i, s) in t.samples.iter().enumerate() {
-        let d = f.read_sample(data.as_slice(), 0, i).unwrap();
-        w.write_sample(k, WriteSample { data: &d, duration: s.duration, composition_offset: 0, is_sync: true }).unwrap();
+    let ts = u64::from(t.timescale);
+    let total: u64 = t.samples.iter().map(|s| u64::from(s.duration)).sum();
+    // the movie timescale of the media (the edit's length is exact) and the default milliseconds
+    // (the length is rounded down to whole movie ticks and read back in the media timescale)
+    for (name, movie_ts) in [("aac_priming.mp4", t.timescale), ("aac_priming_ms.mp4", 1000)] {
+        let mut opts = WriterOptions::new(Brand::Mp4);
+        opts.movie_timescale = movie_ts;
+        let mut w = Mp4Writer::new(Cursor::new(Vec::new()), opts).unwrap();
+        let mut cfg = TrackConfig::new(t.entries[0].clone(), t.timescale);
+        cfg.media_start = Some(1024);
+        let k = w.add_track(cfg).unwrap();
+        for (i, s) in t.samples.iter().enumerate() {
+            let d = f.read_sample(data.as_slice(), 0, i).unwrap();
+            w.write_sample(k, WriteSample { data: &d, duration: s.duration, composition_offset: 0, is_sync: true }).unwrap();
+        }
+        let out = out_dir().join(name);
+        std::fs::write(&out, w.finish().unwrap().into_inner()).unwrap();
+        decode_clean(&out);
+        let pk = packets(&out);
+        assert_eq!(int(&pk[0]["pts"]), Some(-1024), "{name}");
+        // `media_start` makes one edit from the priming to the end of the media (ISO/IEC 14496-12
+        // §8.6.6; segment_duration in the movie timescale): the samples' total duration less the
+        // priming. Not the source's duration: older FFmpeg trimmed the encoder's padding by
+        // shortening the last sample (then the two were equal), the pinned one keeps every AAC
+        // frame at 1024 and trims the padding with the edit list's length only, which
+        // `media_start` does not copy.
+        let edit = (total - 1024) * u64::from(movie_ts) / ts;
+        let expected = edit * ts / u64::from(movie_ts);
+        assert_eq!(int(&streams(&out)[0]["duration_ts"]), i64::try_from(expected).ok(), "{name}");
     }
-    let out = out_dir().join("aac_priming.mp4");
-    std::fs::write(&out, w.finish().unwrap().into_inner()).unwrap();
-    decode_clean(&out);
-    let pk = packets(&out);
-    assert_eq!(int(&pk[0]["pts"]), Some(-1024));
-    assert_eq!(int(&streams(&out)[0]["duration_ts"]), int(&streams(&src)[0]["duration_ts"]));
 }
 
 #[test]
@@ -266,4 +282,101 @@ fn fragmented_writer_ffmpeg() {
             assert_eq!(f.read_sample(data.as_slice(), ti, i).unwrap(), g.read_sample(bytes.as_slice(), ti, i).unwrap());
         }
     }
+}
+
+/// Our `chpl` as ffprobe reads it: same starts and titles.
+#[test]
+fn chapters_ffprobe() {
+    let (Some(src), Some(_)) = (fixture("h264_bframes.mp4"), ffprobe()) else { return };
+    let data = std::fs::read(&src).unwrap();
+    let f = open(data.as_slice()).unwrap();
+    let v = f.track_of_kind(TrackKind::Video).unwrap();
+    let chapters = vec![
+        Chapter { start_100ns: 0, title: "Bevezető".into() },
+        Chapter { start_100ns: 7_000_000, title: "Közép".into() },
+        Chapter { start_100ns: 15_000_000, title: "Vége".into() },
+    ];
+    let mut opts = WriterOptions::new(Brand::Mp4);
+    opts.chapters = chapters.clone();
+    let mut w = Mp4Writer::new(Cursor::new(Vec::new()), opts).unwrap();
+    w.add_track(track_config(&f, &f.tracks[v], true)).unwrap();
+    for (i, s) in f.tracks[v].samples.iter().enumerate() {
+        let d = f.read_sample(data.as_slice(), v, i).unwrap();
+        w.write_sample(0, WriteSample { data: &d, duration: s.duration, composition_offset: (s.pts - s.dts) as i32, is_sync: s.is_sync }).unwrap();
+    }
+    let out = out_dir().join("our_chapters.mp4");
+    std::fs::write(&out, w.finish_faststart().unwrap().into_inner()).unwrap();
+    decode_clean(&out);
+    let probed = probe_json(&out, &["-show_chapters"]).unwrap();
+    let probed = probed["chapters"].as_array().unwrap();
+    assert_eq!(probed.len(), chapters.len());
+    for (p, c) in probed.iter().zip(&chapters) {
+        let start: f64 = p["start_time"].as_str().unwrap().parse().unwrap();
+        assert!((start - c.start_100ns as f64 / 1e7).abs() < 1e-6, "{p}");
+        assert_eq!(p["tags"]["title"].as_str(), Some(c.title.as_str()));
+    }
+}
+
+/// Our QuickTime chapter track read by ffprobe, alone (MOV) and next to `chpl` (MP4, no
+/// duplicates).
+#[test]
+fn chapter_track_ffprobe() {
+    let (Some(src), Some(_)) = (fixture("h264_bframes.mp4"), ffprobe()) else { return };
+    let data = std::fs::read(&src).unwrap();
+    let f = open(data.as_slice()).unwrap();
+    let v = f.track_of_kind(TrackKind::Video).unwrap();
+    let chapters = vec![Chapter { start_100ns: 5_000_000, title: "Bevezető".into() }, Chapter { start_100ns: 15_000_000, title: "Vége".into() }];
+    for (brand, chpl) in [(Brand::Mov, false), (Brand::Mp4, true)] {
+        let mut opts = WriterOptions::new(brand);
+        if chpl {
+            opts.chapters = chapters.clone();
+        }
+        let mut w = Mp4Writer::new(Cursor::new(Vec::new()), opts).unwrap();
+        w.add_track(track_config(&f, &f.tracks[v], true)).unwrap();
+        w.add_chapter_track(0, &chapters).unwrap();
+        for (i, s) in f.tracks[v].samples.iter().enumerate() {
+            let d = f.read_sample(data.as_slice(), v, i).unwrap();
+            w.write_sample(0, WriteSample { data: &d, duration: s.duration, composition_offset: (s.pts - s.dts) as i32, is_sync: s.is_sync }).unwrap();
+        }
+        let out = out_dir().join(if chpl { "our_chapter_track.mp4" } else { "our_chapter_track.mov" });
+        std::fs::write(&out, w.finish_faststart().unwrap().into_inner()).unwrap();
+        decode_clean(&out);
+        let probed = probe_json(&out, &["-show_chapters"]).unwrap();
+        let probed = probed["chapters"].as_array().unwrap();
+        assert_eq!(probed.len(), chapters.len(), "{brand:?}: {probed:?}");
+        for (p, c) in probed.iter().zip(&chapters) {
+            let start: f64 = p["start_time"].as_str().unwrap().parse().unwrap();
+            assert!((start - c.start_100ns as f64 / 1e7).abs() < 1e-3, "{brand:?}: {p}");
+            assert_eq!(p["tags"]["title"].as_str(), Some(c.title.as_str()), "{brand:?}");
+        }
+        // ffprobe sees one video stream; the chapter track is not a playable stream
+        let streams = probe_json(&out, &["-show_streams"]).unwrap();
+        let video = streams["streams"].as_array().unwrap().iter().filter(|s| s["codec_type"] == "video").count();
+        assert_eq!(video, 1);
+    }
+}
+
+/// ffmpeg's QuickTime chapter track read by our demuxer, with its `chpl` renamed away so only the
+/// track is left.
+#[test]
+fn chapter_track_from_ffmpeg() {
+    for name in ["chapters.mov", "chapters.mp4"] {
+        let Some(src) = fixture(name) else { return };
+        let mut data = std::fs::read(&src).unwrap();
+        let at = data.windows(4).position(|w| w == b"chpl").expect("ffmpeg writes chpl too");
+        data[at..at + 4].copy_from_slice(b"skip");
+        let f = open(data.as_slice()).unwrap();
+        let want = vec![Chapter { start_100ns: 0, title: "Első".into() }, Chapter { start_100ns: 15_000_000, title: "Two".into() }];
+        assert_eq!(f.metadata.chapters, want, "{name}");
+        assert!(f.tracks.iter().all(|t| t.kind != TrackKind::Subtitle), "{name}: the chapter track is not a subtitle track");
+    }
+}
+
+/// ffmpeg's `chpl` read by our demuxer.
+#[test]
+fn chapters_from_ffmpeg() {
+    let Some(src) = fixture("chapters.mp4") else { return };
+    let f = open(std::fs::read(&src).unwrap().as_slice()).unwrap();
+    let want = vec![Chapter { start_100ns: 0, title: "Első".into() }, Chapter { start_100ns: 15_000_000, title: "Two".into() }];
+    assert_eq!(f.metadata.chapters, want);
 }

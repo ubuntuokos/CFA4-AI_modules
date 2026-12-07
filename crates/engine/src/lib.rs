@@ -11,53 +11,102 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 pub mod aaf_omf;
+pub mod as02_import;
+mod atrac_convert;
 pub mod autosave;
 pub mod background;
+pub mod beat_markers;
+pub mod camera_proxies;
 pub mod captions;
+pub mod captions_titles;
 pub mod clip_ops;
 pub mod color;
 pub mod commands;
+pub mod contact_sheet;
+pub mod control_surfaces;
 pub mod credits;
+pub mod dcp_export;
+pub mod dcp_import;
+pub mod dcp_package;
+pub mod dcp_repair;
+pub mod dcp_validation;
+mod dcpomatic;
+pub mod delivery_check;
 pub mod demo;
+pub mod dialog_defaults;
 pub mod doc_path;
 pub mod essential_sound;
 pub mod export_tools;
+mod eyedropper;
+mod fx_editor;
+pub mod gesture_runtime;
+pub mod gesture_ui;
 pub mod graphic_templates;
 pub mod graphics;
 pub mod interchange;
+mod kdm;
 pub mod keyboard;
 mod keyframe_move;
+pub mod legibility;
+pub mod live;
+pub mod ltc_read;
 mod marker_export;
+pub mod marker_exports;
 pub mod masks;
 pub mod media_browser;
 pub mod media_pool;
+pub mod media_route;
 pub mod media_watch;
 pub mod mixer;
 pub mod multicam;
 pub mod narration;
+pub mod objects_track;
+mod opatom;
 pub mod panels;
 pub mod paste_media;
 pub mod perf;
 pub mod presets;
 pub mod previews;
+pub mod program_overlay;
+pub mod project_archive;
+pub mod project_check;
 pub mod project_manager;
 pub mod project_panel;
 pub mod project_tools;
 pub mod proxies;
+pub mod qc;
+mod raw_adapter;
 pub mod relink;
 pub mod remix;
+pub mod render_events;
+pub mod render_job;
 pub mod scene_detect;
 pub mod scopes;
+pub mod security;
 pub mod sequence_extras;
+pub mod sequence_profiles;
 pub mod sequence_tools;
 pub mod settings;
+pub mod short_clips;
 pub mod shortcut_presets;
 pub mod shortcuts;
+pub mod silence;
+pub mod smart_cut;
+mod smart_cut_mpeg;
+mod smart_render;
+pub mod social;
 pub mod source_monitor;
+pub mod studio;
+pub mod surface_feedback;
+pub mod surface_profile;
+pub mod surface_runtime;
 pub mod sync;
 pub mod task_host;
+pub mod timecode_sync;
 pub mod transcript;
 pub mod trim;
+pub mod variants;
+pub mod vdb;
 pub mod voiceover;
 
 use std::sync::Arc;
@@ -74,6 +123,21 @@ pub use cfa4_render as render;
 pub use cfa4_time as time;
 pub use commands::{CommandSpec, command_specs, find as find_command};
 pub use media_pool::MediaPool;
+
+/// Draws a Program frame as opaque sRGB RGBA8 bytes off the CPU (the desktop monitors' GPU
+/// compositor), for [`Session::try_render_program_rgba8_using`]: `w`, `h`, pixels and whether the
+/// GPU drew it (false when the frame's plan already was a CPU picture it hands back). `None`
+/// leaves the frame to the CPU renderer.
+pub trait DisplayRenderer {
+    fn render_rgba8(
+        &mut self,
+        project: &Project,
+        seq: ItemId,
+        t: Tick,
+        opts: cfa4_render::RenderOptions,
+        sources: &dyn cfa4_render::SourceProvider,
+    ) -> Option<(usize, usize, Vec<u8>, bool)>;
+}
 
 /// The OS temp folder; `/tmp` on wasm32, where `std::env::temp_dir()` panics ("no filesystem on
 /// this platform"). Use this instead of `std::env::temp_dir()` in any code the web build runs.
@@ -105,6 +169,14 @@ pub type Result<T> = std::result::Result<T, EngineError>;
 pub trait Services: Send + Sync {
     fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>>;
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()>;
+    /// Publish a complete new file only when the final path is unoccupied. Publication must
+    /// reject a concurrent collision; a prior existence check alone is insufficient.
+    /// Return `ErrorKind::AlreadyExists` for an occupied final path so the importer can retry
+    /// with a numbered name; return other errors without publishing a partial file.
+    /// Hosts without this operation fail closed.
+    fn write_file_new(&self, _path: &str, _data: &[u8]) -> std::io::Result<()> {
+        Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "exclusive file creation is unavailable on this host"))
+    }
     /// Size of a file in bytes (an error when it is missing). Hosts should override this: the
     /// default reads the whole file.
     fn file_size(&self, path: &str) -> std::io::Result<u64> {
@@ -162,6 +234,23 @@ impl Services for FsServices {
         // Atomic + durable: temp file in the same directory, fsync, rename, fsync the directory.
         cfa4_format::atomic_write(std::path::Path::new(path), data)
     }
+    fn write_file_new(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
+        let path = std::path::Path::new(path);
+        let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
+        std::fs::create_dir_all(dir).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                std::io::Error::new(std::io::ErrorKind::NotADirectory, format!("{} is not a directory: {error}", dir.display()))
+            } else {
+                error
+            }
+        })?;
+        match std::fs::symlink_metadata(path) {
+            Ok(_) => return Err(std::io::ErrorKind::AlreadyExists.into()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+        cfa4_format::atomic_write_new(path, data)
+    }
     fn file_size(&self, path: &str) -> std::io::Result<u64> {
         let m = std::fs::metadata(path)?;
         if m.is_file() { Ok(m.len()) } else { Err(std::io::Error::new(std::io::ErrorKind::NotFound, format!("{path} is not a file"))) }
@@ -174,7 +263,7 @@ impl Services for FsServices {
         Some(std::sync::Arc::new(|p: &str| std::fs::read(p)))
     }
     /// Media are read in place from the open file: a clip costs its index, not its size.
-    #[cfg(any(unix, windows))]
+    #[cfg(unix)]
     fn reader(&self, path: &str) -> Option<std::io::Result<cfa4_media::SharedReader>> {
         Some(cfa4_media::reader::FileReader::open(std::path::Path::new(path)).map(|r| std::sync::Arc::new(r) as cfa4_media::SharedReader))
     }
@@ -211,6 +300,11 @@ pub struct History {
     /// Key of the last [`Session::edit_merged`] step: a continuous gesture (a fader drag) with the
     /// same key folds into that one undo step.
     pub merge_key: Option<String>,
+    /// While [`Session::edit_group`] runs: the undo length when the group began. The group ends as
+    /// one step holding the state before its first edit, so every later edit of the group drops its
+    /// "before" snapshot at once instead of keeping a whole-project copy per edit (N edits would
+    /// otherwise hold O(N²) memory).
+    group_base: Option<usize>,
 }
 
 impl History {
@@ -219,6 +313,22 @@ impl History {
     }
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
+    }
+    /// The History panel's Delete Redoable Actions: removes every step that Redo would bring
+    /// back. The project and the undo steps stay as they are. Returns how many steps were removed.
+    pub fn delete_redoable(&mut self) -> usize {
+        let n = self.redo.len();
+        self.redo.clear();
+        n
+    }
+    /// The History panel's Clear History: removes every undo and redo step. The project stays as
+    /// it is. Returns how many steps were removed.
+    pub fn clear(&mut self) -> usize {
+        let n = self.undo.len() + self.redo.len();
+        self.undo.clear();
+        self.redo.clear();
+        self.merge_key = None;
+        n
     }
 }
 
@@ -347,6 +457,10 @@ pub struct EditorState {
     /// Sequence ▸ Show Through Edits: the timeline marks cuts between continuous pieces of a clip.
     #[serde(default)]
     pub show_through_edits: bool,
+    /// Timeline Display Settings ▸ Show Duplicate Frame Markers: a stripe along the bottom of a
+    /// clip under the media frames another clip also shows.
+    #[serde(default)]
+    pub show_duplicate_frame_markers: bool,
     /// Markers ▸ Ripple Sequence Markers: ripple edits move (and delete) sequence markers too.
     #[serde(default)]
     pub ripple_sequence_markers: bool,
@@ -359,6 +473,11 @@ pub struct EditorState {
     /// Sequence markers copied with the clipboard clips (start relative to the copied range).
     #[serde(skip)]
     pub clipboard_markers: Vec<cfa4_project::Marker>,
+    /// Captions copied from the Timeline, with their caption track's index (starts relative to the
+    /// copied range). Copying clips empties it and copying captions empties `clipboard`, so Paste
+    /// places whichever was copied last.
+    #[serde(skip)]
+    pub caption_clipboard: Vec<(usize, cfa4_project::Caption)>,
     /// The last Edit ▸ Find… (Find Next continues it).
     #[serde(default)]
     pub find: Option<project_tools::FindState>,
@@ -413,12 +532,16 @@ pub struct Session {
     pub mcrec: multicam::Recorder,
     /// Voice-over recording: the input device and the take in progress.
     pub voiceover: voiceover::VoiceOver,
+    /// External timecode sync: what the devices report (Settings ▸ Timecode Sync).
+    pub timecode_sync: timecode_sync::SyncRuntime,
     /// The last `tts.preview` result, for the host to play (Text to Speech ▸ Preview).
     pub tts_preview: Option<Arc<cfa4_tts::Audio>>,
     /// Synthesized narrations (`tts.render` fills it from a background job).
     pub tts_cache: narration::SynthCache,
     /// Dynamic (J/K/L) trimming and trim-mode loop playback in progress.
     pub trim_play: trim::TrimPlayback,
+    /// Live graphics: cues, preview, program, the live page and the OBS link (`live.*`).
+    pub live: live::LiveState,
     /// Keyboard shortcuts (active bindings, presets; `shortcuts.*` commands).
     pub shortcuts: shortcuts::Shortcuts,
     /// Missing / offline media found by the last scan (Link Media dialog).
@@ -427,6 +550,8 @@ pub struct Session {
     pub media_jobs: Vec<proxies::PendingJob>,
     /// Mask tracking jobs whose keyframes are still being written.
     pub mask_jobs: Vec<masks::PendingTrack>,
+    /// Object tracking jobs whose samples are still being written.
+    pub object_jobs: Vec<objects_track::PendingObjectTrack>,
     /// Scene Edit Detection jobs whose results are applied when they finish.
     pub scene_jobs: Vec<scene_detect::PendingScene>,
     /// Effect presets (built-in + the user's, persisted in the data directory).
@@ -440,6 +565,12 @@ pub struct Session {
     pub tasks: task_host::TaskHost,
     /// Background jobs waiting for, or holding, their resources ([`background`]).
     pub background: background::Background,
+    /// Media QC jobs whose results are still to be applied (`qc.*` commands).
+    pub qc: qc::QcSession,
+    /// DCP validation jobs and the latest report of each package (`dcp.validate*` commands).
+    pub dcp_validation: dcp_validation::DcpValidationSession,
+    /// Snapshot and verification jobs of DCP repairs (`dcp.snapshot`, `dcp.manifest.verify`).
+    pub dcp_repair: dcp_repair::DcpRepairSession,
     /// Exports run a batch at a time by [`Session::pump_jobs`] (hosts without threads: web).
     pub stepped: Vec<SteppedJob>,
     /// Speech recogniser for `transcript.generate` (None = the Whisper model named by the command,
@@ -530,19 +661,25 @@ impl Session {
             mixrec: Default::default(),
             mcrec: Default::default(),
             voiceover: Default::default(),
+            timecode_sync: Default::default(),
             tts_preview: None,
             tts_cache: Default::default(),
             trim_play: Default::default(),
+            live: Default::default(),
             shortcuts: shortcuts::Shortcuts::new(),
             offline: Default::default(),
             media_jobs: Vec::new(),
             mask_jobs: Vec::new(),
+            object_jobs: Vec::new(),
             scene_jobs: Vec::new(),
             presets: Default::default(),
             export_presets: Default::default(),
             export_queue: Default::default(),
             tasks: Default::default(),
             background: Default::default(),
+            qc: Default::default(),
+            dcp_validation: Default::default(),
+            dcp_repair: Default::default(),
             stepped: Vec::new(),
             transcriber: None,
             log: Default::default(),
@@ -579,7 +716,7 @@ impl Session {
                 break;
             }
         }
-        !self.stepped.is_empty() || self.export_queue.is_active()
+        !self.stepped.is_empty() || self.export_queue.is_active() || !self.qc.pending.is_empty() || !self.dcp_validation.pending.is_empty()
     }
 
     /// Start auto-save and the crash-recovery journal (native frontends). Loads preferences from
@@ -587,9 +724,11 @@ impl Session {
     /// ([`Session::recovery_candidates`]).
     pub fn start_autosave(&mut self, cfg: autosave::AutosaveConfig) -> std::io::Result<()> {
         let prefs_path = cfg.data_dir.join("preferences.json");
-        let previous_hw = self.prefs.playback.hardware_decoding.clone();
         self.prefs = autosave::Preferences::load(&prefs_path);
-        self.apply_hardware_decoding_if_changed(&previous_hw);
+        for warning in crate::surface_profile::load_into(&mut self.prefs.control_surfaces, &crate::surface_profile::dir_for(&cfg.data_dir)) {
+            self.log.push(crate::panels::Level::Warning, "surface", warning);
+        }
+        self.prefs.apply_hardware_decoding();
         self.media.set_use_proxies(self.prefs.media.enable_proxies);
         self.shortcuts.set_dir(&cfg.data_dir);
         self.presets.set_dir(&cfg.data_dir);
@@ -637,8 +776,11 @@ impl Session {
         background::pump(self);
         proxies::poll(self);
         masks::poll(self);
+        objects_track::poll(self);
         scene_detect::poll(self);
         export_tools::pump_queue(self, false);
+        qc::poll(self);
+        dcp_validation::poll(self);
         panels::log_jobs(self);
         let Some(p) = self.persistence.as_mut() else { return };
         for ev in p.drain_events() {
@@ -658,20 +800,12 @@ impl Session {
         self.sync_persistence();
     }
 
-    /// Push Settings ▸ Playback ▸ Hardware decoding to the process-wide decoder switch only when
-    /// the value changed. The switch is global, so rewriting an unchanged value from one session
-    /// would undo a change another session (or a parallel test) just made.
-    fn apply_hardware_decoding_if_changed(&self, previous: &str) {
-        if self.prefs.playback.hardware_decoding != previous {
-            self.prefs.apply_hardware_decoding();
-        }
-    }
-
     /// Replace preferences (persisting them and updating the worker).
     pub fn set_prefs(&mut self, p: autosave::Preferences) -> std::io::Result<()> {
         let cache_changed = self.prefs.media_cache != p.media_cache;
-        let previous_hw = std::mem::replace(&mut self.prefs, p).playback.hardware_decoding;
-        self.apply_hardware_decoding_if_changed(&previous_hw);
+        let surfaces_changed = self.prefs.control_surfaces != p.control_surfaces;
+        self.prefs = p;
+        self.prefs.apply_hardware_decoding();
         if cache_changed {
             self.apply_media_cache();
         }
@@ -682,10 +816,19 @@ impl Session {
         if let Some(w) = &self.persistence {
             w.set_prefs(self.prefs.auto_save.clone());
         }
-        match &self.prefs_path {
+        let saved = match &self.prefs_path {
             Some(path) => self.prefs.save(path),
             None => Ok(()),
+        };
+        if surfaces_changed
+            && let Some(path) = &self.prefs_path
+            && let Some(data) = path.parent()
+        {
+            for warning in crate::surface_profile::save_all(&self.prefs.control_surfaces, &crate::surface_profile::dir_for(data)) {
+                self.log.push(crate::panels::Level::Warning, "surface", warning);
+            }
         }
+        saved
     }
 
     /// Keep render previews next to the saved project (moves an unsaved project's previews).
@@ -861,7 +1004,11 @@ impl Session {
         let r = f(&mut p, &mut st)?;
         self.refuse_self_nesting(&p)?;
         let old = std::mem::replace(&mut self.project, Arc::new(p));
-        self.history.undo.push((label.to_string(), old));
+        // inside a group only the first edit keeps its "before" state: the group's one undo step
+        // is that state, so the later ones are dropped here, not at the end of the group
+        if !self.history.group_base.is_some_and(|base| self.history.undo.len() > base) {
+            self.history.undo.push((label.to_string(), old));
+        }
         if self.history.undo.len() > self.history.limit {
             self.history.undo.remove(0);
         }
@@ -900,9 +1047,13 @@ impl Session {
             (self.project.clone(), self.state.clone(), self.history.undo.len(), self.history.redo.clone(), self.history.limit);
         // keep every step the group makes, however many, so the first one can be found afterwards
         self.history.limit = usize::MAX;
+        // a group inside a group keeps the outer group's base: the outer step is the one that counts
+        let outer_base = self.history.group_base;
+        self.history.group_base = Some(outer_base.unwrap_or(undo));
         // a panic inside the group must not leave the history unlimited: restore, then let it go on
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
         self.history.limit = limit;
+        self.history.group_base = outer_base;
         let first = self.history.undo.get(undo).map(|e| e.1.clone());
         let rolled_back = |s: &mut Session| {
             s.history.undo.truncate(undo);
@@ -965,7 +1116,7 @@ impl Session {
     }
 
     /// Edit the active sequence with the edit-algebra context.
-    pub fn edit_sequence<R>(&mut self, label: &str, f: impl FnOnce(&mut Sequence, &mut EditCtx, &mut EditorState) -> Result<R>) -> Result<R> {
+    pub fn edit_sequence<R>(&mut self, label: &str, f: impl FnOnce(&mut Sequence, &mut EditCtx<'_>, &mut EditorState) -> Result<R>) -> Result<R> {
         self.edit_sequence_as(label, None, f)
     }
 
@@ -975,7 +1126,7 @@ impl Session {
         &mut self,
         label: &str,
         merge: Option<&str>,
-        f: impl FnOnce(&mut Sequence, &mut EditCtx, &mut EditorState) -> Result<R>,
+        f: impl FnOnce(&mut Sequence, &mut EditCtx<'_>, &mut EditorState) -> Result<R>,
     ) -> Result<R> {
         let seq_id = self.state.active_sequence.ok_or(EngineError::NoSequence)?;
         let media = self.media.clone();
@@ -1083,6 +1234,13 @@ impl Session {
         self.events.push(Event::Toast { message, error: false });
     }
 
+    /// A warning for the user (a toast, and a warning entry in the Events panel from `source`).
+    pub fn warn_toast(&mut self, source: &str, msg: impl Into<String>) {
+        let message = msg.into();
+        self.log.push(panels::Level::Warning, source, message.clone());
+        self.events.push(Event::Toast { message, error: false });
+    }
+
     /// An error message for the user (a toast, and an Events panel entry from `source`).
     pub fn error_toast(&mut self, source: &str, msg: impl Into<String>) {
         let message = msg.into();
@@ -1171,6 +1329,41 @@ impl Session {
         Ok((img, provider.offline_used()))
     }
 
+    /// [`Self::try_render_program_with_offline_at`] as opaque sRGB RGBA8 bytes (`w`, `h`, pixels):
+    /// a frame that is one opaque video picture goes straight to bytes
+    /// ([`cfa4_render::render_sequence_rgba8`]), without the linear float picture in between.
+    pub fn try_render_program_rgba8_with_offline_at(&self, scale: f32, t: Tick) -> Result<(usize, usize, Vec<u8>, Vec<media_pool::OfflineMedia>)> {
+        self.try_render_program_rgba8_using(scale, t, None).map(|(w, h, px, offline, _)| (w, h, px, offline))
+    }
+
+    /// [`Self::try_render_program_rgba8_with_offline_at`], composited by `display` (the GPU
+    /// compositor the desktop monitors use) when it takes the frame, else by the CPU renderer.
+    /// The last value is whether the GPU drew it.
+    #[expect(clippy::type_complexity, reason = "the frame, its offline media and who drew it")]
+    pub fn try_render_program_rgba8_using(
+        &self,
+        scale: f32,
+        t: Tick,
+        display: Option<&mut dyn DisplayRenderer>,
+    ) -> Result<(usize, usize, Vec<u8>, Vec<media_pool::OfflineMedia>, bool)> {
+        let provider = self.media.provider(self.project.clone(), self.services.clone()).recording();
+        let seq = self.renderable_sequence(scale)?;
+        let t = self.sequence_rate().snap(t.max(Tick::ZERO));
+        let opts = cfa4_render::RenderOptions { scale, captions: true, ..Default::default() };
+        if let Some((w, h, mut px, on_gpu)) = display.and_then(|d| d.render_rgba8(&self.project, seq, t, opts, &provider)) {
+            for a in px.iter_mut().skip(3).step_by(4) {
+                *a = 255;
+            }
+            return Ok((w, h, px, provider.offline_used(), on_gpu));
+        }
+        let (w, h, mut px) = cfa4_render::render_sequence_rgba8(&self.project, seq, t, opts, &provider);
+        // opaque, as `Image::over_black_rgba8`: the fallback keeps the picture's alpha in the fourth byte
+        for a in px.iter_mut().skip(3).step_by(4) {
+            *a = 255;
+        }
+        Ok((w, h, px, provider.offline_used(), false))
+    }
+
     fn render_program_with(&self, scale: f32, t: Tick, provider: &dyn cfa4_render::SourceProvider) -> Result<cfa4_render::Image> {
         let seq = self.renderable_sequence(scale)?;
         let t = self.sequence_rate().snap(t.max(Tick::ZERO));
@@ -1221,7 +1414,7 @@ pub fn media_duration(p: &Project, _pool: &MediaPool, id: ItemId) -> Option<Tick
                 id = *parent;
                 continue;
             }
-            cfa4_project::ItemKind::AdjustmentLayer { .. } | cfa4_project::ItemKind::Graphic { .. } => None,
+            cfa4_project::ItemKind::AdjustmentLayer { .. } | cfa4_project::ItemKind::Graphic { .. } | cfa4_project::ItemKind::Volume(_) => None,
         };
     }
     None
@@ -1235,17 +1428,37 @@ mod aaf_omf_tests;
 #[cfg(test)]
 mod animated_image_tests;
 #[cfg(test)]
+mod as02_import_tests;
+#[cfg(test)]
 mod audio_effects_tests;
 #[cfg(test)]
 mod audio_placement_tests;
+#[cfg(test)]
+mod auro_tests;
 #[cfg(test)]
 mod autosave_tests;
 #[cfg(test)]
 mod avi_import_tests;
 #[cfg(test)]
+mod beat_markers_tests;
+#[cfg(test)]
+mod camera_proxies_tests;
+#[cfg(test)]
+mod captions_titles_tests;
+#[cfg(test)]
 mod clip_ops_tests;
 #[cfg(test)]
 mod color_tests;
+#[cfg(test)]
+mod contact_sheet_tests;
+#[cfg(test)]
+mod dcp_import_tests;
+#[cfg(test)]
+mod dnx_conventions_tests;
+#[cfg(test)]
+mod effect_toggle_tests;
+#[cfg(test)]
+mod effects_inspect_tests;
 #[cfg(test)]
 mod essential_sound_tests;
 #[cfg(test)]
@@ -1257,6 +1470,8 @@ mod file_tests;
 #[cfg(test)]
 mod gap_selection_tests;
 #[cfg(test)]
+mod history_tests;
+#[cfg(test)]
 mod image_sequence_tests;
 #[cfg(test)]
 mod individual_selection_tests;
@@ -1265,11 +1480,17 @@ mod interchange_auto_points_tests;
 #[cfg(test)]
 mod keyboard_tests;
 #[cfg(test)]
+mod legibility_tests;
+#[cfg(test)]
 mod linked_speed_tests;
+#[cfg(test)]
+mod linked_trim_tests;
 #[cfg(test)]
 mod locked_clip_edits_tests;
 #[cfg(test)]
-mod masks_tests;
+mod marker_exports_tests;
+#[cfg(test)]
+pub(crate) mod masks_tests;
 #[cfg(test)]
 mod media_browser_tests;
 #[cfg(test)]
@@ -1278,6 +1499,8 @@ mod media_test_util;
 mod media_watch_tests;
 #[cfg(test)]
 mod mixer_tests;
+#[cfg(test)]
+mod mlt_import_tests;
 #[cfg(test)]
 mod multicam_tests;
 #[cfg(test)]
@@ -1288,6 +1511,12 @@ mod nest_editing_tests;
 mod nest_fidelity_tests;
 #[cfg(test)]
 mod nesting_tests;
+#[cfg(test)]
+mod objects_track_tests;
+#[cfg(test)]
+mod opatom_tests;
+#[cfg(test)]
+mod otio_size_tests;
 #[cfg(test)]
 mod panels_tests;
 #[cfg(test)]
@@ -1301,11 +1530,17 @@ mod presets_tests;
 #[cfg(test)]
 mod previews_tests;
 #[cfg(test)]
+mod project_archive_tests;
+#[cfg(test)]
+mod project_check_tests;
+#[cfg(test)]
 mod project_manager_tests;
 #[cfg(test)]
 mod project_panel_tests;
 #[cfg(test)]
 mod proxies_tests;
+#[cfg(test)]
+mod qc_tests;
 #[cfg(test)]
 mod relink_tests;
 #[cfg(test)]
@@ -1321,13 +1556,27 @@ mod scopes_tests;
 #[cfg(test)]
 mod sequence_inspect_tests;
 #[cfg(test)]
+mod sequence_profiles_tests;
+#[cfg(test)]
 mod sequence_tabs_tests;
 #[cfg(test)]
 mod sequence_tools_tests;
 #[cfg(test)]
 mod settings_tests;
 #[cfg(test)]
+mod short_clips_tests;
+#[cfg(test)]
 mod shortcuts_tests;
+#[cfg(test)]
+mod silence_tests;
+#[cfg(test)]
+mod smart_cut_mpeg_tests;
+#[cfg(test)]
+mod smart_cut_tests;
+#[cfg(test)]
+mod smart_render_tests;
+#[cfg(test)]
+mod social_tests;
 #[cfg(test)]
 mod split_edit_ripple_trim_tests;
 #[cfg(test)]
@@ -1343,9 +1592,13 @@ mod transcript_tests;
 #[cfg(test)]
 mod trim_tests;
 #[cfg(test)]
+mod vdb_tests;
+#[cfg(test)]
 mod vfx_tests;
 #[cfg(test)]
 mod voiceover_tests;
+#[cfg(test)]
+mod work_area_tests;
 
 #[cfg(test)]
 mod source_placement_tests;

@@ -14,7 +14,7 @@
 //!   ([`BudgetSettings::allow_display_gpu`]);
 //! - the user may restrict heavy work to some GPUs ([`BudgetSettings::gpus`]).
 
-use cfa4_accel::Vendor;
+use cfa4_route::Vendor;
 use serde::{Deserialize, Serialize};
 
 use crate::resources::Nominal;

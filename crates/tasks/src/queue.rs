@@ -265,6 +265,10 @@ pub enum QueueError {
     Invalid {
         reason: String,
     },
+    /// The backend that holds the queue cannot be reached (the database is down or too slow).
+    Unavailable {
+        reason: String,
+    },
 }
 
 /// What a [`Queue::tick`] did, for the UI, the notifications (ACS-5) and the outbox.
@@ -775,7 +779,7 @@ mod tests {
     use crate::budget::{Budget, BudgetSettings};
     use crate::manager::GpuRequest;
     use crate::resources::{Current, GpuCurrent, GpuNominal, Nominal};
-    use cfa4_accel::Vendor;
+    use cfa4_route::Vendor;
 
     const GIB: u64 = 1 << 30;
     const MIN: u64 = 60_000;

@@ -4,6 +4,10 @@ use crate::error::{Result, ensure, unsupported};
 use crate::tables::*;
 use cfa4_bitstream::BitReader;
 
+/// Maximum supported reconstructed luma area. 8K UHD fits comfortably while
+/// hostile SPS dimensions cannot allocate full pictures and decoder work state.
+const MAX_LUMA_SAMPLES: u64 = 1 << 25;
+
 /// Scaling matrices after applying fall-back rules, stored in raster order (weightScale).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScalingMatrices {
@@ -59,7 +63,7 @@ impl ZzLists {
 }
 
 /// Result of parsing one scaling_list(): Some(list) or None meaning "use default".
-fn parse_scaling_list<const N: usize>(r: &mut BitReader) -> Result<Option<[u8; N]>> {
+fn parse_scaling_list<const N: usize>(r: &mut BitReader<'_>) -> Result<Option<[u8; N]>> {
     let mut list = [0u8; N];
     let mut last = 8i32;
     let mut next = 8i32;
@@ -80,7 +84,7 @@ fn parse_scaling_list<const N: usize>(r: &mut BitReader) -> Result<Option<[u8; N
 
 /// Parse scaling lists with a fall-back rule. `fallback` gives the lists used for rule B
 /// (sequence-level) or None for rule A.
-fn parse_scaling_lists(r: &mut BitReader, count: usize, fallback: Option<&ZzLists>) -> Result<ZzLists> {
+fn parse_scaling_lists(r: &mut BitReader<'_>, count: usize, fallback: Option<&ZzLists>) -> Result<ZzLists> {
     let mut out = ZzLists::flat();
     for i in 0..count.max(8) {
         let present = if i < count { r.read_flag()? } else { false };
@@ -149,7 +153,7 @@ pub struct HrdParameters {
     pub time_offset_length: u8,
 }
 
-fn parse_hrd(r: &mut BitReader) -> Result<HrdParameters> {
+fn parse_hrd(r: &mut BitReader<'_>) -> Result<HrdParameters> {
     let cpb_cnt = r.read_ue()? + 1;
     ensure!(cpb_cnt <= 32, "cpb_cnt_minus1 out of range");
     let mut h = HrdParameters { cpb_cnt, bit_rate_scale: r.read_bits(4)? as u8, cpb_size_scale: r.read_bits(4)? as u8, ..Default::default() };
@@ -239,7 +243,7 @@ const SAR_TABLE: [(u16, u16); 17] = [
     (2, 1),
 ];
 
-fn parse_vui(r: &mut BitReader) -> Result<Vui> {
+fn parse_vui(r: &mut BitReader<'_>) -> Result<Vui> {
     let mut v = Vui::default();
     if r.read_flag()? {
         v.aspect_ratio_idc = r.read_bits(8)? as u8;
@@ -429,7 +433,12 @@ impl Sps {
         };
         if let Some((l, rr, t, b)) = sps.frame_crop {
             let (cx, cy) = sps.crop_unit();
-            ensure!((l + rr) * cx < sps.width() && (t + b) * cy < sps.height(), "frame cropping exceeds picture size");
+            // ue(v) offsets reach 2^32 - 2, so the sums and products are made in u64 (a fuzz finding).
+            let (l, rr, t, b) = (u64::from(l), u64::from(rr), u64::from(t), u64::from(b));
+            ensure!(
+                (l + rr) * u64::from(cx) < u64::from(sps.width()) && (t + b) * u64::from(cy) < u64::from(sps.height()),
+                "frame cropping exceeds picture size"
+            );
         }
         Ok(sps)
     }
@@ -516,17 +525,18 @@ impl Sps {
     }
 
     pub fn check_supported(&self) -> Result<()> {
-        if !self.frame_mbs_only {
-            return unsupported("interlaced (field / MBAFF) coding");
+        if u64::from(self.width()).saturating_mul(u64::from(self.height())) > MAX_LUMA_SAMPLES {
+            return unsupported("picture dimensions exceed the decoder memory limit");
         }
-        if self.chroma_array_type() != 1 {
-            return unsupported(format!("chroma_format_idc {} (only 4:2:0 is implemented)", self.chroma_format_idc));
+        if self.separate_colour_plane {
+            // #280
+            return unsupported("separate_colour_plane_flag (4:4:4 coded as three monochrome pictures)");
         }
-        if self.bit_depth_luma != 8 || self.bit_depth_chroma != 8 {
-            return unsupported(format!("bit depth luma {} chroma {} (only 8-bit is implemented)", self.bit_depth_luma, self.bit_depth_chroma));
+        if self.bit_depth_luma != self.bit_depth_chroma {
+            return unsupported(format!("bit depth luma {} chroma {} (they must match)", self.bit_depth_luma, self.bit_depth_chroma));
         }
-        if self.qpprime_y_zero_transform_bypass {
-            return unsupported("qpprime_y_zero_transform_bypass (lossless)");
+        if !(8..=14).contains(&self.bit_depth_luma) {
+            return unsupported(format!("bit depth {}", self.bit_depth_luma));
         }
         Ok(())
     }

@@ -10,7 +10,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-cfa4-accel = { workspace = true }
+cfa4-route = { workspace = true }
 serde = { workspace = true }
 log = { workspace = true }
 jiff = "0.2.43"

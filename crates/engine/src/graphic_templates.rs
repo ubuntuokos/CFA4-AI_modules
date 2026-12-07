@@ -44,6 +44,7 @@ fn query(id: &'static str, label: &'static str, params: &'static str, run: Run) 
 }
 
 const G: &[&str] = &["Graphics and Titles"];
+const MAX_THUMBNAIL_DIMENSION: u32 = 1920;
 
 fn has_graphic(s: &Session) -> std::result::Result<(), String> {
     has_seq(s)?;
@@ -149,8 +150,7 @@ fn entry_json(e: &LibraryEntry) -> Value {
 /// Render a template's thumbnail (static: rolls are shown at rest) as straight sRGB RGBA8,
 /// `w` pixels wide with the template's aspect ratio. Returns (width, height, pixels).
 pub fn thumbnail(t: &GraphicsTemplate, w: u32) -> (u32, u32, Vec<u8>) {
-    let w = w.clamp(16, 1920);
-    let h = ((w as f64 * t.canvas[1] as f64 / t.canvas[0].max(1) as f64).round() as u32).max(1);
+    let (w, h) = thumbnail_dimensions(t.canvas, w);
     register_fonts(t);
     let mut meta = t.graphic.clone();
     meta.roll.mode = RollMode::Off;
@@ -167,9 +167,23 @@ pub fn thumbnail(t: &GraphicsTemplate, w: u32) -> (u32, u32, Vec<u8>) {
     // a moment into the clip, so intro animations have settled a little
     let at = Tick((t.duration.0 / 2).min(cfa4_time::TICKS_PER_SECOND));
     let mut img = cfa4_render::image::Image::new(w as usize, h as usize);
-    let k = w as f64 / t.canvas[0].max(1) as f64;
+    // fit both sides: a capped height leaves `w / canvas width` too large for a tall canvas
+    let k = (w as f64 / t.canvas[0].max(1) as f64).min(h as f64 / t.canvas[1].max(1) as f64);
     cfa4_render::graphic_clip::render_graphic(&it, at, (t.canvas[0], t.canvas[1]), &Affine::scale(k, k), &mut img);
     (w, h, img.to_rgba8())
+}
+
+/// Fit a requested thumbnail width within a bounded rectangle without trusting the template's
+/// aspect ratio to derive an unbounded second dimension.
+fn thumbnail_dimensions(canvas: [u32; 2], requested_width: u32) -> (u32, u32) {
+    let mut w = requested_width.clamp(16, MAX_THUMBNAIL_DIMENSION);
+    let aspect = canvas[0].max(1) as f64 / canvas[1].max(1) as f64;
+    let mut h = (w as f64 / aspect).round().clamp(1.0, u32::MAX as f64) as u32;
+    if h > MAX_THUMBNAIL_DIMENSION {
+        h = MAX_THUMBNAIL_DIMENSION;
+        w = (h as f64 * aspect).round().clamp(1.0, MAX_THUMBNAIL_DIMENSION as f64) as u32;
+    }
+    (w, h)
 }
 
 /// Cached thumbnails by template id + content + width (the UI asks every frame).
@@ -252,7 +266,7 @@ fn mt_at_playhead(s: &Session, it: &TrackItem) -> Tick {
 
 /// Set template controls `values` ({control id or name: value}) on `clip`, each as its own
 /// property change (callers fold the undo steps).
-fn set_controls(s: &mut Session, clip: ClipId, values: &serde_json::Map<String, Value>) -> Result<usize> {
+fn set_controls(s: &mut Session, clip: ClipId, values: &serde_json::Map<String, Value>, merge: Option<&str>) -> Result<usize> {
     let it = clip_item(s, clip)?;
     let link = it.graphic.as_ref().and_then(|m| m.template.clone()).ok_or_else(|| bad("graphics.template.set", "the graphic was not made from a template"))?;
     let tl = s.playhead().clamp(it.start, it.end() - Tick(1));
@@ -287,7 +301,7 @@ fn set_controls(s: &mut Session, clip: ClipId, values: &serde_json::Map<String, 
                 props.insert(c.param.clone(), v.clone());
             }
         }
-        set_props(s, clip, ei, &props, tl, "Change Template Property", None)?;
+        set_props(s, clip, ei, &props, tl, "Change Template Property", merge)?;
         n += 1;
     }
     Ok(n)
@@ -324,7 +338,7 @@ fn apply_template(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     if let Some(vals) = p.get("values").and_then(Value::as_object) {
         let vals = vals.clone();
-        if let Err(e) = set_controls(s, clip, &vals) {
+        if let Err(e) = set_controls(s, clip, &vals, None) {
             // undo the whole apply
             fold_undo(s, before, "Apply Graphics Template");
             let _ = s.execute("edit.undo", json!({}));
@@ -745,6 +759,7 @@ fn char_style_p(v: &Value) -> Result<CharStyle> {
             "bold" | "fauxBold" | "faux_bold" => c.faux_bold = x.as_bool(),
             "italic" | "fauxItalic" | "faux_italic" => c.faux_italic = x.as_bool(),
             "underline" => c.underline = x.as_bool(),
+            "strikethrough" | "strike" => c.strikethrough = x.as_bool(),
             "tracking" => c.tracking = x.as_f64().map(|v| v as f32),
             "baselineShift" | "baseline_shift" => c.baseline_shift = x.as_f64().map(|v| v as f32),
             "caps" => {
@@ -1166,7 +1181,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "graphics.template.set",
             "Set Template Property",
             &[],
-            r#"{"clip":id?,"control":id|name,"value":any} or {"clip":id?,"values":{control: value}}"#,
+            r#"{"clip":id?,"control":id|name,"value":any} or {"clip":id?,"values":{control: value}}, "merge":bool? (a drag is one undo step), "begin":bool? (starts a new one)"#,
             has_graphic,
             |s, p| {
                 let clip = target_clip(s, p).ok_or_else(|| bad("graphics.template.set", "no graphic clip"))?;
@@ -1177,8 +1192,16 @@ pub fn commands() -> Vec<CommandSpec> {
                 if vals.is_empty() {
                     return Err(bad("graphics.template.set", "need `control` and `value`, or `values`"));
                 }
+                // `merge`: the values of one gesture (a slider dragged) are one undo step; `begin`
+                // starts a new one
+                let mut keys: Vec<&String> = vals.keys().collect();
+                keys.sort();
+                let merge = bool_p(p, "merge").unwrap_or(false).then(|| format!("graphics.template.set:{}:{keys:?}", clip.0));
+                if bool_p(p, "begin").unwrap_or(false) {
+                    s.history.merge_key = None;
+                }
                 let before = s.history.undo.len();
-                let n = set_controls(s, clip, &vals);
+                let n = set_controls(s, clip, &vals, merge.as_deref());
                 fold_undo(s, before, "Change Template Property");
                 Ok(json!({"clip": clip.0, "set": n?}))
             },
@@ -1218,7 +1241,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "graphics.setCharStyle",
             "Character Style",
             &[],
-            r##"{"clip":id?,"layer":n|name?,"start":char=0,"end":char=len,"style":{"font":str,"fontStyle":str,"size":px,"color":"#rrggbb","bold":bool,"italic":bool,"underline":bool,"tracking":n,"baselineShift":px,"caps":"normal|all caps|small caps"},"clear":bool? (remove styles from the range),"merge":bool?,"begin":bool? (start a new undo gesture)}"##,
+            r##"{"clip":id?,"layer":n|name?,"start":char=0,"end":char=len,"style":{"font":str,"fontStyle":str,"size":px,"color":"#rrggbb","bold":bool,"italic":bool,"underline":bool,"strikethrough":bool,"tracking":n,"baselineShift":px,"caps":"normal|all caps|small caps"},"clear":bool? (remove styles from the range),"merge":bool?,"begin":bool? (start a new undo gesture)}"##,
             has_graphic,
             set_char_style,
         ),

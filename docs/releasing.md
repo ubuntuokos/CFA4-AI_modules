@@ -1,8 +1,7 @@
 # Releasing CFA4
 
 Every push to the `release` branch runs `.github/workflows/release.yml`. The workflow builds
-installers for macOS, Windows, Linux (AppImage, deb, rpm, tarball, Flatpak) and FreeBSD, plus
-the web build, and creates or updates a **draft**
+Linux packages for Ubuntu 26.04 (AppImage, deb, tarball, Flatpak; no RPM), and creates or updates a **draft**
 GitHub Release named `CFA4 v<version>`. Nobody sees a draft until a maintainer publishes it.
 
 User-facing names say **CFA4**. Files, binaries and ids stay lowercase
@@ -21,11 +20,10 @@ User-facing names say **CFA4**. Files, binaries and ids stay lowercase
    Commit the change (`Cargo.toml` + `Cargo.lock`) through the normal review flow, as a
    `Release: CFA4 v0.3.0` commit whose message says what changed for users.
 2. **Merge `main` into `release`** (or fast-forward it) and push. The workflow starts by itself.
-3. **Wait for the draft.** When every job is done (macOS notarization is the slow part), the
+3. **Wait for the draft.** When every job is done, the
    Releases page has a draft `CFA4 v0.3.0`, targeting the pushed commit, with every artifact
    and `SHA256SUMS.txt`. The notes are generated from the merged pull requests.
-4. **Check it.** Download an installer or two and read the job summaries. A `::warning::` there
-   means a signing secret was missing and that artifact is unsigned.
+4. **Check it.** Download a package or two and read the job summaries.
 5. **Publish** the draft in the GitHub UI. Publishing creates the `v0.3.0` tag. A version with a
    pre-release suffix (`-rc.1`) is marked as a pre-release.
 
@@ -34,77 +32,56 @@ Once the draft is published, the workflow refuses to touch that version again: b
 
 **Test runs:** *Actions › Release › Run workflow* runs the whole pipeline by hand. The optional
 `version` input (such as `0.3.0-rc.1`) overrides `Cargo.toml` for that run only; each build job
-applies it with `cargo xtask version set` before building. The signing jobs (macOS, Windows)
-and the draft-release job run in the `release` environment, which only the `release` branch can
-use, so pick that branch for a full run. Run from any other branch, it is a dry run: the jobs that
-sign nothing (Linux, Flatpak, FreeBSD, web) build and upload their artifacts to the run, the
-signing jobs are refused, and the draft-release job, which needs them, is skipped.
+applies it with `cargo xtask version set` before building. The draft-release job runs in the
+`release` environment, which only the `release` branch can use, so pick that branch for a full
+run. Run from any other branch, it is a dry run: the build jobs (Linux, Flatpak) build and upload
+their artifacts to the run, and the draft-release job is skipped.
 
 ## What gets built
 
 | Platform | Artifacts | Built on |
 |---|---|---|
-| macOS 11+ (universal: Apple silicon and Intel) | `cfa4-<v>-macos-universal.dmg`, `cfa4-cli-<v>-macos-universal.zip` | `macos-15` |
-| Windows x64 | `cfa4-<v>-windows-x64.msi`, `cfa4-<v>-windows-x64-portable.zip` | `windows-latest` |
-| Windows x86 (32-bit) | `cfa4-<v>-windows-x86.msi`, `cfa4-<v>-windows-x86-portable.zip` | `windows-latest` |
-| Windows on ARM64 | `cfa4-<v>-windows-arm64.msi`, `cfa4-<v>-windows-arm64-portable.zip` | `windows-latest` (cross-compiled) |
-| Linux x86_64 | `cfa4-<v>-linux-x86_64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04` |
-| Linux aarch64 | `cfa4-<v>-linux-aarch64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04-arm` |
+| Linux x86_64 | `cfa4-<v>-linux-x86_64.{AppImage,deb,tar.gz}` | `ubuntu-22.04` |
+| Linux aarch64 | `cfa4-<v>-linux-aarch64.{AppImage,deb,tar.gz}` | `ubuntu-22.04-arm` |
 | Linux riscv64 | `cfa4-<v>-linux-riscv64.tar.gz` | `ubuntu-24.04`, cross-compiled (glibc 2.39+; CLI smoke-tested under QEMU) |
 | AppImage updates | `cfa4-<v>-linux-{x86_64,aarch64}.AppImage.zsync` | with the AppImage |
 | Flatpak | `cfa4-<v>-linux-x86_64.flatpak`, `cfa4-<v>-linux-aarch64.flatpak` | `ubuntu-24.04`, `ubuntu-24.04-arm` (repackaged Linux tarball) |
-| FreeBSD 14 x86_64 | `cfa4-<v>-freebsd-x86_64.tar.gz` | FreeBSD 14.3 VM on `ubuntu-latest` |
-| Web | `cfa4-web-<v>.zip`, a static site (see [`packaging/web/README.md`](../packaging/web/README.md)) | `ubuntu-latest` |
 
 `cfa4 --version` and `cfa4-cli --version` print the version from `Cargo.toml`.
 
 **Fonts.** Every build job checks out the external font directory at a
 pinned commit (the `ref:` of its extra-fonts checkout step, marked `# bump deliberately`) and builds
 with `CFA4_FONTS_DIR` and `CFA4_FONTS_REQUIRED=1`, so releases embed its Japanese fonts and fail
-rather than ship without them (the web build embeds only the UI font, to stay small). The packages
+rather than ship without them. The packages
 carry each embedded font's licence (`copy_font_licences` in `packaging/env.sh`). Bump the pins
 deliberately, in every job at once.
-
-### macOS
-
-`packaging/macos/package.sh` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` with
-`MACOSX_DEPLOYMENT_TARGET=11.0`, joins them with `lipo` and assembles `CFA4.app`:
-
-- `Info.plist` is generated from `Info.plist.in` (bundle id `io.github.ubuntuokos.cfa4`, the
-  version and the build commit).
-- **Signing** uses the hardened runtime and a secure timestamp, with the entitlements in
-  `entitlements.plist`. The Developer ID certificate is imported into a temporary keychain by
-  `packaging/macos/import-cert.sh`.
-- **Notarization:** the app is sent with `xcrun notarytool submit`, then the ticket is stapled
-  and checked with `stapler validate`. The app goes on a DMG (`hdiutil makehybrid`), which is
-  signed and notarized too. The universal `cfa4-cli` is signed the same way, zipped, and the zip is notarized.
-  The DMG volume is named `CFA4` without the version; the DMG file name keeps the version.
-
-Locally, without certificates, the script signs ad hoc and skips notarization, which is enough to
-check the bundle and the DMG on your own Mac (`packaging/macos/package.sh`).
-
-### Windows
-
-`packaging/windows/package.ps1 -Arch x64|x86|arm64` builds with `+crt-static`, so neither the MSI
-nor the portable zip needs the Visual C++ redistributable.
-
-- `cfa4.wxs` (WiX) is a per-machine install into Program Files with a Start Menu shortcut and
-  an App Paths entry (Win+R `cfa4`). Same-version upgrades are allowed, so release candidates
-  replace each other.
-- The ARM64 build is cross-compiled on the x64 runner. `.github/workflows/windows-arm64.yml`
-  installs that MSI on a Windows 11 ARM64 runner, runs `cfa4-cli --version` natively and
-  uninstalls.
-- **Signing:** `packaging/windows/sign.ps1` signs the executables and then the `.msi` with
-  `signtool`, using whichever material is present: a `.pfx` certificate (`WINDOWS_CERTIFICATE`,
-  base64, and `WINDOWS_CERTIFICATE_PASSWORD`) or Azure Trusted Signing (the `AZURE_*` secrets). With
-  neither, it warns and leaves the files unsigned, so test builds still produce installers.
 
 ### Linux
 
 `packaging/linux/package.sh` builds the release binaries and packages them as an AppImage, a
-`.deb` and an `.rpm` (with [nfpm](https://nfpm.goreleaser.com), from `nfpm.yaml`) and a plain
-`.tar.gz` tree. The packages install both programs, the desktop entry, the AppStream metainfo, the
+`.deb` (with [nfpm](https://nfpm.goreleaser.com), from `nfpm.yaml`) and a plain `.tar.gz` tree.
+CFA4 ships no RPM. The packages install both programs, the desktop entry, the AppStream metainfo, the
 icons and the licence files.
+
+**Pinned nfpm (#220).** Only the nfpm in `packaging/linux/nfpm.lock` builds a `.deb`: its version,
+the Go module hash recorded by sum.golang.org, the Go toolchain and the SHA-256 of the binary.
+`scripts/release/install-nfpm.sh` builds exactly that binary from the module (reproducibly, so the
+SHA-256 matches on every host) into `~/.cache/cfa4/tools/nfpm-<version>`; it is run once by whoever
+provisions the packaging host, never by the packaging scripts. `packaging/linux/check-nfpm.sh`
+(called by `package.sh` and the prerequisite check, through `nfpm-package.sh`) takes `NFPM`, then
+`nfpm` on `PATH`, then that default location, checks the SHA-256 before running it and refuses any
+other binary, including upstream's own release download. Bump all four values in `nfpm.lock` together.
+
+**Package contents (#220).** `scripts/release/verify_cfa4_packages.py` lists the real `.deb`
+(`dpkg-deb --contents`) and the AppImage's squashfs (`unsquashfs`, at the offset after the runtime
+ELF, without running it) and requires in each the programs, the Qt GUI, the FFmpeg libraries
+with their licences and every licence/attribution file of `scripts/ci/check-package-docs.sh`
+(including `THIRD-PARTY-LICENSES.txt` and the `cfa4.cdx.json` SBOM); the AppImage also needs its
+PySide6 / Qt licences. The self-hosted four-formats job applies it to the real packages. On every
+packaging pull request the hosted `package-contents` job of `cfa4-release-candidate.yml` builds the
+pinned nfpm, builds a real `.deb` from `nfpm.yaml` with the repository's real licence, desktop
+and Qt GUI files (`scripts/release/deb-contents-check.sh`; only the binaries, FFmpeg and the crate
+notices are stand-ins) and audits it, and runs the AppImage audit on a real squashfs image.
 
 The Linux tarball includes `install.sh`. Extract it, open a terminal in the extracted
 directory and run `./install.sh` to install both programs and their desktop integration
@@ -114,6 +91,23 @@ Run the installer again to update. For a system-wide installation, use
 `sudo ./install.sh --prefix /usr/local`. A custom absolute `--prefix` is also supported;
 its `share` directory must be in the desktop's data search path to appear in the menu.
 Prefixes containing `=`, `%` or control characters are rejected for desktop-launcher compatibility.
+
+**FFmpeg ([ADR 0005](adr/ADR-0005-media-backends.md) step 4).** Every package carries CFA4's
+own FFmpeg build (VERSION: `packaging/ffmpeg-version.env`), made beforehand on the packaging host with `scripts/dev/build-ffmpeg.sh`
+(GPL-3, never `nonfree`, no x264/x265; `CFA4_FFMPEG_BUILD` points `package.sh` at another prefix).
+`package.sh` links the binaries against it with the `ffmpeg` feature and checks their RUNPATH;
+`packaging/linux/stage-ffmpeg.sh` copies only the run-time libraries, under their SONAMEs, with
+`$ORIGIN` as their RUNPATH. The `.deb` installs them into `/opt/cfa4/ffmpeg-VERSION` and lists the
+Ubuntu packages they load as `Depends`; the tarball, the AppImage and the Flatpak carry them in
+`lib/cfa4/ffmpeg-VERSION` next to the binaries, together with the third-party libraries they load
+(except glibc, libstdc++, zlib, VA-API, DRM and the display stack) and those libraries' copyright
+files. `share/doc/ffmpeg` holds FFmpeg's licences and `BUILDINFO` (upstream source, checksum or
+commit, configure flags): publish that unmodified upstream source next to each release, as GPL-3
+§6 requires for the binaries. `package.sh --formats "deb restricted"` also builds
+`cfa4-restricted-extras-<v>-linux-x86_64.deb` from the `--restricted` build (x264, x265), the
+separate package of the Ubuntu model (`docs/licensing.md` §7); it is never part of the four
+default formats. `--without-ffmpeg` exists only for local tarball tests, and
+`scripts/release/verify_cfa4_packages.py` rejects such a package.
 
 The jobs run on `ubuntu-26.04`, so the binaries need glibc 2.43 or newer (measured with
 `scripts/dev/audit-runtime-deps.sh`, see `docs/audit/F2-01-RUNTIME-DEPS-2026-10-25.md`). The deb
@@ -137,27 +131,19 @@ runs `cfa4-cli --version` in the sandbox. Users install it with
 `flatpak install --user <file>`; the freedesktop runtime comes from Flathub.
 `packaging/linux/flatpak/io.github.ubuntuokos.cfa4.yml` is the from-source manifest for a Flathub
 submission (its header says how to build it). Both manifests must keep the same runtime and
-`finish-args`, and install the same programs: the app and `cfa4-cli`, which runs the
+`finish-args`, and install the app and `cfa4-cli`, which runs the
 headless commands and the MCP server in the sandbox
 (`flatpak run --command=cfa4-cli io.github.ubuntuokos.cfa4 mcp`). packaging-lint checks this.
-
-### FreeBSD
-
-GitHub has no FreeBSD runners, so the `freebsd` job builds in a FreeBSD 14.3 VM
-([vmactions/freebsd-vm](https://github.com/vmactions/freebsd-vm), pinned by commit) on
-`ubuntu-latest`. `packaging/freebsd/package.sh` builds both programs and packs a
-`/usr/local`-style tree as `cfa4-<v>-freebsd-x86_64.tar.gz`; install it with
-`tar -xzf cfa4-<v>-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local`. The build needs
-the packages listed in the job (winit/wgpu, GTK 3 for the file dialogs, fontconfig, and
-`alsa-lib` for audio through cpal). `.github/workflows/freebsd.yml` builds and packages the same
-way nightly, so a FreeBSD break shows up before a release. `package.sh --dry-run` checks the
-tree's layout with stub binaries on any OS (packaging-lint runs it).
-
-### Web
-
-The web job builds `apps/cfa4-web` with `cargo xtask web` (the `wasm-bindgen` CLI must match
-the crate's version exactly, `WASM_BINDGEN` in `xtask/src/main.rs`) and zips the static site with
-`packaging/web/package.sh`. [`packaging/web/README.md`](../packaging/web/README.md) covers hosting.
+Both also carry the Qt 6 GUI and start it (`command: cfa4-qt`, owner decision 2026-11-12; `cfa4` is the
+Qt GUI's launcher too, no egui editor, owner decision 2026-11-14, Q4.3): the bundle from the tarball, the from-source manifest staging it as
+`package.sh` does, with PySide6 / Qt 6 from the wheels pinned in `requirements/linux-amd64.txt`
+(the same SHA-256 as `file` sources; bump them together). Both build MIT Kerberos first (the `krb5`
+module, a pinned and PGP-checked tarball, its NOTICE in `share/doc/cfa4/krb5`): the wheels' QtNetwork
+and QtMultimedia need `libgssapi_krb5.so.2`, which the freedesktop runtime lacks. The bundle builds
+offline (`--disable-download`), so `flatpak-bundle.sh` seeds the builder's cache with the tarball from
+`CFA4_FLATPAK_SOURCES` after checking its SHA-256 (`packaging/linux/flatpak-sources.py`;
+`scripts/release/fetch-flatpak-sources.sh` fills the directory). The bundle's test
+imports every module the GUI loads and starts it with `--smoke`.
 
 ## The draft release
 
@@ -168,14 +154,6 @@ the job fails and asks for a version bump (`cargo xtask version set`).
 
 ## Secrets
 
-The macOS, Windows and draft-release jobs run in the `release` environment, which only the
-`release` branch can use and which holds the signing secrets. The other jobs sign nothing and get
-no secrets. Every secret is optional: a missing one produces unsigned artifacts and a
-warning, never a failed build.
-
-| Secret | Used for |
-|---|---|
-| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD` | the Developer ID certificate (base64 `.p12`), imported into a temporary keychain |
-| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | notarization (`APPLE_PASSWORD` is an app-specific password) |
-| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | Windows signing with a `.pfx` |
-| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_CERT_PROFILE` | Windows signing with Azure Trusted Signing |
+The draft-release job runs in the `release` environment, which only the `release` branch can
+use. The build jobs get no secrets. No signing secrets are used: the macOS and Windows signing
+jobs went with those platforms.

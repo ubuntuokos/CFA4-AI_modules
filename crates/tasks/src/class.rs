@@ -115,7 +115,7 @@ fn qualifies(g: &crate::resources::GpuNominal) -> bool {
 mod tests {
     use super::*;
     use crate::resources::GpuNominal;
-    use cfa4_accel::Vendor;
+    use cfa4_route::Vendor;
 
     fn gpu(node: &str, vram_gib: Option<u64>, display: Option<bool>) -> GpuNominal {
         GpuNominal { node: node.into(), vendor: Vendor::Nvidia, driver: "nvidia".into(), vram_total_bytes: vram_gib.map(|g| g * GIB), drives_display: display }

@@ -46,7 +46,7 @@ pub enum Error {
     /// GStreamer reported as missing, when that was the reason.
     #[error("GStreamer could not read the media: {message}")]
     Discover { message: String, missing_plugins: Vec<String> },
-    /// A panic inside the bindings was caught and turned into an error (AGENTS.md §0.6).
+    /// A panic inside the bindings was caught and turned into an error (docs/rules/never-crash.md §0.6).
     #[error("internal error in the GStreamer backend: {0}")]
     Internal(String),
 }
@@ -86,9 +86,14 @@ pub const CATALOGUE: &[ElementSpec] = &[
     ElementSpec { area: Area::HardwareDecode, factory: "vaav1dec", purpose: "AV1 decoding through VA-API" },
     ElementSpec { area: Area::HardwareDecode, factory: "vulkanh264dec", purpose: "H.264 decoding through Vulkan Video" },
     ElementSpec { area: Area::HardwareDecode, factory: "vulkanh265dec", purpose: "H.265 / HEVC decoding through Vulkan Video" },
+    // OpenMAX IL through gst-omx: only where a vendor ships OpenMAX components (docs/cinema-codecs.md).
+    ElementSpec { area: Area::HardwareDecode, factory: "omxh264dec", purpose: "H.264 decoding through OpenMAX IL (gst-omx)" },
+    ElementSpec { area: Area::HardwareDecode, factory: "omxh265dec", purpose: "H.265 / HEVC decoding through OpenMAX IL (gst-omx)" },
     ElementSpec { area: Area::HardwareEncode, factory: "vah264enc", purpose: "H.264 encoding through VA-API" },
     ElementSpec { area: Area::HardwareEncode, factory: "vah265enc", purpose: "H.265 / HEVC encoding through VA-API" },
     ElementSpec { area: Area::HardwareEncode, factory: "vaav1enc", purpose: "AV1 encoding through VA-API" },
+    ElementSpec { area: Area::HardwareEncode, factory: "omxh264enc", purpose: "H.264 encoding through OpenMAX IL (gst-omx)" },
+    ElementSpec { area: Area::HardwareEncode, factory: "omxh265enc", purpose: "H.265 / HEVC encoding through OpenMAX IL (gst-omx)" },
     ElementSpec { area: Area::Preview, factory: "qml6glsink", purpose: "video preview inside a Qt6 / QML interface" },
     ElementSpec { area: Area::Preview, factory: "glimagesink", purpose: "OpenGL video output (fallback preview)" },
     ElementSpec { area: Area::Capture, factory: "pipewiresrc", purpose: "screen, camera and audio capture through PipeWire" },
@@ -269,6 +274,7 @@ pub fn register() -> Result<Status, Error> {
     {
         backend::require_element("playbin")?;
         cfa4_media::register_fallback(cfa4_media::Fallback {
+            id: BACKEND_ID,
             name: "GStreamer",
             video_extensions: EXTRA_VIDEO_EXTENSIONS,
             audio_extensions: EXTRA_AUDIO_EXTENSIONS,
@@ -279,8 +285,46 @@ pub fn register() -> Result<Status, Error> {
     Ok(status)
 }
 
+/// The id of this backend in `cfa4_media::backends` and the compute router.
+pub const BACKEND_ID: &str = "gstreamer";
+
+/// Registers this backend's report for Settings ▸ Media Backends (`media.backends`). The apps call
+/// it at startup whether or not [`register`] succeeds, so the panel can say why GStreamer is not
+/// used.
+pub fn register_status() {
+    cfa4_media::register_backend(cfa4_media::BackendEntry { id: BACKEND_ID, report });
+}
+
+/// The report of [`register_status`].
+pub fn report() -> cfa4_media::BackendReport {
+    let mut r = cfa4_media::BackendReport {
+        id: BACKEND_ID.into(),
+        name: "GStreamer".into(),
+        role: "Supplementary decoder from the system's GStreamer (Ogg Theora, FLV, WMV and other formats); LGPL, from Ubuntu's repositories".into(),
+        compiled_in: compiled_in(),
+        enabled: cfa4_media::backend_enabled(BACKEND_ID),
+        license: Some("LGPL-2.1-or-later".into()),
+        ..Default::default()
+    };
+    match probe() {
+        Ok(status) => {
+            r.available = status.elements.iter().any(|e| e.available && e.spec.factory == "uridecodebin3") || status.has(Area::Pipeline);
+            r.version = Some(status.version.clone());
+            r.capabilities = status.elements.iter().filter(|e| e.available).map(|e| e.spec.factory.to_string()).collect();
+            if !r.available {
+                r.problem = Some("GStreamer is installed but its decoding elements are missing".into());
+            }
+        }
+        Err(e) => r.problem = Some(e.to_string()),
+    }
+    r
+}
+
 #[cfg(feature = "gstreamer")]
 fn fallback_open(path: &Path) -> cfa4_media::Result<cfa4_media::SharedSource> {
+    if !cfa4_media::backend_enabled(BACKEND_ID) {
+        return Err(cfa4_media::MediaError::Unsupported("the GStreamer backend is switched off in Settings ▸ Media Backends".into()));
+    }
     open(path).map_err(|e| match e {
         Error::InvalidInput(m) => cfa4_media::MediaError::Io(m),
         other => cfa4_media::MediaError::Unsupported(other.to_string()),
@@ -322,7 +366,7 @@ fn frame_rate(num: i32, den: i32) -> Option<FrameRate> {
     Some(FrameRate { num: i64::from(num), den: i64::from(den) })
 }
 
-/// Runs `f`, turning a panic in the bindings into [`Error::Internal`] (AGENTS.md §0.6).
+/// Runs `f`, turning a panic in the bindings into [`Error::Internal`] (docs/rules/never-crash.md §0.6).
 #[cfg(feature = "gstreamer")]
 fn guarded<T>(f: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|payload| {

@@ -126,6 +126,37 @@ fn prores_export_roundtrip() {
     assert!(f[0] > 240 && f[1] < 15 && f[2] < 15, "{:?}", &f[..4]);
 }
 
+/// Interlaced ProRes export (PROCODEC-002 1b / WP6): the field order reaches the encoder, which
+/// codes two field pictures per frame, and the MOV's `fiel` box; both read back.
+#[test]
+fn prores_interlaced_export_roundtrip() {
+    let (p, seq, m) = project();
+    for (order, want, detail, ff) in
+        [(FieldOrder::UpperFirst, cfa4_frame::FieldOrder::TopFirst, 1u8, "tt"), (FieldOrder::LowerFirst, cfa4_frame::FieldOrder::BottomFirst, 6, "bb")]
+    {
+        let path = tmp(&format!("pr_interlaced_{ff}.mov"));
+        let mut s = ExportSettings { format: Format::ProRes, path: path.clone(), field_order: order, ..Default::default() };
+        s.range = Some(TimeRange::new(Tick::ZERO, FrameRate::FPS_24.tick_of(6)));
+        export(&p, seq, &s, &m, &Progress::default()).unwrap();
+        let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
+        let mov = cfa4_isobmff::open(&bytes[..]).unwrap();
+        let entry = mov.tracks.iter().flat_map(|t| &t.entries).find_map(|e| e.video.as_ref()).unwrap();
+        assert_eq!(entry.field_info, Some(cfa4_isobmff::FieldInfo { fields: 2, detail }), "{order:?}");
+        let src = cfa4_codecs::open_bytes("pr.mov", bytes).unwrap();
+        let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 8))).unwrap();
+        assert_eq!(f.layout.field_order, want, "{order:?}");
+        let px = f.to_rgba8();
+        assert!(px[0] > 240 && px[1] < 15 && px[2] < 15, "{order:?}: {:?}", &px[..4]);
+        if let Some(ffprobe) = cfa4_testkit::ffprobe_or_skip("ProRes field order") {
+            let out = std::process::Command::new(ffprobe)
+                .args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=field_order", "-of", "csv=p=0", &path])
+                .output()
+                .unwrap();
+            assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), ff, "{order:?}");
+        }
+    }
+}
+
 /// #2142: SDR ProRes, DNxHR and APV (MOV) and H.264 (MP4) exports carry a `colr` box with the
 /// export's BT.709 colour: Apple's media stack reads the colour of the MOV codecs only from there.
 #[test]
@@ -214,12 +245,176 @@ fn dnxhr_export_roundtrip() {
     }
 }
 
+/// CFA4-DNX-SPEC-001 D3: `dnxFfmpegCompat` codes DNx as FFmpeg writes it (its reconstruction
+/// level), SMPTE ST 2019-1 otherwise; both decode to the picture.
+#[test]
+fn dnx_export_ffmpeg_compat_setting() {
+    let (p, seq, m) = project();
+    let mut coded = Vec::new();
+    for compat in [false, true] {
+        let path = tmp(&format!("dnx_compat_{compat}.mov"));
+        let s = ExportSettings { format: Format::DnxHr, path: path.clone(), dnx_profile: "hq".into(), dnx_ffmpeg_compat: compat, ..Default::default() };
+        export(&p, seq, &s, &m, &Progress::default()).unwrap();
+        let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
+        let src = cfa4_codecs::open_bytes("dnx.mov", bytes.clone()).unwrap();
+        let px = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 3))).unwrap().to_rgba8();
+        assert!(px[0] > 240 && px[1] < 15 && px[2] < 15, "compat {compat}: {:?}", &px[..4]);
+        coded.push(bytes);
+    }
+    assert_eq!(coded.len(), 2);
+    // a textured picture: the two codings differ (a flat one codes DC only, the same in both)
+    let (w, h) = (256u32, 64u32);
+    let rgba: Vec<u8> = (0..w * h)
+        .flat_map(|i| {
+            let (x, y) = (i % w, i / w);
+            let v = ((x * 7 + y * 13) % 256) as u8;
+            [v, v.wrapping_mul(3), 255 - v, 255]
+        })
+        .collect();
+    let coded: Vec<Vec<u8>> = [false, true]
+        .iter()
+        .map(|&compat| {
+            let s = ExportSettings { dnx_profile: "hq".into(), dnx_ffmpeg_compat: compat, ..Default::default() };
+            let mut enc = crate::dnx_factory(Format::DnxHr, w, h, FrameRate::new(25, 1), &s).unwrap().unwrap();
+            let packets = enc.encode(&EncoderFrame { width: w, height: h, rgba: &rgba, hdr: None, index: 0 }).unwrap();
+            packets.into_iter().next().unwrap().data
+        })
+        .collect();
+    assert!(coded[0] != coded[1], "the two codings differ");
+    let s: ExportSettings = serde_json::from_value(serde_json::json!({"dnxFfmpegCompat": true})).unwrap();
+    assert!(s.dnx_ffmpeg_compat);
+}
+
+/// DNxHD (fixed-raster compression IDs): QuickTime `AVdn`, our decoder and ffprobe agree on the
+/// ID, and another output size is refused before encoding.
+#[test]
+fn dnxhd_export_roundtrip() {
+    let (p, seq, m) = project();
+    for (profile, size, label) in [("hd1251", (1280, 720), "DNxHD 720p 8-bit (CID 1251)"), ("hd1235", (1920, 1080), "DNxHD 1080p 10-bit (CID 1235)")] {
+        let path = tmp(&format!("dnx_{profile}.mov"));
+        let s = ExportSettings { format: Format::DnxHr, path: path.clone(), dnx_profile: profile.into(), frame_size: Some(size), ..Default::default() };
+        export(&p, seq, &s, &m, &Progress::default()).unwrap();
+        let data = std::fs::read(&path).unwrap();
+        assert!(data.windows(4).any(|w| w == b"AVdn"), "{profile}: DNxHD sample entry");
+        let src = cfa4_codecs::open_bytes("dnx.mov", data.into()).unwrap();
+        let info = src.info().video.clone().unwrap();
+        assert_eq!((info.codec.as_str(), info.width, info.height), (label, size.0, size.1));
+        // the centre (the edges of the up-scaled matte are filtered against the border)
+        let px = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 3))).unwrap().to_rgba8();
+        let c = ((size.1 / 2 * size.0 + size.0 / 2) * 4) as usize;
+        assert!(px[c] > 240 && px[c + 1] < 15 && px[c + 2] < 15, "{profile}: {:?}", &px[c..c + 4]);
+        if let Some(ffprobe) = cfa4_testkit::ffprobe() {
+            let out = std::process::Command::new(ffprobe)
+                .args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,profile,width,height", "-of", "csv=p=0"])
+                .arg(&path)
+                .output()
+                .unwrap();
+            let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            assert_eq!(line, format!("dnxhd,DNXHD,{},{}", size.0, size.1), "{profile}");
+        }
+    }
+    // MXF OP1a carries the ID in its picture coding label
+    let path = tmp("dnx_hd1251.mxf");
+    let s = ExportSettings {
+        format: Format::MxfOp1a,
+        mxf_video_codec: MxfVideoCodec::Dnxhr,
+        path: path.clone(),
+        dnx_profile: "hd1251".into(),
+        frame_size: Some((1280, 720)),
+        ..Default::default()
+    };
+    export(&p, seq, &s, &m, &Progress::default()).unwrap();
+    let src = cfa4_codecs::open_bytes("dnx.mxf", std::fs::read(&path).unwrap().into()).unwrap();
+    assert_eq!(src.info().video.clone().unwrap().codec, "DNxHD 720p 8-bit (CID 1251)");
+    let s =
+        ExportSettings { format: Format::DnxHr, path: tmp("dnx_wrong.mov"), dnx_profile: "hd1238".into(), frame_size: Some((1280, 720)), ..Default::default() };
+    let e = export(&p, seq, &s, &m, &Progress::default()).unwrap_err().to_string();
+    assert!(e.contains("1920×1080"), "{e}");
+}
+
+/// Interlaced DNxHD (CIDs 1241–1243): two field coding units per frame, the top field first;
+/// the MOV carries `fiel` 1, the MXF its separate-field layout, and our decoder and ffprobe read
+/// them back. Progressive and lower-field-first requests are refused.
+#[test]
+fn dnxhd_interlaced_export_roundtrip() {
+    let (p, seq, m) = project();
+    let short = |s: &mut ExportSettings| s.range = Some(TimeRange::new(Tick::ZERO, FrameRate::FPS_24.tick_of(4)));
+    for (profile, label) in
+        [("hd1241", "DNxHD 1080i 10-bit (CID 1241)"), ("hd1242", "DNxHD 1080i 8-bit (CID 1242)"), ("hd1243", "DNxHD 1080i 8-bit (CID 1243)")]
+    {
+        let path = tmp(&format!("dnx_{profile}.mov"));
+        let mut s = ExportSettings {
+            format: Format::DnxHr,
+            path: path.clone(),
+            dnx_profile: profile.into(),
+            frame_size: Some((1920, 1080)),
+            field_order: FieldOrder::UpperFirst,
+            ..Default::default()
+        };
+        short(&mut s);
+        assert!(s.codes_interlaced() && s.dnx_interlaced());
+        export(&p, seq, &s, &m, &Progress::default()).unwrap();
+        let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
+        let mov = cfa4_isobmff::open(&bytes[..]).unwrap();
+        let entry = mov.tracks.iter().flat_map(|t| &t.entries).find_map(|e| e.video.as_ref()).unwrap();
+        assert_eq!(entry.field_info, Some(cfa4_isobmff::FieldInfo { fields: 2, detail: 1 }), "{profile}");
+        let src = cfa4_codecs::open_bytes("dnx.mov", bytes).unwrap();
+        let info = src.info().video.clone().unwrap();
+        assert_eq!((info.codec.as_str(), info.width, info.height), (label, 1920, 1080));
+        let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 8))).unwrap();
+        assert_eq!(f.layout.field_order, cfa4_frame::FieldOrder::TopFirst, "{profile}");
+        let px = f.to_rgba8();
+        let c = ((540 * 1920 + 960) * 4) as usize;
+        assert!(px[c] > 240 && px[c + 1] < 15 && px[c + 2] < 15, "{profile}: {:?}", &px[c..c + 4]);
+        if let Some(ffprobe) = cfa4_testkit::ffprobe_or_skip("DNxHD interlaced") {
+            let out = std::process::Command::new(ffprobe)
+                .args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,field_order", "-of", "csv=p=0", &path])
+                .output()
+                .unwrap();
+            let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            assert!(line.starts_with("dnxhd,1920,1080,t"), "{profile}: {line}");
+        }
+    }
+    // MXF OP1a
+    let path = tmp("dnx_hd1242.mxf");
+    let mut s = ExportSettings {
+        format: Format::MxfOp1a,
+        mxf_video_codec: MxfVideoCodec::Dnxhr,
+        path: path.clone(),
+        dnx_profile: "hd1242".into(),
+        frame_size: Some((1920, 1080)),
+        field_order: FieldOrder::UpperFirst,
+        ..Default::default()
+    };
+    short(&mut s);
+    export(&p, seq, &s, &m, &Progress::default()).unwrap();
+    let src = cfa4_codecs::open_bytes("dnx.mxf", std::fs::read(&path).unwrap().into()).unwrap();
+    assert_eq!(src.info().video.clone().unwrap().codec, "DNxHD 1080i 8-bit (CID 1242)");
+    src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 8))).unwrap();
+    // the picture is interlaced, top field first
+    for order in [FieldOrder::Progressive, FieldOrder::LowerFirst] {
+        let s = ExportSettings {
+            format: Format::DnxHr,
+            path: tmp("dnx_refused.mov"),
+            dnx_profile: "hd1243".into(),
+            frame_size: Some((1920, 1080)),
+            field_order: order,
+            ..Default::default()
+        };
+        let e = export(&p, seq, &s, &m, &Progress::default()).unwrap_err().to_string();
+        assert!(e.contains("upper first"), "{order:?}: {e}");
+    }
+    // a progressive ID codes no fields
+    let s = ExportSettings { format: Format::DnxHr, dnx_profile: "hd1238".into(), field_order: FieldOrder::UpperFirst, ..Default::default() };
+    assert!(!s.codes_interlaced() && s.validate().is_err());
+}
+
 /// Burn-in: an H.264 export of a dark-blue matte with a caption, decoded by ffmpeg (external test
 /// oracle only), has bright caption pixels in the lower part of the frame, and none without
 /// `burn_captions` or above the caption.
 #[test]
 fn caption_burn_in_h264_ffmpeg_oracle() {
-    let Some(ffmpeg) = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"].into_iter().find(|p| std::path::Path::new(p).exists()) else {
+    let Some(ffmpeg) = ["/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"].into_iter().find(|p| std::path::Path::new(p).exists()) else {
         eprintln!("ffmpeg not found; skipping oracle test");
         return;
     };
@@ -291,6 +486,50 @@ fn caption_burn_in_h264_ffmpeg_oracle() {
     assert!(left > 100 && right > 100, "{left} / {right}");
 }
 
+/// H.265 without a hardware encoder: the built-in software encoder writes an 8-bit Main `hvc1`
+/// MP4 (and QuickTime) that our demuxer and decoder read back with the picture intact.
+#[test]
+fn hevc_exports_with_the_software_encoder() {
+    for (mux, ext, mode) in [(Multiplexer::Mp4, "mp4", BitrateMode::Vbr1Pass), (Multiplexer::Mov, "mov", BitrateMode::Crf)] {
+        let (p, seq, m) = project();
+        let path = tmp(&format!("hevc-soft.{ext}"));
+        let s = ExportSettings { format: Format::Hevc, multiplexer: mux, bitrate_mode: mode, path: path.clone(), include_audio: false, ..Default::default() };
+        let report = export(&p, seq, &s, &m, &Progress::default()).unwrap();
+        assert_eq!(report.frames, 24, "{path}");
+        let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
+        let src = cfa4_codecs::open_bytes(&path, bytes).unwrap();
+        let v = src.info().video.clone().unwrap();
+        assert_eq!((v.width, v.height), (320, 180), "{path}");
+        let f = src.video_frame(FrameRequest::full(Tick::ZERO)).unwrap();
+        let back = cfa4_render::colorman::decode(&Project::new("x"), ItemId(0), &f, 1, &cfa4_color::ColorPipeline::REC709);
+        let c = cfa4_render::Image::unpremul(back.get(160, 90));
+        assert!(c[0] > 0.6 && c[1] < 0.1 && c[2] < 0.1, "{path}: {c:?}");
+    }
+}
+
+/// AV1 with the built-in software encoder: an 8-bit Main `av01` MP4 that our demuxer and decoder
+/// read back with the picture intact, at a bitrate or a constant quality.
+#[test]
+fn av1_exports_with_the_software_encoder() {
+    for mode in [BitrateMode::Vbr1Pass, BitrateMode::Crf] {
+        let (p, seq, m) = project();
+        let path = tmp(&format!("av1-soft-{mode:?}.mp4"));
+        let s = ExportSettings { format: Format::Av1, bitrate_mode: mode, path: path.clone(), include_audio: false, ..Default::default() };
+        let report = export(&p, seq, &s, &m, &Progress::default()).unwrap();
+        assert_eq!(report.frames, 24, "{path}");
+        let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
+        let src = cfa4_codecs::open_bytes(&path, bytes).unwrap();
+        let v = src.info().video.clone().unwrap();
+        assert_eq!((v.width, v.height), (320, 180), "{path}");
+        for t in [Tick::ZERO, Tick(TICKS_PER_SECOND / 2)] {
+            let f = src.video_frame(FrameRequest::full(t)).unwrap();
+            let back = cfa4_render::colorman::decode(&Project::new("x"), ItemId(0), &f, 1, &cfa4_color::ColorPipeline::REC709);
+            let c = cfa4_render::Image::unpremul(back.get(160, 90));
+            assert!(c[0] > 0.6 && c[1] < 0.1 && c[2] < 0.1, "{path} at {t:?}: {c:?}");
+        }
+    }
+}
+
 /// HDR sequences export PQ / HLG with colour signalling in the bitstream (VUI, ProRes header) and
 /// the container (`colr`, `mdcv`, `clli`); our demuxer and ffprobe both read it back, and the
 /// picture survives the round trip.
@@ -302,6 +541,10 @@ fn hdr_exports_signal_pq_and_hlg() {
         (WorkingSpace::Rec2100Pq, Format::H264, "mp4", Transfer::Pq, "smpte2084"),
         (WorkingSpace::Rec2100Hlg, Format::ProRes, "mov", Transfer::Hlg, "arib-std-b67"),
         (WorkingSpace::Rec2100Hlg, Format::H264, "mp4", Transfer::Hlg, "arib-std-b67"),
+        (WorkingSpace::Rec2100Pq, Format::Hevc, "mp4", Transfer::Pq, "smpte2084"),
+        (WorkingSpace::Rec2100Hlg, Format::Hevc, "mp4", Transfer::Hlg, "arib-std-b67"),
+        (WorkingSpace::Rec2100Pq, Format::Av1, "mp4", Transfer::Pq, "smpte2084"),
+        (WorkingSpace::Rec2100Hlg, Format::Av1, "mp4", Transfer::Hlg, "arib-std-b67"),
     ] {
         let (p, seq, m) = project();
         let mut p = (*p).clone();
@@ -516,4 +759,71 @@ impl FrameRenderer for FakeRenderer {
     ) -> Option<cfa4_render::Image> {
         Some(cfa4_render::Image::new(320, 180))
     }
+}
+
+/// The render threads may convert H.264 input ahead ([`VideoEncoder::prepare_ahead`]): the packets
+/// are the same whether a picture was converted ahead (in any order), converted by the encoder
+/// itself (none ahead, or one ahead for another picture size), or never asked for.
+#[test]
+fn h264_input_converted_ahead_encodes_to_the_same_packets() {
+    let (w, h) = (96u32, 64u32);
+    let frames: Vec<Vec<u8>> = (0..8u32)
+        .map(|t| {
+            (0..w * h)
+                .flat_map(|i| {
+                    let (x, y) = (i % w, i / w);
+                    [(x * 3 + t * 7) as u8, (y * 5 + t) as u8, ((x + y) * 2 + t * 3) as u8, 255]
+                })
+                .collect()
+        })
+        .collect();
+    let s = ExportSettings { format: Format::H264, ..Default::default() };
+    let frame = |i: usize| EncoderFrame { width: w, height: h, rgba: &frames[i], hdr: None, index: i as u64 };
+    let encode_all = |ahead: bool| -> Vec<Vec<u8>> {
+        let mut enc = h264_factory(Format::H264, w, h, FrameRate::FPS_24, &s).unwrap().unwrap();
+        if ahead {
+            let prepare = enc.prepare_ahead().expect("the H.264 encoder converts ahead");
+            for i in (0..frames.len()).rev().filter(|&i| i != 3) {
+                prepare(&frame(i));
+            }
+            // a picture of another size under index 5: the encoder converts that one itself
+            prepare(&EncoderFrame { width: w / 2, height: h / 2, rgba: &frames[5][..(w * h) as usize], hdr: None, index: 5 });
+            // and one it is never asked to encode
+            prepare(&EncoderFrame { index: 99, ..frame(0) });
+        }
+        let mut out = Vec::new();
+        for i in 0..frames.len() {
+            out.extend(enc.encode(&frame(i)).unwrap().into_iter().map(|p| p.data));
+        }
+        out.extend(enc.flush().unwrap().into_iter().map(|p| p.data));
+        out
+    };
+    let plain = encode_all(false);
+    assert!(!plain.is_empty());
+    assert!(plain == encode_all(true), "converting ahead changed the packets");
+}
+
+#[test]
+fn a_paused_job_waits_until_it_is_resumed_or_cancelled() {
+    // KDN-61: `wait_while_paused` returns at once when not paused, holds while paused, and a cancel ends the hold
+    use std::sync::Arc;
+    use std::sync::atomic::Ordering;
+    let p = Arc::new(Progress::default());
+    p.wait_while_paused();
+    p.pause.store(true, Ordering::Relaxed);
+    let (q, done) = (p.clone(), Arc::new(std::sync::atomic::AtomicBool::new(false)));
+    let flag = done.clone();
+    let h = std::thread::spawn(move || {
+        q.wait_while_paused();
+        flag.store(true, Ordering::Relaxed);
+    });
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    assert!(!done.load(Ordering::Relaxed), "still held while paused");
+    p.pause.store(false, Ordering::Relaxed);
+    assert!(h.join().is_ok());
+    assert!(done.load(Ordering::Relaxed), "released by resume");
+    // paused, then cancelled: the wait must end so the job can stop
+    p.pause.store(true, Ordering::Relaxed);
+    p.cancel.store(true, Ordering::Relaxed);
+    p.wait_while_paused();
 }
