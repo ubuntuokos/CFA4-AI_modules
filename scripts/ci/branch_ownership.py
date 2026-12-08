@@ -35,6 +35,17 @@ SESSION = r"session_[A-Za-z0-9]+"
 COMMIT_SESSION = re.compile(rf"^Claude-Session:\s*https://claude\.ai/code/({SESSION})\s*$", re.M)
 DESC_OWNER = re.compile(r"^\s*(?:\*\*)?Munkamenet:?(?:\*\*)?:?(.*)$", re.M)
 SESSION_ID = re.compile(SESSION)
+# R1.9 (owner decision 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1): a person or another agent writes
+# `Munkamenet: <eszköz> – <név>` in the description and `Session: <the same>` at the end of each commit.
+COMMIT_EXT_SESSION = re.compile(r"^Session:\s*(\S.*?)\s*$", re.M)
+
+
+def ext_session(text: str) -> str | None:
+    """The owner id of a non-Claude session line (`Codex – István` -> `ext:codexistván`), or None."""
+    key = re.sub(r"\W+", "", text.casefold())
+    return f"ext:{key}" if key else None
+
+
 HANDOVER = re.compile(rf"Átadva:\s*({SESSION})\s*(?:→|->)\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
 GAZDA_TAKES = re.compile(rf"Gazda átvette:\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
 GAZDA_GIVES = re.compile(rf"Gazda visszaadta:\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
@@ -54,7 +65,10 @@ class Commit:
     @property
     def session(self) -> str | None:
         m = COMMIT_SESSION.search(self.message)
-        return m.group(1) if m else None
+        if m:
+            return m.group(1)
+        e = COMMIT_EXT_SESSION.search(self.message)
+        return ext_session(e.group(1)) if e else None
 
     @property
     def is_merge(self) -> bool:
@@ -104,7 +118,11 @@ def owners_from_description(body: str) -> list[str]:
     trailing `https://claude.ai/code/session_…` line every Claude PR ends with), hand-over lines excluded."""
     found: list[str] = []
     for m in DESC_OWNER.finditer(body):
-        for s in SESSION_ID.findall(m.group(1)):
+        ids = SESSION_ID.findall(m.group(1))
+        if not ids and "claude.ai" not in m.group(1):
+            ext = ext_session(m.group(1))
+            ids = [ext] if ext else []
+        for s in ids:
             if s not in found:
                 found.append(s)
     if found:

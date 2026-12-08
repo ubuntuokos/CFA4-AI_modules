@@ -183,3 +183,27 @@ def test_truncated_commit_list_is_reported() -> None:
 
 def test_listed_pr_numbers_are_bounded() -> None:
     assert BO.LISTED_PR.findall("#12 és #" + "9" * 5000) == ["12"]
+
+
+def _ext(sha: str, line: str, when: datetime) -> Any:
+    msg = f"S1: change {sha}\n\nSession: {line}\n"
+    return BO.Commit(sha=sha * 7, message=msg, author="human", date=when, parents=(f"p{sha}0",))
+
+
+def test_non_claude_session_line_owns_the_branch() -> None:
+    # R1.9 (owner decision 2026-12-08): `Munkamenet: <eszköz> – <név>` and `Session: <the same>`.
+    v = _run(
+        _pr("Munkamenet: Codex – István"), [_ext("a", "Codex – István", _at(14)), _ext("b", "codex - istván", _at(15))]
+    )
+    assert v.ok and v.owners == ["ext:codexistván"]
+
+
+def test_non_claude_foreign_session_is_red() -> None:
+    v = _run(
+        _pr("Munkamenet: Codex – István"), [_ext("a", "Codex – István", _at(14)), _ext("b", "Codex – Péter", _at(15))]
+    )
+    assert [f.sha for f in v.violations] == ["bbbbbbb"]
+
+
+def test_claude_line_is_not_read_as_non_claude_owner() -> None:
+    assert BO.owners_from_description("Munkamenet: https://claude.ai/code/") == []

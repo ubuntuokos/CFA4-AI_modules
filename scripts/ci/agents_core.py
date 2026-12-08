@@ -4,14 +4,17 @@
 CFA4-editor holds the reference AGENTS.md. Every other CFA4 repository carries the
 same text; the only difference allowed is that a relative link to a file the
 repository does not have points to CFA4-editor's main branch instead
-(CFA4-DEV-RULES-SYNC-001).
+(CFA4-DEV-RULES-SYNC-001). Below the marker line `<!-- repo-specifikus kiegészítés -->` a
+repository may keep its owner-approved repository-specific section (R0.7); it is not part of
+the core, so the hash ignores it and sync keeps the destination's own section.
 
     agents_core.py hash            print the normalised SHA-256 of ./AGENTS.md
     agents_core.py check           compare it with docs/rules/agents-core.sha256
     agents_core.py sync DEST_ROOT  copy the core into another repository checkout,
                                    write its hash file and the @AGENTS.md import
 
-Runs without network or compilation (fits the fast, non-compiling cfa4-gate).
+Runs without network or compilation (fits the fast, non-compiling cfa4-gate). The shell
+entry points of the plan, scripts/rules/check-agents-core.sh and sync-agents-core.sh, call it.
 """
 
 from __future__ import annotations
@@ -24,12 +27,19 @@ from pathlib import Path
 
 EDITOR_BLOB = "https://github.com/ubuntuokos/CFA4-editor/blob/main/"
 HASH_FILE = Path("docs/rules/agents-core.sha256")
+MARKER = "<!-- repo-specifikus kiegészítés -->"
 LINK = re.compile(r"\]\(([^)#\s]+)(#[^)\s]*)?\)")
 
 
+def split(text: str) -> tuple[str, str]:
+    """The core, and the repository-specific section from the marker on ("" if none)."""
+    core, marker, rest = text.partition(MARKER)
+    return core.rstrip() + "\n", (marker + rest) if marker else ""
+
+
 def normalise(text: str) -> str:
-    """Drop the editor prefix, so a synced copy hashes like the reference."""
-    return text.replace("](" + EDITOR_BLOB, "](")
+    """Keep only the core and drop the editor prefix, so a synced copy hashes like the reference."""
+    return split(text)[0].replace("](" + EDITOR_BLOB, "](")
 
 
 def core_hash(text: str) -> str:
@@ -79,8 +89,11 @@ def cmd_check(root: Path) -> int:
 
 
 def cmd_sync(root: Path, dest_root: Path) -> int:
-    text = read(root / "AGENTS.md")
-    (dest_root / "AGENTS.md").write_text(relink(text, dest_root), encoding="utf-8")
+    text = split(read(root / "AGENTS.md"))[0]
+    dest = dest_root / "AGENTS.md"
+    local = split(read(dest))[1] if dest.is_file() else ""
+    out = relink(text, dest_root) + ("\n" + local if local else "")
+    dest.write_text(out, encoding="utf-8")
     (dest_root / HASH_FILE).parent.mkdir(parents=True, exist_ok=True)
     (dest_root / HASH_FILE).write_text(core_hash(text) + "  AGENTS.md\n", encoding="utf-8")
     claude = dest_root / "CLAUDE.md"

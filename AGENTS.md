@@ -9,12 +9,14 @@ Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[k�
 - **R0.1** Ha egy szabály kétféleképp érthető, a **szűkebb, szigorúbb** olvasat érvényes. Ha ez megakasztja a munkát, állj meg, és a PR-odban kérdezz; ne dönts magad. [kézi]
 - **R0.2** Tulajdonosi döntést nem nyitsz újra, és nem kérdezel rá újra. Ha egy kérdésre van dokumentált döntés (ADR, `docs/coordination-log.md`, ez a fájl), azt követed. [kézi]
   - Ez NEM jelenti, hogy egy régebbi döntést követhetsz, ha egy újabb felülírta: mindig a legutóbbi dátumú döntés érvényes.
-- **R0.3** Ami itt nem szerepel, de a `VISION.md`-vel ellentétes, azt nem csinálod meg: jelzed a tulajdonosnak. [kézi]
+- **R0.3** Ami itt nem szerepel, de a [`VISION.md`](VISION.md)-vel ellentétes, azt nem csinálod meg: jelzed a tulajdonosnak. [kézi]
 - **R0.4** A gép adatait a [`docs/development/reference-machine.md`](docs/development/reference-machine.md)-ből veszed, a tulajdonostól soha nem kérdezed meg. [kézi]
 - **R0.5** **A hivatkozott részletes dokumentumok minden szabálya ugyanúgy kötelező, mint ez a fájl.** A mag összefoglal és sorrendet ad, de nem írja felül a részleteket. Mielőtt egy területen dolgozol (licenc, asset, CI, PR-kezelés, háttérmotor), elolvasod a hozzá tartozó részletes dokumentumot. [kézi]
   - Ez NEM jelenti, hogy ami csak a részletekben szerepel, az ajánlás: az is szabály.
   - Ez NEM jelenti, hogy a részlet felülírhatja a magot: ütközésnél a mag nyer, ahol a mag hallgat, ott a részlet a szabály.
 - **R0.6** Új „meglepetés” után a tulajdonos döntése egy új R-sorként és egy „Ez NEM jelenti” sorként kerül ide, nem új bekezdésként. [kézi]
+- **R0.7** (tulajdonosi döntés, 2026-12-08) Egy repó `AGENTS.md`-jének végén álló „Repó-specifikus kiegészítés” szakasz a tulajdonos által jóváhagyott eltéréseket rögzíti; ahol eltér a magtól, abban a repóban az nyer. [CI: `agents-core`, a szakasz nem számít bele a mag hash-ébe]
+  - Ez NEM jelenti, hogy a szakasz tulajdonosi jóváhagyás nélkül bővíthető.
 
 ## 1. Munkamenet, ág, PR (részletek: [`docs/coordination.md`](docs/coordination.md))
 
@@ -32,6 +34,7 @@ Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[k�
 - **R1.8** Más munkamenet PR-jához és ágához nem nyúlsz: nem pusholsz rá, nem rebase-eled, nem zárod le, nem gyűjtöd be egy saját PR-ba. Gyűjtő-PR-t csak a gazda nyithat (köteg, coordination §3a). [CI: a push-t a `cfa4-branch-ownership` fogja; a lezárás és a gyűjtés kézi]
   - Ez NEM jelenti, hogy egy ütközés miatt „segítségképpen” megoldhatod a másik PR-t.
 - **R1.9** Minden PR leírásában: `Munkamenet: https://claude.ai/code/session_…`; minden commit végén `Claude-Session:` sor. [CI: `cfa4-branch-ownership`]
+  - Ez NEM jelenti, hogy ember vagy más ügynök kimarad: ő a leírásba `Munkamenet: <eszköz> – <név>` sort (például `Munkamenet: Codex – István`), minden commit végére `Session: <ugyanez>` sort ír (tulajdonosi döntés, 2026-12-08).
 - **R1.10** Közös fájlokban (kodek-regiszter, effektlisták, `i18n/*.tsv`, `docs/*-parity.md`, `Cargo.toml`, `Cargo.lock`) csak a saját soraidat adod hozzá; nem rendezed át, nem formázod újra. [kézi]
 - **R1.11** Új témát csak akkor kezdesz, ha 30-nál kevesebb nyitott PR van, vagy a tulajdonos kifejezetten kéri. [kézi]
 - **R1.12** Kész PR-t „Ready for review”-nak jelölsz; magad nem olvasztod be. Munka végén nem marad PR nélküli vagy ideiglenes ágad. [kézi]
@@ -100,3 +103,9 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 ## 7. Közreműködői nevek
 
 - **R7.1** Csak a saját embered `contributors/people.toml`-bejegyzését veheted fel, és csak az ő kérésére; másét soha. A `contributors.json`-t kézzel nem szerkeszted. [kézi]
+
+<!-- repo-specifikus kiegészítés -->
+
+## Repó-specifikus kiegészítés (R0.7; tulajdonosi döntés, 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1)
+
+- **R5.12** paritástesztje (`human_only`) csak a CFA4-editorban fut; itt a szabály kézi. [kézi]
