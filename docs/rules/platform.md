@@ -7,8 +7,7 @@
 > fresh `main`, one topic per PR, never build on another open PR, never merge, and never push to,
 > rebase or close another session's PR or branch (no collector/integration PRs).
 
-This CFA4-specific section takes priority over inherited upstream platform and frontend
-instructions below. Existing engine safety, clean-room codec implementation, open-asset
+This section is binding. Engine safety, clean-room codec implementation, open-asset
 attribution and original copyright/licence requirements remain in force.
 
 - Sole supported build and release target: **Linux x86_64 / AMD64**

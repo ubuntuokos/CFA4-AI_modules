@@ -4,51 +4,7 @@ Ez a fájl minden munkamenetben automatikusan betöltődik (Claude: a `CLAUDE.md
 Minden ember és MI-ügynök számára kötelező. A részletek a hivatkozott dokumentumokban vannak; ütközésnél ez a fájl nyer.
 Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[kézi]** = neked kell betartanod.
 
-- Sole supported build and release target: **Linux x86_64 / AMD64**
-  (`x86_64-unknown-linux-gnu`). Do not add Android, AArch64/ARM64, RISC-V,
-  Windows, macOS, FreeBSD or WebAssembly build/release workflows.
-  Historical source and cross-platform Cargo.lock entries can remain until
-  an audited refactor; do not manually delete transitive lockfile dependencies.
-- CI: automatic PR/push checks must stay quick and non-compiling. Full Rust,
-  Python, Qt6, vendored-library and FFmpeg tests require an explicit GitHub
-  Actions workflow_dispatch or PR `cfa4-full-validation` label event (remove
-  then re-add the label for a repeat). Verify all jobs before merge.
-- Keep the existing Rust media engine. Python is permitted for development tooling and a
-  separate Qt 6/PySide6 frontend; do not duplicate codecs in Python or break the Rust workspace.
-- **Licence: GPL-3.0-or-later** (`LICENSE`; policy in [docs/licensing.md](docs/licensing.md)).
-  This overrides every inherited "MIT OR Apache-2.0 only" / "no GPL/LGPL" rule below.
-  - Code MAY be reused from GPL-3.0-compatible projects (GPL-2.0-or-later, GPL-3.0, LGPL,
-    MIT/BSD/Apache-2.0/MPL-2.0…), e.g. Kdenlive, OpenShot, Audacity, Krita, Subtitle Edit:
-    check every file header, keep the original copyright/licence headers and add a row to the
-    reused-code register (docs/licensing.md §5) in the same commit.
-  - NEVER reuse GPL-2.0-only (e.g. HandBrake), AGPL, unlicensed or proprietary code (Adobe,
-    DaVinci Resolve) in CFA4's own code. Reimplement the capability or call the program as an external process.
-  - **AGPL-3.0 as an optional worker** (owner decision 2026-11-22, lifts the blanket AGPL ban):
-    AGPL-3.0 code and models (e.g. Ultralytics YOLO) may run only as a separately downloaded,
-    optional worker in its own sandboxed process, like non-commercial workers (ADR 0008 §8); never in
-    the CFA4 process, never copied or ported into CFA4's code, never a default; licence recorded,
-    its source, and the corresponding source of each AGPL-licensed model or dataset
-    component, offered with it (AGPL-3.0 §13). Details: `docs/licensing.md` §3.
-  - Dependencies must pass `cargo deny check licenses` (`deny.toml`).
-  - **No paid or commercial part** (owner decision 2026-11-08): never add paid extras, editions or
-    workers, licence keys, trials, usage or resolution limits, watermarks or paid support tiers.
-    CFA4 is supported only by voluntary donations, which unlock nothing. Never add proprietary
-    plug-ins loaded into the CFA4 process (docs/licensing.md §4).
-  - Inherited upstream code keeps its MIT/Apache notices (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`).
-  - PySide6/Qt6 (LGPLv3) is compatible; bundling Qt/PySide binaries still needs a packaging review.
-- Upstream brand names, marks and icons are removed from CFA4 and must not be reintroduced
-  (`python/tests/test_independence.py` guards this). Retain the upstream MIT/Apache copyright
-  notices in `LICENSE-MIT`, `NOTICE`, `vendor/*/NOTICE` and the `ATTRIBUTION.md` author columns.
-- **GStreamer** ([ADR 0002](docs/adr/ADR-0002-gstreamer-backend.md)) is an optional supplementary
-  backend in `crates/gstreamer` (`cfa4-gstreamer`, feature `gstreamer`, off by default), dynamically
-  linked from the system (LGPL-2.1-or-later) through the safe gstreamer-rs API: no `unsafe`, no
-  copied GStreamer code, no `ugly`/`libav` plugin sets in the plan. The Rust engine stays primary and
-  is always the fallback; this is the one exception to the inherited "pure Rust in the product" rule.
-- **GPU/accelerator vendor neutrality:** features must not depend on one GPU vendor. NVIDIA paths
-  (NVDEC/NVENC, CUDA) are allowed only next to an AMD/Intel path (VA-API, Vulkan, NPU where
-  available) or the CPU fallback.
-- The Qt shell is a development prototype, NOT a completed migration from egui.
-- Primary setup reference: [docs/development/linux.md](docs/development/linux.md).
+## 0. Hogyan olvasd ezeket a szabályokat
 
 - **R0.1** Ha egy szabály kétféleképp érthető, a **szűkebb, szigorúbb** olvasat érvényes. Ha ez megakasztja a munkát, állj meg, és a PR-odban kérdezz; ne dönts magad. [kézi]
 - **R0.2** Tulajdonosi döntést nem nyitsz újra, és nem kérdezel rá újra. Ha egy kérdésre van dokumentált döntés (ADR, `docs/coordination-log.md`, ez a fájl), azt követed. [kézi]
@@ -129,24 +85,12 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R5.8** Minden fordítás az `i18n/<nyelv>.tsv`-be kerül; máshol nincs fordítási könyvtár. [kézi]
 - **R5.9** Rétegezés: L5 alatt nincs egui/eframe/winit/rfd/cpal függőség. [CI: `cargo xtask layers`]
 - **R5.10** Minden idő `cfa4_time::Tick`; naptári idő csak `chrono`-val. [kézi]
+- **R5.11** Az előre fordított FFmpeg egyetlen forrása a `ubuntuokos/CFA--ffmpeg` Releases, rögzített címkével és SHA-256-tal (`packaging/ffmpeg-version.env`, [`docs/ffmpeg.md`](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/ffmpeg.md)); `latest`-re nem hivatkozol, kiadott archívumot nem cserélsz le. [kézi]
+  - Ez NEM jelenti, hogy a régi tároló kiadásaiból tölthetsz, vagy hogy a hash-t a `.env`-en kívül is rögzítheted.
+- **R5.12** Emberi döntést kikényszerítő parancs (jóváhagyás, végrehajtási engedély, ezek visszavonása) `human_only` jelölésű: csak a GUI saját, felhasználói gesztushoz kötött útvonala hívhatja; a vezérlőcsatorna, az MCP, a CLI és az automatizálás elutasítja, és a hozzá tartozó felületi elem nem automatizálható. [kézi; CI: a `human_only` paritásteszt]
+  - Ez NEM jelenti, hogy ettől védett a közvetlen adatbázis-írás vagy ugyanazon OS-felhasználó folyamata: azt az audit hash-lánc csak észleli.
 
-- Never read, disassemble or copy anything inside Adobe application bundles; file names and listings only.
-  Observe behaviour by using the app; never capture its Home screen, recent projects, account info or
-  file browsers.
-- Code reuse follows [docs/licensing.md](docs/licensing.md) §3 (CFA4 is GPL-3.0-or-later): GPL-3.0-
-  compatible code (Kdenlive, OpenShot, Audacity, Krita, Subtitle Edit, MLT, Shotcut, LAME…) may be
-  reused with intact headers and a register entry; never GPL-2.0-only (HandBrake…), AGPL or
-  proprietary code. FFmpeg (LGPL-2.1-or-later, optional GPL-2.0-or-later parts) and x264/x265
-  (GPL-2.0-or-later) still need a per-file header check before anything is reused.
-- Implement codecs and formats from public specifications (ITU-T/ISO/IEC standards, IETF RFCs, the VP9
-  and AV1 bitstream specs, SMPTE documents, published container specs) by default. Porting an existing
-  implementation is allowed only when its licence is permitted by docs/licensing.md §3 and the port is
-  recorded in the reused-code register. Record the spec edition used in the crate README.
-- ffmpeg/ffprobe may be used only as external test oracles and fixture generators. They are never
-  linked, bundled or shipped.
-- Dependencies must use GPL-3.0-compatible licences, as listed in `deny.toml`
-  (`cargo deny check licenses`). GPL-2.0-only and AGPL dependencies are not allowed (an optional AGPL
-  worker is a separate program, not a dependency; owner decision 2026-11-22).
+## 6. Minőségi kapuk és CI
 
 - **R6.1** Commit előtt: `cargo xtask ci`, majd `cargo test --workspace --exclude cfa4-ui --release`; Pythonnál `ruff`, `mypy`, `pytest` (a `CLAUDE.md` szerint). Csak zöld állapotot commitolsz. [CI: `full-validation-gate`]
 - **R6.2** Automatikus PR-ellenőrzésként csak a `cargo-check` kapu fordít; a teljes validáció `cfa4-full-validation` címkével vagy kézi indítással fut. Más workflow nem fordíthat automatikusan PR-on. [kézi]
