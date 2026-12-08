@@ -255,3 +255,29 @@ def test_non_claude_gazda_takes_over() -> None:
     commits = [_c("a", A, _at(14)), _ext("b", "Codex – Gazda", _at(15, 11)), _c("c", A, _at(15, 12))]
     v = _run(_pr(f"Munkamenet: {A}"), commits, comments)
     assert [f.sha for f in v.violations] == ["ccccccc"]
+
+
+def test_event_parsing_is_linear_on_hostile_lines() -> None:
+    import time
+
+    hostile = "Átadva:" + " " * 1900 + "x" + " " * 50
+    body = f"Munkamenet: {A}\n" + "\n".join([hostile, "Gazda átvette:" + " ," * 900, "Átadva: a" + " →" * 900])
+    started = time.perf_counter()
+    assert BO.events_from_text(body, []) == []
+    assert BO.parse_event_line("Átadva: " + "a " * 5000 + "→ b, 2026-11-15") == []  # over the line limit
+    assert time.perf_counter() - started < 1.0
+
+
+def test_external_owner_name_may_contain_a_comma() -> None:
+    line = f"Átadva: {A} → Codex – Doe, John, tulajdonosi jóváhagyással, 2026-11-15"
+    events = BO.events_from_text(f"Munkamenet: {A}\n{line}", [], ["ext:Codex – Doe, John"])
+    assert [(e.old, e.new) for e in events] == [(A, "ext:Codex – Doe, John")]
+    back = BO.events_from_text("Munkamenet: Codex – Doe, John\nGazda visszaadta: Codex – Doe, John, 2026-11-16", [])
+    assert [e.new for e in back] == ["ext:Codex – Doe, John"]
+    # An unknown name falls back to the text up to the first comma.
+    assert [e.new for e in BO.events_from_text(line, [])] == ["ext:Codex – Doe"]
+
+
+def test_handover_old_owner_may_contain_a_comma() -> None:
+    line = f"Átadva: Codex – Doe, John → {B}, tulajdonosi jóváhagyással, 2026-11-15"
+    assert [(e.old, e.new) for e in BO.events_from_text(line, [])] == [("ext:Codex – Doe, John", B)]
