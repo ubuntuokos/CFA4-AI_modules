@@ -47,15 +47,26 @@ def is_claude_line(text: str) -> bool:
 
 
 def ext_session(text: str) -> str | None:
-    """The owner id of a non-Claude session line (`Codex – István` -> `ext:codexistván`), or None."""
-    key = re.sub(r"\W+", "", text.casefold())
+    """The owner id of a non-Claude session line (`Codex – István` -> `ext:Codex – István`), or None. Only
+    whitespace and the ` - ` / ` — ` separator are normalised; case and every other character stay, so
+    `Codex – Ann A` and `Codex – Anna` remain different owners."""
+    key = re.sub(r"\s+[-–—]\s+", " – ", " ".join(text.split()))
     return f"ext:{key}" if key else None
 
 
-HANDOVER = re.compile(rf"Átadva:\s*({SESSION})\s*(?:→|->)\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
-GAZDA_TAKES = re.compile(rf"Gazda átvette:\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
-# The give-back may name a non-Claude owner (`Gazda visszaadta: Codex – István, 2026-12-08`, R1.9).
-GAZDA_GIVES = re.compile(rf"Gazda visszaadta:\s*(?:({SESSION})|([^,\n]+?)\s*,).*?(\d{{4}}-\d{{2}}-\d{{2}})")
+def owner_id(session: str | None, name: str | None) -> str | None:
+    """A hand-over or gazda line names a Claude session id or a non-Claude `<eszköz> – <név>` owner."""
+    return session or (ext_session(name) if name else None)
+
+
+# Each owner on a hand-over or gazda line is a Claude session id or, for a person or another agent (R1.9),
+# the `<eszköz> – <név>` value of its `Munkamenet:` line followed by a comma
+# (`Átadva: Codex – István → session_…, …`, `Gazda visszaadta: Codex – István, 2026-12-08`).
+OWNER = rf"(?:({SESSION})|([^,\n]+?)\s*,)"
+DATE = r"(\d{4}-\d{2}-\d{2})"
+HANDOVER = re.compile(rf"Átadva:\s*(?:({SESSION})|([^,→\n]+?))\s*(?:→|->)\s*{OWNER}.*?{DATE}")
+GAZDA_TAKES = re.compile(rf"Gazda átvette:\s*{OWNER}.*?{DATE}")
+GAZDA_GIVES = re.compile(rf"Gazda visszaadta:\s*{OWNER}.*?{DATE}")
 LISTED_PR = re.compile(r"#(\d{1,9})(?!\d)")
 
 Json = dict[str, Any]
@@ -169,11 +180,15 @@ def events_from_text(body: str, comments: Iterable[tuple[datetime, str]]) -> lis
 
     for text in [body, *(t for _, t in timed)]:
         for m in HANDOVER.finditer(text):
-            add("handover", m.group(0), m.group(3), m.group(1), m.group(2))
+            old, new = owner_id(m.group(1), m.group(2)), owner_id(m.group(3), m.group(4))
+            if old and new:
+                add("handover", m.group(0), m.group(5), old, new)
         for m in GAZDA_TAKES.finditer(text):
-            add("gazda_takes", m.group(0), m.group(2), None, m.group(1))
+            new = owner_id(m.group(1), m.group(2))
+            if new:
+                add("gazda_takes", m.group(0), m.group(3), None, new)
         for m in GAZDA_GIVES.finditer(text):
-            new = m.group(1) or ext_session(m.group(2))
+            new = owner_id(m.group(1), m.group(2))
             if new:
                 add("gazda_gives", m.group(0), m.group(3), None, new)
     # The same line in the description and in a comment resolves to the same time, so it collapses; separate

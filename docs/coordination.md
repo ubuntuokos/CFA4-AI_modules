@@ -141,6 +141,9 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
     - Amikor a PR-t „Kész”-nek jelölöd, átadod a gazdának. A gazda az első írása (ághoz igazítás,
       ütközésfeloldás) előtt a PR leírásába és egy PR-megjegyzésbe beírja:
       `Gazda átvette: session_<gazda>, ÉÉÉÉ-HH-NN`. Ehhez nem kell külön tulajdonosi jóváhagyás.
+    - Az `Átadva:`, `Gazda átvette:` és `Gazda visszaadta:` sorokban ember vagy más ügynök (R1.9) a
+      `session_<…>` helyén a `Munkamenet:` sorának `<eszköz> – <név>` értékét írja, utána vesszővel
+      (például `Átadva: Codex – István → session_<új>, tulajdonosi jóváhagyással, ÉÉÉÉ-HH-NN`).
     - Átvétel után a PR ágára a gazda pushol, te nem. Ha javítást látsz szükségesnek,
       PR-megjegyzésben jelzed.
     - Hibát a gazda nem javít: visszaadja a PR-t (`Gazda visszaadta: session_<fejlesztő>,
@@ -247,6 +250,8 @@ kötelező, törlés és force-push tiltva; a szabálysor nem `strict`.
 
 1. A `full-validation-gate` ebben a tárolóban címke nélkül zöld, de ekkor a teljes validáció nem fut: az a
    `cfa4-full-validation` címkével (vagy `workflow_dispatch`-csel) fut, és csak a PR aktuális fején zöld eredmény számít.
+   Új commit után a gate a teljes validáció nélkül is zöld maradhat: ilyenkor a címkét újra fel kell tenni, vagy
+   `workflow_dispatch`-et kell indítani.
 2. A címkét csak a gazda teszi fel (§3.2); a beolvasztáshoz István jóváhagyása kell (§3.4).
 3. A szabálysor csak a `cfa4-gate`-et követeli meg; a többi kaput (köztük a `full-validation-gate`-et) a gazda a
    beolvasztás előtt a PR aktuális fején ellenőrzi ([`docs/rules/platform.md`](rules/platform.md): „Verify all jobs before merge”).

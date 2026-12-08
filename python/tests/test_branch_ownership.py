@@ -193,9 +193,10 @@ def _ext(sha: str, line: str, when: datetime) -> Any:
 def test_non_claude_session_line_owns_the_branch() -> None:
     # R1.9 (owner decision 2026-12-08): `Munkamenet: <eszköz> – <név>` and `Session: <the same>`.
     v = _run(
-        _pr("Munkamenet: Codex – István"), [_ext("a", "Codex – István", _at(14)), _ext("b", "codex - istván", _at(15))]
+        _pr("Munkamenet: Codex – István"),
+        [_ext("a", "Codex – István", _at(14)), _ext("b", "Codex  -  István", _at(15))],
     )
-    assert v.ok and v.owners == ["ext:codexistván"]
+    assert v.ok and v.owners == ["ext:Codex – István"]
 
 
 def test_non_claude_foreign_session_is_red() -> None:
@@ -211,7 +212,7 @@ def test_claude_line_is_not_read_as_non_claude_owner() -> None:
 
 def test_non_claude_name_containing_session_stays_external() -> None:
     v = _run(_pr("Munkamenet: Codex – session_istvan"), [_ext("a", "Codex – session_istvan", _at(14))])
-    assert v.ok and v.owners == ["ext:codexsession_istvan"]
+    assert v.ok and v.owners == ["ext:Codex – session_istvan"]
 
 
 def test_gazda_gives_back_to_non_claude_owner() -> None:
@@ -226,3 +227,31 @@ def test_gazda_gives_back_to_non_claude_owner() -> None:
     ]
     v = _run(_pr("Munkamenet: Codex – István"), commits, comments)
     assert [f.sha for f in v.violations] == ["ddddddd"]
+
+
+def test_similar_non_claude_names_stay_different() -> None:
+    # Only whitespace and the separator are normalised: case and letters keep owners apart.
+    assert BO.ext_session("Codex – Ann A") != BO.ext_session("Codex – Anna")
+    assert BO.ext_session("Codex – istván") != BO.ext_session("Codex – István")
+    v = _run(
+        _pr("Munkamenet: Codex – Ann A"), [_ext("a", "Codex – Ann A", _at(14)), _ext("b", "Codex – Anna", _at(15))]
+    )
+    assert [f.sha for f in v.violations] == ["bbbbbbb"]
+
+
+def test_handover_between_claude_and_non_claude_owner() -> None:
+    body = f"Munkamenet: Codex – István\nÁtadva: Codex – István → {B}, tulajdonosi jóváhagyással, 2026-11-15"
+    commits = [
+        _ext("a", "Codex – István", _at(14)),
+        _c("b", B, _at(16)),  # new owner after hand-over: ok
+        _ext("c", "Codex – István", _at(16, 12)),  # old owner after hand-over: foreign
+    ]
+    v = _run(_pr(body), commits)
+    assert [f.sha for f in v.violations] == ["ccccccc"]
+
+
+def test_non_claude_gazda_takes_over() -> None:
+    comments = [(_at(15, 9), "Gazda átvette: Codex – Gazda, 2026-11-15")]
+    commits = [_c("a", A, _at(14)), _ext("b", "Codex – Gazda", _at(15, 11)), _c("c", A, _at(15, 12))]
+    v = _run(_pr(f"Munkamenet: {A}"), commits, comments)
+    assert [f.sha for f in v.violations] == ["ccccccc"]
