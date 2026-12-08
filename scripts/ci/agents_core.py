@@ -91,7 +91,8 @@ def cmd_check(root: Path) -> int:
 
 
 def cmd_sync(root: Path, dest_root: Path) -> int:
-    text = split(read(root / "AGENTS.md"))[0]
+    # Normalise first, so a copy synced from a non-editor repo gets relative links back where the files exist.
+    text = normalise(read(root / "AGENTS.md"))
     dest = dest_root / "AGENTS.md"
     local = split(read(dest))[1] if dest.is_file() else ""
     out = relink(text, dest_root) + ("\n" + local if local else "")
