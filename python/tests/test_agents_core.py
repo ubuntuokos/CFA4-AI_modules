@@ -74,3 +74,12 @@ def test_check_requires_claude_import(tmp_path: Path) -> None:
     assert m.cmd_sync(editor, dest) == 0
     (dest / "CLAUDE.md").write_text("# nincs import\n", encoding="utf-8")
     assert m.cmd_check(dest) == 1
+
+
+def test_sync_keeps_dot_slash_link_and_hash(tmp_path: Path) -> None:
+    m = _mod()
+    editor = _repo(tmp_path / "editor", CORE + "- [g](./docs/g.md)\n")
+    dest = _repo(tmp_path / "dest", "x\n")
+    assert m.cmd_sync(editor, dest) == 0
+    assert "](" + m.EDITOR_BLOB + "./docs/g.md)" in (dest / "AGENTS.md").read_text(encoding="utf-8")
+    assert m.cmd_check(dest) == 0

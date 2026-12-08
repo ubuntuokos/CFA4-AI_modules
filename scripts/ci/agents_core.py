@@ -56,7 +56,9 @@ def relink(text: str, dest_root: Path) -> str:
         path = os.path.normpath(target)
         if (dest_root / path).exists():
             return m.group(0)
-        return "](" + EDITOR_BLOB + path + frag + ")"
+        # Keep the original spelling (e.g. a leading ./) so `normalise` restores the source text exactly
+        # and the synced copy hashes like the reference; browsers resolve the ./ segment in the URL.
+        return "](" + EDITOR_BLOB + target + frag + ")"
 
     return LINK.sub(fix, text)
 
