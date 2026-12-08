@@ -91,10 +91,25 @@ def cmd_check(root: Path) -> int:
     return 0
 
 
+def _pristine(root: Path) -> bool:
+    """True if root/AGENTS.md (without a marker, so wholly hashed) matches its recorded core hash."""
+    hash_file = root / HASH_FILE
+    want = read(hash_file).split()[:1] if hash_file.is_file() else []
+    return bool(want) and core_hash(read(root / "AGENTS.md")) == want[0]
+
+
 def cmd_sync(root: Path, dest_root: Path) -> int:
     # Normalise first, so a copy synced from a non-editor repo gets relative links back where the files exist.
     text = normalise(read(root / "AGENTS.md"))
     dest = dest_root / "AGENTS.md"
+    if dest.is_file() and MARKER not in read(dest) and not _pristine(dest_root):
+        # Text outside the marker would be lost: the destination must be migrated by hand first.
+        print(
+            f"agents-core: {dest} has no '{MARKER}' marker and is not an unchanged synced core; "
+            "move its repository-specific text below the marker (R0.7), then sync again.",
+            file=sys.stderr,
+        )
+        return 1
     local = split(read(dest))[1] if dest.is_file() else ""
     out = relink(text, dest_root) + ("\n" + local if local else "")
     dest.write_text(out, encoding="utf-8")

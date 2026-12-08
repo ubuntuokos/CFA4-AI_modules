@@ -22,9 +22,10 @@ def _mod() -> ModuleType:
     return module
 
 
-def _repo(path: Path, agents: str, claude: str = "@AGENTS.md\n") -> Path:
+def _repo(path: Path, agents: str | None, claude: str = "@AGENTS.md\n") -> Path:
     path.mkdir(parents=True, exist_ok=True)
-    (path / "AGENTS.md").write_text(agents, encoding="utf-8")
+    if agents is not None:
+        (path / "AGENTS.md").write_text(agents, encoding="utf-8")
     (path / "CLAUDE.md").write_text(claude, encoding="utf-8")
     return path
 
@@ -60,7 +61,7 @@ def test_sync_relinks_missing_targets_and_keeps_section(tmp_path: Path) -> None:
 def test_check_fails_on_edited_core(tmp_path: Path) -> None:
     m = _mod()
     editor = _repo(tmp_path / "editor", CORE)
-    dest = _repo(tmp_path / "dest", CORE)
+    dest = _repo(tmp_path / "dest", None)
     assert m.cmd_sync(editor, dest) == 0
     agents = dest / "AGENTS.md"
     agents.write_text(agents.read_text(encoding="utf-8") + "- csempészett sor\n", encoding="utf-8")
@@ -70,7 +71,7 @@ def test_check_fails_on_edited_core(tmp_path: Path) -> None:
 def test_check_requires_claude_import(tmp_path: Path) -> None:
     m = _mod()
     editor = _repo(tmp_path / "editor", CORE)
-    dest = _repo(tmp_path / "dest", CORE)
+    dest = _repo(tmp_path / "dest", None)
     assert m.cmd_sync(editor, dest) == 0
     (dest / "CLAUDE.md").write_text("# nincs import\n", encoding="utf-8")
     assert m.cmd_check(dest) == 1
@@ -79,7 +80,7 @@ def test_check_requires_claude_import(tmp_path: Path) -> None:
 def test_sync_keeps_dot_slash_link_and_hash(tmp_path: Path) -> None:
     m = _mod()
     editor = _repo(tmp_path / "editor", CORE + "- [g](./docs/g.md)\n")
-    dest = _repo(tmp_path / "dest", "x\n")
+    dest = _repo(tmp_path / "dest", None)
     assert m.cmd_sync(editor, dest) == 0
     assert "](" + m.EDITOR_BLOB + "./docs/g.md)" in (dest / "AGENTS.md").read_text(encoding="utf-8")
     assert m.cmd_check(dest) == 0
@@ -88,10 +89,10 @@ def test_sync_keeps_dot_slash_link_and_hash(tmp_path: Path) -> None:
 def test_sync_from_synced_copy_restores_relative_links(tmp_path: Path) -> None:
     m = _mod()
     editor = _repo(tmp_path / "editor", CORE)
-    middle = _repo(tmp_path / "middle", "x\n")
+    middle = _repo(tmp_path / "middle", None)
     assert m.cmd_sync(editor, middle) == 0
     assert m.EDITOR_BLOB + "VISION.md" in (middle / "AGENTS.md").read_text(encoding="utf-8")
-    dest = _repo(tmp_path / "dest", "x\n")
+    dest = _repo(tmp_path / "dest", None)
     (dest / "VISION.md").write_text("v\n", encoding="utf-8")
     assert m.cmd_sync(middle, dest) == 0
     text = (dest / "AGENTS.md").read_text(encoding="utf-8")
@@ -101,12 +102,31 @@ def test_sync_from_synced_copy_restores_relative_links(tmp_path: Path) -> None:
 
 def test_sync_keeps_titled_links(tmp_path: Path) -> None:
     m = _mod()
-    core = CORE + '- [cím](docs/y.md "Cím") és [`VISION.md`](VISION.md \'V\')\n'
+    core = CORE + "- [cím](docs/y.md \"Cím\") és [`VISION.md`](VISION.md 'V')\n"
     editor = _repo(tmp_path / "editor", core)
-    dest = _repo(tmp_path / "dest", "x\n")
+    dest = _repo(tmp_path / "dest", None)
     (dest / "VISION.md").write_text("v\n", encoding="utf-8")
     assert m.cmd_sync(editor, dest) == 0
     text = (dest / "AGENTS.md").read_text(encoding="utf-8")
     assert "](" + m.EDITOR_BLOB + 'docs/y.md "Cím")' in text
     assert "](VISION.md 'V')" in text
+    assert m.cmd_check(dest) == 0
+
+
+def test_sync_refuses_unmarked_local_text(tmp_path: Path) -> None:
+    m = _mod()
+    editor = _repo(tmp_path / "editor", CORE)
+    dest = _repo(tmp_path / "dest", "# Saját szabályok\n- helyi\n")
+    assert m.cmd_sync(editor, dest) == 1
+    assert (dest / "AGENTS.md").read_text(encoding="utf-8") == "# Saját szabályok\n- helyi\n"
+
+
+def test_sync_overwrites_unchanged_unmarked_copy(tmp_path: Path) -> None:
+    m = _mod()
+    editor = _repo(tmp_path / "editor", CORE)
+    dest = _repo(tmp_path / "dest", None)
+    assert m.cmd_sync(editor, dest) == 0
+    (editor / "AGENTS.md").write_text(CORE + "- **R9.9** új\n", encoding="utf-8")
+    assert m.cmd_sync(editor, dest) == 0
+    assert "R9.9" in (dest / "AGENTS.md").read_text(encoding="utf-8")
     assert m.cmd_check(dest) == 0
