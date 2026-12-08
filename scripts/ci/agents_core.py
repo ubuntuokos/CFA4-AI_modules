@@ -28,7 +28,8 @@ from pathlib import Path
 EDITOR_BLOB = "https://github.com/ubuntuokos/CFA4-editor/blob/main/"
 HASH_FILE = Path("docs/rules/agents-core.sha256")
 MARKER = "<!-- repo-specifikus kiegészítés -->"
-LINK = re.compile(r"\]\(([^)#\s]+)(#[^)\s]*)?\)")
+# Target, optional #fragment and optional Markdown title ("…", '…' or (…)).
+LINK = re.compile(r"\]\(([^)#\s]+)(#[^)\s]*)?(\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\)")
 
 
 def split(text: str) -> tuple[str, str]:
@@ -50,7 +51,7 @@ def relink(text: str, dest_root: Path) -> str:
     """Point relative links whose target is missing in dest_root to the editor."""
 
     def fix(m: re.Match[str]) -> str:
-        target, frag = m.group(1), m.group(2) or ""
+        target, frag, title = m.group(1), m.group(2) or "", m.group(3) or ""
         if re.match(r"^[a-z]+:", target):
             return m.group(0)
         path = os.path.normpath(target)
@@ -58,7 +59,7 @@ def relink(text: str, dest_root: Path) -> str:
             return m.group(0)
         # Keep the original spelling (e.g. a leading ./) so `normalise` restores the source text exactly
         # and the synced copy hashes like the reference; browsers resolve the ./ segment in the URL.
-        return "](" + EDITOR_BLOB + target + frag + ")"
+        return "](" + EDITOR_BLOB + target + frag + title + ")"
 
     return LINK.sub(fix, text)
 

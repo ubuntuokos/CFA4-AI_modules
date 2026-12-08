@@ -97,3 +97,16 @@ def test_sync_from_synced_copy_restores_relative_links(tmp_path: Path) -> None:
     text = (dest / "AGENTS.md").read_text(encoding="utf-8")
     assert "](VISION.md)" in text and m.EDITOR_BLOB + "docs/x.md#a" in text
     assert m.cmd_check(dest) == 0
+
+
+def test_sync_keeps_titled_links(tmp_path: Path) -> None:
+    m = _mod()
+    core = CORE + '- [cím](docs/y.md "Cím") és [`VISION.md`](VISION.md \'V\')\n'
+    editor = _repo(tmp_path / "editor", core)
+    dest = _repo(tmp_path / "dest", "x\n")
+    (dest / "VISION.md").write_text("v\n", encoding="utf-8")
+    assert m.cmd_sync(editor, dest) == 0
+    text = (dest / "AGENTS.md").read_text(encoding="utf-8")
+    assert "](" + m.EDITOR_BLOB + 'docs/y.md "Cím")' in text
+    assert "](VISION.md 'V')" in text
+    assert m.cmd_check(dest) == 0
