@@ -15,6 +15,9 @@ attribution and original copyright/licence requirements remain in force.
   Windows, macOS, FreeBSD or WebAssembly build/release workflows.
   Historical source and cross-platform Cargo.lock entries can remain until
   an audited refactor; do not manually delete transitive lockfile dependencies.
+  An x86_64 Linux package (e.g. the prebuilt FFmpeg) may be built for several Ubuntu
+  releases; the reference machine and performance measurements are Ubuntu Studio 26.04
+  (owner decision 2026-12-08).
 - CI: automatic PR/push checks must stay quick. The only automatic compile step
   is the required `cargo-check` gate (`.github/workflows/pr-check.yml`: type-check
   of libraries and binaries, no tests; owner decision 2026-10-31). Full Rust,

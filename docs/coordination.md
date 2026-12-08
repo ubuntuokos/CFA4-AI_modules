@@ -239,17 +239,18 @@ személyes fiók alatti tárolóban nem érhető el, ezért a kötegelést a gaz
    köteg-PR van, nem olvaszt be a `main`-be (az a köteg validációját érvénytelenítené); a PR-ját
    a következő kötegbe kéri a leírásában, vagy a köteg beolvasztása után olvaszt be.
 
-## 3b. Merge queue (tulajdonosi döntés, 2026-11-29)
+## 3b. Nincs merge queue; a main védelme (tulajdonosi döntés, 2026-12-05)
 
-A repó szervezet alatt van, a `main` szabálysorában a GitHub merge queue be van kapcsolva. Egy jóváhagyott PR-t
-a gazda a **„Merge when ready" / auto-merge** paranccsal sorba állít, a beolvasztást a queue végzi: a PR-t a friss
-`main` és a sorban előtte álló PR-ok tetején, egyszer validálja (`merge_group`), és több PR egy csoportban olvad be.
+A tároló (`ubuntuokos/CFA4-AI_modules`) személyes fiók alatt van, ott a GitHub merge queue nem elérhető, és a
+tároló szervezetbe vitele nem történik meg. A `main` szabálysora (ruleset, 2026-12-08): PR kötelező, a `cfa4-gate`
+kötelező, törlés és force-push tiltva; a szabálysor nem `strict`.
 
-1. A `full-validation-gate` ordinary `pull_request` eseményen címke nélkül zöld (a teljes validáció elhalasztva),
-   `merge_group` eseményen, `workflow_dispatch`-en és a címkés korai futáson szigorú.
-2. A `cfa4-full-validation` címke ezért **opcionális korai ellenőrzés**, nem feltétele a beolvasztásnak.
-3. A beolvasztáshoz továbbra is István jóváhagyása kell (§3.4); a queue nem helyettesíti. Csak jóváhagyott PR kerül sorba.
-4. A köteg-PR (§3a) tartalék marad arra az esetre, ha a queue nem elérhető.
+1. A `full-validation-gate` ebben a tárolóban címke nélkül zöld, de ekkor a teljes validáció nem fut: az a
+   `cfa4-full-validation` címkével (vagy `workflow_dispatch`-csel) fut, és csak a PR aktuális fején zöld eredmény számít.
+2. A címkét csak a gazda teszi fel (§3.2); a beolvasztáshoz István jóváhagyása kell (§3.4).
+3. A szabálysor csak a `cfa4-gate`-et követeli meg; a többi kaput (köztük a `full-validation-gate`-et) a gazda a
+   beolvasztás előtt a PR aktuális fején ellenőrzi ([`docs/rules/platform.md`](rules/platform.md): „Verify all jobs before merge”).
+4. A `merge_group` ág a workflow-kban megmaradt, de nincs használatban.
 
 ## 4. Ágak
 

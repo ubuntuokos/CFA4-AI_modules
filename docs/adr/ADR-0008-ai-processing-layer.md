@@ -28,7 +28,7 @@ táblában vannak ([`docs/ai/hang-besorolas.csv`](../ai/hang-besorolas.csv)): 60
 új motorcsalád kell (M13 beszédszintézis, M14 zene- és hanggenerálás, M15 hangleválasztás és
 -helyreállítás).
 
-A rétegnek ezeket a meglévő szabályokat kell betartania: soha ne omoljon össze (AGENTS.md §0),
+A rétegnek ezeket a meglévő szabályokat kell betartania: soha ne omoljon össze (docs/rules/never-crash.md §0),
 minden művelet parancs legyen (`crates/engine`), tartsa a rétegezést (`cargo xtask layers`),
 a licenc GPL-3.0-or-later maradjon ([`docs/licensing.md`](../licensing.md)), és ne legyen
 futásidejű hálózati függőség ([ADR F8](ADR-F8-QT6-RUST-ENGINE-2026-10-23.md)).

@@ -13,6 +13,7 @@ Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[k�
 - **R0.4** A gép adatait a [`docs/development/reference-machine.md`](docs/development/reference-machine.md)-ből veszed, a tulajdonostól soha nem kérdezed meg. [kézi]
 - **R0.5** **A hivatkozott részletes dokumentumok minden szabálya ugyanúgy kötelező, mint ez a fájl.** A mag összefoglal és sorrendet ad, de nem írja felül a részleteket. Mielőtt egy területen dolgozol (licenc, asset, CI, PR-kezelés, háttérmotor), elolvasod a hozzá tartozó részletes dokumentumot. [kézi]
   - Ez NEM jelenti, hogy ami csak a részletekben szerepel, az ajánlás: az is szabály.
+  - Ez NEM jelenti, hogy a részlet felülírhatja a magot: ütközésnél a mag nyer, ahol a mag hallgat, ott a részlet a szabály.
 - **R0.6** Új „meglepetés” után a tulajdonos döntése egy új R-sorként és egy „Ez NEM jelenti” sorként kerül ide, nem új bekezdésként. [kézi]
 
 ## 1. Munkamenet, ág, PR (részletek: [`docs/coordination.md`](docs/coordination.md))
@@ -35,8 +36,7 @@ Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[k�
 - **R1.11** Új témát csak akkor kezdesz, ha 30-nál kevesebb nyitott PR van, vagy a tulajdonos kifejezetten kéri. [kézi]
 - **R1.12** Kész PR-t „Ready for review”-nak jelölsz; magad nem olvasztod be. Munka végén nem marad PR nélküli vagy ideiglenes ágad. [kézi]
 - **R1.13** Kockázatos PR-on (coordination §2.9 listája) CodeRabbit-ellenőrzést kérsz, és csak hibátlanul adod át; máshol nem kérsz. [kézi]
-- **R1.14** Minden terv, jelentés és felmérés Markdown-fájlként a `docs/plans/` mappába kerül; nem maradhat a beszélgetésben vagy külső felületen. A bevitel módját az R1.14a szabályozza. [kézi]
-- **R1.14a** (tulajdonosi döntés, 2026-12-05) A terv, jelentés és felmérés először csak Markdown-fájlként készül, jóváhagyásra, és PR-ban nem szerepelhet. A jóváhagyás után kerül változatlan tartalommal a `docs/plans/` mappába, és onnan a `main`-re. [kézi]
+- **R1.14 / R1.14a** (tulajdonosi döntés, 2026-12-05) Minden terv, jelentés és felmérés először Markdown-fájlként készül jóváhagyásra, PR-ban nem szerepelhet. A jóváhagyás után változatlan tartalommal a `docs/plans/` mappába, onnan a gazda beolvasztásával a `main`-re kerül; nem maradhat a beszélgetésben vagy külső felületen. [kézi]
   - Ez NEM jelenti, hogy a terv a jóváhagyás után nem kerülhet a `main`-re: oda kell kerülnie (VISION 6. alapelv, R1.7 szerint a gazda olvasztja be).
 - **R1.15** Kihagyott fizikai tesztről sort írsz a [`docs/development/deferred-physical-tests.md`](docs/development/deferred-physical-tests.md)-be. [kézi]
 - **R1.16** A saját PR-od ágára csak addig pusholsz, amíg az a tiéd. Ha a tulajdonos másik munkamenetnek adta át (`Átadva:`), vagy a gazda átvette (`Gazda átvette:`), nem pusholsz rá többet, csak megjegyzést írsz (coordination §2.12–2.13). [CI: `cfa4-branch-ownership`]

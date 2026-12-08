@@ -51,8 +51,8 @@ frontend (`crates/ui-egui`) stays only until the Qt6 GUI does everything it does
 # CFA4 (CinemaFundArchitecture4) — AI Agent Fejlesztési Szabályok
 
 ## 1. Célplatform és Architektúra
-- **Célrendszer:** Kizárólag Ubuntu 26.04 x86_64 (AMD64).
-- **Tiltott platformok:** Tilos Windows, macOS, FreeBSD, Android, ARM64 vagy RISC-V specifikus kódot, feltételes fordítást (`#[cfg(target_os = ...)]`) vagy csomagolást írni.
+- **Célrendszer:** Linux x86_64 (`x86_64-unknown-linux-gnu`, R5.1); referenciagép: Ubuntu Studio 26.04 (AMD64), [`docs/development/reference-machine.md`](docs/development/reference-machine.md).
+- **Tiltott platformok:** Tilos új Windows, macOS, FreeBSD, Android, ARM64 vagy RISC-V specifikus kódot, feltételes fordítást (`#[cfg(target_os = ...)]`) vagy csomagolást írni; a meglévő történeti kód auditált átdolgozásig maradhat ([`docs/rules/platform.md`](docs/rules/platform.md)).
 - **Tervezési elvek:** Olvasd el és tartsd be a `VISION.md` és az `AGENTS.md` előírásait.
 
 ## 2. Szigorú Technológiai Verziók és Tiltólista (Elavult kód elleni védelem)
@@ -65,7 +65,7 @@ frontend (`crates/ui-egui`) stays only until the Qt6 GUI does everything it does
 ### GUI (PySide6 / Qt6)
 - **Kötelező keretrendszer:** Kizárólag modern **PySide6 (Qt 6)** Widgets API-t használj.
 - **TILTÓLISTA:**
-  - **TILOS** új kódot írni a régi `egui` felülethez (az örökölt `egui` kód kivezetés alatt áll).
+  - Az `egui` felület csak hiba- és biztonsági javítást kap; új felület csak a Qt6 GUI-ba kerül (R5.7).
   - **TILOS** PyQt5, PyQt6 vagy PySide2 szintaxist használni.
   - **TILOS** elavult Qt5 metódusokat (pl. `exec_()`, `QDesktopWidget`, régi signal/slot szintaxis) alkalmazni. Használd a modern Qt6 megfelelőket (pl. `exec()`, `QScreen`).
 
@@ -74,7 +74,7 @@ frontend (`crates/ui-egui`) stays only until the Qt6 GUI does everything it does
 - **Szabvány:** Modern Python típusannotációkat (type hints) használj a `pyproject.toml` beállításainak megfelelően.
 
 ### Média Backend
-- **Kötelező verziók:** Kizárólag **FFmpeg (a `packaging/ffmpeg-version.env` `CFA4_FFMPEG_MIN_VERSION` értéke vagy újabb)** és rendszer szintű **GStreamer (LGPL-2.1-or-later)** API-kat használj az ADR 0002 és ADR 0005 döntések szerint.
+- **Az alap a saját Rust-motor (R5.2).** Ha FFmpeg kell: legalább a `packaging/ffmpeg-version.env` `CFA4_FFMPEG_MIN_VERSION` értéke, a CFA--ffmpeg kiadásából (R5.11); GStreamer csak rendszer szintű (LGPL-2.1-or-later). Mindkettő kizárólag a `cfa4-route` routeren át, az ADR 0002 és ADR 0005 döntések szerint.
 
 ---
 
@@ -84,7 +84,7 @@ Minden kódmódosítás után, **mielőtt késznek jelentenéd a feladatot**, k�
 
 1. **Rust elavult kód és típusellenőrzés:**
    ```bash
-   cargo clippy --workspace --all-targets -- -D warnings
+   cargo clippy --workspace --exclude cfa4-ui --all-targets --release -- -D warnings
    ```
 2. **Rust függőségek és licencek ellenőrzése:**
    ```bash
@@ -92,7 +92,7 @@ Minden kódmódosítás után, **mielőtt késznek jelentenéd a feladatot**, k�
    ```
 3. **Python / PySide6 ellenőrzés és függetlenségi teszt:**
    ```bash
-   .venv/bin/pytest python/tests/test_independence.py
+   .venv/bin/python -m pytest python/tests/test_independence.py
    .venv/bin/cfa4-doctor --strict
    ```
 4. **Teljes Linux validáció (nagyobb módosításoknál):**
