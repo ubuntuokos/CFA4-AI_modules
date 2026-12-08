@@ -207,3 +207,22 @@ def test_non_claude_foreign_session_is_red() -> None:
 
 def test_claude_line_is_not_read_as_non_claude_owner() -> None:
     assert BO.owners_from_description("Munkamenet: https://claude.ai/code/") == []
+
+
+def test_non_claude_name_containing_session_stays_external() -> None:
+    v = _run(_pr("Munkamenet: Codex – session_istvan"), [_ext("a", "Codex – session_istvan", _at(14))])
+    assert v.ok and v.owners == ["ext:codexsession_istvan"]
+
+
+def test_gazda_gives_back_to_non_claude_owner() -> None:
+    comments = [
+        (_at(15, 9), f"Gazda átvette: {G}, 2026-11-15"),
+        (_at(15, 13), "Gazda visszaadta: Codex – István, 2026-11-15"),
+    ]
+    commits = [
+        _ext("a", "Codex – István", _at(14)),
+        _ext("d", "Codex – István", _at(15, 11)),  # during takeover: foreign
+        _ext("e", "Codex – István", _at(15, 14)),  # after give-back: ok
+    ]
+    v = _run(_pr("Munkamenet: Codex – István"), commits, comments)
+    assert [f.sha for f in v.violations] == ["ddddddd"]

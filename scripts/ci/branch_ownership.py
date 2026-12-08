@@ -40,6 +40,12 @@ SESSION_ID = re.compile(SESSION)
 COMMIT_EXT_SESSION = re.compile(r"^Session:\s*(\S.*?)\s*$", re.M)
 
 
+def is_claude_line(text: str) -> bool:
+    """A `Munkamenet:`-style value names Claude sessions if it carries a claude.ai link or starts with a
+    session id; otherwise it is a non-Claude `<eszköz> – <név>` value, even if the name contains `session_`."""
+    return "claude.ai" in text or re.sub(r"^\W+", "", text).startswith("session_")
+
+
 def ext_session(text: str) -> str | None:
     """The owner id of a non-Claude session line (`Codex – István` -> `ext:codexistván`), or None."""
     key = re.sub(r"\W+", "", text.casefold())
@@ -48,7 +54,8 @@ def ext_session(text: str) -> str | None:
 
 HANDOVER = re.compile(rf"Átadva:\s*({SESSION})\s*(?:→|->)\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
 GAZDA_TAKES = re.compile(rf"Gazda átvette:\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
-GAZDA_GIVES = re.compile(rf"Gazda visszaadta:\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
+# The give-back may name a non-Claude owner (`Gazda visszaadta: Codex – István, 2026-12-08`, R1.9).
+GAZDA_GIVES = re.compile(rf"Gazda visszaadta:\s*(?:({SESSION})|([^,\n]+?)\s*,).*?(\d{{4}}-\d{{2}}-\d{{2}})")
 LISTED_PR = re.compile(r"#(\d{1,9})(?!\d)")
 
 Json = dict[str, Any]
@@ -118,9 +125,11 @@ def owners_from_description(body: str) -> list[str]:
     trailing `https://claude.ai/code/session_…` line every Claude PR ends with), hand-over lines excluded."""
     found: list[str] = []
     for m in DESC_OWNER.finditer(body):
-        ids = SESSION_ID.findall(m.group(1))
-        if not ids and "claude.ai" not in m.group(1):
-            ext = ext_session(m.group(1))
+        value = m.group(1)
+        if is_claude_line(value):
+            ids = SESSION_ID.findall(value)
+        else:
+            ext = ext_session(value)
             ids = [ext] if ext else []
         for s in ids:
             if s not in found:
@@ -164,7 +173,9 @@ def events_from_text(body: str, comments: Iterable[tuple[datetime, str]]) -> lis
         for m in GAZDA_TAKES.finditer(text):
             add("gazda_takes", m.group(0), m.group(2), None, m.group(1))
         for m in GAZDA_GIVES.finditer(text):
-            add("gazda_gives", m.group(0), m.group(2), None, m.group(1))
+            new = m.group(1) or ext_session(m.group(2))
+            if new:
+                add("gazda_gives", m.group(0), m.group(3), None, new)
     # The same line in the description and in a comment resolves to the same time, so it collapses; separate
     # events with equal sessions at different times stay apart.
     unique = {(e.kind, e.old, e.new, e.when): e for e in events}
