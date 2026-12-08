@@ -15,7 +15,7 @@ Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[k�
   - Ez NEM jelenti, hogy ami csak a részletekben szerepel, az ajánlás: az is szabály.
   - Ez NEM jelenti, hogy a részlet felülírhatja a magot: ütközésnél a mag nyer, ahol a mag hallgat, ott a részlet a szabály.
 - **R0.6** Új „meglepetés” után a tulajdonos döntése egy új R-sorként és egy „Ez NEM jelenti” sorként kerül ide, nem új bekezdésként. [kézi]
-- **R0.7** (tulajdonosi döntés, 2026-12-08) Egy repó `AGENTS.md`-jének végén álló „Repó-specifikus kiegészítés” szakasz a tulajdonos által jóváhagyott eltéréseket rögzíti; ahol eltér a magtól, abban a repóban az nyer. [CI: `agents-core`, a szakasz nem számít bele a mag hash-ébe]
+- **R0.7** (tulajdonosi döntés, 2026-12-08) Egy repó `AGENTS.md`-jének végén álló „Repó-specifikus kiegészítés” szakasz a tulajdonos által jóváhagyott eltéréseket rögzíti; ahol eltér a magtól, abban a repóban az nyer. [kézi; CI: az `agents-core` csak a mag hash-ét ellenőrzi, a szakaszt és a jóváhagyását nem]
   - Ez NEM jelenti, hogy a szakasz tulajdonosi jóváhagyás nélkül bővíthető.
 
 ## 1. Munkamenet, ág, PR (részletek: [`docs/coordination.md`](docs/coordination.md))
