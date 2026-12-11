@@ -23,3 +23,4 @@ class SkillQaError(Exception):
         super().__init__(f"{code}: {detail}")
         self.code = code
         self.detail = detail
+SKILLQA_POLICY_INVALID = "SKILLQA_POLICY_INVALID"

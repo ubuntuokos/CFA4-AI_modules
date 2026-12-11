@@ -1,0 +1,31 @@
+# CFA4 skill QA gate policy (FINAL 1.2 §7). Versioned: a change here makes earlier gate results stale.
+# Read only by python/cfa4_devtools/skillqa/gate.py (the single evaluator; nothing else decides PASS/WARN/REVIEW/BLOCK).
+
+policy_version = 1
+
+[blocking]
+# A finding whose id contains one of these words (case-insensitive) and whose severity is at least min_severity
+# blocks the skill: credential theft, exfiltration, destructive actions, forbidden permissions, severe prompt
+# injection, malicious workflow. CRITICAL findings always block.
+min_severity = "HIGH"
+id_contains = ["CREDENTIAL", "EXFIL", "DESTRUCT", "FORBIDDEN_TOOL", "PROMPT_INJECTION", "MALICIOUS", "BACKDOOR"]
+
+[pass]
+# Findings of these severities may remain in a PASS. HIGH and CRITICAL never can.
+allow_severities = ["LOW", "INFO"]
+# Unexplained MEDIUM findings give WARN, not PASS; a MEDIUM with a recorded waiver does not count.
+# false: missing optional checks (Tier 2, Tier 3, harness run, LLM analysis) are listed in the result only;
+# true: they also turn a PASS into a WARN. Optional checks do not exist yet, so true would make PASS unreachable.
+optional_missing_gives_warn = false
+
+[review]
+# These make the gate REVIEW (a person must decide) when everything else is complete.
+unknown_origin = true
+reviewer_caution = true
+# A HIGH finding that is not in the blocking list is "not clearly critical": a person decides.
+high_finding = true
+
+[override]
+# Used by the state machine (D4b). BLOCK may be overridden only if allow_block is true, CRITICAL only if allow_critical is true.
+allow_block = false
+allow_critical = false
