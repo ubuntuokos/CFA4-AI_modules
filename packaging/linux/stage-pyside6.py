@@ -42,7 +42,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "6.12.0"
+VERSION = "6.12.1"
 WHEELS = ("pyside6-essentials", "pyside6-addons", "shiboken6")
 # the PySide6 modules cfa4_qt imports (grep "PySide6.Qt" python/cfa4_qt), and QtDBus, which the
 # platform theme and input contexts load

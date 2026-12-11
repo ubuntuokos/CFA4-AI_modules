@@ -163,7 +163,7 @@ class XDGDesktopMetadataTests(unittest.TestCase):
         ):
             self.assertIn(step, source)
         pins = (ROOT / "requirements" / "linux-amd64.txt").read_text(encoding="utf-8")
-        wheels = re.findall(r"url: \S+/((?:pyside6_essentials|pyside6_addons|shiboken6)-6\.12\.0-\S+\.whl)\n\s+sha256: ([0-9a-f]{64})", source)
+        wheels = re.findall(r"url: \S+/((?:pyside6_essentials|pyside6_addons|shiboken6)-6\.12\.1-\S+\.whl)\n\s+sha256: ([0-9a-f]{64})", source)
         self.assertEqual(sorted(w.split("-")[0] for w, _ in wheels), ["pyside6_addons", "pyside6_essentials", "shiboken6"])
         for wheel, digest in wheels:
             self.assertIn("manylinux_2_34_x86_64", wheel)

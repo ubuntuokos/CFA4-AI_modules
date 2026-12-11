@@ -77,12 +77,12 @@ class StagePyside6Tests(unittest.TestCase):
         }
         pins = []
         for stem, files in members.items():
-            wheel = house / f"{stem}-6.12.0-cp310-abi3-manylinux_2_34_x86_64.whl"
+            wheel = house / f"{stem}-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl"
             with zipfile.ZipFile(wheel, "w") as z:
                 for name, data in files.items():
                     z.writestr(name, data)
             digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
-            pins.append(f"{stem.replace('_', '-')}==6.12.0 \\\n    --hash=sha256:{'0' * 64} \\\n    --hash=sha256:{digest}")
+            pins.append(f"{stem.replace('_', '-')}==6.12.1 \\\n    --hash=sha256:{'0' * 64} \\\n    --hash=sha256:{digest}")
         requirements = self.root / "requirements.txt"
         requirements.write_text("other==1.0 \\\n    --hash=sha256:" + "1" * 64 + "\n" + "\n".join(pins) + "\n")
         return house, requirements
@@ -114,7 +114,7 @@ class StagePyside6Tests(unittest.TestCase):
         self.assertEqual((doc / "LICENSE.LGPL-3.0").read_bytes(), (LICENCES / "LGPL-3").read_bytes())
         self.assertTrue((doc / "LICENSE.LGPL-2.1").is_file())
         notice = (doc / "PYSIDE6-QT-NOTICE.txt").read_text()
-        self.assertIn("pyside6_essentials-6.12.0-cp310-abi3-manylinux_2_34_x86_64.whl  sha256:", notice)
+        self.assertIn("pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl  sha256:", notice)
         self.assertIn("download.qt.io", notice)
 
     def test_licence_texts_from_another_directory(self):
