@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any
 
 from . import registry
-from .errors import SCANNER_MISSING, SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
+from .errors import SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
 from .intake import read_skill
+from .scan import run_scan
 from .validate import DEFAULT_HARNESS, HARNESSES, MODES, diff_findings, validate
 
 ENVELOPE_SCHEMA = "cfa4.skillqa.result/1"
@@ -44,15 +45,34 @@ def _build_parser() -> _Parser:
     val.add_argument("--origin", default=None)
     val.add_argument("--registry", default=None)
     val.add_argument("--json", action="store_true")
+    scn = verbs.add_parser("scan", add_help=False)
+    scn.add_argument("target")
+    scn.add_argument("--origin", default=None)
+    scn.add_argument("--registry", default=None)
+    scn.add_argument("--json", action="store_true")
     lst = verbs.add_parser("list", add_help=False)
     lst.add_argument("--registry", default=None)
     lst.add_argument("--json", action="store_true")
     return parser
 
 
+def _scan(args: argparse.Namespace, root: Path) -> dict[str, Any]:
+    """Run the scanner on the registry copy (read only); nothing is written to the registry here."""
+    if Path(args.target).is_dir():
+        source = read_skill(args.target)
+        directory, _ = registry.import_skill(source, root, args.origin)
+    else:
+        directory = registry.resolve_id(root, args.target)
+        source = read_skill(directory / "source")
+    if source.input_sha256 != directory.name:
+        raise SkillQaError(SKILLQA_INTERNAL, "registry copy does not match its id")
+    result = run_scan(directory / "source")
+    return _envelope(True, {"input_sha256": source.input_sha256, "scan": result.to_dict(), "registry_path": str(directory)})
+
+
 def _validate(args: argparse.Namespace, root: Path) -> dict[str, Any]:
     if args.mode == "security":
-        return _envelope(False, code=SCANNER_MISSING, detail="security checks need the SkillSpector adapter (D3)")
+        return _scan(args, root)
     if Path(args.target).is_dir():  # a path is imported first (D1), then validated from the registry copy
         source = read_skill(args.target)
         directory, _ = registry.import_skill(source, root, args.origin)
@@ -96,6 +116,8 @@ def run(argv: list[str]) -> dict[str, Any]:
                     "registry_path": str(directory),
                 },
             )
+        if args.verb == "scan":
+            return _scan(args, root)
         if args.verb == "validate":
             return _validate(args, root)
         return _envelope(True, {"skills": registry.list_skills(root)})
