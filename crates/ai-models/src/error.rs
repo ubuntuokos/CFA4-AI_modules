@@ -1,4 +1,4 @@
-//! Errors of the model manager. Every hostile input is an error value, never a panic (`AGENTS.md` §0).
+//! Errors of the model manager. Every hostile input is an error value, never a panic (`docs/rules/never-crash.md` §0).
 
 use thiserror::Error;
 

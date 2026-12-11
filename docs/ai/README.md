@@ -119,7 +119,7 @@ Hat funkció (hangosság, de-esser, térhang, tempó, nyelvfelismerés, zenei re
   - **Felirat és fordítás.** Gépi fordító nem ismeri ezeket a nyelveket. A szakasz fordítása a
     forgatókönyv glosszájából vagy kézzel jön, a gépi fordítás le van tiltva.
   - **Írás.** A tengwar vagy a pIqaD betűtípusa a külső betűtípus-mappába kerül, a repóba nem
-    (AGENTS.md §1.9). Ezek az írások a Unicode magánhasználatú tartományában vannak, a CSUR
+    (docs/rules/assets.md §1.9). Ezek az írások a Unicode magánhasználatú tartományában vannak, a CSUR
     szerint.
   - **Jogok (István, 2026-10-26).** A jogtulajdonoshoz tartozó nyelvet (klingon, na'vi, dothraki,
     valyrian) a felhasználó maga szerzi be vagy licenceli. A CFA4 nem szállít hozzá szótárt vagy

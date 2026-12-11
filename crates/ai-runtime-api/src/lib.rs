@@ -1,0 +1,25 @@
+//! CFA4 AI inference runtime contract (CFA4-MAGNITUDE-RUNTIME-ADOPTION-001, F1).
+//!
+//! Engine-agnostic: no upstream engine type, no network, no download. The
+//! Magnitude adapter (a later crate) implements the traits; applications and the
+//! Job Manager see only these types.
+
+mod error;
+mod state;
+mod stream;
+mod traits;
+mod types;
+mod validate;
+
+#[cfg(any(test, feature = "mock"))]
+pub mod mock;
+
+pub use error::{RetryClass, RuntimeError};
+pub use state::{JobState, ModelStateKind, RuntimeStateKind};
+pub use stream::collect_stream;
+pub use traits::{InferenceRuntime, ModelRegistry, RuntimeProviderFactory};
+pub use types::*;
+pub use validate::{PathAllowlist, RequestLimits, check_ready_preconditions, sha256_file, validate_registration};
+
+#[cfg(test)]
+mod tests;

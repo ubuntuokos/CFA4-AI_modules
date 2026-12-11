@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Skill intake and parser (D1). The skill is untrusted data: it is listed and read, never executed.
 
-Rules (AGENTS.md section 0): every size, count and depth is bounded; symbolic links, special
+Rules (docs/rules/never-crash.md): every size, count and depth is bounded; symbolic links, special
 files and non-UTF-8 names are refused; files are opened with ``O_NOFOLLOW`` and checked after
 opening, so a path swapped during the scan cannot redirect the read.
 """
