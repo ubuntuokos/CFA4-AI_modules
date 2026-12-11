@@ -23,6 +23,9 @@ pub enum ModelError {
     /// The same model id is already in the catalogue with another record.
     #[error("model `{0}` is already in the catalogue")]
     Duplicate(String),
+    /// The model is in use and may not be moved or replaced now.
+    #[error("model `{0}` is in use")]
+    InUse(String),
     /// Reading a file failed (message only, so the error stays comparable).
     #[error("read error: {0}")]
     Io(String),
