@@ -10,6 +10,7 @@ docs/audit/*
 docs/plans/*
 docs/development/ai-orchestration/*
 docs/coordination-log.md
+docs/ffmpeg.md                              # record of the published prebuilt release (tag, hashes); the .env pin governs
 docs/adr/ADR-0010-av2-external-decoder.md   # survey of 2026-11-07 (which FFmpeg had AV2)
 docs/adr/ADR-0013-vvc-integration.md        # VVC measurements made with that FFmpeg
 
