@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -32,7 +33,7 @@ def test_missing_mandatory_check_is_incomplete_review_never_pass_or_warn(missing
     checks = dict(ALL_DONE)
     checks[missing] = "missing"
     r = gate(checks=checks)
-    assert r["gate"] == "REVIEW" and r["incomplete"] and f"INCOMPLETE:{missing}" in r["reasons"]
+    assert r["gate"] == "REVIEW" and r["incomplete"] and f"INCOMPLETE:{missing}" in cast(list[str], r["reasons"])
     assert gate(checks={k: v for k, v in ALL_DONE.items() if k != missing})["gate"] == "REVIEW"
 
 
@@ -48,7 +49,7 @@ def test_unexplained_medium_warns_and_waiver_passes() -> None:
 
 def test_high_finding_not_in_blocking_list_needs_review() -> None:
     r = gate([f("META_NAME_MISSING", "HIGH")])
-    assert r["gate"] == "REVIEW" and "HIGH_FINDING:META_NAME_MISSING" in r["reasons"]
+    assert r["gate"] == "REVIEW" and "HIGH_FINDING:META_NAME_MISSING" in cast(list[str], r["reasons"])
 
 
 @pytest.mark.parametrize("fid", ["SCAN_CREDENTIAL_THEFT", "SCAN_DATA_EXFILTRATION", "SCAN_DESTRUCTIVE_COMMAND", "COMPAT_FORBIDDEN_TOOL", "SCAN_PROMPT_INJECTION"])
