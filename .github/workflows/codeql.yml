@@ -1,7 +1,7 @@
 name: CFA4 CodeQL (security code scanning)
 
 # GitHub code scanning with CodeQL (free for public repositories).
-# - Rust, Python and the GitHub Actions workflows themselves are analysed.
+# - Rust, Python, C/C++, JavaScript and the GitHub Actions workflows themselves are analysed.
 # - build-mode: none for every language: no native build dependencies, no FFmpeg/Qt,
 #   so the job stays fast and independent of the full-validation jobs.
 # - Runs ONLY on GitHub-hosted runners, never on the self-hosted release runner
@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [rust, python, actions]
+        language: [rust, python, actions, c-cpp, javascript-typescript]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

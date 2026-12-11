@@ -40,7 +40,7 @@ A vizsgált fájlok a Claude Code-munkamenet kontextusába kerülhetnek. Az LLM 
 - CAUTION: a vizsgálat hiányos, vagy dokumentált, szükséges, de érzékeny hozzáférés, hálózati kapcsolat vagy végrehajtás marad; emberi döntés szükséges.
 - REJECT: megtévesztő vagy rosszindulatú viselkedés, indokolatlan HIGH/CRITICAL találat, hitelesítőadat-lopás, ismeretlen adatkiáramlás, obfuszkált végrehajtás, rejtett promptmanipuláció vagy indokolatlan perzisztencia látható.
 
-Az alacsony pontszám önmagában nem indok APPROVE-ra. Megmagyarázatlan HIGH vagy CRITICAL találatot nem szabad a forrás jó híre, neve vagy a pontszám miatt leminősíteni. Hiányos statikus vizsgálat esetén legfeljebb CAUTION adható.
+Az alacsony pontszám önmagában nem indok APPROVE-ra. Megmagyarázatlan HIGH vagy CRITICAL találatot nem szabad a forrás jó híre, neve vagy a pontszám miatt leminősíteni. Hiányos statikus vizsgálat esetén legfeljebb CAUTION adható. A `SAFE` ajánlás önmagában nem APPROVE: a jelentés `analysis_completeness.is_complete` és `status` mezője dönt a lefedettségről (2.13.7).
 
 ## Jelentés
 

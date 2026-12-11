@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-version='2.13.2'
+version='2.13.7'
 if [[ -n "${CFA4_SKILLSPECTOR_HOME-}" ]]; then
     tool_home="$CFA4_SKILLSPECTOR_HOME"
 else
