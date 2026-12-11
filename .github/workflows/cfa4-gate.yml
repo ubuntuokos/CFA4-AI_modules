@@ -30,6 +30,7 @@ env:
   RUFF_VERSION: "0.17.4"
   ZIZMOR_VERSION: "1.32.0"
   ACTIONLINT_PY_VERSION: "1.7.12.25"
+  BANDIT_VERSION: "1.8.6"
 
 jobs:
   rust-fmt:
@@ -138,6 +139,94 @@ jobs:
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         run: python scripts/ci/check-mypy-ratchet.py pyproject.toml base/pyproject.toml
 
+  suppressions:
+    # docs/security-triage.md: every nosemgrep / nosec / cppcheck-suppress carries `reason: ...`.
+    name: Suppressions have a reason
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check
+        run: python3 -I scripts/ci/check-suppressions.py
+
+  python-security:
+    # Report-only first (owner-approved plan CFA4-FEJLESZTESI-ELLENOR-001): findings make the gate
+    # say REVIEW REQUIRED, they do not fail it. Blocking is a separate owner decision.
+    name: Python security (Bandit, report-only)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      findings: ${{ steps.bandit.outputs.findings }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Bandit
+        run: python -m pip install "bandit==${BANDIT_VERSION}"
+      - name: Bandit (medium severity and above, non-test code)
+        id: bandit
+        run: |
+          if bandit -r python -c pyproject.toml -ll -f txt -o bandit.txt; then
+            echo "findings=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "findings=true" >> "$GITHUB_OUTPUT"
+            { echo "### Bandit (report-only)"; echo '```'; tail -n 60 bandit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bandit-report
+          path: bandit.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
+  c-cpp:
+    # Cppcheck does not compile anything (R6.2). Report-only, like Bandit.
+    name: C/C++ (Cppcheck, report-only)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      findings: ${{ steps.cppcheck.outputs.findings }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Cppcheck (version of the runner image)
+        run: sudo apt-get install -y --no-install-recommends cppcheck
+      - name: Cppcheck
+        id: cppcheck
+        run: |
+          cppcheck --version
+          mapfile -t files < <(git ls-files '*.c' '*.cc' '*.cpp' '*.h' '*.hpp' ':!:vendor')
+          if [ "${#files[@]}" -eq 0 ]; then echo "findings=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          cppcheck --enable=warning,performance,portability --inline-suppr -q \
+            --template='{file}:{line}: {severity}: {id}: {message}' \
+            --error-exitcode=2 "${files[@]}" 2> cppcheck.txt || rc=$?
+          if [ "${rc:-0}" -ne 0 ]; then
+            echo "findings=true" >> "$GITHUB_OUTPUT"
+            { echo "### Cppcheck (report-only)"; echo '```'; cat cppcheck.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "findings=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cppcheck-report
+          path: cppcheck.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
   workflows:
     name: Workflow security (actionlint, zizmor)
     runs-on: ubuntu-26.04
@@ -173,11 +262,11 @@ jobs:
   cfa4-gate:
     name: cfa4-gate
     if: always()
-    needs: [rust-fmt, rust-deps, python, python-typing, workflows, agents-core]
+    needs: [rust-fmt, rust-deps, python, python-typing, workflows, agents-core, suppressions, python-security, c-cpp]
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
-      - name: PASS / FAIL
+      - name: PASS / FAIL / REVIEW REQUIRED
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
@@ -185,5 +274,11 @@ jobs:
           if echo "$RESULTS" | jq -e 'to_entries | any(.value.result != "success")' >/dev/null; then
             echo "::error::CFA4 gate: FAIL"
             exit 1
+          fi
+          # Report-only analysers: a finding does not block, a person has to look at it.
+          if echo "$RESULTS" | jq -e 'to_entries | any(.value.outputs.findings == "true")' >/dev/null; then
+            echo "::warning::CFA4 gate: REVIEW REQUIRED (report-only findings, see the job summaries)"
+            echo "CFA4 gate: PASS, REVIEW REQUIRED (report-only findings)" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           echo "CFA4 gate: PASS" | tee -a "$GITHUB_STEP_SUMMARY"

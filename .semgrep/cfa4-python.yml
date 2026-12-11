@@ -1,0 +1,45 @@
+# CFA4 Python/Qt rules for Semgrep (run by .github/workflows/cfa4-security.yml, with cfa4.yml).
+# Encodes the AGENTS.md ban list (PySide6 / Qt 6 only) and a few unsafe-call patterns.
+# A suppression needs a reason: `# nosemgrep: <rule-id>  reason: ...` (docs/security-triage.md).
+rules:
+  - id: cfa4-qt5-exec-underscore
+    languages: [python]
+    severity: ERROR
+    message: >-
+      `exec_()` is the removed Qt 5 spelling. Use `exec()` (Qt 6).
+    pattern: $O.exec_(...)
+  - id: cfa4-qt5-desktopwidget
+    languages: [python]
+    severity: ERROR
+    message: >-
+      QDesktopWidget was removed in Qt 6. Use QScreen / QGuiApplication.screens().
+    pattern-either:
+      - pattern: QDesktopWidget(...)
+      - pattern: $A.desktop()
+  - id: cfa4-qt-old-signal-syntax
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Old-style SIGNAL()/SLOT() strings are Qt 5 style. Use `signal.connect(slot)`.
+    pattern-either:
+      - pattern: $O.connect($S, SIGNAL(...), ...)
+      - pattern: $O.connect($S, SLOT(...), ...)
+      - pattern: SIGNAL("...")
+  - id: cfa4-python-shell-true
+    languages: [python]
+    severity: ERROR
+    message: >-
+      No shell execution (AGENTS.md / never-crash): pass an argument list and leave shell=False.
+    pattern-either:
+      - pattern: subprocess.$F(..., shell=True, ...)
+      - pattern: os.system(...)
+  - id: cfa4-python-eval-pickle
+    languages: [python]
+    severity: ERROR
+    message: >-
+      eval/exec/pickle.load on data is code execution. Use ast.literal_eval or json.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)

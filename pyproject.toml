@@ -172,3 +172,8 @@ ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
+
+[tool.bandit]
+# Bandit runs report-only in cfa4-gate.yml ("Python security (Bandit)") on non-test code at
+# medium severity and above. Tests are excluded (asserts, tmp paths). Every skip needs a reason.
+exclude_dirs = ["python/tests"]
