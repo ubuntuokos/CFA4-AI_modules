@@ -7,8 +7,7 @@
 > fresh `main`, one topic per PR, never build on another open PR, never merge, and never push to,
 > rebase or close another session's PR or branch (no collector/integration PRs).
 
-This CFA4-specific section takes priority over inherited upstream platform and frontend
-instructions below. Existing engine safety, clean-room codec implementation, open-asset
+This section is binding. Engine safety, clean-room codec implementation, open-asset
 attribution and original copyright/licence requirements remain in force.
 
 - Sole supported build and release target: **Linux x86_64 / AMD64**
@@ -16,6 +15,9 @@ attribution and original copyright/licence requirements remain in force.
   Windows, macOS, FreeBSD or WebAssembly build/release workflows.
   Historical source and cross-platform Cargo.lock entries can remain until
   an audited refactor; do not manually delete transitive lockfile dependencies.
+  An x86_64 Linux package (e.g. the prebuilt FFmpeg) may be built for several Ubuntu
+  releases; the reference machine and performance measurements are Ubuntu Studio 26.04
+  (owner decision 2026-12-08).
 - CI: automatic PR/push checks must stay quick. The only automatic compile step
   is the required `cargo-check` gate (`.github/workflows/pr-check.yml`: type-check
   of libraries and binaries, no tests; owner decision 2026-10-31). Full Rust,

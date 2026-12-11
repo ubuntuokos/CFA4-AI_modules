@@ -35,9 +35,99 @@ SESSION = r"session_[A-Za-z0-9]+"
 COMMIT_SESSION = re.compile(rf"^Claude-Session:\s*https://claude\.ai/code/({SESSION})\s*$", re.M)
 DESC_OWNER = re.compile(r"^\s*(?:\*\*)?Munkamenet:?(?:\*\*)?:?(.*)$", re.M)
 SESSION_ID = re.compile(SESSION)
-HANDOVER = re.compile(rf"Átadva:\s*({SESSION})\s*(?:→|->)\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
-GAZDA_TAKES = re.compile(rf"Gazda átvette:\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
-GAZDA_GIVES = re.compile(rf"Gazda visszaadta:\s*({SESSION}).*?(\d{{4}}-\d{{2}}-\d{{2}})")
+# R1.9 (owner decision 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1): a person or another agent writes
+# `Munkamenet: <eszköz> – <név>` in the description and `Session: <the same>` at the end of each commit.
+COMMIT_EXT_SESSION = re.compile(r"^Session:\s*(\S.*?)\s*$", re.M)
+
+
+def is_claude_line(text: str) -> bool:
+    """A `Munkamenet:`-style value names Claude sessions if it carries a claude.ai link or starts with a
+    session id; otherwise it is a non-Claude `<eszköz> – <név>` value, even if the name contains `session_`."""
+    return "claude.ai" in text or re.sub(r"^\W+", "", text).startswith("session_")
+
+
+def ext_session(text: str) -> str | None:
+    """The owner id of a non-Claude session line (`Codex – István` -> `ext:Codex – István`), or None. Only
+    whitespace and the ` - ` / ` — ` separator are normalised; case and every other character stay, so
+    `Codex – Ann A` and `Codex – Anna` remain different owners."""
+    key = re.sub(r"\s+[-–—]\s+", " – ", " ".join(text.split()))
+    return f"ext:{key}" if key else None
+
+
+def owner_id(session: str | None, name: str | None) -> str | None:
+    """A hand-over or gazda line names a Claude session id or a non-Claude `<eszköz> – <név>` owner."""
+    return session or (ext_session(name) if name else None)
+
+
+# Hand-over and gazda lines (coordination §2.12-2.13). Each owner is a Claude session id or, for a person or
+# another agent (R1.9), the `<eszköz> – <név>` value of its `Munkamenet:` line followed by a comma
+# (`Átadva: Codex – István → session_…, …`, `Gazda visszaadta: Codex – István, 2026-12-08`). The lines are
+# parsed with plain string operations, not one backtracking regex, so a long hostile line costs linear time;
+# a line longer than EVENT_LINE_LIMIT is skipped. A name may contain a comma (`Codex – Doe, John`): the owner
+# is the longest comma-separated prefix that names a known owner, otherwise the text up to the first comma.
+EVENT_MARKERS = (("Átadva:", "handover"), ("Gazda átvette:", "gazda_takes"), ("Gazda visszaadta:", "gazda_gives"))
+EVENT_LINE_LIMIT = 2000
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+SESSION_PREFIX = re.compile(SESSION)
+ARROWS = ("→", "->")
+
+
+def is_event_line(line: str) -> bool:
+    return any(marker in line for marker, _ in EVENT_MARKERS)
+
+
+def _split_owner(text: str, known: set[str]) -> tuple[str | None, str]:
+    """(owner id, the text after it) for the start of `text`; (None, text) if it names no owner."""
+    text = text.lstrip()
+    m = SESSION_PREFIX.match(text)
+    if m:
+        return m.group(0), text[m.end() :]
+    parts = text.split(",")
+    if len(parts) < 2:
+        return None, text
+    for k in range(len(parts) - 1, 1, -1):
+        owner = ext_session(",".join(parts[:k]))
+        if owner in known:
+            return owner, ",".join(parts[k:])
+    return ext_session(parts[0]), ",".join(parts[1:])
+
+
+def _old_owner(text: str) -> str | None:
+    text = text.strip()
+    return text if SESSION_PREFIX.fullmatch(text) else ext_session(text)
+
+
+def parse_event_line(line: str, known: Iterable[str] = ()) -> list[tuple[str, str, str, str | None, str]]:
+    """Every hand-over or gazda event on one line as (kind, matched text, date, old owner, new owner)."""
+    if len(line) > EVENT_LINE_LIMIT:
+        return []
+    known_set = set(known)
+    found: list[tuple[str, str, str, str | None, str]] = []
+    for marker, kind in EVENT_MARKERS:
+        start = line.find(marker)
+        while start >= 0:
+            rest = line[start + len(marker) :]
+            old: str | None = None
+            ok = True
+            if kind == "handover":
+                cut = min((i for i in (rest.find(a) for a in ARROWS) if i >= 0), default=-1)
+                if cut < 0:
+                    ok = False
+                else:
+                    old = _old_owner(rest[:cut])
+                    arrow = next(a for a in ARROWS if rest.startswith(a, cut))
+                    rest = rest[cut + len(arrow) :]
+                    ok = old is not None
+            if ok:
+                new, tail = _split_owner(rest, known_set)
+                d = DATE.search(tail)
+                if new and d:
+                    end = len(line) - len(tail) + d.end()
+                    found.append((kind, line[start:end], d.group(0), old, new))
+            start = line.find(marker, start + len(marker))
+    return found
+
+
 LISTED_PR = re.compile(r"#(\d{1,9})(?!\d)")
 
 Json = dict[str, Any]
@@ -54,7 +144,10 @@ class Commit:
     @property
     def session(self) -> str | None:
         m = COMMIT_SESSION.search(self.message)
-        return m.group(1) if m else None
+        if m:
+            return m.group(1)
+        e = COMMIT_EXT_SESSION.search(self.message)
+        return ext_session(e.group(1)) if e else None
 
     @property
     def is_merge(self) -> bool:
@@ -104,13 +197,19 @@ def owners_from_description(body: str) -> list[str]:
     trailing `https://claude.ai/code/session_…` line every Claude PR ends with), hand-over lines excluded."""
     found: list[str] = []
     for m in DESC_OWNER.finditer(body):
-        for s in SESSION_ID.findall(m.group(1)):
+        value = m.group(1)
+        if is_claude_line(value):
+            ids = SESSION_ID.findall(value)
+        else:
+            ext = ext_session(value)
+            ids = [ext] if ext else []
+        for s in ids:
             if s not in found:
                 found.append(s)
     if found:
         return found
     for line in body.splitlines():
-        if HANDOVER.search(line) or GAZDA_TAKES.search(line) or GAZDA_GIVES.search(line):
+        if is_event_line(line):
             continue
         for s in re.findall(rf"https://claude\.ai/code/({SESSION})", line):
             if s not in found:
@@ -118,10 +217,12 @@ def owners_from_description(body: str) -> list[str]:
     return found
 
 
-def events_from_text(body: str, comments: Iterable[tuple[datetime, str]]) -> list[Event]:
+def events_from_text(body: str, comments: Iterable[tuple[datetime, str]], known: Iterable[str] = ()) -> list[Event]:
     """Hand-over and takeover lines. A comment carrying the same line gives the exact time; otherwise the
-    line's date counts from the start of that day (UTC)."""
+    line's date counts from the start of that day (UTC). `known` lists owner ids (from the description and
+    the commits) that let a `<eszköz> – <név>` owner contain a comma."""
     timed = list(comments)
+    names = {*known, *owners_from_description(body)}
 
     def when(line: str, day: str) -> datetime | None:
         for at, text in timed:
@@ -141,12 +242,9 @@ def events_from_text(body: str, comments: Iterable[tuple[datetime, str]]) -> lis
             events.append(Event(at, kind, old, new))
 
     for text in [body, *(t for _, t in timed)]:
-        for m in HANDOVER.finditer(text):
-            add("handover", m.group(0), m.group(3), m.group(1), m.group(2))
-        for m in GAZDA_TAKES.finditer(text):
-            add("gazda_takes", m.group(0), m.group(2), None, m.group(1))
-        for m in GAZDA_GIVES.finditer(text):
-            add("gazda_gives", m.group(0), m.group(2), None, m.group(1))
+        for line in text.splitlines():
+            for kind, matched, day, old, new in parse_event_line(line, names):
+                add(kind, matched, day, old, new)
     # The same line in the description and in a comment resolves to the same time, so it collapses; separate
     # events with equal sessions at different times stay apart.
     unique = {(e.kind, e.old, e.new, e.when): e for e in events}
@@ -196,7 +294,7 @@ def classify(
     verdict.depends_on = sorted(set(inherited.values()))
     if not owners and kind == "fejlesztői" and any(c.session for c in own):
         verdict.notes.append("a leírásban nincs `Munkamenet:` sor")
-    events = events_from_text(body, comments)
+    events = events_from_text(body, comments, [c.session for c in commits if c.session])
     if len(commits) >= COMMIT_LIST_LIMIT:
         # The endpoint returns at most 250 commits; a later foreign commit would go unseen.
         verdict.violations.append(

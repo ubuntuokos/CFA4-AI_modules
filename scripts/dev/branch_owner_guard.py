@@ -87,7 +87,7 @@ def decide(
         return True, ""
     body = pr.get("body") or ""
     owners = bo.owners_from_description(body)
-    events = bo.events_from_text(body, comments)
+    events = bo.events_from_text(body, comments, [c.session for c in pushed if c.session])
     allowed = bo.writers_at(owners, events, now)
     sessions = sorted({c.session for c in pushed if c.session and not c.is_merge})
     foreign = [s for s in sessions if s not in allowed]
@@ -141,7 +141,9 @@ def main() -> int:
         ]
         ok, message = decide(pr, pushed, comments, datetime.now(UTC), bo)
     except Exception as exc:  # noqa: BLE001 - the guard must never break a push by itself
-        print(f"branch-owner-guard: nem tudtam ellenőrizni ({exc}); a push mehet, a CI-check ellenőriz.", file=sys.stderr)
+        print(
+            f"branch-owner-guard: nem tudtam ellenőrizni ({exc}); a push mehet, a CI-check ellenőriz.", file=sys.stderr
+        )
         return 0
     if message:
         print(message, file=sys.stderr)

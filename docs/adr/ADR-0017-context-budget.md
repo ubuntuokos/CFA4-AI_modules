@@ -15,7 +15,7 @@ alatt áll (`LICENSE`, `package.json`: `Elastic-2.0`), amely nem GPL-3.0-or-late
 
 1. **Licenc:** a donor kódja, szövege és tesztadata nem kerül a CFA4-be, és nem függőség. Csak az elvek
    valósulnak meg, saját, tiszta Rust-kóddal; a donor forrását a megvalósításhoz nem olvassuk
-   (`AGENTS.md` CFA4-szakasz, `docs/licensing.md`). A kódfuttató homokozó (`ctx_execute`) megfelelője **nem készül**.
+   (`docs/rules/platform.md`, `docs/licensing.md`). A kódfuttató homokozó (`ctx_execute`) megfelelője **nem készül**.
 2. **Hatókör (D1):** először mérés (C0). A kimenet-költségvetés (C1) csak akkor, ha a C0 igazolja. A tartós napló
    (C2, C3) a Qt6-felület befejezése után. Az ellenőrzőpont/folytatás (C4) az E1, E3 és AI F6 után, külön tervvel.
 3. **Hely (C1):** a költségvetés a szállítási rétegben él (`crates/automation`, L5), a tiszta logika az új

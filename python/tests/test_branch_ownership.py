@@ -183,3 +183,101 @@ def test_truncated_commit_list_is_reported() -> None:
 
 def test_listed_pr_numbers_are_bounded() -> None:
     assert BO.LISTED_PR.findall("#12 és #" + "9" * 5000) == ["12"]
+
+
+def _ext(sha: str, line: str, when: datetime) -> Any:
+    msg = f"S1: change {sha}\n\nSession: {line}\n"
+    return BO.Commit(sha=sha * 7, message=msg, author="human", date=when, parents=(f"p{sha}0",))
+
+
+def test_non_claude_session_line_owns_the_branch() -> None:
+    # R1.9 (owner decision 2026-12-08): `Munkamenet: <eszköz> – <név>` and `Session: <the same>`.
+    v = _run(
+        _pr("Munkamenet: Codex – István"),
+        [_ext("a", "Codex – István", _at(14)), _ext("b", "Codex  -  István", _at(15))],
+    )
+    assert v.ok and v.owners == ["ext:Codex – István"]
+
+
+def test_non_claude_foreign_session_is_red() -> None:
+    v = _run(
+        _pr("Munkamenet: Codex – István"), [_ext("a", "Codex – István", _at(14)), _ext("b", "Codex – Péter", _at(15))]
+    )
+    assert [f.sha for f in v.violations] == ["bbbbbbb"]
+
+
+def test_claude_line_is_not_read_as_non_claude_owner() -> None:
+    assert BO.owners_from_description("Munkamenet: https://claude.ai/code/") == []
+
+
+def test_non_claude_name_containing_session_stays_external() -> None:
+    v = _run(_pr("Munkamenet: Codex – session_istvan"), [_ext("a", "Codex – session_istvan", _at(14))])
+    assert v.ok and v.owners == ["ext:Codex – session_istvan"]
+
+
+def test_gazda_gives_back_to_non_claude_owner() -> None:
+    comments = [
+        (_at(15, 9), f"Gazda átvette: {G}, 2026-11-15"),
+        (_at(15, 13), "Gazda visszaadta: Codex – István, 2026-11-15"),
+    ]
+    commits = [
+        _ext("a", "Codex – István", _at(14)),
+        _ext("d", "Codex – István", _at(15, 11)),  # during takeover: foreign
+        _ext("e", "Codex – István", _at(15, 14)),  # after give-back: ok
+    ]
+    v = _run(_pr("Munkamenet: Codex – István"), commits, comments)
+    assert [f.sha for f in v.violations] == ["ddddddd"]
+
+
+def test_similar_non_claude_names_stay_different() -> None:
+    # Only whitespace and the separator are normalised: case and letters keep owners apart.
+    assert BO.ext_session("Codex – Ann A") != BO.ext_session("Codex – Anna")
+    assert BO.ext_session("Codex – istván") != BO.ext_session("Codex – István")
+    v = _run(
+        _pr("Munkamenet: Codex – Ann A"), [_ext("a", "Codex – Ann A", _at(14)), _ext("b", "Codex – Anna", _at(15))]
+    )
+    assert [f.sha for f in v.violations] == ["bbbbbbb"]
+
+
+def test_handover_between_claude_and_non_claude_owner() -> None:
+    body = f"Munkamenet: Codex – István\nÁtadva: Codex – István → {B}, tulajdonosi jóváhagyással, 2026-11-15"
+    commits = [
+        _ext("a", "Codex – István", _at(14)),
+        _c("b", B, _at(16)),  # new owner after hand-over: ok
+        _ext("c", "Codex – István", _at(16, 12)),  # old owner after hand-over: foreign
+    ]
+    v = _run(_pr(body), commits)
+    assert [f.sha for f in v.violations] == ["ccccccc"]
+
+
+def test_non_claude_gazda_takes_over() -> None:
+    comments = [(_at(15, 9), "Gazda átvette: Codex – Gazda, 2026-11-15")]
+    commits = [_c("a", A, _at(14)), _ext("b", "Codex – Gazda", _at(15, 11)), _c("c", A, _at(15, 12))]
+    v = _run(_pr(f"Munkamenet: {A}"), commits, comments)
+    assert [f.sha for f in v.violations] == ["ccccccc"]
+
+
+def test_event_parsing_is_linear_on_hostile_lines() -> None:
+    import time
+
+    hostile = "Átadva:" + " " * 1900 + "x" + " " * 50
+    body = f"Munkamenet: {A}\n" + "\n".join([hostile, "Gazda átvette:" + " ," * 900, "Átadva: a" + " →" * 900])
+    started = time.perf_counter()
+    assert BO.events_from_text(body, []) == []
+    assert BO.parse_event_line("Átadva: " + "a " * 5000 + "→ b, 2026-11-15") == []  # over the line limit
+    assert time.perf_counter() - started < 1.0
+
+
+def test_external_owner_name_may_contain_a_comma() -> None:
+    line = f"Átadva: {A} → Codex – Doe, John, tulajdonosi jóváhagyással, 2026-11-15"
+    events = BO.events_from_text(f"Munkamenet: {A}\n{line}", [], ["ext:Codex – Doe, John"])
+    assert [(e.old, e.new) for e in events] == [(A, "ext:Codex – Doe, John")]
+    back = BO.events_from_text("Munkamenet: Codex – Doe, John\nGazda visszaadta: Codex – Doe, John, 2026-11-16", [])
+    assert [e.new for e in back] == ["ext:Codex – Doe, John"]
+    # An unknown name falls back to the text up to the first comma.
+    assert [e.new for e in BO.events_from_text(line, [])] == ["ext:Codex – Doe"]
+
+
+def test_handover_old_owner_may_contain_a_comma() -> None:
+    line = f"Átadva: Codex – Doe, John → {B}, tulajdonosi jóváhagyással, 2026-11-15"
+    assert [(e.old, e.new) for e in BO.events_from_text(line, [])] == [("ext:Codex – Doe, John", B)]

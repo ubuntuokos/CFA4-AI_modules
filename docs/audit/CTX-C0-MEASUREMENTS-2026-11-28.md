@@ -25,7 +25,7 @@
 | `events.list`, `export.queue.list` (üres) | – | 106 | 27 |
 
 - **Növekedés:** kb. 2 KB / klip (a 200 és 600 klipes pont alapján: 2,1 és 2,07 KB).
-- **2000 klip:** a folyamatot az OOM-killer leállította (`exit 137`; a tároló 16 GB-ja közös, dev-build). Ez megfigyelés, nem elemzett hiba; külön vizsgálatot érdemel (a never-crash szabály, `AGENTS.md` §0).
+- **2000 klip:** a folyamatot az OOM-killer leállította (`exit 137`; a tároló 16 GB-ja közös, dev-build). Ez megfigyelés, nem elemzett hiba; külön vizsgálatot érdemel (a never-crash szabály, `docs/rules/never-crash.md` §0).
 
 ## 3. Mit mutat
 
