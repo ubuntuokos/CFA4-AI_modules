@@ -36,8 +36,13 @@ class SkillSpectorIntegrationTests(unittest.TestCase):
     def test_installer_pins_version_and_uses_a_venv(self) -> None:
         text = INSTALLER_PATH.read_text(encoding="utf-8")
 
-        self.assertIn("version='2.13.2'", text)
-        self.assertIn("commit='abd82935b67f765a9541013c0866c6349251dcdf'", text)
+        self.assertIn("version='2.13.7'", text)
+        self.assertIn("commit='c323ad4c43e3c8f2de051572cc25b2711d11e648'", text)
+        self.assertIn("--require-hashes", text)
+        self.assertIn("--no-deps", text)
+        lock = ROOT / "docs/development/skillevaluator/skillspector-2.13.7.lock"
+        self.assertTrue(lock.is_file())
+        self.assertIn("c323ad4c43e3c8f2de051572cc25b2711d11e648", lock.read_text(encoding="utf-8"))
         self.assertIn("git+https://github.com/NVIDIA/SkillSpector.git@$commit", text)
         self.assertNotIn("skillspector==", text)
         self.assertIn("-m venv", text)
@@ -47,7 +52,7 @@ class SkillSpectorIntegrationTests(unittest.TestCase):
     def test_runner_uses_only_the_isolated_binary_and_passes_arguments(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             tool_home = Path(temp) / "tools"
-            binary = tool_home / "skillspector/2.13.2/venv/bin/skillspector"
+            binary = tool_home / "skillspector/2.13.7/venv/bin/skillspector"
             binary.parent.mkdir(parents=True)
             binary.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n", encoding="utf-8")
             binary.chmod(0o755)
