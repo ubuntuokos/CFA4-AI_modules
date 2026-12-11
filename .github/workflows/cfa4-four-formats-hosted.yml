@@ -15,7 +15,7 @@ name: CFA4 four-format build on a hosted Ubuntu 26.04 runner (no publication)
 #   - Flatpak org.freedesktop.Platform and Sdk 25.08 from Flathub (user installation);
 #   - the sources the Flatpak bundle manifest pins (the krb5 tarball; SHA-256 from the manifest,
 #     scripts/release/fetch-flatpak-sources.sh), since flatpak-builder runs with --disable-download;
-#   - the PySide6 6.12.0 wheels pinned in requirements/linux-amd64.txt (pip download; their
+#   - the PySide6 6.12.1 wheels pinned in requirements/linux-amd64.txt (pip download; their
 #     SHA-256 is checked against the pins when packaging/linux/stage-pyside6.py stages them);
 #   - CFA4's FFmpeg (packaging/ffmpeg-version.env) prebuilt by cfa4-ffmpeg-prebuilt.yml (scripts/dev/fetch-ffmpeg.sh).
 #
@@ -123,7 +123,7 @@ jobs:
         run: |
           python3 -m pip download --no-deps --only-binary=:all: --platform manylinux_2_34_x86_64 \
             --python-version 3.13 --implementation cp -d "$CFA4_PYSIDE6_WHEELS" \
-            pyside6-essentials==6.12.0 pyside6-addons==6.12.0 shiboken6==6.12.0
+            pyside6-essentials==6.12.1 pyside6-addons==6.12.1 shiboken6==6.12.1
           ls -l "$CFA4_PYSIDE6_WHEELS"
       - name: Fetch every locked crate source (THIRD-PARTY-LICENSES runs cargo metadata --offline)
         # cargo metadata resolves the dependencies of every target platform, but the Linux build
