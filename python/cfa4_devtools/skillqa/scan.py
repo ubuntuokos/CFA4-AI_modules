@@ -45,6 +45,7 @@ class ScanResult:
     incomplete: bool
     findings: list[dict[str, Any]]
     notes: list[str]
+    caveats: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -53,6 +54,7 @@ class ScanResult:
             "incomplete": self.incomplete,
             "findings": self.findings,
             "notes": self.notes,
+            "caveats": self.caveats,
         }
 
 
@@ -105,8 +107,10 @@ def parse_report(raw: bytes) -> ScanResult:
         raise SkillQaError(SKILLQA_OUTPUT_INVALID, "scanner output is not a JSON object")
     issues = doc.get("issues")
     completeness = doc.get("analysis_completeness")
-    if not isinstance(issues, list) or not isinstance(completeness, dict):
-        raise SkillQaError(SKILLQA_OUTPUT_INVALID, "scanner output lacks issues or analysis_completeness")
+    if not isinstance(issues, list):
+        raise SkillQaError(SKILLQA_OUTPUT_INVALID, "scanner output lacks the issues list")
+    if not isinstance(completeness, dict):
+        completeness = {}  # no coverage statement: the result is kept but never trusted as complete
     if len(issues) > MAX_FINDINGS:
         raise SkillQaError(SKILLQA_OUTPUT_INVALID, "scanner output has too many findings")
     notes: list[str] = []
@@ -131,8 +135,12 @@ def parse_report(raw: bytes) -> ScanResult:
         )
     is_complete = completeness.get("is_complete")
     status = completeness.get("status")
-    if is_complete is True and status in ("complete", "completed", "ok", None):
-        coverage = "complete"
+    caveats = False
+    if is_complete is True and status in ("complete", "completed", "ok", "complete_with_caveats", None):
+        coverage = "complete"  # SkillSpector 2.13.7 reports complete_with_caveats on a normal full scan (D0)
+        if status == "complete_with_caveats":
+            caveats = True
+            notes.append("SCAN_CAVEATS")
     elif is_complete is False or status in ("partial", "incomplete"):
         coverage = "partial"
         notes.append("SCAN_PARTIAL")
@@ -145,6 +153,7 @@ def parse_report(raw: bytes) -> ScanResult:
         incomplete=coverage != "complete",
         findings=findings,
         notes=notes,
+        caveats=caveats,
     )
 
 

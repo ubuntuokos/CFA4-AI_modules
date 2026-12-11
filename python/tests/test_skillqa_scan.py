@@ -51,12 +51,27 @@ def test_partial_or_unknown_is_incomplete(tmp_path: Path, completeness: dict[str
     assert result.incomplete and result.coverage != "complete"
 
 
+def test_complete_with_caveats_is_complete_with_flag(tmp_path: Path) -> None:
+    doc = {"issues": [], "analysis_completeness": {"is_complete": True, "status": "complete_with_caveats"}}
+    result = scanmod.run_scan(skill(tmp_path), scanner=fake(tmp_path, writer(doc)))
+    assert result.coverage == "complete" and not result.incomplete and result.caveats
+    assert "SCAN_CAVEATS" in result.notes and result.to_dict()["caveats"] is True
+    plain = scanmod.parse_report(json.dumps({"issues": [], "analysis_completeness": {"is_complete": True, "status": "complete"}}).encode())
+    assert plain.caveats is False
+    assert scanmod.parse_report(json.dumps({"issues": [], "analysis_completeness": {"is_complete": False, "status": "complete_with_caveats"}}).encode()).incomplete
+
+
+def test_missing_completeness_is_incomplete_not_error() -> None:
+    result = scanmod.parse_report(json.dumps({"issues": []}).encode())
+    assert result.incomplete and result.coverage == "none" and "SCAN_COMPLETENESS_UNKNOWN" in result.notes
+
+
 def test_no_report_is_incomplete_not_success(tmp_path: Path) -> None:
     result = scanmod.run_scan(skill(tmp_path), scanner=fake(tmp_path, "import sys\nsys.exit(3)\n"))
     assert result.incomplete and result.coverage == "none" and "SCAN_NO_REPORT" in result.notes
 
 
-@pytest.mark.parametrize("body", ["{not json", "[]", json.dumps({"issues": {}, "analysis_completeness": {}}), json.dumps({"issues": [1], "analysis_completeness": {}})])
+@pytest.mark.parametrize("body", ["{not json", "[]", json.dumps({"issues": {}}), json.dumps({"issues": [1], "analysis_completeness": {}})])
 def test_invalid_output_is_error(tmp_path: Path, body: str) -> None:
     script = fake(tmp_path, f"import sys\nopen(sys.argv[sys.argv.index('--output') + 1], 'w').write({body!r})\n")
     with pytest.raises(SkillQaError) as info:
