@@ -1,6 +1,6 @@
 # cfa4-runtime-supervisor
 
-Layer L2. F2 of CFA4-MAGNITUDE-RUNTIME-ADOPTION-001 (plan D2, S3, S4, S6). Status: **In Progress**; verified only against a fake service (a shell script speaking the managed-launch protocol), **not yet against the real Magnitude binary**.
+Layer L2. F2 of CFA4-MAGNITUDE-RUNTIME-ADOPTION-001 (plan D2, S3, S4, S6). Status: **In Progress**; verified against a fake service (8 tests) and, when `CFA4_MAGNITUDE_INSTALLATION` names an installation made by `scripts/dev/build-magnitude.sh`, against the **real pinned service** (`tests/real_binary.rs`: starts and reports ready, `/health` open, other routes 401 without or with a wrong token, 200 with ours, stops on the shutdown command). Verified once on 2026-12-11 on a CPU-only build; no model was loaded.
 
 Starts the pinned inference service (`packaging/magnitude-version.env`, built by `scripts/dev/build-magnitude.sh`) as a private child process, following the upstream's managed-launch protocol: `serve --bind 127.0.0.1:PORT --instance-id ID --exit-on-stdin-eof --installation …`, the private token only in `MAGNITUDE_ICN_AUTH_TOKEN` (never in a command line or a log), a cleared environment, its own process group, the `MAGNITUDE_ICN_READY {json}` line on stdout and `{"type":"shutdown"}` on stdin.
 
@@ -9,6 +9,6 @@ Starts the pinned inference service (`packaging/magnitude-version.env`, built by
 - `SessionToken`: 256 random bits, `Debug`/`Display` redacted.
 - No network, no download, no `unsafe`, no dependency on the runtime API crate (the adapter maps `SupervisorError`).
 
-Not done here (stated so it is not assumed): blocking the child's outbound network (seccomp/namespace hardening, F7), the real-binary lifecycle test, the HTTP client (adapter).
+Not done here (stated so it is not assumed): blocking the child's outbound network (seccomp/namespace hardening, F7), any inference (no model), the HTTP client (adapter).
 
 Test: `cargo test -p cfa4-runtime-supervisor`.
