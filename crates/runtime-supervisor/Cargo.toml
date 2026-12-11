@@ -1,0 +1,15 @@
+[package]
+name = "cfa4-runtime-supervisor"
+description = "CFA4 runtime supervisor (MAGNITUDE-RUNTIME-ADOPTION-001 F2): starts the pinned inference service as a private child process (loopback, private token, own process group, stdin lifetime channel), waits for its ready record and stops it; no network, no download"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
