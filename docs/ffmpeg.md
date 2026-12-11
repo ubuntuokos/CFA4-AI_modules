@@ -48,11 +48,13 @@ projektre:
 
 ## Új verzió vagy új build kiadása
 
-1. Kiadott archívumot **soha nem cserélünk le**: változás esetén új címke (`ffmpeg-9.1-cfa4-2`,
+1. Előbb a terv: új verzióhoz vagy buildhez a tulajdonos jóváhagyott terve kell
+   ([`plans/CFA4-FFMPEG-9.1-001.md`](plans/CFA4-FFMPEG-9.1-001.md) mintájára, R1.1); addig semmi nem változik.
+2. Kiadott archívumot **soha nem cserélünk le**: változás esetén új címke (`ffmpeg-9.1-cfa4-2`,
    `ffmpeg-9.2-cfa4-1`).
-2. `packaging/ffmpeg-version.env`: új verzió/címke; futtasd a „CFA4 prebuilt FFmpeg” workflow-t
-   (`.github/workflows/cfa4-ffmpeg-prebuilt.yml`). A feltöltéshez kell a `CFA4_FFMPEG_RELEASE_TOKEN` titok
-   (Contents: write a CFA--ffmpeg-n).
-3. A kiadás hash-eit írd be a `.env`-be, és frissítsd a fenti táblázatot.
-4. Új verziónál a tervet ([`plans/CFA4-FFMPEG-9.1-001.md`](plans/CFA4-FFMPEG-9.1-001.md) mintájára) a
-   tulajdonos hagyja jóvá (R1.1).
+3. A kiadást csak a CFA4-editorban lehet elkészíteni: ott a `packaging/ffmpeg-version.env`-ben állítsd be az új
+   verziót/címkét, és ott futtasd a „CFA4 prebuilt FFmpeg” workflow-t (`.github/workflows/cfa4-ffmpeg-prebuilt.yml`;
+   a build job csak a `ubuntuokos/CFA4-editor` tárolóban fut). A feltöltéshez kell a `CFA4_FFMPEG_RELEASE_TOKEN`
+   titok (Contents: write a CFA--ffmpeg-n).
+4. A sikeres kiadás után a hash-eket írd be a `.env`-be, és frissítsd a fenti táblázatot
+   (a többi CFA4-tárolóba, például ide, a CFA4-editor `.env`-jéből kerülnek át).
