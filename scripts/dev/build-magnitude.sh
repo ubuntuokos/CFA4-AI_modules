@@ -45,7 +45,9 @@ build_once() { # $1 = build dir; prints the binary sha256
     cd "$dir/src/inference"
     export RUSTUP_TOOLCHAIN="$CFA4_MAGNITUDE_RUST_TOOLCHAIN"
     export CARGO_TARGET_DIR="$dir/target"
-    export RUSTFLAGS="--remap-path-prefix=$dir=/build"
+    # Like the upstream's own release build: no ambient flags, no target-cpu (baseline CPU),
+    # DWARF stripped; plus path remapping so two build directories give the same binary.
+    export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$dir=/build"$'\x1f'"-C"$'\x1f'"strip=debuginfo"
     export SOURCE_DATE_EPOCH=0
     cargo build --locked --release -p "$CFA4_MAGNITUDE_CARGO_PACKAGE" >&2
   )
@@ -54,8 +56,35 @@ build_once() { # $1 = build dir; prints the binary sha256
 
 a="$(build_once "$out/build-a")"
 echo "build A sha256: $a"
-install -D -m 0755 "$out/build-a/target/release/$CFA4_MAGNITUDE_BINARY" "$out/bin/$CFA4_MAGNITUDE_BINARY"
-echo "installed: $out/bin/$CFA4_MAGNITUDE_BINARY"
+
+# The service starts only from an "installation" (installation.json, bin/, runtime/,
+# catalog/model-planner-inputs.bundle). The bundle holds GGUF headers of the pinned catalog
+# repositories; making it is the ONLY network use besides the sources and crates, it happens
+# here at build time (owner decision 2026-12-11), never at run time, and no weights are fetched.
+make_installation() {
+  local dir="$out/build-a" inst="$out/installation"
+  local bundle="$out/catalog/model-planner-inputs.bundle"
+  mkdir -p "$out/catalog" "$out/catalog-cache"
+  if [ ! -s "$bundle" ]; then
+    ( cd "$dir/src/inference"
+      export RUSTUP_TOOLCHAIN="$CFA4_MAGNITUDE_RUST_TOOLCHAIN" CARGO_TARGET_DIR="$dir/target"
+      cargo run --locked --release -p magnitude-service-catalog-tool -- build-bundle \
+        --output "$bundle" --model-store "$out/catalog-store" --cache-root "$out/catalog-cache" >&2 )
+  fi
+  local sum; sum="$(sha256sum "$bundle" | cut -d' ' -f1)"
+  echo "catalog bundle sha256: $sum"
+  if [ -n "${CFA4_MAGNITUDE_CATALOG_BUNDLE_SHA256:-}" ] && [ "$sum" != "$CFA4_MAGNITUDE_CATALOG_BUNDLE_SHA256" ]; then
+    echo "catalog bundle sha256 differs from packaging/magnitude-version.env" >&2; exit 1
+  fi
+  rm -rf "$inst"; mkdir -p "$inst/bin" "$inst/runtime" "$inst/catalog"
+  install -m 0755 "$dir/target/release/$CFA4_MAGNITUDE_BINARY" "$inst/bin/$CFA4_MAGNITUDE_BINARY"
+  install -m 0644 "$bundle" "$inst/catalog/model-planner-inputs.bundle"
+  local native
+  native="$(env -i LD_LIBRARY_PATH= "$inst/bin/$CFA4_MAGNITUDE_BINARY" version --json | python3 -I -c 'import json,sys;print(json.load(sys.stdin)["native_build"])')"
+  printf '{"schemaVersion":1,"nativeBuild":"%s"}\n' "$native" > "$inst/installation.json"
+  echo "installation: $inst/installation.json (native build $native)"
+}
+make_installation
 if [ "$verify" = 1 ]; then
   b="$(build_once "$out/build-b")"
   echo "build B sha256: $b"
