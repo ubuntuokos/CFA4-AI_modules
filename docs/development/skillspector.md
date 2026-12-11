@@ -13,7 +13,7 @@ A skill nem telepíti és nem futtatja a célkódot, nem írja át a célkönyvt
 - **A felhős Claude Code-munkamenetek** (tulajdonosi döntés, 2026-10-30): a SkillSpector ott fut, a fejlesztő gépére nem kell telepíteni. A munkakörnyezet jelenleg Ubuntu 24.04.5, x86_64.
 - Minden új felhős munkamenetben egyszer telepíteni kell (a venv nem marad meg a munkamenetek között); ehhez GitHub- és PyPI-elérés kell.
 - Python 3.12, 3.13 vagy 3.14, saját virtuális környezetben.
-- SkillSpector 2.13.2, rögzített Python-csomagverzió.
+- SkillSpector 2.13.7, rögzített commit és hash-zárolt függőségek.
 - Claude Code projekt-skill útvonala: `.claude/skills/cfa4-skill-review/SKILL.md`.
 
 A SkillSpector nem CFA4 futásidejű vagy kiadási függőség. Nincs telepítve rendszer-Pythonba, nem kerül a CFA4 .deb/Flatpak/AppImage/tar csomagokba, és nem változtatja meg a CFA4 vagy az upstream szülőprojekt telepítéseit.
@@ -24,13 +24,13 @@ A telepítés csak akkor történik meg, ha a fejlesztő külön elindítja a te
 
     bash scripts/dev/install-skillspector.sh
 
-A SkillSpector **nincs fent a PyPI-n**. A szkript a GitHubon közzétett v2.13.2 címke commitját (`abd82935b67f765a9541013c0866c6349251dcdf`) telepíti egy elkülönített venv-be (`pip install "skillspector @ git+https://github.com/NVIDIA/SkillSpector.git@<commit>"`); ehhez `git` kell. Ha a telepítés nem fejeződik be, a szkript csak az általa ebben a futásban létrehozott venv-et törli. Alapértelmezett helye:
+A SkillSpector **nincs fent a PyPI-n**. A szkript a GitHubon közzétett v2.13.7 címke commitját (`c323ad4c43e3c8f2de051572cc25b2711d11e648`) telepíti egy elkülönített venv-be: előbb a függőségek a `docs/development/skillevaluator/skillspector-2.13.7.lock` fájlból (`pip install --require-hashes -r`), majd maga a SkillSpector `--no-deps` mellett a rögzített commitról; ehhez `git` kell. Ha a telepítés nem fejeződik be, a szkript csak az általa ebben a futásban létrehozott venv-et törli. Alapértelmezett helye:
 
-    ${XDG_DATA_HOME:-~/.local/share}/cfa4/tools/skillspector/2.13.2/venv
+    ${XDG_DATA_HOME:-~/.local/share}/cfa4/tools/skillspector/2.13.7/venv
 
 A CFA4_SKILLSPECTOR_HOME változóval a cfa4/tools gyökérkönyvtár külön megadható. A szkript nem használ sudo-t, nem aktiválja a venv-et a shellben, nem frissít meglévő telepítést, és a célkönyvtáron kívül nem ír.
 
-A SkillSpector commitra rögzített, de a PyPI-ről telepített tranzitív Python-függőségei nem mind verzió- és hash-rögzítettek ebben az első változatban. Ezért ez fejlesztői, egyedi használatú eszköz; nem szabad a CFA4 kiadási csomagjába vagy általános CI-kapujába tenni. Telepítés után a pip check lefut, majd a CLI verziója megjelenik.
+A tranzitív függőségek hash-zároltak (76 csomag, SkillEvaluator D3.0), de ez fejlesztői, egyedi használatú eszköz marad; nem szabad a CFA4 kiadási csomagjába vagy általános CI-kapujába tenni. Telepítés után a pip check lefut, majd a CLI verziója megjelenik.
 
 ## Kézi CLI-használat
 
@@ -50,6 +50,7 @@ A jelentést egyedi, védett ideiglenes fájlba kell írni, a felülvizsgálat v
 
 ## Verdict- és hibaszabályok
 
+- **A `SAFE` ajánlás önmagában nem APPROVE.** A 2.13.7 kimenetében az `analysis_completeness` mezők (`is_complete`, `status`) döntenek: csak `is_complete: true` és lezárt forrásfelülvizsgálat adhat APPROVE-ot; a `complete_with_caveats` kifogásait külön kell mérlegelni.
 - APPROVE csak teljes statikus lefedettség és lezárt forrásfelülvizsgálat esetén adható.
 - CAUTION emberi döntést igényel; ide tartozik minden hiányos vagy nem futott szkennelés.
 - REJECT indokolt, ha a forrás rosszindulatú vagy megtévesztő, illetve megmagyarázatlan kritikus viselkedést mutat.
@@ -78,4 +79,10 @@ A `partial` státusz és a CAUTION a tervezett, biztonságos viselkedés: hiány
 
 ## Forrás és licenc
 
-A CLI a NVIDIA SkillSpector v2.13.2 kiadását rögzíti (tag commit: abd82935b67f765a9541013c0866c6349251dcdf). A CFA4-skill a projekt Skill Inspector útmutatójának magyar, CFA4-specifikus adaptációja a 54921c8c7c23008c8af2328d5ab492a904b6ece4 revízióból. Az upstream licenc Apache-2.0; a CFA4-ben található licencszöveg a LICENSE-APACHE fájlban, az átvétel nyilvántartása a docs/licensing.md fájlban van.
+A CLI a NVIDIA SkillSpector v2.13.7 kiadását rögzíti (tag commit: c323ad4c43e3c8f2de051572cc25b2711d11e648). A CFA4-skill a projekt Skill Inspector útmutatójának magyar, CFA4-specifikus adaptációja a 54921c8c7c23008c8af2328d5ab492a904b6ece4 revízióból. Az upstream licenc Apache-2.0; a CFA4-ben található licencszöveg a LICENSE-APACHE fájlban, az átvétel nyilvántartása a docs/licensing.md fájlban van.
+
+## Frissítés 2.13.2 → 2.13.7 (SkillEvaluator D3.0, 2026-12)
+
+A frissítés külön PR-ban történt (FINAL 1.2 D-Q5). Változások: hash-zárolt függőségek a telepítőben, rögzített commit `c323ad4c43e3c8f2de051572cc25b2711d11e648`, új verziót váró runner és teszt. A D0 mérése szerint (3.13 és 3.14) a 2.13.7 a `cfa4-elephant` skillre `SAFE`/`complete_with_caveats` eredményt ad, míg a 2.13.2 `CAUTION`/`partial`-t; a JSON-szerkezet eltérhet, az adapter (D3) ezért a lefedettségi mezőkre épül.
+
+**Még nincs lefuttatva:** a tényleges telepítés és a felhős validáció (a fenti 2026-10-30 táblához hasonló) a szerzői munkamenetből nem volt elvégezhető, mert az NVIDIA/SkillSpector tárolóhoz nincs hozzáférés. A beolvasztás előtt egy hozzáféréssel rendelkező munkamenetben kell futtatni: `bash scripts/dev/install-skillspector.sh`, majd a `scan` a két példa skillen.
