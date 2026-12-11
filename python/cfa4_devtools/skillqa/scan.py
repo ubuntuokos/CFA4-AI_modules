@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""D3a scanner adapter: runs the pinned SkillSpector as a separate, bounded process (never in-process).
+
+Rules (plan 6a.3): filtered environment, time and output limits, strict JSON checks, ``--no-llm
+--fail-on-incomplete``. A missing, partial or failed scan is ``incomplete`` and can never lead to PASS or WARN.
+The skill is only read by the scanner; it is never run here. The online OSV check is not requested here
+(D-Q7): offline or partial results are reported as ``partial``.
+"""
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from .errors import SCANNER_MISSING, SKILLQA_OUTPUT_INVALID, SKILLQA_TIMEOUT, SkillQaError
+
+SCANNER_NAME = "skillspector"
+SCANNER_VERSION = "2.13.7"
+DEFAULT_TIMEOUT_S = 300.0
+MAX_OUTPUT_BYTES = 4 * 1024 * 1024
+MAX_FINDINGS = 2000
+MAX_TEXT = 2000
+ENV_ALLOW = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "CFA4_SKILLSPECTOR_HOME")
+SEVERITY_MAP = {
+    "critical": "CRITICAL",
+    "high": "HIGH",
+    "medium": "MEDIUM",
+    "moderate": "MEDIUM",
+    "low": "LOW",
+    "info": "INFO",
+    "informational": "INFO",
+    "warning": "MEDIUM",
+}
+
+
+@dataclass(frozen=True)
+class ScanResult:
+    scanner: dict[str, str]
+    coverage: str  # complete | partial | none
+    incomplete: bool
+    findings: list[dict[str, Any]]
+    notes: list[str]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "scanner": self.scanner,
+            "coverage": self.coverage,
+            "incomplete": self.incomplete,
+            "findings": self.findings,
+            "notes": self.notes,
+        }
+
+
+def tool_home() -> Path:
+    override = os.environ.get("CFA4_SKILLSPECTOR_HOME")
+    if override:
+        return Path(override)
+    data = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(data) / "cfa4" / "tools"
+
+
+def find_scanner() -> Path:
+    cli = tool_home() / "skillspector" / SCANNER_VERSION / "venv" / "bin" / "skillspector"
+    if not cli.is_file() or not os.access(cli, os.X_OK):
+        raise SkillQaError(SCANNER_MISSING, "SkillSpector is not installed (bash scripts/dev/install-skillspector.sh)")
+    return cli
+
+
+def _clean_env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k in ENV_ALLOW or k.startswith("XDG_")}
+    env.setdefault("PATH", "/usr/bin:/bin")
+    return env
+
+
+def _text(value: Any, limit: int = MAX_TEXT) -> str | None:
+    if value is None:
+        return None
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=True)
+    cleaned = "".join(ch if ch in "\n\t" or ord(ch) >= 32 and ord(ch) != 127 else " " for ch in text)
+    return cleaned[:limit]
+
+
+def _severity(value: Any) -> str:
+    if isinstance(value, str) and value.strip().lower() in SEVERITY_MAP:
+        return SEVERITY_MAP[value.strip().lower()]
+    return "MEDIUM"  # unknown severity is never downgraded to LOW/INFO
+
+
+def _line(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and 0 < value < 10_000_000 else None
+
+
+def parse_report(raw: bytes) -> ScanResult:
+    """Strict mapping of a SkillSpector JSON report; anything unexpected is ``SKILLQA_OUTPUT_INVALID``."""
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise SkillQaError(SKILLQA_OUTPUT_INVALID, "scanner output is not valid UTF-8 JSON") from exc
+    if not isinstance(doc, dict):
+        raise SkillQaError(SKILLQA_OUTPUT_INVALID, "scanner output is not a JSON object")
+    issues = doc.get("issues")
+    completeness = doc.get("analysis_completeness")
+    if not isinstance(issues, list) or not isinstance(completeness, dict):
+        raise SkillQaError(SKILLQA_OUTPUT_INVALID, "scanner output lacks issues or analysis_completeness")
+    if len(issues) > MAX_FINDINGS:
+        raise SkillQaError(SKILLQA_OUTPUT_INVALID, "scanner output has too many findings")
+    notes: list[str] = []
+    findings: list[dict[str, Any]] = []
+    for index, issue in enumerate(issues):
+        if not isinstance(issue, dict):
+            raise SkillQaError(SKILLQA_OUTPUT_INVALID, f"finding {index} is not an object")
+        category = _text(issue.get("category") or issue.get("type") or issue.get("rule_id"), 80) or "UNKNOWN"
+        findings.append(
+            {
+                "id": "SCAN_" + category.upper().replace(" ", "_")[:70],
+                "category": "SCAN",
+                "severity": _severity(issue.get("severity")),
+                "file": _text(issue.get("file") or issue.get("path"), 300),
+                "line": _line(issue.get("line")),
+                "rationale": _text(issue.get("description") or issue.get("message") or issue.get("title")) or "",
+                "evidence": _text(issue.get("evidence") or issue.get("snippet")),
+                "fix": _text(issue.get("remediation") or issue.get("fix")),
+                "scanner": SCANNER_NAME,
+                "scanner_version": SCANNER_VERSION,
+            }
+        )
+    is_complete = completeness.get("is_complete")
+    status = completeness.get("status")
+    if is_complete is True and status in ("complete", "completed", "ok", None):
+        coverage = "complete"
+    elif is_complete is False or status in ("partial", "incomplete"):
+        coverage = "partial"
+        notes.append("SCAN_PARTIAL")
+    else:
+        coverage = "none"  # field missing or of an unknown shape: not trusted as complete
+        notes.append("SCAN_COMPLETENESS_UNKNOWN")
+    return ScanResult(
+        scanner={"name": SCANNER_NAME, "version": SCANNER_VERSION},
+        coverage=coverage,
+        incomplete=coverage != "complete",
+        findings=findings,
+        notes=notes,
+    )
+
+
+def run_scan(skill_dir: Path, *, scanner: Path | None = None, timeout_s: float = DEFAULT_TIMEOUT_S, max_output: int = MAX_OUTPUT_BYTES) -> ScanResult:
+    cli = scanner or find_scanner()
+    with tempfile.TemporaryDirectory(prefix="skillqa-scan-") as tmp:
+        os.chmod(tmp, 0o700)
+        report = Path(tmp) / "report.json"
+        argv = [str(cli), "scan", str(skill_dir), "--no-llm", "--fail-on-incomplete", "--format", "json", "--output", str(report)]
+        try:
+            proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+                argv,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=_clean_env(),
+                cwd=tmp,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            raise SkillQaError(SCANNER_MISSING, f"cannot start the scanner: {exc.strerror}") from exc
+        try:
+            proc.wait(timeout=timeout_s)
+        except subprocess.TimeoutExpired as exc:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)  # the whole group, scanner children included
+            except OSError:
+                proc.kill()
+            proc.wait()
+            raise SkillQaError(SKILLQA_TIMEOUT, "scanner exceeded the time limit") from exc
+        try:
+            size = report.stat().st_size
+        except OSError:
+            # --fail-on-incomplete exits non-zero without a report when nothing could be analysed
+            return ScanResult({"name": SCANNER_NAME, "version": SCANNER_VERSION}, "none", True, [], ["SCAN_NO_REPORT"])
+        if size > max_output:
+            raise SkillQaError(SKILLQA_OUTPUT_INVALID, "scanner output exceeds the size limit")
+        return parse_report(report.read_bytes())
