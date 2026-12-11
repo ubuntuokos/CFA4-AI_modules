@@ -46,6 +46,7 @@ def extract(path, name):
         # float suffix (`1.5f`), but not the hex digit F (`0x1F`)
         p = re.sub(r"(?<![0-9a-fA-FxX])(\d+(?:\.\d*)?(?:[eE][-+]?\d+)?)[fF]\b", r"\1", p)
         p = re.sub(r"(0x[0-9a-fA-F]+|\d+)[uUlL]+\b", r"\1", p)
+        # nosemgrep: cfa4-python-eval-pickle  reason: offline table generator; input is the vendored spec table text, builtins are empty
         out.append(eval(p, {"__builtins__": {}}))
     return out
 
