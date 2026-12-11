@@ -1,0 +1,11 @@
+# cfa4-magnitude-adapter
+
+Layer L3. F2 of CFA4-MAGNITUDE-RUNTIME-ADOPTION-001. Status: **In Progress**.
+
+Implements `cfa4-ai-runtime-api` (`RuntimeProviderFactory`, `InferenceRuntime`) over the pinned Magnitude service started by `cfa4-runtime-supervisor`. No upstream type leaves the crate; the service is reached only through the supervisor's loopback origin with the private token (own bounded HTTP/1.1 GET, loopback only).
+
+**Verified (2026-12-11, CPU-only host, no model):** `probe` (identity, API version 2), `start` → `Ready`, `health`, `enumerate_devices` (maps the real `/api/v1/hardware` shape; CUDA and Vulkan reported unavailable on this host), `shutdown` → `Stopped` (`tests/real_service.rs`, needs `CFA4_MAGNITUDE_INSTALLATION`; skipped otherwise).
+
+**Not implemented, and the adapter says so** (`RuntimeError::AdapterIncompatible`): model load/unload, `submit`, `submit_stream`, `cancel_job` (F3/F4). `supported_tasks` lists only text and chat generation, shown as Experimental until F4 verifies them.
+
+Test: `cargo test -p cfa4-magnitude-adapter`; with the real service: `CFA4_MAGNITUDE_INSTALLATION=…/installation.json cargo test -p cfa4-magnitude-adapter --test real_service`.

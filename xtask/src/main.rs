@@ -170,6 +170,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("tasks", 2),
     ("ai-models", 2),
     ("runtime-supervisor", 2),
+    ("magnitude-adapter", 3),
     ("ai-runtime-api", 2),
     ("interchange", 2),
     ("rawadapter", 2),
