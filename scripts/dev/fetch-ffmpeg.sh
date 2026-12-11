@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Installs CFA4's prebuilt FFmpeg base build (the version pinned in packaging/ffmpeg-version.env)
 # into /opt/cfa4/ffmpeg-VERSION instead of compiling it: downloads the archive for this Ubuntu
-# release from the GitHub prerelease made by .github/workflows/cfa4-ffmpeg-prebuilt.yml, checks it
+# release from the GitHub prerelease of $CFA4_FFMPEG_PREBUILT_REPO (made by .github/workflows/cfa4-ffmpeg-prebuilt.yml), checks it
 # against the SHA-256 pinned in packaging/ffmpeg-version.env and extracts it. It is the same build
 # scripts/dev/build-ffmpeg.sh makes (GPL-3 or later, shared libraries, no nonfree, no x264/x265);
 # its BUILDINFO and licences are in /opt/cfa4/ffmpeg-VERSION/share/doc/ffmpeg/.
@@ -19,7 +19,7 @@ set -euo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/packaging/ffmpeg-version.env"
 version="$CFA4_FFMPEG_VERSION"
 release_tag="$CFA4_FFMPEG_PREBUILT_TAG"
-base_url="https://github.com/ubuntuokos/CFA4-editor/releases/download/${release_tag}"
+base_url="https://github.com/${CFA4_FFMPEG_PREBUILT_REPO}/releases/download/${release_tag}"
 prefix=/opt/cfa4/ffmpeg-${version}
 
 if [[ "$(uname -s)" != "Linux" || "$(uname -m)" != "x86_64" ]]; then

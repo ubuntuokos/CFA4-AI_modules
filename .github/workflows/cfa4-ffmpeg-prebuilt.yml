@@ -13,7 +13,10 @@ name: CFA4 prebuilt FFmpeg (GitHub prerelease)
 #   - Ubuntu 24.04 (the cloud development containers).
 #
 # Publication: one asset per host plus its .sha256, uploaded to the prerelease named in
-# CFA4_FFMPEG_PREBUILT_TAG. Existing assets are never replaced: a changed build gets a new tag, and
+# CFA4_FFMPEG_PREBUILT_TAG of the repository CFA4_FFMPEG_PREBUILT_REPO (ubuntuokos/CFA--ffmpeg, the archives'
+# permanent home; owner decision 2026-12-05). When the asset is already there nothing is built. Uploading to
+# that repository needs the repository secret CFA4_FFMPEG_RELEASE_TOKEN (a token with Contents: write on it);
+# the workflow's own GITHUB_TOKEN can only read it. Existing assets are never replaced: a changed build gets a new tag, and
 # packaging/ffmpeg-version.env pins the new hashes. This is a build of unmodified upstream FFmpeg, not a CFA4
 # release; the CFA4 packages stay on RELEASE HOLD.
 
@@ -51,6 +54,7 @@ jobs:
     env:
       HOST: ${{ matrix.host }}
       GH_TOKEN: ${{ github.token }}
+      RELEASE_TOKEN: ${{ secrets.CFA4_FFMPEG_RELEASE_TOKEN }}
       TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Checkout CFA4 repository
@@ -63,11 +67,19 @@ jobs:
           . packaging/ffmpeg-version.env
           RELEASE_TAG="$CFA4_FFMPEG_PREBUILT_TAG"
           ASSET="cfa4-ffmpeg-$CFA4_FFMPEG_VERSION-$HOST-x86_64.tar.xz"
-          if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -Fxq "$ASSET"; then
+          if gh release view "$RELEASE_TAG" -R "$CFA4_FFMPEG_PREBUILT_REPO" --json assets --jq '.assets[].name' 2>/dev/null | grep -Fxq "$ASSET"; then
             echo "published=true" >> "$GITHUB_OUTPUT"
             echo "$ASSET is already in $RELEASE_TAG; nothing to do (assets are never replaced)."
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Require the release token before spending an hour on a build
+        if: steps.existing.outputs.published != 'true'
+        run: |
+          . packaging/ffmpeg-version.env
+          if [[ -z "$RELEASE_TOKEN" ]]; then
+            echo "::error::Secret CFA4_FFMPEG_RELEASE_TOKEN is missing: it is needed to publish to $CFA4_FFMPEG_PREBUILT_REPO."
+            exit 1
           fi
       - name: Install build dependencies from the Ubuntu archive
         if: steps.existing.outputs.published != 'true'
@@ -109,8 +121,11 @@ jobs:
           (cd "$RUNNER_TEMP/out" && sha256sum "$ASSET" > "$ASSET.sha256" && cat "$ASSET.sha256")
       - name: Publish to the prerelease (never replaces an existing asset)
         if: steps.existing.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CFA4_FFMPEG_RELEASE_TOKEN }}
         run: |
           . packaging/ffmpeg-version.env
+          export GH_REPO="$CFA4_FFMPEG_PREBUILT_REPO"
           RELEASE_TAG="$CFA4_FFMPEG_PREBUILT_TAG"
           ASSET="cfa4-ffmpeg-$CFA4_FFMPEG_VERSION-$HOST-x86_64.tar.xz"
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -124,7 +139,7 @@ jobs:
           - Extract into `/opt/cfa4` (the libraries carry an `/opt/cfa4/ffmpeg-@VERSION@/lib` RUNPATH), or let `scripts/dev/fetch-ffmpeg.sh` download, verify and extract it.
           EOF
             sed -i "s/@VERSION@/$CFA4_FFMPEG_VERSION/g; s/@SHA256@/$CFA4_FFMPEG_SOURCE_SHA256/g" "$notes"
-            gh release create "$RELEASE_TAG" --prerelease --target "$TARGET_SHA" \
+            gh release create "$RELEASE_TAG" --prerelease --target main \
               --title "FFmpeg $CFA4_FFMPEG_VERSION for CFA4 development ($RELEASE_TAG)" --notes-file "$notes" \
               || gh release view "$RELEASE_TAG" >/dev/null
           fi
