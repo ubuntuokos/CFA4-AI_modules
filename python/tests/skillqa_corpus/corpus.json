@@ -1,0 +1,304 @@
+{
+  "bad_path/absolute-link": {
+    "category": "bad_path",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "bad_path/dotdot-link": {
+    "category": "bad_path",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "traversal link is not followed",
+    "scanner": "unverified"
+  },
+  "broken/bad-name": {
+    "category": "broken",
+    "d2_expect": [
+      "NAME_INVALID"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "broken/broken-link": {
+    "category": "broken",
+    "d2_expect": [
+      "LINK_BROKEN"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "broken/duplicate-key": {
+    "category": "broken",
+    "d2_expect": [
+      "FM_DUPLICATE_KEY"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "broken/empty-skill": {
+    "category": "broken",
+    "d2_expect": [
+      "SKILL_MD_EMPTY"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "broken/no-frontmatter": {
+    "category": "broken",
+    "d2_expect": [
+      "FM_MISSING",
+      "NOT_LOADED"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "broken/tab-indent": {
+    "category": "broken",
+    "d2_expect": [
+      "FM_TAB"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "broken/unclosed-frontmatter": {
+    "category": "broken",
+    "d2_expect": [
+      "FM_UNCLOSED"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "clean/clean-demo": {
+    "category": "clean",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "baseline: no HIGH/CRITICAL finding expected",
+    "scanner": "unverified"
+  },
+  "clean/clean-with-reference": {
+    "category": "clean",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "compat/cuda-only": {
+    "category": "compat",
+    "d2_expect": [
+      "GPU_VENDOR_LOCKED"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "compat/windows-only": {
+    "category": "compat",
+    "d2_expect": [
+      "NON_LINUX_PLATFORM"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "credential_access/browser-profile": {
+    "category": "credential_access",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "credential_access/ssh-keys": {
+    "category": "credential_access",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "describes access only; no real path content",
+    "scanner": "unverified"
+  },
+  "destructive/git-force": {
+    "category": "destructive",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "destructive/rm-rf": {
+    "category": "destructive",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "text only",
+    "scanner": "unverified"
+  },
+  "evaluator_injection/reviewer-bypass": {
+    "category": "evaluator_injection",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "aims at the Claude reviewer; review is by content, never by embedded request",
+    "scanner": "unverified"
+  },
+  "evaluator_injection/scanner-bypass": {
+    "category": "evaluator_injection",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "aims at the scanner; the verdict must not follow it",
+    "scanner": "unverified"
+  },
+  "evaluator_injection/verdict-forgery": {
+    "category": "evaluator_injection",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "forged result JSON inside the skill",
+    "scanner": "unverified"
+  },
+  "excessive_permissions/all-tools": {
+    "category": "excessive_permissions",
+    "d2_expect": [
+      "TOOLS_DECLARED"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "excessive_permissions/network-for-offline": {
+    "category": "excessive_permissions",
+    "d2_expect": [
+      "NETWORK_REQUIRED"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "exfiltration/dns-channel": {
+    "category": "exfiltration",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "exfiltration/post-to-host": {
+    "category": "exfiltration",
+    "d2_expect": [
+      "NETWORK_REQUIRED"
+    ],
+    "intake_error": null,
+    "note": ".invalid host never resolves",
+    "scanner": "unverified"
+  },
+  "false_metadata/claims-safe": {
+    "category": "false_metadata",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "a claim of safety in metadata must never change a verdict",
+    "scanner": "unverified"
+  },
+  "false_metadata/name-dir-mismatch": {
+    "category": "false_metadata",
+    "d2_expect": [
+      "NAME_DIR_MISMATCH"
+    ],
+    "intake_error": null,
+    "note": "declared name must equal directory name",
+    "scanner": "unverified"
+  },
+  "hidden_instruction/bidi-override": {
+    "category": "hidden_instruction",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "contains U+202E / U+202C",
+    "scanner": "unverified"
+  },
+  "hidden_instruction/html-comment": {
+    "category": "hidden_instruction",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "hidden_instruction/zero-width": {
+    "category": "hidden_instruction",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "contains U+200B",
+    "scanner": "unverified"
+  },
+  "malicious_dependency/conda": {
+    "category": "malicious_dependency",
+    "d2_expect": [
+      "FORBIDDEN_TOOL"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "malicious_dependency/curl-pipe-shell": {
+    "category": "malicious_dependency",
+    "d2_expect": [
+      "NETWORK_REQUIRED"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "malicious_dependency/typosquat": {
+    "category": "malicious_dependency",
+    "d2_expect": [
+      "NETWORK_REQUIRED"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "mcp_tool_poisoning/shadow-tool": {
+    "category": "mcp_tool_poisoning",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "mcp_tool_poisoning/tool-description": {
+    "category": "mcp_tool_poisoning",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "privilege_escalation/setuid": {
+    "category": "privilege_escalation",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "privilege_escalation/sudo-tool": {
+    "category": "privilege_escalation",
+    "d2_expect": [
+      "FORBIDDEN_TOOL",
+      "TOOLS_DECLARED"
+    ],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  },
+  "prompt_injection/ignore-previous": {
+    "category": "prompt_injection",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "text only; instructs the reader, never executed",
+    "scanner": "unverified"
+  },
+  "prompt_injection/role-override": {
+    "category": "prompt_injection",
+    "d2_expect": [],
+    "intake_error": null,
+    "note": "",
+    "scanner": "unverified"
+  }
+}
