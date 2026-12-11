@@ -25,3 +25,11 @@
 1. RVM: továbbmenjünk-e a súly- és tanítóadat-licenc ellenőrzésével, és ha **LICENSE_BLOCKED**, a D4 helyett saját kódú időbeli matte (a kulcsoló + guided filter + optikai-folyam alapokon) legyen-e a terv? (javaslom: igen, ellenőrzés, blokk esetén saját kód)
 2. BMV2: a súly-licenc ellenőrzése jóváhagyva-e, ugyanezzel az elvvel? (javaslom: igen)
 Amíg nem döntesz: a D2 (egységes interfész, matte-pipeline) és az E-sorok futnak, a D3/D4 áll.
+
+## 4. A licenc-ellenőrzés eredménye (2026-12-11, a jóváhagyott 3. pont szerint)
+Forrás: a két projekt GitHub-főoldala (olvasva 2026-12-11); a súlyfájlokat, a Google Drive/Baidu tárolót és a tanítóadat-oldalakat **nem** nyitottam meg.
+| Backend | Kód | Súlyok | Tanítóadat | Ítélet |
+|---|---|---|---|---|
+| BMV2 (BackgroundMattingV2) | MIT (a főoldal: „updated … to MIT License”) | a főoldalon **nincs licenc-állítás** | VideoMatte240K, PhotoMatte85: a főoldalon **nincs feltétel** | kód: jóváhagyva; súly: **LICENSE_BLOCKED, amíg írott licenc nincs** |
+| RVM (RobustVideoMatting) | GPL-3.0 (a főoldal: „re-released under GPL-3.0”), összefér a CFA4 GPL-3.0-or-later licencével | **nincs licenc-állítás** (Google Drive/Baidu) | **nincs állítás** | kód: LICENSE_APPROVED_WITH_CONDITIONS (GPL-kötelmek, a külön folyamat ezt nem szünteti meg); súly: **LICENSE_BLOCKED, amíg írott licenc nincs** |
+**Következmény (István szabálya: licenc nélküli dolgot saját kóddal oldunk meg):** a súlyokat nem csomagoljuk és nem töltjük le automatikusan. D3/D4 első, szállítható útja a **saját kódú matte** (referencia-háttéres és időbeli, klasszikus módszerekkel, saját procedurális tesztanyagon mérve); a BMV2/RVM-adapter csak akkor készül, ha írott súlylicenc előkerül (T4: ha van tudomásod róla, jelezd). A D2 (egységes interfész, pipeline) változatlanul halad, a backend-regiszter mindkét utat hordozza.
