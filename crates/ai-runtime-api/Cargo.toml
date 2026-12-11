@@ -1,0 +1,27 @@
+[package]
+name = "cfa4-ai-runtime-api"
+description = "CFA4 AI inference runtime contract (MAGNITUDE-RUNTIME-ADOPTION-001 F1): engine-agnostic types, state machines, request validation and runtime traits; no engine, no network, no download"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# A scripted in-memory runtime for contract tests of adapters (never a product dependency).
+mock = []
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+async-trait = "0.1.92"
+tokio = { version = "1.54.1", features = ["sync", "rt", "time", "macros"] }
+tokio-util = { version = "0.7.19", default-features = false }
+sha2 = "0.11"
+
+[[test]]
+name = "contract"
+required-features = ["mock"]

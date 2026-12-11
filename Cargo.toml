@@ -161,6 +161,7 @@ cfa4-ui-egui = { path = "crates/ui-egui" }
 cfa4-automation = { path = "crates/automation" }
 cfa4-platform = { path = "crates/platform" }
 cfa4-ai-models = { path = "crates/ai-models" }
+cfa4-ai-runtime-api = { path = "crates/ai-runtime-api" }
 cfa4-testkit = { path = "crates/testkit" }
 cfa4-gstreamer = { path = "crates/gstreamer" }
 cfa4-ffmpeg = { path = "crates/ffmpeg" }
