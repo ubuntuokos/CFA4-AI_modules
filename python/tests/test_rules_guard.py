@@ -197,6 +197,8 @@ def test_foreign_platform_workflow_fails(tmp_path: Path, content: str) -> None:
         "  b:\n    runs-on: ubuntu-26.04\n    strategy:\n      matrix:\n        runner: [serial, parallel]\n",
         "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    env:\n      runner: serial\n    strategy:\n      matrix:\n"
         "        runner: [ubuntu-26.04]\n    steps:\n      - run: echo ok\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ubuntu-26.04]\n"
+        "    steps:\n      - run: |\n          cat <<'EOF'\n          matrix:\n            runner: serial\n          EOF\n",
     ],
 )
 def test_self_hosted_x64_linux_runner_passes(tmp_path: Path, content: str) -> None:

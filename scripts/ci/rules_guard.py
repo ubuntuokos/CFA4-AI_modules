@@ -81,6 +81,8 @@ FOREIGN_TARGET = re.compile(
     r"|wasm32-[a-z]|[a-z0-9_]+-unknown-freebsd|[a-z0-9_]+-linux-android)",
     re.IGNORECASE,
 )
+# A YAML mapping key (optionally a list item) and the rest of its line.
+YAML_KEY = re.compile(r"^\s*(?:-\s+)?([A-Za-z0-9_.-]+):(?:\s+(.*))?$")
 # `runs-on: ${{ matrix.KEY }}`: the values of that matrix key are runners too.
 RUNS_ON_MATRIX = re.compile(r"\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}")
 
@@ -428,7 +430,9 @@ def check_workflow(path: str, text: str) -> list[Finding]:
         if runs_on:
             runner_keys.setdefault(job, set()).update(RUNS_ON_MATRIX.findall(runs_on.group(1)))
     matchers: dict[int, re.Pattern[str]] = {}
-    matrix_indent: int | None = None  # indentation of the enclosing `matrix:` key, if inside one
+    matrix_indent: int | None = None  # indentation of the enclosing `strategy.matrix:` key, if inside one
+    scalar_indent: int | None = None  # indentation of a key whose block scalar (`run: |`) we are inside
+    parents: list[tuple[int, str]] = []  # (indentation, key) of the enclosing mapping keys
     for lineno, line in enumerate(lines, start=1):
         job = jobs[lineno - 1]
         if job not in matchers:
@@ -448,14 +452,27 @@ def check_workflow(path: str, text: str) -> list[Finding]:
             if not ok:
                 shown = value or "(no readable label)"
                 findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{shown}` is not an Ubuntu x86_64 runner"))
-        # Only keys under `strategy.matrix` are matrix values (not `env.runner` and the like).
+        # Only keys under `strategy.matrix` are matrix values (not `env.runner`, nor text in a `run: |`).
+        in_scalar = False
         if code.strip():
             indent = len(code) - len(code.lstrip())
-            if matrix_indent is not None and indent <= matrix_indent:
-                matrix_indent = None
-            if code.strip() == "matrix:":
-                matrix_indent = indent
-        matrix = matrix_key.match(code) if matrix_indent is not None else None
+            if scalar_indent is not None and indent > scalar_indent:
+                in_scalar = True
+            else:
+                scalar_indent = None
+                if matrix_indent is not None and indent <= matrix_indent:
+                    matrix_indent = None
+                while parents and parents[-1][0] >= indent:
+                    parents.pop()
+                yaml_key = YAML_KEY.match(code)
+                if yaml_key:
+                    name, rest = yaml_key.group(1), yaml_key.group(2) or ""
+                    if name == "matrix" and not rest and parents and parents[-1][1] == "strategy":
+                        matrix_indent = indent
+                    if rest.startswith(("|", ">")):
+                        scalar_indent = indent
+                    parents.append((indent, name))
+        matrix = matrix_key.match(code) if matrix_indent is not None and not in_scalar else None
         if matrix and not RUNS_ON.match(code):
             key, raw = matrix.group(1), matrix.group(2).strip()
             if raw:
