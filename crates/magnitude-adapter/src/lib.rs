@@ -1,14 +1,17 @@
-//! Magnitude adapter (plan F2): the engine-agnostic runtime traits over the supervised
-//! Magnitude service. Lifecycle, health and device probe only. Model load, inference and
-//! streaming return `AdapterIncompatible` until F3/F4 implement and verify them: nothing here
-//! claims a capability it has not shown.
+//! Magnitude adapter (plan F2/F4): the engine-agnostic runtime traits over the supervised
+//! Magnitude service. Lifecycle, health, device probe (verified on the real service) and, in F4,
+//! text/chat inference, streaming, cancellation and deadlines (verified against a fake service
+//! only: Blocked on a real model). Model load/unload still return `AdapterIncompatible`:
+//! nothing here claims a capability it has not shown.
 //!
 //! No upstream type leaves this crate; the service is reached only through the supervisor's
 //! loopback origin and private token.
 
 mod http;
+mod infer;
 
 use std::{
+    collections::HashMap,
     path::PathBuf,
     process::{Command, Stdio},
     sync::{Arc, Mutex, PoisonError},
@@ -51,6 +54,23 @@ fn map_supervisor(e: SupervisorError) -> RuntimeError {
 
 fn not_yet(what: &str) -> RuntimeError {
     RuntimeError::AdapterIncompatible(format!("{what} is not implemented or verified yet (F3/F4)"))
+}
+
+fn register_job(jobs: &Mutex<HashMap<JobId, CancellationToken>>, id: &JobId, parent: &CancellationToken) -> Result<CancellationToken, RuntimeError> {
+    let mut g = jobs.lock().unwrap_or_else(PoisonError::into_inner);
+    if g.contains_key(id) {
+        return Err(RuntimeError::InvalidRequest(format!("job id already running: {id}")));
+    }
+    if g.len() >= MAX_JOBS {
+        return Err(RuntimeError::ResourceRejected("too many jobs in flight".into()));
+    }
+    let child = parent.child_token();
+    g.insert(id.clone(), child.clone());
+    Ok(child)
+}
+
+fn unregister_job(jobs: &Mutex<HashMap<JobId, CancellationToken>>, id: &JobId) {
+    jobs.lock().unwrap_or_else(PoisonError::into_inner).remove(id);
 }
 
 pub struct MagnitudeFactory {
@@ -157,7 +177,14 @@ pub fn parse_devices(body: &[u8]) -> Result<Vec<DeviceDescriptor>, RuntimeError>
 pub struct MagnitudeRuntime {
     install: MagnitudeInstall,
     inner: Arc<Mutex<Inner>>,
+    /// Cancellation handles of the jobs in flight (for `cancel_job`).
+    jobs: Arc<Mutex<HashMap<JobId, CancellationToken>>>,
 }
+
+/// Default overall deadline when the request names none.
+const DEFAULT_DEADLINE: Duration = Duration::from_secs(600);
+/// Most jobs in flight at once in the adapter (the Job Manager limits are stricter).
+const MAX_JOBS: usize = 64;
 
 struct Inner {
     state: RuntimeState,
@@ -168,7 +195,7 @@ struct Inner {
 impl MagnitudeRuntime {
     pub fn new(install: MagnitudeInstall) -> Self {
         let state = if install.binary().is_some_and(|b| b.is_file()) { RuntimeState::Disabled } else { RuntimeState::NotInstalled };
-        Self { install, inner: Arc::new(Mutex::new(Inner { state, service: None, version: None })) }
+        Self { install, inner: Arc::new(Mutex::new(Inner { state, service: None, version: None })), jobs: Arc::new(Mutex::new(HashMap::new())) }
     }
 
     fn lock(inner: &Mutex<Inner>) -> std::sync::MutexGuard<'_, Inner> {
@@ -293,16 +320,110 @@ impl InferenceRuntime for MagnitudeRuntime {
         Err(not_yet("model unloading"))
     }
 
-    async fn submit(&self, _r: InferenceRequest, _c: CancellationToken) -> Result<InferenceResponse, RuntimeError> {
-        Err(not_yet("inference"))
+    async fn submit(&self, r: InferenceRequest, cancel: CancellationToken) -> Result<InferenceResponse, RuntimeError> {
+        let body = infer::build_body(&r, false)?;
+        let (inner, jobs) = (self.inner.clone(), self.jobs.clone());
+        let child = register_job(&jobs, &r.job_id, &cancel)?;
+        let (job_id, deadline) = (r.job_id.clone(), r.deadline_ms.map_or(DEFAULT_DEADLINE, Duration::from_millis));
+        let out = tokio::task::spawn_blocking(move || {
+            let started = std::time::Instant::now();
+            let mut reply = Vec::new();
+            let status = Self::with_service(&inner, |o, t| {
+                http::post_json(o, infer::COMPLETIONS_PATH, t, &body, deadline, &child, |b| {
+                    reply.extend_from_slice(b);
+                    Ok(())
+                })
+            })?;
+            if status != 200 {
+                return Err(infer::map_status(status, &reply));
+            }
+            infer::parse_completion(&job_id, &reply, u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX))
+        })
+        .await
+        .map_err(|e| RuntimeError::Internal(e.to_string()))?;
+        unregister_job(&jobs, &r.job_id);
+        out
     }
 
-    async fn submit_stream(&self, _r: InferenceRequest, _c: CancellationToken) -> Result<InferenceStream, RuntimeError> {
-        Err(not_yet("streaming inference"))
+    async fn submit_stream(&self, r: InferenceRequest, cancel: CancellationToken) -> Result<InferenceStream, RuntimeError> {
+        let body = infer::build_body(&r, true)?;
+        let (inner, jobs) = (self.inner.clone(), self.jobs.clone());
+        let child = register_job(&jobs, &r.job_id, &cancel)?;
+        let deadline = r.deadline_ms.map_or(DEFAULT_DEADLINE, Duration::from_millis);
+        let job_id = r.job_id.clone();
+        let (tx, rx) = tokio::sync::mpsc::channel(32);
+        tokio::task::spawn_blocking(move || {
+            let started = std::time::Instant::now();
+            let elapsed = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            let mut pending = String::new();
+            let mut err_body = Vec::new();
+            let mut final_sent = false;
+            let mut failure: Option<RuntimeError> = None;
+            let res = Self::with_service(&inner, |o, t| {
+                http::post_json(o, infer::COMPLETIONS_PATH, t, &body, deadline, &child, |b| {
+                    if err_body.len() < 4096 {
+                        err_body.extend_from_slice(b);
+                    }
+                    pending.push_str(&String::from_utf8_lossy(b));
+                    while let Some(eol) = pending.find('\n') {
+                        let line: String = pending.drain(..=eol).collect();
+                        match infer::parse_sse_line(line.trim_end(), elapsed()) {
+                            Ok(infer::Sse::Delta(delta)) => {
+                                if tx.blocking_send(Ok(InferenceChunk::Text { delta })).is_err() {
+                                    return Err(RuntimeError::Cancelled);
+                                }
+                            }
+                            Ok(infer::Sse::Finish { reason, usage }) => {
+                                final_sent = true;
+                                let _ = tx.blocking_send(Ok(InferenceChunk::Final { finish_reason: reason, usage, device_used: None, warnings: Vec::new() }));
+                            }
+                            Ok(infer::Sse::Done | infer::Sse::Ignore) => {}
+                            Err(e) => {
+                                failure = Some(e.clone());
+                                return Err(e);
+                            }
+                        }
+                    }
+                    Ok(())
+                })
+            });
+            let end = match res {
+                Ok(200) if failure.is_none() => None,
+                Ok(200) => failure,
+                Ok(status) => Some(infer::map_status(status, &err_body)),
+                Err(e) => Some(e),
+            };
+            match end {
+                None if final_sent => {}
+                None => {
+                    let _ = tx.blocking_send(Err(RuntimeError::AdapterIncompatible("stream ended without a finish event".into())));
+                }
+                Some(RuntimeError::Cancelled) => {
+                    let _ = tx.blocking_send(Ok(InferenceChunk::Final {
+                        finish_reason: FinishReason::Cancelled,
+                        usage: None,
+                        device_used: None,
+                        warnings: Vec::new(),
+                    }));
+                }
+                Some(e) => {
+                    let _ = tx.blocking_send(Err(e));
+                }
+            }
+            unregister_job(&jobs, &job_id);
+        });
+        Ok(rx)
     }
 
-    async fn cancel_job(&self, _j: &JobId) -> Result<(), RuntimeError> {
-        Err(not_yet("job cancellation"))
+    async fn cancel_job(&self, j: &JobId) -> Result<(), RuntimeError> {
+        let token = self.jobs.lock().unwrap_or_else(PoisonError::into_inner).get(j).cloned();
+        match token {
+            Some(t) => {
+                t.cancel();
+                Ok(())
+            }
+            None => Err(RuntimeError::InvalidRequest(format!("unknown or finished job: {j}"))),
+        }
     }
 
     async fn shutdown(&self) -> Result<(), RuntimeError> {

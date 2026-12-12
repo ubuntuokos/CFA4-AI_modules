@@ -9,3 +9,7 @@ Implements `cfa4-ai-runtime-api` (`RuntimeProviderFactory`, `InferenceRuntime`) 
 **Not implemented, and the adapter says so** (`RuntimeError::AdapterIncompatible`): model load/unload, `submit`, `submit_stream`, `cancel_job` (F3/F4). `supported_tasks` lists only text and chat generation, shown as Experimental until F4 verifies them.
 
 Test: `cargo test -p cfa4-magnitude-adapter`; with the real service: `CFA4_MAGNITUDE_INSTALLATION=…/installation.json cargo test -p cfa4-magnitude-adapter --test real_service`.
+
+## F4: inference (status: In Progress, not Verified)
+
+`submit`, `submit_stream`, `cancel_job` map to `POST /v1/chat/completions` (text and chat only; files, structured output and other tasks are refused with `ModelIncompatible`). A stream always ends with exactly one `Final` chunk or one error; cancellation (the caller's token or `cancel_job`) and the deadline close the socket. `tests/fake_service.rs` proves this against a FAKE service. Nothing is verified against the real engine and a real model: that needs a local GGUF (Blocked), and `load_model`/`unload_model` stay `AdapterIncompatible` until then.
