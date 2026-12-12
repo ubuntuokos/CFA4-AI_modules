@@ -1,0 +1,28 @@
+[package]
+name = "cfa4-ai-service"
+description = "CFA4 AI service process (MAGNITUDE-RUNTIME-ADOPTION-001 F6): a separate loopback, token-protected JSON API over the runtime traits, so the editor never links the inference runtime; no network beyond 127.0.0.1"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "cfa4-ai-service"
+path = "src/main.rs"
+
+[dependencies]
+cfa4-ai-runtime-api = { workspace = true }
+cfa4-ai-model-registry = { workspace = true }
+cfa4-magnitude-adapter = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+subtle = "2"
+tokio = { version = "1.54.1", features = ["sync", "rt", "rt-multi-thread", "time"] }
+tokio-util = { version = "0.7.19", default-features = false }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["sync", "rt", "rt-multi-thread", "time", "macros"] }
+cfa4-ai-runtime-api = { workspace = true, features = ["mock"] }

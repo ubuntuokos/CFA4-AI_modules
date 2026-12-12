@@ -1,0 +1,171 @@
+//! The service over real loopback sockets with the scripted mock runtime, plus the binary itself.
+
+use std::{
+    io::{Read, Write},
+    net::{SocketAddr, TcpStream},
+    process::{Command, Stdio},
+    sync::Arc,
+    time::Duration,
+};
+
+use cfa4_ai_model_registry::LocalModelRegistry;
+use cfa4_ai_runtime_api::{
+    mock::{MockRuntime, StreamScript},
+    *,
+};
+use cfa4_ai_service::{
+    api::Service,
+    server::{self, Handler},
+};
+use serde_json::{Value, json};
+
+const TOKEN: &str = "0123456789abcdef0123456789abcdef";
+
+fn start_server() -> (SocketAddr, tokio::runtime::Runtime) {
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let svc = Arc::new(Service {
+        runtime: Arc::new(MockRuntime::new(StreamScript::Complete)),
+        registry: Arc::new(LocalModelRegistry::new()),
+        rt: rt.handle().clone(),
+    });
+    let handler: Arc<Handler> = Arc::new(move |r| svc.handle(&r));
+    let listener = server::bind_loopback(0).unwrap();
+    let addr = listener.local_addr().unwrap();
+    assert!(addr.ip().is_loopback());
+    std::thread::spawn(move || server::serve(&listener, TOKEN, &handler));
+    (addr, rt)
+}
+
+fn raw(addr: SocketAddr, request: &[u8]) -> (u16, String) {
+    let mut s = TcpStream::connect(addr).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    s.write_all(request).unwrap();
+    let mut out = Vec::new();
+    let _ = s.read_to_end(&mut out);
+    let text = String::from_utf8_lossy(&out).into_owned();
+    let status = text.split_whitespace().nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
+    (status, text.split("\r\n\r\n").nth(1).unwrap_or("").to_owned())
+}
+
+fn call(addr: SocketAddr, method: &str, path: &str, token: Option<&str>, body: &str) -> (u16, Value) {
+    let auth = token.map_or(String::new(), |t| format!("Authorization: Bearer {t}\r\n"));
+    let req = format!("{method} {path} HTTP/1.1\r\nHost: x\r\n{auth}Content-Length: {}\r\n\r\n{body}", body.len());
+    let (s, b) = raw(addr, req.as_bytes());
+    (s, serde_json::from_str(&b).unwrap_or(Value::Null))
+}
+
+fn config() -> Value {
+    serde_json::to_value(RuntimeConfig {
+        enabled: true,
+        allowed_backends: vec![BackendKind::Cpu],
+        default_device: None,
+        max_parallel_jobs: 1,
+        max_resident_models: 1,
+        memory_reserve_percent: 10,
+        allow_cpu_fallback: true,
+        local_only: true,
+        startup_timeout: Duration::from_secs(1),
+        shutdown_timeout: Duration::from_secs(1),
+    })
+    .unwrap()
+}
+
+#[test]
+fn health_is_open_everything_else_needs_the_token() {
+    let (a, _rt) = start_server();
+    assert_eq!(call(a, "GET", "/health", None, "").0, 200);
+    for p in ["/v1/status", "/v1/models", "/v1/devices"] {
+        assert_eq!(call(a, "GET", p, None, "").0, 401, "{p}");
+        assert_eq!(call(a, "GET", p, Some("0123456789abcdef0123456789abcdeX"), "").0, 401, "{p}");
+        assert_eq!(call(a, "GET", p, Some("short"), "").0, 401, "{p}");
+    }
+    assert_eq!(call(a, "POST", "/v1/infer", None, "{}").0, 401);
+}
+
+#[test]
+fn unknown_routes_and_methods_and_the_absent_licence_route() {
+    let (a, _rt) = start_server();
+    assert_eq!(call(a, "GET", "/nope", Some(TOKEN), "").0, 404);
+    assert_eq!(call(a, "DELETE", "/v1/models", Some(TOKEN), "").0, 405);
+    // Licence acceptance is a human decision (R5.12): there is no route for it.
+    assert_eq!(call(a, "POST", "/v1/models/accept-license", Some(TOKEN), r#"{"model_id":"m"}"#).0, 404);
+    assert_eq!(call(a, "POST", "/v1/models/acceptLicense", Some(TOKEN), "{}").0, 404);
+}
+
+#[test]
+fn hostile_requests_are_refused_without_dying() {
+    let (a, _rt) = start_server();
+    assert_eq!(raw(a, b"garbage\r\n\r\n").0, 400);
+    assert_eq!(raw(a, b"GET /health FTP/9\r\n\r\n").0, 400);
+    assert_eq!(raw(a, b"POST /v1/infer HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n").0, 501);
+    assert_eq!(raw(a, b"POST /v1/infer HTTP/1.1\r\nContent-Length: 99999999\r\n\r\n").0, 413);
+    assert_eq!(raw(a, b"POST /v1/infer HTTP/1.1\r\nContent-Length: abc\r\n\r\n").0, 400);
+    let big = format!("GET /health HTTP/1.1\r\nX: {}\r\n\r\n", "a".repeat(20_000));
+    assert_eq!(raw(a, big.as_bytes()).0, 431);
+    assert_eq!(call(a, "POST", "/v1/infer", Some(TOKEN), "{not json").0, 400);
+    assert_eq!(raw(a, b"GET /health HTTP/1.1\r\n\r\n").0, 200, "still serving");
+}
+
+#[test]
+fn runtime_lifecycle_and_inference_round_trip() {
+    let (a, _rt) = start_server();
+    assert_eq!(call(a, "GET", "/v1/status", Some(TOKEN), "").0, 200);
+    let (s, b) = call(a, "POST", "/v1/runtime/start", Some(TOKEN), &config().to_string());
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(call(a, "GET", "/v1/devices", Some(TOKEN), "").0, 200);
+    let req = InferenceRequest {
+        job_id: "j1".into(),
+        model_id: "m".into(),
+        task: InferenceTask::TextGeneration,
+        input: InferenceInput::Text { prompt: "hi".into() },
+        options: InferenceOptions {
+            max_output_tokens: None,
+            temperature: None,
+            top_p: None,
+            seed: None,
+            stop_sequences: vec![],
+            stream: false,
+            structured_output_schema: None,
+        },
+        device_preference: DevicePreference::Auto,
+        resource_policy: ResourcePolicy::Balanced,
+        deadline_ms: None,
+        trace_id: "t".into(),
+    };
+    let (s, b) = call(a, "POST", "/v1/infer", Some(TOKEN), &serde_json::to_string(&req).unwrap());
+    assert!(s == 200 || s == 400, "{s} {b}");
+    let (s, b) = call(a, "POST", "/v1/infer", Some(TOKEN), &json!({"job_id": 1}).to_string());
+    assert_eq!(s, 400, "{b}");
+    assert_eq!(call(a, "POST", "/v1/runtime/stop", Some(TOKEN), "").0, 200);
+}
+
+#[test]
+fn the_binary_needs_a_strong_token_listens_on_loopback_and_stops_with_stdin() {
+    let exe = env!("CARGO_BIN_EXE_cfa4-ai-service");
+    let no_token =
+        Command::new(exe).env_remove("CFA4_AI_SERVICE_TOKEN").args(["--installation", "/x", "--data-dir", "/y", "--revision", "r"]).output().unwrap();
+    assert_eq!(no_token.status.code(), Some(2));
+    let weak = Command::new(exe).env("CFA4_AI_SERVICE_TOKEN", "short").args(["--installation", "/x", "--data-dir", "/y", "--revision", "r"]).output().unwrap();
+    assert_eq!(weak.status.code(), Some(2));
+    let mut child = Command::new(exe)
+        .env("CFA4_AI_SERVICE_TOKEN", TOKEN)
+        .args(["--installation", "/nonexistent/installation.json", "--data-dir", "/tmp/cfa4-ai-service-test", "--revision", "r"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    let mut out = child.stdout.take().unwrap();
+    let mut buf = [0u8; 1];
+    while out.read(&mut buf).unwrap_or(0) == 1 && buf[0] != b'\n' {
+        line.push(buf[0] as char);
+    }
+    let v: Value = serde_json::from_str(line.strip_prefix("CFA4_AI_SERVICE_READY ").unwrap()).unwrap();
+    let addr = SocketAddr::from(([127, 0, 0, 1], u16::try_from(v["port"].as_u64().unwrap()).unwrap()));
+    assert_eq!(call(addr, "GET", "/health", None, "").0, 200);
+    let (s, b) = call(addr, "GET", "/v1/status", Some(TOKEN), "");
+    assert_eq!(s, 200);
+    assert_ne!(b["state"], Value::Null);
+    drop(child.stdin.take());
+    assert!(child.wait().is_ok());
+}
