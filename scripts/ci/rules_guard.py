@@ -338,9 +338,15 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                 shown = describe_repo(repo, configured)
                 findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}"))
         # Every `gh release download` on the line is checked (`a && b` runs both).
-        # Quoted text (`echo 'gh release download done'`) is not a command; the positions match the line.
-        for dl in GH_DOWNLOAD.finditer(command_words(line)) if "ffmpeg" in (line + path).lower() else ():
-            repo, tag = gh_download_args(line[dl.end() :])
+        # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked when its
+        # own arguments name FFmpeg; quoted text that does not (`echo 'gh release download done'`) is skipped.
+        words = command_words(line)
+        for dl in GH_DOWNLOAD.finditer(line) if "ffmpeg" in (line + path).lower() else ():
+            args = line[dl.end() :]
+            quoted = words[dl.start() : dl.end()] != line[dl.start() : dl.end()]
+            if quoted and not any("ffmpeg" in token.lower() for token in gh_tokens(args)):
+                continue
+            repo, tag = gh_download_args(args)
             if not ffmpeg_repo_ok(repo, configured):
                 shown = describe_repo(repo, configured)
                 findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}"))

@@ -84,6 +84,7 @@ def test_clean_repository_passes(tmp_path: Path) -> None:
         'out="$(curl -fsSL "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz")"',
         "gh release download v1 -R ubuntuokos/CFA--ffmpeg && gh release download -R ubuntuokos/CFA--ffmpeg -p 'x-*'",
         'out="$(printf \'%s\' "\\"")"; curl -LO https://example.org/ffmpeg.tar.xz',
+        "bash -c 'gh release download v1 -R ubuntuokos/CFA4-editor -p \"cfa4-ffmpeg-*\"'",
     ],
 )
 def test_ffmpeg_from_another_source_fails(tmp_path: Path, line: str) -> None:
@@ -132,6 +133,11 @@ def test_single_line_workflow_run_is_a_command(tmp_path: Path) -> None:
 def test_deeply_nested_substitution_does_not_crash(tmp_path: Path) -> None:
     line = "x=" + '"$(' * 3000 + "echo" + ')"' * 3000 + "\n"
     assert _rules(_repo(tmp_path, {"scripts/dev/fetch-ffmpeg.sh": line})) == []
+
+
+def test_quoted_yaml_run_is_a_command(tmp_path: Path) -> None:
+    run = "      - run: 'gh release download v1 -R ubuntuokos/CFA4-editor -p \"cfa4-ffmpeg-*\"'\n"
+    assert _rules(_repo(tmp_path, {".github/workflows/x.yml": "jobs:\n  a:\n    steps:\n" + run})) == ["R5.11"]
 
 
 def test_continued_conda_command_fails(tmp_path: Path) -> None:
