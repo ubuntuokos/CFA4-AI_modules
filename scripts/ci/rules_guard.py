@@ -160,6 +160,20 @@ def strip_shell(text: str) -> str:
     return SHELL_STRIP.sub(lambda m: m.group(0) if m.group(0)[0] in "'\"" else " ", text)
 
 
+def quote_end(text: str, start: int) -> int:
+    """The index just past the quote that closes the one at `start`; `\\"` does not close a double quote."""
+    quote = text[start]
+    i = start + 1
+    while i < len(text):
+        if quote == '"' and text[i] == "\\":
+            i += 2
+            continue
+        if text[i] == quote:
+            return i + 1
+        i += 1
+    return len(text)
+
+
 def substitution_end(text: str, start: int) -> int:
     """The index just past the `)` that closes the `$(` ending at `start`; quotes inside are skipped."""
     depth = 1
@@ -170,10 +184,7 @@ def substitution_end(text: str, start: int) -> int:
             i += 2
             continue
         if c in "'\"":
-            close = text.find(c, i + 1)
-            if close < 0:
-                return len(text)
-            i = close + 1
+            i = quote_end(text, i)
             continue
         if c == "(":
             depth += 1
@@ -189,6 +200,7 @@ def command_words(text: str) -> str:
     """The text with quoted strings blanked, except command substitutions inside double quotes.
 
     `echo "if curl …"` names curl only as text; `"$(curl …)"` and `"$(curl "url")"` run it.
+    The result has the same length as the text, so a match in it is at the same place in the text.
     """
     out: list[str] = []
     i = 0
@@ -196,30 +208,30 @@ def command_words(text: str) -> str:
     while i < len(text):
         c = text[i]
         if c == "\\":
-            if not in_double:
-                out.append(text[i : i + 2])
-            i += 2
+            pair = text[i : i + 2]
+            out.append(" " * len(pair) if in_double else pair)
+            i += len(pair)
         elif not in_double and c == "'":
-            close = text.find("'", i + 1)
-            out.append(" ")
-            i = len(text) if close < 0 else close + 1
+            end = quote_end(text, i)
+            out.append(" " * (end - i))
+            i = end
         elif c == '"':
             in_double = not in_double
             out.append(" ")
             i += 1
         elif in_double and text.startswith("$(", i):
             end = substitution_end(text, i + 2)
-            inner = text[i + 2 : end - 1] if text[end - 1 : end] == ")" else text[i + 2 : end]
-            out.append(" $(" + command_words(inner) + ") ")
+            closed = text[end - 1 : end] == ")" and end > i + 2
+            inner = text[i + 2 : end - 1] if closed else text[i + 2 : end]
+            out.append("$(" + command_words(inner) + (")" if closed else ""))
             i = end
         elif in_double and c == "`":
             close = text.find("`", i + 1)
             end = len(text) if close < 0 else close
-            out.append(" `" + command_words(text[i + 1 : end]) + "` ")
-            i = end + 1
+            out.append("`" + command_words(text[i + 1 : end]) + ("`" if close >= 0 else ""))
+            i = end + 1 if close >= 0 else end
         else:
-            if not in_double:
-                out.append(c)
+            out.append(c if not in_double else " ")
             i += 1
     return "".join(out)
 
@@ -321,7 +333,8 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                 shown = describe_repo(repo, configured)
                 findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}"))
         # Every `gh release download` on the line is checked (`a && b` runs both).
-        for dl in GH_DOWNLOAD.finditer(line) if "ffmpeg" in (line + path).lower() else ():
+        # Quoted text (`echo 'gh release download done'`) is not a command; the positions match the line.
+        for dl in GH_DOWNLOAD.finditer(command_words(line)) if "ffmpeg" in (line + path).lower() else ():
             repo, tag = gh_download_args(line[dl.end() :])
             if not ffmpeg_repo_ok(repo, configured):
                 shown = describe_repo(repo, configured)
