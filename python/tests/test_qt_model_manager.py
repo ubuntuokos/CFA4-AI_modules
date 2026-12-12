@@ -1,0 +1,134 @@
+"""Tools ▸ Model Manager… (MM-UI, plan CFA4-MODEL-MANAGER-001): the dialog only calls the engine's
+``models.*`` commands. A fake engine checks the requests, a real engine the whole path."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from PySide6 import QtWidgets  # noqa: E402
+
+from cfa4_qt.model_dialog import ModelManagerDialog, open_model_manager, verdict_text  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def app() -> Any:
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+class FakeEngine:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.stores: list[dict[str, Any]] = []
+
+    def execute(
+        self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
+    ) -> int:
+        self.calls.append((command, params or {}))
+        reply: Any = {}
+        if command == "models.stores":
+            reply = {"stores": self.stores, "chosen": bool(self.stores), "suggested": "/home/u/.local/share/cfa4"}
+        elif command == "models.chooseStore":
+            self.stores.append({"index": len(self.stores), "root": (params or {})["path"], "freeBytes": 5 * 1024**3})
+        elif command == "models.fit":
+            if (params or {}).get("model") == "bad":
+                if on_error:
+                    on_error("bad model")
+                return 0
+            reply = {
+                "verdict": {
+                    "Fit": {
+                        "fit": "Good",
+                        "mode": "Gpu",
+                        "best_quant": "Q4",
+                        "est_tokens_per_s": 31.04,
+                        "memory_required_gb": 7.2,
+                    }
+                }
+            }
+        if on_reply:
+            on_reply(reply, None)
+        return 0
+
+
+class FakeWindow(QtWidgets.QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.engine = FakeEngine()
+
+
+def test_no_store_is_said_plainly_and_only_suggested(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    assert d.stores.count() == 0
+    assert "refused" in d.suggestion.text() and "/home/u/.local/share/cfa4" in d.suggestion.text()
+    assert not any(c[0] == "models.chooseStore" for c in w.engine.calls)  # nothing is chosen by itself
+
+
+def test_choose_store_then_it_is_listed(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    d.set_ui_state({"path": "/data/models"})
+    d.run_choose()
+    assert ("models.chooseStore", {"path": "/data/models"}) in w.engine.calls
+    assert d.stores.count() == 1 and "/data/models" in d.stores.item(0).text()
+    assert d.suggestion.text() == ""
+    assert d.ui_state()["stores"] == ["/data/models"]
+
+
+def test_empty_inputs_send_nothing(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    n = len(w.engine.calls)
+    d.run_choose()
+    d.run_move()
+    d.run_fit()
+    assert len(w.engine.calls) == n
+
+
+def test_move_is_an_explicit_request(app: Any) -> None:
+    w = FakeWindow()
+    w.engine.stores = [{"index": 0, "root": "/a"}, {"index": 1, "root": "/b"}]
+    d = ModelManagerDialog(w, w)
+    d.set_ui_state({"hash": "a" * 64, "from": 0, "to": 1})
+    d.run_move()
+    assert ("models.moveModel", {"hash": "a" * 64, "from": 0, "to": 1}) in w.engine.calls
+
+
+def test_fit_sends_hardware_and_shows_the_verdict(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    d.set_ui_state({"model": "llama", "ramGb": 32, "vramGb": 0, "cpuCores": 16})
+    d.run_fit()
+    assert ("models.fit", {"model": "llama", "ramGb": 32.0, "cpuCores": 16}) in w.engine.calls  # no GPU: no vramGb
+    assert "Good" in d.verdict.text() and "31.0" in d.verdict.text()
+    d.set_ui_state({"model": "bad"})
+    d.run_fit()
+    assert d.status.text() == "bad model"
+
+
+def test_verdict_text_handles_every_shape(app: Any) -> None:
+    assert "Not applicable" in verdict_text("NotApplicable")
+    assert "Unknown" in verdict_text("Unknown")
+    assert "Unknown" in verdict_text(None) and "Unknown" in verdict_text({"Fit": 3})
+
+
+def test_one_dialog_per_window(app: Any) -> None:
+    w = FakeWindow()
+    assert open_model_manager(w) is open_model_manager(w)
+
+
+def test_ui_state_round_trip(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    d.set_ui_state({"ramGb": 64, "cpuCores": 24, "model": "x"})
+    s = d.ui_state()
+    assert s["ramGb"] == 64.0 and s["cpuCores"] == 24 and s["model"] == "x"
+    assert Path("python/cfa4_qt/model_dialog.py").read_text().count('setObjectName("modelManager.') >= 10
