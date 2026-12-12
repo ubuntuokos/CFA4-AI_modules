@@ -8,7 +8,8 @@
 //! - a model whose source is gone is refused (the manager suggests a substitute instead);
 //! - the staged file is named by its SHA-256, never by the source's name;
 //! - a file already in the store is not downloaded again (one copy per hash, D4);
-//! - finishing re-hashes and promotes into the store; a wrong hash leaves the store untouched.
+//! - finishing runs the normal import steps (hash, format, structure, modelscan, quarantine);
+//!   a wrong hash leaves the store untouched.
 //!
 //! Resume: the downloader keeps its `.part` file and continues it on the next run of the same plan.
 
@@ -17,7 +18,8 @@ use std::path::PathBuf;
 use crate::acceptance::Acceptances;
 use crate::error::ModelError;
 use crate::hash::Sha256Hex;
-use crate::location::{Promoted, StoreLocation};
+use crate::import::{ImportOutcome, ScanOverride, Scanner, import_staged};
+use crate::location::StoreLocation;
 use crate::record::ModelRecord;
 
 /// One file the downloader must fetch.
@@ -78,10 +80,28 @@ pub fn plan_download(rec: &ModelRecord, store: &StoreLocation, acceptances: &Acc
     Ok(DownloadPlan { dir: store.staging_dir(), files })
 }
 
-/// After the downloader reported done: verifies every planned file by hash and moves it into the
-/// store. The first wrong hash stops with [`ModelError::BadHash`]; files promoted before it stay.
-pub fn finish_download(store: &StoreLocation, plan: &DownloadPlan) -> Result<Vec<Promoted>, ModelError> {
-    plan.files.iter().map(|f| store.promote(&f.name, &f.sha256)).collect()
+/// After the downloader reported done: every planned file goes through the same import steps as a
+/// user import ([`import_staged`]: size, hash, format, structure, modelscan, quarantine, promotion).
+/// One outcome per planned file, in order; a refusal or a quarantine does not stop the others, and
+/// nothing is installed from a file that did not pass.
+pub fn finish_download(
+    store: &StoreLocation,
+    rec: &ModelRecord,
+    plan: &DownloadPlan,
+    scanner: Option<&dyn Scanner>,
+    overrides: &[ScanOverride],
+) -> Result<Vec<ImportOutcome>, ModelError> {
+    plan.files
+        .iter()
+        .map(|f| {
+            let artifact = rec
+                .artifacts
+                .iter()
+                .find(|a| a.sha256 == f.sha256)
+                .ok_or(ModelError::Invalid { field: "planned file", reason: "not an artifact of the model" })?;
+            import_staged(store, &f.name, &rec.id, artifact, scanner, overrides)
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -140,20 +160,26 @@ mod tests {
     }
 
     #[test]
-    fn finish_checks_the_hash_and_a_stored_file_is_not_fetched_again() {
+    fn finish_checks_the_bytes_and_a_stored_file_is_not_fetched_again() {
         let st = store("finish");
-        let data = b"weights";
+        let json = br#"{"w":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}"#;
+        let mut data = (json.len() as u64).to_le_bytes().to_vec();
+        data.extend_from_slice(json);
+        data.extend_from_slice(&[0; 4]);
         let h = crate::hash::sha256_reader(&data[..]).unwrap().0;
         let mut rec = sample("a/b");
         rec.artifacts[0].sha256 = h.clone();
         rec.artifacts[0].size_bytes = data.len() as u64;
+        rec.artifacts[0].format = crate::format::ModelFormat::Safetensors;
         let plan = plan_download(&rec, &st, &Acceptances::new(), None).unwrap();
         // The downloader wrote the wrong bytes: refused, store untouched.
         std::fs::write(st.staging_dir().join(h.as_str()), b"other").unwrap();
-        assert!(matches!(finish_download(&st, &plan), Err(ModelError::BadHash)));
+        let out = finish_download(&st, &rec, &plan, None, &[]).unwrap();
+        assert!(matches!(out[0], ImportOutcome::Refused { .. }));
         assert!(!st.store_path(&h).exists());
-        std::fs::write(st.staging_dir().join(h.as_str()), data).unwrap();
-        assert!(matches!(finish_download(&st, &plan).unwrap()[0], Promoted::Stored(_)));
+        std::fs::write(st.staging_dir().join(h.as_str()), &data).unwrap();
+        let out = finish_download(&st, &rec, &plan, None, &[]).unwrap();
+        assert!(matches!(out[0], ImportOutcome::Installed { .. }), "{:?}", out[0]);
         // Now present: nothing left to download.
         assert!(plan_download(&rec, &st, &Acceptances::new(), None).unwrap().files.is_empty());
     }
