@@ -162,6 +162,7 @@ cfa4-ui-egui = { path = "crates/ui-egui" }
 cfa4-automation = { path = "crates/automation" }
 cfa4-platform = { path = "crates/platform" }
 cfa4-ai-models = { path = "crates/ai-models" }
+cfa4-ai-llmfit = { path = "crates/ai-llmfit" }
 cfa4-runtime-supervisor = { path = "crates/runtime-supervisor" }
 cfa4-magnitude-adapter = { path = "crates/magnitude-adapter" }
 cfa4-ai-runtime-api = { path = "crates/ai-runtime-api" }
