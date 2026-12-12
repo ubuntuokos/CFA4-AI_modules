@@ -194,3 +194,60 @@ async fn without_a_running_service_inference_is_unavailable() {
     assert!(matches!(rt.submit(request("n1", "m", "hi", None), CancellationToken::new()).await, Err(RuntimeError::RuntimeUnavailable)));
     let _: PathBuf = std::env::temp_dir();
 }
+
+struct ReadyRegistry;
+
+#[async_trait::async_trait]
+impl ModelRegistry for ReadyRegistry {
+    async fn register_local(&self, m: ModelManifest) -> Result<ModelId, RuntimeError> {
+        Ok(m.id)
+    }
+    async fn inspect(&self, id: &ModelId) -> Result<ModelStatus, RuntimeError> {
+        let manifest = ModelManifest {
+            id: id.clone(),
+            display_name: id.clone(),
+            local_path: "/nonexistent/m.gguf".into(),
+            format: "gguf".into(),
+            file_size_bytes: 1,
+            sha256: None,
+            source_uri: None,
+            model_license: None,
+            accepted_license: true,
+            user_installed: true,
+            runtime_compatibility: vec![],
+            task_capabilities: vec![],
+        };
+        let state = if id == "m" { ModelState::Ready } else { ModelState::LicensePending };
+        Ok(ModelStatus { manifest, state, estimate: None, resident_devices: vec![], last_error: None })
+    }
+    async fn assess(&self, _: &ModelId, _: Option<DeviceId>) -> Result<ResourceEstimate, RuntimeError> {
+        Err(RuntimeError::DeviceUnavailable("none".into()))
+    }
+    async fn list(&self) -> Result<Vec<ModelStatus>, RuntimeError> {
+        Ok(vec![])
+    }
+    async fn unregister(&self, _: &ModelId) -> Result<(), RuntimeError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn inference_needs_an_admitted_model_when_a_registry_is_attached() {
+    let rt = MagnitudeRuntime::new(setup("gate")).with_registry(std::sync::Arc::new(ReadyRegistry));
+    // Not started yet: loading is refused.
+    assert!(matches!(rt.load_model(&"m".into(), None, CancellationToken::new()).await, Err(RuntimeError::RuntimeUnavailable)));
+    rt.start(config()).await.expect("fake service starts");
+    let e = rt.submit(request("g1", "m", "hi", None), CancellationToken::new()).await.unwrap_err();
+    assert!(matches!(e, RuntimeError::InvalidRequest(_)), "{e:?}");
+    assert!(matches!(rt.load_model(&"other".into(), None, CancellationToken::new()).await, Err(RuntimeError::LicenseRequired(_))));
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    assert!(matches!(rt.load_model(&"m".into(), None, cancelled).await, Err(RuntimeError::Cancelled)));
+    let st = rt.load_model(&"m".into(), None, CancellationToken::new()).await.unwrap();
+    assert_eq!(st.state, ModelState::Resident);
+    let r = rt.submit(request("g2", "m", "hi", None), CancellationToken::new()).await.unwrap();
+    assert!(matches!(&r.output, InferenceOutput::Text { content } if content == "echo:hi"));
+    rt.unload_model(&"m".into()).await.unwrap();
+    assert!(rt.submit(request("g3", "m", "hi", None), CancellationToken::new()).await.is_err());
+    rt.shutdown().await.unwrap();
+}
