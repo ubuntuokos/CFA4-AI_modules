@@ -57,11 +57,12 @@ GH_VALUE_FLAGS = ("-R", "--repo", "-p", "--pattern", "-D", "--dir", "-O", "--out
 # A shell control operator ends the gh command (`;`, `&&`, `||`, `|`, `&`, `(`, `)`).
 GH_CONTROL = frozenset(";&|()")
 # Quoted words are matched first and kept, so a `>` or `#` inside quotes stays. Outside quotes a redirection
-# and its target (`> log`, `2>&1`, `&>/dev/null`, `<in`) are skipped, and a word-initial `#` starts a comment.
+# and its target (`> log`, `2>&1`, `&>/dev/null`, `<in`) are skipped, and a word-initial `#` starts a comment;
+# after an escaped blank (`\ #x`) the `#` is part of the word.
 SHELL_STRIP = re.compile(
     r"'[^']*'|\"(?:[^\"\\]|\\.)*\""
-    r"|(?<!\S)(?:\d*(?:>>|>&|<&|<<|<>|>\||[<>])|&>>?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()]+)"
-    r"|(?<!\S)#.*"
+    r"|(?<!\S)(?<!\\\s)(?:\d*(?:>>|>&|<&|<<|<>|>\||[<>])|&>>?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()]+)"
+    r"|(?<!\S)(?<!\\\s)#.*"
 )
 # curl or wget as the command word: at the line start, after a control operator or a command prefix.
 FETCH_CMD = re.compile(

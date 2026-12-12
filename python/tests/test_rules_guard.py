@@ -95,6 +95,7 @@ def test_ffmpeg_from_another_source_fails(tmp_path: Path, line: str) -> None:
         "gh release download v1 \\\n  -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
         "curl -LO \\\n  https://ffmpeg.org/releases/ffmpeg-snapshot.tar.bz2",
         "gh release download v1#fix -R ubuntuokos/CFA--ffmpeg",
+        "gh release download v1 -p cfa4-ffmpeg\\ #archive -R ubuntuokos/CFA--ffmpeg",
         "# curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
         "echo curl https://example.org/ffmpeg.tar.xz",
     ],
