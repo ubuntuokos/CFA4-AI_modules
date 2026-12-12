@@ -203,6 +203,7 @@ static ROWS: &[Row] = &[
 #[cfg(test)]
 const NOT_CODECS: &[&str] = &[
     "usd-probe",
+    "speech-worker",
     "rawadapter",
     "vdb",
     "expr",

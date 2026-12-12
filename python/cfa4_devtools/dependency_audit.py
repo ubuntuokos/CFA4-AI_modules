@@ -18,6 +18,8 @@ UPSTREAM = "https://github.com/storytold/craft-libs"
 APPROVED_GIT: dict[str, str] = {}
 VENDORED = {
     "cfa4-docpath": "vendor/cfa4-libs/docpath",
+    # the worker protocol of the cfa4-sdk repository (AI-MOVE-2a), a pinned byte-for-byte snapshot of src/
+    "cfa4-ai-protocol": "vendor/cfa4-libs/ai-protocol",
     "cfa4-ui": "vendor/cfa4-libs/ui",
     # the FFmpeg bindings of cfa4-ffmpeg (ADR 0005), scripts/dev/vendor_ffmpeg_bindings.py
     "rusty_ffmpeg": "vendor/ffmpeg-bindings/rusty_ffmpeg",
@@ -26,6 +28,7 @@ VENDORED = {
 }
 # The upstream repository each vendored snapshot must name; UPSTREAM unless listed here.
 VENDORED_UPSTREAM = {
+    "cfa4-ai-protocol": "https://github.com/ubuntuokos/CFA4-sdk",
     "rusty_ffmpeg": "https://github.com/phial3/rusty_ffmpeg",
     "rsmpeg": "https://github.com/phial3/rsmpeg",
     "rsmedia": "https://github.com/dromara/rsmedia",

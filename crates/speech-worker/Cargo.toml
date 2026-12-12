@@ -1,0 +1,17 @@
+[package]
+name = "cfa4-speech-worker"
+description = "CFA4 speech worker core (AI-MOVE-2a): answers the cfa4-ai worker protocol (v3) with Whisper transcripts; audio in and JSON out through a buffer trait, no shared-memory mapping and no process here"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-ai-protocol = { workspace = true }
+cfa4-speech = { workspace = true }
+cfa4-project = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
