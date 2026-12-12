@@ -14,6 +14,10 @@
 | [`CFA4-MODEL-MANAGER-001.md`](CFA4-MODEL-MANAGER-001.md) | Az egységes modellkezelő és -letöltő F0-auditja és CFA4-hez igazított terve (véglegesítve 1.0, jóváhagyta István, 2026-11-22): összevetés, adatmodell, katalógus, tárolás, eltérések a döntött szabályoktól, MM-F0…MM-F7 fázisok, AC-leképezés |
 | [`acs-adaptiv-eroforras.md`](acs-adaptiv-eroforras.md) | Az adaptív erőforrás-kezelés (ACS, CFA4-ADAPTIVE-CAPABILITY-001) terve a tulajdonosi döntésekkel: ACS-0…ACS-7 fázisok, az ACS-1 (névleges és aktuális erőforrások, figyelő), az ACS-2 (keretek, atomi foglalás) és az ACS-3 (végrehajtási terv, időbecslés, NVML) leírása a `cfa4-tasks` crate-hez |
 
+## Az AI-dokumentáció egyetlen helye (AI-MOVE 7. fázis)
+
+Az AI-tervek és az AI-táblák (ez a mappa) **forrása ez a tároló** ([`CFA4-AI-MODULES-ATHELYEZES-001`](../plans/CFA4-AI-MODULES-ATHELYEZES-001.md) 4. és 6. fejezet, 7. fázis). A `CFA4-editor`-ban nincs `docs/ai`; a kódjegyzetek ide hivatkoznak (`docs/ai/acs-adaptiv-eroforras.md`, `docs/ai/postgresql-adatreteg.md`). A `docs/plans` AI-tervei mindkét tárolóban jelen vannak (tulajdonosi szabály, 2026-12-12: minden terv minden tároló `docs/plans` mappájában); eltérés esetén ennek a tárolónak a szövege az AI-tervek mérvadó változata, a tárolóra vonatkozó „AI_modules ADR 0008”/„ADR 0008” írásmód különbsége nem tartalmi eltérés.
+
 A licenc- és VRAM-adatok becslések, és egyetlen projekt sincs még kipróbálva. Mielőtt egy projekt
 bekerül, ellenőrizni kell a repójában a licencét, és le kell mérni a
 [`scripts/dev/run-minspec.sh`](../../scripts/dev/run-minspec.sh) alatt. A hang-, zene- és
