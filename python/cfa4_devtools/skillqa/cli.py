@@ -50,6 +50,13 @@ def _build_parser() -> _Parser:
     scn.add_argument("--origin", default=None)
     scn.add_argument("--registry", default=None)
     scn.add_argument("--json", action="store_true")
+    rev = verbs.add_parser("review", add_help=False)
+    rev.add_argument("target")
+    rev.add_argument("--reviewer", required=True)
+    rev.add_argument("--verdict", required=True)
+    rev.add_argument("--note", required=True)
+    rev.add_argument("--registry", default=None)
+    rev.add_argument("--json", action="store_true")
     lst = verbs.add_parser("list", add_help=False)
     lst.add_argument("--registry", default=None)
     lst.add_argument("--json", action="store_true")
@@ -120,6 +127,10 @@ def run(argv: list[str]) -> dict[str, Any]:
             return _scan(args, root)
         if args.verb == "validate":
             return _validate(args, root)
+        if args.verb == "review":
+            directory = registry.resolve_id(root, args.target)
+            entry = registry.record_review(directory, args.reviewer, args.verdict, args.note)
+            return _envelope(True, {"review": entry, "registry_path": str(directory)})
         return _envelope(True, {"skills": registry.list_skills(root)})
     except SkillQaError as exc:
         return _envelope(False, code=exc.code, detail=exc.detail)
