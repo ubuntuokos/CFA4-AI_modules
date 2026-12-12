@@ -15,4 +15,6 @@ MM-F2c: `relocate` — explicit move of one model or a whole store between chose
 
 MM-F3b: `modelscan` — `ModelscanRunner`, the real `Scanner`: the pinned ProtectAI modelscan runs in a closed child process (cleared environment, no stdin, own network namespace through `unshare --net`, never unconfined, time limit, output cap); exit codes and the JSON report map to `ScanOutcome` (no readable report or scan error is never `Clean`). Installing modelscan stays a later, user-approved step.
 
+MM-F5: `acceptance` (the user's one-time acceptance of a model's terms, everywhere or per project, tied to model and weight hash; mirrors `ai.license_acceptance`) and `suggest` (AC-26: card for a missing model, substitutes with installed ones first for a discontinued or unknown one; pure data, nothing is downloaded or started). The UI and the download task (MM-F4) call these.
+
 Next: MM-F3 import, scan (modelscan, D11) and managed download; llmfit verdicts (D10, AC-27).
