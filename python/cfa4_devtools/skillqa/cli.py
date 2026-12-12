@@ -12,8 +12,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import registry
+from . import audit, lifecycle, registry
 from .errors import SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
+from .gate import load_policy
 from .intake import read_skill
 from .scan import run_scan
 from .validate import DEFAULT_HARNESS, HARNESSES, MODES, diff_findings, validate
@@ -49,6 +50,7 @@ def _build_parser() -> _Parser:
     scn.add_argument("target")
     scn.add_argument("--origin", default=None)
     scn.add_argument("--registry", default=None)
+    scn.add_argument("--record", action="store_true")
     scn.add_argument("--json", action="store_true")
     rev = verbs.add_parser("review", add_help=False)
     rev.add_argument("target")
@@ -57,6 +59,16 @@ def _build_parser() -> _Parser:
     rev.add_argument("--note", required=True)
     rev.add_argument("--registry", default=None)
     rev.add_argument("--json", action="store_true")
+    for name in ("gate", "activate", "deactivate", "quarantine", "release"):
+        sub = verbs.add_parser(name, add_help=False)
+        sub.add_argument("target")
+        sub.add_argument("--actor", choices=lifecycle.ACTORS, default="os_user")
+        sub.add_argument("--registry", default=None)
+        sub.add_argument("--policy", default=None)
+        sub.add_argument("--confirm", action="store_true")
+        sub.add_argument("--override-reason", default=None)
+        sub.add_argument("--reason", default=None)
+        sub.add_argument("--json", action="store_true")
     lst = verbs.add_parser("list", add_help=False)
     lst.add_argument("--registry", default=None)
     lst.add_argument("--json", action="store_true")
@@ -74,6 +86,8 @@ def _scan(args: argparse.Namespace, root: Path) -> dict[str, Any]:
     if source.input_sha256 != directory.name:
         raise SkillQaError(SKILLQA_INTERNAL, "registry copy does not match its id")
     result = run_scan(directory / "source")
+    if getattr(args, "record", False):
+        registry.record_scan(directory, result.to_dict())
     return _envelope(True, {"input_sha256": source.input_sha256, "scan": result.to_dict(), "registry_path": str(directory)})
 
 
@@ -103,6 +117,24 @@ def _validate(args: argparse.Namespace, root: Path) -> dict[str, Any]:
     return _envelope(True, {"validation": result, "registry_path": str(directory)})
 
 
+def _lifecycle(args: argparse.Namespace, root: Path) -> dict[str, Any]:
+    directory = registry.resolve_id(root, args.target)
+    sink = audit.default_sink()  # fail closed: no audit log, no change
+    policy = load_policy(Path(args.policy) if args.policy else None)
+    verb = args.verb
+    if verb == "gate":
+        data = lifecycle.gate(directory, policy, sink, args.actor)
+    elif verb == "activate":
+        data = lifecycle.activate(directory, policy, sink, args.actor, args.confirm, args.override_reason)
+    elif verb == "deactivate":
+        data = lifecycle.deactivate(directory, sink, args.actor)
+    elif verb == "quarantine":
+        data = lifecycle.quarantine(directory, sink, args.actor, args.reason)
+    else:
+        data = lifecycle.release(directory, sink, args.actor)
+    return _envelope(True, {**data, "input_sha256": directory.name, "registry_path": str(directory)})
+
+
 def run(argv: list[str]) -> dict[str, Any]:
     try:
         args = _build_parser().parse_args(argv)
@@ -127,6 +159,8 @@ def run(argv: list[str]) -> dict[str, Any]:
             return _scan(args, root)
         if args.verb == "validate":
             return _validate(args, root)
+        if args.verb in ("gate", "activate", "deactivate", "quarantine", "release"):
+            return _lifecycle(args, root)
         if args.verb == "review":
             directory = registry.resolve_id(root, args.target)
             entry = registry.record_review(directory, args.reviewer, args.verdict, args.note)
