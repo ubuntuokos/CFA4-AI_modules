@@ -85,6 +85,7 @@ def test_clean_repository_passes(tmp_path: Path) -> None:
         "gh release download v1 -R ubuntuokos/CFA--ffmpeg && gh release download -R ubuntuokos/CFA--ffmpeg -p 'x-*'",
         'out="$(printf \'%s\' "\\"")"; curl -LO https://example.org/ffmpeg.tar.xz',
         "bash -c 'gh release download v1 -R ubuntuokos/CFA4-editor -p \"cfa4-ffmpeg-*\"'",
+        "bash -c 'gh release download v1 -R ubuntuokos/CFA4-editor -p \"*.tar.xz\"'",
     ],
 )
 def test_ffmpeg_from_another_source_fails(tmp_path: Path, line: str) -> None:
