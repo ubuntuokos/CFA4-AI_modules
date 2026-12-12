@@ -1787,6 +1787,8 @@ name = "cfa4-engine"
 version = "0.10.0"
 dependencies = [
  "base64 0.23.1",
+ "cfa4-ai-llmfit",
+ "cfa4-ai-models",
  "cfa4-atracenc",
  "cfa4-audio-dsp",
  "cfa4-auro",

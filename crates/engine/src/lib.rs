@@ -58,6 +58,7 @@ pub mod media_pool;
 pub mod media_route;
 pub mod media_watch;
 pub mod mixer;
+pub mod models;
 pub mod multicam;
 pub mod narration;
 pub mod objects_track;
@@ -1502,6 +1503,8 @@ mod mixer_tests;
 #[cfg(test)]
 mod mlt_import_tests;
 #[cfg(test)]
+mod models_tests;
+#[cfg(test)]
 mod multicam_tests;
 #[cfg(test)]
 mod narration_tests;
@@ -1567,7 +1570,6 @@ mod settings_tests;
 mod short_clips_tests;
 #[cfg(test)]
 mod shortcuts_tests;
-#[cfg(test)]
 mod silence_tests;
 #[cfg(test)]
 mod smart_cut_mpeg_tests;
