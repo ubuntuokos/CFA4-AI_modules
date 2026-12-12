@@ -288,3 +288,12 @@ def test_download_after_substitution_assignment_fails(tmp_path: Path, line: str)
 def test_echoed_download_with_substitution_assignment_passes(tmp_path: Path) -> None:
     line = 'echo "TMP=$(mktemp) curl -LO https://example.org/ffmpeg.tar.xz"\n'
     assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == []
+
+
+def test_many_assignments_scan_quickly(tmp_path: Path) -> None:
+    import time
+
+    text = "A=" + "   A=" * 20000 + "!\n"
+    started = time.monotonic()
+    assert _rules(_repo(tmp_path, {"scripts/gen.sh": text})) == []
+    assert time.monotonic() - started < 2.0
