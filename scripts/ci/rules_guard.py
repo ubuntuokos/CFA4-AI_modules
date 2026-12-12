@@ -472,10 +472,15 @@ def github_url_checked_or_source(host: str, url_path: str) -> bool:
     return host == "github.com" and "/releases/" in lower
 
 
+def is_makefile(name: str) -> bool:
+    """A make-format file: `Makefile`, `GNUmakefile` or `*.mk` (lower-case base name)."""
+    return name in ("makefile", "gnumakefile") or name.endswith(".mk")
+
+
 def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Finding]:
     findings: list[Finding] = []
     name = path.rsplit("/", 1)[-1].lower()
-    script = name.endswith(SCRIPT_SUFFIXES) or name in ("dockerfile", "makefile")
+    script = name.endswith(SCRIPT_SUFFIXES) or name == "dockerfile" or is_makefile(name)
     for lineno, raw in logical_lines(text):
         where = f"{path}:{lineno}"
         # In scripts and config files a comment is not run, so it is not a download.
@@ -510,7 +515,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         if script:
             command = line
             for m in (
-                ANY_URL.finditer(command) if runs_command(command, FETCH_TOOLS, makefile=name == "makefile") else ()
+                ANY_URL.finditer(command) if runs_command(command, FETCH_TOOLS, makefile=is_makefile(name)) else ()
             ):
                 host = m.group(1).lower()
                 url_path = m.group(2)
@@ -524,7 +529,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
 
 
 def check_conda(path: str, text: str) -> list[Finding]:
-    makefile = path.rsplit("/", 1)[-1].lower() == "makefile"
+    makefile = is_makefile(path.rsplit("/", 1)[-1].lower())
     findings: list[Finding] = []
     for lineno, line in logical_lines(text):
         if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
@@ -689,13 +694,13 @@ def run(root: Path) -> list[Finding]:
             findings.append(Finding("R4.5", path, "font files live in the external font directory (CFA4_FONTS_DIR)"))
         if lower in CONDA_FILES:
             findings.append(Finding("R5.6", path, "conda environment file"))
-        if not (lower.endswith(TEXT_SUFFIXES) or lower in ("dockerfile", "makefile")):
+        if not (lower.endswith(TEXT_SUFFIXES) or lower == "dockerfile" or is_makefile(lower)):
             continue
         text = read_text(root, path)
         if text is None:
             continue
         findings.extend(check_ffmpeg_source(path, text, configured))
-        if lower.endswith(SCRIPT_SUFFIXES) or lower in ("dockerfile", "makefile"):
+        if lower.endswith(SCRIPT_SUFFIXES) or lower == "dockerfile" or is_makefile(lower):
             findings.extend(check_conda(path, text))
         if path.startswith(".github/workflows/") and lower.endswith((".yml", ".yaml")):
             findings.extend(check_workflow(path, text))

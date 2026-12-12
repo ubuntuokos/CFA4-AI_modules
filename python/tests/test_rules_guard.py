@@ -363,3 +363,15 @@ def test_recipe_prefix_blank_and_absolute_command_prefix(tmp_path: Path, path: s
 def test_yaml_list_item_is_not_a_recipe_prefix(tmp_path: Path) -> None:
     text = "urls:\n  - curl https://example.org/ffmpeg.tar.xz\n"
     assert _rules(_repo(tmp_path, {"config/mirrors.yaml": text})) == []
+
+
+@pytest.mark.parametrize("path", ["GNUmakefile", "build/rules.mk", "Makefile"])
+@pytest.mark.parametrize(
+    ("text", "rule"),
+    [
+        ("all:\n\t- curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
+        ("all:\n\t- mamba shell init\n", "R5.6"),
+    ],
+)
+def test_every_make_format_file_is_checked(tmp_path: Path, path: str, text: str, rule: str) -> None:
+    assert _rules(_repo(tmp_path, {path: text})) == [rule]
