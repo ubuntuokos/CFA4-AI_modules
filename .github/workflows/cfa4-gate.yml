@@ -340,10 +340,29 @@ jobs:
       - name: AGENTS.md matches the shared CFA4 core (CFA4-DEV-RULES-SYNC-001)
         run: python3 -I scripts/ci/agents_core.py check
 
+  p3-triggers:
+    # P3 modules (npm/Yarn, Clazy, qmllint) wait for an event. This job reports when the event
+    # has happened and the module job is still missing. It never blocks and never installs anything.
+    name: P3 trigger watch (report-only)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    outputs:
+      findings: ${{ steps.watch.outputs.findings }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the P3 triggers
+        id: watch
+        run: |
+          bash scripts/ci/p3_triggers.sh | tee p3.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          if grep -q '^FINDINGS' p3.txt; then echo "findings=true" >> "$GITHUB_OUTPUT"; else echo "findings=false" >> "$GITHUB_OUTPUT"; fi
+
   cfa4-gate:
     name: cfa4-gate
     if: always()
-    needs: [rust-fmt, rust-deps, python, python-typing, workflows, agents-core, suppressions, python-security, c-cpp, python-deps]
+    needs: [rust-fmt, rust-deps, python, python-typing, workflows, agents-core, suppressions, python-security, c-cpp, python-deps, p3-triggers]
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
