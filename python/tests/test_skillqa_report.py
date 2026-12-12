@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from cfa4_devtools.skillqa import cli, registry, report
+from cfa4_devtools.skillqa import SkillQaError, cli, registry, report
 from cfa4_devtools.skillqa.gate import load_policy
 
 SCHEMA = json.loads(Path("docs/development/skillevaluator/schemas/cfa4.skillqa.report.v1.schema.json").read_text())
@@ -97,7 +97,7 @@ def test_reports_are_append_only_and_private(tmp_path: Path) -> None:
     for p in paths:
         assert stat.S_IMODE(Path(p).stat().st_mode) == 0o600
     doc = json.loads(Path(sorted(paths)[0]).read_text())
-    with pytest.raises(Exception):
+    with pytest.raises(SkillQaError):
         report.store_report(directory, doc)  # same id again: refused, never overwritten
 
 
