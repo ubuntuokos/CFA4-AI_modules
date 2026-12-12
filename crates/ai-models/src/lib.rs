@@ -24,6 +24,7 @@ pub mod import;
 pub mod license;
 pub mod location;
 pub mod record;
+pub mod relocate;
 pub mod state;
 
 pub use catalog::{Catalog, Filter};
@@ -34,4 +35,5 @@ pub use import::{Finding, ImportOutcome, Refusal, ScanOutcome, ScanOverride, Sca
 pub use license::{LicenseInfo, LicensePart, LicenseText};
 pub use location::{Promoted, StoreLocation, Stores};
 pub use record::{Artifact, ModelId, ModelRecord, Revision, Source};
+pub use relocate::{Moved, move_all, move_model};
 pub use state::{ModelState, SourceStatus, SourceTrust};

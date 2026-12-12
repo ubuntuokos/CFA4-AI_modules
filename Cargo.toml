@@ -164,6 +164,7 @@ cfa4-ai-models = { path = "crates/ai-models" }
 cfa4-runtime-supervisor = { path = "crates/runtime-supervisor" }
 cfa4-magnitude-adapter = { path = "crates/magnitude-adapter" }
 cfa4-ai-runtime-api = { path = "crates/ai-runtime-api" }
+cfa4-ai-model-registry = { path = "crates/ai-model-registry" }
 cfa4-testkit = { path = "crates/testkit" }
 cfa4-gstreamer = { path = "crates/gstreamer" }
 cfa4-ffmpeg = { path = "crates/ffmpeg" }
