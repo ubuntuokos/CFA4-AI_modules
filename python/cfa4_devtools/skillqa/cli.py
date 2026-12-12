@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import audit, lifecycle, registry
+from . import audit, lifecycle, registry, report
 from .errors import SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
 from .gate import load_policy
 from .intake import read_skill
@@ -69,7 +69,15 @@ def _build_parser() -> _Parser:
         sub.add_argument("--override-reason", default=None)
         sub.add_argument("--reason", default=None)
         sub.add_argument("--json", action="store_true")
+    rep = verbs.add_parser("report", add_help=False)
+    rep.add_argument("target")
+    rep.add_argument("--format", choices=("json", "md"), default="json")
+    rep.add_argument("--policy", default=None)
+    rep.add_argument("--registry", default=None)
+    rep.add_argument("--json", action="store_true")
     lst = verbs.add_parser("list", add_help=False)
+    lst.add_argument("--stale", action="store_true")
+    lst.add_argument("--policy", default=None)
     lst.add_argument("--registry", default=None)
     lst.add_argument("--json", action="store_true")
     return parser
@@ -165,7 +173,22 @@ def run(argv: list[str]) -> dict[str, Any]:
             directory = registry.resolve_id(root, args.target)
             entry = registry.record_review(directory, args.reviewer, args.verdict, args.note)
             return _envelope(True, {"review": entry, "registry_path": str(directory)})
-        return _envelope(True, {"skills": registry.list_skills(root)})
+        if args.verb == "report":
+            directory = registry.resolve_id(root, args.target)
+            doc = report.build_report(directory, load_policy(Path(args.policy) if args.policy else None))
+            path = report.store_report(directory, doc)
+            data: dict[str, Any] = {"report": doc, "report_path": str(path)}
+            if args.format == "md":
+                data["markdown"] = report.render_markdown(doc)
+            return _envelope(True, data)
+        skills = registry.list_skills(root)
+        if args.stale:
+            policy = load_policy(Path(args.policy) if args.policy else None)
+            for row in skills:
+                latest = report.latest_report(root / row["input_sha256"])
+                row["stale_reasons"] = report.stale_reasons(latest, policy)
+            skills = [row for row in skills if row["stale_reasons"]]
+        return _envelope(True, {"skills": skills})
     except SkillQaError as exc:
         return _envelope(False, code=exc.code, detail=exc.detail)
     except Exception as exc:  # last resort: a bug here is an error envelope, never a traceback
