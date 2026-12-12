@@ -342,3 +342,22 @@ def test_pathological_lines_scan_in_linear_time(tmp_path: Path, text: str) -> No
     started = time.monotonic()
     assert _rules(_repo(tmp_path, {"scripts/gen.sh": text})) == []
     assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rule"),
+    [
+        ("Makefile", "all:\n\t@ curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
+        ("Makefile", "all:\n\t@curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
+        ("Makefile", "all:\n\t-@ curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
+        ("scripts/setup.sh", "/usr/bin/env curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
+        ("scripts/setup.sh", "/usr/bin/env micromamba shell init\n", "R5.6"),
+    ],
+)
+def test_recipe_prefix_blank_and_absolute_command_prefix(tmp_path: Path, path: str, text: str, rule: str) -> None:
+    assert _rules(_repo(tmp_path, {path: text})) == [rule]
+
+
+def test_yaml_list_item_is_not_a_recipe_prefix(tmp_path: Path) -> None:
+    text = "urls:\n  - curl https://example.org/ffmpeg.tar.xz\n"
+    assert _rules(_repo(tmp_path, {"config/mirrors.yaml": text})) == []

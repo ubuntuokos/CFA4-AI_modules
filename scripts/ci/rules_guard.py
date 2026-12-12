@@ -67,7 +67,8 @@ SHELL_STRIP = re.compile(
 # What can stand before the command word of a simple command: a workflow `run:` key (with an opening quote),
 # a Makefile recipe prefix (`@`, `-`, `+`), keywords and command prefixes, and variable assignments.
 RUN_KEY = re.compile(r"^\s*(?:-\s+)?run:\s*")
-RECIPE_PREFIX = re.compile(r"^\s*[@+-]+(?=\S)")
+# GNU make drops `@`, `-`, `+` and the blanks after them; a lone `- ` is a YAML list item, not a prefix.
+RECIPE_PREFIX = re.compile(r"^\s*(?=[@+-]*[@+]|-\S)[@+-]+\s*")
 COMMAND_PREFIXES = frozenset(
     {"then", "do", "else", "elif", "if", "while", "until", "sudo", "exec", "time", "xargs", "env", "RUN", "!"}
 )
@@ -308,11 +309,12 @@ def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False)
         word = []
         if not word_at_command:
             return False
-        if text_of_word in COMMAND_PREFIXES or ASSIGNMENT.match(text_of_word):
+        name = text_of_word.rsplit("/", 1)[-1]
+        if name in COMMAND_PREFIXES or ASSIGNMENT.match(text_of_word):
             expecting = True
             return False
         expecting = False
-        if text_of_word.rsplit("/", 1)[-1] not in tools:
+        if name not in tools:
             return False
         if not needs_argument:
             return True
