@@ -84,3 +84,4 @@ ignore = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+allow-git = ["https://github.com/ubuntuokos/CFA4-sdk"] # MIT OR Apache-2.0 worker protocol (cfa4-ai-protocol), pinned by rev; AI-MOVE 2a

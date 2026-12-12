@@ -163,6 +163,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("captions", 2),
     ("credits", 2),
     ("speech", 2),
+    ("speech-worker", 3),
     ("tts", 2),
     ("tts-text", 2),
     ("conlang", 2),

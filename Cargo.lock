@@ -1236,6 +1236,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-protocol"
+version = "0.2.0"
+source = "git+https://github.com/ubuntuokos/CFA4-sdk?rev=548b84c#548b84c211ff4eb2141039546e6accaea3436830"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cfa4-ai-runtime-api"
 version = "0.10.0"
 dependencies = [
@@ -2707,6 +2716,18 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tract-onnx",
+]
+
+[[package]]
+name = "cfa4-speech-worker"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-protocol",
+ "cfa4-project",
+ "cfa4-speech",
+ "cfa4-time",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
