@@ -291,6 +291,10 @@ program's file format, from its documentation and published source:
   `scripts/dev/gen-backlot-data.py` from the Debian `iso-codes` package (LGPL-2.1-or-later) and the IANA `tzdata` `iso3166.tab`
   (public domain); the source and date are in each file. `PySide6`/Qt 6 (LGPL-3.0) is compatible. GPL-only Qt modules are compatible with CFA4's
   licence as well, but must be listed in `NOTICE` when shipped.
+- Model manager (MM-F3c, D10): `llmfit-core` 1.1.22 (MIT, <https://github.com/AlexsJones/llmfit>), pinned with `=`, is used as a
+  library in `crates/ai-llmfit` for the fit verdict of language models only. Its `bench`, `providers`, `update` and `share`
+  modules are never called (a test checks this); its HTTP client `ureq` is already in the lockfile through `cfa4-fetch`. No code
+  is copied, so there is no row in the reused code register.
 - Packages must ship `LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE` and the licences of
   bundled fonts and programs.
 - Control surfaces (CFA4-CONTROL-SURFACE-001). No code is taken from Ardour, Mixxx, GIMP or

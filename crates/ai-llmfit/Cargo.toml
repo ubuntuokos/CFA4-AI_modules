@@ -1,0 +1,14 @@
+[package]
+name = "cfa4-ai-llmfit"
+description = "CFA4 model manager (MM-F3c): llmfit compute part (fit verdict for language models) as a library; no network, no provider, no update, no share"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+llmfit-core = "=1.1.22"
+serde = { workspace = true }
