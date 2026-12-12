@@ -92,6 +92,7 @@ pub mod short_clips;
 pub mod shortcut_presets;
 pub mod shortcuts;
 pub mod silence;
+mod skills;
 pub mod smart_cut;
 mod smart_cut_mpeg;
 mod smart_render;
