@@ -59,10 +59,9 @@ fn real_service_lifecycle_auth_and_shutdown() {
 fn sockets_of(pid: u32) -> Vec<(String, String, String)> {
     let mut inodes = std::collections::HashSet::new();
     for e in std::fs::read_dir(format!("/proc/{pid}/fd")).unwrap().flatten() {
-        if let Ok(t) = std::fs::read_link(e.path()) {
-            if let Some(i) = t.to_string_lossy().strip_prefix("socket:[").and_then(|r| r.strip_suffix(']')) {
-                inodes.insert(i.to_owned());
-            }
+        let Ok(t) = std::fs::read_link(e.path()) else { continue };
+        if let Some(i) = t.to_string_lossy().strip_prefix("socket:[").and_then(|r| r.strip_suffix(']')) {
+            inodes.insert(i.to_owned());
         }
     }
     let mut out = Vec::new();
