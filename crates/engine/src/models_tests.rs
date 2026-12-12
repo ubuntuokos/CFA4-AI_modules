@@ -65,3 +65,27 @@ fn nothing_is_chosen_by_default_in_a_new_session_listing_suggests_only() {
     let r = s.execute("models.stores", json!({})).unwrap();
     assert!(r["suggested"].is_null() || r["suggested"].as_str().unwrap().ends_with("cfa4"));
 }
+
+#[test]
+fn chosen_stores_survive_a_restart_and_an_unmounted_root_stays_listed() {
+    let dir = tmp("persist");
+    let (a, gone) = (tmp("pa"), tmp("pgone"));
+    let prefs = dir.join("preferences.json");
+    let mut s = Session { prefs_path: Some(prefs.clone()), ..Session::default() };
+    s.execute("models.chooseStore", json!({"path": a})).unwrap();
+    let ig = s.execute("models.chooseStore", json!({"path": gone})).unwrap()["index"].as_u64().unwrap();
+    // The same root again does not add a second slot.
+    assert_eq!(s.execute("models.chooseStore", json!({"path": a})).unwrap()["index"], json!(0));
+    let mut s2 = Session { prefs_path: Some(prefs.clone()), ..Session::default() };
+    s2.prefs = crate::autosave::Preferences::load(&prefs);
+    let listed = s2.execute("models.stores", json!({})).unwrap();
+    assert_eq!(listed["stores"].as_array().unwrap().len(), 2);
+    // Unmount the second root: listed as unavailable, slot kept, moves refused, nothing deleted.
+    fs::remove_dir_all(&gone).unwrap();
+    let listed = s2.execute("models.stores", json!({})).unwrap();
+    assert_eq!(listed["stores"][ig as usize]["available"], json!(false));
+    assert_eq!(listed["stores"][0]["available"], json!(true));
+    let h = "a".repeat(64);
+    assert!(s2.execute("models.moveModel", json!({"hash": h, "from": 0, "to": ig})).is_err());
+    assert_eq!(s2.execute("models.stores", json!({})).unwrap()["stores"].as_array().unwrap().len(), 2);
+}
