@@ -16,6 +16,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+pub mod acceptance;
 pub mod catalog;
 pub mod error;
 pub mod format;
@@ -27,7 +28,9 @@ pub mod modelscan;
 pub mod record;
 pub mod relocate;
 pub mod state;
+pub mod suggest;
 
+pub use acceptance::{Acceptance, Acceptances, Scope};
 pub use catalog::{Catalog, Filter};
 pub use error::ModelError;
 pub use format::ModelFormat;
@@ -39,3 +42,4 @@ pub use modelscan::{Confinement, ModelscanRunner, parse_report};
 pub use record::{Artifact, ModelId, ModelRecord, Revision, Source};
 pub use relocate::{Moved, move_all, move_model};
 pub use state::{ModelState, SourceStatus, SourceTrust};
+pub use suggest::{Card, Suggestion, suggest};
