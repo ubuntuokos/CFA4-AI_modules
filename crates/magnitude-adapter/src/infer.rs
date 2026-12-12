@@ -194,4 +194,33 @@ mod tests {
         ));
         assert!(parse_sse_line("data: {oops", 0).is_err());
     }
+
+    /// F7: hostile stream events and completion bodies never panic.
+    #[test]
+    fn sse_and_completion_survive_random_and_mutated_input() {
+        let mut st = 0x0BAD_C0DE_1234_5678u64;
+        let mut next = || {
+            st ^= st << 13;
+            st ^= st >> 7;
+            st ^= st << 17;
+            st
+        };
+        let valid = br#"data: {"choices":[{"delta":{"content":"a"},"finish_reason":null}],"usage":{"prompt_tokens":1}}"#.to_vec();
+        for _ in 0..20_000 {
+            let mut m = valid.clone();
+            for _ in 0..=(next() % 4) {
+                let i = (next() as usize) % m.len();
+                m[i] = next().to_le_bytes()[0];
+            }
+            if next() % 3 == 0 {
+                m.truncate((next() as usize) % valid.len());
+            }
+            let _ = parse_sse_line(&String::from_utf8_lossy(&m), 0);
+            let _ = parse_completion(&"j".into(), &m, 0);
+            let n = (next() % 120) as usize;
+            let rnd: Vec<u8> = (0..n).map(|_| next().to_le_bytes()[0]).collect();
+            let _ = parse_sse_line(&String::from_utf8_lossy(&rnd), 0);
+            let _ = parse_completion(&"j".into(), &rnd, 0);
+        }
+    }
 }

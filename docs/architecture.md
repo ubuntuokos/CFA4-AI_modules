@@ -27,7 +27,7 @@ Design principles:
  L6  apps/cfa4 · apps/cfa4-cli · apps/cfa4-studio-host · apps/cfa4-fetch
  L5  ui-egui · automation · store (cfa4-store) · tcsync-io · surface · surface-adapters · platform · gstreamer (cfa4-gstreamer, optional) · ffmpeg (cfa4-ffmpeg, optional) · obs (cfa4-obs)
  L4  engine
- L3  render · gpu · export · golden (test-only)
+ L3  render · gpu · export · speech-worker · golden (test-only)
  L2  edit · objtrack · codecs · interchange · captions · credits · speech · tts · tts-text · conlang
  L1  frame · media · project · audio-dsp · text · accel
  L0  foundation: time · geom · color · bitstream · testkit (dev-dependency only)
@@ -152,6 +152,7 @@ Crates are named `cfa4-<dir>` (`crates/time` is `cfa4-time`); new CFA4 crates ar
 | `objtrack` | L2 | `cfa4-objtrack`: multi-object box tracking for Object Mask: IoU, constant-velocity Kalman filter, Hungarian assignment and the SORT tracker; pure Rust, depends on `cfa4-geom` only ([README](../crates/objtrack/README.md)) |
 | `credits` | L2 | credits sequences from a spreadsheet: CSV/TSV reader, page / content / letter styles, layout into graphic clips (rolls and cards) ([README](../crates/credits/README.md), [credits.md](credits.md)) |
 | `speech` | L2 | speech-to-text: `Transcriber` trait, Whisper model catalogue (downloads run in `cfa4-fetch`), pure-Rust Whisper inference on candle with word timestamps (feature `whisper`), speaker labelling ([transcripts.md](transcripts.md)) |
+| `speech-worker` | L3 | AI-MOVE 2a: the speech worker binary; serves `Transcriber` (Whisper, feature `whisper`) over the CFA4 AI worker protocol v3 of `cfa4-sdk`; audio in and transcript JSON out through shared memory; no network, no download ([plan](plans/CFA4-AI-MODULES-ATHELYEZES-001.md)) |
 | `tts` | L2 | text to speech: `Voice` trait, voice catalogue, pause markers, built-in formant voices; Kokoro-82M natural voices on candle and their pinned package catalogue (feature `kokoro`). Same-layer edge to `tts-text` |
 | `tts-text` | L2 | text front end for narration: normalizer (numbers, money, dates, acronyms, pauses) and English pronunciation (CMUdict + letter-to-sound) to Kokoro phonemes |
 | `conlang` | L2 | constructed-language generator (`AU-060`): seeded sound system, romanization and IPA, vocabulary with sound changes and a real-word filter, grammar sketch, eSpeak NG pronunciation files; serde stored form validated on load. No AI, no UI |

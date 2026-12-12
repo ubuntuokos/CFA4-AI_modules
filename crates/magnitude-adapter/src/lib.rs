@@ -1,12 +1,14 @@
 //! Magnitude adapter (plan F2/F4): the engine-agnostic runtime traits over the supervised
 //! Magnitude service. Lifecycle, health, device probe (verified on the real service) and, in F4,
 //! text/chat inference, streaming, cancellation and deadlines (verified against a fake service
-//! only: Blocked on a real model). Model load/unload still return `AdapterIncompatible`:
-//! nothing here claims a capability it has not shown.
+//! only: Blocked on a real model). Model load/unload exist only with a registry attached
+//! ([`MagnitudeRuntime::with_registry`]): they are an admission gate, not a weights warm-up
+//! (Blocked on a real GGUF). Without a registry they return `AdapterIncompatible`.
 //!
 //! No upstream type leaves this crate; the service is reached only through the supervisor's
 //! loopback origin and private token.
 
+mod gate;
 mod http;
 mod infer;
 
@@ -179,6 +181,9 @@ pub struct MagnitudeRuntime {
     inner: Arc<Mutex<Inner>>,
     /// Cancellation handles of the jobs in flight (for `cancel_job`).
     jobs: Arc<Mutex<HashMap<JobId, CancellationToken>>>,
+    /// Model admission gate; `None` until [`MagnitudeRuntime::with_registry`] (then model
+    /// load/unload stay `AdapterIncompatible` and submit is not gated).
+    gate: Option<Arc<gate::Gate>>,
 }
 
 /// Default overall deadline when the request names none.
@@ -195,7 +200,15 @@ struct Inner {
 impl MagnitudeRuntime {
     pub fn new(install: MagnitudeInstall) -> Self {
         let state = if install.binary().is_some_and(|b| b.is_file()) { RuntimeState::Disabled } else { RuntimeState::NotInstalled };
-        Self { install, inner: Arc::new(Mutex::new(Inner { state, service: None, version: None })), jobs: Arc::new(Mutex::new(HashMap::new())) }
+        Self { install, inner: Arc::new(Mutex::new(Inner { state, service: None, version: None })), jobs: Arc::new(Mutex::new(HashMap::new())), gate: None }
+    }
+
+    /// Same runtime with the model gate on: `load_model` admits only models the registry says are
+    /// ready, and `submit` refuses models that were not admitted.
+    #[must_use]
+    pub fn with_registry(mut self, registry: Arc<dyn ModelRegistry>) -> Self {
+        self.gate = Some(Arc::new(gate::Gate::new(registry)));
+        self
     }
 
     fn lock(inner: &Mutex<Inner>) -> std::sync::MutexGuard<'_, Inner> {
@@ -233,6 +246,9 @@ impl InferenceRuntime for MagnitudeRuntime {
         config.validate()?;
         if !config.enabled {
             return Err(RuntimeError::RuntimeUnavailable);
+        }
+        if let Some(g) = &self.gate {
+            g.set_max_resident(config.max_resident_models);
         }
         let inner = self.inner.clone();
         let install = self.install.clone();
@@ -312,16 +328,29 @@ impl InferenceRuntime for MagnitudeRuntime {
         .map_err(|e| RuntimeError::Internal(e.to_string()))?
     }
 
-    async fn load_model(&self, _m: &ModelId, _d: Option<DeviceId>, _c: CancellationToken) -> Result<ModelStatus, RuntimeError> {
-        Err(not_yet("model loading"))
+    async fn load_model(&self, m: &ModelId, device: Option<DeviceId>, cancel: CancellationToken) -> Result<ModelStatus, RuntimeError> {
+        let Some(g) = &self.gate else { return Err(not_yet("model loading (no model registry attached)")) };
+        if cancel.is_cancelled() {
+            return Err(RuntimeError::Cancelled);
+        }
+        if !matches!(Self::lock(&self.inner).state, RuntimeState::Ready) {
+            return Err(RuntimeError::RuntimeUnavailable);
+        }
+        g.admit(m, device.as_ref()).await
     }
 
-    async fn unload_model(&self, _m: &ModelId) -> Result<(), RuntimeError> {
-        Err(not_yet("model unloading"))
+    async fn unload_model(&self, m: &ModelId) -> Result<(), RuntimeError> {
+        match &self.gate {
+            Some(g) => g.release(m),
+            None => Err(not_yet("model unloading (no model registry attached)")),
+        }
     }
 
     async fn submit(&self, r: InferenceRequest, cancel: CancellationToken) -> Result<InferenceResponse, RuntimeError> {
         let body = infer::build_body(&r, false)?;
+        if let Some(g) = &self.gate {
+            g.require_admitted(&r.model_id)?;
+        }
         let (inner, jobs) = (self.inner.clone(), self.jobs.clone());
         let child = register_job(&jobs, &r.job_id, &cancel)?;
         let (job_id, deadline) = (r.job_id.clone(), r.deadline_ms.map_or(DEFAULT_DEADLINE, Duration::from_millis));
@@ -347,6 +376,9 @@ impl InferenceRuntime for MagnitudeRuntime {
 
     async fn submit_stream(&self, r: InferenceRequest, cancel: CancellationToken) -> Result<InferenceStream, RuntimeError> {
         let body = infer::build_body(&r, true)?;
+        if let Some(g) = &self.gate {
+            g.require_admitted(&r.model_id)?;
+        }
         let (inner, jobs) = (self.inner.clone(), self.jobs.clone());
         let child = register_job(&jobs, &r.job_id, &cancel)?;
         let deadline = r.deadline_ms.map_or(DEFAULT_DEADLINE, Duration::from_millis);
@@ -427,6 +459,9 @@ impl InferenceRuntime for MagnitudeRuntime {
     }
 
     async fn shutdown(&self) -> Result<(), RuntimeError> {
+        if let Some(g) = &self.gate {
+            g.clear();
+        }
         let inner = self.inner.clone();
         tokio::task::spawn_blocking(move || {
             let service = {

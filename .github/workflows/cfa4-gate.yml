@@ -50,7 +50,7 @@ jobs:
       - name: cargo fmt --check (same crate set as `cargo xtask fmt-check`, vendor snapshots excluded)
         run: |
           mapfile -t pkgs < <(cargo metadata --no-deps --locked --format-version 1 \
-            | jq -r '.packages[].name | select(. != "cfa4-docpath" and . != "cfa4-ui") | "--package=" + .')
+            | jq -r '.packages[].name | select(. != "cfa4-docpath" and . != "cfa4-ui" and . != "cfa4-ai-protocol") | "--package=" + .')
           cargo fmt --check "${pkgs[@]}"
 
   rust-deps:
