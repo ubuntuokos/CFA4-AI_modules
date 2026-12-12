@@ -244,6 +244,7 @@ const NOT_CODECS: &[&str] = &[
     "media",
     "metrics",
     "mi",
+    "magnitude-adapter",
     "accel",
     "ai-models",
     "conlang",
