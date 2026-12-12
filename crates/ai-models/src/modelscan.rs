@@ -114,9 +114,18 @@ pub fn parse_report(exit_code: Option<i32>, report: &str) -> ScanOutcome {
 
 impl Scanner for ModelscanRunner {
     fn scan(&self, path: &Path) -> ScanOutcome {
-        let mut child = match self.command(path).spawn() {
-            Ok(c) => c,
-            Err(e) => return ScanOutcome::Error(format!("cannot start the scanner: {e}")),
+        // A freshly installed program can be briefly "busy" (ETXTBSY) while another thread still
+        // holds the write handle; a few short retries cover that.
+        let mut tries = 0;
+        let mut child = loop {
+            match self.command(path).spawn() {
+                Ok(c) => break c,
+                Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 20 => {
+                    tries += 1;
+                    std::thread::sleep(Duration::from_millis(25));
+                }
+                Err(e) => return ScanOutcome::Error(format!("cannot start the scanner: {e}")),
+            }
         };
         let Some(out) = child.stdout.take() else {
             let _ = child.kill();
