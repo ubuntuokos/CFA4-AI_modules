@@ -172,6 +172,11 @@ def test_new_font_file_fails_unless_allowed(tmp_path: Path) -> None:
         ("scripts/setup.sh", "conda create -n cfa4 python=3.12\n"),
         (".github/workflows/x.yml", "      - uses: conda-incubator/setup-miniconda@v3\n"),
         ("Dockerfile", "RUN micromamba install -y numpy\n"),
+        ("scripts/setup.sh", "conda config --set auto_activate_base false\n"),
+        ("scripts/setup.sh", "conda init bash\n"),
+        ("scripts/setup.sh", "mamba shell init\n"),
+        ("scripts/setup.sh", 'eval "$(conda shell.bash hook)"\n'),
+        (".github/workflows/x.yml", "      - run: micromamba config append channels conda-forge\n"),
     ],
 )
 def test_conda_fails(tmp_path: Path, name: str, content: str) -> None:
@@ -192,6 +197,9 @@ def test_conda_fails(tmp_path: Path, name: str, content: str) -> None:
         "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ARM64]\n",
         "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner:\n"
         "          - ubuntu-26.04\n          - macos-15\n",
+        'jobs:\n  a:\n    "runs-on": [self-hosted, Linux, ARM64]\n',
+        "jobs:\n  a:\n    'runs-on':\n      - self-hosted\n      - ARM64\n    steps: []\n",
+        'jobs:\n  a:\n    "runs-on": ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [macos-15]\n',
     ],
 )
 def test_foreign_platform_workflow_fails(tmp_path: Path, content: str) -> None:
@@ -233,3 +241,20 @@ def test_untracked_files_are_ignored(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"a.txt": "x\n"})
     (repo / "Untracked.ttf").write_bytes(b"\0")
     assert _rules(repo) == []
+
+
+def test_conda_prose_in_a_comment_passes(tmp_path: Path) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": "# conda is never used here\necho ok\n"})) == []
+
+
+def test_runs_on_text_inside_a_run_block_passes(tmp_path: Path) -> None:
+    workflow = (
+        "jobs:\n  a:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: |\n"
+        "          cat > cfg.yml <<'EOF'\n          runs-on: serial\n          EOF\n"
+    )
+    assert _rules(_repo(tmp_path, {".github/workflows/x.yml": workflow})) == []
+
+
+def test_real_runs_on_serial_still_fails(tmp_path: Path) -> None:
+    workflow = "jobs:\n  a:\n    runs-on: serial\n    steps:\n      - run: echo ok\n"
+    assert _rules(_repo(tmp_path, {".github/workflows/x.yml": workflow})) == ["R5.1"]

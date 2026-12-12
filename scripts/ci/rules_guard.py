@@ -73,8 +73,14 @@ FETCH_CMD = re.compile(
 # Every URL on a curl/wget line is checked (one command can download several files).
 ANY_URL = re.compile(r"\bhttps?://([^/\s\"'`:]+)(\S*)")
 CONDA_CMD = re.compile(r"\b(?:conda|mamba|micromamba)\s+(?:install|create|env|activate|run|update)\b")
+# A conda-family tool used as a command, whatever the subcommand (init, config, shell hooks, and so on).
+CONDA_RUN = re.compile(
+    r"(?:^|^\s*(?:-\s+)?run:|[;&|(`@]|\$\(|\b(?:then|do|else|if|while|until|sudo|exec|time|xargs|env|RUN)\s|!\s)"
+    r"\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:\S*/)?(?:conda|mamba|micromamba)\s+[A-Za-z-]"
+)
 CONDA_ACTION = re.compile(r"uses:\s*[\"']?(?:conda-incubator/setup-miniconda|mamba-org/)")
-RUNS_ON = re.compile(r"^\s*runs-on:\s*(.+)$")
+RUNS_ON = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*(.+)$")
+RUNS_ON_BLOCK = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*$")
 FOREIGN_TARGET = re.compile(
     r"\b(?:windows-(?:latest|\d{4})|macos-(?:latest|\d+)|ubuntu-[\d.]+-arm|ubuntu-latest-arm"
     r"|aarch64-[a-z]|armv7-[a-z]|riscv64[a-z]*-[a-z]|[a-z0-9_]+-apple-darwin|[a-z0-9_]+-pc-windows"
@@ -373,7 +379,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
 def check_conda(path: str, text: str) -> list[Finding]:
     findings: list[Finding] = []
     for lineno, line in logical_lines(text):
-        if CONDA_CMD.search(line) or CONDA_ACTION.search(line):
+        if CONDA_CMD.search(line) or CONDA_RUN.search(line) or CONDA_ACTION.search(line):
             findings.append(Finding("R5.6", f"{path}:{lineno}", "conda/mamba is never used"))
     return findings
 
@@ -466,18 +472,6 @@ def check_workflow(path: str, text: str) -> list[Finding]:
             matchers[job] = re.compile(r"^\s*(?:-\s*)?(" + "|".join(re.escape(k) for k in keys) + r"):\s*(.*)$")
         matrix_key = matchers[job]
         code = line.split("#", 1)[0]
-        runs_on = RUNS_ON.match(code)
-        if runs_on and runs_on.group(1).strip():
-            value = runs_on.group(1).strip().strip("\"'")
-            if not runner_ok(value):
-                findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{value}` is not an Ubuntu x86_64 runner"))
-        elif code.strip() == "runs-on:":
-            labels = block_labels(lines, lineno - 1)
-            value = "[" + ", ".join(labels) + "]" if labels else ""
-            ok = labels is not None and ((len(labels) == 1 and runner_ok(labels[0])) or self_hosted_x64(value))
-            if not ok:
-                shown = value or "(no readable label)"
-                findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{shown}` is not an Ubuntu x86_64 runner"))
         # Only keys under `strategy.matrix` are matrix values (not `env.runner`, nor text in a `run: |`).
         in_scalar = False
         if code.strip():
@@ -498,6 +492,19 @@ def check_workflow(path: str, text: str) -> list[Finding]:
                     if rest.startswith(("|", ">")):
                         scalar_indent = indent
                     parents.append((indent, name))
+        # A `runs-on:` inside a block scalar (`run: |` heredoc text) is not a runner setting.
+        runs_on = None if in_scalar else RUNS_ON.match(code)
+        if runs_on and runs_on.group(1).strip():
+            value = runs_on.group(1).strip().strip("\"'")
+            if not runner_ok(value):
+                findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{value}` is not an Ubuntu x86_64 runner"))
+        elif not in_scalar and RUNS_ON_BLOCK.match(code):
+            labels = block_labels(lines, lineno - 1)
+            value = "[" + ", ".join(labels) + "]" if labels else ""
+            ok = labels is not None and ((len(labels) == 1 and runner_ok(labels[0])) or self_hosted_x64(value))
+            if not ok:
+                shown = value or "(no readable label)"
+                findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{shown}` is not an Ubuntu x86_64 runner"))
         matrix = matrix_key.match(code) if matrix_indent is not None and not in_scalar else None
         if matrix and not RUNS_ON.match(code):
             key, raw = matrix.group(1), matrix.group(2).strip()
