@@ -24,3 +24,4 @@ class SkillQaError(Exception):
         self.code = code
         self.detail = detail
 SKILLQA_POLICY_INVALID = "SKILLQA_POLICY_INVALID"
+SKILLQA_REVIEW_INVALID = "SKILLQA_REVIEW_INVALID"
