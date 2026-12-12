@@ -246,6 +246,7 @@ const NOT_CODECS: &[&str] = &[
     "mi",
     "ai-llmfit",
     "ai-model-registry",
+    "ai-service",
     "magnitude-adapter",
     "accel",
     "ai-models",

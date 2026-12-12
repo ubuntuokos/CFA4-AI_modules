@@ -1,0 +1,7 @@
+//! CFA4 AI service: the editor reaches the inference runtime only through this separate process
+//! (owner decision 2026-12-12). It listens on loopback only, requires a bearer token on every
+//! route except `/health`, never downloads anything, and exposes no human-only action: the
+//! licence acceptance is deliberately absent from this API (R5.12).
+
+pub mod api;
+pub mod server;
