@@ -9,6 +9,16 @@
 
 Új elemző először report-only; blokkolóvá tenni a találatok rendezése után, külön tulajdonosi döntéssel lehet.
 
+## Elemzők és súlyosságuk
+| Elemző | Hatás PR-on |
+|---|---|
+| rustfmt, cargo-deny, Ruff, mypy, actionlint, zizmor, Semgrep, suppressions | blokkol |
+| OSV-Scanner (`cfa4-security`, PR) | blokkol, csak a PR által hozott új sérülékenységre |
+| Bandit, Cppcheck, pip-audit, Python licencek | report-only: REVIEW REQUIRED |
+| Lizard (komplexitás, duplikáció) | csak jelentés, soha nem jelez |
+
+A jelentések artifactként 30 napig megmaradnak; a CodeQL és Semgrep SARIF a Security fülön.
+
 ## Elfogadott találat (hamis pozitív vagy vállalt kockázat)
 Csak indokkal, a találat helyén, ugyanabban a sorban `reason: <miért biztonságos>`:
 

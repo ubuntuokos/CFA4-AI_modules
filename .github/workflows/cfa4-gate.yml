@@ -31,6 +31,9 @@ env:
   ZIZMOR_VERSION: "1.32.0"
   ACTIONLINT_PY_VERSION: "1.7.12.25"
   BANDIT_VERSION: "1.8.6"
+  PIP_AUDIT_VERSION: "2.10.1"
+  LIZARD_VERSION: "1.26.1"
+  PIP_LICENSES_VERSION: "5.0.0"
 
 jobs:
   rust-fmt:
@@ -227,6 +230,84 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  python-deps:
+    # Report-only: known vulnerabilities (pip-audit, hash-pinned lockfile) and licences that are
+    # not GPL-3 compatible (AGPL, SSPL, proprietary; AGENTS.md R3.2-R3.4).
+    name: Python dependencies (pip-audit, licences, report-only)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    outputs:
+      findings: ${{ steps.report.outputs.findings }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install the locked dependencies and the audit tools
+        run: |
+          python -m pip install --require-hashes -r requirements/linux-amd64.txt
+          python -m pip install "pip-audit==${PIP_AUDIT_VERSION}" "pip-licenses==${PIP_LICENSES_VERSION}"
+      - name: Audit and licences
+        id: report
+        run: |
+          found=false
+          if ! pip-audit -r requirements/linux-amd64.txt --require-hashes --disable-pip > pip-audit.txt 2>&1; then
+            found=true
+          fi
+          pip-licenses --format=csv --with-urls > licences.csv
+          if grep -iE 'AGPL|SSPL|proprietary|commercial|unknown' licences.csv > licences-flagged.txt; then
+            found=true
+          fi
+          echo "findings=$found" >> "$GITHUB_OUTPUT"
+          { echo "### Python dependencies (report-only)"; echo '```'; tail -n 40 pip-audit.txt;
+            echo "--- licences needing a look ---"; cat licences-flagged.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-deps-report
+          path: |
+            pip-audit.txt
+            licences.csv
+            licences-flagged.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
+  complexity:
+    # Report only, never blocks and never raises REVIEW REQUIRED: cyclomatic complexity over 30
+    # and duplicated code (Lizard), Python and C/C++.
+    name: Complexity and duplication (Lizard, report-only)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Lizard
+        run: |
+          python -m pip install "lizard==${LIZARD_VERSION}"
+          lizard -l python -l cpp -C 30 -w python crates workers scripts packaging > complexity.txt || true
+          lizard -l python -l cpp -Eduplicate python crates workers scripts packaging > duplication.txt || true
+          { echo "### Complexity (CCN over 30) and duplication, report-only";
+            echo '```'; grep -c 'warning:' complexity.txt || true; tail -n 20 duplication.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: complexity-report
+          path: |
+            complexity.txt
+            duplication.txt
+          retention-days: 30
+
   workflows:
     name: Workflow security (actionlint, zizmor)
     runs-on: ubuntu-26.04
@@ -274,7 +355,7 @@ jobs:
   cfa4-gate:
     name: cfa4-gate
     if: always()
-    needs: [rust-fmt, rust-deps, python, python-typing, workflows, agents-core, suppressions, python-security, c-cpp, rules-guard]
+    needs: [rust-fmt, rust-deps, python, python-typing, workflows, agents-core, suppressions, python-security, c-cpp, python-deps, rules-guard]
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:

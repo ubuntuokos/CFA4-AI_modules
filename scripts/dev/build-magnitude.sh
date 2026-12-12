@@ -5,8 +5,13 @@
 # - fetches only the pinned commit, checks commit, tree and `git archive` SHA-256 against
 #   packaging/magnitude-version.env (a mismatch stops the build);
 # - builds with `cargo build --locked --release` under the upstream's own toolchain;
-# - --verify-repro builds twice in two different directories (paths remapped) and compares
-#   the binary SHA-256. The result is printed, never assumed.
+# - --verify-repro builds twice, one after the other, in the SAME directory ($OUT/build,
+#   paths also remapped) from a clean source and target, and compares the binary SHA-256.
+#   Measured 2026-12-11: two DIFFERENT directories give different binaries (path-dependent
+#   crate metadata), so the build path is part of the recipe. The result is printed, never assumed.
+#   Measured 2026-12-12: even in the same directory two builds differ (build A 6c8eb04d..., build B
+#   a7de42e2...). The build is NOT reproducible; owner decision 2026-12-12: continue and pin the
+#   hash of the binary actually shipped (CFA4_MAGNITUDE_BINARY_SHA256) instead of claiming it.
 # Never downloads a model. Network is used only to fetch the pinned source and crates.
 set -euo pipefail
 
@@ -38,8 +43,9 @@ fetch_source() { # $1 = destination
   [ "$sum" = "$CFA4_MAGNITUDE_ARCHIVE_SHA256" ] || { echo "archive sha256 mismatch: $sum" >&2; exit 1; }
 }
 
-build_once() { # $1 = build dir; prints the binary sha256
+build_once() { # $1 = build dir; prints the binary sha256 (clean source and target each time)
   local dir="$1"
+  rm -rf "$dir/target"
   fetch_source "$dir/src"
   (
     cd "$dir/src/inference"
@@ -48,13 +54,17 @@ build_once() { # $1 = build dir; prints the binary sha256
     # Like the upstream's own release build: no ambient flags, no target-cpu (baseline CPU),
     # DWARF stripped; plus path remapping so two build directories give the same binary.
     export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$dir=/build"$'\x1f'"-C"$'\x1f'"strip=debuginfo"
+    # The native C/C++ sources embed absolute __FILE__ paths; rustc remapping does not reach them.
+    export CFLAGS="-ffile-prefix-map=$dir=/build -fdebug-prefix-map=$dir=/build"
+    export CXXFLAGS="$CFLAGS"
     export SOURCE_DATE_EPOCH=0
     cargo build --locked --release -p "$CFA4_MAGNITUDE_CARGO_PACKAGE" >&2
   )
   sha256sum "$dir/target/release/$CFA4_MAGNITUDE_BINARY" | cut -d' ' -f1
 }
 
-a="$(build_once "$out/build-a")"
+a="$(build_once "$out/build")"
+cp "$out/build/target/release/$CFA4_MAGNITUDE_BINARY" "$out/$CFA4_MAGNITUDE_BINARY.a"
 echo "build A sha256: $a"
 
 # The service starts only from an "installation" (installation.json, bin/, runtime/,
@@ -62,7 +72,7 @@ echo "build A sha256: $a"
 # repositories; making it is the ONLY network use besides the sources and crates, it happens
 # here at build time (owner decision 2026-12-11), never at run time, and no weights are fetched.
 make_installation() {
-  local dir="$out/build-a" inst="$out/installation"
+  local dir="$out/build" inst="$out/installation"
   local bundle="$out/catalog/model-planner-inputs.bundle"
   mkdir -p "$out/catalog" "$out/catalog-cache"
   if [ ! -s "$bundle" ]; then
@@ -76,6 +86,11 @@ make_installation() {
   if [ -n "${CFA4_MAGNITUDE_CATALOG_BUNDLE_SHA256:-}" ] && [ "$sum" != "$CFA4_MAGNITUDE_CATALOG_BUNDLE_SHA256" ]; then
     echo "catalog bundle sha256 differs from packaging/magnitude-version.env" >&2; exit 1
   fi
+  local bsum; bsum="$(sha256sum "$dir/target/release/$CFA4_MAGNITUDE_BINARY" | cut -d' ' -f1)"
+  echo "binary sha256: $bsum"
+  if [ -n "${CFA4_MAGNITUDE_BINARY_SHA256:-}" ] && [ "$bsum" != "$CFA4_MAGNITUDE_BINARY_SHA256" ]; then
+    echo "binary sha256 differs from the pinned CFA4_MAGNITUDE_BINARY_SHA256 (the build is not reproducible)" >&2; exit 1
+  fi
   rm -rf "$inst"; mkdir -p "$inst/bin" "$inst/runtime" "$inst/catalog"
   install -m 0755 "$dir/target/release/$CFA4_MAGNITUDE_BINARY" "$inst/bin/$CFA4_MAGNITUDE_BINARY"
   install -m 0644 "$bundle" "$inst/catalog/model-planner-inputs.bundle"
@@ -86,7 +101,7 @@ make_installation() {
 }
 make_installation
 if [ "$verify" = 1 ]; then
-  b="$(build_once "$out/build-b")"
+  b="$(build_once "$out/build")"
   echo "build B sha256: $b"
   if [ "$a" = "$b" ]; then echo "REPRODUCIBLE: yes"; else echo "REPRODUCIBLE: NO (binaries differ)"; exit 3; fi
 fi

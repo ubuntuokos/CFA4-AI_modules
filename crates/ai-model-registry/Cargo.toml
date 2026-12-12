@@ -1,0 +1,17 @@
+[package]
+name = "cfa4-ai-model-registry"
+description = "CFA4 local model registry for the runtime API (MAGNITUDE-RUNTIME-ADOPTION-001 F3): register user-supplied local files, size and SHA-256 checks, licence gate, resource estimate; no network, no download"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-ai-runtime-api = { workspace = true }
+async-trait = "0.1.92"
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["rt", "macros"] }

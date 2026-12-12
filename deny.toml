@@ -49,6 +49,9 @@ allow = [
 exceptions = [
     # Default UI fonts embedded by egui.
     { allow = ["OFL-1.1", "Ubuntu-font-1.0"], crate = "epaint_default_fonts" },
+    # Mozilla CA root list as data (CDLA-Permissive-2.0, a permissive data licence), pulled in by ureq
+    # through llmfit-core (cfa4-ai-llmfit, MM-F3c). Never used for code; owner to confirm in the PR.
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
 ]
 
 [licenses.private]
