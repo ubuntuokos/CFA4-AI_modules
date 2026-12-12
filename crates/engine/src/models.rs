@@ -8,61 +8,72 @@
 //! | `models.fit` | the llmfit verdict of a language model on the given hardware (no network; unknown model = unknown) |
 //!
 //! Nothing here downloads. There is no default store: until the user chooses one, import and download
-//! are refused (AC-25). The chosen stores live in memory for the session; saving them next to the
-//! `ai.model*` tables is a later step.
+//! are refused (AC-25). The chosen store roots are saved in the user preferences (`modelStores`), so
+//! they survive a restart. A root that is not mounted stays in the list as unavailable: it is never
+//! dropped and never indexed (plan §3); its slot (index) is kept.
 
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use cfa4_ai_llmfit::{Engine, Hardware, ModelKind};
-use cfa4_ai_models::{Sha256Hex, StoreLocation, Stores, location, move_model};
+use cfa4_ai_models::{Sha256Hex, StoreLocation, location, move_model};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, f64_p, str_p, u64_p};
 use crate::{EngineError, Result, Session};
 
-fn stores() -> MutexGuard<'static, Stores> {
-    static S: OnceLock<Mutex<Stores>> = OnceLock::new();
-    S.get_or_init(|| Mutex::new(Stores::new())).lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 fn model_err(cmd: &str, e: impl std::fmt::Display) -> EngineError {
     bad(cmd, e.to_string())
 }
 
-fn list(_: &mut Session, _: &Value) -> Result<Value> {
-    let s = stores();
+fn list(s: &mut Session, _: &Value) -> Result<Value> {
     let rows: Vec<Value> = s
-        .all()
+        .prefs
+        .model_stores
         .iter()
         .enumerate()
-        .map(|(i, l)| json!({"index": i, "root": l.root().to_string_lossy(), "freeBytes": location::free_space(l.root()).ok()}))
+        .map(|(i, root)| {
+            let p = Path::new(root);
+            let available = p.is_dir();
+            json!({"index": i, "root": root, "available": available, "freeBytes": if available { location::free_space(p).ok() } else { None }})
+        })
         .collect();
     let suggested = location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref());
     Ok(json!({"stores": rows, "chosen": !rows.is_empty(), "suggested": suggested.map(|p| p.to_string_lossy().to_string())}))
 }
 
-fn choose(_: &mut Session, p: &Value) -> Result<Value> {
+fn choose(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("models.chooseStore", "`path` is required"))?;
     let loc = StoreLocation::choose(Path::new(path), u64_p(p, "neededBytes").unwrap_or(0)).map_err(|e| model_err("models.chooseStore", e))?;
-    let mut s = stores();
-    s.add(loc.clone());
-    let index = s.all().iter().position(|l| *l == loc).unwrap_or(0);
-    Ok(json!({"index": index, "root": loc.root().to_string_lossy()}))
+    let root = loc.root().to_string_lossy().to_string();
+    let index = match s.prefs.model_stores.iter().position(|r| *r == root) {
+        Some(i) => i,
+        None => {
+            let mut prefs = s.prefs.clone();
+            prefs.model_stores.push(root.clone());
+            s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
+            s.prefs.model_stores.len().saturating_sub(1)
+        }
+    };
+    Ok(json!({"index": index, "root": root}))
 }
 
 fn index_p(p: &Value, key: &str, cmd: &str) -> Result<usize> {
     u64_p(p, key).and_then(|v| usize::try_from(v).ok()).ok_or_else(|| bad(cmd, format!("`{key}` (a store index) is required")))
 }
 
-fn move_cmd(_: &mut Session, p: &Value) -> Result<Value> {
+/// The store at a saved slot, re-checked now; an unmounted root is refused, not removed.
+fn open_store(s: &Session, index: usize, cmd: &str) -> Result<StoreLocation> {
+    let root = s.prefs.model_stores.get(index).ok_or_else(|| bad(cmd, "no such store: the user must choose one first"))?;
+    StoreLocation::choose(Path::new(root), 0).map_err(|e| model_err(cmd, format!("store `{root}` is unavailable: {e}")))
+}
+
+fn move_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "models.moveModel";
     let hash = Sha256Hex::parse(str_p(p, "hash").unwrap_or("")).map_err(|e| model_err(C, e))?;
     let (from, to) = (index_p(p, "from", C)?, index_p(p, "to", C)?);
-    let s = stores();
-    let (a, b) = (s.require(from).map_err(|e| model_err(C, e))?, s.require(to).map_err(|e| model_err(C, e))?);
+    let (a, b) = (open_store(s, from, C)?, open_store(s, to, C)?);
     // No model use is tracked in the engine yet; the caller must not move a model that a job runs.
-    let moved = move_model(a, b, &hash, &|_| false).map_err(|e| model_err(C, e))?;
+    let moved = move_model(&a, &b, &hash, &|_| false).map_err(|e| model_err(C, e))?;
     Ok(json!({"hash": hash.as_str(), "result": format!("{moved:?}")}))
 }
 
