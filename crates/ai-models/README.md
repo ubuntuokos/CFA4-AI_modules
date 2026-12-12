@@ -13,4 +13,6 @@ MM-F3 (first part): `import` — `import_staged` checks size, SHA-256, the real 
 
 MM-F2c: `relocate` — explicit move of one model or a whole store between chosen stores (AC-25): hash-checked before and after, space check, refused while in use, never overwrites, source removed only after the target is verified. The PostgreSQL `ai.model*` tables are in `cfa4-store` (PG-3).
 
+MM-F3b: `modelscan` — `ModelscanRunner`, the real `Scanner`: the pinned ProtectAI modelscan runs in a closed child process (cleared environment, no stdin, own network namespace through `unshare --net`, never unconfined, time limit, output cap); exit codes and the JSON report map to `ScanOutcome` (no readable report or scan error is never `Clean`). Installing modelscan stays a later, user-approved step.
+
 Next: MM-F3 import, scan (modelscan, D11) and managed download; llmfit verdicts (D10, AC-27).
