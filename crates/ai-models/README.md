@@ -11,4 +11,6 @@ MM-F2 (first part): `location` — the user-chosen store (no silent default, fre
 
 MM-F3 (first part): `import` — `import_staged` checks size, SHA-256, the real format and structure of a staged file, runs the `Scanner` (modelscan, D11) for pickle and HDF5, then promotes, quarantines (findings, per-hash user override) or refuses (file stays in staging); no scanner installed means pickle/HDF5 import is refused, other formats work (AC-28).
 
-Next: PostgreSQL `ai.model*` tables (PG-3), explicit move of a store, per-model store choice; MM-F3 import, scan (modelscan, D11) and managed download; llmfit verdicts (D10, AC-27).
+MM-F2c: `relocate` — explicit move of one model or a whole store between chosen stores (AC-25): hash-checked before and after, space check, refused while in use, never overwrites, source removed only after the target is verified. The PostgreSQL `ai.model*` tables are in `cfa4-store` (PG-3).
+
+Next: MM-F3 import, scan (modelscan, D11) and managed download; llmfit verdicts (D10, AC-27).
