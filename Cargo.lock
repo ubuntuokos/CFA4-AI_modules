@@ -1225,6 +1225,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-model-registry"
+version = "0.10.0"
+dependencies = [
+ "async-trait",
+ "cfa4-ai-runtime-api",
+ "tokio",
+]
+
+[[package]]
 name = "cfa4-ai-models"
 version = "0.10.0"
 dependencies = [

@@ -1,0 +1,98 @@
+use std::io::Write;
+use std::path::PathBuf;
+
+use cfa4_ai_runtime_api::{ModelManifest, ModelRegistry, ModelState, RuntimeError, sha256_file};
+
+use crate::LocalModelRegistry;
+
+fn temp_file(tag: &str, bytes: &[u8]) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("cfa4-modelreg-{}-{tag}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let p = dir.join("m.gguf");
+    std::fs::File::create(&p).and_then(|mut f| f.write_all(bytes)).expect("write");
+    p
+}
+
+fn manifest(id: &str, path: PathBuf, bytes: &[u8], hash: bool) -> ModelManifest {
+    ModelManifest {
+        id: id.into(),
+        display_name: id.into(),
+        file_size_bytes: bytes.len() as u64,
+        sha256: hash.then(|| sha256_file(&path).expect("hash")),
+        local_path: path,
+        format: "gguf".into(),
+        source_uri: Some("https://example.org/never-opened".into()),
+        model_license: Some("Apache-2.0".into()),
+        accepted_license: false,
+        user_installed: true,
+        runtime_compatibility: vec!["magnitude".into()],
+        task_capabilities: vec!["text-generation".into()],
+    }
+}
+
+#[tokio::test]
+async fn licence_gates_ready_and_acceptance_is_explicit() {
+    let b = b"GGUF-test-bytes";
+    let reg = LocalModelRegistry::new();
+    let id = reg.register_local(manifest("m1", temp_file("lic", b), b, true)).await.expect("register");
+    assert_eq!(reg.inspect(&id).await.expect("inspect").state, ModelState::LicensePending);
+    reg.accept_license(&id).expect("accept");
+    assert_eq!(reg.inspect(&id).await.expect("inspect").state, ModelState::Ready);
+}
+
+#[tokio::test]
+async fn changed_file_is_a_hash_mismatch_and_a_deleted_file_is_missing() {
+    let b = b"original-bytes!!";
+    let path = temp_file("chg", b);
+    let reg = LocalModelRegistry::new();
+    let id = reg.register_local(manifest("m2", path.clone(), b, true)).await.expect("register");
+    reg.accept_license(&id).expect("accept");
+    assert_eq!(reg.inspect(&id).await.expect("i").state, ModelState::Ready);
+    std::fs::write(&path, b"tampered-bytes!!").expect("tamper");
+    assert_eq!(reg.inspect(&id).await.expect("i").state, ModelState::HashMismatch);
+    std::fs::remove_file(&path).expect("rm");
+    assert_eq!(reg.inspect(&id).await.expect("i").state, ModelState::MissingFiles);
+}
+
+#[tokio::test]
+async fn bad_registrations_are_refused() {
+    let b = b"x";
+    let reg = LocalModelRegistry::new();
+    let path = temp_file("bad", b);
+    let mut m = manifest("m3", path.clone(), b, false);
+    m.user_installed = false;
+    assert!(matches!(reg.register_local(m).await, Err(RuntimeError::SecurityRejected(_))));
+    let mut m = manifest("m3", path.clone(), b, false);
+    m.local_path = PathBuf::from("relative/model.gguf");
+    assert!(matches!(reg.register_local(m).await, Err(RuntimeError::InvalidRequest(_))));
+    let ok = manifest("m3", path.clone(), b, false);
+    reg.register_local(ok.clone()).await.expect("first");
+    assert!(matches!(reg.register_local(ok).await, Err(RuntimeError::InvalidRequest(_))));
+}
+
+#[tokio::test]
+async fn unregister_keeps_the_file_and_unknown_ids_are_errors() {
+    let b = b"keepme";
+    let path = temp_file("unreg", b);
+    let reg = LocalModelRegistry::new();
+    let id = reg.register_local(manifest("m4", path.clone(), b, false)).await.expect("register");
+    reg.unregister(&id).await.expect("unregister");
+    assert!(path.exists(), "the user's file must stay");
+    assert!(reg.inspect(&id).await.is_err());
+    assert!(reg.unregister(&id).await.is_err());
+    assert!(reg.list().await.expect("list").is_empty());
+}
+
+#[tokio::test]
+async fn estimate_is_a_labelled_heuristic_and_has_no_vram_without_a_device() {
+    let b = vec![0u8; 1000];
+    let reg = LocalModelRegistry::new();
+    let id = reg.register_local(manifest("m5", temp_file("est", &b), &b, false)).await.expect("register");
+    let e = reg.assess(&id, None).await.expect("assess");
+    assert_eq!(e.model_bytes, 1000);
+    assert_eq!(e.estimated_ram_bytes, Some(1200));
+    assert_eq!(e.estimated_vram_bytes, None);
+    assert_eq!(e.confidence, cfa4_ai_runtime_api::EstimateConfidence::Heuristic);
+    let e = reg.assess(&id, Some("dev0".into())).await.expect("assess");
+    assert_eq!(e.estimated_vram_bytes, Some(1200));
+}
