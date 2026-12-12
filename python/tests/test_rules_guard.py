@@ -272,3 +272,19 @@ def test_many_semicolons_scan_in_linear_time(tmp_path: Path) -> None:
     started = time.monotonic()
     assert _rules(_repo(tmp_path, {"scripts/gen.py": text})) == []
     assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'TMP="$(mktemp)" curl -LO https://example.org/ffmpeg.tar.xz\n',
+        "TMP=$(mktemp) curl -LO https://example.org/ffmpeg.tar.xz\n",
+    ],
+)
+def test_download_after_substitution_assignment_fails(tmp_path: Path, line: str) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == ["R5.11"]
+
+
+def test_echoed_download_with_substitution_assignment_passes(tmp_path: Path) -> None:
+    line = 'echo "TMP=$(mktemp) curl -LO https://example.org/ffmpeg.tar.xz"\n'
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == []
