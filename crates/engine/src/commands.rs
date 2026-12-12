@@ -4043,6 +4043,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::proxies::commands());
     v.extend(crate::camera_proxies::commands());
     v.extend(crate::raw_adapter::commands());
+    v.extend(crate::skills::commands());
     v.extend(crate::short_clips::commands());
     v.extend(crate::marker_exports::commands());
     v.extend(crate::captions_titles::commands());

@@ -179,6 +179,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("ai-service", 4),
     ("interchange", 2),
     ("rawadapter", 2),
+    ("skills", 2),
     ("render", 3),
     ("render-contracts", 3),
     ("gpu", 3),
