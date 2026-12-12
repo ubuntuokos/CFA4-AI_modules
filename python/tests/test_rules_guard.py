@@ -350,6 +350,8 @@ def test_pathological_lines_scan_in_linear_time(tmp_path: Path, text: str) -> No
         ("Makefile", "all:\n\t@ curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
         ("Makefile", "all:\n\t@curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
         ("Makefile", "all:\n\t-@ curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
+        ("Makefile", "all:\n\t- curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
+        ("Makefile", "all:\n\t- mamba shell init\n", "R5.6"),
         ("scripts/setup.sh", "/usr/bin/env curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
         ("scripts/setup.sh", "/usr/bin/env micromamba shell init\n", "R5.6"),
     ],

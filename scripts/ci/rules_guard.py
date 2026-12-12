@@ -69,6 +69,8 @@ SHELL_STRIP = re.compile(
 RUN_KEY = re.compile(r"^\s*(?:-\s+)?run:\s*")
 # GNU make drops `@`, `-`, `+` and the blanks after them; a lone `- ` is a YAML list item, not a prefix.
 RECIPE_PREFIX = re.compile(r"^\s*(?=[@+-]*[@+]|-\S)[@+-]+\s*")
+# In a Makefile every recipe prefix, a lone `- ` too, is dropped before the command runs.
+MAKE_RECIPE_PREFIX = re.compile(r"^\s*[@+-]+\s*")
 COMMAND_PREFIXES = frozenset(
     {"then", "do", "else", "elif", "if", "while", "until", "sudo", "exec", "time", "xargs", "env", "RUN", "!"}
 )
@@ -261,7 +263,7 @@ class _Scope:
     word_at_command: bool
 
 
-def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False) -> bool:
+def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False) -> bool:
     """Whether one of `tools` is the command word of a simple command on the line.
 
     A linear, character-by-character shell scan (no backtracking regex): `;`, `&`, `|`, `(`, `)`, `$(` and
@@ -283,7 +285,7 @@ def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False)
             )
         text = text[start:]
     else:
-        text = RECIPE_PREFIX.sub("", text, count=1)
+        text = (MAKE_RECIPE_PREFIX if makefile else RECIPE_PREFIX).sub("", text, count=1)
     n = len(text)
     stack: list[_Scope] = []
     expecting = True
@@ -507,7 +509,9 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                 )
         if script:
             command = line
-            for m in ANY_URL.finditer(command) if runs_command(command, FETCH_TOOLS) else ():
+            for m in (
+                ANY_URL.finditer(command) if runs_command(command, FETCH_TOOLS, makefile=name == "makefile") else ()
+            ):
                 host = m.group(1).lower()
                 url_path = m.group(2)
                 if host in FFMPEG_SOURCE_HOSTS or (
@@ -520,9 +524,10 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
 
 
 def check_conda(path: str, text: str) -> list[Finding]:
+    makefile = path.rsplit("/", 1)[-1].lower() == "makefile"
     findings: list[Finding] = []
     for lineno, line in logical_lines(text):
-        if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True) or CONDA_ACTION.search(line):
+        if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
             findings.append(Finding("R5.6", f"{path}:{lineno}", "conda/mamba is never used"))
     return findings
 
