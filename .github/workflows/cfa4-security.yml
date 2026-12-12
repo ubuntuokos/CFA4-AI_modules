@@ -3,8 +3,8 @@ name: CFA4 security scanning (Semgrep, OSV)
 # Complements codeql.yml; nothing here compiles CFA4 code.
 # - Semgrep: CFA4 project rules in .semgrep/ (blocking): network listeners only on loopback,
 #   no shell command execution, no `unsafe` outside crates/platform (docs/rules/never-crash.md §0).
-# - OSV-Scanner: lockfile vulnerability report for every ecosystem (report-only;
-#   the blocking Rust advisory check is cargo-deny).
+# - OSV-Scanner: on PRs blocks only vulnerabilities the PR adds; the scheduled/main run is a full
+#   report (the Rust advisory check is also cargo-deny).
 # Results go to GitHub code scanning (Security tab and PR annotations) as SARIF.
 
 on:
@@ -108,8 +108,23 @@ jobs:
         with:
           category: "/language:rust"
 
+  osv-pr:
+    # Blocking on pull requests: fails only for vulnerabilities the PR adds (compared with the base).
+    name: OSV-Scanner (new vulnerabilities, blocking)
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      scan-args: |-
+        --recursive
+        ./
+
   osv:
-    name: OSV-Scanner (report-only)
+    name: OSV-Scanner (full report, report-only)
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:

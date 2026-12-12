@@ -205,3 +205,59 @@ def record_validation(directory: Path, result: dict[str, Any]) -> None:
                                   "mode": result.get("mode"), "rules_version": result.get("rules_version")})
     except OSError as exc:
         raise SkillQaError(SKILL_IO_ERROR, f"cannot record the validation: {exc.strerror}") from exc
+
+
+STATE_REVIEWED = "reviewed"
+REVIEWS_FILE = "reviews.jsonl"
+REVIEW_VERDICTS = ("APPROVE", "CAUTION", "REJECT")
+MAX_NOTE_CHARS = 2000
+MAX_REVIEWER_CHARS = 80
+
+
+def _clean(text: str) -> str:
+    return "".join(c for c in text if c == "\n" or (c.isprintable()))
+
+
+def last_review(directory: Path) -> dict[str, Any] | None:
+    """Newest review attestation of this exact content (``input_sha256`` is the directory name), or None."""
+    try:
+        lines = (directory / REVIEWS_FILE).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        try:
+            value = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(value, dict) and value.get("input_sha256") == directory.name:
+            return value
+    return None
+
+
+def record_review(directory: Path, reviewer: str, verdict: str, note: str) -> dict[str, Any]:
+    """Append a review attestation (D3b, mandatory check ``review`` of the gate). Append-only, owner-only file."""
+    from .errors import SKILLQA_REVIEW_INVALID
+
+    reviewer = _clean(reviewer).strip()
+    note = _clean(note).strip()
+    if verdict not in REVIEW_VERDICTS:
+        raise SkillQaError(SKILLQA_REVIEW_INVALID, "verdict must be APPROVE, CAUTION or REJECT")
+    if not reviewer or len(reviewer) > MAX_REVIEWER_CHARS:
+        raise SkillQaError(SKILLQA_REVIEW_INVALID, f"reviewer is required, at most {MAX_REVIEWER_CHARS} characters")
+    if not note or len(note) > MAX_NOTE_CHARS:
+        raise SkillQaError(SKILLQA_REVIEW_INVALID, f"note is required, at most {MAX_NOTE_CHARS} characters")
+    entry = {"input_sha256": directory.name, "reviewer": reviewer, "verdict": verdict, "note": note, "at": _now()}
+    line = json.dumps(entry, sort_keys=True, ensure_ascii=True) + "\n"
+    try:
+        fd = os.open(directory / REVIEWS_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_CLOEXEC, 0o600)
+        try:
+            os.write(fd, line.encode("ascii"))
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        seq = len(read_states(directory)) + 1
+        _append_state(directory, {"seq": seq, "state": STATE_REVIEWED, "at": entry["at"], "actor_kind": "os_user",
+                                  "verdict": verdict})
+    except OSError as exc:
+        raise SkillQaError(SKILL_IO_ERROR, f"cannot record the review: {exc.strerror}") from exc
+    return entry
