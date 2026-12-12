@@ -1,0 +1,344 @@
+"""CFA4-DEV-RULES-BEFEJEZES-001, 3rd stage: scripts/ci/rules_guard.py (R5.11, R4.5, R5.6, R5.1, R6.4)."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "ci" / "rules_guard.py"
+
+
+def _mod() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("rules_guard", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _repo(path: Path, files: dict[str, str | bytes]) -> Path:
+    subprocess.run(["git", "init", "-q", str(path)], check=True)
+    for name, content in files.items():
+        file = path / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, bytes):
+            file.write_bytes(content)
+        else:
+            file.write_text(content, encoding="utf-8")
+    subprocess.run(["git", "-C", str(path), "add", "-A"], check=True)
+    return path
+
+
+def _rules(path: Path) -> list[str]:
+    return [f.rule for f in _mod().run(path)]
+
+
+def test_clean_repository_passes(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "packaging/ffmpeg-version.env": "CFA4_FFMPEG_PREBUILT_REPO=ubuntuokos/CFA--ffmpeg\n",
+            "scripts/dev/fetch-ffmpeg.sh": 'base_url="https://github.com/${CFA4_FFMPEG_PREBUILT_REPO}/releases/download/${tag}"\n'
+            + "curl -LO https://ffmpeg.org/releases/ffmpeg-snapshot.tar.bz2\n"
+            + "curl -LO https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz\n",
+            "README.md": 'gh release download "$TAG" -R ubuntuokos/CFA--ffmpeg\n',
+            ".github/workflows/ci.yml": "jobs:\n  a:\n    runs-on: ubuntu-26.04\n    strategy:\n      matrix:\n        os: [ubuntu-26.04, ubuntu-24.04]\n",
+            "docs/x.md": "We never use conda install here.\n",
+        },
+    )
+    assert _rules(repo) == []
+    assert _mod().main(["rules_guard.py", str(repo)]) == 0
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'base_url="https://github.com/ubuntuokos/CFA4-editor/releases/download/${tag}"',
+        "curl -LO https://github.com/someone/ffmpeg-builds/releases/download/v1/ffmpeg.tar.xz",
+        "curl -LO https://github.com/ubuntuokos/CFA--ffmpeg/releases/latest/download/cfa4-ffmpeg.tar.xz",
+        'gh release download "$TAG" -R ubuntuokos/CFA4-editor -p "cfa4-ffmpeg-*"',
+        "gh release download -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
+        "gh release download -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*' > /tmp/ffmpeg.log",
+        "gh release download -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*' 2>&1 | tee log",
+        "gh release download -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*' # pinned elsewhere",
+        "gh release download latest -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
+        "curl -LO https://github.com/${CFA4_FFMPEG_PREBUILT_REPO}/releases/latest/download/cfa4-ffmpeg.tar.xz",
+        "curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
+        "curl -LO https://github.com/other/ffmpeg-builds/raw/main/ffmpeg-linux.tar.xz",
+        "curl -L -O https://ffmpeg.org/releases/ffmpeg-snapshot.tar.bz2"
+        " -O https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
+        "gh release download -R ubuntuokos/CFA--ffmpeg -D '/tmp/ffmpeg cache' -p 'cfa4-ffmpeg-*'",
+        "curl -LO \\\n  https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
+        "gh release download \\\n  -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
+        "gh release download -D '/tmp/ffmpeg cache >log' -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
+        "curl -LO https://github.com/ubuntuokos/CFA--ffmpeg/releases/lat\\\nest/download/cfa4-ffmpeg.tar.xz",
+        "if ! curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz; then exit 1; fi",
+        'out="$(curl -fsSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz)"',
+        'out="$(curl -fsSL "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz")"',
+        "gh release download v1 -R ubuntuokos/CFA--ffmpeg && gh release download -R ubuntuokos/CFA--ffmpeg -p 'x-*'",
+        'out="$(printf \'%s\' "\\"")"; curl -LO https://example.org/ffmpeg.tar.xz',
+        "bash -c 'gh release download v1 -R ubuntuokos/CFA4-editor -p \"cfa4-ffmpeg-*\"'",
+        "bash -c 'gh release download v1 -R ubuntuokos/CFA4-editor -p \"*.tar.xz\"'",
+    ],
+)
+def test_ffmpeg_from_another_source_fails(tmp_path: Path, line: str) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/fetch-ffmpeg.sh": line + "\n"})
+    assert _rules(repo) == ["R5.11"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "gh release download v1 > /tmp/ffmpeg.log -R ubuntuokos/CFA--ffmpeg",
+        "gh release download v1 2>&1 -R ubuntuokos/CFA--ffmpeg -D '/tmp/ffmpeg cache'",
+        "gh release download v1 \\\n  -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
+        "curl -LO \\\n  https://ffmpeg.org/releases/ffmpeg-snapshot.tar.bz2",
+        "gh release download v1#fix -R ubuntuokos/CFA--ffmpeg",
+        "gh release download v1 -p cfa4-ffmpeg\\ #archive -R ubuntuokos/CFA--ffmpeg",
+        "# curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
+        "echo curl https://example.org/ffmpeg.tar.xz",
+        "# curl https://github.com/other/ffmpeg-builds/releases/download/v1/ffmpeg.tar.xz",
+        'echo "if curl https://example.org/ffmpeg.tar.xz"',
+        "gh release download v1 -R ubuntuokos/CFA--ffmpeg && echo 'gh release download finished'",
+    ],
+)
+def test_pinned_ffmpeg_download_passes(tmp_path: Path, line: str) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/fetch-ffmpeg.sh": line + "\n"})
+    assert _rules(repo) == []
+
+
+@pytest.mark.parametrize("env", [None, "CFA4_FFMPEG_PREBUILT_REPO=ubuntuokos/CFA4-editor\n"])
+def test_repo_variable_must_point_to_the_ffmpeg_home(tmp_path: Path, env: str | None) -> None:
+    files: dict[str, str | bytes] = {
+        "scripts/dev/fetch-ffmpeg.sh": 'gh release download "$TAG" -R "$CFA4_FFMPEG_PREBUILT_REPO"\n'
+    }
+    if env is not None:
+        files["packaging/ffmpeg-version.env"] = env
+    assert _rules(_repo(tmp_path, files)) == ["R5.11"]
+
+
+def test_single_line_workflow_run_is_a_command(tmp_path: Path) -> None:
+    run = "      - run: curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz\n"
+    echo = '      - run: echo "curl https://example.org/ffmpeg.tar.xz"\n'
+    assert _rules(_repo(tmp_path / "a", {".github/workflows/x.yml": "jobs:\n  a:\n    steps:\n" + run})) == ["R5.11"]
+    assert _rules(_repo(tmp_path / "b", {".github/workflows/x.yml": "jobs:\n  a:\n    steps:\n" + echo})) == []
+
+
+def test_deeply_nested_substitution_does_not_crash(tmp_path: Path) -> None:
+    line = "x=" + '"$(' * 3000 + "echo" + ')"' * 3000 + "\n"
+    assert _rules(_repo(tmp_path, {"scripts/dev/fetch-ffmpeg.sh": line})) == []
+
+
+def test_quoted_yaml_run_is_a_command(tmp_path: Path) -> None:
+    run = "      - run: 'gh release download v1 -R ubuntuokos/CFA4-editor -p \"cfa4-ffmpeg-*\"'\n"
+    assert _rules(_repo(tmp_path, {".github/workflows/x.yml": "jobs:\n  a:\n    steps:\n" + run})) == ["R5.11"]
+
+
+def test_continued_conda_command_fails(tmp_path: Path) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": "conda \\\n  install numpy\n"})) == ["R5.6"]
+
+
+def test_conda_in_a_text_file_between_2_and_5_mib_fails(tmp_path: Path) -> None:
+    script = "#" * (3 * 1024 * 1024) + "\nconda install numpy\n"
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": script})) == ["R5.6"]
+
+
+def test_other_release_downloads_are_not_ffmpeg(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path, {"ci.sh": "curl -LO https://github.com/EmbarkStudios/cargo-deny/releases/download/0.20.2/x.tar.gz\n"}
+    )
+    assert _rules(repo) == []
+
+
+def test_new_font_file_fails_unless_allowed(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"assets/fonts/Old.ttf": b"\0font", "assets/New.otf": b"\0font"})
+    assert sorted(_rules(repo)) == ["R4.5", "R4.5"]
+    (repo / "scripts/ci").mkdir(parents=True)
+    (repo / "scripts/ci/rules_guard_allow.txt").write_text("R4.5 assets/fonts/*.ttf  # inherited\n", encoding="utf-8")
+    assert [f.path for f in _mod().run(repo)] == ["assets/New.otf"]
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("environment.yml", "name: x\n"),
+        ("scripts/setup.sh", "conda create -n cfa4 python=3.12\n"),
+        (".github/workflows/x.yml", "      - uses: conda-incubator/setup-miniconda@v3\n"),
+        ("Dockerfile", "RUN micromamba install -y numpy\n"),
+        ("scripts/setup.sh", "conda config --set auto_activate_base false\n"),
+        ("scripts/setup.sh", "conda init bash\n"),
+        ("scripts/setup.sh", "mamba shell init\n"),
+        ("scripts/setup.sh", 'eval "$(conda shell.bash hook)"\n'),
+        (".github/workflows/x.yml", "      - run: micromamba config append channels conda-forge\n"),
+        (".github/workflows/x.yml", "      - run: 'conda config --set auto_activate_base false'\n"),
+        (".github/workflows/x.yml", '      - run: "/opt/conda/bin/conda init bash"\n'),
+        ("scripts/setup.sh", 'CONDARC="a;b" conda config --show\n'),
+        ("scripts/setup.sh", 'CONDARC="$(mktemp)" mamba shell init\n'),
+        ("scripts/setup.sh", "CONDARC='x y' micromamba shell init\n"),
+    ],
+)
+def test_conda_fails(tmp_path: Path, name: str, content: str) -> None:
+    assert "R5.6" in _rules(_repo(tmp_path, {name: content}))
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "jobs:\n  a:\n    runs-on: windows-latest\n",
+        "jobs:\n  a:\n    runs-on: macos-15\n",
+        "jobs:\n  a:\n    runs-on: ubuntu-24.04-arm\n",
+        "jobs:\n  a:\n    strategy:\n      matrix:\n        os: [ubuntu-26.04, macos-14]\n",
+        "jobs:\n  a:\n    steps:\n      - run: rustup target add aarch64-unknown-linux-gnu\n",
+        "jobs:\n  a:\n    runs-on: [self-hosted, Linux, ARM64]\n",
+        "jobs:\n  a:\n    runs-on:\n      - self-hosted\n      - Linux\n      - ARM64\n    steps: []\n",
+        "jobs:\n  a:\n    runs-on:\n      group: big\n    steps: []\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ARM64]\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner:\n"
+        "          - ubuntu-26.04\n          - macos-15\n",
+        'jobs:\n  a:\n    "runs-on": [self-hosted, Linux, ARM64]\n',
+        "jobs:\n  a:\n    'runs-on':\n      - self-hosted\n      - ARM64\n    steps: []\n",
+        'jobs:\n  a:\n    "runs-on": ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [macos-15]\n',
+    ],
+)
+def test_foreign_platform_workflow_fails(tmp_path: Path, content: str) -> None:
+    assert "R5.1" in _rules(_repo(tmp_path, {".github/workflows/x.yml": content}))
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "jobs:\n  a:\n    runs-on: [self-hosted, Linux, X64, cfa4-ubuntu-26-04]\n",
+        "jobs:\n  a:\n    runs-on:\n      - self-hosted\n      - Linux\n      - X64\n    steps: []\n",
+        "jobs:\n  a:\n    runs-on:\n      group: big\n      labels: [self-hosted, Linux, X64]\n",
+        "jobs:\n  a:\n    runs-on:\n    - self-hosted\n    - Linux\n    - X64\n    steps: []\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ubuntu-26.04]\n"
+        "        feature: [arm-neon-off]\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ubuntu-26.04]\n"
+        "  b:\n    runs-on: ubuntu-26.04\n    strategy:\n      matrix:\n        runner: [serial, parallel]\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    env:\n      runner: serial\n    strategy:\n      matrix:\n"
+        "        runner: [ubuntu-26.04]\n    steps:\n      - run: echo ok\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ubuntu-26.04]\n"
+        "    steps:\n      - run: |\n          cat <<'EOF'\n          matrix:\n            runner: serial\n          EOF\n",
+    ],
+)
+def test_self_hosted_x64_linux_runner_passes(tmp_path: Path, content: str) -> None:
+    assert _rules(_repo(tmp_path, {".github/workflows/x.yml": content})) == []
+
+
+def test_large_file_fails(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"big.bin": b"\0" * (5 * 1024 * 1024 + 1), "ok.bin": b"\0" * 1024})
+    assert _rules(repo) == ["R6.4"]
+
+
+def test_bad_allow_line_is_a_usage_error(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"scripts/ci/rules_guard_allow.txt": "R9.9 *\n"})
+    assert _mod().main(["rules_guard.py", str(repo)]) == 2
+
+
+def test_untracked_files_are_ignored(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"a.txt": "x\n"})
+    (repo / "Untracked.ttf").write_bytes(b"\0")
+    assert _rules(repo) == []
+
+
+def test_conda_prose_in_a_comment_passes(tmp_path: Path) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": "# conda is never used here\necho ok\n"})) == []
+
+
+def test_runs_on_text_inside_a_run_block_passes(tmp_path: Path) -> None:
+    workflow = (
+        "jobs:\n  a:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: |\n"
+        "          cat > cfg.yml <<'EOF'\n          runs-on: serial\n          EOF\n"
+    )
+    assert _rules(_repo(tmp_path, {".github/workflows/x.yml": workflow})) == []
+
+
+def test_real_runs_on_serial_still_fails(tmp_path: Path) -> None:
+    workflow = "jobs:\n  a:\n    runs-on: serial\n    steps:\n      - run: echo ok\n"
+    assert _rules(_repo(tmp_path, {".github/workflows/x.yml": workflow})) == ["R5.1"]
+
+
+def test_many_semicolons_scan_in_linear_time(tmp_path: Path) -> None:
+    import time
+
+    text = 'x = "' + ";" * 64000 + '"\n'
+    started = time.monotonic()
+    assert _rules(_repo(tmp_path, {"scripts/gen.py": text})) == []
+    assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'TMP="$(mktemp)" curl -LO https://example.org/ffmpeg.tar.xz\n',
+        "TMP=$(mktemp) curl -LO https://example.org/ffmpeg.tar.xz\n",
+    ],
+)
+def test_download_after_substitution_assignment_fails(tmp_path: Path, line: str) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == ["R5.11"]
+
+
+def test_echoed_download_with_substitution_assignment_passes(tmp_path: Path) -> None:
+    line = 'echo "TMP=$(mktemp) curl -LO https://example.org/ffmpeg.tar.xz"\n'
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == []
+
+
+def test_many_assignments_scan_quickly(tmp_path: Path) -> None:
+    import time
+
+    text = "A=" + "   A=" * 20000 + "!\n"
+    started = time.monotonic()
+    assert _rules(_repo(tmp_path, {"scripts/gen.sh": text})) == []
+    assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "N=$((1+2)) curl -LO https://example.org/ffmpeg.tar.xz\n",
+        "TMP=a\\;b curl -LO https://example.org/ffmpeg.tar.xz\n",
+        "N=$(( (1+2)*3 )) wget https://example.org/ffmpeg.tar.xz\n",
+    ],
+)
+def test_download_after_arithmetic_or_escaped_assignment_fails(tmp_path: Path, line: str) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == ["R5.11"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "N=$((1+2)) conda init\n",
+        "X=a\\;b mamba create -n x\n",
+    ],
+)
+def test_conda_after_arithmetic_or_escaped_assignment_fails(tmp_path: Path, line: str) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == ["R5.6"]
+
+
+def test_argument_after_substitution_is_not_a_command(tmp_path: Path) -> None:
+    line = "echo $(date) curl https://example.org/ffmpeg.tar.xz\n"
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'x = "' + "@" * 64000 + '"\n',
+        "A=env " * 20000 + "\n",
+        "A=x@" * 20000 + "\n",
+        "$(" * 20000 + "\n",
+    ],
+)
+def test_pathological_lines_scan_in_linear_time(tmp_path: Path, text: str) -> None:
+    import time
+
+    started = time.monotonic()
+    assert _rules(_repo(tmp_path, {"scripts/gen.sh": text})) == []
+    assert time.monotonic() - started < 2.0

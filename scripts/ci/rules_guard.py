@@ -1,0 +1,721 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Machine checks for the AGENTS.md rules that can be checked mechanically.
+
+CFA4-DEV-RULES-BEFEJEZES-001, 3rd stage: these rules carry the tag `[CI: rules_guard]`.
+
+    R5.11  a prebuilt FFmpeg is downloaded only from ubuntuokos/CFA--ffmpeg Releases
+           (or through $CFA4_FFMPEG_PREBUILT_REPO), never from "latest"
+    R4.5   no new font file (.ttf, .otf, .ttc, .woff, .woff2)
+    R5.6   no conda, mamba or micromamba: no environment file, no install command, no setup action
+    R5.1   GitHub workflows run only on Ubuntu x86_64 runners and name no other target
+    R6.4   no tracked file larger than 5 MiB
+
+Only files tracked by git are checked. Exceptions are listed in
+scripts/ci/rules_guard_allow.txt, one per line: `RULE GLOB  # reason` (fnmatch glob on the
+repository-relative path). Runs without network or compilation (fits the fast, non-compiling
+cfa4-gate). Exit code 0: clean; 1: a rule is broken (each finding on its own line); 2: usage error.
+
+    rules_guard.py [REPO_ROOT]
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import re
+import shlex
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+ALLOW_FILE = Path("scripts/ci/rules_guard_allow.txt")
+RULES = ("R5.11", "R4.5", "R5.6", "R5.1", "R6.4")
+MAX_BYTES = 5 * 1024 * 1024
+# Text is read up to the size limit, so every file the size rule lets through is also scanned.
+MAX_TEXT_BYTES = MAX_BYTES
+
+FFMPEG_HOME = "ubuntuokos/CFA--ffmpeg"
+FFMPEG_REPO_VARS = ("${CFA4_FFMPEG_PREBUILT_REPO}", "$CFA4_FFMPEG_PREBUILT_REPO")
+FFMPEG_ENV = "packaging/ffmpeg-version.env"
+# Hosts from which FFmpeg source code (not a prebuilt build) may be fetched, and GitHub itself
+# (GitHub release URLs are checked by RELEASE_URL).
+# Hosts that publish only FFmpeg source code (no prebuilt binaries).
+FFMPEG_SOURCE_HOSTS = ("ffmpeg.org", "www.ffmpeg.org", "git.ffmpeg.org", "code.ffmpeg.org")
+GITHUB_HOSTS = ("github.com", "api.github.com", "objects.githubusercontent.com", "codeload.github.com")
+FONT_SUFFIXES = (".ttf", ".otf", ".ttc", ".woff", ".woff2")
+TEXT_SUFFIXES = (".sh", ".bash", ".py", ".yml", ".yaml", ".toml", ".md", ".txt", ".env", ".cfg", ".ini", ".json")
+SCRIPT_SUFFIXES = (".sh", ".bash", ".py", ".yml", ".yaml", ".toml", ".cfg", ".ini")
+CONDA_FILES = ("environment.yml", "environment.yaml", ".condarc", "conda-lock.yml", "conda-lock.yaml")
+
+RELEASE_URL = re.compile(
+    r"github\.com/(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|[^/\s\"'`$]+/[^/\s\"'`]+)/releases/(download|latest)\b([^\s\"'`)]*)"
+)
+GH_DOWNLOAD = re.compile(r"\bgh\s+release\s+download\b")
+# `gh release download` options that take a value; every other option is a switch.
+GH_VALUE_FLAGS = ("-R", "--repo", "-p", "--pattern", "-D", "--dir", "-O", "--output", "-A", "--archive")
+# A shell control operator ends the gh command (`;`, `&&`, `||`, `|`, `&`, `(`, `)`).
+GH_CONTROL = frozenset(";&|()")
+# Quoted words are matched first and kept, so a `>` or `#` inside quotes stays. Outside quotes a redirection
+# and its target (`> log`, `2>&1`, `&>/dev/null`, `<in`) are skipped, and a word-initial `#` starts a comment;
+# after an escaped blank (`\ #x`) the `#` is part of the word.
+SHELL_STRIP = re.compile(
+    r"'[^']*'|\"(?:[^\"\\]|\\.)*\""
+    r"|(?<!\S)(?<!\\\s)(?:\d*(?:>>|>&|<&|<<|<>|>\||[<>])|&>>?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()]+)"
+    r"|(?<!\S)(?<!\\\s)#.*"
+)
+# What can stand before the command word of a simple command: a workflow `run:` key (with an opening quote),
+# a Makefile recipe prefix (`@`, `-`, `+`), keywords and command prefixes, and variable assignments.
+RUN_KEY = re.compile(r"^\s*(?:-\s+)?run:\s*")
+RECIPE_PREFIX = re.compile(r"^\s*[@+-]+(?=\S)")
+COMMAND_PREFIXES = frozenset(
+    {"then", "do", "else", "elif", "if", "while", "until", "sudo", "exec", "time", "xargs", "env", "RUN", "!"}
+)
+ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+FETCH_TOOLS = frozenset({"curl", "wget"})
+CONDA_TOOLS = frozenset({"conda", "mamba", "micromamba"})
+# Every URL on a curl/wget line is checked (one command can download several files).
+ANY_URL = re.compile(r"\bhttps?://([^/\s\"'`:]+)(\S*)")
+CONDA_CMD = re.compile(r"\b(?:conda|mamba|micromamba)\s+(?:install|create|env|activate|run|update|config|init)\b")
+CONDA_ACTION = re.compile(r"uses:\s*[\"']?(?:conda-incubator/setup-miniconda|mamba-org/)")
+RUNS_ON = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*(.+)$")
+RUNS_ON_BLOCK = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*$")
+FOREIGN_TARGET = re.compile(
+    r"\b(?:windows-(?:latest|\d{4})|macos-(?:latest|\d+)|ubuntu-[\d.]+-arm|ubuntu-latest-arm"
+    r"|aarch64-[a-z]|armv7-[a-z]|riscv64[a-z]*-[a-z]|[a-z0-9_]+-apple-darwin|[a-z0-9_]+-pc-windows"
+    r"|wasm32-[a-z]|[a-z0-9_]+-unknown-freebsd|[a-z0-9_]+-linux-android)",
+    re.IGNORECASE,
+)
+# The command before a quoted argument prints it (echo or printf, with options): the text does not run.
+PRINTED = re.compile(r"(?:^|[;&|(`\s])(?:echo|printf)(?:\s+-[A-Za-z]+)*$")
+# Command substitutions nested deeper than this are not unpicked (no unbounded recursion).
+MAX_NESTING = 32
+# A YAML mapping key (optionally a list item) and the rest of its line.
+YAML_KEY = re.compile(r"^\s*(?:-\s+)?([A-Za-z0-9_.-]+):(?:\s+(.*))?$")
+# `runs-on: ${{ matrix.KEY }}`: the values of that matrix key are runners too.
+RUNS_ON_MATRIX = re.compile(r"\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}")
+
+
+@dataclass(frozen=True)
+class Finding:
+    rule: str
+    path: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.rule} {self.path}: {self.message}"
+
+
+def tracked_files(root: Path) -> list[str]:
+    out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True).stdout.decode(
+        "utf-8", "surrogateescape"
+    )
+    return [p for p in out.split("\0") if p]
+
+
+def load_allow(root: Path) -> list[tuple[str, str]]:
+    path = root / ALLOW_FILE
+    if not path.is_file():
+        return []
+    allow: list[tuple[str, str]] = []
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != 2 or parts[0] not in RULES:
+            raise ValueError(f"{ALLOW_FILE}:{lineno}: expected `RULE GLOB` with RULE one of {', '.join(RULES)}")
+        allow.append((parts[0], parts[1]))
+    return allow
+
+
+def allowed(allow: list[tuple[str, str]], rule: str, path: str) -> bool:
+    return any(r == rule and fnmatch.fnmatchcase(path, glob) for r, glob in allow)
+
+
+def read_text(root: Path, path: str) -> str | None:
+    file = root / path
+    try:
+        if not file.is_file() or file.is_symlink() or file.stat().st_size > MAX_TEXT_BYTES:
+            return None
+        return file.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def configured_ffmpeg_repo(root: Path) -> str | None:
+    """The value of CFA4_FFMPEG_PREBUILT_REPO in packaging/ffmpeg-version.env, if the file sets it."""
+    text = read_text(root, FFMPEG_ENV)
+    if text is None:
+        return None
+    value: str | None = None
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        line = line.removeprefix("export ").strip()
+        if line.startswith("CFA4_FFMPEG_PREBUILT_REPO="):
+            value = line.split("=", 1)[1].strip().strip("\"'")
+    return value
+
+
+def ffmpeg_repo_ok(repo: str, configured: str | None) -> bool:
+    """A literal repository must be the FFmpeg home; the variable must be set to it in the .env file."""
+    if repo in FFMPEG_REPO_VARS:
+        return configured == FFMPEG_HOME
+    return repo == FFMPEG_HOME
+
+
+def strip_shell(text: str) -> str:
+    """The text without redirections and comments; quoted words are kept as they are."""
+    return SHELL_STRIP.sub(lambda m: m.group(0) if m.group(0)[0] in "'\"" else " ", text)
+
+
+def quote_end(text: str, start: int) -> int:
+    """The index just past the quote that closes the one at `start`; `\\"` does not close a double quote."""
+    quote = text[start]
+    i = start + 1
+    while i < len(text):
+        if quote == '"' and text[i] == "\\":
+            i += 2
+            continue
+        if text[i] == quote:
+            return i + 1
+        i += 1
+    return len(text)
+
+
+def substitution_end(text: str, start: int) -> int:
+    """The index just past the `)` that closes the `$(` ending at `start`; quotes inside are skipped."""
+    depth = 1
+    i = start
+    while i < len(text):
+        c = text[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c in "'\"":
+            i = quote_end(text, i)
+            continue
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return len(text)
+
+
+def command_words(text: str, depth: int = 0) -> str:
+    """The text with quoted strings blanked, except command substitutions inside double quotes.
+
+    `echo "if curl …"` names curl only as text; `"$(curl …)"` and `"$(curl "url")"` run it.
+    The result has the same length as the text, so a match in it is at the same place in the text.
+    Past MAX_NESTING levels of `$(…)` the text is kept as it is (the stricter reading, R0.1).
+    """
+    if depth > MAX_NESTING:
+        return text
+    out: list[str] = []
+    i = 0
+    in_double = False
+    while i < len(text):
+        c = text[i]
+        if c == "\\":
+            pair = text[i : i + 2]
+            out.append(" " * len(pair) if in_double else pair)
+            i += len(pair)
+        elif not in_double and c == "'":
+            end = quote_end(text, i)
+            out.append(" " * (end - i))
+            i = end
+        elif c == '"':
+            in_double = not in_double
+            out.append(" ")
+            i += 1
+        elif in_double and text.startswith("$(", i):
+            end = substitution_end(text, i + 2)
+            closed = text[end - 1 : end] == ")" and end > i + 2
+            inner = text[i + 2 : end - 1] if closed else text[i + 2 : end]
+            out.append("$(" + command_words(inner, depth + 1) + (")" if closed else ""))
+            i = end
+        elif in_double and c == "`":
+            close = text.find("`", i + 1)
+            end = len(text) if close < 0 else close
+            out.append("`" + command_words(text[i + 1 : end], depth + 1) + ("`" if close >= 0 else ""))
+            i = end + 1 if close >= 0 else end
+        else:
+            out.append(c if not in_double else " ")
+            i += 1
+    return "".join(out)
+
+
+@dataclass
+class _Scope:
+    """What a `$(`, a backtick or a `(` interrupted, restored at its close."""
+
+    closer: str
+    in_double: bool
+    expecting: bool
+    word: list[str]
+    in_word: bool
+    word_at_command: bool
+
+
+def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False) -> bool:
+    """Whether one of `tools` is the command word of a simple command on the line.
+
+    A linear, character-by-character shell scan (no backtracking regex): `;`, `&`, `|`, `(`, `)`, `$(` and
+    backticks start a new command; keywords, command prefixes (`sudo`, `env`, `xargs`…) and assignments
+    (`TMP=$(mktemp)`, `N=$((1+2))`, `X="a;b"`, `X=a\\;b`) may stand before the command word. Quoted text is
+    an argument, except command substitutions inside double quotes. With `needs_argument`, the tool must be
+    followed by a word starting with a letter or `-` (a subcommand).
+    """
+    text = line
+    key = RUN_KEY.match(text)
+    if key:
+        start = key.end()
+        if text[start : start + 1] in ("'", '"'):
+            # A quoted YAML `run:` value is the command line itself.
+            end = quote_end(text, start)
+            closes = end - 1 > start and text[end - 1] == text[start]
+            text = (
+                text[:start] + " " + text[start + 1 : end - 1] + (" " if closes else text[end - 1 : end]) + text[end:]
+            )
+        text = text[start:]
+    else:
+        text = RECIPE_PREFIX.sub("", text, count=1)
+    n = len(text)
+    stack: list[_Scope] = []
+    expecting = True
+    in_double = False
+    word: list[str] = []
+    in_word = False
+    word_at_command = False
+    i = 0
+
+    def add(chars: str) -> None:
+        nonlocal in_word, word_at_command
+        if not in_word:
+            in_word = True
+            word_at_command = expecting
+        word.append(chars)
+
+    def end_word(at: int) -> bool:
+        nonlocal in_word, expecting, word
+        if not in_word:
+            return False
+        text_of_word = "".join(word)
+        in_word = False
+        word = []
+        if not word_at_command:
+            return False
+        if text_of_word in COMMAND_PREFIXES or ASSIGNMENT.match(text_of_word):
+            expecting = True
+            return False
+        expecting = False
+        if text_of_word.rsplit("/", 1)[-1] not in tools:
+            return False
+        if not needs_argument:
+            return True
+        rest = text[at:].lstrip()
+        return bool(rest) and (rest[0].isalpha() or rest[0] == "-")
+
+    def open_scope(closer: str) -> None:
+        nonlocal in_double, expecting, word, in_word
+        stack.append(_Scope(closer, in_double, expecting, word, in_word, word_at_command))
+        in_double = False
+        expecting = True
+        word = []
+        in_word = False
+
+    def close_scope() -> None:
+        nonlocal in_double, expecting, word, in_word, word_at_command
+        scope = stack.pop()
+        in_double = scope.in_double
+        expecting = scope.expecting
+        word = scope.word
+        in_word = scope.in_word
+        word_at_command = scope.word_at_command
+        if scope.closer != "(":
+            # The substitution's output is part of a word: `X=$(a)` stays an assignment, `$(a) b` runs it.
+            add("$")
+        else:
+            expecting = False
+
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            add(text[i : i + 2])
+            i += 2
+        elif text.startswith("$(", i):
+            open_scope(")")
+            i += 2
+        elif c == "`":
+            if stack and stack[-1].closer == "`":
+                if end_word(i):
+                    return True
+                close_scope()
+            else:
+                open_scope("`")
+            i += 1
+        elif c == ")" and stack and stack[-1].closer in ")(" and not in_double:
+            if end_word(i):
+                return True
+            close_scope()
+            i += 1
+        elif in_double:
+            if c == '"':
+                in_double = False
+            else:
+                add(c)
+            i += 1
+        elif c == "'":
+            end = quote_end(text, i)
+            add(text[i + 1 : end - 1])
+            i = end
+        elif c == '"':
+            add("")
+            in_double = True
+            i += 1
+        elif c == "(" or c == ")" or c in ";&|" or c.isspace():
+            if end_word(i):
+                return True
+            if c == "(":
+                open_scope("(")
+            elif c in ";&|)":
+                expecting = True
+            i += 1
+        else:
+            add(c)
+            i += 1
+    return end_word(n)
+
+
+def gh_tokens(args: str) -> list[str]:
+    """Shell words of the gh arguments, quotes kept together, up to a control operator or comment."""
+    text = strip_shell(args)
+    lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()")
+    lexer.whitespace_split = True
+    lexer.commenters = ""  # comments are already gone; a `#` inside a word is literal
+    tokens: list[str] = []
+    try:
+        for token in lexer:
+            if token and set(token) <= GH_CONTROL:
+                break
+            tokens.append(token)
+    except ValueError:  # unbalanced quote: fall back to whitespace words
+        tokens = [t.strip("\"'") for t in text.split()]
+    return tokens
+
+
+def gh_download_args(args: str) -> tuple[str, str]:
+    """The repository (-R) and the release tag (first positional argument) of `gh release download`."""
+    tokens = gh_tokens(args)
+    repo = ""
+    tag = ""
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        name, eq, value = token.partition("=")
+        if name in GH_VALUE_FLAGS:
+            if not eq:
+                i += 1
+                value = tokens[i] if i < len(tokens) else ""
+            if name in ("-R", "--repo"):
+                repo = value
+        elif token.startswith("-R") and len(token) > 2:
+            repo = token[2:]
+        elif token and not token.startswith("-") and not tag:
+            tag = token
+        i += 1
+    return repo, tag
+
+
+def logical_lines(text: str) -> list[tuple[int, str]]:
+    """Lines with shell continuations (a trailing backslash) joined, numbered by their first line."""
+    joined: list[tuple[int, str]] = []
+    start = 0
+    parts: list[str] = []
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if not parts:
+            start = lineno
+        # Only the backslash-newline pair is removed, as the shell does (`lat\` + `est` is `latest`).
+        if line.endswith("\\") and not line.endswith("\\\\"):
+            parts.append(line[:-1])
+            continue
+        parts.append(line)
+        joined.append((start, "".join(parts)))
+        parts = []
+    if parts:
+        joined.append((start, "".join(parts)))
+    return joined
+
+
+def describe_repo(repo: str, configured: str | None) -> str:
+    if repo in FFMPEG_REPO_VARS:
+        return f"{repo} (= {configured if configured is not None else 'not set in ' + FFMPEG_ENV})"
+    return repo or "the current repository (no -R)"
+
+
+def github_url_checked_or_source(host: str, url_path: str) -> bool:
+    """A GitHub URL that RELEASE_URL already checks (a release) or that fetches source code.
+
+    Source code is a repository archive (`/archive/`, codeload.github.com) or a git clone (`.git`).
+    Everything else on GitHub (raw files, other paths) can carry a prebuilt build and is checked here.
+    """
+    lower = url_path.lower()
+    if host == "codeload.github.com" or "/archive/" in lower or lower.rstrip("/").endswith(".git"):
+        return True
+    return host == "github.com" and "/releases/" in lower
+
+
+def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Finding]:
+    findings: list[Finding] = []
+    name = path.rsplit("/", 1)[-1].lower()
+    script = name.endswith(SCRIPT_SUFFIXES) or name in ("dockerfile", "makefile")
+    for lineno, raw in logical_lines(text):
+        where = f"{path}:{lineno}"
+        # In scripts and config files a comment is not run, so it is not a download.
+        line = strip_shell(raw) if script else raw
+        for m in RELEASE_URL.finditer(line):
+            repo, kind, rest = m.group(1), m.group(2), m.group(3)
+            # An FFmpeg download: the URL, the line or the file (e.g. fetch-ffmpeg.sh) names FFmpeg.
+            if "ffmpeg" not in (repo + rest + line + path).lower():
+                continue
+            if kind == "latest" or "/latest/" in rest:
+                findings.append(Finding("R5.11", where, "FFmpeg release pinned to `latest`"))
+            elif not ffmpeg_repo_ok(repo, configured):
+                shown = describe_repo(repo, configured)
+                findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}"))
+        # Every `gh release download` on the line is checked (`a && b` runs both).
+        # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
+        # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
+        words = command_words(line)
+        for dl in GH_DOWNLOAD.finditer(line) if "ffmpeg" in (line + path).lower() else ():
+            args = line[dl.end() :]
+            quoted = words[dl.start() : dl.end()] != line[dl.start() : dl.end()]
+            if quoted and PRINTED.search(words[: dl.start()].rstrip()):
+                continue
+            repo, tag = gh_download_args(args)
+            if not ffmpeg_repo_ok(repo, configured):
+                shown = describe_repo(repo, configured)
+                findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}"))
+            if not tag or tag.lower() == "latest":
+                findings.append(
+                    Finding("R5.11", where, "FFmpeg release without a pinned tag (gh falls back to latest)")
+                )
+        if script:
+            command = line
+            for m in ANY_URL.finditer(command) if runs_command(command, FETCH_TOOLS) else ():
+                host = m.group(1).lower()
+                url_path = m.group(2)
+                if host in FFMPEG_SOURCE_HOSTS or (
+                    host in GITHUB_HOSTS and github_url_checked_or_source(host, url_path)
+                ):
+                    continue
+                if "ffmpeg" in (host + url_path + line + path).lower():
+                    findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {host}, not {FFMPEG_HOME}"))
+    return findings
+
+
+def check_conda(path: str, text: str) -> list[Finding]:
+    findings: list[Finding] = []
+    for lineno, line in logical_lines(text):
+        if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True) or CONDA_ACTION.search(line):
+            findings.append(Finding("R5.6", f"{path}:{lineno}", "conda/mamba is never used"))
+    return findings
+
+
+def self_hosted_x64(value: str) -> bool:
+    """A self-hosted runner label list such as `[self-hosted, Linux, X64, cfa4-ubuntu-26-04]`."""
+    if not (value.startswith("[") and value.endswith("]")):
+        return False
+    labels = {label.strip().strip("\"'").lower() for label in value[1:-1].split(",")}
+    return {"self-hosted", "linux", "x64"} <= labels and not labels & {"arm", "arm64", "windows", "macos"}
+
+
+def block_labels(lines: list[str], start: int) -> list[str] | None:
+    """Labels of a `runs-on:` whose value is on the following, more indented lines.
+
+    Covers a block list (`- self-hosted`) and the mapping form (`labels: [..]` or a block list under
+    `labels:`). Returns None when no label can be read (for example `group:` only).
+    """
+    first = lines[start]
+    indent = len(first) - len(first.lstrip())
+    labels: list[str] = []
+    for raw in lines[start + 1 :]:
+        code = raw.split("#", 1)[0]
+        if not code.strip():
+            continue
+        item = code.strip()
+        depth = len(code) - len(code.lstrip())
+        # YAML allows a block list at the key's own indentation (`runs-on:` then `- label`).
+        if depth < indent or (depth == indent and not item.startswith("- ")):
+            break
+        if item.startswith("labels:"):
+            value = item[len("labels:") :].strip()
+            if value.startswith("["):
+                labels.extend(v.strip().strip("\"'") for v in value.strip("[]").split(","))
+            elif value:
+                labels.append(value.strip("\"'"))
+        elif item.startswith("- "):
+            labels.append(item[2:].strip().strip("\"'"))
+    labels = [label for label in labels if label]
+    return labels or None
+
+
+def runner_ok(value: str) -> bool:
+    return value.startswith("ubuntu-") or value.startswith("${{") or self_hosted_x64(value)
+
+
+def job_of_lines(lines: list[str]) -> list[int]:
+    """For each line, the index of the job under `jobs:` it belongs to (-1 outside every job)."""
+    jobs: list[int] = []
+    current = -1
+    count = 0
+    in_jobs = False
+    job_indent: int | None = None
+    for raw in lines:
+        code = raw.split("#", 1)[0].rstrip()
+        if code.strip():
+            indent = len(code) - len(code.lstrip())
+            if indent == 0:
+                in_jobs = code == "jobs:"
+                current = -1
+                job_indent = None
+            elif in_jobs:
+                if job_indent is None:
+                    job_indent = indent
+                if indent == job_indent:
+                    current = count
+                    count += 1
+        jobs.append(current if in_jobs else -1)
+    return jobs
+
+
+def check_workflow(path: str, text: str) -> list[Finding]:
+    findings: list[Finding] = []
+    lines = text.splitlines()
+    jobs = job_of_lines(lines)
+    # The matrix keys a job's `runs-on` names are runners in that job only.
+    runner_keys: dict[int, set[str]] = {}
+    for job, line in zip(jobs, lines, strict=True):
+        runs_on = RUNS_ON.match(line.split("#", 1)[0])
+        if runs_on:
+            runner_keys.setdefault(job, set()).update(RUNS_ON_MATRIX.findall(runs_on.group(1)))
+    matchers: dict[int, re.Pattern[str]] = {}
+    matrix_indent: int | None = None  # indentation of the enclosing `strategy.matrix:` key, if inside one
+    scalar_indent: int | None = None  # indentation of a key whose block scalar (`run: |`) we are inside
+    parents: list[tuple[int, str]] = []  # (indentation, key) of the enclosing mapping keys
+    for lineno, line in enumerate(lines, start=1):
+        job = jobs[lineno - 1]
+        if job not in matchers:
+            keys = sorted({"os"} | runner_keys.get(job, set()))
+            matchers[job] = re.compile(r"^\s*(?:-\s*)?(" + "|".join(re.escape(k) for k in keys) + r"):\s*(.*)$")
+        matrix_key = matchers[job]
+        code = line.split("#", 1)[0]
+        # Only keys under `strategy.matrix` are matrix values (not `env.runner`, nor text in a `run: |`).
+        in_scalar = False
+        if code.strip():
+            indent = len(code) - len(code.lstrip())
+            if scalar_indent is not None and indent > scalar_indent:
+                in_scalar = True
+            else:
+                scalar_indent = None
+                if matrix_indent is not None and indent <= matrix_indent:
+                    matrix_indent = None
+                while parents and parents[-1][0] >= indent:
+                    parents.pop()
+                yaml_key = YAML_KEY.match(code)
+                if yaml_key:
+                    name, rest = yaml_key.group(1), yaml_key.group(2) or ""
+                    if name == "matrix" and not rest and parents and parents[-1][1] == "strategy":
+                        matrix_indent = indent
+                    if rest.startswith(("|", ">")):
+                        scalar_indent = indent
+                    parents.append((indent, name))
+        # A `runs-on:` inside a block scalar (`run: |` heredoc text) is not a runner setting.
+        runs_on = None if in_scalar else RUNS_ON.match(code)
+        if runs_on and runs_on.group(1).strip():
+            value = runs_on.group(1).strip().strip("\"'")
+            if not runner_ok(value):
+                findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{value}` is not an Ubuntu x86_64 runner"))
+        elif not in_scalar and RUNS_ON_BLOCK.match(code):
+            labels = block_labels(lines, lineno - 1)
+            value = "[" + ", ".join(labels) + "]" if labels else ""
+            ok = labels is not None and ((len(labels) == 1 and runner_ok(labels[0])) or self_hosted_x64(value))
+            if not ok:
+                shown = value or "(no readable label)"
+                findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{shown}` is not an Ubuntu x86_64 runner"))
+        matrix = matrix_key.match(code) if matrix_indent is not None and not in_scalar else None
+        if matrix and not RUNS_ON.match(code):
+            key, raw = matrix.group(1), matrix.group(2).strip()
+            if raw:
+                values = [v.strip().strip("\"'") for v in raw.strip("[]").split(",")]
+            else:
+                values = block_labels(lines, lineno - 1) or []
+            for value in values:
+                if value and not value.startswith("ubuntu-"):
+                    findings.append(
+                        Finding("R5.1", f"{path}:{lineno}", f"matrix {key} `{value}` is not an Ubuntu x86_64 runner")
+                    )
+        foreign = FOREIGN_TARGET.search(code)
+        if foreign:
+            findings.append(Finding("R5.1", f"{path}:{lineno}", f"`{foreign.group(0)}` is not the Linux x86_64 target"))
+    return findings
+
+
+def run(root: Path) -> list[Finding]:
+    allow = load_allow(root)
+    configured = configured_ffmpeg_repo(root)
+    findings: list[Finding] = []
+    for path in tracked_files(root):
+        file = root / path
+        name = path.rsplit("/", 1)[-1]
+        lower = name.lower()
+        try:
+            size = file.stat().st_size if file.is_file() and not file.is_symlink() else 0
+        except OSError:
+            size = 0
+        if size > MAX_BYTES:
+            findings.append(Finding("R6.4", path, f"{size} bytes, more than {MAX_BYTES} (5 MiB)"))
+        if lower.endswith(FONT_SUFFIXES):
+            findings.append(Finding("R4.5", path, "font files live in the external font directory (CFA4_FONTS_DIR)"))
+        if lower in CONDA_FILES:
+            findings.append(Finding("R5.6", path, "conda environment file"))
+        if not (lower.endswith(TEXT_SUFFIXES) or lower in ("dockerfile", "makefile")):
+            continue
+        text = read_text(root, path)
+        if text is None:
+            continue
+        findings.extend(check_ffmpeg_source(path, text, configured))
+        if lower.endswith(SCRIPT_SUFFIXES) or lower in ("dockerfile", "makefile"):
+            findings.extend(check_conda(path, text))
+        if path.startswith(".github/workflows/") and lower.endswith((".yml", ".yaml")):
+            findings.extend(check_workflow(path, text))
+    return [f for f in findings if not allowed(allow, f.rule, f.path.split(":", 1)[0])]
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) > 2:
+        print(__doc__, file=sys.stderr)
+        return 2
+    root = Path(argv[1]) if len(argv) == 2 else Path(".")
+    try:
+        findings = run(root)
+    except (ValueError, OSError, subprocess.CalledProcessError) as err:
+        print(f"rules_guard: {err}", file=sys.stderr)
+        return 2
+    for finding in findings:
+        print(finding)
+    if findings:
+        print(
+            f"rules_guard: {len(findings)} finding(s); exceptions go to {ALLOW_FILE} (AGENTS.md R4.5, R5.1, R5.6, R5.11, R6.4)",
+            file=sys.stderr,
+        )
+        return 1
+    print("rules_guard: OK (R5.11, R4.5, R5.6, R5.1, R6.4)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
