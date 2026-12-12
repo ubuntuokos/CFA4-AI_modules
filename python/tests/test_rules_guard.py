@@ -177,6 +177,8 @@ def test_new_font_file_fails_unless_allowed(tmp_path: Path) -> None:
         ("scripts/setup.sh", "mamba shell init\n"),
         ("scripts/setup.sh", 'eval "$(conda shell.bash hook)"\n'),
         (".github/workflows/x.yml", "      - run: micromamba config append channels conda-forge\n"),
+        (".github/workflows/x.yml", "      - run: 'conda config --set auto_activate_base false'\n"),
+        (".github/workflows/x.yml", '      - run: "/opt/conda/bin/conda init bash"\n'),
     ],
 )
 def test_conda_fails(tmp_path: Path, name: str, content: str) -> None:
@@ -258,3 +260,12 @@ def test_runs_on_text_inside_a_run_block_passes(tmp_path: Path) -> None:
 def test_real_runs_on_serial_still_fails(tmp_path: Path) -> None:
     workflow = "jobs:\n  a:\n    runs-on: serial\n    steps:\n      - run: echo ok\n"
     assert _rules(_repo(tmp_path, {".github/workflows/x.yml": workflow})) == ["R5.1"]
+
+
+def test_many_semicolons_scan_in_linear_time(tmp_path: Path) -> None:
+    import time
+
+    text = 'x = "' + ";" * 64000 + '"\n'
+    started = time.monotonic()
+    assert _rules(_repo(tmp_path, {"scripts/gen.py": text})) == []
+    assert time.monotonic() - started < 2.0
