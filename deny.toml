@@ -84,5 +84,3 @@ ignore = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# AI-MOVE-2a: the worker protocol crate of the cfa4-sdk repo (MIT OR Apache-2.0), pinned by rev in Cargo.toml.
-allow-git = ["https://github.com/ubuntuokos/CFA4-sdk"]

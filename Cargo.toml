@@ -7,6 +7,7 @@ default-members = ["crates/*", "apps/*", "xtask"]
 exclude = [
     # CFA4-SECURITY-001 B2: cargo-fuzz targets, their own workspace (nightly + libFuzzer; fuzz/README.md)
     "fuzz",
+    "vendor/cfa4-libs/ai-protocol",
     "vendor/cfa4-libs/docpath",
     "vendor/cfa4-libs/ui",
     "vendor/ffmpeg-bindings/rsmedia",
@@ -196,6 +197,7 @@ sha2 = "0.11"
 rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "pkcs1v15"] }
 base64 = "0.23"
 cfa4-docpath = { version = "0.1.0", path = "vendor/cfa4-libs/docpath" }
+cfa4-ai-protocol = { version = "0.2.0", path = "vendor/cfa4-libs/ai-protocol" }
 
 # ui
 # Shared frontend components; keep this dependency above the engine boundary.

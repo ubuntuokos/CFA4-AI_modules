@@ -10,7 +10,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-cfa4-ai-protocol = { git = "https://github.com/ubuntuokos/CFA4-sdk", rev = "548b84c211ff4eb2141039546e6accaea3436830" }
+cfa4-ai-protocol = { workspace = true }
 cfa4-speech = { workspace = true }
 cfa4-project = { workspace = true }
 serde_json = { workspace = true }
