@@ -1,6 +1,6 @@
-# CFA4-AI-NYELVI-LEFEDETTSEG – az AI-tervek nyelvfüggő moduljai a CFA4 összes támogatott nyelvére (1.0 VÉGLEGES)
+# CFA4-AI-NYELVI-LEFEDETTSEG – az AI-tervek nyelvfüggő moduljai a CFA4 összes támogatott nyelvére (1.1 VÉGLEGES)
 
-> **Állapot:** JÓVÁHAGYVA, VÉGLEGES 1.0 (István, 2026-12-12). D1–D5 a javaslat szerint elfogadva. A hiányzó tételeket (NY-0 ellenőrzések, hr hang, MMS-FA, licencek) a fejlesztés folyamán pótoljuk, amikor odaérünk.
+> **Állapot:** JÓVÁHAGYVA, VÉGLEGES 1.1 (István, 2026-12-12). D1–D5 a javaslat szerint elfogadva; az NY-0 után D3 helyett D3′, és új D6 (7. fejezet), szintén elfogadva. A hiányzó tételeket (NY-0 ellenőrzések, hr hang, MMS-FA, licencek) a fejlesztés folyamán pótoljuk, amikor odaérünk.
 > **Dátum:** 2026-12-12 · **Kérte:** István („csak az AI-tervek nyelvi moduljaira gondoltam”).
 > **Hatókör:** csak az AI-modulok nyelvfüggő képességei (felismerés, igazítás, fordítás, TTS, szöveg-előfeldolgozás). **Az UI-sztringek (i18n/*.tsv) fordítása NEM része**; ha azt is kéred, az külön kérdés és külön terv.
 > **Szabályok, amiket követ:** a modelleket a CFA4 nem terjeszti, a felhasználó tölti le az első használatkor és ő ismeri meg a feltételeket; a modell/súly licence nem akadály, csak a megjelenített figyelmeztetés + egyszeri elfogadás (R0.2, memória: István 2026-11-07). A kód- és függőséglicencek a GPL-szabályok szerint maradnak (R3.x). Nincs saját modell.
@@ -82,7 +82,7 @@ Nyelvfüggetlen, minden nyelvre érvényes: VAD (Silero), diarizáció, beszél�
 
 Minden jelölt modellt a felhasználó tölt le; a licenc itt csak figyelmeztetés. A kódlicenc (GPL-kompatibilitás) a kapu.
 
-1. **TTS-hang horvátra (hr).** Jelölt: Meta MMS-TTS (`facebook/mms-tts-hrv`, VITS, CC-BY-NC-4.0 – a súly NC-je a felhasználó felelőssége, nem akadály; a `kaz` modellkártyát megnéztem, az `hrv` kártyát a sandboxból **nem tudtam elérni** (401), tehát létezése **ellenőrzendő**). Tartalék: a `hr` marad „nincs hang”, kártya jelzi.
+1. **TTS-hang horvátra (hr).** *Helyesbítve 1.1-ben (NY-0):* MMS-TTS horvátra **nincs** (7. fejezet). Jelöltek: SpeechT5-hr finomhangolás, tartalékként Coqui VITS hr; licenc és minőség a NY-4-ben. Addig a `hr` „nincs hang”, kártyával jelezve, csendes szerb hang nincs (D3′).
 2. **TTS-szövegelőfeldolgozás 31 nyelvre.** Nem modell, hanem szabály + nyelvenként tesztkorpusz (számok, sorszámok, dátum, pénz, mértékegység, rövidítés, G2P). A Piper és a Kokoro G2P-je espeak-ng-re / misakira épül; **az espeak-ng (GPL-3-or-later) és a misaki licencét, valamint hogy Rust-oldali (R5.4) vagy külön folyamatban futó komponens lesz-e, a P0-ban ellenőrizni kell** – ezt itt nem állítom. A magyar HTE-terv már számít a `cfa4-tts-text` magyar szabályaira, de a crate ma csak angolt tud.
 3. **Nem angol szóidőzítés.** Első lépés: Whisper-DTW (már a kódban, 99 nyelv). Ha pontosabb kell: MMS forced aligner (torchaudio `MMS_FA`, ~1130 nyelv; a HF-átalakítás `MahmoudAshraf/mms-300m-1130-forced-aligner` lapja CC-BY-NC-4.0, nyelvszámot 158-nak jelöli – a két szám eltér, **a P0-ban eldől, melyik fedi a 35 nyelvet**).
 4. **zh-hant, sr-latn, en-au.** Szabályalapú átalakítók (egyszerűsített→hagyományos kínai: OpenCC jellegű, szerb cirill→latin: 1:1 táblázat); en-au: en-GB hang, külön AU hang nincs. Az OpenCC licencét a P0-ban ellenőrizni kell.
@@ -110,12 +110,27 @@ Becslés nincs megadva: nincs mérésem; NY-2 a meghatározó (31 nyelv).
 |---|---|---|
 | D1 | A „támogatott nyelv” a 35 `LANGUAGES`-kód (Hindi/Arab nélkül)? | Igen |
 | D2 | A TTS-szövegelőfeldolgozás nyelvenként, sorban készüljön (magyar elsőnek), vagy minden nyelv egyszerre? | Sorban, a magyarral kezdve |
-| D3 | A `hr` TTS-hang pótlása MMS-TTS-sel (NC súly, felhasználói letöltés) mehet, ha NY-0 megerősíti? | Igen |
+| D3′ (D3 helyett, NY-0 után) | A horvát hang jelöltje SpeechT5-hr / tartalékként Coqui VITS hr (licenc-ellenőrzés után); addig „nincs hang” kártya, nincs csendes szerb hang? | Igen |
 | D4 | Nem angol igazításra elég a Whisper-DTW, MMS-FA csak ha a mérés kéri? | Igen |
 | D5 | Az UI-sztringek fordítása külön kör? (Nem kezdtem el.) | Külön kérdés |
+| D6 (új) | Magyarhoz második hangnak az MMS `hun` (NC súly, felhasználói letöltés) felvehető a NY-3 katalógusba? | Igen |
+
+## 7. NY-0 eredmények (2026-12-12, élő forrásból)
+
+| Tétel | Eredmény |
+|---|---|
+| Horvát MMS-TTS | **Nincs**: a Meta MMS-lefedettségi táblában a `hrv` TTS oszlopa üres (ASR, LID van); `facebook/mms-tts-hrv` nem érhető el, a `mms-tts-hun` igen |
+| MMS-TTS van | `hun`, `kaz`, `tel`, `bul`, `ell`; nincs: `est`, `kat`, `lit`, `slv`, `srp` (ezekre Piper-hang van) |
+| Horvát jelöltek | `nikolab/speecht5_tts_hr` (VoxPopuli, 43 óra; modellkártya-licenc nem ellenőrzött); Coqui `tts_models/hr/cv/vits` (harmadik fél listázása, nem ellenőrzött); Piper: nincs hr hang |
+| Licencek (raw LICENSE) | espeak-ng GPL-3 (a „vagy újabb” nem ellenőrzött); misaki Apache-2.0; OpenCC Apache-2.0; régi Piper MIT; `piper1-gpl` GPL-3 |
+| Piper-hangok licence | hangonként nem ellenőrzött; a NY-3 belépési feltétele |
+| MMS aligner nyelvszáma | Meta 1130, a HF-átalakítás lapja 158; nem blokkoló (D4), a NY-4-ben ellenőrizendő |
+
+Részletes jelentés: `CFA4-AI-NYELVI-LEFEDETTSEG-NY0-JELENTES-2026-12-12.md`.
 
 ## Változásnapló
 | Dátum | Változás |
 |---|---|
 | 2026-12-12 | Első tervezet. |
 | 2026-12-12 | 1.0 véglegesítve: István jóváhagyta, D1–D5 elfogadva. |
+| 2026-12-12 | 1.1: NY-0 eredmények (7. fejezet); D3 → D3′ (nincs MMS-TTS horvátra), új D6; István jóváhagyta. |
