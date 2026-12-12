@@ -1,0 +1,14 @@
+{
+  "source_repository": "https://github.com/ubuntuokos/CFA4-sdk",
+  "source_commit": "548b84c211ff4eb2141039546e6accaea3436830",
+  "original_crate_manifest_blob_sha1": "4a5f57a8129eea93fc655055b67b5397a8f33f21",
+  "note": "MIT OR Apache-2.0 worker-protocol crate of CFA4-sdk (crates/cfa4-ai-protocol). src/*.rs and the licence texts are byte-identical copies from the pinned commit; the local Cargo.toml replaces workspace inheritance with the values of that commit (original manifest blob ID recorded). The crate's tests/examples.rs is not vendored: it reads the sdk repository's examples/ folder. Update only by re-vendoring a newer sdk commit.",
+  "files": {
+    "LICENSE-APACHE": "f433b1a53f5b830a205fd2df78e2b34974656c7b",
+    "LICENSE-MIT": "ac7d1b3c4f64d446711b2c14a1bed76112f8c12e",
+    "src/codec.rs": "2c49603d18bc93358e0603c647ac393a7b89c105",
+    "src/lib.rs": "a37b4963e1e88d09cbbbdf9b9cae88b8861dd5a7",
+    "src/message.rs": "60d59d6d989161f9a4ee643a0a2b4833d8d3af88",
+    "src/validate.rs": "96cc07f5c59a02db670a049dca31e96075b23933"
+  }
+}

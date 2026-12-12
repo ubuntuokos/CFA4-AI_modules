@@ -1247,7 +1247,6 @@ dependencies = [
 [[package]]
 name = "cfa4-ai-protocol"
 version = "0.2.0"
-source = "git+https://github.com/ubuntuokos/CFA4-sdk?rev=548b84c#548b84c211ff4eb2141039546e6accaea3436830"
 dependencies = [
  "serde",
  "serde_json",

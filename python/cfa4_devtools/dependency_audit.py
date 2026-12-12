@@ -23,12 +23,15 @@ VENDORED = {
     "rusty_ffmpeg": "vendor/ffmpeg-bindings/rusty_ffmpeg",
     "rsmpeg": "vendor/ffmpeg-bindings/rsmpeg",
     "rsmedia": "vendor/ffmpeg-bindings/rsmedia",
+    # the CFA4-sdk worker protocol (MIT OR Apache-2.0), used by crates/speech-worker (AI-MOVE 2a)
+    "cfa4-ai-protocol": "vendor/cfa4-sdk/cfa4-ai-protocol",
 }
 # The upstream repository each vendored snapshot must name; UPSTREAM unless listed here.
 VENDORED_UPSTREAM = {
     "rusty_ffmpeg": "https://github.com/phial3/rusty_ffmpeg",
     "rsmpeg": "https://github.com/phial3/rsmpeg",
     "rsmedia": "https://github.com/dromara/rsmedia",
+    "cfa4-ai-protocol": "https://github.com/ubuntuokos/CFA4-sdk",
 }
 
 
@@ -152,7 +155,7 @@ def audit_repository(root: Path) -> list[str]:
     errors = validate_snapshot(manifest, lock)
     errors.extend(verify_vendored_files(root))
     for pattern in ("apps/*/Cargo.toml", "crates/*/Cargo.toml", "xtask/Cargo.toml", "vendor/cfa4-libs/*/Cargo.toml",
-                    "vendor/ffmpeg-bindings/*/Cargo.toml"):
+                    "vendor/ffmpeg-bindings/*/Cargo.toml", "vendor/cfa4-sdk/*/Cargo.toml"):
         for path in sorted(root.glob(pattern)):
             data = tomllib.loads(path.read_text(encoding="utf-8"))
             for location, _ in git_locations(data):

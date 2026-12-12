@@ -17,8 +17,8 @@ whisper = ["cfa4-speech/whisper"]
 [dependencies]
 cfa4-speech = { workspace = true }
 cfa4-project = { workspace = true }
-# MIT OR Apache-2.0 worker protocol, pinned to a commit (deny.toml allows only this git source).
-cfa4-ai-protocol = { git = "https://github.com/ubuntuokos/CFA4-sdk", rev = "548b84c" }
+# MIT OR Apache-2.0 worker protocol of CFA4-sdk, vendored snapshot with a hash manifest.
+cfa4-ai-protocol = { workspace = true }
 serde_json = { workspace = true }
 
 [[bin]]

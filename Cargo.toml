@@ -9,6 +9,7 @@ exclude = [
     "fuzz",
     "vendor/cfa4-libs/docpath",
     "vendor/cfa4-libs/ui",
+    "vendor/cfa4-sdk/cfa4-ai-protocol",
     "vendor/ffmpeg-bindings/rsmedia",
     "vendor/ffmpeg-bindings/rsmpeg",
     "vendor/ffmpeg-bindings/rusty_ffmpeg",
@@ -197,6 +198,8 @@ sha2 = "0.11"
 rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "pkcs1v15"] }
 base64 = "0.23"
 cfa4-docpath = { version = "0.1.0", path = "vendor/cfa4-libs/docpath" }
+# CFA4-sdk worker protocol, vendored snapshot (vendor/cfa4-sdk/cfa4-ai-protocol/SOURCE_MANIFEST.json)
+cfa4-ai-protocol = { version = "0.2.0", path = "vendor/cfa4-sdk/cfa4-ai-protocol" }
 
 # ui
 # Shared frontend components; keep this dependency above the engine boundary.
