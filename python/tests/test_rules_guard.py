@@ -297,3 +297,48 @@ def test_many_assignments_scan_quickly(tmp_path: Path) -> None:
     started = time.monotonic()
     assert _rules(_repo(tmp_path, {"scripts/gen.sh": text})) == []
     assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "N=$((1+2)) curl -LO https://example.org/ffmpeg.tar.xz\n",
+        "TMP=a\\;b curl -LO https://example.org/ffmpeg.tar.xz\n",
+        "N=$(( (1+2)*3 )) wget https://example.org/ffmpeg.tar.xz\n",
+    ],
+)
+def test_download_after_arithmetic_or_escaped_assignment_fails(tmp_path: Path, line: str) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == ["R5.11"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "N=$((1+2)) conda init\n",
+        "X=a\\;b mamba create -n x\n",
+    ],
+)
+def test_conda_after_arithmetic_or_escaped_assignment_fails(tmp_path: Path, line: str) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == ["R5.6"]
+
+
+def test_argument_after_substitution_is_not_a_command(tmp_path: Path) -> None:
+    line = "echo $(date) curl https://example.org/ffmpeg.tar.xz\n"
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": line})) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'x = "' + "@" * 64000 + '"\n',
+        "A=env " * 20000 + "\n",
+        "A=x@" * 20000 + "\n",
+        "$(" * 20000 + "\n",
+    ],
+)
+def test_pathological_lines_scan_in_linear_time(tmp_path: Path, text: str) -> None:
+    import time
+
+    started = time.monotonic()
+    assert _rules(_repo(tmp_path, {"scripts/gen.sh": text})) == []
+    assert time.monotonic() - started < 2.0

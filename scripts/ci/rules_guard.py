@@ -64,22 +64,19 @@ SHELL_STRIP = re.compile(
     r"|(?<!\S)(?<!\\\s)(?:\d*(?:>>|>&|<&|<<|<>|>\||[<>])|&>>?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()]+)"
     r"|(?<!\S)(?<!\\\s)#.*"
 )
-# curl or wget as the command word: at the line start, after a workflow `run:` key, a control operator or a
-# command prefix.
-FETCH_CMD = re.compile(
-    r"(?:^|^\s*(?:-\s+)?run:\s*[\"']?|[;&|(`@]|\$\(|\b(?:then|do|else|if|while|until|sudo|exec|time|xargs|env|RUN)\s|!\s)"
-    r"\s*(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"\n]*\"|'[^'\n]*'|\$\([^()\n]*\)|[^\s;&|()`\"'])*\s+)*(?:[^\s;&|()`]*/)?(?:curl|wget)(?=\s|$)"
+# What can stand before the command word of a simple command: a workflow `run:` key (with an opening quote),
+# a Makefile recipe prefix (`@`, `-`, `+`), keywords and command prefixes, and variable assignments.
+RUN_KEY = re.compile(r"^\s*(?:-\s+)?run:\s*")
+RECIPE_PREFIX = re.compile(r"^\s*[@+-]+(?=\S)")
+COMMAND_PREFIXES = frozenset(
+    {"then", "do", "else", "elif", "if", "while", "until", "sudo", "exec", "time", "xargs", "env", "RUN", "!"}
 )
+ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+FETCH_TOOLS = frozenset({"curl", "wget"})
+CONDA_TOOLS = frozenset({"conda", "mamba", "micromamba"})
 # Every URL on a curl/wget line is checked (one command can download several files).
 ANY_URL = re.compile(r"\bhttps?://([^/\s\"'`:]+)(\S*)")
-# command_words leaves blanks where a quote stood: VAR="$(cmd)" becomes VAR= $(cmd).
-QUOTE_GAP = re.compile(r"= +\$\(")
 CONDA_CMD = re.compile(r"\b(?:conda|mamba|micromamba)\s+(?:install|create|env|activate|run|update|config|init)\b")
-# A conda-family tool used as a command, whatever the subcommand (init, config, shell hooks, and so on).
-CONDA_RUN = re.compile(
-    r"(?:^|^\s*(?:-\s+)?run:\s*[\"']?|[;&|(`@]|\$\(|\b(?:then|do|else|if|while|until|sudo|exec|time|xargs|env|RUN)\s|!\s)"
-    r"\s*(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"\n]*\"|'[^'\n]*'|\$\([^()\n]*\)|[^\s;&|()`\"'])*\s+)*(?:[^\s;&|()`]*/)?(?:conda|mamba|micromamba)\s+[A-Za-z-]"
-)
 CONDA_ACTION = re.compile(r"uses:\s*[\"']?(?:conda-incubator/setup-miniconda|mamba-org/)")
 RUNS_ON = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*(.+)$")
 RUNS_ON_BLOCK = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*$")
@@ -251,6 +248,148 @@ def command_words(text: str, depth: int = 0) -> str:
     return "".join(out)
 
 
+@dataclass
+class _Scope:
+    """What a `$(`, a backtick or a `(` interrupted, restored at its close."""
+
+    closer: str
+    in_double: bool
+    expecting: bool
+    word: list[str]
+    in_word: bool
+    word_at_command: bool
+
+
+def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False) -> bool:
+    """Whether one of `tools` is the command word of a simple command on the line.
+
+    A linear, character-by-character shell scan (no backtracking regex): `;`, `&`, `|`, `(`, `)`, `$(` and
+    backticks start a new command; keywords, command prefixes (`sudo`, `env`, `xargs`…) and assignments
+    (`TMP=$(mktemp)`, `N=$((1+2))`, `X="a;b"`, `X=a\\;b`) may stand before the command word. Quoted text is
+    an argument, except command substitutions inside double quotes. With `needs_argument`, the tool must be
+    followed by a word starting with a letter or `-` (a subcommand).
+    """
+    text = line
+    key = RUN_KEY.match(text)
+    if key:
+        start = key.end()
+        if text[start : start + 1] in ("'", '"'):
+            # A quoted YAML `run:` value is the command line itself.
+            end = quote_end(text, start)
+            closes = end - 1 > start and text[end - 1] == text[start]
+            text = (
+                text[:start] + " " + text[start + 1 : end - 1] + (" " if closes else text[end - 1 : end]) + text[end:]
+            )
+        text = text[start:]
+    else:
+        text = RECIPE_PREFIX.sub("", text, count=1)
+    n = len(text)
+    stack: list[_Scope] = []
+    expecting = True
+    in_double = False
+    word: list[str] = []
+    in_word = False
+    word_at_command = False
+    i = 0
+
+    def add(chars: str) -> None:
+        nonlocal in_word, word_at_command
+        if not in_word:
+            in_word = True
+            word_at_command = expecting
+        word.append(chars)
+
+    def end_word(at: int) -> bool:
+        nonlocal in_word, expecting, word
+        if not in_word:
+            return False
+        text_of_word = "".join(word)
+        in_word = False
+        word = []
+        if not word_at_command:
+            return False
+        if text_of_word in COMMAND_PREFIXES or ASSIGNMENT.match(text_of_word):
+            expecting = True
+            return False
+        expecting = False
+        if text_of_word.rsplit("/", 1)[-1] not in tools:
+            return False
+        if not needs_argument:
+            return True
+        rest = text[at:].lstrip()
+        return bool(rest) and (rest[0].isalpha() or rest[0] == "-")
+
+    def open_scope(closer: str) -> None:
+        nonlocal in_double, expecting, word, in_word
+        stack.append(_Scope(closer, in_double, expecting, word, in_word, word_at_command))
+        in_double = False
+        expecting = True
+        word = []
+        in_word = False
+
+    def close_scope() -> None:
+        nonlocal in_double, expecting, word, in_word, word_at_command
+        scope = stack.pop()
+        in_double = scope.in_double
+        expecting = scope.expecting
+        word = scope.word
+        in_word = scope.in_word
+        word_at_command = scope.word_at_command
+        if scope.closer != "(":
+            # The substitution's output is part of a word: `X=$(a)` stays an assignment, `$(a) b` runs it.
+            add("$")
+        else:
+            expecting = False
+
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            add(text[i : i + 2])
+            i += 2
+        elif text.startswith("$(", i):
+            open_scope(")")
+            i += 2
+        elif c == "`":
+            if stack and stack[-1].closer == "`":
+                if end_word(i):
+                    return True
+                close_scope()
+            else:
+                open_scope("`")
+            i += 1
+        elif c == ")" and stack and stack[-1].closer in ")(" and not in_double:
+            if end_word(i):
+                return True
+            close_scope()
+            i += 1
+        elif in_double:
+            if c == '"':
+                in_double = False
+            else:
+                add(c)
+            i += 1
+        elif c == "'":
+            end = quote_end(text, i)
+            add(text[i + 1 : end - 1])
+            i = end
+        elif c == '"':
+            add("")
+            in_double = True
+            i += 1
+        elif c == "(" or c == ")" or c in ";&|" or c.isspace():
+            if end_word(i):
+                return True
+            if c == "(":
+                open_scope("(")
+            elif c in ";&|)":
+                expecting = True
+            i += 1
+        else:
+            add(c)
+            i += 1
+    return end_word(n)
+
+
 def gh_tokens(args: str) -> list[str]:
     """Shell words of the gh arguments, quotes kept together, up to a control operator or comment."""
     text = strip_shell(args)
@@ -366,9 +505,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                 )
         if script:
             command = line
-            for m in (
-                ANY_URL.finditer(command) if FETCH_CMD.search(QUOTE_GAP.sub("=$(", command_words(command))) else ()
-            ):
+            for m in ANY_URL.finditer(command) if runs_command(command, FETCH_TOOLS) else ():
                 host = m.group(1).lower()
                 url_path = m.group(2)
                 if host in FFMPEG_SOURCE_HOSTS or (
@@ -383,7 +520,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
 def check_conda(path: str, text: str) -> list[Finding]:
     findings: list[Finding] = []
     for lineno, line in logical_lines(text):
-        if CONDA_CMD.search(line) or CONDA_RUN.search(line) or CONDA_ACTION.search(line):
+        if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True) or CONDA_ACTION.search(line):
             findings.append(Finding("R5.6", f"{path}:{lineno}", "conda/mamba is never used"))
     return findings
 
