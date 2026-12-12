@@ -1,0 +1,31 @@
+[package]
+name = "cfa4-speech-worker"
+description = "CFA4 speech worker (AI-MOVE 2a): serves Whisper transcription over the CFA4 AI worker protocol v3 (cfa4-sdk); no network, no download"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Whisper inference (candle, CPU). Without it the worker answers every load with `unsupported`.
+whisper = ["cfa4-speech/whisper"]
+
+[dependencies]
+cfa4-speech = { workspace = true }
+cfa4-project = { workspace = true }
+# MIT OR Apache-2.0 worker protocol, pinned to a commit (deny.toml allows only this git source).
+cfa4-ai-protocol = { git = "https://github.com/ubuntuokos/CFA4-sdk", rev = "548b84c" }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "cfa4-speech-worker"
+path = "src/main.rs"
+
+[dev-dependencies]
+cfa4-time = { workspace = true }
+serde_json = { workspace = true }
+tempfile = "3.27"
