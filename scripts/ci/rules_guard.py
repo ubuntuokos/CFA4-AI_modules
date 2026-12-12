@@ -428,6 +428,7 @@ def check_workflow(path: str, text: str) -> list[Finding]:
         if runs_on:
             runner_keys.setdefault(job, set()).update(RUNS_ON_MATRIX.findall(runs_on.group(1)))
     matchers: dict[int, re.Pattern[str]] = {}
+    matrix_indent: int | None = None  # indentation of the enclosing `matrix:` key, if inside one
     for lineno, line in enumerate(lines, start=1):
         job = jobs[lineno - 1]
         if job not in matchers:
@@ -447,7 +448,14 @@ def check_workflow(path: str, text: str) -> list[Finding]:
             if not ok:
                 shown = value or "(no readable label)"
                 findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{shown}` is not an Ubuntu x86_64 runner"))
-        matrix = matrix_key.match(code)
+        # Only keys under `strategy.matrix` are matrix values (not `env.runner` and the like).
+        if code.strip():
+            indent = len(code) - len(code.lstrip())
+            if matrix_indent is not None and indent <= matrix_indent:
+                matrix_indent = None
+            if code.strip() == "matrix:":
+                matrix_indent = indent
+        matrix = matrix_key.match(code) if matrix_indent is not None else None
         if matrix and not RUNS_ON.match(code):
             key, raw = matrix.group(1), matrix.group(2).strip()
             if raw:
