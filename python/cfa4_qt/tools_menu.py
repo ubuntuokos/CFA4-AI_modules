@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QMenu
 
 from .atrac_converter import open_atrac_converter
 from .i18n import N_, tr
+from .model_dialog import open_model_manager
 from .silence_dialog import open_remove_silence
 
 if TYPE_CHECKING:
@@ -113,6 +114,11 @@ def build_tools_menu(win: MainWindow, menu: QMenu) -> None:
         a = audio.addAction(tr(name))
         a.setObjectName(oid)
         a.triggered.connect(lambda _c=False, n=name: _show_dock(win, n))
+
+    if "models.stores" in getattr(win.registry, "commands", {"models.stores": None}):
+        models = menu.addAction(tr("Model Manager…"))
+        models.setObjectName("tools.modelManager")
+        models.triggered.connect(lambda _c=False: open_model_manager(win))
 
     publication = menu.addMenu(tr("Publication Tools"))
     publication.setObjectName("menu.Tools.Publication")

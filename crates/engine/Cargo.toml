@@ -36,6 +36,8 @@ cfa4-text = { workspace = true }
 cfa4-audio-dsp = { workspace = true }
 cfa4-export = { workspace = true }
 cfa4-atracenc = { workspace = true }
+cfa4-ai-models = { workspace = true }
+cfa4-ai-llmfit = { workspace = true }
 cfa4-mpegts = { workspace = true }
 cfa4-smart-edit = { workspace = true }
 cfa4-isobmff = { workspace = true }
