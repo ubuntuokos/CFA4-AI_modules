@@ -31,3 +31,9 @@ path = "src/main.rs"
 cfa4-time = { workspace = true }
 serde_json = { workspace = true }
 tempfile = "3.27"
+# The built-in voice makes the audio of the model-backed equivalence test (nothing is committed).
+cfa4-tts = { workspace = true }
+
+[[test]]
+name = "silero_equivalence"
+required-features = ["silero"]

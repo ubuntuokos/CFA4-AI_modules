@@ -2758,6 +2758,7 @@ dependencies = [
  "cfa4-project",
  "cfa4-speech",
  "cfa4-time",
+ "cfa4-tts",
  "serde_json",
  "tempfile",
 ]
