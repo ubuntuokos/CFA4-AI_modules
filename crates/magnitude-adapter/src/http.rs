@@ -293,4 +293,37 @@ mod tests {
         assert!(matches!(get("http://127.0.0.1:1", "/a b", None, t), Err(RuntimeError::InvalidRequest(_))));
         assert!(matches!(get("http://127.0.0.1:1", "/a\r\nX: y", None, t), Err(RuntimeError::InvalidRequest(_))));
     }
+
+    fn xorshift(state: &mut u64) -> u64 {
+        *state ^= *state << 13;
+        *state ^= *state >> 7;
+        *state ^= *state << 17;
+        *state
+    }
+
+    /// F7: hostile bytes never panic the parsers, and the decoder's buffer stays bounded.
+    #[test]
+    fn parsers_survive_random_and_mutated_input() {
+        let mut st = 0x1234_5678_9ABC_DEF1u64;
+        for _ in 0..20_000 {
+            let n = (xorshift(&mut st) % 200) as usize;
+            let bytes: Vec<u8> = (0..n).map(|_| xorshift(&mut st).to_le_bytes()[0]).collect();
+            let _ = parse(&bytes);
+            let mut d = ChunkDecoder::default();
+            let mut out = Vec::new();
+            let cut = if bytes.is_empty() { 0 } else { (xorshift(&mut st) as usize) % bytes.len() };
+            let _ = d.feed(&bytes[..cut], &mut out);
+            let _ = d.feed(&bytes[cut..], &mut out);
+        }
+        let valid = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n";
+        for _ in 0..20_000 {
+            let mut m = valid.to_vec();
+            let i = (xorshift(&mut st) as usize) % m.len();
+            m[i] = xorshift(&mut st).to_le_bytes()[0];
+            let _ = parse(&m);
+        }
+        // a flood of size lines without CRLF is refused, not buffered forever
+        let mut d = ChunkDecoder::default();
+        assert!(d.feed(&[b'7'; 10_000], &mut Vec::new()).is_err());
+    }
 }
