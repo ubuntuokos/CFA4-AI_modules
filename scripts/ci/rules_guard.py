@@ -59,6 +59,7 @@ GH_CONTROL = frozenset(";&|()")
 # Quoted words are matched first and kept, so a `>` or `#` inside quotes stays. Outside quotes a redirection
 # and its target (`> log`, `2>&1`, `&>/dev/null`, `<in`) are skipped, and a word-initial `#` starts a comment;
 # after an escaped blank (`\ #x`) the `#` is part of the word.
+QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 SHELL_STRIP = re.compile(
     r"'[^']*'|\"(?:[^\"\\]|\\.)*\""
     r"|(?<!\S)(?<!\\\s)(?:\d*(?:>>|>&|<&|<<|<>|>\||[<>])|&>>?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()]+)"
@@ -157,6 +158,21 @@ def strip_shell(text: str) -> str:
     return SHELL_STRIP.sub(lambda m: m.group(0) if m.group(0)[0] in "'\"" else " ", text)
 
 
+def command_words(text: str) -> str:
+    """The text with quoted strings blanked, except command substitutions inside double quotes.
+
+    `echo "if curl …"` names curl only as text; `"$(curl …)"` runs it.
+    """
+
+    def keep(m: re.Match[str]) -> str:
+        word = m.group(0)
+        if word[0] == "'":
+            return " "
+        return " ".join(re.findall(r"\$\([^)]*\)|`[^`]*`", word)) or " "
+
+    return QUOTED.sub(keep, text)
+
+
 def gh_tokens(args: str) -> list[str]:
     """Shell words of the gh arguments, quotes kept together, up to a control operator or comment."""
     text = strip_shell(args)
@@ -239,8 +255,10 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
     findings: list[Finding] = []
     name = path.rsplit("/", 1)[-1].lower()
     script = name.endswith(SCRIPT_SUFFIXES) or name in ("dockerfile", "makefile")
-    for lineno, line in logical_lines(text):
+    for lineno, raw in logical_lines(text):
         where = f"{path}:{lineno}"
+        # In scripts and config files a comment is not run, so it is not a download.
+        line = strip_shell(raw) if script else raw
         for m in RELEASE_URL.finditer(line):
             repo, kind, rest = m.group(1), m.group(2), m.group(3)
             # An FFmpeg download: the URL, the line or the file (e.g. fetch-ffmpeg.sh) names FFmpeg.
@@ -262,8 +280,8 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                     Finding("R5.11", where, "FFmpeg release without a pinned tag (gh falls back to latest)")
                 )
         if script:
-            command = strip_shell(line)
-            for m in ANY_URL.finditer(command) if FETCH_CMD.search(command) else ():
+            command = line
+            for m in ANY_URL.finditer(command) if FETCH_CMD.search(command_words(command)) else ():
                 host = m.group(1).lower()
                 url_path = m.group(2)
                 if host in FFMPEG_SOURCE_HOSTS or (

@@ -80,6 +80,7 @@ def test_clean_repository_passes(tmp_path: Path) -> None:
         "gh release download -D '/tmp/ffmpeg cache >log' -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
         "curl -LO https://github.com/ubuntuokos/CFA--ffmpeg/releases/lat\\\nest/download/cfa4-ffmpeg.tar.xz",
         "if ! curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz; then exit 1; fi",
+        'out="$(curl -fsSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz)"',
     ],
 )
 def test_ffmpeg_from_another_source_fails(tmp_path: Path, line: str) -> None:
@@ -98,6 +99,8 @@ def test_ffmpeg_from_another_source_fails(tmp_path: Path, line: str) -> None:
         "gh release download v1 -p cfa4-ffmpeg\\ #archive -R ubuntuokos/CFA--ffmpeg",
         "# curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
         "echo curl https://example.org/ffmpeg.tar.xz",
+        "# curl https://github.com/other/ffmpeg-builds/releases/download/v1/ffmpeg.tar.xz",
+        'echo "if curl https://example.org/ffmpeg.tar.xz"',
     ],
 )
 def test_pinned_ffmpeg_download_passes(tmp_path: Path, line: str) -> None:
