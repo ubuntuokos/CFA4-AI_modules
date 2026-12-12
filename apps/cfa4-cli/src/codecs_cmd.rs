@@ -246,6 +246,7 @@ const NOT_CODECS: &[&str] = &[
     "media",
     "metrics",
     "mi",
+    "skills",
     "speech-worker",
     "ai-llmfit",
     "ai-model-registry",
