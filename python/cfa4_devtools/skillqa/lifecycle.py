@@ -92,7 +92,7 @@ def gate(directory: Path, policy: Policy, sink: AuditSink, actor: str) -> dict[s
 def _last_gate(directory: Path) -> dict[str, Any] | None:
     for entry in reversed(registry.read_states(directory)):
         if "gate" in entry:
-            return entry
+            return dict(entry)
     return None
 
 
