@@ -129,6 +129,11 @@ def test_single_line_workflow_run_is_a_command(tmp_path: Path) -> None:
     assert _rules(_repo(tmp_path / "b", {".github/workflows/x.yml": "jobs:\n  a:\n    steps:\n" + echo})) == []
 
 
+def test_deeply_nested_substitution_does_not_crash(tmp_path: Path) -> None:
+    line = "x=" + '"$(' * 3000 + "echo" + ')"' * 3000 + "\n"
+    assert _rules(_repo(tmp_path, {"scripts/dev/fetch-ffmpeg.sh": line})) == []
+
+
 def test_continued_conda_command_fails(tmp_path: Path) -> None:
     assert _rules(_repo(tmp_path, {"scripts/setup.sh": "conda \\\n  install numpy\n"})) == ["R5.6"]
 

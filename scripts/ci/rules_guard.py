@@ -81,6 +81,8 @@ FOREIGN_TARGET = re.compile(
     r"|wasm32-[a-z]|[a-z0-9_]+-unknown-freebsd|[a-z0-9_]+-linux-android)",
     re.IGNORECASE,
 )
+# Command substitutions nested deeper than this are not unpicked (no unbounded recursion).
+MAX_NESTING = 32
 # A YAML mapping key (optionally a list item) and the rest of its line.
 YAML_KEY = re.compile(r"^\s*(?:-\s+)?([A-Za-z0-9_.-]+):(?:\s+(.*))?$")
 # `runs-on: ${{ matrix.KEY }}`: the values of that matrix key are runners too.
@@ -196,12 +198,15 @@ def substitution_end(text: str, start: int) -> int:
     return len(text)
 
 
-def command_words(text: str) -> str:
+def command_words(text: str, depth: int = 0) -> str:
     """The text with quoted strings blanked, except command substitutions inside double quotes.
 
     `echo "if curl …"` names curl only as text; `"$(curl …)"` and `"$(curl "url")"` run it.
     The result has the same length as the text, so a match in it is at the same place in the text.
+    Past MAX_NESTING levels of `$(…)` the text is kept as it is (the stricter reading, R0.1).
     """
+    if depth > MAX_NESTING:
+        return text
     out: list[str] = []
     i = 0
     in_double = False
@@ -223,12 +228,12 @@ def command_words(text: str) -> str:
             end = substitution_end(text, i + 2)
             closed = text[end - 1 : end] == ")" and end > i + 2
             inner = text[i + 2 : end - 1] if closed else text[i + 2 : end]
-            out.append("$(" + command_words(inner) + (")" if closed else ""))
+            out.append("$(" + command_words(inner, depth + 1) + (")" if closed else ""))
             i = end
         elif in_double and c == "`":
             close = text.find("`", i + 1)
             end = len(text) if close < 0 else close
-            out.append("`" + command_words(text[i + 1 : end]) + ("`" if close >= 0 else ""))
+            out.append("`" + command_words(text[i + 1 : end], depth + 1) + ("`" if close >= 0 else ""))
             i = end + 1 if close >= 0 else end
         else:
             out.append(c if not in_double else " ")
