@@ -68,15 +68,15 @@ SHELL_STRIP = re.compile(
 # command prefix.
 FETCH_CMD = re.compile(
     r"(?:^|^\s*(?:-\s+)?run:\s*[\"']?|[;&|(`@]|\$\(|\b(?:then|do|else|if|while|until|sudo|exec|time|xargs|env|RUN)\s|!\s)"
-    r"\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|()`]*\s+)*(?:[^\s;&|()`]*/)?(?:curl|wget)(?=\s|$)"
+    r"\s*(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"\n]*\"|'[^'\n]*'|\$\([^()\n]*\)|[^\s;&|()`\"'])*\s+)*(?:[^\s;&|()`]*/)?(?:curl|wget)(?=\s|$)"
 )
 # Every URL on a curl/wget line is checked (one command can download several files).
 ANY_URL = re.compile(r"\bhttps?://([^/\s\"'`:]+)(\S*)")
-CONDA_CMD = re.compile(r"\b(?:conda|mamba|micromamba)\s+(?:install|create|env|activate|run|update)\b")
+CONDA_CMD = re.compile(r"\b(?:conda|mamba|micromamba)\s+(?:install|create|env|activate|run|update|config|init)\b")
 # A conda-family tool used as a command, whatever the subcommand (init, config, shell hooks, and so on).
 CONDA_RUN = re.compile(
     r"(?:^|^\s*(?:-\s+)?run:\s*[\"']?|[;&|(`@]|\$\(|\b(?:then|do|else|if|while|until|sudo|exec|time|xargs|env|RUN)\s|!\s)"
-    r"\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|()`]*\s+)*(?:[^\s;&|()`]*/)?(?:conda|mamba|micromamba)\s+[A-Za-z-]"
+    r"\s*(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"\n]*\"|'[^'\n]*'|\$\([^()\n]*\)|[^\s;&|()`\"'])*\s+)*(?:[^\s;&|()`]*/)?(?:conda|mamba|micromamba)\s+[A-Za-z-]"
 )
 CONDA_ACTION = re.compile(r"uses:\s*[\"']?(?:conda-incubator/setup-miniconda|mamba-org/)")
 RUNS_ON = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*(.+)$")

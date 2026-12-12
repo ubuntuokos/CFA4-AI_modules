@@ -179,6 +179,9 @@ def test_new_font_file_fails_unless_allowed(tmp_path: Path) -> None:
         (".github/workflows/x.yml", "      - run: micromamba config append channels conda-forge\n"),
         (".github/workflows/x.yml", "      - run: 'conda config --set auto_activate_base false'\n"),
         (".github/workflows/x.yml", '      - run: "/opt/conda/bin/conda init bash"\n'),
+        ("scripts/setup.sh", 'CONDARC="a;b" conda config --show\n'),
+        ("scripts/setup.sh", 'CONDARC="$(mktemp)" mamba shell init\n'),
+        ("scripts/setup.sh", "CONDARC='x y' micromamba shell init\n"),
     ],
 )
 def test_conda_fails(tmp_path: Path, name: str, content: str) -> None:
