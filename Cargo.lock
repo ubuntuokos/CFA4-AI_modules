@@ -1274,6 +1274,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-service"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-model-registry",
+ "cfa4-ai-runtime-api",
+ "cfa4-magnitude-adapter",
+ "serde",
+ "serde_json",
+ "subtle",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "cfa4-ai-store"
 version = "0.10.0"
 dependencies = [
