@@ -1,7 +1,7 @@
 //! The `ai` schema (PG-3): AI jobs, the model registry and the licence acceptances.
 //!
 //! CFA4 never ships models. The registry only records what the user downloaded: the SHA-256 of
-//! the weights, where they are, the four licence parts, and the user's one-time acceptance of the
+//! the files of a model (each with its SHA-256), which of the user's stores holds them, the four licence parts, and the user's one-time acceptance of the
 //! terms (`license_acceptance`). Weights stay files. A model that has no acceptance is not run:
 //! callers ask [`AiStore::license_accepted`] and there is no silent fallback when the answer is no.
 //!
@@ -18,6 +18,8 @@ use crate::{Store, StoreError, check_sha256, check_text, check_uuid};
 const MAX_ROUTE_BYTES: usize = 64 * 1024;
 /// At most this many rows come back from a list.
 const MAX_ROWS: i64 = 1_000;
+/// A model has at most this many files.
+const MAX_ARTIFACTS: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,63 +48,74 @@ pub struct AiJob {
     pub updated_at: i64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ModelState {
-    Known,
-    Downloading,
-    Ready,
-    Broken,
-    Removed,
+/// The 14 model states of the model manager (`cfa4-ai-models`), by their snake_case names.
+pub const MODEL_STATES: [&str; 14] = [
+    "discovered",
+    "installable",
+    "approved",
+    "acquiring",
+    "paused",
+    "verifying",
+    "installed",
+    "update_available",
+    "incompatible",
+    "blocked",
+    "quarantined",
+    "retired",
+    "removing",
+    "removed",
+];
+const SOURCE_TRUSTS: [&str; 5] = ["canonical", "validated", "attributed", "unverified", "blocked"];
+const SOURCE_STATUSES: [&str; 6] = ["ok", "temporarily_unreachable", "permanently_unreachable", "discontinued", "archived", "withdrawn"];
+const FORMATS: [&str; 6] = ["onnx", "safetensors", "gguf", "pickle", "hdf5", "unknown"];
+
+fn one_of(field: &str, value: &str, allowed: &[&str]) -> Result<(), StoreError> {
+    if allowed.contains(&value) { Ok(()) } else { Err(StoreError::Query { detail: format!("{field} `{value}` is not one of {allowed:?}") }) }
 }
 
-impl ModelState {
-    fn as_str(self) -> &'static str {
-        match self {
-            ModelState::Known => "known",
-            ModelState::Downloading => "downloading",
-            ModelState::Ready => "ready",
-            ModelState::Broken => "broken",
-            ModelState::Removed => "removed",
-        }
-    }
-
-    fn parse(s: &str) -> Option<Self> {
-        Some(match s {
-            "known" => ModelState::Known,
-            "downloading" => ModelState::Downloading,
-            "ready" => ModelState::Ready,
-            "broken" => ModelState::Broken,
-            "removed" => ModelState::Removed,
-            _ => return None,
-        })
-    }
-}
-
-/// The four licence parts of a model (manifest v3).
+/// The four licence parts of a model, as the model manager names them. Unclear weights or dataset
+/// terms warn the user; they never block.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelLicense {
-    pub code: String,
     pub weights: String,
-    pub training_data: String,
-    pub output: String,
+    pub dataset: String,
+    pub code: String,
+    pub dependencies: String,
 }
 
+/// One file of a model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Artifact {
+    /// SHA-256 of the file, 64 lowercase hex characters.
+    pub sha256: String,
+    pub file_name: String,
+    /// `onnx`, `safetensors`, `gguf`, `pickle`, `hdf5` or `unknown`.
+    pub format: String,
+    pub size_bytes: i64,
+    pub precision: Option<String>,
+    pub quantization: Option<String>,
+}
+
+/// A model revision (the registry row; its files are `artifacts`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewModel {
     pub id: String,
-    /// SHA-256 of the weights, 64 lowercase hex characters.
-    pub sha256: String,
+    /// The model manager's model id (`silero/vad`); the identity of the record.
+    pub key: String,
     pub family: String,
     pub revision: String,
-    pub variant: String,
-    pub format: String,
-    pub source: String,
+    pub source_url: String,
+    pub source_trust: String,
+    pub source_status: String,
     pub license: ModelLicense,
-    pub path: Option<String>,
-    pub state: ModelState,
+    pub vram_mib: Option<i64>,
+    pub ram_mib: Option<i64>,
+    /// One of [`MODEL_STATES`].
+    pub state: String,
+    pub artifacts: Vec<Artifact>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +125,16 @@ pub struct Model {
     pub model: NewModel,
     pub created_at: i64,
     pub updated_at: i64,
+}
+
+/// A store the user chose.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelStore {
+    pub id: String,
+    pub root: String,
+    pub label: String,
+    pub created_at: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,8 +155,10 @@ pub struct AiStore {
 
 const JOB_COLS: &str = "id::text AS id, task_id, capability, implementation, route_decision, preview_project_version, apply_project_version, \
      (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
-const MODEL_COLS: &str = "id::text AS id, sha256, family, revision, variant, format, source, license_code, license_weights, license_training_data, \
-     license_output, path, state, (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
+const MODEL_COLS: &str = "id::text AS id, model_key, family, revision, source_url, source_trust, source_status, license_weights, license_dataset, license_code, \
+     license_dependencies, vram_mib, ram_mib, state, (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
+const ARTIFACT_COLS: &str = "sha256, file_name, format, size_bytes, precision, quantization";
+const STORE_COLS: &str = "id::text AS id, root, label, (extract(epoch from created_at) * 1000)::bigint AS created_ms";
 const ACCEPT_COLS: &str =
     "id::text AS id, implementation, weight_sha256, project_ref, (extract(epoch from accepted_at) * 1000)::bigint AS accepted_ms, commercial_warning";
 
@@ -157,31 +182,55 @@ fn job_from(row: &Row) -> Result<AiJob, StoreError> {
     })
 }
 
+fn artifact_from(id: &str, row: &Row) -> Result<Artifact, StoreError> {
+    let get = |e: tokio_postgres::Error| corrupt(id, e);
+    Ok(Artifact {
+        sha256: row.try_get("sha256").map_err(get)?,
+        file_name: row.try_get("file_name").map_err(get)?,
+        format: row.try_get("format").map_err(get)?,
+        size_bytes: row.try_get("size_bytes").map_err(get)?,
+        precision: row.try_get("precision").map_err(get)?,
+        quantization: row.try_get("quantization").map_err(get)?,
+    })
+}
+
+/// A model row without its artifacts (the caller fills them in).
 fn model_from(row: &Row) -> Result<Model, StoreError> {
     let id: String = row.try_get("id").map_err(StoreError::postgres)?;
     let get = |e: tokio_postgres::Error| corrupt(&id, e);
-    let state: String = row.try_get("state").map_err(get)?;
-    let state = ModelState::parse(&state).ok_or_else(|| corrupt(&id, format!("unknown model state {state}")))?;
     Ok(Model {
         model: NewModel {
-            sha256: row.try_get("sha256").map_err(get)?,
+            key: row.try_get("model_key").map_err(get)?,
             family: row.try_get("family").map_err(get)?,
             revision: row.try_get("revision").map_err(get)?,
-            variant: row.try_get("variant").map_err(get)?,
-            format: row.try_get("format").map_err(get)?,
-            source: row.try_get("source").map_err(get)?,
+            source_url: row.try_get("source_url").map_err(get)?,
+            source_trust: row.try_get("source_trust").map_err(get)?,
+            source_status: row.try_get("source_status").map_err(get)?,
             license: ModelLicense {
-                code: row.try_get("license_code").map_err(get)?,
                 weights: row.try_get("license_weights").map_err(get)?,
-                training_data: row.try_get("license_training_data").map_err(get)?,
-                output: row.try_get("license_output").map_err(get)?,
+                dataset: row.try_get("license_dataset").map_err(get)?,
+                code: row.try_get("license_code").map_err(get)?,
+                dependencies: row.try_get("license_dependencies").map_err(get)?,
             },
-            path: row.try_get("path").map_err(get)?,
-            state,
+            vram_mib: row.try_get("vram_mib").map_err(get)?,
+            ram_mib: row.try_get("ram_mib").map_err(get)?,
+            state: row.try_get("state").map_err(get)?,
+            artifacts: Vec::new(),
             id: id.clone(),
         },
         created_at: row.try_get("created_ms").map_err(get)?,
         updated_at: row.try_get("updated_ms").map_err(get)?,
+    })
+}
+
+fn store_from(row: &Row) -> Result<ModelStore, StoreError> {
+    let id: String = row.try_get("id").map_err(StoreError::postgres)?;
+    let get = |e: tokio_postgres::Error| corrupt(&id, e);
+    Ok(ModelStore {
+        root: row.try_get("root").map_err(get)?,
+        label: row.try_get("label").map_err(get)?,
+        created_at: row.try_get("created_ms").map_err(get)?,
+        id,
     })
 }
 
@@ -250,97 +299,156 @@ impl AiStore {
         Ok(n == 1)
     }
 
-    /// Add a model, or update what is known about the weights with this SHA-256 (the id of the
-    /// first record stays).
+    /// Add a model revision with its files, or replace what is known about the record with this
+    /// key (the id of the first record stays; its files are replaced in the same transaction).
     pub async fn put_model(&self, new: &NewModel) -> Result<Model, StoreError> {
         check_uuid("model id", &new.id)?;
-        check_sha256("sha256", &new.sha256)?;
+        check_text("model key", &new.key, 1, 128)?;
         check_text("family", &new.family, 1, 128)?;
         check_text("revision", &new.revision, 0, 128)?;
-        check_text("variant", &new.variant, 0, 128)?;
-        check_text("format", &new.format, 1, 64)?;
-        check_text("source", &new.source, 0, 1024)?;
+        check_text("source url", &new.source_url, 0, 2048)?;
+        one_of("source trust", &new.source_trust, &SOURCE_TRUSTS)?;
+        one_of("source status", &new.source_status, &SOURCE_STATUSES)?;
+        one_of("state", &new.state, &MODEL_STATES)?;
         for (field, v) in [
-            ("code licence", &new.license.code),
             ("weights licence", &new.license.weights),
-            ("training data licence", &new.license.training_data),
-            ("output licence", &new.license.output),
+            ("dataset licence", &new.license.dataset),
+            ("code licence", &new.license.code),
+            ("dependencies licence", &new.license.dependencies),
         ] {
             check_text(field, v, 0, 256)?;
         }
-        if let Some(p) = &new.path {
-            check_text("path", p, 1, 4096)?;
+        for v in [new.vram_mib, new.ram_mib].into_iter().flatten() {
+            if v < 0 {
+                return Err(StoreError::Query { detail: "memory needs must not be negative".into() });
+            }
         }
-        let client = self.store.client().await?;
+        if new.artifacts.is_empty() || new.artifacts.len() > MAX_ARTIFACTS {
+            return Err(StoreError::Query { detail: format!("a model needs 1..={MAX_ARTIFACTS} files") });
+        }
+        for a in &new.artifacts {
+            check_sha256("artifact sha256", &a.sha256)?;
+            check_text("file name", &a.file_name, 1, 255)?;
+            one_of("format", &a.format, &FORMATS)?;
+            if a.size_bytes <= 0 {
+                return Err(StoreError::Query { detail: "file size must be positive".into() });
+            }
+            for v in [&a.precision, &a.quantization].into_iter().flatten() {
+                check_text("precision or quantization", v, 1, 32)?;
+            }
+        }
+        let mut client = self.store.client().await?;
+        let tx = client.transaction().await.map_err(StoreError::postgres)?;
         let sql = format!(
-            "INSERT INTO ai.model (id, sha256, family, revision, variant, format, source, license_code, license_weights, license_training_data, license_output, path, state) \
-             VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
-             ON CONFLICT (sha256) DO UPDATE SET family = EXCLUDED.family, revision = EXCLUDED.revision, variant = EXCLUDED.variant, format = EXCLUDED.format, \
-             source = EXCLUDED.source, license_code = EXCLUDED.license_code, license_weights = EXCLUDED.license_weights, \
-             license_training_data = EXCLUDED.license_training_data, license_output = EXCLUDED.license_output, path = EXCLUDED.path, \
-             state = EXCLUDED.state, updated_at = now() RETURNING {MODEL_COLS}"
+            "INSERT INTO ai.model (id, model_key, family, revision, source_url, source_trust, source_status, license_weights, license_dataset, \
+             license_code, license_dependencies, vram_mib, ram_mib, state) VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
+             ON CONFLICT (model_key) DO UPDATE SET family = EXCLUDED.family, revision = EXCLUDED.revision, source_url = EXCLUDED.source_url, \
+             source_trust = EXCLUDED.source_trust, source_status = EXCLUDED.source_status, license_weights = EXCLUDED.license_weights, \
+             license_dataset = EXCLUDED.license_dataset, license_code = EXCLUDED.license_code, license_dependencies = EXCLUDED.license_dependencies, \
+             vram_mib = EXCLUDED.vram_mib, ram_mib = EXCLUDED.ram_mib, state = EXCLUDED.state, updated_at = now() RETURNING {MODEL_COLS}"
         );
-        let row = client
+        let row = tx
             .query_one(
                 &sql,
                 &[
                     &new.id,
-                    &new.sha256,
+                    &new.key,
                     &new.family,
                     &new.revision,
-                    &new.variant,
-                    &new.format,
-                    &new.source,
-                    &new.license.code,
+                    &new.source_url,
+                    &new.source_trust,
+                    &new.source_status,
                     &new.license.weights,
-                    &new.license.training_data,
-                    &new.license.output,
-                    &new.path,
-                    &new.state.as_str(),
+                    &new.license.dataset,
+                    &new.license.code,
+                    &new.license.dependencies,
+                    &new.vram_mib,
+                    &new.ram_mib,
+                    &new.state,
                 ],
             )
             .await
             .map_err(StoreError::postgres)?;
-        model_from(&row)
+        let mut model = model_from(&row)?;
+        tx.execute("DELETE FROM ai.model_artifact WHERE model_id = $1::text::uuid", &[&model.model.id]).await.map_err(StoreError::postgres)?;
+        for a in &new.artifacts {
+            tx.execute(
+                "INSERT INTO ai.model_artifact (model_id, sha256, file_name, format, size_bytes, precision, quantization) \
+                 VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7)",
+                &[&model.model.id, &a.sha256, &a.file_name, &a.format, &a.size_bytes, &a.precision, &a.quantization],
+            )
+            .await
+            .map_err(StoreError::postgres)?;
+        }
+        tx.commit().await.map_err(StoreError::postgres)?;
+        model.model.artifacts = new.artifacts.clone();
+        Ok(model)
     }
 
+    async fn with_artifacts(&self, rows: &[Row]) -> Result<Vec<Model>, StoreError> {
+        let client = self.store.client().await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in rows {
+            let mut m = model_from(row)?;
+            let files = client
+                .query(&format!("SELECT {ARTIFACT_COLS} FROM ai.model_artifact WHERE model_id = $1::text::uuid ORDER BY file_name, sha256"), &[&m.model.id])
+                .await
+                .map_err(StoreError::postgres)?;
+            m.model.artifacts = files.iter().map(|r| artifact_from(&m.model.id, r)).collect::<Result<_, _>>()?;
+            out.push(m);
+        }
+        Ok(out)
+    }
+
+    pub async fn model_by_key(&self, key: &str) -> Result<Option<Model>, StoreError> {
+        check_text("model key", key, 1, 128)?;
+        let client = self.store.client().await?;
+        let rows = client.query(&format!("SELECT {MODEL_COLS} FROM ai.model WHERE model_key = $1"), &[&key]).await.map_err(StoreError::postgres)?;
+        Ok(self.with_artifacts(&rows).await?.pop())
+    }
+
+    /// The model a file (by hash) belongs to.
     pub async fn model_by_sha(&self, sha256: &str) -> Result<Option<Model>, StoreError> {
         check_sha256("sha256", sha256)?;
         let client = self.store.client().await?;
-        let row = client.query_opt(&format!("SELECT {MODEL_COLS} FROM ai.model WHERE sha256 = $1"), &[&sha256]).await.map_err(StoreError::postgres)?;
-        row.as_ref().map(model_from).transpose()
-    }
-
-    /// Change the state (and, with `Some`, the path) of a known model. `false`: unknown model.
-    pub async fn set_model_state(&self, sha256: &str, state: ModelState, path: Option<&str>) -> Result<bool, StoreError> {
-        check_sha256("sha256", sha256)?;
-        if let Some(p) = path {
-            check_text("path", p, 1, 4096)?;
-        }
-        let client = self.store.client().await?;
-        let n = client
-            .execute("UPDATE ai.model SET state = $2, path = COALESCE($3, path), updated_at = now() WHERE sha256 = $1", &[&sha256, &state.as_str(), &path])
+        let rows = client
+            .query(
+                &format!(
+                    "SELECT {MODEL_COLS} FROM ai.model WHERE id IN (SELECT model_id FROM ai.model_artifact WHERE sha256 = $1) ORDER BY created_at, id LIMIT 1"
+                ),
+                &[&sha256],
+            )
             .await
             .map_err(StoreError::postgres)?;
+        Ok(self.with_artifacts(&rows).await?.pop())
+    }
+
+    /// Change the state of a known model. `false`: unknown model.
+    pub async fn set_model_state(&self, key: &str, state: &str) -> Result<bool, StoreError> {
+        check_text("model key", key, 1, 128)?;
+        one_of("state", state, &MODEL_STATES)?;
+        let client = self.store.client().await?;
+        let n =
+            client.execute("UPDATE ai.model SET state = $2, updated_at = now() WHERE model_key = $1", &[&key, &state]).await.map_err(StoreError::postgres)?;
         Ok(n == 1)
     }
 
     /// Say that a capability uses a model. Idempotent; `false`: unknown model.
-    pub async fn link_model_use(&self, sha256: &str, capability: &str) -> Result<bool, StoreError> {
-        check_sha256("sha256", sha256)?;
+    pub async fn link_model_use(&self, key: &str, capability: &str) -> Result<bool, StoreError> {
+        check_text("model key", key, 1, 128)?;
         check_text("capability", capability, 1, 128)?;
         let client = self.store.client().await?;
         let n = client
             .execute(
-                "INSERT INTO ai.model_use (model_id, capability) SELECT id, $2 FROM ai.model WHERE sha256 = $1 ON CONFLICT DO NOTHING",
-                &[&sha256, &capability],
+                "INSERT INTO ai.model_use (model_id, capability) SELECT id, $2 FROM ai.model WHERE model_key = $1 ON CONFLICT DO NOTHING",
+                &[&key, &capability],
             )
             .await
             .map_err(StoreError::postgres)?;
         if n == 1 {
             return Ok(true);
         }
-        let row = client.query_one("SELECT EXISTS (SELECT 1 FROM ai.model WHERE sha256 = $1)", &[&sha256]).await.map_err(StoreError::postgres)?;
+        let row = client.query_one("SELECT EXISTS (SELECT 1 FROM ai.model WHERE model_key = $1)", &[&key]).await.map_err(StoreError::postgres)?;
         row.try_get(0).map_err(StoreError::postgres)
     }
 
@@ -351,7 +459,74 @@ impl AiStore {
         let sql =
             format!("SELECT {MODEL_COLS} FROM ai.model WHERE id IN (SELECT model_id FROM ai.model_use WHERE capability = $1) ORDER BY created_at, id LIMIT $2");
         let rows = client.query(&sql, &[&capability, &MAX_ROWS]).await.map_err(StoreError::postgres)?;
-        rows.iter().map(model_from).collect()
+        self.with_artifacts(&rows).await
+    }
+
+    /// Add a store the user chose, or return the one with this root (its id and label stay).
+    pub async fn put_store(&self, id: &str, root: &str, label: &str) -> Result<ModelStore, StoreError> {
+        check_uuid("store id", id)?;
+        check_text("store root", root, 1, 4096)?;
+        check_text("store label", label, 0, 128)?;
+        let client = self.store.client().await?;
+        client
+            .execute("INSERT INTO ai.model_store (id, root, label) VALUES ($1::text::uuid, $2, $3) ON CONFLICT (root) DO NOTHING", &[&id, &root, &label])
+            .await
+            .map_err(StoreError::postgres)?;
+        let row = client.query_one(&format!("SELECT {STORE_COLS} FROM ai.model_store WHERE root = $1"), &[&root]).await.map_err(StoreError::postgres)?;
+        store_from(&row)
+    }
+
+    /// The user's stores in the order they were added. A store whose root is not mounted stays here.
+    pub async fn stores(&self) -> Result<Vec<ModelStore>, StoreError> {
+        let client = self.store.client().await?;
+        let rows = client
+            .query(&format!("SELECT {STORE_COLS} FROM ai.model_store ORDER BY created_at, id LIMIT $1"), &[&MAX_ROWS])
+            .await
+            .map_err(StoreError::postgres)?;
+        rows.iter().map(store_from).collect()
+    }
+
+    /// Say that a file (by hash) lies in a store. Idempotent; `false`: unknown store.
+    pub async fn set_placement(&self, sha256: &str, store_id: &str) -> Result<bool, StoreError> {
+        check_sha256("sha256", sha256)?;
+        check_uuid("store id", store_id)?;
+        let client = self.store.client().await?;
+        let n = client
+            .execute(
+                "INSERT INTO ai.model_placement (sha256, store_id) SELECT $1, id FROM ai.model_store WHERE id = $2::text::uuid ON CONFLICT DO NOTHING",
+                &[&sha256, &store_id],
+            )
+            .await
+            .map_err(StoreError::postgres)?;
+        if n == 1 {
+            return Ok(true);
+        }
+        let row =
+            client.query_one("SELECT EXISTS (SELECT 1 FROM ai.model_store WHERE id = $1::text::uuid)", &[&store_id]).await.map_err(StoreError::postgres)?;
+        row.try_get(0).map_err(StoreError::postgres)
+    }
+
+    /// Remove the record that a file lies in a store (after a move or a removal). `true`: it existed.
+    pub async fn clear_placement(&self, sha256: &str, store_id: &str) -> Result<bool, StoreError> {
+        check_sha256("sha256", sha256)?;
+        check_uuid("store id", store_id)?;
+        let client = self.store.client().await?;
+        let n = client
+            .execute("DELETE FROM ai.model_placement WHERE sha256 = $1 AND store_id = $2::text::uuid", &[&sha256, &store_id])
+            .await
+            .map_err(StoreError::postgres)?;
+        Ok(n == 1)
+    }
+
+    /// The ids of the stores a file lies in.
+    pub async fn placements(&self, sha256: &str) -> Result<Vec<String>, StoreError> {
+        check_sha256("sha256", sha256)?;
+        let client = self.store.client().await?;
+        let rows = client
+            .query("SELECT store_id::text FROM ai.model_placement WHERE sha256 = $1 ORDER BY store_id", &[&sha256])
+            .await
+            .map_err(StoreError::postgres)?;
+        rows.iter().map(|r| r.try_get(0).map_err(StoreError::postgres)).collect()
     }
 
     /// Record the user's acceptance of a model's terms. The first acceptance stays: a second call
