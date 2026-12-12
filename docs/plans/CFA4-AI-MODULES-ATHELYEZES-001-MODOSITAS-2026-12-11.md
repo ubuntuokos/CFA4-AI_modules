@@ -1,5 +1,7 @@
 # AI-MOVE: állapot és tervmódosítási javaslat – 2026-12-11 (jóváhagyásra, nincs PR)
 
+> **Állapot:** JÓVÁHAGYVA (István, 2026-12-12) · a `CFA4-AI-MODULES-ATHELYEZES-001` tervmódosítása; a 2a/2b indítása jóváhagyva. Beolvasztás: a gazda.
+
 ## Ellenőrzés (2026-12-11)
 - Az AI_modules-ban nyitott PR csak a #146 (SkillQA D3b). Az AI-MOVE-hoz nincs nyitott PR és nincs ág; az AI-MOVE-1 (#90) lezárva, beolvasztás nélkül. Senki nem dolgozik rajta.
 - A terv (`CFA4-AI-MODULES-ATHELYEZES-001`) beolvasztva az AI_modules `docs/plans` alá (#85, 2026-12-06).
