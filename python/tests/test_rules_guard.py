@@ -81,6 +81,8 @@ def test_clean_repository_passes(tmp_path: Path) -> None:
         "curl -LO https://github.com/ubuntuokos/CFA--ffmpeg/releases/lat\\\nest/download/cfa4-ffmpeg.tar.xz",
         "if ! curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz; then exit 1; fi",
         'out="$(curl -fsSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz)"',
+        'out="$(curl -fsSL "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz")"',
+        "gh release download v1 -R ubuntuokos/CFA--ffmpeg && gh release download -R ubuntuokos/CFA--ffmpeg -p 'x-*'",
     ],
 )
 def test_ffmpeg_from_another_source_fails(tmp_path: Path, line: str) -> None:
@@ -116,6 +118,17 @@ def test_repo_variable_must_point_to_the_ffmpeg_home(tmp_path: Path, env: str | 
     if env is not None:
         files["packaging/ffmpeg-version.env"] = env
     assert _rules(_repo(tmp_path, files)) == ["R5.11"]
+
+
+def test_single_line_workflow_run_is_a_command(tmp_path: Path) -> None:
+    run = "      - run: curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz\n"
+    echo = '      - run: echo "curl https://example.org/ffmpeg.tar.xz"\n'
+    assert _rules(_repo(tmp_path / "a", {".github/workflows/x.yml": "jobs:\n  a:\n    steps:\n" + run})) == ["R5.11"]
+    assert _rules(_repo(tmp_path / "b", {".github/workflows/x.yml": "jobs:\n  a:\n    steps:\n" + echo})) == []
+
+
+def test_continued_conda_command_fails(tmp_path: Path) -> None:
+    assert _rules(_repo(tmp_path, {"scripts/setup.sh": "conda \\\n  install numpy\n"})) == ["R5.6"]
 
 
 def test_conda_in_a_text_file_between_2_and_5_mib_fails(tmp_path: Path) -> None:
@@ -180,6 +193,8 @@ def test_foreign_platform_workflow_fails(tmp_path: Path, content: str) -> None:
         "jobs:\n  a:\n    runs-on:\n    - self-hosted\n    - Linux\n    - X64\n    steps: []\n",
         "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ubuntu-26.04]\n"
         "        feature: [arm-neon-off]\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ubuntu-26.04]\n"
+        "  b:\n    runs-on: ubuntu-26.04\n    strategy:\n      matrix:\n        runner: [serial, parallel]\n",
     ],
 )
 def test_self_hosted_x64_linux_runner_passes(tmp_path: Path, content: str) -> None:

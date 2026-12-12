@@ -51,7 +51,7 @@ CONDA_FILES = ("environment.yml", "environment.yaml", ".condarc", "conda-lock.ym
 RELEASE_URL = re.compile(
     r"github\.com/(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|[^/\s\"'`$]+/[^/\s\"'`]+)/releases/(download|latest)\b([^\s\"'`)]*)"
 )
-GH_DOWNLOAD = re.compile(r"\bgh\s+release\s+download\b(.*)")
+GH_DOWNLOAD = re.compile(r"\bgh\s+release\s+download\b")
 # `gh release download` options that take a value; every other option is a switch.
 GH_VALUE_FLAGS = ("-R", "--repo", "-p", "--pattern", "-D", "--dir", "-O", "--output", "-A", "--archive")
 # A shell control operator ends the gh command (`;`, `&&`, `||`, `|`, `&`, `(`, `)`).
@@ -59,15 +59,15 @@ GH_CONTROL = frozenset(";&|()")
 # Quoted words are matched first and kept, so a `>` or `#` inside quotes stays. Outside quotes a redirection
 # and its target (`> log`, `2>&1`, `&>/dev/null`, `<in`) are skipped, and a word-initial `#` starts a comment;
 # after an escaped blank (`\ #x`) the `#` is part of the word.
-QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 SHELL_STRIP = re.compile(
     r"'[^']*'|\"(?:[^\"\\]|\\.)*\""
     r"|(?<!\S)(?<!\\\s)(?:\d*(?:>>|>&|<&|<<|<>|>\||[<>])|&>>?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()]+)"
     r"|(?<!\S)(?<!\\\s)#.*"
 )
-# curl or wget as the command word: at the line start, after a control operator or a command prefix.
+# curl or wget as the command word: at the line start, after a workflow `run:` key, a control operator or a
+# command prefix.
 FETCH_CMD = re.compile(
-    r"(?:^|[;&|(`@]|\$\(|\b(?:then|do|else|if|while|until|sudo|exec|time|xargs|env|RUN)\s|!\s)"
+    r"(?:^|^\s*(?:-\s+)?run:|[;&|(`@]|\$\(|\b(?:then|do|else|if|while|until|sudo|exec|time|xargs|env|RUN)\s|!\s)"
     r"\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:\S*/)?(?:curl|wget)(?=\s|$)"
 )
 # Every URL on a curl/wget line is checked (one command can download several files).
@@ -158,19 +158,68 @@ def strip_shell(text: str) -> str:
     return SHELL_STRIP.sub(lambda m: m.group(0) if m.group(0)[0] in "'\"" else " ", text)
 
 
+def substitution_end(text: str, start: int) -> int:
+    """The index just past the `)` that closes the `$(` ending at `start`; quotes inside are skipped."""
+    depth = 1
+    i = start
+    while i < len(text):
+        c = text[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c in "'\"":
+            close = text.find(c, i + 1)
+            if close < 0:
+                return len(text)
+            i = close + 1
+            continue
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return len(text)
+
+
 def command_words(text: str) -> str:
     """The text with quoted strings blanked, except command substitutions inside double quotes.
 
-    `echo "if curl …"` names curl only as text; `"$(curl …)"` runs it.
+    `echo "if curl …"` names curl only as text; `"$(curl …)"` and `"$(curl "url")"` run it.
     """
-
-    def keep(m: re.Match[str]) -> str:
-        word = m.group(0)
-        if word[0] == "'":
-            return " "
-        return " ".join(re.findall(r"\$\([^)]*\)|`[^`]*`", word)) or " "
-
-    return QUOTED.sub(keep, text)
+    out: list[str] = []
+    i = 0
+    in_double = False
+    while i < len(text):
+        c = text[i]
+        if c == "\\":
+            if not in_double:
+                out.append(text[i : i + 2])
+            i += 2
+        elif not in_double and c == "'":
+            close = text.find("'", i + 1)
+            out.append(" ")
+            i = len(text) if close < 0 else close + 1
+        elif c == '"':
+            in_double = not in_double
+            out.append(" ")
+            i += 1
+        elif in_double and text.startswith("$(", i):
+            end = substitution_end(text, i + 2)
+            inner = text[i + 2 : end - 1] if text[end - 1 : end] == ")" else text[i + 2 : end]
+            out.append(" $(" + command_words(inner) + ") ")
+            i = end
+        elif in_double and c == "`":
+            close = text.find("`", i + 1)
+            end = len(text) if close < 0 else close
+            out.append(" `" + command_words(text[i + 1 : end]) + "` ")
+            i = end + 1
+        else:
+            if not in_double:
+                out.append(c)
+            i += 1
+    return "".join(out)
 
 
 def gh_tokens(args: str) -> list[str]:
@@ -269,9 +318,9 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
             elif not ffmpeg_repo_ok(repo, configured):
                 shown = describe_repo(repo, configured)
                 findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}"))
-        dl = GH_DOWNLOAD.search(line)
-        if dl and "ffmpeg" in (line + path).lower():
-            repo, tag = gh_download_args(dl.group(1))
+        # Every `gh release download` on the line is checked (`a && b` runs both).
+        for dl in GH_DOWNLOAD.finditer(line) if "ffmpeg" in (line + path).lower() else ():
+            repo, tag = gh_download_args(line[dl.end() :])
             if not ffmpeg_repo_ok(repo, configured):
                 shown = describe_repo(repo, configured)
                 findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}"))
@@ -295,7 +344,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
 
 def check_conda(path: str, text: str) -> list[Finding]:
     findings: list[Finding] = []
-    for lineno, line in enumerate(text.splitlines(), start=1):
+    for lineno, line in logical_lines(text):
         if CONDA_CMD.search(line) or CONDA_ACTION.search(line):
             findings.append(Finding("R5.6", f"{path}:{lineno}", "conda/mamba is never used"))
     return findings
@@ -343,16 +392,48 @@ def runner_ok(value: str) -> bool:
     return value.startswith("ubuntu-") or value.startswith("${{") or self_hosted_x64(value)
 
 
+def job_of_lines(lines: list[str]) -> list[int]:
+    """For each line, the index of the job under `jobs:` it belongs to (-1 outside every job)."""
+    jobs: list[int] = []
+    current = -1
+    count = 0
+    in_jobs = False
+    job_indent: int | None = None
+    for raw in lines:
+        code = raw.split("#", 1)[0].rstrip()
+        if code.strip():
+            indent = len(code) - len(code.lstrip())
+            if indent == 0:
+                in_jobs = code == "jobs:"
+                current = -1
+                job_indent = None
+            elif in_jobs:
+                if job_indent is None:
+                    job_indent = indent
+                if indent == job_indent:
+                    current = count
+                    count += 1
+        jobs.append(current if in_jobs else -1)
+    return jobs
+
+
 def check_workflow(path: str, text: str) -> list[Finding]:
     findings: list[Finding] = []
     lines = text.splitlines()
-    runner_keys = {"os"}
-    for line in lines:
+    jobs = job_of_lines(lines)
+    # The matrix keys a job's `runs-on` names are runners in that job only.
+    runner_keys: dict[int, set[str]] = {}
+    for job, line in zip(jobs, lines, strict=True):
         runs_on = RUNS_ON.match(line.split("#", 1)[0])
         if runs_on:
-            runner_keys.update(RUNS_ON_MATRIX.findall(runs_on.group(1)))
-    matrix_key = re.compile(r"^\s*(?:-\s*)?(" + "|".join(re.escape(k) for k in sorted(runner_keys)) + r"):\s*(.*)$")
+            runner_keys.setdefault(job, set()).update(RUNS_ON_MATRIX.findall(runs_on.group(1)))
+    matchers: dict[int, re.Pattern[str]] = {}
     for lineno, line in enumerate(lines, start=1):
+        job = jobs[lineno - 1]
+        if job not in matchers:
+            keys = sorted({"os"} | runner_keys.get(job, set()))
+            matchers[job] = re.compile(r"^\s*(?:-\s*)?(" + "|".join(re.escape(k) for k in keys) + r"):\s*(.*)$")
+        matrix_key = matchers[job]
         code = line.split("#", 1)[0]
         runs_on = RUNS_ON.match(code)
         if runs_on and runs_on.group(1).strip():
