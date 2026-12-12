@@ -261,3 +261,60 @@ def record_review(directory: Path, reviewer: str, verdict: str, note: str) -> di
     except OSError as exc:
         raise SkillQaError(SKILL_IO_ERROR, f"cannot record the review: {exc.strerror}") from exc
     return entry
+
+
+SCANS_FILE = "scans.jsonl"
+
+
+def _append_line(path: Path, entry: dict[str, Any]) -> None:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_CLOEXEC, 0o600)
+    try:
+        os.write(fd, (json.dumps(entry, sort_keys=True, ensure_ascii=True) + "\n").encode("ascii"))
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _last_line(path: Path) -> dict[str, Any] | None:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        try:
+            value = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def record_scan(directory: Path, scan: dict[str, Any]) -> None:
+    """Append a scan result (needed by the gate; ``scan --record``). Append-only, owner-only."""
+    try:
+        _append_line(directory / SCANS_FILE, {**scan, "input_sha256": directory.name, "at": _now()})
+    except OSError as exc:
+        raise SkillQaError(SKILL_IO_ERROR, f"cannot record the scan: {exc.strerror}") from exc
+
+
+def last_scan(directory: Path) -> dict[str, Any] | None:
+    return _last_line(directory / SCANS_FILE)
+
+
+def append_lifecycle(directory: Path, state: str, **fields: Any) -> dict[str, Any]:
+    """Append a lifecycle state entry (D4b). The caller has already checked the transition and audited it."""
+    entry = {"seq": len(read_states(directory)) + 1, "state": state, "at": _now(), **fields}
+    try:
+        _append_state(directory, entry)
+    except OSError as exc:
+        raise SkillQaError(SKILL_IO_ERROR, f"cannot record the state: {exc.strerror}") from exc
+    return entry
+
+
+def manifest(directory: Path) -> dict[str, Any]:
+    try:
+        value = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
