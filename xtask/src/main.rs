@@ -153,6 +153,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("usd-probe", 1),
     ("tasks", 2),
     ("store", 5),
+    ("ai-store", 5),
     ("edit", 2),
     ("objtrack", 2),
     ("mi", 2),
@@ -213,6 +214,7 @@ const L0_FOUNDATION: &[&str] = &["time", "geom", "color", "bitstream", "testkit"
 const SAME_LAYER: &[(&str, &str)] = &[
     ("hrtf", "audio-dsp"),
     ("dcp-inspect", "dcp-validate"),
+    ("ai-store", "store"),
     ("vdb", "sandbox"),
     ("usd-probe", "sandbox"),
     ("media", "frame"),

@@ -4,6 +4,8 @@
 //! turns that skip into a failure and requires major version 18. Run as root (containers), the
 //! server runs as the `postgres` user through `runuser`, because PostgreSQL refuses to run as root.
 
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)] // test support: a failed fixture must fail the test
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -32,13 +34,13 @@ fn is_root() -> bool {
     Command::new("id").arg("-u").output().ok().is_some_and(|o| o.stdout.trim_ascii() == b"0")
 }
 
-pub(crate) enum Start {
+pub enum Start {
     Ready(TestDb),
     /// Local development without PostgreSQL. CI (`CFA4_PG_REQUIRE=1`) must treat this as a failure.
     Skip(String),
 }
 
-pub(crate) fn required() -> bool {
+pub fn required() -> bool {
     std::env::var("CFA4_PG_REQUIRE").ok().as_deref() == Some("1")
 }
 
@@ -214,7 +216,7 @@ GRANT cfa4_app_mi TO cfa4_login;
 GRANT CREATE ON DATABASE postgres TO cfa4_owner_mi;
 ";
 
-pub(crate) fn skip_or_fail(reason: impl std::fmt::Display) -> Option<(TestDb, Store)> {
+pub fn skip_or_fail(reason: impl std::fmt::Display) -> Option<(TestDb, Store)> {
     if required() {
         panic!("PostgreSQL 18 test cluster required but not usable: {reason}");
     }
@@ -222,7 +224,7 @@ pub(crate) fn skip_or_fail(reason: impl std::fmt::Display) -> Option<(TestDb, St
     None
 }
 
-pub(crate) async fn setup() -> Option<(TestDb, Store)> {
+pub async fn setup() -> Option<(TestDb, Store)> {
     let db = match TestDb::start() {
         Start::Ready(db) => db,
         Start::Skip(reason) => return skip_or_fail(reason),
@@ -250,7 +252,7 @@ pub(crate) async fn setup() -> Option<(TestDb, Store)> {
     Some((db, store))
 }
 
-pub(crate) async fn count(store: &Store, sql: &str) -> i64 {
+pub async fn count(store: &Store, sql: &str) -> i64 {
     let Ok(client) = store.client().await else { return -1 };
     client.query_one(sql, &[]).await.and_then(|r| r.try_get(0)).unwrap_or(-1)
 }

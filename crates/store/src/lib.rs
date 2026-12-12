@@ -21,10 +21,10 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-pub mod ai;
 pub mod backend;
 pub mod cache;
 pub mod dbtoml;
+pub mod ext;
 pub mod listen;
 pub mod mi;
 pub mod migrate;
@@ -385,11 +385,6 @@ impl Store {
         listen::Listener::connect(&pg).await
     }
 
-    /// The AI job store, model registry and licence acceptances in the `ai` schema.
-    pub fn ai(&self) -> ai::AiStore {
-        ai::AiStore::new(self.clone())
-    }
-
     /// The Media Intelligence index in the `mi` schema.
     pub fn mi(&self) -> mi::MiStore {
         mi::MiStore::new(self.clone())
@@ -406,8 +401,8 @@ impl Store {
     }
 }
 
-#[cfg(test)]
-pub(crate) mod testdb;
+#[cfg(any(test, feature = "test-support"))]
+pub mod testdb;
 
 #[cfg(test)]
 mod pg2_gate;
