@@ -71,24 +71,24 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R4.2** Minden asset nyílt licencű (vagy saját munka, GPL alatt), és van `X.attribution` kísérőfájlja és `ATTRIBUTION.md`-sora. [CI: `cargo xtask assets`]
 - **R4.3** Ha egy asset licence ismeretlen vagy bizonytalan, nem kerül be. [kézi]
 - **R4.4** A CFA4-logó (`assets/cfa4/`) a tulajdonos saját jele, nem GPL: csak változatlanul használható. [kézi]
-- **R4.5** Új betűtípus-fájl nem kerül a repóba (extra-fonts, `CFA4_FONTS_DIR`); a `plan/premiere/` anyaga soha nem kerül commitba. [kézi]
+- **R4.5** Új betűtípus-fájl nem kerül a repóba (extra-fonts, `CFA4_FONTS_DIR`); a `plan/premiere/` anyaga soha nem kerül commitba. [CI: a betűtípus-fájlt a `rules_guard` fogja; a `plan/premiere/` kézi]
 - **R4.6** Adobe-alkalmazáscsomag tartalmát nem olvasod, nem bontod szét, nem másolod; kodeket nyilvános specifikációból valósítasz meg. [kézi]
 
 ## 5. Platform és architektúra (részletek: [`docs/rules/platform.md`](docs/rules/platform.md))
 
-- **R5.1** Egyetlen cél: Linux x86_64 (`x86_64-unknown-linux-gnu`). Más platformra build- vagy kiadási workflow nem kerül be. [kézi]
+- **R5.1** Egyetlen cél: Linux x86_64 (`x86_64-unknown-linux-gnu`). Más platformra build- vagy kiadási workflow nem kerül be. [CI: a workflow-kat a `rules_guard` ellenőrzi; a kód kézi]
 - **R5.2** A saját Rust-motor az alap. FFmpeg és GStreamer csak kiegészítő háttér, kizárólag a `cfa4-route` routeren át; hívó soha nem hív hátteret közvetlenül. [kézi]
 - **R5.3** Nincs GPU-gyártóhoz kötött funkció: NVIDIA-út csak AMD/Intel-út vagy CPU-tartalék mellett. [kézi]
 - **R5.4** Nem-Rust komponens akkor engedett, ha nem lassítja a CFA4-et (mérés a referenciagépen); a többi szabály rá is vonatkozik. Átvett kódot alapból Rustra portolsz; eredeti nyelven csak akkor maradhat, ha a portolás aránytalanul hosszú, és szerkesztőfolyamaton kívül, Rust-interfész mögött fut. Az okot a tervbe vagy ADR-be írod. [kézi]
 - **R5.4a** A BacklotHub és közös könyvtárai (`cfa4_audit`, `cfa4_files`) Pythonban készülhetnek, de csak szerkesztőfolyamaton kívül, soha a médiaútban. [kézi]
 - **R5.5** Kizárt vagy nem preferált technológia csak mért bizonyítékkal használható, hogy nem rontja a működést (teljesítménykapu, CFA4-RULE-PERF-GATE-001). [kézi]
   - Ez NEM jelenti, hogy a teljesítménykapu feloldja a licenc-, biztonsági vagy gyártósemlegességi tilalmat.
-- **R5.6** Conda és rokonai (Anaconda, Miniconda, Mamba…) soha, sehol. [kézi]
+- **R5.6** Conda és rokonai (Anaconda, Miniconda, Mamba…) soha, sehol. [CI: a repó fájljaiban a `rules_guard` fogja; máshol kézi]
 - **R5.7** Minden új felület a Qt6 GUI-ba (`python/cfa4_qt/`) kerül; az egui csak hiba- és biztonsági javítást kap. [kézi]
 - **R5.8** Minden fordítás az `i18n/<nyelv>.tsv`-be kerül; máshol nincs fordítási könyvtár. [kézi]
 - **R5.9** Rétegezés: L5 alatt nincs egui/eframe/winit/rfd/cpal függőség. [CI: `cargo xtask layers`]
 - **R5.10** Minden idő `cfa4_time::Tick`; naptári idő csak `chrono`-val. [kézi]
-- **R5.11** Az előre fordított FFmpeg egyetlen forrása a `ubuntuokos/CFA--ffmpeg` Releases, rögzített címkével és SHA-256-tal (`packaging/ffmpeg-version.env`, [`docs/ffmpeg.md`](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/ffmpeg.md)); `latest`-re nem hivatkozol, kiadott archívumot nem cserélsz le. [kézi]
+- **R5.11** Az előre fordított FFmpeg egyetlen forrása a `ubuntuokos/CFA--ffmpeg` Releases, rögzített címkével és SHA-256-tal (`packaging/ffmpeg-version.env`, [`docs/ffmpeg.md`](docs/ffmpeg.md)); `latest`-re nem hivatkozol, kiadott archívumot nem cserélsz le. [CI: a letöltési forrást és a `latest`-et a `rules_guard` fogja; a kiadás cseréje kézi]
   - Ez NEM jelenti, hogy a régi tároló kiadásaiból tölthetsz, vagy hogy a hash-t a `.env`-en kívül is rögzítheted.
 - **R5.12** Emberi döntést kikényszerítő parancs (jóváhagyás, végrehajtási engedély, ezek visszavonása) `human_only` jelölésű: csak a GUI saját, felhasználói gesztushoz kötött útvonala hívhatja; a vezérlőcsatorna, az MCP, a CLI és az automatizálás elutasítja, és a hozzá tartozó felületi elem nem automatizálható. [kézi; CI: a `human_only` paritásteszt]
   - Ez NEM jelenti, hogy ettől védett a közvetlen adatbázis-írás vagy ugyanazon OS-felhasználó folyamata: azt az audit hash-lánc csak észleli.
@@ -98,7 +98,7 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R6.1** Commit előtt: `cargo xtask ci`, majd `cargo test --workspace --exclude cfa4-ui --release`; Pythonnál `ruff`, `mypy`, `pytest` (a `CLAUDE.md` szerint). Csak zöld állapotot commitolsz. [CI: `full-validation-gate`]
 - **R6.2** Automatikus PR-ellenőrzésként csak a `cargo-check` kapu fordít; a teljes validáció `cfa4-full-validation` címkével vagy kézi indítással fut. Más workflow nem fordíthat automatikusan PR-on. [kézi]
 - **R6.3** PR-bizonyíték mindig a szűretlen napló. [kézi]
-- **R6.4** Nagy bináris tesztfájl nem kerül a repóba; rögzített commit és sha256 alapján töltöd le. [kézi]
+- **R6.4** Nagy bináris tesztfájl nem kerül a repóba; rögzített commit és sha256 alapján töltöd le. [CI: az 5 MiB feletti fájlt a `rules_guard` fogja; a letöltés módja kézi]
 
 ## 7. Közreműködői nevek
 
