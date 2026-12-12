@@ -77,6 +77,9 @@ def test_clean_repository_passes(tmp_path: Path) -> None:
         "gh release download -R ubuntuokos/CFA--ffmpeg -D '/tmp/ffmpeg cache' -p 'cfa4-ffmpeg-*'",
         "curl -LO \\\n  https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
         "gh release download \\\n  -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
+        "gh release download -D '/tmp/ffmpeg cache >log' -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
+        "curl -LO https://github.com/ubuntuokos/CFA--ffmpeg/releases/lat\\\nest/download/cfa4-ffmpeg.tar.xz",
+        "if ! curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz; then exit 1; fi",
     ],
 )
 def test_ffmpeg_from_another_source_fails(tmp_path: Path, line: str) -> None:
@@ -91,6 +94,9 @@ def test_ffmpeg_from_another_source_fails(tmp_path: Path, line: str) -> None:
         "gh release download v1 2>&1 -R ubuntuokos/CFA--ffmpeg -D '/tmp/ffmpeg cache'",
         "gh release download v1 \\\n  -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'",
         "curl -LO \\\n  https://ffmpeg.org/releases/ffmpeg-snapshot.tar.bz2",
+        "gh release download v1#fix -R ubuntuokos/CFA--ffmpeg",
+        "# curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
+        "echo curl https://example.org/ffmpeg.tar.xz",
     ],
 )
 def test_pinned_ffmpeg_download_passes(tmp_path: Path, line: str) -> None:
@@ -152,6 +158,9 @@ def test_conda_fails(tmp_path: Path, name: str, content: str) -> None:
         "jobs:\n  a:\n    runs-on: [self-hosted, Linux, ARM64]\n",
         "jobs:\n  a:\n    runs-on:\n      - self-hosted\n      - Linux\n      - ARM64\n    steps: []\n",
         "jobs:\n  a:\n    runs-on:\n      group: big\n    steps: []\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ARM64]\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner:\n"
+        "          - ubuntu-26.04\n          - macos-15\n",
     ],
 )
 def test_foreign_platform_workflow_fails(tmp_path: Path, content: str) -> None:
@@ -165,6 +174,8 @@ def test_foreign_platform_workflow_fails(tmp_path: Path, content: str) -> None:
         "jobs:\n  a:\n    runs-on:\n      - self-hosted\n      - Linux\n      - X64\n    steps: []\n",
         "jobs:\n  a:\n    runs-on:\n      group: big\n      labels: [self-hosted, Linux, X64]\n",
         "jobs:\n  a:\n    runs-on:\n    - self-hosted\n    - Linux\n    - X64\n    steps: []\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ubuntu-26.04]\n"
+        "        feature: [arm-neon-off]\n",
     ],
 )
 def test_self_hosted_x64_linux_runner_passes(tmp_path: Path, content: str) -> None:

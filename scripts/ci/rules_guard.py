@@ -56,20 +56,31 @@ GH_DOWNLOAD = re.compile(r"\bgh\s+release\s+download\b(.*)")
 GH_VALUE_FLAGS = ("-R", "--repo", "-p", "--pattern", "-D", "--dir", "-O", "--output", "-A", "--archive")
 # A shell control operator ends the gh command (`;`, `&&`, `||`, `|`, `&`, `(`, `)`).
 GH_CONTROL = frozenset(";&|()")
-# A shell redirection and its target (`> log`, `2>&1`, `&>/dev/null`, `<in`): skipped, the arguments go on.
-GH_REDIRECT = re.compile(r"(?<!\S)(?:\d*(?:>>|>&|<&|<<|<>|>\||[<>])|&>>?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()]+)")
-FETCH_CMD = re.compile(r"\b(?:curl|wget)\b")
+# Quoted words are matched first and kept, so a `>` or `#` inside quotes stays. Outside quotes a redirection
+# and its target (`> log`, `2>&1`, `&>/dev/null`, `<in`) are skipped, and a word-initial `#` starts a comment.
+SHELL_STRIP = re.compile(
+    r"'[^']*'|\"(?:[^\"\\]|\\.)*\""
+    r"|(?<!\S)(?:\d*(?:>>|>&|<&|<<|<>|>\||[<>])|&>>?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()]+)"
+    r"|(?<!\S)#.*"
+)
+# curl or wget as the command word: at the line start, after a control operator or a command prefix.
+FETCH_CMD = re.compile(
+    r"(?:^|[;&|(`@]|\$\(|\b(?:then|do|else|if|while|until|sudo|exec|time|xargs|env|RUN)\s|!\s)"
+    r"\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:\S*/)?(?:curl|wget)(?=\s|$)"
+)
 # Every URL on a curl/wget line is checked (one command can download several files).
 ANY_URL = re.compile(r"\bhttps?://([^/\s\"'`:]+)(\S*)")
 CONDA_CMD = re.compile(r"\b(?:conda|mamba|micromamba)\s+(?:install|create|env|activate|run|update)\b")
 CONDA_ACTION = re.compile(r"uses:\s*[\"']?(?:conda-incubator/setup-miniconda|mamba-org/)")
 RUNS_ON = re.compile(r"^\s*runs-on:\s*(.+)$")
-MATRIX_OS = re.compile(r"^\s*(?:-\s*)?os:\s*(.+)$")
 FOREIGN_TARGET = re.compile(
     r"\b(?:windows-(?:latest|\d{4})|macos-(?:latest|\d+)|ubuntu-[\d.]+-arm|ubuntu-latest-arm"
     r"|aarch64-[a-z]|armv7-[a-z]|riscv64[a-z]*-[a-z]|[a-z0-9_]+-apple-darwin|[a-z0-9_]+-pc-windows"
-    r"|wasm32-[a-z]|[a-z0-9_]+-unknown-freebsd|[a-z0-9_]+-linux-android)"
+    r"|wasm32-[a-z]|[a-z0-9_]+-unknown-freebsd|[a-z0-9_]+-linux-android)",
+    re.IGNORECASE,
 )
+# `runs-on: ${{ matrix.KEY }}`: the values of that matrix key are runners too.
+RUNS_ON_MATRIX = re.compile(r"\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}")
 
 
 @dataclass(frozen=True)
@@ -140,11 +151,17 @@ def ffmpeg_repo_ok(repo: str, configured: str | None) -> bool:
     return repo == FFMPEG_HOME
 
 
+def strip_shell(text: str) -> str:
+    """The text without redirections and comments; quoted words are kept as they are."""
+    return SHELL_STRIP.sub(lambda m: m.group(0) if m.group(0)[0] in "'\"" else " ", text)
+
+
 def gh_tokens(args: str) -> list[str]:
     """Shell words of the gh arguments, quotes kept together, up to a control operator or comment."""
-    text = GH_REDIRECT.sub(" ", args)
+    text = strip_shell(args)
     lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
+    lexer.commenters = ""  # comments are already gone; a `#` inside a word is literal
     tokens: list[str] = []
     try:
         for token in lexer:
@@ -152,7 +169,7 @@ def gh_tokens(args: str) -> list[str]:
                 break
             tokens.append(token)
     except ValueError:  # unbalanced quote: fall back to whitespace words
-        tokens = [t.strip("\"'") for t in text.split("#", 1)[0].split()]
+        tokens = [t.strip("\"'") for t in text.split()]
     return tokens
 
 
@@ -187,15 +204,15 @@ def logical_lines(text: str) -> list[tuple[int, str]]:
     for lineno, line in enumerate(text.splitlines(), start=1):
         if not parts:
             start = lineno
-        stripped = line.rstrip()
-        if stripped.endswith("\\") and not stripped.endswith("\\\\"):
-            parts.append(stripped[:-1])
+        # Only the backslash-newline pair is removed, as the shell does (`lat\` + `est` is `latest`).
+        if line.endswith("\\") and not line.endswith("\\\\"):
+            parts.append(line[:-1])
             continue
         parts.append(line)
-        joined.append((start, " ".join(parts)))
+        joined.append((start, "".join(parts)))
         parts = []
     if parts:
-        joined.append((start, " ".join(parts)))
+        joined.append((start, "".join(parts)))
     return joined
 
 
@@ -244,7 +261,8 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                     Finding("R5.11", where, "FFmpeg release without a pinned tag (gh falls back to latest)")
                 )
         if script:
-            for m in ANY_URL.finditer(line) if FETCH_CMD.search(line) else ():
+            command = strip_shell(line)
+            for m in ANY_URL.finditer(command) if FETCH_CMD.search(command) else ():
                 host = m.group(1).lower()
                 url_path = m.group(2)
                 if host in FFMPEG_SOURCE_HOSTS or (
@@ -309,6 +327,12 @@ def runner_ok(value: str) -> bool:
 def check_workflow(path: str, text: str) -> list[Finding]:
     findings: list[Finding] = []
     lines = text.splitlines()
+    runner_keys = {"os"}
+    for line in lines:
+        runs_on = RUNS_ON.match(line.split("#", 1)[0])
+        if runs_on:
+            runner_keys.update(RUNS_ON_MATRIX.findall(runs_on.group(1)))
+    matrix_key = re.compile(r"^\s*(?:-\s*)?(" + "|".join(re.escape(k) for k in sorted(runner_keys)) + r"):\s*(.*)$")
     for lineno, line in enumerate(lines, start=1):
         code = line.split("#", 1)[0]
         runs_on = RUNS_ON.match(code)
@@ -323,13 +347,17 @@ def check_workflow(path: str, text: str) -> list[Finding]:
             if not ok:
                 shown = value or "(no readable label)"
                 findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{shown}` is not an Ubuntu x86_64 runner"))
-        matrix_os = MATRIX_OS.match(code)
-        if matrix_os:
-            values = [v.strip().strip("\"'") for v in matrix_os.group(1).strip().strip("[]").split(",")]
+        matrix = matrix_key.match(code)
+        if matrix and not RUNS_ON.match(code):
+            key, raw = matrix.group(1), matrix.group(2).strip()
+            if raw:
+                values = [v.strip().strip("\"'") for v in raw.strip("[]").split(",")]
+            else:
+                values = block_labels(lines, lineno - 1) or []
             for value in values:
                 if value and not value.startswith("ubuntu-"):
                     findings.append(
-                        Finding("R5.1", f"{path}:{lineno}", f"matrix os `{value}` is not an Ubuntu x86_64 runner")
+                        Finding("R5.1", f"{path}:{lineno}", f"matrix {key} `{value}` is not an Ubuntu x86_64 runner")
                     )
         foreign = FOREIGN_TARGET.search(code)
         if foreign:
