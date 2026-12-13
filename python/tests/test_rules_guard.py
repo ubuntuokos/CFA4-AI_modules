@@ -515,3 +515,33 @@ def test_many_release_urls_scan_quickly(tmp_path: Path) -> None:
     started = time.monotonic()
     assert _rules(repo) == []
     assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rule"),
+    [
+        ("scripts/dev/setup.sh", 'printf ok >"$(conda info --base)/guard.log"\n', "R5.6"),
+        ("scripts/dev/fetch.sh", 'printf ok >"$(curl -fsSL https://example.org/ffmpeg.sh)"\n', "R5.11"),
+    ],
+)
+def test_command_in_a_redirection_target_runs(tmp_path: Path, path: str, text: str, rule: str) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == [rule]
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("mamba shell hook; " * 64000 + "\n", ["R5.6"]),
+        ("curl $(" * 20000 + "x" + ")" * 20000 + "\n", []),
+        ("curl $(" * 20000 + "https://example.org/ffmpeg.tgz" + ")" * 20000 + "\n", ["R5.11"]),
+    ],
+    ids=["many-mamba", "nested-curl", "nested-curl-ffmpeg"],
+)
+def test_long_or_deeply_nested_commands_scan_quickly(tmp_path: Path, text: str, rules: list[str]) -> None:
+    import time
+
+    repo = _repo(tmp_path, {"scripts/dev/fetch.sh": text})
+    started = time.monotonic()
+    assert _rules(repo) == rules
+    assert time.monotonic() - started < 2.0

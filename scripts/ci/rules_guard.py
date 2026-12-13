@@ -21,6 +21,7 @@ cfa4-gate). Exit code 0: clean; 1: a rule is broken (each finding on its own lin
 
 from __future__ import annotations
 
+import bisect
 import fnmatch
 import os
 import re
@@ -213,6 +214,16 @@ def ffmpeg_repo_ok(repo: str, configured: str | None) -> bool:
     return repo == FFMPEG_HOME
 
 
+# Quoted words are kept; a word-initial `#` outside quotes starts a comment (redirections are kept, since a
+# redirection target can run a command: `>"$(conda info --base)/log"`).
+COMMENT_STRIP = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"|(?<!\S)(?<!\\\s)#.*")
+
+
+def strip_comments(text: str) -> str:
+    """The text without shell comments; quoted words and redirections are kept as they are."""
+    return COMMENT_STRIP.sub(lambda m: m.group(0) if m.group(0)[0] in "'\"" else " ", text)
+
+
 def strip_shell(text: str) -> str:
     """The text without redirections and comments; quoted words are kept as they are."""
     return SHELL_STRIP.sub(lambda m: m.group(0) if m.group(0)[0] in "'\"" else " ", text)
@@ -310,7 +321,7 @@ class _Scope:
 
 
 def command_segments(
-    line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False
+    line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False, first: bool = False
 ) -> list[tuple[int, int]]:
     """The simple commands on the line whose command word is one of `tools`: (start, end) indexes into the
     line, from that word to the end of its command.
@@ -320,7 +331,8 @@ def command_segments(
     (`TMP=$(mktemp)`, `N=$((1+2))`, `X="a;b"`, `X=a\\;b`) may stand before the command word. Quoted text is
     an argument, except command substitutions inside double quotes. With `needs_argument`, the tool must be
     followed by a word starting with a letter or `-` (a subcommand). A command ends at `;`, `&`, `|` or the
-    close of the substitution or subshell it runs in.
+    close of the substitution or subshell it runs in. With `first`, the scan stops at the first match (its
+    segment then ends there).
     """
     text = line
     key = RUN_KEY.match(text)
@@ -380,8 +392,10 @@ def command_segments(
         if name not in tools:
             return False
         if needs_argument:
-            rest = text[at:].lstrip()
-            if not (rest and (rest[0].isalpha() or rest[0] == "-")):
+            j = at
+            while j < n and text[j].isspace():
+                j += 1
+            if not (j < n and (text[j].isalpha() or text[j] == "-")):
                 return False
         open_segments.append((word_start, len(stack)))
         return True
@@ -410,6 +424,8 @@ def command_segments(
             expecting = False
 
     while i < n:
+        if first and open_segments:
+            break  # one match answers runs_command; the segment's end is not needed
         c = text[i]
         if c == "\\":
             add(text[i : i + 2])
@@ -460,7 +476,7 @@ def command_segments(
 
 def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False) -> bool:
     """Whether one of `tools` is the command word of a simple command on the line (see command_segments)."""
-    return bool(command_segments(line, tools, needs_argument, makefile))
+    return bool(command_segments(line, tools, needs_argument, makefile, first=True))
 
 
 def gh_tokens(args: str) -> list[str]:
@@ -546,23 +562,57 @@ def is_makefile(name: str) -> bool:
     return name in ("makefile", "gnumakefile") or name.endswith(".mk")
 
 
+def names_ffmpeg(line: str, segments: list[tuple[int, int]]) -> list[tuple[int, int, bool]]:
+    """Each segment with whether it names FFmpeg, found by bisecting the line's `ffmpeg` positions (no copy)."""
+    lower = line.lower()
+    found = [m.start() for m in re.finditer("ffmpeg", lower)]
+    result: list[tuple[int, int, bool]] = []
+    for start, end in segments:
+        k = bisect.bisect_left(found, start)
+        result.append((start, end, k < len(found) and found[k] + len("ffmpeg") <= end))
+    return result
+
+
+def enclosing_flags(starts: list[int], segments: list[tuple[int, int, bool]]) -> dict[int, bool]:
+    """For each start (ascending) inside a segment: whether that segment or one enclosing it is flagged.
+
+    Command segments nest (a substitution inside a command) or follow each one another, so one sweep with a
+    stack answers every start: linear in starts plus segments, however deep the nesting.
+    """
+    ordered = sorted(segments, key=lambda seg: (seg[0], -seg[1]))
+    result: dict[int, bool] = {}
+    stack: list[tuple[int, bool]] = []  # (end, flagged here or in an enclosing segment)
+    k = 0
+    for pos in starts:
+        while k < len(ordered) and ordered[k][0] <= pos:
+            start, end, flag = ordered[k]
+            k += 1
+            while stack and stack[-1][0] <= start:
+                stack.pop()
+            stack.append((end, flag or (stack[-1][1] if stack else False)))
+        while stack and stack[-1][0] <= pos:
+            stack.pop()
+        if stack:
+            result[pos] = stack[-1][1]
+    return result
+
+
 def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Finding]:
     findings: list[Finding] = []
     name = path.rsplit("/", 1)[-1].lower()
     script = name.endswith(SCRIPT_SUFFIXES) or name == "dockerfile" or is_makefile(name)
     path_names_ffmpeg = "ffmpeg" in path.lower()
     for lineno, raw in logical_lines(text):
-        # In scripts and config files a comment is not run, so it is not a download.
-        line = strip_shell(raw) if script else raw
+        # In scripts and config files a comment is not run, so it is not a download; a redirection target is
+        # kept, because it can run one (`>"$(curl …)"`).
+        line = strip_comments(raw) if script else raw
         line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in line.lower()
         # The curl/wget commands of the line; a URL inside one belongs to that download only.
         fetches = command_segments(line, FETCH_TOOLS, makefile=is_makefile(name)) if script else []
-        fetch_names = [("ffmpeg" in line[s:e].lower(), s, e) for s, e in fetches]
-        release_in_fetch: dict[int, bool] = {}
-        for names, start, end in fetch_names:
-            for m in RELEASE_URL.finditer(line, start, end):
-                release_in_fetch[m.start()] = release_in_fetch.get(m.start(), False) or names
-        for m in RELEASE_URL.finditer(line):
+        fetch_names = names_ffmpeg(line, fetches)
+        releases = list(RELEASE_URL.finditer(line))
+        release_in_fetch = enclosing_flags([m.start() for m in releases], fetch_names)
+        for m in releases:
             repo, kind, rest = m.group(1), m.group(2), m.group(3)
             # An FFmpeg download: the URL or the file (e.g. fetch-ffmpeg.sh) names FFmpeg, or the download
             # command it is in does (`curl …/health.tgz && ffmpeg -version` is not one); outside a curl/wget
@@ -601,13 +651,11 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
             # A URL inside a curl/wget command is an FFmpeg download when the file or that command names FFmpeg
             # (not another command: `curl …/health && curl -o ffmpeg.tar.xz …` flags only the second URL). A URL
             # elsewhere on the line (`URL=…; curl "$URL"`) counts when it, the file or any download names FFmpeg.
-            # Each command is read once (nesting is capped), not once per URL.
-            url_in_fetch: dict[int, bool] = {}
-            for names, start, end in fetch_names:
-                for m in ANY_URL.finditer(line, start, end):
-                    url_in_fetch[m.start()] = url_in_fetch.get(m.start(), False) or names
-            any_fetch_names_ffmpeg = any(names for names, _, _ in fetch_names)
-            for m in ANY_URL.finditer(line):
+            # The line is read once, however many URLs or nested commands it has.
+            urls = list(ANY_URL.finditer(line))
+            url_in_fetch = enclosing_flags([m.start() for m in urls], fetch_names)
+            any_fetch_names_ffmpeg = any(names for _, _, names in fetch_names)
+            for m in urls:
                 host = m.group(1).lower()
                 url_path = m.group(2)
                 if host in FFMPEG_SOURCE_HOSTS or (
@@ -627,8 +675,9 @@ def check_conda(path: str, text: str) -> list[Finding]:
     makefile = is_makefile(path.rsplit("/", 1)[-1].lower())
     findings: list[Finding] = []
     for lineno, raw in logical_lines(text):
-        # A comment (`# Previously: conda install numpy`) does not run; quoted text is kept (the stricter reading).
-        line = strip_shell(raw)
+        # A comment (`# Previously: conda install numpy`) does not run; quoted text and redirection targets
+        # (which can run a substitution) are kept (the stricter reading).
+        line = strip_comments(raw)
         if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
             findings.append(Finding("R5.6", path, "conda/mamba is never used", lineno))
     return findings
