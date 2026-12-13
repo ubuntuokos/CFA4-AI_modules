@@ -158,10 +158,20 @@ def test_tech_findings_never_exceed_medium(tmp_path: Path) -> None:
 
 def test_har_is_high_only_for_the_used_harness(tmp_path: Path) -> None:
     path = make(tmp_path / "demo", f"---\nname: demo\n---\n{BODY}")
-    result = validate(read_skill(path), "compat", dir_name="demo", harness="codex")
+    result = validate(read_skill(path), "compat", dir_name="demo", harness="claude-code")
     har = {f["severity"] for f in result["findings"] if f["id"] == "HAR001"}
     assert har == {"HIGH", "INFO"}
-    assert {r["status"] for r in result["harness"]} == {"NOT_LOADED"}
+    assert {r["harness"]: r["status"] for r in result["harness"] if r["status"] == "NOT_LOADED"} == {"claude-code": "NOT_LOADED", "mcp": "NOT_LOADED"}
+
+
+def test_harness_profile_only_claims_real_paths(tmp_path: Path) -> None:
+    result = validate(read_skill(make(tmp_path / "demo")), "compat", dir_name="demo")
+    status = {r["harness"]: r["status"] for r in result["harness"]}
+    assert status["claude-code"] == status["mcp"] == "LOADABLE"
+    assert {status[h] for h in ("codex", "copilot-cli", "hermes", "openclaw", "opencode")} == {"NOT_TESTED"}
+    assert status["thinkrail"] == status["pi"] == "UNSUPPORTED"
+    broken = validate(read_skill(make(tmp_path / "demo2", f"---\nname: demo2\n---\n{BODY}")), "compat", dir_name="demo2")
+    assert {r["harness"]: r["status"] for r in broken["harness"]}["pi"] == "UNSUPPORTED"
 
 
 # ---- modes and hostile content ----------------------------------------------------------------
