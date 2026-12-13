@@ -249,7 +249,7 @@ fn acceptance_from(row: &Row) -> Result<LicenseAcceptance, StoreError> {
 }
 
 impl AiStore {
-    pub(crate) fn new(store: Store) -> Self {
+    pub fn new(store: Store) -> Self {
         AiStore { store }
     }
 
@@ -260,7 +260,7 @@ impl AiStore {
         check_text("task id", &new.task_id, 1, 256)?;
         check_text("capability", &new.capability, 1, 128)?;
         check_text("implementation", &new.implementation, 1, 128)?;
-        if serde_json::to_vec(&new.route_decision).map_err(StoreError::query)?.len() > MAX_ROUTE_BYTES {
+        if serde_json::to_vec(&new.route_decision).map_err(cfa4_store::ext::query_error)?.len() > MAX_ROUTE_BYTES {
             return Err(StoreError::Query { detail: format!("route decision is larger than {MAX_ROUTE_BYTES} bytes") });
         }
         let client = cfa4_store::ext::client(&self.store).await?;
@@ -269,8 +269,10 @@ impl AiStore {
              ON CONFLICT (task_id) DO UPDATE SET capability = EXCLUDED.capability, implementation = EXCLUDED.implementation, \
              route_decision = EXCLUDED.route_decision, updated_at = now() RETURNING {JOB_COLS}"
         );
-        let row =
-            client.query_one(&sql, &[&new.id, &new.task_id, &new.capability, &new.implementation, &new.route_decision]).await.map_err(cfa4_store::ext::postgres_error)?;
+        let row = client
+            .query_one(&sql, &[&new.id, &new.task_id, &new.capability, &new.implementation, &new.route_decision])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
         job_from(&row)
     }
 
@@ -429,8 +431,10 @@ impl AiStore {
         check_text("model key", key, 1, 128)?;
         one_of("state", state, &MODEL_STATES)?;
         let client = cfa4_store::ext::client(&self.store).await?;
-        let n =
-            client.execute("UPDATE ai.model SET state = $2, updated_at = now() WHERE model_key = $1", &[&key, &state]).await.map_err(cfa4_store::ext::postgres_error)?;
+        let n = client
+            .execute("UPDATE ai.model SET state = $2, updated_at = now() WHERE model_key = $1", &[&key, &state])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
         Ok(n == 1)
     }
 
@@ -473,7 +477,8 @@ impl AiStore {
             .execute("INSERT INTO ai.model_store (id, root, label) VALUES ($1::text::uuid, $2, $3) ON CONFLICT (root) DO NOTHING", &[&id, &root, &label])
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
-        let row = client.query_one(&format!("SELECT {STORE_COLS} FROM ai.model_store WHERE root = $1"), &[&root]).await.map_err(cfa4_store::ext::postgres_error)?;
+        let row =
+            client.query_one(&format!("SELECT {STORE_COLS} FROM ai.model_store WHERE root = $1"), &[&root]).await.map_err(cfa4_store::ext::postgres_error)?;
         store_from(&row)
     }
 
@@ -502,8 +507,10 @@ impl AiStore {
         if n == 1 {
             return Ok(true);
         }
-        let row =
-            client.query_one("SELECT EXISTS (SELECT 1 FROM ai.model_store WHERE id = $1::text::uuid)", &[&store_id]).await.map_err(cfa4_store::ext::postgres_error)?;
+        let row = client
+            .query_one("SELECT EXISTS (SELECT 1 FROM ai.model_store WHERE id = $1::text::uuid)", &[&store_id])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
         row.try_get(0).map_err(cfa4_store::ext::postgres_error)
     }
 

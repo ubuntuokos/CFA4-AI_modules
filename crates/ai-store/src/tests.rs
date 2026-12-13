@@ -34,7 +34,7 @@ fn model(n: u32, key: &str, files: Vec<Artifact>) -> NewModel {
 #[tokio::test]
 async fn a_job_is_kept_per_task_and_a_reroute_keeps_the_project_versions() {
     let Some((_db, store)) = setup().await else { return };
-    let ai = store.ai();
+    let ai = AiStore::new(store.clone());
     let new =
         NewAiJob { id: uuid(1), task_id: "t-1".into(), capability: "asr".into(), implementation: "whisper".into(), route_decision: json!({"path": "gpu"}) };
     let job = ai.put_job(&new).await.expect("put");
@@ -58,7 +58,7 @@ async fn a_job_is_kept_per_task_and_a_reroute_keeps_the_project_versions() {
 #[tokio::test]
 async fn a_model_is_one_record_per_key_with_several_files_and_links_to_capabilities() {
     let Some((_db, store)) = setup().await else { return };
-    let ai = store.ai();
+    let ai = AiStore::new(store.clone());
     let first = ai.put_model(&model(1, "whisper/small", vec![artifact(SHA_A, "a.onnx"), artifact(SHA_B, "b.onnx")])).await.expect("put");
     assert_eq!(first.model.state, "discovered");
     assert_eq!(first.model.artifacts.len(), 2);
@@ -89,7 +89,7 @@ async fn a_model_is_one_record_per_key_with_several_files_and_links_to_capabilit
 #[tokio::test]
 async fn stores_and_placements_survive_and_an_unmounted_store_stays() {
     let Some((_db, store)) = setup().await else { return };
-    let ai = store.ai();
+    let ai = AiStore::new(store.clone());
     let a = ai.put_store(&uuid(10), "/mnt/models", "big disk").await.expect("store");
     let again = ai.put_store(&uuid(11), "/mnt/models", "other label").await.expect("same root");
     assert_eq!((again.id.as_str(), again.label.as_str()), (uuid(10).as_str(), "big disk"), "the first record stays");
@@ -109,7 +109,7 @@ async fn stores_and_placements_survive_and_an_unmounted_store_stays() {
 #[tokio::test]
 async fn a_licence_acceptance_is_once_per_model_and_scoped_to_everywhere_or_a_project() {
     let Some((_db, store)) = setup().await else { return };
-    let ai = store.ai();
+    let ai = AiStore::new(store.clone());
     assert!(!ai.license_accepted("whisper", SHA_A, "/p/a.fcproj").await.expect("check"));
     let first = ai.accept_license(&uuid(1), "whisper", SHA_A, "/p/a.fcproj", "non-commercial weights").await.expect("accept");
     let again = ai.accept_license(&uuid(2), "whisper", SHA_A, "/p/a.fcproj", "other text").await.expect("accept twice");
@@ -126,7 +126,7 @@ async fn a_licence_acceptance_is_once_per_model_and_scoped_to_everywhere_or_a_pr
 #[tokio::test]
 async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
     let Some((_db, store)) = setup().await else { return };
-    let ai = store.ai();
+    let ai = AiStore::new(store.clone());
     let ok = NewAiJob { id: uuid(1), task_id: "t".into(), capability: "c".into(), implementation: "i".into(), route_decision: json!({}) };
     for bad in [
         NewAiJob { id: "not-a-uuid".into(), ..ok.clone() },
