@@ -22,3 +22,7 @@ futures-util = { version = "0.3.34", default-features = false, features = ["std"
 
 [dev-dependencies]
 cfa4-route = { workspace = true }
+
+[features]
+# The throw-away PostgreSQL cluster of the tests (`testdb`), for the crates that own a schema.
+test-support = []

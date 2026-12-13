@@ -5166,3 +5166,29 @@ export.summary	Low	alacsony
 	Repair started: {package} (exact copy: {snapshot})	A javítás elindult: {package} (pontos másolat: {snapshot})
 	Repair failed: {error}	A javítás nem sikerült: {error}
 	the engine sent no plan	a motor nem küldött tervet
+	Model Manager	Modellkezelő
+	Model Manager…	Modellkezelő…
+	Model stores	Modelltárak
+	Use this folder	Ez a mappa legyen
+	Move a model	Modell áthelyezése
+	SHA-256 of the model file	A modellfájl SHA-256 értéke
+	Model:	Modell:
+	From store:	Forrástár:
+	To store:	Céltár:
+	Language model fit	Nyelvi modell alkalmassága
+	RAM:	RAM:
+	GPU memory (0 = no GPU):	GPU-memória (0 = nincs GPU):
+	CPU cores:	CPU-magok:
+	Check fit	Alkalmasság vizsgálata
+	Not applicable (not a language model).	Nem alkalmazható (nem nyelvi modell).
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, ezen fut: {mode}, kb. {tps} token/s, {mem} GB kell hozzá
+	Unknown model: no verdict.	Ismeretlen modell: nincs ítélet.
+	({free} GB free)	({free} GB szabad)
+	No model store chosen yet: imports and downloads are refused until you choose one.	Még nincs modelltár kiválasztva: addig az import és a letöltés elutasítva, amíg nem választasz egyet.
+	Suggested: {path}	Javaslat: {path}
+	Choose the model store	A modelltár kiválasztása
+	Enter or browse for a folder first.	Előbb adj meg vagy válassz egy mappát.
+	Model store added.	A modelltár felvéve.
+	Choose two stores first.	Előbb válassz két tárat.
+	Model moved.	A modell áthelyezve.
+	Enter a model name first.	Előbb adj meg egy modellnevet.

@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::testdb::{count, setup};
+use cfa4_store::testdb::{count, setup};
 
 const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const SHA_B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -28,7 +28,7 @@ fn model(n: u32, sha: &str) -> NewModel {
 #[tokio::test]
 async fn a_job_is_kept_per_task_and_a_reroute_keeps_the_project_versions() {
     let Some((_db, store)) = setup().await else { return };
-    let ai = store.ai();
+    let ai = AiStore::new(store.clone());
     let new =
         NewAiJob { id: uuid(1), task_id: "t-1".into(), capability: "asr".into(), implementation: "whisper".into(), route_decision: json!({"path": "gpu"}) };
     let job = ai.put_job(&new).await.expect("put");
@@ -52,7 +52,7 @@ async fn a_job_is_kept_per_task_and_a_reroute_keeps_the_project_versions() {
 #[tokio::test]
 async fn models_are_one_record_per_weights_hash_and_link_to_capabilities() {
     let Some((_db, store)) = setup().await else { return };
-    let ai = store.ai();
+    let ai = AiStore::new(store.clone());
     let first = ai.put_model(&model(1, SHA_A)).await.expect("put");
     assert_eq!(first.model.state, ModelState::Known);
     let mut update = model(9, SHA_A);
@@ -77,7 +77,7 @@ async fn models_are_one_record_per_weights_hash_and_link_to_capabilities() {
 #[tokio::test]
 async fn a_licence_acceptance_is_once_per_model_and_scoped_to_everywhere_or_a_project() {
     let Some((_db, store)) = setup().await else { return };
-    let ai = store.ai();
+    let ai = AiStore::new(store.clone());
     assert!(!ai.license_accepted("whisper", SHA_A, "/p/a.fcproj").await.expect("check"));
     let first = ai.accept_license(&uuid(1), "whisper", SHA_A, "/p/a.fcproj", "non-commercial weights").await.expect("accept");
     let again = ai.accept_license(&uuid(2), "whisper", SHA_A, "/p/a.fcproj", "other text").await.expect("accept twice");
@@ -94,7 +94,7 @@ async fn a_licence_acceptance_is_once_per_model_and_scoped_to_everywhere_or_a_pr
 #[tokio::test]
 async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
     let Some((_db, store)) = setup().await else { return };
-    let ai = store.ai();
+    let ai = AiStore::new(store.clone());
     let ok = NewAiJob { id: uuid(1), task_id: "t".into(), capability: "c".into(), implementation: "i".into(), route_decision: json!({}) };
     for bad in [
         NewAiJob { id: "not-a-uuid".into(), ..ok.clone() },
@@ -124,7 +124,7 @@ async fn the_ai_schema_migrates_back_and_forth() {
 
 #[tokio::test]
 async fn without_a_server_the_ai_store_reports_unavailable() {
-    use crate::{ErrorCode, StoreConfig};
+    use cfa4_store::{ErrorCode, StoreConfig};
     let config = StoreConfig { host: "/nonexistent/cfa4-socket".into(), connect_timeout_ms: 200, ..StoreConfig::default() };
     assert!(matches!(Store::connect(&config).await, Err(StoreError::Unavailable { code: ErrorCode::DbServerMissing, .. })));
 }

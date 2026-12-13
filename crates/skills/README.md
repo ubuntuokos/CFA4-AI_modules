@@ -1,0 +1,14 @@
+# cfa4-skills
+
+The engine side of agent skills (SKILLEVALUATOR P1; plan `docs/plans/CFA4-DEV-NVIDIA-SKILLEVALUATOR-001-HATRALEVO-TELJES-TERV-1.0.md`, P-Q1). A thin façade over the
+Python entry point `python -m cfa4_devtools.skillqa <verb> … --json`: the policy and the gate logic live only there.
+
+- `runner`: starts the entry point in its own process group, cleared environment, no stdin/stderr, time and output limits; a hang, crash, garbage or oversized answer is a `SkillsError`.
+- `envelope`: parses and checks `cfa4.skillqa.result/1`; texts lose control and bidi characters.
+- `registry`: read-only view of `<root>/<input_sha256>/{manifest.json,state.jsonl,reports/}` (list, newest report checked against the report schema's required fields). Never writes.
+
+The engine commands (`crates/engine/src/skills.rs`): `skill.import`, `validate`, `scan`, `gate`, `activate`, `deactivate`, `quarantine`, `release`, `report`, `list`.
+`activate` and `release` need `confirm: true`. Environment: `CFA4_SKILLQA_PYTHON` (default `.venv/bin/python`), `CFA4_SKILLQA_PYTHONPATH`, `CFA4_SKILLS_HOME`.
+
+The test `tests/real_entry_point.rs` runs the real entry point when those variables are set, and says "skipped" otherwise.
+No `unsafe`, no network, no skill is ever executed.

@@ -1274,6 +1274,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-service"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-model-registry",
+ "cfa4-ai-runtime-api",
+ "cfa4-magnitude-adapter",
+ "serde",
+ "serde_json",
+ "subtle",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "cfa4-ai-store"
+version = "0.10.0"
+dependencies = [
+ "cfa4-store",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-postgres",
+]
+
+[[package]]
 name = "cfa4-amr"
 version = "0.10.0"
 dependencies = [
@@ -1795,6 +1820,8 @@ name = "cfa4-engine"
 version = "0.10.0"
 dependencies = [
  "base64 0.23.1",
+ "cfa4-ai-llmfit",
+ "cfa4-ai-models",
  "cfa4-atracenc",
  "cfa4-audio-dsp",
  "cfa4-auro",
@@ -1831,6 +1858,7 @@ dependencies = [
  "cfa4-route",
  "cfa4-sandbox",
  "cfa4-scopes",
+ "cfa4-skills",
  "cfa4-smart-edit",
  "cfa4-speech",
  "cfa4-surface-model",
@@ -2691,6 +2719,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-skills"
+version = "0.10.0"
+dependencies = [
+ "rustix 1.1.6",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-smacker"
 version = "0.10.0"
 dependencies = [
@@ -2742,6 +2780,7 @@ dependencies = [
  "cfa4-project",
  "cfa4-speech",
  "cfa4-time",
+ "cfa4-tts",
  "serde_json",
  "tempfile",
 ]

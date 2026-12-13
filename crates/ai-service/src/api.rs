@@ -1,0 +1,148 @@
+//! JSON routes over the runtime traits. Every route except `GET /health` needs the bearer token.
+//! There is no licence-acceptance route on purpose: accepting a model licence is a human decision
+//! (R5.12) taken in the GUI, never through this automation-reachable API.
+
+use std::sync::Arc;
+
+use cfa4_ai_runtime_api::*;
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::json;
+use tokio_util::sync::CancellationToken;
+
+use crate::server::Request;
+
+const KNOWN: [&str; 11] = [
+    "/health",
+    "/v1/status",
+    "/v1/runtime/start",
+    "/v1/runtime/stop",
+    "/v1/devices",
+    "/v1/models",
+    "/v1/models/register",
+    "/v1/models/load",
+    "/v1/models/unload",
+    "/v1/infer",
+    "/v1/cancel",
+];
+
+pub struct Service {
+    pub runtime: Arc<dyn InferenceRuntime>,
+    pub registry: Arc<dyn ModelRegistry>,
+    pub rt: tokio::runtime::Handle,
+}
+
+#[derive(Deserialize)]
+struct LoadBody {
+    model_id: ModelId,
+    #[serde(default)]
+    device: Option<DeviceId>,
+}
+
+#[derive(Deserialize)]
+struct ModelBody {
+    model_id: ModelId,
+}
+
+#[derive(Deserialize)]
+struct JobBody {
+    job_id: JobId,
+}
+
+fn error_kind(e: &RuntimeError) -> (&'static str, u16) {
+    match e {
+        RuntimeError::RuntimeUnavailable => ("runtime_unavailable", 503),
+        RuntimeError::StartupFailed(_) => ("startup_failed", 503),
+        RuntimeError::ModelIncompatible(_) => ("model_incompatible", 400),
+        RuntimeError::ModelIntegrity(_) => ("model_integrity", 400),
+        RuntimeError::LicenseRequired(_) => ("license_required", 400),
+        RuntimeError::ResourceRejected(_) => ("resource_rejected", 400),
+        RuntimeError::DeviceUnavailable(_) => ("device_unavailable", 400),
+        RuntimeError::InvalidRequest(_) => ("invalid_request", 400),
+        RuntimeError::Timeout => ("timeout", 503),
+        RuntimeError::Cancelled => ("cancelled", 400),
+        RuntimeError::EngineCrashed(_) => ("engine_crashed", 503),
+        RuntimeError::AdapterIncompatible(_) => ("adapter_incompatible", 400),
+        RuntimeError::SecurityRejected(_) => ("security_rejected", 400),
+        RuntimeError::Internal(_) => ("internal", 500),
+    }
+}
+
+fn fail(e: &RuntimeError) -> (u16, String) {
+    let (kind, status) = error_kind(e);
+    (status, json!({"error": {"kind": kind, "message": e.to_string()}}).to_string())
+}
+
+fn bad(msg: &str) -> (u16, String) {
+    (400, json!({"error": {"kind": "invalid_request", "message": msg}}).to_string())
+}
+
+fn ok<T: serde::Serialize>(v: &T) -> (u16, String) {
+    match serde_json::to_string(v) {
+        Ok(s) => (200, s),
+        Err(e) => fail(&RuntimeError::Internal(e.to_string())),
+    }
+}
+
+fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, (u16, String)> {
+    serde_json::from_slice(body).map_err(|e| bad(&format!("bad JSON body: {e}")))
+}
+
+impl Service {
+    /// Routes one request. Blocking: call from a connection thread, not from inside the runtime.
+    pub fn handle(&self, req: &Request) -> (u16, String) {
+        if req.method == "GET" && req.path == "/health" {
+            return (200, json!({"ok": true}).to_string());
+        }
+        if !req.authorised {
+            return (401, json!({"error": {"kind": "unauthorised", "message": "missing or wrong token"}}).to_string());
+        }
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.rt.block_on(self.route(req))));
+        r.unwrap_or_else(|_| fail(&RuntimeError::Internal("handler panicked".into())))
+    }
+
+    async fn route(&self, req: &Request) -> (u16, String) {
+        let none = CancellationToken::new;
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v1/status") => match self.runtime.health().await {
+                Ok(h) => ok(&h),
+                Err(RuntimeError::RuntimeUnavailable) => (200, json!({"state": "not_running"}).to_string()),
+                Err(e) => fail(&e),
+            },
+            ("POST", "/v1/runtime/start") => match parse::<RuntimeConfig>(&req.body) {
+                Ok(c) => self.runtime.start(c).await.map_or_else(|e| fail(&e), |h| ok(&h)),
+                Err(r) => r,
+            },
+            ("POST", "/v1/runtime/stop") => self.runtime.shutdown().await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
+            ("GET", "/v1/devices") => self.runtime.enumerate_devices().await.map_or_else(|e| fail(&e), |d| ok(&d)),
+            ("GET", "/v1/models") => self.registry.list().await.map_or_else(|e| fail(&e), |m| ok(&m)),
+            ("POST", "/v1/models/register") => match parse::<ModelManifest>(&req.body) {
+                Ok(m) => self.registry.register_local(m).await.map_or_else(|e| fail(&e), |id| (200, json!({"model_id": id}).to_string())),
+                Err(r) => r,
+            },
+            ("POST", "/v1/models/load") => match parse::<LoadBody>(&req.body) {
+                Ok(b) => self.runtime.load_model(&b.model_id, b.device, none()).await.map_or_else(|e| fail(&e), |s| ok(&s)),
+                Err(r) => r,
+            },
+            ("POST", "/v1/models/unload") => match parse::<ModelBody>(&req.body) {
+                Ok(b) => self.runtime.unload_model(&b.model_id).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
+                Err(r) => r,
+            },
+            ("POST", "/v1/infer") => match parse::<InferenceRequest>(&req.body) {
+                Ok(r) => self.runtime.submit(r, none()).await.map_or_else(|e| fail(&e), |o| ok(&o)),
+                Err(r) => r,
+            },
+            ("POST", "/v1/cancel") => match parse::<JobBody>(&req.body) {
+                Ok(b) => self.runtime.cancel_job(&b.job_id).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
+                Err(r) => r,
+            },
+            (_, p) if KNOWN.contains(&p) => (405, json!({"error": {"kind": "method_not_allowed", "message": "method not allowed"}}).to_string()),
+            _ => (404, json!({"error": {"kind": "not_found", "message": "no such route"}}).to_string()),
+        }
+    }
+}
+
+/// The line the binary prints once it listens (the editor reads the port from it).
+#[must_use]
+pub fn ready_line(port: u16) -> String {
+    format!("CFA4_AI_SERVICE_READY {}", json!({"port": port}))
+}

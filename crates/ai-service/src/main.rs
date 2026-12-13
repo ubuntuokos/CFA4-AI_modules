@@ -1,0 +1,53 @@
+//! `cfa4-ai-service --installation <installation.json> --data-dir <dir> --revision <git> [--port N]`
+//! Token: environment `CFA4_AI_SERVICE_TOKEN` (at least 32 characters), never argv. Exits when
+//! stdin closes (the editor that started it is gone).
+
+use std::{io::Read, path::PathBuf, sync::Arc};
+
+use cfa4_ai_model_registry::LocalModelRegistry;
+use cfa4_ai_service::{
+    api::{Service, ready_line},
+    server::{self, Handler},
+};
+use cfa4_magnitude_adapter::{MagnitudeInstall, MagnitudeRuntime};
+
+fn arg(args: &[String], name: &str) -> Option<String> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let token = std::env::var("CFA4_AI_SERVICE_TOKEN").map_err(|_| "CFA4_AI_SERVICE_TOKEN is not set")?;
+    if token.len() < 32 {
+        return Err("CFA4_AI_SERVICE_TOKEN must be at least 32 characters".into());
+    }
+    let install = MagnitudeInstall {
+        installation: PathBuf::from(arg(&args, "--installation").ok_or("--installation is required")?),
+        data_dir: PathBuf::from(arg(&args, "--data-dir").ok_or("--data-dir is required")?),
+        upstream_revision: arg(&args, "--revision").ok_or("--revision is required")?,
+    };
+    let port: u16 = arg(&args, "--port").map_or(Ok(0), |p| p.parse().map_err(|_| "bad --port"))?;
+    let registry = Arc::new(LocalModelRegistry::new());
+    let runtime = Arc::new(MagnitudeRuntime::new(install).with_registry(registry.clone()));
+    let tokio_rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
+    let service = Arc::new(Service { runtime, registry, rt: tokio_rt.handle().clone() });
+    let handler: Arc<Handler> = Arc::new(move |req| service.handle(&req));
+    let listener = server::bind_loopback(port).map_err(|e| e.to_string())?;
+    let bound = listener.local_addr().map_err(|e| e.to_string())?.port();
+    println!("{}", ready_line(bound));
+    let serving =
+        std::thread::Builder::new().name("ai-service-accept".into()).spawn(move || server::serve(&listener, &token, &handler)).map_err(|e| e.to_string())?;
+    // Parent gone (stdin EOF) => stop. Dropping the runtime stops the child service.
+    let mut sink = [0u8; 256];
+    let mut stdin = std::io::stdin();
+    while stdin.read(&mut sink).is_ok_and(|n| n > 0) {}
+    drop(serving);
+    Ok(())
+}
+
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("cfa4-ai-service: {e}");
+        std::process::exit(2);
+    }
+}

@@ -203,6 +203,8 @@ static ROWS: &[Row] = &[
 #[cfg(test)]
 const NOT_CODECS: &[&str] = &[
     "usd-probe",
+    "ai-store",
+    "speech-worker",
     "rawadapter",
     "vdb",
     "expr",
@@ -244,8 +246,11 @@ const NOT_CODECS: &[&str] = &[
     "media",
     "metrics",
     "mi",
+    "skills",
+    "speech-worker",
     "ai-llmfit",
     "ai-model-registry",
+    "ai-service",
     "magnitude-adapter",
     "accel",
     "ai-models",
