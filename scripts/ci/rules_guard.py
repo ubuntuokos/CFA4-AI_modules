@@ -479,7 +479,8 @@ def command_segments(
             add("")
             in_double = True
             i += 1
-        elif c in "<>" and not text.startswith("(", i + 1):
+        elif (c in "<>" or text.startswith("&>", i)) and not text.startswith("(", i + 1 + (c == "&")):
+            # `&>`/`&>>` redirect both streams: not a command separator like a lone `&`.
             # A redirection (`>`, `2>>`, `>&2`, `<<EOF`): its operator and target are not command words, but
             # a substitution in the target still runs (`>"$(conda info --base)/log"`). `<(…)`/`>(…)` run
             # their command and are read as a subshell.

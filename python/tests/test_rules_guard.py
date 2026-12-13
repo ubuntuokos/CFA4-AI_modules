@@ -598,3 +598,18 @@ def test_redirection_before_the_command_word(tmp_path: Path, text: str, rules: l
 def test_redirection_after_the_conda_word(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
     assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("echo ok &>/tmp/log mamba shell hook\n", []),
+        ("echo ok &>>/tmp/log mamba shell hook\n", []),
+        ("&>/tmp/log conda info --base\n", ["R5.6"]),
+        ("echo ok & mamba shell hook\n", ["R5.6"]),
+    ],
+    ids=["both-streams-redirect", "both-streams-append", "both-streams-before-conda", "background-then-mamba"],
+)
+def test_both_streams_redirection_is_not_a_separator(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
+    assert _rules(repo) == rules
