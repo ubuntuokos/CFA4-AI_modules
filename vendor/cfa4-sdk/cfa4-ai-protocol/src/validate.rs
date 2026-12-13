@@ -5,10 +5,7 @@
 use std::collections::HashSet;
 use std::fmt;
 
-use crate::message::{
-    Buffer, BufferKind, Buffers, Caps, ErrorMessage, Hello, Load, Loaded, Message, Progress, Run,
-    RunResult, Stats, Unload,
-};
+use crate::message::{Buffer, BufferKind, Buffers, Caps, ErrorMessage, Hello, Load, Loaded, Message, Progress, Run, RunResult, Stats, Unload};
 
 /// Largest integer every JSON implementation reads exactly (2^53 - 1).
 pub const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
@@ -37,34 +34,19 @@ impl std::error::Error for ValidationError {}
 type Check = Result<(), ValidationError>;
 
 fn fail(field: impl Into<String>, reason: &'static str) -> Check {
-    Err(ValidationError {
-        field: field.into(),
-        reason,
-    })
+    Err(ValidationError { field: field.into(), reason })
 }
 
 fn safe_int(field: &str, v: u64) -> Check {
-    if v > MAX_SAFE_INTEGER {
-        fail(field, "larger than 2^53 - 1")
-    } else {
-        Ok(())
-    }
+    if v > MAX_SAFE_INTEGER { fail(field, "larger than 2^53 - 1") } else { Ok(()) }
 }
 
 fn range<T: PartialOrd>(field: &str, v: T, min: T, max: T, reason: &'static str) -> Check {
-    if v < min || v > max {
-        fail(field, reason)
-    } else {
-        Ok(())
-    }
+    if v < min || v > max { fail(field, reason) } else { Ok(()) }
 }
 
 fn max_chars(field: &str, s: &str, max: usize) -> Check {
-    if s.chars().count() > max {
-        fail(field, "too long")
-    } else {
-        Ok(())
-    }
+    if s.chars().count() > max { fail(field, "too long") } else { Ok(()) }
 }
 
 fn is_lower_alnum(c: char) -> bool {
@@ -75,11 +57,7 @@ fn is_lower_alnum(c: char) -> bool {
 fn slug(field: &str, s: &str) -> Check {
     let mut chars = s.chars();
     let first_ok = chars.next().is_some_and(is_lower_alnum);
-    if first_ok && s.len() <= 64 && chars.all(|c| is_lower_alnum(c) || c == '-') {
-        Ok(())
-    } else {
-        fail(field, "must match ^[a-z0-9][a-z0-9-]{0,63}$")
-    }
+    if first_ok && s.len() <= 64 && chars.all(|c| is_lower_alnum(c) || c == '-') { Ok(()) } else { fail(field, "must match ^[a-z0-9][a-z0-9-]{0,63}$") }
 }
 
 fn is_token_char(c: char) -> bool {
@@ -88,22 +66,14 @@ fn is_token_char(c: char) -> bool {
 
 /// `^[A-Za-z0-9_-]{1,64}$`: job ids and shared-memory name suffixes.
 fn token(field: &str, s: &str) -> Check {
-    if !s.is_empty() && s.len() <= 64 && s.chars().all(is_token_char) {
-        Ok(())
-    } else {
-        fail(field, "must be 1-64 of A-Z a-z 0-9 _ -")
-    }
+    if !s.is_empty() && s.len() <= 64 && s.chars().all(is_token_char) { Ok(()) } else { fail(field, "must be 1-64 of A-Z a-z 0-9 _ -") }
 }
 
 /// `^[a-z][a-z0-9_]{0,31}$`: port names (buffer map keys).
 fn port(field: &str, s: &str) -> Check {
     let mut chars = s.chars();
     let first_ok = chars.next().is_some_and(|c| c.is_ascii_lowercase());
-    if first_ok && s.len() <= 32 && chars.all(|c| is_lower_alnum(c) || c == '_') {
-        Ok(())
-    } else {
-        fail(field, "port name must match ^[a-z][a-z0-9_]{0,31}$")
-    }
+    if first_ok && s.len() <= 32 && chars.all(|c| is_lower_alnum(c) || c == '_') { Ok(()) } else { fail(field, "port name must match ^[a-z][a-z0-9_]{0,31}$") }
 }
 
 /// Shared-memory names the host may hand out.
@@ -114,55 +84,23 @@ fn buffer(field: &str, b: &Buffer) -> Check {
         Some(rest) => token(&format!("{field}.shm"), rest)?,
         None => return fail(format!("{field}.shm"), "must start with /cfa4-ai-"),
     }
-    range(
-        &format!("{field}.len"),
-        b.len,
-        1,
-        MAX_BUFFER_LEN,
-        "must be 1..=4 GiB",
-    )?;
+    range(&format!("{field}.len"), b.len, 1, MAX_BUFFER_LEN, "must be 1..=4 GiB")?;
     if let Some(w) = b.width {
-        range(
-            &format!("{field}.width"),
-            w,
-            1,
-            MAX_DIMENSION,
-            "must be 1..=16384",
-        )?;
+        range(&format!("{field}.width"), w, 1, MAX_DIMENSION, "must be 1..=16384")?;
     }
     if let Some(h) = b.height {
-        range(
-            &format!("{field}.height"),
-            h,
-            1,
-            MAX_DIMENSION,
-            "must be 1..=16384",
-        )?;
+        range(&format!("{field}.height"), h, 1, MAX_DIMENSION, "must be 1..=16384")?;
     }
     if b.stride == Some(0) {
         return fail(format!("{field}.stride"), "must be at least 1");
     }
     if let Some(n) = b.frames {
-        range(
-            &format!("{field}.frames"),
-            n,
-            1,
-            MAX_FRAMES,
-            "must be 1..=100000",
-        )?;
+        range(&format!("{field}.frames"), n, 1, MAX_FRAMES, "must be 1..=100000")?;
     }
     if matches!(b.kind, BufferKind::Frame | BufferKind::Mask) {
-        let missing = [
-            ("width", b.width.is_none()),
-            ("height", b.height.is_none()),
-            ("stride", b.stride.is_none()),
-            ("format", b.format.is_none()),
-        ];
+        let missing = [("width", b.width.is_none()), ("height", b.height.is_none()), ("stride", b.stride.is_none()), ("format", b.format.is_none())];
         if let Some((name, _)) = missing.iter().find(|(_, absent)| *absent) {
-            return fail(
-                format!("{field}.{name}"),
-                "required for frame and mask buffers",
-            );
+            return fail(format!("{field}.{name}"), "required for frame and mask buffers");
         }
     }
     Ok(())
@@ -200,13 +138,7 @@ fn caps(m: &Caps) -> Check {
         }
     }
     let l = &m.limits;
-    range(
-        "caps.limits.max_jobs",
-        l.max_jobs,
-        1,
-        MAX_JOBS,
-        "must be 1..=64",
-    )?;
+    range("caps.limits.max_jobs", l.max_jobs, 1, MAX_JOBS, "must be 1..=64")?;
     if l.max_buffer_bytes == Some(0) {
         return fail("caps.limits.max_buffer_bytes", "must be at least 1");
     }
@@ -253,13 +185,7 @@ fn run(m: &Run) -> Check {
         safe_int("run.seed", seed)?;
     }
     if let Some(r) = m.range {
-        range(
-            "run.range.count",
-            r.count,
-            1,
-            MAX_FRAMES,
-            "must be 1..=100000",
-        )?;
+        range("run.range.count", r.count, 1, MAX_FRAMES, "must be 1..=100000")?;
     }
     if let Some(c) = m.chunk {
         if c.count == 0 {
@@ -341,9 +267,7 @@ impl Buffer {
     /// Whether the buffer lies inside a shared-memory segment of
     /// `segment_len` bytes. The host checks this before mapping.
     pub fn fits(&self, segment_len: u64) -> bool {
-        self.offset
-            .checked_add(self.len)
-            .is_some_and(|end| end <= segment_len)
+        self.offset.checked_add(self.len).is_some_and(|end| end <= segment_len)
     }
 }
 
@@ -368,29 +292,14 @@ mod tests {
     #[test]
     fn frame_buffers_need_geometry_and_format() {
         assert_eq!(field_of(&frame("")), "run.inputs.src.width");
-        assert_eq!(
-            field_of(&frame(r#","width":2,"height":2,"stride":6"#)),
-            "run.inputs.src.format"
-        );
-        assert!(
-            decode(frame(r#","width":2,"height":2,"stride":6,"format":"rgb8""#).as_bytes()).is_ok()
-        );
+        assert_eq!(field_of(&frame(r#","width":2,"height":2,"stride":6"#)), "run.inputs.src.format");
+        assert!(decode(frame(r#","width":2,"height":2,"stride":6,"format":"rgb8""#).as_bytes()).is_ok());
     }
 
     #[test]
     fn dimensions_are_bounded() {
-        assert_eq!(
-            field_of(&frame(
-                r#","width":16385,"height":2,"stride":6,"format":"rgb8""#
-            )),
-            "run.inputs.src.width"
-        );
-        assert_eq!(
-            field_of(&frame(
-                r#","width":2,"height":0,"stride":6,"format":"rgb8""#
-            )),
-            "run.inputs.src.height"
-        );
+        assert_eq!(field_of(&frame(r#","width":16385,"height":2,"stride":6,"format":"rgb8""#)), "run.inputs.src.width");
+        assert_eq!(field_of(&frame(r#","width":2,"height":0,"stride":6,"format":"rgb8""#)), "run.inputs.src.height");
     }
 
     #[test]
@@ -405,40 +314,19 @@ mod tests {
     #[test]
     fn port_names_and_ids_follow_their_patterns() {
         let run = frame(r#","width":2,"height":2,"stride":6,"format":"rgb8""#);
-        assert_eq!(
-            field_of(&run.replace("\"src\"", "\"Src\"")),
-            "run.inputs.Src"
-        );
-        assert_eq!(
-            field_of(&run.replace("\"impl\":\"x\"", "\"impl\":\"-x\"")),
-            "run.impl"
-        );
-        assert_eq!(
-            field_of(&run.replace("\"job\":\"j\"", "\"job\":\"j k\"")),
-            "run.job"
-        );
+        assert_eq!(field_of(&run.replace("\"src\"", "\"Src\"")), "run.inputs.Src");
+        assert_eq!(field_of(&run.replace("\"impl\":\"x\"", "\"impl\":\"-x\"")), "run.impl");
+        assert_eq!(field_of(&run.replace("\"job\":\"j\"", "\"job\":\"j k\"")), "run.job");
     }
 
     #[test]
     fn caps_limits_and_duplicates() {
         let caps = r#"{"type":"caps","id":0,"reply_to":0,"protocol":1,"worker":{"name":"w","version":"1"},"impls":["a"],"limits":{"max_jobs":1}}"#;
         assert!(decode(caps.as_bytes()).is_ok());
-        assert_eq!(
-            field_of(&caps.replace("[\"a\"]", "[\"a\",\"a\"]")),
-            "caps.impls"
-        );
-        assert_eq!(
-            field_of(&caps.replace("\"max_jobs\":1", "\"max_jobs\":65")),
-            "caps.limits.max_jobs"
-        );
-        assert_eq!(
-            field_of(&caps.replace("\"max_jobs\":1", "\"max_jobs\":1,\"max_buffer_bytes\":0")),
-            "caps.limits.max_buffer_bytes"
-        );
-        assert_eq!(
-            field_of(&caps.replace("}}", "},\"devices\":[0,0]}")),
-            "caps.devices"
-        );
+        assert_eq!(field_of(&caps.replace("[\"a\"]", "[\"a\",\"a\"]")), "caps.impls");
+        assert_eq!(field_of(&caps.replace("\"max_jobs\":1", "\"max_jobs\":65")), "caps.limits.max_jobs");
+        assert_eq!(field_of(&caps.replace("\"max_jobs\":1", "\"max_jobs\":1,\"max_buffer_bytes\":0")), "caps.limits.max_buffer_bytes");
+        assert_eq!(field_of(&caps.replace("}}", "},\"devices\":[0,0]}")), "caps.devices");
     }
 
     #[test]
@@ -446,10 +334,7 @@ mod tests {
         let v2 = r#"{"type":"caps","id":0,"reply_to":0,"protocol":2,"worker":{"name":"w","version":"1"},"impls":["a"],"limits":{"max_jobs":1},"features":["cancel","resume"]}"#;
         assert!(decode(v2.as_bytes()).is_ok());
         assert!(decode(v2.replace("\"protocol\":2", "\"protocol\":3").as_bytes()).is_ok());
-        assert_eq!(
-            field_of(&v2.replace("\"cancel\",\"resume\"", "\"cancel\",\"cancel\"")),
-            "caps.features"
-        );
+        assert_eq!(field_of(&v2.replace("\"cancel\",\"resume\"", "\"cancel\",\"cancel\"")), "caps.features");
         assert!(decode(v2.replace("\"resume\"", "\"teleport\"").as_bytes()).is_err());
         let v1 = v2.replace("\"protocol\":2", "\"protocol\":1");
         assert_eq!(field_of(&v1), "caps.features");
@@ -464,11 +349,7 @@ mod tests {
         // limit_reached code are rejected in every protocol version.
         let caps = r#"{"type":"caps","id":0,"reply_to":0,"protocol":3,"worker":{"name":"w","version":"1"},"impls":["a"],"limits":{"max_jobs":1}}"#;
         assert!(decode(caps.as_bytes()).is_ok());
-        for extra in [
-            "\"max_jobs\":1,\"watermark_above_height\":1080",
-            "\"max_jobs\":1,\"max_duration_s\":30",
-            "\"max_jobs\":1,\"max_output_height\":1080",
-        ] {
+        for extra in ["\"max_jobs\":1,\"watermark_above_height\":1080", "\"max_jobs\":1,\"max_duration_s\":30", "\"max_jobs\":1,\"max_output_height\":1080"] {
             assert!(decode(caps.replace("\"max_jobs\":1", extra).as_bytes()).is_err());
         }
         assert!(decode(caps.replace("}}", "},\"post_export\":\"a\"}").as_bytes()).is_err());

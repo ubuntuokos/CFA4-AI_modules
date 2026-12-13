@@ -29,6 +29,9 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
+use cfa4_ai_models::{
+    Artifact, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Scope, Sha256Hex, Source, SourceStatus, SourceTrust,
+};
 use cfa4_edit::transcript::{self as tx, merge_ranges};
 use cfa4_project::{ClipId, Label, Marker, MarkerId, MarkerKind, TrackKind};
 use cfa4_speech::vad::{self, FRAME_SAMPLES, SilenceParams};
@@ -601,31 +604,83 @@ fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"removed": n, "ticks": total.0, "seconds": total.0 as f64 / TICKS_PER_SECOND as f64, "ripple": ripple}))
 }
 
+/// The Silero VAD model as a model-manager record, so the user's one-time acceptance is kept in the
+/// same place as every other model's (`prefs.model_acceptances`, tied to the weights hash).
+pub(crate) fn vad_record() -> Result<ModelRecord> {
+    let m = &cfa4_speech::vad::silero::MODEL;
+    let err = |e: &dyn std::fmt::Display| EngineError::Other(format!("the Silero VAD model record: {e}"));
+    let text = |s: &str| LicenseText::new(s).map_err(|e| err(&e));
+    let artifacts = m
+        .files
+        .iter()
+        .map(|f| {
+            Ok(Artifact {
+                file_name: f.name.to_owned(),
+                format: ModelFormat::Onnx,
+                sha256: Sha256Hex::parse(f.sha256).map_err(|e| err(&e))?,
+                size_bytes: f.size,
+                precision: None,
+                quantization: None,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(ModelRecord {
+        id: ModelId::new(&format!("silero/{}", m.id)).map_err(|e| err(&e))?,
+        family: "Silero VAD".into(),
+        revision: Revision::new("v6.2.3").map_err(|e| err(&e))?,
+        source: Source { url: m.source.to_owned(), trust: SourceTrust::Canonical, status: SourceStatus::Ok },
+        license: LicenseInfo { weights: text(m.license)?, dataset: text(m.license)?, code: text(m.license)?, dependencies: text("MIT OR Apache-2.0 (tract)")? },
+        artifacts,
+        capabilities: vec!["audio.vad".into()],
+        state: ModelState::Discovered,
+        vram_mib: None,
+        ram_mib: None,
+    })
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
 /// `speech.vadModel`: the Silero VAD model's record (source, licence, size) and whether it is in
-/// the model store. Hosts show this, ask for the one-time licence acceptance, then run
-/// `speech.downloadVadModel`. Nothing is downloaded by any other command.
-fn vad_model(_: &mut Session, _: &Value) -> Result<Value> {
+/// the model store and whether the user has accepted its terms (kept in the preferences, one time
+/// per model and weights hash). Hosts show this, ask for the acceptance if `accepted` is false,
+/// then run `speech.downloadVadModel`. Nothing is downloaded by any other command.
+fn vad_model(s: &mut Session, _: &Value) -> Result<Value> {
     let m = &cfa4_speech::vad::silero::MODEL;
     let dir = crate::transcript::models_dir();
+    let accepted = s.prefs.model_acceptances.is_accepted(&vad_record()?, None);
     Ok(json!({
         "id": m.id, "name": m.name, "description": m.description, "author": m.author,
         "license": m.license, "licenseUrl": m.license_url, "source": m.source, "size": m.size(),
         "dir": dir.as_ref().map(|d| cfa4_speech::models::model_dir(d, m).to_string_lossy().to_string()),
         "installed": dir.as_ref().is_some_and(|d| cfa4_speech::vad::silero::installed(d)),
+        "accepted": accepted,
         "detectorAvailable": cfg!(feature = "silero"),
         "downloadAvailable": cfg!(feature = "speech-download"),
     }))
 }
 
-/// `speech.downloadVadModel {licenseAccepted: true}`: download the Silero VAD model into the store
-/// (confined `cfa4-fetch`, pinned URL and SHA-256). Refused unless the caller says the user has
-/// seen the licence and accepted it; the host keeps the one-time acceptance.
-fn download_vad_model(_: &mut Session, p: &Value) -> Result<Value> {
-    if bool_p(p, "licenseAccepted") != Some(true) {
-        return Err(bad(
-            "speech.downloadVadModel",
-            "the model's licence must be shown and accepted first: pass `licenseAccepted: true` after the user accepted it (see `speech.vadModel`)",
-        ));
+/// `speech.downloadVadModel {licenseAccepted?: true}`: download the Silero VAD model into the store
+/// (confined `cfa4-fetch`, pinned URL and SHA-256). The user must have seen the licence and accepted
+/// it once: `licenseAccepted: true` saves that acceptance in the preferences, and later calls need
+/// no parameter. Without an acceptance on record the call is refused and nothing is downloaded.
+fn download_vad_model(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "speech.downloadVadModel";
+    let rec = vad_record()?;
+    if !s.prefs.model_acceptances.is_accepted(&rec, None) {
+        if bool_p(p, "licenseAccepted") != Some(true) {
+            return Err(bad(
+                C,
+                "the model's licence must be shown and accepted first: pass `licenseAccepted: true` after the user accepted it (see `speech.vadModel`)",
+            ));
+        }
+        let mut prefs = s.prefs.clone();
+        let warning = format!("licence shown and accepted by the user: {}", cfa4_speech::vad::silero::MODEL.license);
+        if !prefs.model_acceptances.accept(&rec, Scope::Everywhere, unix_now(), &warning) {
+            return Err(bad(C, "the acceptance could not be recorded"));
+        }
+        s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
     }
     let m = &cfa4_speech::vad::silero::MODEL;
     let dir = crate::transcript::models_dir().ok_or_else(|| EngineError::Other("no data directory for speech models".into()))?;
@@ -660,7 +715,7 @@ pub fn commands() -> Vec<CommandSpec> {
             label: "Download Silero VAD Model",
             menu: &[],
             shortcut: None,
-            params: r#"{"licenseAccepted":bool}"#,
+            params: r#"{"licenseAccepted":bool?}"#,
             enabled: |_| {
                 if cfg!(feature = "speech-download") {
                     Ok(())
