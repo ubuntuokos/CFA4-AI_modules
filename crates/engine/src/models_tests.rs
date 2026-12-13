@@ -89,3 +89,50 @@ fn chosen_stores_survive_a_restart_and_an_unmounted_root_stays_listed() {
     assert!(s2.execute("models.moveModel", json!({"hash": h, "from": 0, "to": ig})).is_err());
     assert_eq!(s2.execute("models.stores", json!({})).unwrap()["stores"].as_array().unwrap().len(), 2);
 }
+
+fn record(weights: &str, sha: &str) -> serde_json::Value {
+    json!({
+        "id": "test/model", "family": "test", "revision": "v1.0",
+        "source": {"url": "https://example.org/m", "trust": "canonical", "status": "ok"},
+        "license": {"weights": weights, "dataset": "MIT", "code": "MIT", "dependencies": "MIT"},
+        "artifacts": [{"file_name": "model.onnx", "format": "onnx", "sha256": sha, "size_bytes": 10, "precision": null, "quantization": null}],
+        "capabilities": ["audio.vad"], "state": "discovered", "vram_mib": null, "ram_mib": null
+    })
+}
+
+#[test]
+fn download_needs_a_chosen_store_and_accepted_terms_and_saves_the_acceptance() {
+    let mut s = Session::default();
+    let sha = "c".repeat(64);
+    // No store chosen: refused, nothing downloaded.
+    assert!(s.execute("models.download", json!({"record": record("MIT", &sha), "store": 0})).is_err());
+    let a = tmp("dl");
+    let i = s.execute("models.chooseStore", json!({"path": a})).unwrap()["index"].as_u64().unwrap();
+    // The file is already in the store (one copy per hash): nothing to fetch.
+    let dir = a.canonicalize().unwrap().join("cfa4-models").join(&sha[..2]);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(&sha), b"x").unwrap();
+    let clear = s.execute("models.download", json!({"record": record("MIT", &sha), "store": i})).unwrap();
+    assert_eq!(clear["downloaded"], json!(0));
+    // Unclear weights terms: refused until the user accepts; the acceptance is saved once.
+    let unclear = record("unknown", &sha);
+    let err = s.execute("models.download", json!({"record": unclear, "store": i})).unwrap_err().to_string();
+    assert!(err.contains("not accepted"), "{err}");
+    assert!(s.prefs.model_acceptances.models().is_empty());
+    let ok = s.execute("models.download", json!({"record": unclear, "store": i, "acceptTerms": true})).unwrap();
+    assert_eq!(ok["downloaded"], json!(0));
+    assert_eq!(s.prefs.model_acceptances.models().len(), 1);
+    // Accepted: no flag needed the next time.
+    assert!(s.execute("models.download", json!({"record": unclear, "store": i})).is_ok());
+}
+
+#[test]
+fn download_refuses_a_bad_record_without_panicking() {
+    let mut s = Session::default();
+    let a = tmp("dlbad");
+    let i = s.execute("models.chooseStore", json!({"path": a})).unwrap()["index"].as_u64().unwrap();
+    for p in [json!({"store": i}), json!({"record": 5, "store": i}), json!({"record": {}, "store": i}), json!({"record": record("MIT", "nothex"), "store": i})]
+    {
+        assert!(s.execute("models.download", p).is_err());
+    }
+}

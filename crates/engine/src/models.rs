@@ -5,6 +5,7 @@
 //! | `models.stores` | the model stores the user chose (root, free space) and the XDG path offered only as a suggestion |
 //! | `models.chooseStore` | adds a store the user chose (must exist, be writable and have room); creates only the three areas under it |
 //! | `models.moveModel` | moves one stored model from one store to another, on the user's explicit command only |
+//! | `models.download` | downloads one model on the user's explicit command: plan (terms accepted, source alive, files not yet stored), `cfa4-fetch`, then the normal import steps (hash, format, modelscan, quarantine) |
 //! | `models.fit` | the llmfit verdict of a language model on the given hardware (no network; unknown model = unknown) |
 //!
 //! Nothing here downloads. There is no default store: until the user chooses one, import and download
@@ -15,7 +16,9 @@
 use std::path::Path;
 
 use cfa4_ai_llmfit::{Engine, Hardware, ModelKind};
-use cfa4_ai_models::{Sha256Hex, StoreLocation, location, move_model};
+use cfa4_ai_models::{
+    ImportOutcome, ModelRecord, ModelscanRunner, Scanner, Scope, Sha256Hex, StoreLocation, finish_download, location, move_model, plan_download,
+};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, f64_p, str_p, u64_p};
@@ -77,6 +80,56 @@ fn move_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"hash": hash.as_str(), "result": format!("{moved:?}")}))
 }
 
+/// The modelscan program the user installed (`CFA4_MODELSCAN`, an absolute path), if any. Without
+/// it a pickle or HDF5 file is refused after the download; the other formats still import.
+fn scanner() -> Option<ModelscanRunner> {
+    let path = std::path::PathBuf::from(std::env::var_os("CFA4_MODELSCAN")?);
+    path.is_absolute().then(|| ModelscanRunner::new(path, std::time::Duration::from_secs(300)))
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// Downloads one model into a store the user chose, on the user's explicit command only. With
+/// `acceptTerms: true` the user's acceptance of unclear weights or dataset terms is saved first
+/// (one time per model and weights hash); without it, a model whose terms are unclear is refused.
+fn download(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "models.download";
+    let rec: ModelRecord = serde_json::from_value(p.get("record").cloned().ok_or_else(|| bad(C, "`record` is required"))?).map_err(|e| model_err(C, e))?;
+    let store = open_store(s, index_p(p, "store", C)?, C)?;
+    let project = str_p(p, "project");
+    if p.get("acceptTerms").and_then(Value::as_bool) == Some(true) && s.prefs.model_acceptances.needs_acceptance(&rec, project) {
+        let mut prefs = s.prefs.clone();
+        let scope = project.map_or(Scope::Everywhere, |r| Scope::Project(r.to_owned()));
+        let warning = rec.license.warnings().iter().map(|w| format!("{w:?}")).collect::<Vec<_>>().join(", ");
+        prefs.model_acceptances.accept(&rec, scope, unix_now(), &format!("unclear terms accepted by the user: {warning}"));
+        s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
+    }
+    let plan = plan_download(&rec, &store, &s.prefs.model_acceptances, project).map_err(|e| model_err(C, e))?;
+    if plan.files.is_empty() {
+        return Ok(json!({"model": rec.id.as_str(), "downloaded": 0, "results": []}));
+    }
+    let files = plan.files.iter().map(|f| (f.name.clone(), f.url.clone(), f.sha256.as_str().to_owned(), f.size));
+    crate::security::download(&plan.dir, files, &mut |_, _, _| true).map_err(|e| bad(C, e))?;
+    let runner = scanner();
+    let outcomes = finish_download(&store, &rec, &plan, runner.as_ref().map(|r| r as &dyn Scanner), &[]).map_err(|e| model_err(C, e))?;
+    let results: Vec<Value> = outcomes
+        .iter()
+        .zip(&plan.files)
+        .map(|(o, f)| {
+            let (status, detail) = match o {
+                ImportOutcome::Installed { .. } => ("installed", String::new()),
+                ImportOutcome::AlreadyPresent { .. } => ("alreadyPresent", String::new()),
+                ImportOutcome::Quarantined { findings, .. } => ("quarantined", format!("{} finding(s)", findings.len())),
+                ImportOutcome::Refused { reason, .. } => ("refused", format!("{reason:?}")),
+            };
+            json!({"sha256": f.sha256.as_str(), "status": status, "detail": detail})
+        })
+        .collect();
+    Ok(json!({"model": rec.id.as_str(), "downloaded": plan.files.len(), "results": results}))
+}
+
 fn fit(_: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "models.fit";
     let model = str_p(p, "model").ok_or_else(|| bad(C, "`model` is required"))?;
@@ -103,6 +156,7 @@ pub fn commands() -> Vec<CommandSpec> {
         q("models.stores", "Model Stores", "{}", list),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),
         q("models.moveModel", "Move Model Between Stores", r#"{"hash":sha256,"from":int,"to":int}"#, move_cmd),
+        q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"acceptTerms":bool?}"#, download),
         q(
             "models.fit",
             "Language Model Fit (llmfit)",
