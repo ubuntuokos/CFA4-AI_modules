@@ -178,9 +178,10 @@ CREATE INDEX session_task_updated ON tasks.session_task (updated_at);
     },
 ];
 
-const AI: &[Step] = &[Step {
-    version: 1,
-    up: r#"
+const AI: &[Step] = &[
+    Step {
+        version: 1,
+        up: r#"
 CREATE SCHEMA ai;
 -- the AI part of one queue task: what was asked, which implementation ran, how the route was
 -- decided, and the project version Preview and Apply were made against (no foreign key into
@@ -231,8 +232,99 @@ CREATE TABLE ai.license_acceptance (
     UNIQUE (implementation, weight_sha256, project_ref)
 );
 "#,
-    down: "DROP SCHEMA ai CASCADE;",
-}];
+        down: "DROP SCHEMA ai CASCADE;",
+    },
+    Step {
+        version: 2,
+        // CFA4-MM-PG-KOTES-001 (approved 2026-12-12): the registry follows the model manager. A model is
+        // several files (`model_artifact`), its licence has the four parts `weights, dataset, code,
+        // dependencies`, the state has 14 values, and the user's stores and where each file lies are
+        // kept (`model_store`, `model_placement`). Nothing in v1 held live data, so the two v1 model
+        // tables are replaced.
+        up: r#"
+DROP TABLE ai.model_use;
+DROP TABLE ai.model;
+CREATE TABLE ai.model (
+    id uuid PRIMARY KEY,
+    model_key text NOT NULL UNIQUE CHECK (length(model_key) BETWEEN 1 AND 128),
+    family text NOT NULL CHECK (length(family) BETWEEN 1 AND 128),
+    revision text NOT NULL CHECK (length(revision) <= 128),
+    source_url text NOT NULL CHECK (length(source_url) <= 2048),
+    source_trust text NOT NULL CHECK (source_trust IN ('canonical', 'validated', 'attributed', 'unverified', 'blocked')),
+    source_status text NOT NULL CHECK (source_status IN ('ok', 'temporarily_unreachable', 'permanently_unreachable', 'discontinued', 'archived', 'withdrawn')),
+    license_weights text NOT NULL CHECK (length(license_weights) <= 256),
+    license_dataset text NOT NULL CHECK (length(license_dataset) <= 256),
+    license_code text NOT NULL CHECK (length(license_code) <= 256),
+    license_dependencies text NOT NULL CHECK (length(license_dependencies) <= 256),
+    vram_mib bigint CHECK (vram_mib >= 0),
+    ram_mib bigint CHECK (ram_mib >= 0),
+    state text NOT NULL CHECK (state IN ('discovered', 'installable', 'approved', 'acquiring', 'paused', 'verifying', 'installed',
+        'update_available', 'incompatible', 'blocked', 'quarantined', 'retired', 'removing', 'removed')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+-- the files of a model; the weights are files on disk, never rows
+CREATE TABLE ai.model_artifact (
+    model_id uuid NOT NULL REFERENCES ai.model (id) ON DELETE CASCADE,
+    sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    file_name text NOT NULL CHECK (length(file_name) BETWEEN 1 AND 255),
+    format text NOT NULL CHECK (format IN ('onnx', 'safetensors', 'gguf', 'pickle', 'hdf5', 'unknown')),
+    size_bytes bigint NOT NULL CHECK (size_bytes > 0),
+    precision text CHECK (length(precision) <= 32),
+    quantization text CHECK (length(quantization) <= 32),
+    PRIMARY KEY (model_id, sha256)
+);
+CREATE INDEX model_artifact_sha ON ai.model_artifact (sha256);
+CREATE TABLE ai.model_use (
+    model_id uuid NOT NULL REFERENCES ai.model (id) ON DELETE CASCADE,
+    capability text NOT NULL CHECK (length(capability) BETWEEN 1 AND 128),
+    PRIMARY KEY (model_id, capability)
+);
+-- the stores the user chose (no default); an unmounted root stays here and is reported unavailable
+CREATE TABLE ai.model_store (
+    id uuid PRIMARY KEY,
+    root text NOT NULL UNIQUE CHECK (length(root) BETWEEN 1 AND 4096),
+    label text NOT NULL DEFAULT '' CHECK (length(label) <= 128),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+-- which file (by hash, one copy per hash and store) lies in which store
+CREATE TABLE ai.model_placement (
+    sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    store_id uuid NOT NULL REFERENCES ai.model_store (id) ON DELETE CASCADE,
+    PRIMARY KEY (sha256, store_id)
+);
+"#,
+        down: r#"
+DROP TABLE ai.model_placement;
+DROP TABLE ai.model_store;
+DROP TABLE ai.model_use;
+DROP TABLE ai.model_artifact;
+DROP TABLE ai.model;
+CREATE TABLE ai.model (
+    id uuid PRIMARY KEY,
+    sha256 text NOT NULL UNIQUE CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    family text NOT NULL CHECK (length(family) BETWEEN 1 AND 128),
+    revision text NOT NULL CHECK (length(revision) <= 128),
+    variant text NOT NULL CHECK (length(variant) <= 128),
+    format text NOT NULL CHECK (length(format) BETWEEN 1 AND 64),
+    source text NOT NULL CHECK (length(source) <= 1024),
+    license_code text NOT NULL CHECK (length(license_code) <= 256),
+    license_weights text NOT NULL CHECK (length(license_weights) <= 256),
+    license_training_data text NOT NULL CHECK (length(license_training_data) <= 256),
+    license_output text NOT NULL CHECK (length(license_output) <= 256),
+    path text CHECK (length(path) <= 4096),
+    state text NOT NULL CHECK (state IN ('known', 'downloading', 'ready', 'broken', 'removed')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE ai.model_use (
+    model_id uuid NOT NULL REFERENCES ai.model (id) ON DELETE CASCADE,
+    capability text NOT NULL CHECK (length(capability) BETWEEN 1 AND 128),
+    PRIMARY KEY (model_id, capability)
+);
+"#,
+    },
+];
 
 const CACHE: &[Step] = &[Step {
     version: 1,

@@ -10,18 +10,24 @@ fn uuid(n: u32) -> String {
     format!("0190a000-0000-7000-8000-{n:012x}")
 }
 
-fn model(n: u32, sha: &str) -> NewModel {
+fn artifact(sha: &str, name: &str) -> Artifact {
+    Artifact { sha256: sha.into(), file_name: name.into(), format: "onnx".into(), size_bytes: 10, precision: Some("fp16".into()), quantization: None }
+}
+
+fn model(n: u32, key: &str, files: Vec<Artifact>) -> NewModel {
     NewModel {
         id: uuid(n),
-        sha256: sha.into(),
+        key: key.into(),
         family: "whisper".into(),
         revision: "r1".into(),
-        variant: "small".into(),
-        format: "onnx".into(),
-        source: "https://huggingface.co/example".into(),
-        license: ModelLicense { code: "MIT".into(), weights: "Apache-2.0".into(), training_data: "unknown".into(), output: "none".into() },
-        path: None,
-        state: ModelState::Known,
+        source_url: "https://huggingface.co/example/".into(),
+        source_trust: "canonical".into(),
+        source_status: "ok".into(),
+        license: ModelLicense { weights: "Apache-2.0".into(), dataset: "unknown".into(), code: "MIT".into(), dependencies: "MIT".into() },
+        vram_mib: Some(2048),
+        ram_mib: None,
+        state: "discovered".into(),
+        artifacts: files,
     }
 }
 
@@ -50,28 +56,54 @@ async fn a_job_is_kept_per_task_and_a_reroute_keeps_the_project_versions() {
 }
 
 #[tokio::test]
-async fn models_are_one_record_per_weights_hash_and_link_to_capabilities() {
+async fn a_model_is_one_record_per_key_with_several_files_and_links_to_capabilities() {
     let Some((_db, store)) = setup().await else { return };
     let ai = AiStore::new(store.clone());
-    let first = ai.put_model(&model(1, SHA_A)).await.expect("put");
-    assert_eq!(first.model.state, ModelState::Known);
-    let mut update = model(9, SHA_A);
-    update.state = ModelState::Ready;
-    update.path = Some("/models/a.onnx".into());
+    let first = ai.put_model(&model(1, "whisper/small", vec![artifact(SHA_A, "a.onnx"), artifact(SHA_B, "b.onnx")])).await.expect("put");
+    assert_eq!(first.model.state, "discovered");
+    assert_eq!(first.model.artifacts.len(), 2);
+    let mut update = model(9, "whisper/small", vec![artifact(SHA_A, "a.onnx")]);
+    update.state = "installed".into();
     let second = ai.put_model(&update).await.expect("update");
-    assert_eq!(second.model.id, uuid(1), "same weights, same record");
-    assert_eq!(second.model.state, ModelState::Ready);
-    ai.put_model(&model(2, SHA_B)).await.expect("put b");
-    assert!(ai.link_model_use(SHA_A, "asr").await.expect("link"));
-    assert!(ai.link_model_use(SHA_A, "asr").await.expect("link twice"));
-    assert!(ai.link_model_use(SHA_B, "asr").await.expect("link"));
-    assert!(!ai.link_model_use(&"c".repeat(64), "asr").await.expect("unknown model"));
+    assert_eq!(second.model.id, uuid(1), "same key, same record");
+    assert_eq!(second.model.state, "installed");
+    let read = ai.model_by_key("whisper/small").await.expect("get").expect("known");
+    assert_eq!(read.model.artifacts, vec![artifact(SHA_A, "a.onnx")], "the files were replaced");
+    assert_eq!(read.model.license.dataset, "unknown");
+    assert_eq!(read.model.vram_mib, Some(2048));
+    assert_eq!(ai.model_by_sha(SHA_A).await.expect("by sha").map(|m| m.model.key), Some("whisper/small".to_owned()));
+    assert!(ai.model_by_sha(SHA_B).await.expect("gone").is_none());
+    ai.put_model(&model(2, "other/model", vec![artifact(SHA_B, "b.onnx")])).await.expect("put b");
+    assert!(ai.link_model_use("whisper/small", "asr").await.expect("link"));
+    assert!(ai.link_model_use("whisper/small", "asr").await.expect("link twice"));
+    assert!(ai.link_model_use("other/model", "asr").await.expect("link"));
+    assert!(!ai.link_model_use("no/such", "asr").await.expect("unknown model"));
     assert_eq!(ai.models_for("asr").await.expect("list").len(), 2);
     assert!(ai.models_for("tts").await.expect("list").is_empty());
-    assert!(ai.set_model_state(SHA_B, ModelState::Broken, Some("/models/b.onnx")).await.expect("state"));
-    let b = ai.model_by_sha(SHA_B).await.expect("get").expect("known");
-    assert_eq!((b.model.state, b.model.path.as_deref()), (ModelState::Broken, Some("/models/b.onnx")));
-    assert!(!ai.set_model_state(&"c".repeat(64), ModelState::Ready, None).await.expect("unknown"));
+    assert!(ai.set_model_state("other/model", "quarantined").await.expect("state"));
+    assert_eq!(ai.model_by_key("other/model").await.expect("get").expect("known").model.state, "quarantined");
+    assert!(!ai.set_model_state("no/such", "removed").await.expect("unknown"));
+    assert!(ai.set_model_state("other/model", "ready").await.is_err(), "a state of the old registry is refused");
+}
+
+#[tokio::test]
+async fn stores_and_placements_survive_and_an_unmounted_store_stays() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let a = ai.put_store(&uuid(10), "/mnt/models", "big disk").await.expect("store");
+    let again = ai.put_store(&uuid(11), "/mnt/models", "other label").await.expect("same root");
+    assert_eq!((again.id.as_str(), again.label.as_str()), (uuid(10).as_str(), "big disk"), "the first record stays");
+    let b = ai.put_store(&uuid(12), "/data/ai", "").await.expect("second");
+    assert_eq!(ai.stores().await.expect("list").iter().map(|s| s.root.clone()).collect::<Vec<_>>(), vec!["/mnt/models", "/data/ai"]);
+    assert!(ai.set_placement(SHA_A, &a.id).await.expect("place"));
+    assert!(ai.set_placement(SHA_A, &a.id).await.expect("place twice"));
+    assert!(ai.set_placement(SHA_A, &b.id).await.expect("second copy in another store"));
+    assert!(!ai.set_placement(SHA_A, &uuid(99)).await.expect("unknown store"));
+    assert_eq!(ai.placements(SHA_A).await.expect("where").len(), 2);
+    assert!(ai.clear_placement(SHA_A, &a.id).await.expect("moved away"));
+    assert!(!ai.clear_placement(SHA_A, &a.id).await.expect("already gone"));
+    assert_eq!(ai.placements(SHA_A).await.expect("where"), vec![b.id.clone()]);
+    assert!(ai.placements("short").await.is_err());
 }
 
 #[tokio::test]
@@ -105,21 +137,33 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
     ] {
         assert!(matches!(ai.put_job(&bad).await, Err(StoreError::Query { .. })), "{bad:?}");
     }
-    assert!(ai.put_model(&model(1, "NOT-A-HASH")).await.is_err());
-    assert!(ai.put_model(&model(1, &"A".repeat(64))).await.is_err(), "upper case hex is refused");
+    assert!(ai.put_model(&model(1, "k", vec![artifact("NOT-A-HASH", "a.onnx")])).await.is_err());
+    assert!(ai.put_model(&model(1, "k", vec![artifact(&"A".repeat(64), "a.onnx")])).await.is_err(), "upper case hex is refused");
+    assert!(ai.put_model(&model(1, "k", vec![])).await.is_err(), "a model needs a file");
+    let bad_format = Artifact { format: "exe".into(), ..artifact(SHA_A, "a.onnx") };
+    assert!(ai.put_model(&model(1, "k", vec![bad_format])).await.is_err());
+    let zero = Artifact { size_bytes: 0, ..artifact(SHA_A, "a.onnx") };
+    assert!(ai.put_model(&model(1, "k", vec![zero])).await.is_err());
+    let negative = NewModel { vram_mib: Some(-1), ..model(1, "k", vec![artifact(SHA_A, "a.onnx")]) };
+    assert!(ai.put_model(&negative).await.is_err());
+    let odd_trust = NewModel { source_trust: "trusted".into(), ..model(1, "k", vec![artifact(SHA_A, "a.onnx")]) };
+    assert!(ai.put_model(&odd_trust).await.is_err());
     assert!(ai.model_by_sha("short").await.is_err());
     assert!(ai.accept_license("x", "i", SHA_A, "", "").await.is_err());
-    assert_eq!(count(&store, "SELECT (SELECT count(*) FROM ai.job) + (SELECT count(*) FROM ai.model) + (SELECT count(*) FROM ai.license_acceptance)").await, 0);
+    assert_eq!(count(&store, "SELECT (SELECT count(*) FROM ai.job) + (SELECT count(*) FROM ai.model) + (SELECT count(*) FROM ai.model_artifact) + (SELECT count(*) FROM ai.license_acceptance)").await, 0);
 }
 
 #[tokio::test]
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
+    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 7);
+    assert_eq!(store.rollback("ai").await.expect("down to v1"), Some(2));
+    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 4);
     assert_eq!(store.rollback("ai").await.expect("down"), Some(1));
     assert_eq!(count(&store, "SELECT count(*) FROM pg_namespace WHERE nspname = 'ai'").await, 0);
     assert_eq!(store.rollback("ai").await.expect("nothing left"), None);
-    assert_eq!(store.migrate().await.expect("up"), vec![("ai".to_owned(), 1)]);
-    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 4);
+    assert_eq!(store.migrate().await.expect("up"), vec![("ai".to_owned(), 1), ("ai".to_owned(), 2)]);
+    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 7);
 }
 
 #[tokio::test]
