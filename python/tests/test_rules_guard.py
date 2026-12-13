@@ -420,6 +420,8 @@ def test_unreadable_text_file_is_an_error_not_a_pass(tmp_path: Path) -> None:
         ("curl -o ffmpeg.tar.xz https://example.org/x.tar.xz", ["R5.11"]),
         ('URL=https://example.org/ffmpeg.tar.xz; curl -LO "$URL"', ["R5.11"]),
         ("curl -O https://example.org/a.tgz -O https://example.org/ffmpeg.tgz", ["R5.11", "R5.11"]),
+        ("curl https://status.example/health && curl -o ffmpeg.tar.xz https://downloads.example/x.tar.xz", ["R5.11"]),
+        ('URL=https://downloads.example/x.tar.xz; curl -o ffmpeg.tar.xz "$URL"', ["R5.11"]),
     ],
 )
 def test_ffmpeg_must_belong_to_the_download(tmp_path: Path, line: str, rules: list[str]) -> None:
@@ -476,3 +478,27 @@ def test_many_gh_downloads_scan_quickly(tmp_path: Path) -> None:
     started = time.monotonic()
     assert _rules(repo) == []
     assert time.monotonic() - started < 2.0
+
+
+def test_permission_error_is_an_error_not_a_skip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/x.sh": "mamba shell init\n"})
+    original = Path.lstat
+
+    def lstat(self: Path) -> os.stat_result:
+        if self.name == "x.sh":
+            raise PermissionError(13, "Permission denied", str(self))
+        return original(self)
+
+    monkeypatch.setattr(Path, "lstat", lstat)
+    # Python 3.14: `is_file()` reports a file it may not stat as missing instead of raising.
+    is_file = Path.is_file
+    monkeypatch.setattr(Path, "is_file", lambda self: False if self.name == "x.sh" else is_file(self))
+    with pytest.raises(ValueError, match="scripts/dev/x.sh"):
+        _mod().run(repo)
+    assert _mod().main(["rules_guard.py", str(repo)]) == 2
+
+
+def test_deleted_tracked_file_is_skipped(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/x.sh": "echo hi\n"})
+    (repo / "scripts/dev/x.sh").unlink()
+    assert _rules(repo) == []

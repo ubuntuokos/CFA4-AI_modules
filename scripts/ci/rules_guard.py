@@ -25,6 +25,7 @@ import fnmatch
 import os
 import re
 import shlex
+import stat
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -161,17 +162,32 @@ def allowed(allow: list[tuple[str, str]], rule: str, path: str) -> bool:
     return any(r == rule and fnmatch.fnmatchcase(path, glob) for r, glob in allow)
 
 
+def regular_file_size(root: Path, path: str) -> int | None:
+    """The size of a regular file; None for a missing file (deleted, not committed) or a symlink/special file.
+
+    Any other error (e.g. a permission error on the file or a parent directory) raises ValueError (exit code 2)
+    instead of skipping the file: `Path.is_file()` would report such a file as missing.
+    """
+    try:
+        info = (root / path).lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as err:
+        raise ValueError(f"{path}: cannot be checked ({err})") from err
+    return info.st_size if stat.S_ISREG(info.st_mode) else None
+
+
 def read_text(root: Path, path: str) -> str | None:
     """The file's text; None only for a file that is deliberately not scanned (missing, a symlink, too big).
 
     A file that should be scanned but cannot be read or decoded raises ValueError (exit code 2), so a
     broken file never passes as clean.
     """
-    file = root / path
+    size = regular_file_size(root, path)
+    if size is None or size > MAX_TEXT_BYTES:
+        return None
     try:
-        if not file.is_file() or file.is_symlink() or file.stat().st_size > MAX_TEXT_BYTES:
-            return None
-        return file.read_text(encoding="utf-8")
+        return (root / path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as err:
         raise ValueError(f"{path}: cannot be read as UTF-8 text ({err})") from err
 
@@ -295,8 +311,9 @@ class _Scope:
 
 def command_segments(
     line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False
-) -> list[str]:
-    """The simple commands on the line whose command word is one of `tools`, each from that word to its end.
+) -> list[tuple[int, int]]:
+    """The simple commands on the line whose command word is one of `tools`: (start, end) indexes into the
+    line, from that word to the end of its command.
 
     A linear, character-by-character shell scan (no backtracking regex): `;`, `&`, `|`, `(`, `)`, `$(` and
     backticks start a new command; keywords, command prefixes (`sudo`, `env`, `xargs`…) and assignments
@@ -320,6 +337,7 @@ def command_segments(
     else:
         text = (MAKE_RECIPE_PREFIX if makefile else RECIPE_PREFIX).sub("", text, count=1)
     n = len(text)
+    offset = len(line) - len(text)  # only a prefix was cut; the rest keeps the line's indexes
     stack: list[_Scope] = []
     expecting = True
     in_double = False
@@ -329,7 +347,7 @@ def command_segments(
     word_start = 0
     i = 0
     open_segments: list[tuple[int, int]] = []  # (start, nesting depth) of matched commands not yet ended
-    segments: list[str] = []
+    segments: list[tuple[int, int]] = []
 
     def add(chars: str) -> None:
         nonlocal in_word, word_at_command, word_start
@@ -343,7 +361,7 @@ def command_segments(
         """End the matched commands nested at `depth` or deeper at index `at`."""
         while open_segments and open_segments[-1][1] >= depth:
             start, _ = open_segments.pop()
-            segments.append(text[start:at])
+            segments.append((start + offset, at + offset))
 
     def end_word(at: int) -> bool:
         nonlocal in_word, expecting, word
@@ -569,10 +587,16 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                 )
         fetches = command_segments(line, FETCH_TOOLS, makefile=is_makefile(name)) if script else []
         if fetches:
-            # Every URL on the line is checked (`URL=…; curl "$URL"`), but it is an FFmpeg download only when
-            # the URL, the file or one of the curl/wget commands names FFmpeg, not another command on the line
-            # (`curl https://example.org/health && ffmpeg -version`). Worked out once per line, not per URL.
-            fetch_names_ffmpeg = path_names_ffmpeg or any("ffmpeg" in f.lower() for f in fetches)
+            # A URL inside a curl/wget command is an FFmpeg download when the file or that command names FFmpeg
+            # (not another command: `curl …/health && curl -o ffmpeg.tar.xz …` flags only the second URL). A URL
+            # elsewhere on the line (`URL=…; curl "$URL"`) counts when it, the file or any download names FFmpeg.
+            # Each command is read once (nesting is capped), not once per URL.
+            in_fetch: dict[int, bool] = {}
+            for start, end in fetches:
+                names = "ffmpeg" in line[start:end].lower()
+                for m in ANY_URL.finditer(line, start, end):
+                    in_fetch[m.start()] = in_fetch.get(m.start(), False) or names
+            any_fetch_names_ffmpeg = any("ffmpeg" in line[s:e].lower() for s, e in fetches)
             for m in ANY_URL.finditer(line):
                 host = m.group(1).lower()
                 url_path = m.group(2)
@@ -580,7 +604,11 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                     host in GITHUB_HOSTS and github_url_checked_or_source(host, url_path)
                 ):
                     continue
-                if fetch_names_ffmpeg or "ffmpeg" in m.group(0).lower():
+                if m.start() in in_fetch:
+                    ffmpeg = path_names_ffmpeg or in_fetch[m.start()]
+                else:
+                    ffmpeg = path_names_ffmpeg or any_fetch_names_ffmpeg or "ffmpeg" in m.group(0).lower()
+                if ffmpeg:
                     findings.append(Finding("R5.11", path, f"FFmpeg downloaded from {host}, not {FFMPEG_HOME}", lineno))
     return findings
 
@@ -754,13 +782,9 @@ def run(root: Path) -> list[Finding]:
     configured = configured_ffmpeg_repo(root)
     findings: list[Finding] = []
     for path in tracked_files(root):
-        file = root / path
         name = path.rsplit("/", 1)[-1]
         lower = name.lower()
-        try:
-            size = file.stat().st_size if file.is_file() and not file.is_symlink() else 0
-        except OSError:
-            size = 0
+        size = regular_file_size(root, path) or 0
         if size > MAX_BYTES:
             findings.append(Finding("R6.4", path, f"{size} bytes, more than {MAX_BYTES} (5 MiB)"))
         if lower.endswith(FONT_SUFFIXES):
