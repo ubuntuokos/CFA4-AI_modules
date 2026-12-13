@@ -28,6 +28,14 @@ class RedactTests(unittest.TestCase):
         self.assertGreaterEqual(n, 4)
         self.assertIn("[REDACTED:", out)
 
+    def test_long_github_tokens_are_replaced_whole(self) -> None:
+        # a GitHub token longer than 255 characters (regression: the old {20,255} range left it untouched)
+        for token in ("ghs_" + "B" * 300, "github_pat_" + "C" * 300):
+            out, n = redact(f"x {token} y")
+            self.assertNotIn(token[:30], out)
+            self.assertEqual(n, 1)
+            self.assertEqual(out, "x [REDACTED:github-token] y")
+
     def test_private_key_block_even_unterminated(self) -> None:
         block = "-----BEGIN " + "RSA PRIVATE KEY-----\nMIIBOgIBAAJBAK\n"
         out, n = redact("a\n" + block)
