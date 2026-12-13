@@ -1225,6 +1225,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-align"
+version = "0.10.0"
+dependencies = [
+ "cfa4-captions",
+ "cfa4-time",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-ai-llmfit"
 version = "0.10.0"
 dependencies = [
