@@ -31,6 +31,7 @@ Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[k�
 - **R1.6** Egy PR = egy téma. [kézi]
 - **R1.7** **A `main`-be csak a beolvasztási gazda olvaszt be, és csak a tulajdonos ugyanabban a gazda-hívásban adott jóváhagyásával.** [kézi]
   - Ez NEM jelenti, hogy beolvaszthatsz, ha a tulajdonos fiókjával dolgozol, ha magadat gazdának nevezed, vagy ha a tulajdonos egy másik PR-ra vagy korábban adott engedélyt.
+  - Ez NEM jelenti, hogy a CFA4-sdk (külön tároló, külön beolvasztási gazda) PR-jait az editor gazdája olvaszthatja, vagy hogy az editor vagy az AI_modules PR-jában SDK-fájlhoz nyúlhatsz ([`docs/coordination.md`](docs/coordination.md) §3c).
 - **R1.8** Más munkamenet PR-jához és ágához nem nyúlsz: nem pusholsz rá, nem rebase-eled, nem zárod le, nem gyűjtöd be egy saját PR-ba. Gyűjtő-PR-t csak a gazda nyithat (köteg, coordination §3a). [CI: a push-t a `cfa4-branch-ownership` fogja; a lezárás és a gyűjtés kézi]
   - Ez NEM jelenti, hogy egy ütközés miatt „segítségképpen” megoldhatod a másik PR-t.
 - **R1.9** Minden PR leírásában: `Munkamenet: https://claude.ai/code/session_…`; minden commit végén `Claude-Session:` sor. [CI: `cfa4-branch-ownership`]
