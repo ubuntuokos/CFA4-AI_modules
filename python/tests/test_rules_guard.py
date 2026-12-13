@@ -641,3 +641,44 @@ def test_both_streams_redirection_is_not_a_separator(tmp_path: Path, text: str, 
 def test_ampersand_redirect_follows_the_shell(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {path: text})
     assert _rules(repo) == rules
+
+
+WORKFLOW_STEPS = "jobs:\n  a:\n    steps:\n"
+HIDDEN_MAMBA = "echo ok &>/tmp/log mamba shell hook"
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (WORKFLOW_STEPS + f"      - shell: 'sh'\n        run: {HIDDEN_MAMBA}\n", ["R5.6"]),
+        (WORKFLOW_STEPS + f'      - shell: "sh"\n        run: {HIDDEN_MAMBA}\n', ["R5.6"]),
+        (WORKFLOW_STEPS + f"      - run: {HIDDEN_MAMBA}\n        shell: sh -e {{0}}\n", ["R5.6"]),
+        (WORKFLOW_STEPS + f"      - shell: sh\n        run: |\n          echo a\n          {HIDDEN_MAMBA}\n", ["R5.6"]),
+        (WORKFLOW_STEPS + f"      - shell: sh\n        run: echo a\n      - run: {HIDDEN_MAMBA}\n", []),
+        (
+            WORKFLOW_STEPS
+            + f"      - shell: sh\n        run: echo a\n      - shell: bash\n        run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+        ("defaults:\n  run:\n    shell: sh\n" + WORKFLOW_STEPS + f"      - run: {HIDDEN_MAMBA}\n", ["R5.6"]),
+        (
+            "defaults:\n  run:\n    shell: sh\n"
+            + WORKFLOW_STEPS
+            + f"      - shell: bash\n        run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+    ],
+    ids=[
+        "single-quoted-sh",
+        "double-quoted-sh",
+        "sh-with-arguments-after-run",
+        "sh-block-scalar",
+        "sh-step-does-not-touch-bash-step",
+        "explicit-bash-step",
+        "defaults-sh",
+        "bash-step-overrides-defaults-sh",
+    ],
+)
+def test_workflow_shell_is_read_per_step(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules

@@ -526,24 +526,80 @@ def runs_command(
     return any(command_segments(line, tools, needs_argument, makefile, first=True, bash=bash) for bash in dialects)
 
 
-def shell_dialects(path: str, text: str) -> tuple[bool, ...]:
+WORKFLOW_SHELL = re.compile(r"""^(\s*(?:-\s+)?)shell:\s*["']?([^\s"'{]+)""")
+
+
+def shell_kind(command: str) -> tuple[bool, ...]:
+    """The dialect of a shell named by a shebang word or a workflow `shell:` value."""
+    word = command.rsplit("/", 1)[-1].lower()
+    if word in ("bash", "zsh"):
+        return (True,)
+    if word in ("sh", "dash", "ash"):
+        return (False,)
+    return (True, False)
+
+
+def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
+    """A workflow's default dialect and, per line, the dialect of the step that sets its own `shell:`.
+
+    A step is the `- ` list item whose keys sit two columns right of its dash; it runs until the next line that
+    is not indented past the dash. A `shell:` outside a step (`defaults: run: shell:`) joins the default.
+    """
+    lines = text.splitlines()
+    default: set[bool] = {True}
+    per_line: dict[int, tuple[bool, ...]] = {}
+    for index, line in enumerate(lines):
+        match = WORKFLOW_SHELL.match(line)
+        if not match:
+            continue
+        kind = shell_kind(match.group(2))
+        key_col = len(match.group(1))
+        dash = -1
+        for back in range(index, -1, -1):
+            prev = lines[back]
+            stripped = prev.lstrip(" ")
+            if not stripped or stripped.startswith("#"):
+                continue
+            col = len(prev) - len(stripped)
+            if stripped.startswith("- ") and col + 2 == key_col:
+                dash = back
+                break
+            if col < key_col:
+                break
+        if dash < 0:
+            default.update(kind)
+            continue
+        dash_col = len(lines[dash]) - len(lines[dash].lstrip(" "))
+        end = dash + 1
+        while end < len(lines):
+            stripped = lines[end].lstrip(" ")
+            if stripped and not stripped.startswith("#") and len(lines[end]) - len(stripped) <= dash_col:
+                break
+            end += 1
+        for lineno in range(dash + 1, end + 1):
+            per_line[lineno] = kind
+    return tuple(sorted(default, reverse=True)), per_line
+
+
+def shell_dialects(path: str, text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
     """The shells a file's commands may run in (`True` = bash, `False` = POSIX sh such as dash), so `&>` is read
-    as each of them would: a bash or sh shebang decides; workflow `run:` steps default to bash, Makefiles and
-    Dockerfiles to /bin/sh; otherwise (or with a mix) both readings are checked, the stricter one winning.
+    as each of them would: a bash or sh shebang decides; a workflow `run:` step uses its own `shell:`, else the
+    workflow default (bash unless `defaults` name another); Makefiles and Dockerfiles use /bin/sh; otherwise both
+    readings are checked, the stricter one winning. Returns the file default and per-line overrides (by line number).
     """
     name = path.rsplit("/", 1)[-1].lower()
     first = text.split("\n", 1)[0]
     if first.startswith("#!"):
         words = first[2:].replace("/", " ").split()
         if any(word in ("bash", "zsh") for word in words):
-            return (True,)
+            return (True,), {}
         if any(word in ("sh", "dash", "ash") for word in words):
-            return (False,)
+            return (False,), {}
     if path.startswith(".github/workflows/") and name.endswith((".yml", ".yaml")):
-        return (True,) if not re.search(r"^\s*shell:\s*sh\b", text, re.MULTILINE) else (True, False)
+        return workflow_dialects(text)
     if is_makefile(name) or name == "dockerfile":
-        return (True,) if re.search(r"^\s*SHELL\s*:?=.*\bbash\b", text, re.MULTILINE) else (False,)
-    return (True, False)
+        return ((True,) if re.search(r"^\s*SHELL\s*:?=.*\bbash\b", text, re.MULTILINE) else (False,)), {}
+    return (True, False), {}
 
 
 def gh_tokens(args: str) -> list[str]:
@@ -682,8 +738,9 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
     name = path.rsplit("/", 1)[-1].lower()
     script = name.endswith(SCRIPT_SUFFIXES) or name == "dockerfile" or is_makefile(name)
     path_names_ffmpeg = "ffmpeg" in path.lower()
-    dialects = shell_dialects(path, text)
+    default, per_line = shell_dialects(path, text)
     for lineno, raw in logical_lines(text):
+        dialects = per_line.get(lineno, default)
         # In scripts and config files a comment is not run, so it is not a download; a redirection target is
         # kept, because it can run one (`>"$(curl …)"`).
         line = strip_comments(raw) if script else raw
@@ -764,9 +821,10 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
 
 def check_conda(path: str, text: str) -> list[Finding]:
     makefile = is_makefile(path.rsplit("/", 1)[-1].lower())
-    dialects = shell_dialects(path, text)
+    default, per_line = shell_dialects(path, text)
     findings: list[Finding] = []
     for lineno, raw in logical_lines(text):
+        dialects = per_line.get(lineno, default)
         # A comment (`# Previously: conda install numpy`) does not run; quoted text and redirection targets
         # (which can run a substitution) are kept (the stricter reading).
         line = strip_comments(raw)
