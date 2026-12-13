@@ -18,6 +18,7 @@
 
 pub mod acceptance;
 pub mod catalog;
+pub mod download;
 pub mod error;
 pub mod format;
 pub mod hash;
@@ -32,6 +33,7 @@ pub mod suggest;
 
 pub use acceptance::{Acceptance, Acceptances, Scope};
 pub use catalog::{Catalog, Filter};
+pub use download::{DownloadPlan, PlannedFile, finish_download, plan_download};
 pub use error::ModelError;
 pub use format::ModelFormat;
 pub use hash::{Sha256Hex, sha256_file, sha256_reader};
