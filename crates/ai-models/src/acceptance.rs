@@ -36,7 +36,7 @@ pub fn weight_hash(rec: &ModelRecord) -> Option<&Sha256Hex> {
 }
 
 /// All acceptances.
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Acceptances {
     entries: BTreeMap<(String, String, Scope), Acceptance>,
 }
