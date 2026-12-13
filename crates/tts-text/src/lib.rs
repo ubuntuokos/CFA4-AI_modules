@@ -6,7 +6,8 @@
 //! It handles numbers (cardinals, ordinals, negatives, decimals), money (`$`, `€`,
 //! `£`), percent, years, clock times, dates, phone-like digit groups, common
 //! abbreviations, acronyms and the `&`/`+`/`@`/`#`/`/` symbols — English
-//! ([`Lang::EnUs`] / [`Lang::EnGb`]).
+//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`] has its own Hungarian pass (`hu.rs`; the
+//! Hungarian G2P is still to come, NY-2).
 //!
 //! This crate is the first stage of the text pipeline; the grapheme-to-phoneme step
 //! (P2b) consumes its words. It is pure Rust, depends only on `serde` and
@@ -19,6 +20,7 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
+mod hu;
 mod normalize;
 pub mod phonemize;
 
