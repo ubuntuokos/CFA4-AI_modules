@@ -539,46 +539,69 @@ def shell_kind(command: str) -> tuple[bool, ...]:
     return (True, False)
 
 
+def yaml_indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def yaml_content(line: str) -> bool:
+    stripped = line.strip()
+    return bool(stripped) and not stripped.startswith("#")
+
+
+def yaml_parent(lines: list[str], index: int, below: int) -> int:
+    """The nearest line above `index` that holds content indented less than `below` columns (-1: none)."""
+    for back in range(index - 1, -1, -1):
+        if yaml_content(lines[back]) and yaml_indent(lines[back]) < below:
+            return back
+    return -1
+
+
+def yaml_span(lines: list[str], index: int) -> range:
+    """1-based line numbers of the block that starts at `index`: until content not indented past it."""
+    column = yaml_indent(lines[index])
+    end = index + 1
+    while end < len(lines) and not (yaml_content(lines[end]) and yaml_indent(lines[end]) <= column):
+        end += 1
+    return range(index + 1, end + 1)
+
+
 def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
-    """A workflow's default dialect and, per line, the dialect of the step that sets its own `shell:`.
+    """A workflow's default dialect and, per line, the dialect set by a job's `defaults` or a step's `shell:`.
 
     A step is the `- ` list item whose keys sit two columns right of its dash; it runs until the next line that
-    is not indented past the dash. A `shell:` outside a step (`defaults: run: shell:`) joins the default.
+    is not indented past the dash, and its `shell:` wins over its job's `defaults: run: shell:`, which covers that
+    job only. A top-level `defaults` sets the workflow default (bash otherwise).
     """
     lines = text.splitlines()
-    default: set[bool] = {True}
-    per_line: dict[int, tuple[bool, ...]] = {}
+    default: tuple[bool, ...] = (True,)
+    job_scopes: list[tuple[range, tuple[bool, ...]]] = []
+    step_scopes: list[tuple[range, tuple[bool, ...]]] = []
     for index, line in enumerate(lines):
         match = WORKFLOW_SHELL.match(line)
         if not match:
             continue
         kind = shell_kind(match.group(2))
         key_col = len(match.group(1))
-        dash = -1
-        for back in range(index, -1, -1):
-            prev = lines[back]
-            stripped = prev.lstrip(" ")
-            if not stripped or stripped.startswith("#"):
-                continue
-            col = len(prev) - len(stripped)
-            if stripped.startswith("- ") and col + 2 == key_col:
-                dash = back
-                break
-            if col < key_col:
-                break
-        if dash < 0:
-            default.update(kind)
+        parent = yaml_parent(lines, index, key_col) if not match.group(1).strip() else index
+        if parent >= 0 and lines[parent].lstrip(" ").startswith("- ") and yaml_indent(lines[parent]) + 2 == key_col:
+            step_scopes.append((yaml_span(lines, parent), kind))
             continue
-        dash_col = len(lines[dash]) - len(lines[dash].lstrip(" "))
-        end = dash + 1
-        while end < len(lines):
-            stripped = lines[end].lstrip(" ")
-            if stripped and not stripped.startswith("#") and len(lines[end]) - len(stripped) <= dash_col:
-                break
-            end += 1
-        for lineno in range(dash + 1, end + 1):
+        # `shell:` under `run:` under `defaults:`: the block that holds `defaults` is its scope.
+        run = parent
+        defaults = yaml_parent(lines, run, yaml_indent(lines[run])) if run >= 0 else -1
+        if run < 0 or defaults < 0 or lines[run].strip() != "run:" or lines[defaults].strip() != "defaults:":
+            default = tuple(sorted(set(default) | set(kind), reverse=True))
+            continue
+        owner = yaml_parent(lines, defaults, yaml_indent(lines[defaults]))
+        if owner < 0:
+            default = kind
+        else:
+            job_scopes.append((yaml_span(lines, owner), kind))
+    per_line: dict[int, tuple[bool, ...]] = {}
+    for span, kind in job_scopes + step_scopes:
+        for lineno in span:
             per_line[lineno] = kind
-    return tuple(sorted(default, reverse=True)), per_line
+    return default, per_line
 
 
 def shell_dialects(path: str, text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:

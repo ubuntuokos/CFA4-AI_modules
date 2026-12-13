@@ -667,6 +667,16 @@ HIDDEN_MAMBA = "echo ok &>/tmp/log mamba shell hook"
             + f"      - shell: bash\n        run: {HIDDEN_MAMBA}\n",
             [],
         ),
+        (
+            "jobs:\n  sh_job:\n    defaults:\n      run:\n        shell: sh\n    steps:\n      - run: echo ok\n"
+            f"  bash_job:\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+        (
+            f"jobs:\n  bash_job:\n    steps:\n      - run: echo ok\n"
+            f"  sh_job:\n    defaults:\n      run:\n        shell: sh\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
     ],
     ids=[
         "single-quoted-sh",
@@ -677,6 +687,8 @@ HIDDEN_MAMBA = "echo ok &>/tmp/log mamba shell hook"
         "explicit-bash-step",
         "defaults-sh",
         "bash-step-overrides-defaults-sh",
+        "job-defaults-stay-in-their-job",
+        "job-defaults-sh",
     ],
 )
 def test_workflow_shell_is_read_per_step(tmp_path: Path, text: str, rules: list[str]) -> None:
