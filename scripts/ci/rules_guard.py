@@ -660,7 +660,7 @@ def dockerfile_dialects(text: str) -> dict[int, tuple[bool, ...]]:
     whose first element is the shell of the instructions after it."""
     per_line: dict[int, tuple[bool, ...]] = {}
     kind: tuple[bool, ...] = (False,)
-    for lineno, line in enumerate(text.splitlines(), start=1):
+    for lineno, line in logical_lines(text):  # an instruction may continue over `\` lines
         per_line[lineno] = kind
         match = DOCKER_SHELL.match(line)
         if match:

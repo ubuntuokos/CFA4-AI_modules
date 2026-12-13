@@ -731,6 +731,7 @@ def test_workflow_shell_is_read_per_step(tmp_path: Path, text: str, rules: list[
         ("Dockerfile", f'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\nRUN {HIDDEN_MAMBA}\n', []),
         ("Dockerfile", f'FROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\nSHELL ["/bin/bash", "-c"]\n', ["R5.6"]),
         ("Dockerfile", f"FROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\n", ["R5.6"]),
+        ("Dockerfile", f'FROM ubuntu:26.04\nSHELL [ \\\n  "/bin/bash", "-c"]\nRUN {HIDDEN_MAMBA}\n', []),
     ],
     ids=[
         "comments-after-defaults-keys",
@@ -741,6 +742,7 @@ def test_workflow_shell_is_read_per_step(tmp_path: Path, text: str, rules: list[
         "dockerfile-shell-bash",
         "dockerfile-shell-applies-only-after",
         "dockerfile-default-sh",
+        "dockerfile-shell-continued",
     ],
 )
 def test_shell_follows_actions_and_docker(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
