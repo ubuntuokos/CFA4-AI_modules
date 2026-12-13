@@ -25,6 +25,7 @@ import bisect
 import fnmatch
 import os
 import re
+from collections import Counter
 import shlex
 import stat
 import subprocess
@@ -565,18 +566,60 @@ def yaml_span(lines: list[str], index: int) -> range:
     return range(index + 1, end + 1)
 
 
-def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
-    """A workflow's default dialect and, per line, the dialect set by a job's `defaults` or a step's `shell:`.
+# The end of a key line that opens a block scalar: `key: |`, `- run: >-`, `run: |2` (comment already removed).
+YAML_BLOCK_INDICATOR = re.compile(r":[ \t]+[|>][-+0-9]*$")
 
-    A step is the `- ` list item whose keys sit two columns right of its dash; it runs until the next line that
-    is not indented past the dash, and its `shell:` wins over its job's `defaults: run: shell:`, which covers that
-    job only. A top-level `defaults` sets the workflow default (bash otherwise).
+
+def yaml_key(line: str) -> str:
+    """A YAML line without its trailing comment and surrounding spaces (`defaults:  # x` -> `defaults:`)."""
+    for index, char in enumerate(line):
+        if char == "#" and (index == 0 or line[index - 1] in " \t"):
+            return line[:index].strip()
+    return line.strip()
+
+
+def yaml_block_lines(lines: list[str]) -> set[int]:
+    """Indexes of the lines inside YAML block scalars (`run: |` bodies): their text is a value, not keys."""
+    inside: set[int] = set()
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if YAML_BLOCK_INDICATOR.search(yaml_key(line)):
+            stripped = line.lstrip(" ")
+            key_col = yaml_indent(line) + (len(stripped) - len(stripped.lstrip("- ")))
+            index += 1
+            while index < len(lines) and (not lines[index].strip() or yaml_indent(lines[index]) > key_col):
+                inside.add(index)
+                index += 1
+            continue
+        index += 1
+    return inside
+
+
+def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
+    """A workflow's default dialect and, per line, the dialect that GitHub Actions picks for its `run:` steps.
+
+    Precedence, as in Actions: a step's own `shell:` (the `- ` list item whose keys sit two columns right of its
+    dash, until the next line not indented past the dash), then its job's `defaults: run: shell:`, then the
+    top-level `defaults`, then sh for a job with a `container:`, else bash. Text inside block scalars
+    (`run: |` bodies) is never read as a key, and trailing comments after keys are ignored.
     """
     lines = text.splitlines()
+    blocks = yaml_block_lines(lines)
     default: tuple[bool, ...] = (True,)
+    workflow_default = False
+    container_scopes: list[range] = []
     job_scopes: list[tuple[range, tuple[bool, ...]]] = []
     step_scopes: list[tuple[range, tuple[bool, ...]]] = []
     for index, line in enumerate(lines):
+        if index in blocks:
+            continue
+        if yaml_key(line).startswith("container:") and yaml_indent(line) > 0:
+            job = yaml_parent(lines, index, yaml_indent(line))
+            jobs = yaml_parent(lines, job, yaml_indent(lines[job])) if job >= 0 else -1
+            if jobs >= 0 and yaml_key(lines[jobs]) == "jobs:" and yaml_indent(lines[jobs]) == 0:
+                container_scopes.append(yaml_span(lines, job))
+            continue
         match = WORKFLOW_SHELL.match(line)
         if not match:
             continue
@@ -589,26 +632,48 @@ def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
         # `shell:` under `run:` under `defaults:`: the block that holds `defaults` is its scope.
         run = parent
         defaults = yaml_parent(lines, run, yaml_indent(lines[run])) if run >= 0 else -1
-        if run < 0 or defaults < 0 or lines[run].strip() != "run:" or lines[defaults].strip() != "defaults:":
+        if run < 0 or defaults < 0 or yaml_key(lines[run]) != "run:" or yaml_key(lines[defaults]) != "defaults:":
             default = tuple(sorted(set(default) | set(kind), reverse=True))
             continue
         owner = yaml_parent(lines, defaults, yaml_indent(lines[defaults]))
         if owner < 0:
             default = kind
+            workflow_default = True
         else:
             job_scopes.append((yaml_span(lines, owner), kind))
     per_line: dict[int, tuple[bool, ...]] = {}
+    if not workflow_default:
+        for span in container_scopes:
+            for lineno in span:
+                per_line[lineno] = (False,)
     for span, kind in job_scopes + step_scopes:
         for lineno in span:
             per_line[lineno] = kind
     return default, per_line
 
 
+DOCKER_SHELL = re.compile(r'^\s*SHELL\s+\[\s*"([^"]+)"', re.IGNORECASE)
+
+
+def dockerfile_dialects(text: str) -> dict[int, tuple[bool, ...]]:
+    """Per line, the shell of a Dockerfile's RUN instructions: /bin/sh until a `SHELL ["…", …]` instruction,
+    whose first element is the shell of the instructions after it."""
+    per_line: dict[int, tuple[bool, ...]] = {}
+    kind: tuple[bool, ...] = (False,)
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        per_line[lineno] = kind
+        match = DOCKER_SHELL.match(line)
+        if match:
+            kind = shell_kind(match.group(1).split()[0] if match.group(1).split() else "")
+    return per_line
+
+
 def shell_dialects(path: str, text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
     """The shells a file's commands may run in (`True` = bash, `False` = POSIX sh such as dash), so `&>` is read
-    as each of them would: a bash or sh shebang decides; a workflow `run:` step uses its own `shell:`, else the
-    workflow default (bash unless `defaults` name another); Makefiles and Dockerfiles use /bin/sh; otherwise both
-    readings are checked, the stricter one winning. Returns the file default and per-line overrides (by line number).
+    as each of them would: a bash or sh shebang decides; a workflow step uses the shell Actions picks for it
+    (workflow_dialects); a Makefile uses /bin/sh unless `SHELL` names bash; a Dockerfile RUN uses /bin/sh unless
+    an earlier `SHELL [...]` instruction names another; otherwise both readings are checked, the stricter one
+    winning. Returns the file default and per-line overrides (by line number).
     """
     name = path.rsplit("/", 1)[-1].lower()
     first = text.split("\n", 1)[0]
@@ -620,8 +685,10 @@ def shell_dialects(path: str, text: str) -> tuple[tuple[bool, ...], dict[int, tu
             return (False,), {}
     if path.startswith(".github/workflows/") and name.endswith((".yml", ".yaml")):
         return workflow_dialects(text)
-    if is_makefile(name) or name == "dockerfile":
+    if is_makefile(name):
         return ((True,) if re.search(r"^\s*SHELL\s*:?=.*\bbash\b", text, re.MULTILINE) else (False,)), {}
+    if name == "dockerfile":
+        return (False,), dockerfile_dialects(text)
     return (True, False), {}
 
 
@@ -768,77 +835,81 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         # kept, because it can run one (`>"$(curl …)"`).
         line = strip_comments(raw) if script else raw
         line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in line.lower()
-        # The curl/wget commands of the line; a URL inside one belongs to that download only.
-        fetches = (
-            sorted(
-                {
-                    seg
-                    for bash in dialects
-                    for seg in command_segments(line, FETCH_TOOLS, makefile=is_makefile(name), bash=bash)
-                }
-            )
-            if script
-            else []
-        )
-        fetch_names = names_ffmpeg(line, fetches)
-        releases = list(RELEASE_URL.finditer(line))
-        release_in_fetch = enclosing_flags([m.start() for m in releases], fetch_names)
-        for m in releases:
-            repo, kind, rest = m.group(1), m.group(2), m.group(3)
-            # An FFmpeg download: the URL or the file (e.g. fetch-ffmpeg.sh) names FFmpeg, or the download
-            # command it is in does (`curl …/health.tgz && ffmpeg -version` is not one); outside a curl/wget
-            # command (an assignment, a document), the line does.
-            in_fetch = release_in_fetch.get(m.start())
-            context = line_names_ffmpeg if in_fetch is None else path_names_ffmpeg or in_fetch
-            if not context and "ffmpeg" not in (repo + rest).lower():
-                continue
-            if kind == "latest" or "/latest/" in rest:
-                findings.append(Finding("R5.11", path, "FFmpeg release pinned to `latest`", lineno))
-            elif not ffmpeg_repo_ok(repo, configured):
-                shown = describe_repo(repo, configured)
-                findings.append(Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno))
-        # Every `gh release download` on the line is checked (`a && b` runs both).
-        # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
-        # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
-        words = command_words(line)
-        downloads = list(GH_DOWNLOAD.finditer(line)) if line_names_ffmpeg else []
-        for index, dl in enumerate(downloads):
-            # A gh command's arguments end at the next `gh release download` at the latest, so every part of
-            # the line is read once (linear in the number of commands, not quadratic).
-            end = downloads[index + 1].start() if index + 1 < len(downloads) else len(line)
-            args = line[dl.end() : end]
-            quoted = words[dl.start() : dl.end()] != line[dl.start() : dl.end()]
-            if quoted and PRINTED.search(words[: dl.start()].rstrip()):
-                continue
-            repo, tag = gh_download_args(args)
-            if not ffmpeg_repo_ok(repo, configured):
-                shown = describe_repo(repo, configured)
-                findings.append(Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno))
-            if not tag or tag.lower() == "latest":
-                findings.append(
-                    Finding("R5.11", path, "FFmpeg release without a pinned tag (gh falls back to latest)", lineno)
-                )
-        if fetches:
-            # A URL inside a curl/wget command is an FFmpeg download when the file or that command names FFmpeg
-            # (not another command: `curl …/health && curl -o ffmpeg.tar.xz …` flags only the second URL). A URL
-            # elsewhere on the line (`URL=…; curl "$URL"`) counts when it, the file or any download names FFmpeg.
-            # The line is read once, however many URLs or nested commands it has.
-            urls = list(ANY_URL.finditer(line))
-            url_in_fetch = enclosing_flags([m.start() for m in urls], fetch_names)
-            any_fetch_names_ffmpeg = any(names for _, _, names in fetch_names)
-            for m in urls:
-                host = m.group(1).lower()
-                url_path = m.group(2)
-                if host in FFMPEG_SOURCE_HOSTS or (
-                    host in GITHUB_HOSTS and github_url_checked_or_source(host, url_path)
-                ):
+        # Each shell reading is checked on its own and the findings are merged: one reading's nested command
+        # must not hide a download that the other reading sees (no shebang: both).
+        merged: Counter[Finding] = Counter()
+        for bash in dialects:
+            line_findings: list[Finding] = []
+            # The curl/wget commands of the line; a URL inside one belongs to that download only.
+            fetches = command_segments(line, FETCH_TOOLS, makefile=is_makefile(name), bash=bash) if script else []
+            fetch_names = names_ffmpeg(line, fetches)
+            releases = list(RELEASE_URL.finditer(line))
+            release_in_fetch = enclosing_flags([m.start() for m in releases], fetch_names)
+            for m in releases:
+                repo, kind, rest = m.group(1), m.group(2), m.group(3)
+                # An FFmpeg download: the URL or the file (e.g. fetch-ffmpeg.sh) names FFmpeg, or the download
+                # command it is in does (`curl …/health.tgz && ffmpeg -version` is not one); outside a curl/wget
+                # command (an assignment, a document), the line does.
+                in_fetch = release_in_fetch.get(m.start())
+                context = line_names_ffmpeg if in_fetch is None else path_names_ffmpeg or in_fetch
+                if not context and "ffmpeg" not in (repo + rest).lower():
                     continue
-                if m.start() in url_in_fetch:
-                    ffmpeg = path_names_ffmpeg or url_in_fetch[m.start()]
-                else:
-                    ffmpeg = path_names_ffmpeg or any_fetch_names_ffmpeg or "ffmpeg" in m.group(0).lower()
-                if ffmpeg:
-                    findings.append(Finding("R5.11", path, f"FFmpeg downloaded from {host}, not {FFMPEG_HOME}", lineno))
+                if kind == "latest" or "/latest/" in rest:
+                    line_findings.append(Finding("R5.11", path, "FFmpeg release pinned to `latest`", lineno))
+                elif not ffmpeg_repo_ok(repo, configured):
+                    shown = describe_repo(repo, configured)
+                    line_findings.append(
+                        Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno)
+                    )
+            # Every `gh release download` on the line is checked (`a && b` runs both).
+            # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
+            # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
+            words = command_words(line)
+            downloads = list(GH_DOWNLOAD.finditer(line)) if line_names_ffmpeg else []
+            for index, dl in enumerate(downloads):
+                # A gh command's arguments end at the next `gh release download` at the latest, so every part of
+                # the line is read once (linear in the number of commands, not quadratic).
+                end = downloads[index + 1].start() if index + 1 < len(downloads) else len(line)
+                args = line[dl.end() : end]
+                quoted = words[dl.start() : dl.end()] != line[dl.start() : dl.end()]
+                if quoted and PRINTED.search(words[: dl.start()].rstrip()):
+                    continue
+                repo, tag = gh_download_args(args)
+                if not ffmpeg_repo_ok(repo, configured):
+                    shown = describe_repo(repo, configured)
+                    line_findings.append(
+                        Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno)
+                    )
+                if not tag or tag.lower() == "latest":
+                    line_findings.append(
+                        Finding("R5.11", path, "FFmpeg release without a pinned tag (gh falls back to latest)", lineno)
+                    )
+            if fetches:
+                # A URL inside a curl/wget command is an FFmpeg download when the file or that command names FFmpeg
+                # (not another command: `curl …/health && curl -o ffmpeg.tar.xz …` flags only the second URL). A URL
+                # elsewhere on the line (`URL=…; curl "$URL"`) counts when it, the file or any download names FFmpeg.
+                # The line is read once, however many URLs or nested commands it has.
+                urls = list(ANY_URL.finditer(line))
+                url_in_fetch = enclosing_flags([m.start() for m in urls], fetch_names)
+                any_fetch_names_ffmpeg = any(names for _, _, names in fetch_names)
+                for m in urls:
+                    host = m.group(1).lower()
+                    url_path = m.group(2)
+                    if host in FFMPEG_SOURCE_HOSTS or (
+                        host in GITHUB_HOSTS and github_url_checked_or_source(host, url_path)
+                    ):
+                        continue
+                    if m.start() in url_in_fetch:
+                        ffmpeg = path_names_ffmpeg or url_in_fetch[m.start()]
+                    else:
+                        ffmpeg = path_names_ffmpeg or any_fetch_names_ffmpeg or "ffmpeg" in m.group(0).lower()
+                    if ffmpeg:
+                        line_findings.append(
+                            Finding("R5.11", path, f"FFmpeg downloaded from {host}, not {FFMPEG_HOME}", lineno)
+                        )
+            merged |= Counter(line_findings)  # the larger count of each finding
+        for finding, count in merged.items():
+            findings.extend([finding] * count)
     return findings
 
 

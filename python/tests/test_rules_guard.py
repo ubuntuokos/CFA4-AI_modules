@@ -694,3 +694,61 @@ HIDDEN_MAMBA = "echo ok &>/tmp/log mamba shell hook"
 def test_workflow_shell_is_read_per_step(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  sh_job:\n    defaults:  # job default\n      run:  # shell\n        shell: sh\n"
+            "    steps:\n      - run: echo ok\n"
+            f"  bash_job:\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - run: |\n          cat <<EOF\n          shell: sh\n          EOF\n"
+            f"      - run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f"jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f"jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      - shell: bash\n        run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      - run: echo a\n"
+            f"  b:\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+        ("Dockerfile", f'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\nRUN {HIDDEN_MAMBA}\n', []),
+        ("Dockerfile", f'FROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\nSHELL ["/bin/bash", "-c"]\n', ["R5.6"]),
+        ("Dockerfile", f"FROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\n", ["R5.6"]),
+    ],
+    ids=[
+        "comments-after-defaults-keys",
+        "shell-key-inside-block-scalar",
+        "container-job-uses-sh",
+        "container-job-explicit-bash",
+        "container-stays-in-its-job",
+        "dockerfile-shell-bash",
+        "dockerfile-shell-applies-only-after",
+        "dockerfile-default-sh",
+    ],
+)
+def test_shell_follows_actions_and_docker(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
+def test_each_shell_reading_finds_its_own_download(tmp_path: Path) -> None:
+    line = "curl https://example.org/archive.tar.xz --user-agent &>/dev/null curl -o ffmpeg\n"
+    repo = _repo(tmp_path, {"scripts/dev/a.sh": line, "scripts/dev/b.sh": "#!/bin/bash\n" + line})
+    assert _rules(repo) == ["R5.11", "R5.11"]
