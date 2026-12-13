@@ -554,10 +554,22 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
     for lineno, raw in logical_lines(text):
         # In scripts and config files a comment is not run, so it is not a download.
         line = strip_shell(raw) if script else raw
+        line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in line.lower()
+        # The curl/wget commands of the line; a URL inside one belongs to that download only.
+        fetches = command_segments(line, FETCH_TOOLS, makefile=is_makefile(name)) if script else []
+        fetch_names = [("ffmpeg" in line[s:e].lower(), s, e) for s, e in fetches]
+        release_in_fetch: dict[int, bool] = {}
+        for names, start, end in fetch_names:
+            for m in RELEASE_URL.finditer(line, start, end):
+                release_in_fetch[m.start()] = release_in_fetch.get(m.start(), False) or names
         for m in RELEASE_URL.finditer(line):
             repo, kind, rest = m.group(1), m.group(2), m.group(3)
-            # An FFmpeg download: the URL, the line or the file (e.g. fetch-ffmpeg.sh) names FFmpeg.
-            if "ffmpeg" not in (repo + rest + line + path).lower():
+            # An FFmpeg download: the URL or the file (e.g. fetch-ffmpeg.sh) names FFmpeg, or the download
+            # command it is in does (`curl …/health.tgz && ffmpeg -version` is not one); outside a curl/wget
+            # command (an assignment, a document), the line does.
+            in_fetch = release_in_fetch.get(m.start())
+            context = line_names_ffmpeg if in_fetch is None else path_names_ffmpeg or in_fetch
+            if not context and "ffmpeg" not in (repo + rest).lower():
                 continue
             if kind == "latest" or "/latest/" in rest:
                 findings.append(Finding("R5.11", path, "FFmpeg release pinned to `latest`", lineno))
@@ -568,7 +580,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
         # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
         words = command_words(line)
-        downloads = list(GH_DOWNLOAD.finditer(line)) if "ffmpeg" in (line + path).lower() else []
+        downloads = list(GH_DOWNLOAD.finditer(line)) if line_names_ffmpeg else []
         for index, dl in enumerate(downloads):
             # A gh command's arguments end at the next `gh release download` at the latest, so every part of
             # the line is read once (linear in the number of commands, not quadratic).
@@ -585,18 +597,16 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                 findings.append(
                     Finding("R5.11", path, "FFmpeg release without a pinned tag (gh falls back to latest)", lineno)
                 )
-        fetches = command_segments(line, FETCH_TOOLS, makefile=is_makefile(name)) if script else []
         if fetches:
             # A URL inside a curl/wget command is an FFmpeg download when the file or that command names FFmpeg
             # (not another command: `curl …/health && curl -o ffmpeg.tar.xz …` flags only the second URL). A URL
             # elsewhere on the line (`URL=…; curl "$URL"`) counts when it, the file or any download names FFmpeg.
             # Each command is read once (nesting is capped), not once per URL.
-            in_fetch: dict[int, bool] = {}
-            for start, end in fetches:
-                names = "ffmpeg" in line[start:end].lower()
+            url_in_fetch: dict[int, bool] = {}
+            for names, start, end in fetch_names:
                 for m in ANY_URL.finditer(line, start, end):
-                    in_fetch[m.start()] = in_fetch.get(m.start(), False) or names
-            any_fetch_names_ffmpeg = any("ffmpeg" in line[s:e].lower() for s, e in fetches)
+                    url_in_fetch[m.start()] = url_in_fetch.get(m.start(), False) or names
+            any_fetch_names_ffmpeg = any(names for names, _, _ in fetch_names)
             for m in ANY_URL.finditer(line):
                 host = m.group(1).lower()
                 url_path = m.group(2)
@@ -604,8 +614,8 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                     host in GITHUB_HOSTS and github_url_checked_or_source(host, url_path)
                 ):
                     continue
-                if m.start() in in_fetch:
-                    ffmpeg = path_names_ffmpeg or in_fetch[m.start()]
+                if m.start() in url_in_fetch:
+                    ffmpeg = path_names_ffmpeg or url_in_fetch[m.start()]
                 else:
                     ffmpeg = path_names_ffmpeg or any_fetch_names_ffmpeg or "ffmpeg" in m.group(0).lower()
                 if ffmpeg:

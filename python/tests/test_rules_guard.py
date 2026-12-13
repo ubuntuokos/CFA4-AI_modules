@@ -422,6 +422,9 @@ def test_unreadable_text_file_is_an_error_not_a_pass(tmp_path: Path) -> None:
         ("curl -O https://example.org/a.tgz -O https://example.org/ffmpeg.tgz", ["R5.11", "R5.11"]),
         ("curl https://status.example/health && curl -o ffmpeg.tar.xz https://downloads.example/x.tar.xz", ["R5.11"]),
         ('URL=https://downloads.example/x.tar.xz; curl -o ffmpeg.tar.xz "$URL"', ["R5.11"]),
+        ("curl -fsS https://github.com/acme/health/releases/download/v1/health.tgz && ffmpeg -version", []),
+        ("curl -LO https://github.com/acme/tools/releases/download/v1/x.tgz -o ffmpeg.tgz", ["R5.11"]),
+        ('BASE=https://github.com/acme/tools/releases/download/v1; curl -o ffmpeg.tgz "$BASE/x.tgz"', ["R5.11"]),
     ],
 )
 def test_ffmpeg_must_belong_to_the_download(tmp_path: Path, line: str, rules: list[str]) -> None:
@@ -502,3 +505,13 @@ def test_deleted_tracked_file_is_skipped(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"scripts/dev/x.sh": "echo hi\n"})
     (repo / "scripts/dev/x.sh").unlink()
     assert _rules(repo) == []
+
+
+def test_many_release_urls_scan_quickly(tmp_path: Path) -> None:
+    import time
+
+    line = "curl " + " ".join(f"https://github.com/acme/x/releases/download/v{i}/a.tgz" for i in range(16000))
+    repo = _repo(tmp_path, {"scripts/dev/fetch.sh": line + " && ffmpeg -version\n"})
+    started = time.monotonic()
+    assert _rules(repo) == []
+    assert time.monotonic() - started < 2.0
