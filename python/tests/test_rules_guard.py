@@ -545,3 +545,56 @@ def test_long_or_deeply_nested_commands_scan_quickly(tmp_path: Path, text: str, 
     started = time.monotonic()
     assert _rules(repo) == rules
     assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("printf 'İ'; curl https://example.org/x.tar.xz -o ffmpeg\n", ["R5.11"]),
+        ('"/usr/$(curl -o /dev/null -w bin https://ffmpeg.org/ffmpeg.html -s)/curl" https://example.org/health\n', []),
+        ('curl -o ffmpeg.tar.xz "$(curl -s https://example.org/url)"\n', ["R5.11"]),
+    ],
+    ids=["dotted-capital-i", "substitution-inside-the-command-word", "download-url-from-a-substitution"],
+)
+def test_ffmpeg_belongs_to_the_command_itself(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/fetch.sh": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("> /tmp/guard.log conda info --base\n", ["R5.6"]),
+        ("2>/dev/null >>/tmp/guard.log mamba install x\n", ["R5.6"]),
+        ("> /tmp/guard.log curl -LO https://example.org/ffmpeg.tar.xz\n", ["R5.11"]),
+        ("<in.txt 2>&1 wget https://example.org/ffmpeg.tar.xz\n", ["R5.11"]),
+        ("cat >conda.log; echo ok\n", []),
+        ("echo ok >&2 conda\n", []),
+    ],
+    ids=[
+        "redirect-before-conda",
+        "fd-redirects-before-mamba",
+        "redirect-before-curl",
+        "input-redirect-before-wget",
+        "conda-as-target",
+        "conda-as-argument",
+    ],
+)
+def test_redirection_before_the_command_word(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("conda>/tmp/log info --base\n", ["R5.6"]),
+        ("conda 2>/dev/null info\n", ["R5.6"]),
+        ("conda info --base >/tmp/log\n", ["R5.6"]),
+        ("echo conda 2 things\n", []),
+    ],
+    ids=["redirect-glued-to-conda", "fd-redirect-after-conda", "redirect-at-the-end", "prose"],
+)
+def test_redirection_after_the_conda_word(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
+    assert _rules(repo) == rules

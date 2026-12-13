@@ -308,6 +308,21 @@ def command_words(text: str, depth: int = 0) -> str:
     return "".join(out)
 
 
+def has_argument(text: str, at: int) -> bool:
+    """Whether the command word ending at `at` is followed by a subcommand or option (a word starting with a
+    letter or `-`) or by a redirection (`tool>/tmp/log sub`, `tool 2>/dev/null sub`): a redirected word
+    is run as a command, not prose. Reads only the next word.
+    """
+    n = len(text)
+    j = at
+    while j < n and text[j].isspace():
+        j += 1
+    k = j
+    while k < n and text[k].isdigit():
+        k += 1  # the file descriptor of `2>`
+    return j < n and (text[j].isalpha() or text[j] == "-" or (k < n and text[k] in "<>"))
+
+
 @dataclass
 class _Scope:
     """What a `$(`, a backtick or a `(` interrupted, restored at its close."""
@@ -318,6 +333,8 @@ class _Scope:
     word: list[str]
     in_word: bool
     word_at_command: bool
+    word_start: int
+    redirect: bool
 
 
 def command_segments(
@@ -357,6 +374,7 @@ def command_segments(
     in_word = False
     word_at_command = False
     word_start = 0
+    redirect = False  # the next word is a redirection target, not a command word
     i = 0
     open_segments: list[tuple[int, int]] = []  # (start, nesting depth) of matched commands not yet ended
     segments: list[tuple[int, int]] = []
@@ -376,12 +394,15 @@ def command_segments(
             segments.append((start + offset, at + offset))
 
     def end_word(at: int) -> bool:
-        nonlocal in_word, expecting, word
+        nonlocal in_word, expecting, word, redirect
         if not in_word:
             return False
         text_of_word = "".join(word)
         in_word = False
         word = []
+        if redirect:
+            redirect = False  # `> file cmd`: the target is skipped, the command word is still expected
+            return False
         if not word_at_command:
             return False
         name = text_of_word.rsplit("/", 1)[-1]
@@ -392,24 +413,22 @@ def command_segments(
         if name not in tools:
             return False
         if needs_argument:
-            j = at
-            while j < n and text[j].isspace():
-                j += 1
-            if not (j < n and (text[j].isalpha() or text[j] == "-")):
+            if not has_argument(text, at):
                 return False
         open_segments.append((word_start, len(stack)))
         return True
 
     def open_scope(closer: str) -> None:
-        nonlocal in_double, expecting, word, in_word
-        stack.append(_Scope(closer, in_double, expecting, word, in_word, word_at_command))
+        nonlocal in_double, expecting, word, in_word, redirect
+        stack.append(_Scope(closer, in_double, expecting, word, in_word, word_at_command, word_start, redirect))
         in_double = False
         expecting = True
         word = []
         in_word = False
+        redirect = False
 
     def close_scope() -> None:
-        nonlocal in_double, expecting, word, in_word, word_at_command
+        nonlocal in_double, expecting, word, in_word, word_at_command, word_start, redirect
         scope = stack.pop()
         close_segments(len(stack) + 1, i)
         in_double = scope.in_double
@@ -417,6 +436,8 @@ def command_segments(
         word = scope.word
         in_word = scope.in_word
         word_at_command = scope.word_at_command
+        word_start = scope.word_start  # a word that a substitution interrupted still starts where it began
+        redirect = scope.redirect
         if scope.closer != "(":
             # The substitution's output is part of a word: `X=$(a)` stays an assignment, `$(a) b` runs it.
             add("$")
@@ -458,6 +479,19 @@ def command_segments(
             add("")
             in_double = True
             i += 1
+        elif c in "<>" and not text.startswith("(", i + 1):
+            # A redirection (`>`, `2>>`, `>&2`, `<<EOF`): its operator and target are not command words, but
+            # a substitution in the target still runs (`>"$(conda info --base)/log"`). `<(…)`/`>(…)` run
+            # their command and are read as a subshell.
+            if in_word and not redirect and "".join(word).isdigit():
+                in_word = False  # the file descriptor of `2>`
+                word = []
+            else:
+                end_word(i)
+            i += 1
+            while i < n and text[i] in "<>&|":
+                i += 1
+            redirect = True
         elif c == "(" or c == ")" or c in ";&|" or c.isspace():
             end_word(i)
             if c == "(":
@@ -563,14 +597,27 @@ def is_makefile(name: str) -> bool:
 
 
 def names_ffmpeg(line: str, segments: list[tuple[int, int]]) -> list[tuple[int, int, bool]]:
-    """Each segment with whether it names FFmpeg, found by bisecting the line's `ffmpeg` positions (no copy)."""
-    lower = line.lower()
-    found = [m.start() for m in re.finditer("ffmpeg", lower)]
-    result: list[tuple[int, int, bool]] = []
-    for start, end in segments:
-        k = bisect.bisect_left(found, start)
-        result.append((start, end, k < len(found) and found[k] + len("ffmpeg") <= end))
-    return result
+    """Each segment with whether its own words name FFmpeg (not a command nested in it: the outer curl of
+    `curl "$(curl …ffmpeg…)" https://x/health` downloads health). Counted by bisecting the `ffmpeg`
+    positions of the line itself (case-insensitive, no lower-cased copy whose indexes could shift).
+    """
+    found = [m.start() for m in re.finditer("ffmpeg", line, re.IGNORECASE)]
+
+    def count(start: int, end: int) -> int:
+        return max(0, bisect.bisect_right(found, end - len("ffmpeg")) - bisect.bisect_left(found, start))
+
+    # Segments nest or follow one another (command_segments); a stack sweep finds each one's parent.
+    order = sorted(range(len(segments)), key=lambda k: (segments[k][0], -segments[k][1]))
+    own = [count(start, end) for start, end in segments]
+    stack: list[int] = []
+    for k in order:
+        start, end = segments[k]
+        while stack and segments[stack[-1]][1] <= start:
+            stack.pop()
+        if stack:
+            own[stack[-1]] -= count(start, end)
+        stack.append(k)
+    return [(start, end, own[k] > 0) for k, (start, end) in enumerate(segments)]
 
 
 def enclosing_flags(starts: list[int], segments: list[tuple[int, int, bool]]) -> dict[int, bool]:
