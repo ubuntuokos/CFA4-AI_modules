@@ -1,0 +1,17 @@
+[package]
+name = "cfa4-ai-train"
+description = "CFA4 Training Core (TR-F1): worker protocol, atomic checkpoints with SHA-256, run state machine and worker supervision; no network, no download, no model code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+sha2 = "0.11"
+rustix = { version = "1", default-features = false, features = ["std", "process"] }

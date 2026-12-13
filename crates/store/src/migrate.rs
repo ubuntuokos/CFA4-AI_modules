@@ -1,6 +1,6 @@
 //! Migrations: one way in every mode, one step back (PG-001 §9).
 //!
-//! Each component (`tasks`, later `ai`, `cache`, `mi`) has an ordered list of steps; a step is
+//! Each component (`tasks`, later `ai`, `cache`, `mi`, `train`) has an ordered list of steps; a step is
 //! an `up` and a `down` SQL text applied in one transaction together with its row in
 //! `cfa4_store.migration`. The steps are embedded in the binary, never read from disk.
 
@@ -17,7 +17,7 @@ pub struct Step {
 
 /// Every component and its steps, in the order they are applied.
 pub fn components() -> &'static [(&'static str, &'static [Step])] {
-    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE), ("mi", MI)]
+    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE), ("mi", MI), ("train", TRAIN)]
 }
 
 const TASKS: &[Step] = &[
@@ -469,6 +469,92 @@ CREATE TABLE mi.job_checkpoint (
 );
 "#,
     down: "DROP SCHEMA mi CASCADE;",
+}];
+
+/// The training schema (CFA4-AI-MODEL-TRAINING-001 §6, gate TR-F1). Jobs, runs, parameter history,
+/// checkpoints, adapters and provenance; datasets, evaluations, experiments and approvals come with
+/// their own gates as later steps. Weights, checkpoints and datasets are files: the rows keep the
+/// path, the SHA-256 and the state only. No foreign key leaves the schema (one migration owner per
+/// schema): `task_id` names a `tasks.task` row and `base_model_sha256` an `ai.model` row by value.
+/// A checkpoint is valid only after its atomic save was verified (`valid`).
+const TRAIN: &[Step] = &[Step {
+    version: 1,
+    up: r#"
+CREATE SCHEMA train;
+CREATE TABLE train.job (
+    id uuid PRIMARY KEY,
+    task_id text NOT NULL UNIQUE CHECK (length(task_id) BETWEEN 1 AND 256),
+    kind text NOT NULL CHECK (kind IN ('pretrain', 'sft', 'lora', 'preference', 'rl', 'evaluation')),
+    title text NOT NULL CHECK (length(title) BETWEEN 1 AND 256),
+    base_model_sha256 text CHECK (base_model_sha256 ~ '^[0-9a-f]{64}$'),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+-- the original parameters and every adjusted variant, with the reason (no silent change)
+CREATE TABLE train.config (
+    id uuid PRIMARY KEY,
+    job_id uuid NOT NULL REFERENCES train.job (id) ON DELETE CASCADE,
+    seq integer NOT NULL CHECK (seq >= 0),
+    variant text NOT NULL CHECK (variant IN ('original', 'adjusted')),
+    params jsonb NOT NULL,
+    reason text NOT NULL DEFAULT '' CHECK (length(reason) <= 4096),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (job_id, seq)
+);
+CREATE TABLE train.run (
+    id uuid PRIMARY KEY,
+    job_id uuid NOT NULL REFERENCES train.job (id) ON DELETE CASCADE,
+    seq integer NOT NULL CHECK (seq >= 0),
+    state text NOT NULL CHECK (state IN ('running', 'paused', 'stopped', 'completed', 'failed')),
+    seed bigint NOT NULL,
+    resumed_from uuid,
+    last_step bigint NOT NULL DEFAULT 0 CHECK (last_step >= 0),
+    detail text NOT NULL DEFAULT '' CHECK (length(detail) <= 4096),
+    started_at timestamptz NOT NULL DEFAULT now(),
+    ended_at timestamptz,
+    UNIQUE (job_id, seq)
+);
+CREATE TABLE train.checkpoint (
+    id uuid PRIMARY KEY,
+    run_id uuid NOT NULL REFERENCES train.run (id) ON DELETE CASCADE,
+    step bigint NOT NULL CHECK (step >= 0),
+    path text NOT NULL CHECK (length(path) BETWEEN 1 AND 4096),
+    sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    size_bytes bigint NOT NULL CHECK (size_bytes >= 0),
+    optimizer_path text CHECK (length(optimizer_path) <= 4096),
+    optimizer_sha256 text CHECK (optimizer_sha256 ~ '^[0-9a-f]{64}$'),
+    valid boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (run_id, step),
+    CHECK ((optimizer_path IS NULL) = (optimizer_sha256 IS NULL))
+);
+CREATE INDEX checkpoint_valid ON train.checkpoint (run_id, step DESC) WHERE valid;
+CREATE TABLE train.adapter (
+    id uuid PRIMARY KEY,
+    job_id uuid NOT NULL REFERENCES train.job (id) ON DELETE CASCADE,
+    base_model_sha256 text NOT NULL CHECK (base_model_sha256 ~ '^[0-9a-f]{64}$'),
+    version integer NOT NULL CHECK (version >= 1),
+    path text NOT NULL CHECK (length(path) BETWEEN 1 AND 4096),
+    sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    config jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (job_id, version)
+);
+-- where the base model, dataset and tokenizer came from and under which terms: recorded and
+-- shown, never a ban (D3)
+CREATE TABLE train.provenance (
+    id uuid PRIMARY KEY,
+    job_id uuid NOT NULL REFERENCES train.job (id) ON DELETE CASCADE,
+    subject text NOT NULL CHECK (subject IN ('base_model', 'dataset', 'tokenizer')),
+    name text NOT NULL CHECK (length(name) BETWEEN 1 AND 256),
+    source text NOT NULL DEFAULT '' CHECK (length(source) <= 1024),
+    license text NOT NULL DEFAULT '' CHECK (length(license) <= 256),
+    sha256 text CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    accepted_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+"#,
+    down: "DROP SCHEMA train CASCADE;",
 }];
 
 const LEDGER: &str = "CREATE SCHEMA IF NOT EXISTS cfa4_store;
