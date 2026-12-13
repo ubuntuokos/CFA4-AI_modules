@@ -550,8 +550,12 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
         # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
         words = command_words(line)
-        for dl in GH_DOWNLOAD.finditer(line) if "ffmpeg" in (line + path).lower() else ():
-            args = line[dl.end() :]
+        downloads = list(GH_DOWNLOAD.finditer(line)) if "ffmpeg" in (line + path).lower() else []
+        for index, dl in enumerate(downloads):
+            # A gh command's arguments end at the next `gh release download` at the latest, so every part of
+            # the line is read once (linear in the number of commands, not quadratic).
+            end = downloads[index + 1].start() if index + 1 < len(downloads) else len(line)
+            args = line[dl.end() : end]
             quoted = words[dl.start() : dl.end()] != line[dl.start() : dl.end()]
             if quoted and PRINTED.search(words[: dl.start()].rstrip()):
                 continue

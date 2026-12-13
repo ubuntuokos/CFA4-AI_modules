@@ -466,3 +466,13 @@ def test_exception_matches_the_whole_file_name(tmp_path: Path) -> None:
     (repo / "scripts/ci/rules_guard_allow.txt").write_text("R4.5 assets/old.ttf  # inherited\n", encoding="utf-8")
     findings = _mod().run(repo)
     assert [(f.rule, f.path) for f in findings] == [("R4.5", "assets/old.ttf:new.ttf")]
+
+
+def test_many_gh_downloads_scan_quickly(tmp_path: Path) -> None:
+    import time
+
+    line = "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p 'cfa4-ffmpeg-*'; " * 4000 + "\n"
+    repo = _repo(tmp_path, {"scripts/dev/fetch-ffmpeg.sh": line})
+    started = time.monotonic()
+    assert _rules(repo) == []
+    assert time.monotonic() - started < 2.0
