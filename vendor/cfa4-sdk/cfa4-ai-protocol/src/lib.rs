@@ -14,7 +14,10 @@ mod validate;
 
 pub use codec::{MAX_LINE_BYTES, MessageReader, ProtocolError, decode, encode, write_message};
 pub use message::*;
-pub use validate::{MAX_BUFFER_LEN, MAX_DIMENSION, MAX_FRAMES, MAX_JOBS, MAX_SAFE_INTEGER, SHM_PREFIX, ValidationError, validate};
+pub use validate::{
+    MAX_BUFFER_LEN, MAX_DIMENSION, MAX_FRAMES, MAX_JOBS, MAX_SAFE_INTEGER, SHM_PREFIX,
+    ValidationError, validate,
+};
 
 /// The newest protocol version this crate implements.
 pub const PROTOCOL_VERSION: u32 = 3;

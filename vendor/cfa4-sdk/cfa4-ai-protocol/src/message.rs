@@ -102,7 +102,11 @@ impl<'de> Deserialize<'de> for Device {
             }
 
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Device, E> {
-                if v == "cpu" { Ok(Device::Cpu) } else { Err(E::invalid_value(de::Unexpected::Str(v), &self)) }
+                if v == "cpu" {
+                    Ok(Device::Cpu)
+                } else {
+                    Err(E::invalid_value(de::Unexpected::Str(v), &self))
+                }
             }
 
             fn visit_u64<E: de::Error>(self, v: u64) -> Result<Device, E> {

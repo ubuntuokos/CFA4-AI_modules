@@ -96,7 +96,10 @@ pub struct MessageReader<R> {
 
 impl<R: BufRead> MessageReader<R> {
     pub fn new(inner: R) -> Self {
-        Self { inner, line: Vec::new() }
+        Self {
+            inner,
+            line: Vec::new(),
+        }
     }
 
     /// The next message, or `None` at a clean end of stream. Blank lines are
@@ -106,12 +109,18 @@ impl<R: BufRead> MessageReader<R> {
         loop {
             self.line.clear();
             let limit = u64::try_from(MAX_LINE_BYTES).unwrap_or(u64::MAX);
-            let n = (&mut self.inner).take(limit).read_until(b'\n', &mut self.line)?;
+            let n = (&mut self.inner)
+                .take(limit)
+                .read_until(b'\n', &mut self.line)?;
             if n == 0 {
                 return Ok(None);
             }
             if self.line.last() != Some(&b'\n') {
-                return Err(if n >= MAX_LINE_BYTES { ProtocolError::LineTooLong } else { ProtocolError::Truncated });
+                return Err(if n >= MAX_LINE_BYTES {
+                    ProtocolError::LineTooLong
+                } else {
+                    ProtocolError::Truncated
+                });
             }
             if self.line.iter().all(|b| b.is_ascii_whitespace()) {
                 continue;
@@ -142,7 +151,10 @@ mod tests {
 
     #[test]
     fn encode_refuses_invalid_messages() {
-        assert!(matches!(encode(&shutdown(1 << 53)), Err(ProtocolError::Invalid(_))));
+        assert!(matches!(
+            encode(&shutdown(1 << 53)),
+            Err(ProtocolError::Invalid(_))
+        ));
     }
 
     #[test]
@@ -155,7 +167,10 @@ mod tests {
     #[test]
     fn reader_reports_a_truncated_last_line() {
         let mut reader = MessageReader::new(&b"{\"type\":\"shutdown\",\"id\":1}"[..]);
-        assert!(matches!(reader.next_message(), Err(ProtocolError::Truncated)));
+        assert!(matches!(
+            reader.next_message(),
+            Err(ProtocolError::Truncated)
+        ));
     }
 
     #[test]
@@ -163,7 +178,10 @@ mod tests {
         let mut long = vec![b' '; MAX_LINE_BYTES + 10];
         long.push(b'\n');
         let mut reader = MessageReader::new(&long[..]);
-        assert!(matches!(reader.next_message(), Err(ProtocolError::LineTooLong)));
+        assert!(matches!(
+            reader.next_message(),
+            Err(ProtocolError::LineTooLong)
+        ));
     }
 
     #[test]
@@ -178,8 +196,14 @@ mod tests {
 
     #[test]
     fn unknown_fields_and_types_are_rejected() {
-        assert!(matches!(decode(br#"{"type":"shutdown","id":1,"x":0}"#), Err(ProtocolError::Json(_))));
-        assert!(matches!(decode(br#"{"type":"teleport","id":1}"#), Err(ProtocolError::Json(_))));
+        assert!(matches!(
+            decode(br#"{"type":"shutdown","id":1,"x":0}"#),
+            Err(ProtocolError::Json(_))
+        ));
+        assert!(matches!(
+            decode(br#"{"type":"teleport","id":1}"#),
+            Err(ProtocolError::Json(_))
+        ));
         assert!(matches!(decode(b"not json"), Err(ProtocolError::Json(_))));
     }
 
