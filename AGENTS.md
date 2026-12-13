@@ -39,8 +39,13 @@ Jelölés: **[CI]** = gép ellenőrzi, a PR nem olvasztható be nélküle; **[k�
 - **R1.11** Új témát csak akkor kezdesz, ha 30-nál kevesebb nyitott PR van, vagy a tulajdonos kifejezetten kéri. [kézi]
 - **R1.12** Kész PR-t „Ready for review”-nak jelölsz; magad nem olvasztod be. Munka végén nem marad PR nélküli vagy ideiglenes ágad. [kézi]
 - **R1.13** Kockázatos PR-on (coordination §2.9 listája) CodeRabbit-ellenőrzést kérsz, és csak hibátlanul adod át; máshol nem kérsz. [kézi]
-- **R1.14 / R1.14a** (tulajdonosi döntés, 2026-12-05) Minden terv, jelentés és felmérés először Markdown-fájlként készül jóváhagyásra, PR-ban nem szerepelhet. A jóváhagyás után változatlan tartalommal a `docs/plans/` mappába, onnan a gazda beolvasztásával a `main`-re kerül; nem maradhat a beszélgetésben vagy külső felületen. [kézi]
+- **R1.14** Minden terv, jelentés és felmérés Markdown-fájlként a `docs/plans/` mappába kerül; nem maradhat a beszélgetésben vagy külső felületen. A bevitel módját az R1.14a szabályozza. [kézi]
+- **R1.14a** (tulajdonosi döntés, 2026-12-05) A terv, jelentés és felmérés először csak Markdown-fájlként készül, jóváhagyásra, és PR-ban nem szerepelhet. A jóváhagyás után kerül változatlan tartalommal a `docs/plans/` mappába, és onnan a `main`-re. Meglévő projektnél a jóváhagyásra adott Markdown a projekt tervfájljának teljes új változata (a módosított fejezetekkel és a változásnapló új sorával), nem külön fájl. [kézi]
   - Ez NEM jelenti, hogy a terv a jóváhagyás után nem kerülhet a `main`-re: oda kell kerülnie (VISION 6. alapelv, R1.7 szerint a gazda olvasztja be).
+- **R1.14b** Egy projektnek **egy tervfájlja** van: `docs/plans/<PROJEKT-ID>.md`, a projektjegyzékben ([`docs/plans/README.md`](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/plans/README.md)). Minden szakasz, szakaszterv, validáció, jelentés és tervmódosítás ennek a fájlnak egy fejezete; a változások a fájl végi „Változásnapló” fejezetbe kerülnek. Új tervfájl csak új projekthez készül, és csak a tulajdonos jóváhagyásával. [CI: `cfa4-plan-index`]
+  - Ez NEM jelenti, hogy egy új szakasz, validáció, jelentés vagy módosítás új fájlt kaphat, akkor sem, ha hosszú: a projekt tervfájljában új fejezet lesz.
+  - Ez NEM jelenti, hogy egy feladatrész „új projektnek” nevezhető, hogy saját fájlt kapjon: projekt az, amit a tulajdonos annak jóváhagyott.
+  - Ez NEM jelenti, hogy gépi adat (mérés, JSON-séma) nem lehet külön fájl: az a `docs/plans/<PROJEKT-ID>/` mappába kerül, szöveges terv nélkül.
 - **R1.15** Kihagyott fizikai tesztről sort írsz a [`docs/development/deferred-physical-tests.md`](docs/development/deferred-physical-tests.md)-be. [kézi]
 - **R1.16** A saját PR-od ágára csak addig pusholsz, amíg az a tiéd. Ha a tulajdonos másik munkamenetnek adta át (`Átadva:`), vagy a gazda átvette (`Gazda átvette:`), nem pusholsz rá többet, csak megjegyzést írsz (coordination §2.12–2.13). [CI: `cfa4-branch-ownership`]
 - **R1.17** A gazdát csak a tulajdonos jelöli ki (`/gazda`). Fejlesztő munkamenet nem lép gazda szerepbe, a gazda pedig csak a tulajdonos utasítására cselekszik. [kézi]
@@ -71,24 +76,25 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R4.2** Minden asset nyílt licencű (vagy saját munka, GPL alatt), és van `X.attribution` kísérőfájlja és `ATTRIBUTION.md`-sora. [CI: `cargo xtask assets`]
 - **R4.3** Ha egy asset licence ismeretlen vagy bizonytalan, nem kerül be. [kézi]
 - **R4.4** A CFA4-logó (`assets/cfa4/`) a tulajdonos saját jele, nem GPL: csak változatlanul használható. [kézi]
-- **R4.5** Új betűtípus-fájl nem kerül a repóba (extra-fonts, `CFA4_FONTS_DIR`); a `plan/premiere/` anyaga soha nem kerül commitba. [kézi]
+- **R4.5** Új betűtípus-fájl nem kerül a repóba (extra-fonts, `CFA4_FONTS_DIR`); a `plan/premiere/` anyaga soha nem kerül commitba. [CI: a betűtípus-fájlt a `rules_guard` fogja; a `plan/premiere/` kézi]
 - **R4.6** Adobe-alkalmazáscsomag tartalmát nem olvasod, nem bontod szét, nem másolod; kodeket nyilvános specifikációból valósítasz meg. [kézi]
 
 ## 5. Platform és architektúra (részletek: [`docs/rules/platform.md`](docs/rules/platform.md))
 
-- **R5.1** Egyetlen cél: Linux x86_64 (`x86_64-unknown-linux-gnu`). Más platformra build- vagy kiadási workflow nem kerül be. [kézi]
-- **R5.2** A saját Rust-motor az alap. FFmpeg és GStreamer csak kiegészítő háttér, kizárólag a `cfa4-route` routeren át; hívó soha nem hív hátteret közvetlenül. [kézi]
+- **R5.1** Egyetlen cél: Ubuntu 26.04, Linux x86_64 (`x86_64-unknown-linux-gnu`). Más platformra nem írsz kódot, `#[cfg(target_os = …)]` ágat, csomagolást, build- vagy kiadási workflow-t. [CI: a workflow-kat a `rules_guard` ellenőrzi; a kód, a `cfg`-ág és a csomagolás kézi]
+- **R5.2** A saját Rust-motor az alap. FFmpeg és GStreamer csak kiegészítő háttér, kizárólag a `cfa4-route` routeren át; hívó soha nem hív hátteret közvetlenül. FFmpeg legalább a `packaging/ffmpeg-version.env` `CFA4_FFMPEG_MIN_VERSION` értéke, GStreamer a rendszeré (ADR 0002, ADR 0005). [kézi]
 - **R5.3** Nincs GPU-gyártóhoz kötött funkció: NVIDIA-út csak AMD/Intel-út vagy CPU-tartalék mellett. [kézi]
 - **R5.4** Nem-Rust komponens akkor engedett, ha nem lassítja a CFA4-et (mérés a referenciagépen); a többi szabály rá is vonatkozik. Átvett kódot alapból Rustra portolsz; eredeti nyelven csak akkor maradhat, ha a portolás aránytalanul hosszú, és szerkesztőfolyamaton kívül, Rust-interfész mögött fut. Az okot a tervbe vagy ADR-be írod. [kézi]
 - **R5.4a** A BacklotHub és közös könyvtárai (`cfa4_audit`, `cfa4_files`) Pythonban készülhetnek, de csak szerkesztőfolyamaton kívül, soha a médiaútban. [kézi]
 - **R5.5** Kizárt vagy nem preferált technológia csak mért bizonyítékkal használható, hogy nem rontja a működést (teljesítménykapu, CFA4-RULE-PERF-GATE-001). [kézi]
   - Ez NEM jelenti, hogy a teljesítménykapu feloldja a licenc-, biztonsági vagy gyártósemlegességi tilalmat.
-- **R5.6** Conda és rokonai (Anaconda, Miniconda, Mamba…) soha, sehol. [kézi]
-- **R5.7** Minden új felület a Qt6 GUI-ba (`python/cfa4_qt/`) kerül; az egui csak hiba- és biztonsági javítást kap. [kézi]
+- **R5.6** Conda és rokonai (Anaconda, Miniconda, Mamba…) soha, sehol. [CI: a repó fájljaiban a `rules_guard` fogja; máshol kézi]
+- **R5.7** Minden új felület a Qt6 GUI-ba (`python/cfa4_qt/`) kerül, PySide6 (Qt 6) API-val; az egui csak hiba- és biztonsági javítást kap. [kézi]
+  - Ez NEM jelenti, hogy PyQt5, PyQt6, PySide2 szintaxis vagy Qt5-ös hívás (`exec_()`, `QDesktopWidget`, régi signal/slot) használható: a Qt6-os megfelelő kell (`exec()`, `QScreen`).
 - **R5.8** Minden fordítás az `i18n/<nyelv>.tsv`-be kerül; máshol nincs fordítási könyvtár. [kézi]
 - **R5.9** Rétegezés: L5 alatt nincs egui/eframe/winit/rfd/cpal függőség. [CI: `cargo xtask layers`]
 - **R5.10** Minden idő `cfa4_time::Tick`; naptári idő csak `chrono`-val. [kézi]
-- **R5.11** Az előre fordított FFmpeg egyetlen forrása a `ubuntuokos/CFA--ffmpeg` Releases, rögzített címkével és SHA-256-tal (`packaging/ffmpeg-version.env`, [`docs/ffmpeg.md`](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/ffmpeg.md)); `latest`-re nem hivatkozol, kiadott archívumot nem cserélsz le. [kézi]
+- **R5.11** Az előre fordított FFmpeg egyetlen forrása a `ubuntuokos/CFA--ffmpeg` Releases, rögzített címkével és SHA-256-tal (`packaging/ffmpeg-version.env`, [`docs/ffmpeg.md`](docs/ffmpeg.md)); `latest`-re nem hivatkozol, kiadott archívumot nem cserélsz le. [CI: a letöltési forrást és a `latest`-et a `rules_guard` fogja; a kiadás cseréje kézi]
   - Ez NEM jelenti, hogy a régi tároló kiadásaiból tölthetsz, vagy hogy a hash-t a `.env`-en kívül is rögzítheted.
 - **R5.12** Emberi döntést kikényszerítő parancs (jóváhagyás, végrehajtási engedély, ezek visszavonása) `human_only` jelölésű: csak a GUI saját, felhasználói gesztushoz kötött útvonala hívhatja; a vezérlőcsatorna, az MCP, a CLI és az automatizálás elutasítja, és a hozzá tartozó felületi elem nem automatizálható. [kézi; CI: a `human_only` paritásteszt]
   - Ez NEM jelenti, hogy ettől védett a közvetlen adatbázis-írás vagy ugyanazon OS-felhasználó folyamata: azt az audit hash-lánc csak észleli.
@@ -98,7 +104,9 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R6.1** Commit előtt: `cargo xtask ci`, majd `cargo test --workspace --exclude cfa4-ui --release`; Pythonnál `ruff`, `mypy`, `pytest` (a `CLAUDE.md` szerint). Csak zöld állapotot commitolsz. [CI: `full-validation-gate`]
 - **R6.2** Automatikus PR-ellenőrzésként csak a `cargo-check` kapu fordít; a teljes validáció `cfa4-full-validation` címkével vagy kézi indítással fut. Más workflow nem fordíthat automatikusan PR-on. [kézi]
 - **R6.3** PR-bizonyíték mindig a szűretlen napló. [kézi]
-- **R6.4** Nagy bináris tesztfájl nem kerül a repóba; rögzített commit és sha256 alapján töltöd le. [kézi]
+- **R6.4** Nagy bináris tesztfájl nem kerül a repóba; rögzített commit és sha256 alapján töltöd le. [CI: az 5 MiB feletti fájlt a `rules_guard` fogja; a letöltés módja kézi]
+- **R6.5** Elavult (`#[deprecated]`) API-t nem használsz; ha egy kapu vagy eszköz elavulásra figyelmeztet, a legújabb támogatott API-ra írod át. A Rust-verzió a `rust-toolchain.toml`-ban rögzített. [CI: clippy `-D warnings`; a többi kézi]
+- **R6.6** Python-parancsot csak a `.venv/bin/` környezetből futtatsz. [kézi]
 
 ## 7. Közreműködői nevek
 

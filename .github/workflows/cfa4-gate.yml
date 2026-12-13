@@ -359,10 +359,22 @@ jobs:
           bash scripts/ci/p3_triggers.sh | tee p3.txt | tee -a "$GITHUB_STEP_SUMMARY"
           if grep -q '^FINDINGS' p3.txt; then echo "findings=true" >> "$GITHUB_OUTPUT"; else echo "findings=false" >> "$GITHUB_OUTPUT"; fi
 
+  rules-guard:
+    name: Machine-checked rules (rules_guard)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: R5.11, R4.5, R5.6, R5.1, R6.4 (CFA4-DEV-RULES-BEFEJEZES-001)
+        run: python3 -I scripts/ci/rules_guard.py
+
   cfa4-gate:
     name: cfa4-gate
     if: always()
-    needs: [rust-fmt, rust-deps, python, python-typing, workflows, agents-core, suppressions, python-security, c-cpp, python-deps, p3-triggers]
+    needs: [rust-fmt, rust-deps, python, python-typing, workflows, agents-core, suppressions, python-security, c-cpp, python-deps, p3-triggers, rules-guard]
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:

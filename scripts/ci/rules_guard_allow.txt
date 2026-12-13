@@ -1,0 +1,13 @@
+# Exceptions of scripts/ci/rules_guard.py: `RULE GLOB  # reason`, one per line (fnmatch on the path).
+# Add a line only for a file that keeps the rule's intent; the owner approves new kinds of exception.
+R4.5 assets/fonts/Inter-Bold.ttf   # inherited UI font with .attribution sidecar (R4.5 forbids only new font files)
+R4.5 assets/fonts/Inter-Italic.ttf   # inherited UI font with .attribution sidecar (R4.5 forbids only new font files)
+R4.5 assets/fonts/Inter-Medium.ttf   # inherited UI font with .attribution sidecar (R4.5 forbids only new font files)
+R4.5 assets/fonts/Inter-Regular.ttf   # inherited UI font with .attribution sidecar (R4.5 forbids only new font files)
+R4.5 assets/fonts/Inter-SemiBold.ttf   # inherited UI font with .attribution sidecar (R4.5 forbids only new font files)
+R4.5 assets/fonts/JetBrainsMono-Regular.ttf   # inherited UI font with .attribution sidecar (R4.5 forbids only new font files)
+R4.5 assets/fonts/NotoSerif-Regular.ttf   # inherited UI font with .attribution sidecar (R4.5 forbids only new font files)
+R5.11 python/tests/test_rules_guard.py   # the guard's own test data (forbidden download lines on purpose)
+R5.6 python/tests/test_rules_guard.py    # the guard's own test data (conda commands on purpose)
+R5.11 docs/plans/*                       # approved plans quote download commands as history (plan BEFEJEZES-001 §T3)
+R5.6 python/tests/test_skillqa_validate.py   # the skill validator test feeds a conda command on purpose (COMPAT003)
