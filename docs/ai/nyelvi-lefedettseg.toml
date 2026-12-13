@@ -57,8 +57,8 @@ forced_align = "planned"
 forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
 translation = "full"
 tts_voice = "full"
-tts_text = "planned"
-tts_text_note = "a tts-text csak angolul tud (NY-2)"
+tts_text = "partial"
+tts_text_note = "szövegnormalizálás kész (hu.rs, #207); magyar G2P és ragozott számok (5-én) még hiányzik (NY-2)"
 
 [[language]]
 code = "de"
