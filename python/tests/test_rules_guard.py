@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -23,8 +24,13 @@ def _mod() -> ModuleType:
     return module
 
 
+def _git_env() -> dict[str, str]:
+    """No inherited GIT_* variable may point the fixture's git at the caller's repository or index."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def _repo(path: Path, files: dict[str, str | bytes]) -> Path:
-    subprocess.run(["git", "init", "-q", str(path)], check=True)
+    subprocess.run(["git", "init", "-q", str(path)], check=True, env=_git_env())
     for name, content in files.items():
         file = path / name
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -32,7 +38,7 @@ def _repo(path: Path, files: dict[str, str | bytes]) -> Path:
             file.write_bytes(content)
         else:
             file.write_text(content, encoding="utf-8")
-    subprocess.run(["git", "-C", str(path), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(path), "add", "-A"], check=True, env=_git_env())
     return path
 
 
@@ -375,3 +381,88 @@ def test_yaml_list_item_is_not_a_recipe_prefix(tmp_path: Path) -> None:
 )
 def test_every_make_format_file_is_checked(tmp_path: Path, path: str, text: str, rule: str) -> None:
     assert _rules(_repo(tmp_path, {path: text})) == [rule]
+
+
+def test_inherited_git_index_does_not_hide_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    other = _repo(tmp_path / "a", {"a.txt": "x\n"})
+    repo = _repo(tmp_path / "b", {"b.ttf": "x"})
+    monkeypatch.setenv("GIT_INDEX_FILE", str(other / ".git" / "index"))
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    assert _rules(repo) == ["R4.5"]
+
+
+@pytest.mark.parametrize(
+    ("text", "rule"),
+    [
+        ("command curl -LO https://example.org/ffmpeg.tar.xz\n", "R5.11"),
+        ("command mamba shell init\n", "R5.6"),
+        ("command -v conda >/dev/null && echo found\n", None),
+        ("command -v curl https://example.org/ffmpeg.tar.xz\n", None),
+    ],
+)
+def test_command_prefix_runs_the_tool(tmp_path: Path, text: str, rule: str | None) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/fetch.sh": text})
+    assert _rules(repo) == ([rule] if rule else [])
+
+
+def test_unreadable_text_file_is_an_error_not_a_pass(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/x.sh": b"# caf\xe9\nmamba shell init\n"})
+    with pytest.raises(ValueError, match="scripts/dev/x.sh"):
+        _mod().run(repo)
+    assert _mod().main(["rules_guard.py", str(repo)]) == 2
+
+
+@pytest.mark.parametrize(
+    ("line", "rules"),
+    [
+        ("curl -fsS https://example.org/health && ffmpeg -version", []),
+        ("curl -fsS https://example.org/health; ffmpeg -i in.mkv out.mkv", []),
+        ("curl -o ffmpeg.tar.xz https://example.org/x.tar.xz", ["R5.11"]),
+        ('URL=https://example.org/ffmpeg.tar.xz; curl -LO "$URL"', ["R5.11"]),
+        ("curl -O https://example.org/a.tgz -O https://example.org/ffmpeg.tgz", ["R5.11", "R5.11"]),
+    ],
+)
+def test_ffmpeg_must_belong_to_the_download(tmp_path: Path, line: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/fetch.sh": line + "\n"})
+    assert _rules(repo) == rules
+
+
+def test_many_urls_scan_quickly(tmp_path: Path) -> None:
+    import time
+
+    line = "curl " + " ".join(f"https://example.org/f{i}" for i in range(16000)) + "\n"
+    repo = _repo(tmp_path, {"scripts/dev/fetch.sh": line})
+    started = time.monotonic()
+    assert _rules(repo) == []
+    assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("# Previously: conda install numpy\n", []),
+        ("conda install numpy\n", ["R5.6"]),
+        ("echo hi  # was: mamba create -n x\n", []),
+        ("mamba create -n x  # never\n", ["R5.6"]),
+    ],
+)
+def test_conda_in_a_shell_comment_passes(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
+    assert _rules(repo) == rules
+
+
+def test_heredoc_runs_on_does_not_make_a_matrix_key_a_runner(tmp_path: Path) -> None:
+    workflow = (
+        "jobs:\n  a:\n    runs-on: ubuntu-26.04\n    strategy:\n      matrix:\n        mode: [serial]\n"
+        "    steps:\n      - run: |\n          runs-on: ${{ matrix.mode }}\n"
+    )
+    repo = _repo(tmp_path, {".github/workflows/ci.yml": workflow})
+    assert _rules(repo) == []
+
+
+def test_exception_matches_the_whole_file_name(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"assets/old.ttf": "x", "assets/old.ttf:new.ttf": "x"})
+    (repo / "scripts/ci").mkdir(parents=True)
+    (repo / "scripts/ci/rules_guard_allow.txt").write_text("R4.5 assets/old.ttf  # inherited\n", encoding="utf-8")
+    findings = _mod().run(repo)
+    assert [(f.rule, f.path) for f in findings] == [("R4.5", "assets/old.ttf:new.ttf")]

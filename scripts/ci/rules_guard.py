@@ -22,6 +22,7 @@ cfa4-gate). Exit code 0: clean; 1: a rule is broken (each finding on its own lin
 from __future__ import annotations
 
 import fnmatch
+import os
 import re
 import shlex
 import subprocess
@@ -71,8 +72,25 @@ RUN_KEY = re.compile(r"^\s*(?:-\s+)?run:\s*")
 RECIPE_PREFIX = re.compile(r"^\s*(?=[@+-]*[@+]|-\S)[@+-]+\s*")
 # In a Makefile every recipe prefix, a lone `- ` too, is dropped before the command runs.
 MAKE_RECIPE_PREFIX = re.compile(r"^\s*[@+-]+\s*")
+# `command curl …` runs curl; the query form `command -v curl` names it only (`-v` is then the command word).
 COMMAND_PREFIXES = frozenset(
-    {"then", "do", "else", "elif", "if", "while", "until", "sudo", "exec", "time", "xargs", "env", "RUN", "!"}
+    {
+        "then",
+        "do",
+        "else",
+        "elif",
+        "if",
+        "while",
+        "until",
+        "sudo",
+        "exec",
+        "time",
+        "xargs",
+        "env",
+        "command",
+        "RUN",
+        "!",
+    }
 )
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 FETCH_TOOLS = frozenset({"curl", "wget"})
@@ -104,15 +122,22 @@ class Finding:
     rule: str
     path: str
     message: str
+    line: int | None = None
 
     def __str__(self) -> str:
-        return f"{self.rule} {self.path}: {self.message}"
+        where = self.path if self.line is None else f"{self.path}:{self.line}"
+        return f"{self.rule} {where}: {self.message}"
+
+
+def git_env() -> dict[str, str]:
+    """The environment without the GIT_* variables that would point git at another repository or index."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
 def tracked_files(root: Path) -> list[str]:
-    out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True).stdout.decode(
-        "utf-8", "surrogateescape"
-    )
+    out = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True, env=git_env()
+    ).stdout.decode("utf-8", "surrogateescape")
     return [p for p in out.split("\0") if p]
 
 
@@ -137,13 +162,18 @@ def allowed(allow: list[tuple[str, str]], rule: str, path: str) -> bool:
 
 
 def read_text(root: Path, path: str) -> str | None:
+    """The file's text; None only for a file that is deliberately not scanned (missing, a symlink, too big).
+
+    A file that should be scanned but cannot be read or decoded raises ValueError (exit code 2), so a
+    broken file never passes as clean.
+    """
     file = root / path
     try:
         if not file.is_file() or file.is_symlink() or file.stat().st_size > MAX_TEXT_BYTES:
             return None
         return file.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
+    except (OSError, UnicodeDecodeError) as err:
+        raise ValueError(f"{path}: cannot be read as UTF-8 text ({err})") from err
 
 
 def configured_ffmpeg_repo(root: Path) -> str | None:
@@ -263,14 +293,17 @@ class _Scope:
     word_at_command: bool
 
 
-def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False) -> bool:
-    """Whether one of `tools` is the command word of a simple command on the line.
+def command_segments(
+    line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False
+) -> list[str]:
+    """The simple commands on the line whose command word is one of `tools`, each from that word to its end.
 
     A linear, character-by-character shell scan (no backtracking regex): `;`, `&`, `|`, `(`, `)`, `$(` and
     backticks start a new command; keywords, command prefixes (`sudo`, `env`, `xargs`…) and assignments
     (`TMP=$(mktemp)`, `N=$((1+2))`, `X="a;b"`, `X=a\\;b`) may stand before the command word. Quoted text is
     an argument, except command substitutions inside double quotes. With `needs_argument`, the tool must be
-    followed by a word starting with a letter or `-` (a subcommand).
+    followed by a word starting with a letter or `-` (a subcommand). A command ends at `;`, `&`, `|` or the
+    close of the substitution or subshell it runs in.
     """
     text = line
     key = RUN_KEY.match(text)
@@ -293,14 +326,24 @@ def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False,
     word: list[str] = []
     in_word = False
     word_at_command = False
+    word_start = 0
     i = 0
+    open_segments: list[tuple[int, int]] = []  # (start, nesting depth) of matched commands not yet ended
+    segments: list[str] = []
 
     def add(chars: str) -> None:
-        nonlocal in_word, word_at_command
+        nonlocal in_word, word_at_command, word_start
         if not in_word:
             in_word = True
             word_at_command = expecting
+            word_start = i
         word.append(chars)
+
+    def close_segments(depth: int, at: int) -> None:
+        """End the matched commands nested at `depth` or deeper at index `at`."""
+        while open_segments and open_segments[-1][1] >= depth:
+            start, _ = open_segments.pop()
+            segments.append(text[start:at])
 
     def end_word(at: int) -> bool:
         nonlocal in_word, expecting, word
@@ -318,10 +361,12 @@ def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False,
         expecting = False
         if name not in tools:
             return False
-        if not needs_argument:
-            return True
-        rest = text[at:].lstrip()
-        return bool(rest) and (rest[0].isalpha() or rest[0] == "-")
+        if needs_argument:
+            rest = text[at:].lstrip()
+            if not (rest and (rest[0].isalpha() or rest[0] == "-")):
+                return False
+        open_segments.append((word_start, len(stack)))
+        return True
 
     def open_scope(closer: str) -> None:
         nonlocal in_double, expecting, word, in_word
@@ -334,6 +379,7 @@ def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False,
     def close_scope() -> None:
         nonlocal in_double, expecting, word, in_word, word_at_command
         scope = stack.pop()
+        close_segments(len(stack) + 1, i)
         in_double = scope.in_double
         expecting = scope.expecting
         word = scope.word
@@ -355,15 +401,13 @@ def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False,
             i += 2
         elif c == "`":
             if stack and stack[-1].closer == "`":
-                if end_word(i):
-                    return True
+                end_word(i)
                 close_scope()
             else:
                 open_scope("`")
             i += 1
         elif c == ")" and stack and stack[-1].closer in ")(" and not in_double:
-            if end_word(i):
-                return True
+            end_word(i)
             close_scope()
             i += 1
         elif in_double:
@@ -381,17 +425,24 @@ def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False,
             in_double = True
             i += 1
         elif c == "(" or c == ")" or c in ";&|" or c.isspace():
-            if end_word(i):
-                return True
+            end_word(i)
             if c == "(":
                 open_scope("(")
             elif c in ";&|)":
+                close_segments(len(stack), i)
                 expecting = True
             i += 1
         else:
             add(c)
             i += 1
-    return end_word(n)
+    end_word(n)
+    close_segments(0, n)
+    return segments
+
+
+def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False) -> bool:
+    """Whether one of `tools` is the command word of a simple command on the line (see command_segments)."""
+    return bool(command_segments(line, tools, needs_argument, makefile))
 
 
 def gh_tokens(args: str) -> list[str]:
@@ -481,8 +532,8 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
     findings: list[Finding] = []
     name = path.rsplit("/", 1)[-1].lower()
     script = name.endswith(SCRIPT_SUFFIXES) or name == "dockerfile" or is_makefile(name)
+    path_names_ffmpeg = "ffmpeg" in path.lower()
     for lineno, raw in logical_lines(text):
-        where = f"{path}:{lineno}"
         # In scripts and config files a comment is not run, so it is not a download.
         line = strip_shell(raw) if script else raw
         for m in RELEASE_URL.finditer(line):
@@ -491,10 +542,10 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
             if "ffmpeg" not in (repo + rest + line + path).lower():
                 continue
             if kind == "latest" or "/latest/" in rest:
-                findings.append(Finding("R5.11", where, "FFmpeg release pinned to `latest`"))
+                findings.append(Finding("R5.11", path, "FFmpeg release pinned to `latest`", lineno))
             elif not ffmpeg_repo_ok(repo, configured):
                 shown = describe_repo(repo, configured)
-                findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}"))
+                findings.append(Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno))
         # Every `gh release download` on the line is checked (`a && b` runs both).
         # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
         # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
@@ -507,33 +558,37 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
             repo, tag = gh_download_args(args)
             if not ffmpeg_repo_ok(repo, configured):
                 shown = describe_repo(repo, configured)
-                findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}"))
+                findings.append(Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno))
             if not tag or tag.lower() == "latest":
                 findings.append(
-                    Finding("R5.11", where, "FFmpeg release without a pinned tag (gh falls back to latest)")
+                    Finding("R5.11", path, "FFmpeg release without a pinned tag (gh falls back to latest)", lineno)
                 )
-        if script:
-            command = line
-            for m in (
-                ANY_URL.finditer(command) if runs_command(command, FETCH_TOOLS, makefile=is_makefile(name)) else ()
-            ):
+        fetches = command_segments(line, FETCH_TOOLS, makefile=is_makefile(name)) if script else []
+        if fetches:
+            # Every URL on the line is checked (`URL=…; curl "$URL"`), but it is an FFmpeg download only when
+            # the URL, the file or one of the curl/wget commands names FFmpeg, not another command on the line
+            # (`curl https://example.org/health && ffmpeg -version`). Worked out once per line, not per URL.
+            fetch_names_ffmpeg = path_names_ffmpeg or any("ffmpeg" in f.lower() for f in fetches)
+            for m in ANY_URL.finditer(line):
                 host = m.group(1).lower()
                 url_path = m.group(2)
                 if host in FFMPEG_SOURCE_HOSTS or (
                     host in GITHUB_HOSTS and github_url_checked_or_source(host, url_path)
                 ):
                     continue
-                if "ffmpeg" in (host + url_path + line + path).lower():
-                    findings.append(Finding("R5.11", where, f"FFmpeg downloaded from {host}, not {FFMPEG_HOME}"))
+                if fetch_names_ffmpeg or "ffmpeg" in m.group(0).lower():
+                    findings.append(Finding("R5.11", path, f"FFmpeg downloaded from {host}, not {FFMPEG_HOME}", lineno))
     return findings
 
 
 def check_conda(path: str, text: str) -> list[Finding]:
     makefile = is_makefile(path.rsplit("/", 1)[-1].lower())
     findings: list[Finding] = []
-    for lineno, line in logical_lines(text):
+    for lineno, raw in logical_lines(text):
+        # A comment (`# Previously: conda install numpy`) does not run; quoted text is kept (the stricter reading).
+        line = strip_shell(raw)
         if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
-            findings.append(Finding("R5.6", f"{path}:{lineno}", "conda/mamba is never used"))
+            findings.append(Finding("R5.6", path, "conda/mamba is never used", lineno))
     return findings
 
 
@@ -604,19 +659,39 @@ def job_of_lines(lines: list[str]) -> list[int]:
     return jobs
 
 
+def block_scalar_lines(lines: list[str]) -> list[bool]:
+    """For each line, whether it is text inside a block scalar (`run: |`, `key: >`), not YAML structure."""
+    inside: list[bool] = []
+    scalar_indent: int | None = None  # indentation of the key whose block scalar we are in
+    for raw in lines:
+        code = raw.split("#", 1)[0]
+        in_scalar = False
+        if code.strip():
+            indent = len(code) - len(code.lstrip())
+            if scalar_indent is not None and indent > scalar_indent:
+                in_scalar = True
+            else:
+                scalar_indent = None
+                yaml_key = YAML_KEY.match(code)
+                if yaml_key and (yaml_key.group(2) or "").startswith(("|", ">")):
+                    scalar_indent = indent
+        inside.append(in_scalar)
+    return inside
+
+
 def check_workflow(path: str, text: str) -> list[Finding]:
     findings: list[Finding] = []
     lines = text.splitlines()
     jobs = job_of_lines(lines)
-    # The matrix keys a job's `runs-on` names are runners in that job only.
+    scalars = block_scalar_lines(lines)
+    # The matrix keys a job's `runs-on` names are runners in that job only (heredoc text names none).
     runner_keys: dict[int, set[str]] = {}
-    for job, line in zip(jobs, lines, strict=True):
-        runs_on = RUNS_ON.match(line.split("#", 1)[0])
+    for job, line, in_scalar in zip(jobs, lines, scalars, strict=True):
+        runs_on = None if in_scalar else RUNS_ON.match(line.split("#", 1)[0])
         if runs_on:
             runner_keys.setdefault(job, set()).update(RUNS_ON_MATRIX.findall(runs_on.group(1)))
     matchers: dict[int, re.Pattern[str]] = {}
     matrix_indent: int | None = None  # indentation of the enclosing `strategy.matrix:` key, if inside one
-    scalar_indent: int | None = None  # indentation of a key whose block scalar (`run: |`) we are inside
     parents: list[tuple[int, str]] = []  # (indentation, key) of the enclosing mapping keys
     for lineno, line in enumerate(lines, start=1):
         job = jobs[lineno - 1]
@@ -626,38 +701,32 @@ def check_workflow(path: str, text: str) -> list[Finding]:
         matrix_key = matchers[job]
         code = line.split("#", 1)[0]
         # Only keys under `strategy.matrix` are matrix values (not `env.runner`, nor text in a `run: |`).
-        in_scalar = False
-        if code.strip():
+        in_scalar = scalars[lineno - 1]
+        if code.strip() and not in_scalar:
             indent = len(code) - len(code.lstrip())
-            if scalar_indent is not None and indent > scalar_indent:
-                in_scalar = True
-            else:
-                scalar_indent = None
-                if matrix_indent is not None and indent <= matrix_indent:
-                    matrix_indent = None
-                while parents and parents[-1][0] >= indent:
-                    parents.pop()
-                yaml_key = YAML_KEY.match(code)
-                if yaml_key:
-                    name, rest = yaml_key.group(1), yaml_key.group(2) or ""
-                    if name == "matrix" and not rest and parents and parents[-1][1] == "strategy":
-                        matrix_indent = indent
-                    if rest.startswith(("|", ">")):
-                        scalar_indent = indent
-                    parents.append((indent, name))
+            if matrix_indent is not None and indent <= matrix_indent:
+                matrix_indent = None
+            while parents and parents[-1][0] >= indent:
+                parents.pop()
+            yaml_key = YAML_KEY.match(code)
+            if yaml_key:
+                name, rest = yaml_key.group(1), yaml_key.group(2) or ""
+                if name == "matrix" and not rest and parents and parents[-1][1] == "strategy":
+                    matrix_indent = indent
+                parents.append((indent, name))
         # A `runs-on:` inside a block scalar (`run: |` heredoc text) is not a runner setting.
         runs_on = None if in_scalar else RUNS_ON.match(code)
         if runs_on and runs_on.group(1).strip():
             value = runs_on.group(1).strip().strip("\"'")
             if not runner_ok(value):
-                findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{value}` is not an Ubuntu x86_64 runner"))
+                findings.append(Finding("R5.1", path, f"runner `{value}` is not an Ubuntu x86_64 runner", lineno))
         elif not in_scalar and RUNS_ON_BLOCK.match(code):
             labels = block_labels(lines, lineno - 1)
             value = "[" + ", ".join(labels) + "]" if labels else ""
             ok = labels is not None and ((len(labels) == 1 and runner_ok(labels[0])) or self_hosted_x64(value))
             if not ok:
                 shown = value or "(no readable label)"
-                findings.append(Finding("R5.1", f"{path}:{lineno}", f"runner `{shown}` is not an Ubuntu x86_64 runner"))
+                findings.append(Finding("R5.1", path, f"runner `{shown}` is not an Ubuntu x86_64 runner", lineno))
         matrix = matrix_key.match(code) if matrix_indent is not None and not in_scalar else None
         if matrix and not RUNS_ON.match(code):
             key, raw = matrix.group(1), matrix.group(2).strip()
@@ -668,11 +737,11 @@ def check_workflow(path: str, text: str) -> list[Finding]:
             for value in values:
                 if value and not value.startswith("ubuntu-"):
                     findings.append(
-                        Finding("R5.1", f"{path}:{lineno}", f"matrix {key} `{value}` is not an Ubuntu x86_64 runner")
+                        Finding("R5.1", path, f"matrix {key} `{value}` is not an Ubuntu x86_64 runner", lineno)
                     )
         foreign = FOREIGN_TARGET.search(code)
         if foreign:
-            findings.append(Finding("R5.1", f"{path}:{lineno}", f"`{foreign.group(0)}` is not the Linux x86_64 target"))
+            findings.append(Finding("R5.1", path, f"`{foreign.group(0)}` is not the Linux x86_64 target", lineno))
     return findings
 
 
@@ -704,7 +773,7 @@ def run(root: Path) -> list[Finding]:
             findings.extend(check_conda(path, text))
         if path.startswith(".github/workflows/") and lower.endswith((".yml", ".yaml")):
             findings.extend(check_workflow(path, text))
-    return [f for f in findings if not allowed(allow, f.rule, f.path.split(":", 1)[0])]
+    return [f for f in findings if not allowed(allow, f.rule, f.path)]
 
 
 def main(argv: list[str]) -> int:
