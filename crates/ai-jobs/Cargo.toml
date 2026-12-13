@@ -1,0 +1,18 @@
+[package]
+name = "cfa4-ai-jobs"
+description = "CFA4 AI job manager core (AI-F2, WP1): job spec with the three S3 job classes, pinned seed and parameters, cache key, AI phases over the cfa4-tasks states; no storage, no process, no network"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-route = { workspace = true }
+cfa4-tasks = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.11"
+thiserror = { workspace = true }
