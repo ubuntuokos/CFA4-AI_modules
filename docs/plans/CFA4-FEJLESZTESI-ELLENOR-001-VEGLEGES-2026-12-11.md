@@ -79,10 +79,11 @@ Alapelvek: a „gyors, nem fordító" szabály marad (R6.2); csak GitHub-hosted 
 11. **reviewdog**: csak ha a P1 után is hiányzik a sor-szintű jelzés; megjegyzés-mód (`github-pr-review`), suggestion-autofix kikapcsolva.
 12. **Eredmény-megőrzés**: a jelentések (cargo-deny, OSV, Bandit, Cppcheck SARIF) artifactként, rögzített megőrzési idővel.
 
-**P3 (feltételes modulok, a fájlok megjelenésekor)**
-13. **JS/TS és npm/Yarn modul**: `package.json` jelenlétére induló job: `npm ci` vagy `yarn install --immutable` (rögzített Yarn-verzióval) `--ignore-scripts`-szel és hálózat nélküli buildlépéssel, lockfile-egyezés, `npm audit`/`yarn npm audit`, OSV a lockfile-ra, ESLint + typescript-eslint + `tsc --noEmit`, licenc, nem rögzített verziók jelzése, Dependabot `npm` blokk. Addig a modult nem élesítem, mert nincs rajta mit kipróbálni.
-14. **Clazy, qmllint**: ugyanígy, `*.qml` vagy Qt C++ megjelenésekor.
-15. **Socket**: csak tulajdonosi jóváhagyással (külső szolgáltatás), és npm bevezetése után.
+**P3 (feltételes modulok, pontos eseményhez kötve; István jóváhagyta 2026-12-12)**
+Állapot 2026-12-12: a `main` ágakon (editor, AI_modules, sdk, CFA--ffmpeg, CFA4-private) egyik feltétel sem teljesül, a modulok nem élesíthetők (nincs rajtuk teszt-bemenet). A „követett fájl" a git által tárolt fájl; vendorolt vagy `node_modules`/`target`/`.venv` alatti fájl nem számít. A `p3-triggers` job a `cfa4-gate`-ben figyeli a feltételeket (nem blokkol: REVIEW REQUIRED), és elhallgat, ha a modul-job megvan. A feltétel teljesülése után a modul az ugyanabban vagy a közvetlenül következő PR-ban készül el (egy téma, R1.6).
+13. **JS/TS és npm/Yarn modul**. Feltétel: követett `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `.yarnrc.yml`, `pnpm-lock.yaml` vagy `*.ts`/`*.tsx` fájl. Tartalom: `npm ci` / `yarn install --immutable` (rögzített Yarn-verzióval) `--ignore-scripts`-szel és hálózat nélküli buildlépéssel, lockfile-egyezés, `npm audit`/`yarn npm audit`, OSV a lockfile-ra, ESLint + typescript-eslint + `tsc --noEmit`, licenc, nem rögzített verziók jelzése, Dependabot `npm` blokk. A `crates/expr/src/prelude.js` (Rust-ba ágyazott szkript, `package.json` nélkül) nem indítja.
+14. **Clazy és qmllint**. Clazy feltétele: követett C/C++ fájlban `#include <Q…>`, `Q_OBJECT` vagy `Q_GADGET`, `CMakeLists.txt`-ben `find_package(Qt6` / `Qt6::`, vagy követett `compile_commands.json`; a fordítási adatbázisnak fordítás nélkül elő kell állnia, különben a modul P2-be kerül (R6.2). qmllint feltétele: követett `*.qml`, `qmldir`, `*.qmlproject` vagy `.qmllint.ini`; rögzített Qt-verzióval, először report-only.
+15. **Socket**. Feltétel: az npm/Yarn modul élesedett (az első `package.json` beolvasztva) **és** István külön jóváhagyja a külső szolgáltatást. A gép csak emlékeztet, nem telepít.
 
 ## 4. Nyitott döntések Istvánnak
 1. Jóváhagyod-e a 3. pont sorrendjét és a P0–P2 tartalmát? (P3 feltételes.)
@@ -93,3 +94,9 @@ Alapelvek: a „gyors, nem fordító" szabály marad (R6.2); csak GitHub-hosted 
 6. A Clippy marad a címke mögött (a 2026-11-04-i döntés szerint)? (Javaslat: igen.)
 
 Nem érintem: a Clippy/teszt futtatási politikát, a ruleset-et, a Dependabot beolvasztási rendjét, és semmit nem olvasztok be a `main`-be.
+
+## Változásnapló
+
+| Dátum | Változás | Állapot |
+|---|---|---|
+| 2026-12-12 | P3 pontosítva: eseményhez kötött feltételek, `p3-triggers` jelzés a `cfa4-gate`-ben | jóváhagyva (István) |

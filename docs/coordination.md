@@ -260,6 +260,15 @@ kötelező, törlés és force-push tiltva; a szabálysor nem `strict`.
    beolvasztás előtt a PR aktuális fején ellenőrzi ([`docs/rules/platform.md`](rules/platform.md): „Verify all jobs before merge”).
 4. A `merge_group` ág a workflow-kban megmaradt, de nincs használatban.
 
+## 3c. SDK-k (CFA4-sdk; tulajdonosi döntés, 2026-12-12)
+
+- Az SDK-t külön tároló és külön beolvasztási gazda viszi (az editor és az AI_modules gazdájától független). Az editor és az AI_modules fejlesztője SDK-fájlhoz nem nyúl a saját PR-jában; SDK-változást az SDK tárolóban kér/végez, az ottani szabályok szerint.
+- A protokoll és a sémák szerződés (SDK `AGENTS.md` 2. pont): protokollváltozás = új protokoll-/manifestverzió. Ha az editor vagy az AI_modules változása protokollverziót érint, előbb az SDK PR kerül be (a gazda időrendje szerint), utána az a PR, amelyik az új verziót használja. A függést a PR leírásában kell jelölni (`Függ: CFA4-sdk #N`), és az érintett gazdák egyeztetnek, a fejlesztők nem.
+- Az SDK másolata az AI_modulesban (ha van) az SDK tároló `main`-jéhez igazodik, nem fordítva. Eltérést az AI_modules gazdája jelzi az SDK gazdának.
+- Licenc: az SDK MIT OR Apache-2.0, GPL-es kód nem kerülhet bele a CFA4-ből; ha az editor kódját SDK-ba kellene átvenni, frissen kell megírni (SDK `AGENTS.md` 1. pont).
+- Az AI-workerek az SDK protokoll-verzióját a `manifest`-ben jelölik; a protokoll-verziót emelő AI_modules PR-t az SDK gazda jóváhagyott, beolvadt PR-ja után lehet a mainbe olvasztani.
+- Szóhasználat: a protokollban a „gazda” a CFA4 alkalmazás (a workerek ellenében); a szabályokban a „beolvasztási gazda” az, aki a `main`-be olvaszt.
+
 ## 4. Ágak
 
 A GitHubon be van kapcsolva az „Automatically delete head branches”. Ha egy beolvasztott PR ága

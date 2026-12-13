@@ -1,6 +1,6 @@
 [package]
 name = "cfa4-speech-worker"
-description = "CFA4 speech worker (AI-MOVE 2a): serves Whisper transcription over the CFA4 AI worker protocol v3 (cfa4-sdk); no network, no download"
+description = "CFA4 speech worker (AI-MOVE 2a): serves Whisper transcription and Silero VAD over the CFA4 AI worker protocol v3 (cfa4-sdk); no network, no download"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,8 @@ workspace = true
 default = []
 # Whisper inference (candle, CPU). Without it the worker answers every load with `unsupported`.
 whisper = ["cfa4-speech/whisper"]
+# Silero VAD (tract, CPU). Without it a load of `silero-vad` answers `unsupported`.
+silero = ["cfa4-speech/silero"]
 
 [dependencies]
 cfa4-speech = { workspace = true }
@@ -29,3 +31,9 @@ path = "src/main.rs"
 cfa4-time = { workspace = true }
 serde_json = { workspace = true }
 tempfile = "3.27"
+# The built-in voice makes the audio of the model-backed equivalence test (nothing is committed).
+cfa4-tts = { workspace = true }
+
+[[test]]
+name = "silero_equivalence"
+required-features = ["silero"]

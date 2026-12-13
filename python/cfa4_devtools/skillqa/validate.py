@@ -22,6 +22,7 @@ from .frontmatter import (
     FrontMatter,
     parse_frontmatter,
 )
+from .harness import HARNESSES, NOT_LOADED, status_of
 from .intake import SKILL_FILE, SkillSource
 
 RULES_VERSION = "1"
@@ -31,7 +32,6 @@ SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
 MAX_FINDINGS = 500
 SKILL_MD_WARN_BYTES = 50 * 1024
 BODY_WARN_LINES = 500
-HARNESSES = ("claude-code", "codex", "copilot-cli", "hermes", "openclaw", "opencode", "pi")
 DEFAULT_HARNESS = "claude-code"
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
@@ -250,14 +250,9 @@ def _rules_har(fm: FrontMatter, harness: str, out: _Collector) -> list[dict[str,
     )
     rows: list[dict[str, str]] = []
     for h in HARNESSES:
-        if broken:
-            status = "NOT_LOADED"
-        elif h in ("claude-code", "codex"):
-            status = "LOADABLE"
-        else:
-            status = "NOT_TESTED"
+        status = status_of(h, not broken)
         rows.append({"harness": h, "status": status})
-        if status == "NOT_LOADED":
+        if status == NOT_LOADED:
             out.add("HAR001", "NOT_LOADED", "HIGH" if h == harness else "INFO", SKILL_FILE, None,
                     f"The skill would not be loaded by {h}: front matter or name/description is invalid.",
                     "Fix the FM/META findings.")

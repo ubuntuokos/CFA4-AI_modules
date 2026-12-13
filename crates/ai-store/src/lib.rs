@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_postgres::Row;
 
-use crate::{Store, StoreError, check_sha256, check_text, check_uuid};
+use cfa4_store::ext::{check_sha256, check_text, check_uuid};
+use cfa4_store::{Store, StoreError};
 
 /// A route decision larger than this is refused (hostile input).
 const MAX_ROUTE_BYTES: usize = 64 * 1024;
@@ -167,7 +168,7 @@ fn corrupt(id: &str, e: impl std::fmt::Display) -> StoreError {
 }
 
 fn job_from(row: &Row) -> Result<AiJob, StoreError> {
-    let id: String = row.try_get("id").map_err(StoreError::postgres)?;
+    let id: String = row.try_get("id").map_err(cfa4_store::ext::postgres_error)?;
     let get = |e: tokio_postgres::Error| corrupt(&id, e);
     Ok(AiJob {
         task_id: row.try_get("task_id").map_err(get)?,
@@ -196,7 +197,7 @@ fn artifact_from(id: &str, row: &Row) -> Result<Artifact, StoreError> {
 
 /// A model row without its artifacts (the caller fills them in).
 fn model_from(row: &Row) -> Result<Model, StoreError> {
-    let id: String = row.try_get("id").map_err(StoreError::postgres)?;
+    let id: String = row.try_get("id").map_err(cfa4_store::ext::postgres_error)?;
     let get = |e: tokio_postgres::Error| corrupt(&id, e);
     Ok(Model {
         model: NewModel {
@@ -224,7 +225,7 @@ fn model_from(row: &Row) -> Result<Model, StoreError> {
 }
 
 fn store_from(row: &Row) -> Result<ModelStore, StoreError> {
-    let id: String = row.try_get("id").map_err(StoreError::postgres)?;
+    let id: String = row.try_get("id").map_err(cfa4_store::ext::postgres_error)?;
     let get = |e: tokio_postgres::Error| corrupt(&id, e);
     Ok(ModelStore {
         root: row.try_get("root").map_err(get)?,
@@ -235,7 +236,7 @@ fn store_from(row: &Row) -> Result<ModelStore, StoreError> {
 }
 
 fn acceptance_from(row: &Row) -> Result<LicenseAcceptance, StoreError> {
-    let id: String = row.try_get("id").map_err(StoreError::postgres)?;
+    let id: String = row.try_get("id").map_err(cfa4_store::ext::postgres_error)?;
     let get = |e: tokio_postgres::Error| corrupt(&id, e);
     Ok(LicenseAcceptance {
         implementation: row.try_get("implementation").map_err(get)?,
@@ -262,21 +263,21 @@ impl AiStore {
         if serde_json::to_vec(&new.route_decision).map_err(StoreError::query)?.len() > MAX_ROUTE_BYTES {
             return Err(StoreError::Query { detail: format!("route decision is larger than {MAX_ROUTE_BYTES} bytes") });
         }
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let sql = format!(
             "INSERT INTO ai.job (id, task_id, capability, implementation, route_decision) VALUES ($1::text::uuid, $2, $3, $4, $5) \
              ON CONFLICT (task_id) DO UPDATE SET capability = EXCLUDED.capability, implementation = EXCLUDED.implementation, \
              route_decision = EXCLUDED.route_decision, updated_at = now() RETURNING {JOB_COLS}"
         );
         let row =
-            client.query_one(&sql, &[&new.id, &new.task_id, &new.capability, &new.implementation, &new.route_decision]).await.map_err(StoreError::postgres)?;
+            client.query_one(&sql, &[&new.id, &new.task_id, &new.capability, &new.implementation, &new.route_decision]).await.map_err(cfa4_store::ext::postgres_error)?;
         job_from(&row)
     }
 
     pub async fn job_for_task(&self, task_id: &str) -> Result<Option<AiJob>, StoreError> {
         check_text("task id", task_id, 1, 256)?;
-        let client = self.store.client().await?;
-        let row = client.query_opt(&format!("SELECT {JOB_COLS} FROM ai.job WHERE task_id = $1"), &[&task_id]).await.map_err(StoreError::postgres)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let row = client.query_opt(&format!("SELECT {JOB_COLS} FROM ai.job WHERE task_id = $1"), &[&task_id]).await.map_err(cfa4_store::ext::postgres_error)?;
         row.as_ref().map(job_from).transpose()
     }
 
@@ -287,7 +288,7 @@ impl AiStore {
         for v in [preview, apply].into_iter().flatten() {
             check_text("project version", v, 1, 256)?;
         }
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let n = client
             .execute(
                 "UPDATE ai.job SET preview_project_version = COALESCE($2, preview_project_version), \
@@ -295,7 +296,7 @@ impl AiStore {
                 &[&task_id, &preview, &apply],
             )
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         Ok(n == 1)
     }
 
@@ -337,8 +338,8 @@ impl AiStore {
                 check_text("precision or quantization", v, 1, 32)?;
             }
         }
-        let mut client = self.store.client().await?;
-        let tx = client.transaction().await.map_err(StoreError::postgres)?;
+        let mut client = cfa4_store::ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(cfa4_store::ext::postgres_error)?;
         let sql = format!(
             "INSERT INTO ai.model (id, model_key, family, revision, source_url, source_trust, source_status, license_weights, license_dataset, \
              license_code, license_dependencies, vram_mib, ram_mib, state) VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
@@ -368,9 +369,9 @@ impl AiStore {
                 ],
             )
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         let mut model = model_from(&row)?;
-        tx.execute("DELETE FROM ai.model_artifact WHERE model_id = $1::text::uuid", &[&model.model.id]).await.map_err(StoreError::postgres)?;
+        tx.execute("DELETE FROM ai.model_artifact WHERE model_id = $1::text::uuid", &[&model.model.id]).await.map_err(cfa4_store::ext::postgres_error)?;
         for a in &new.artifacts {
             tx.execute(
                 "INSERT INTO ai.model_artifact (model_id, sha256, file_name, format, size_bytes, precision, quantization) \
@@ -378,22 +379,22 @@ impl AiStore {
                 &[&model.model.id, &a.sha256, &a.file_name, &a.format, &a.size_bytes, &a.precision, &a.quantization],
             )
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         }
-        tx.commit().await.map_err(StoreError::postgres)?;
+        tx.commit().await.map_err(cfa4_store::ext::postgres_error)?;
         model.model.artifacts = new.artifacts.clone();
         Ok(model)
     }
 
     async fn with_artifacts(&self, rows: &[Row]) -> Result<Vec<Model>, StoreError> {
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
             let mut m = model_from(row)?;
             let files = client
                 .query(&format!("SELECT {ARTIFACT_COLS} FROM ai.model_artifact WHERE model_id = $1::text::uuid ORDER BY file_name, sha256"), &[&m.model.id])
                 .await
-                .map_err(StoreError::postgres)?;
+                .map_err(cfa4_store::ext::postgres_error)?;
             m.model.artifacts = files.iter().map(|r| artifact_from(&m.model.id, r)).collect::<Result<_, _>>()?;
             out.push(m);
         }
@@ -402,15 +403,15 @@ impl AiStore {
 
     pub async fn model_by_key(&self, key: &str) -> Result<Option<Model>, StoreError> {
         check_text("model key", key, 1, 128)?;
-        let client = self.store.client().await?;
-        let rows = client.query(&format!("SELECT {MODEL_COLS} FROM ai.model WHERE model_key = $1"), &[&key]).await.map_err(StoreError::postgres)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client.query(&format!("SELECT {MODEL_COLS} FROM ai.model WHERE model_key = $1"), &[&key]).await.map_err(cfa4_store::ext::postgres_error)?;
         Ok(self.with_artifacts(&rows).await?.pop())
     }
 
     /// The model a file (by hash) belongs to.
     pub async fn model_by_sha(&self, sha256: &str) -> Result<Option<Model>, StoreError> {
         check_sha256("sha256", sha256)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let rows = client
             .query(
                 &format!(
@@ -419,7 +420,7 @@ impl AiStore {
                 &[&sha256],
             )
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         Ok(self.with_artifacts(&rows).await?.pop())
     }
 
@@ -427,9 +428,9 @@ impl AiStore {
     pub async fn set_model_state(&self, key: &str, state: &str) -> Result<bool, StoreError> {
         check_text("model key", key, 1, 128)?;
         one_of("state", state, &MODEL_STATES)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let n =
-            client.execute("UPDATE ai.model SET state = $2, updated_at = now() WHERE model_key = $1", &[&key, &state]).await.map_err(StoreError::postgres)?;
+            client.execute("UPDATE ai.model SET state = $2, updated_at = now() WHERE model_key = $1", &[&key, &state]).await.map_err(cfa4_store::ext::postgres_error)?;
         Ok(n == 1)
     }
 
@@ -437,28 +438,28 @@ impl AiStore {
     pub async fn link_model_use(&self, key: &str, capability: &str) -> Result<bool, StoreError> {
         check_text("model key", key, 1, 128)?;
         check_text("capability", capability, 1, 128)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let n = client
             .execute(
                 "INSERT INTO ai.model_use (model_id, capability) SELECT id, $2 FROM ai.model WHERE model_key = $1 ON CONFLICT DO NOTHING",
                 &[&key, &capability],
             )
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         if n == 1 {
             return Ok(true);
         }
-        let row = client.query_one("SELECT EXISTS (SELECT 1 FROM ai.model WHERE model_key = $1)", &[&key]).await.map_err(StoreError::postgres)?;
-        row.try_get(0).map_err(StoreError::postgres)
+        let row = client.query_one("SELECT EXISTS (SELECT 1 FROM ai.model WHERE model_key = $1)", &[&key]).await.map_err(cfa4_store::ext::postgres_error)?;
+        row.try_get(0).map_err(cfa4_store::ext::postgres_error)
     }
 
     /// The models a capability uses, oldest first (at most 1000).
     pub async fn models_for(&self, capability: &str) -> Result<Vec<Model>, StoreError> {
         check_text("capability", capability, 1, 128)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let sql =
             format!("SELECT {MODEL_COLS} FROM ai.model WHERE id IN (SELECT model_id FROM ai.model_use WHERE capability = $1) ORDER BY created_at, id LIMIT $2");
-        let rows = client.query(&sql, &[&capability, &MAX_ROWS]).await.map_err(StoreError::postgres)?;
+        let rows = client.query(&sql, &[&capability, &MAX_ROWS]).await.map_err(cfa4_store::ext::postgres_error)?;
         self.with_artifacts(&rows).await
     }
 
@@ -467,22 +468,22 @@ impl AiStore {
         check_uuid("store id", id)?;
         check_text("store root", root, 1, 4096)?;
         check_text("store label", label, 0, 128)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         client
             .execute("INSERT INTO ai.model_store (id, root, label) VALUES ($1::text::uuid, $2, $3) ON CONFLICT (root) DO NOTHING", &[&id, &root, &label])
             .await
-            .map_err(StoreError::postgres)?;
-        let row = client.query_one(&format!("SELECT {STORE_COLS} FROM ai.model_store WHERE root = $1"), &[&root]).await.map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
+        let row = client.query_one(&format!("SELECT {STORE_COLS} FROM ai.model_store WHERE root = $1"), &[&root]).await.map_err(cfa4_store::ext::postgres_error)?;
         store_from(&row)
     }
 
     /// The user's stores in the order they were added. A store whose root is not mounted stays here.
     pub async fn stores(&self) -> Result<Vec<ModelStore>, StoreError> {
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let rows = client
             .query(&format!("SELECT {STORE_COLS} FROM ai.model_store ORDER BY created_at, id LIMIT $1"), &[&MAX_ROWS])
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         rows.iter().map(store_from).collect()
     }
 
@@ -490,43 +491,43 @@ impl AiStore {
     pub async fn set_placement(&self, sha256: &str, store_id: &str) -> Result<bool, StoreError> {
         check_sha256("sha256", sha256)?;
         check_uuid("store id", store_id)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let n = client
             .execute(
                 "INSERT INTO ai.model_placement (sha256, store_id) SELECT $1, id FROM ai.model_store WHERE id = $2::text::uuid ON CONFLICT DO NOTHING",
                 &[&sha256, &store_id],
             )
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         if n == 1 {
             return Ok(true);
         }
         let row =
-            client.query_one("SELECT EXISTS (SELECT 1 FROM ai.model_store WHERE id = $1::text::uuid)", &[&store_id]).await.map_err(StoreError::postgres)?;
-        row.try_get(0).map_err(StoreError::postgres)
+            client.query_one("SELECT EXISTS (SELECT 1 FROM ai.model_store WHERE id = $1::text::uuid)", &[&store_id]).await.map_err(cfa4_store::ext::postgres_error)?;
+        row.try_get(0).map_err(cfa4_store::ext::postgres_error)
     }
 
     /// Remove the record that a file lies in a store (after a move or a removal). `true`: it existed.
     pub async fn clear_placement(&self, sha256: &str, store_id: &str) -> Result<bool, StoreError> {
         check_sha256("sha256", sha256)?;
         check_uuid("store id", store_id)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let n = client
             .execute("DELETE FROM ai.model_placement WHERE sha256 = $1 AND store_id = $2::text::uuid", &[&sha256, &store_id])
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         Ok(n == 1)
     }
 
     /// The ids of the stores a file lies in.
     pub async fn placements(&self, sha256: &str) -> Result<Vec<String>, StoreError> {
         check_sha256("sha256", sha256)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let rows = client
             .query("SELECT store_id::text FROM ai.model_placement WHERE sha256 = $1 ORDER BY store_id", &[&sha256])
             .await
-            .map_err(StoreError::postgres)?;
-        rows.iter().map(|r| r.try_get(0).map_err(StoreError::postgres)).collect()
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter().map(|r| r.try_get(0).map_err(cfa4_store::ext::postgres_error)).collect()
     }
 
     /// Record the user's acceptance of a model's terms. The first acceptance stays: a second call
@@ -544,7 +545,7 @@ impl AiStore {
         check_sha256("weight sha256", weight_sha256)?;
         check_text("project", project_ref, 0, 4096)?;
         check_text("commercial warning", commercial_warning, 0, 4096)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         client
             .execute(
                 "INSERT INTO ai.license_acceptance (id, implementation, weight_sha256, project_ref, commercial_warning) \
@@ -552,14 +553,14 @@ impl AiStore {
                 &[&id, &implementation, &weight_sha256, &project_ref, &commercial_warning],
             )
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         let row = client
             .query_one(
                 &format!("SELECT {ACCEPT_COLS} FROM ai.license_acceptance WHERE implementation = $1 AND weight_sha256 = $2 AND project_ref = $3"),
                 &[&implementation, &weight_sha256, &project_ref],
             )
             .await
-            .map_err(StoreError::postgres)?;
+            .map_err(cfa4_store::ext::postgres_error)?;
         acceptance_from(&row)
     }
 
@@ -568,15 +569,15 @@ impl AiStore {
         check_text("implementation", implementation, 1, 128)?;
         check_sha256("weight sha256", weight_sha256)?;
         check_text("project", project_ref, 0, 4096)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         let row = client
             .query_one(
                 "SELECT EXISTS (SELECT 1 FROM ai.license_acceptance WHERE implementation = $1 AND weight_sha256 = $2 AND project_ref IN ('', $3))",
                 &[&implementation, &weight_sha256, &project_ref],
             )
             .await
-            .map_err(StoreError::postgres)?;
-        row.try_get(0).map_err(StoreError::postgres)
+            .map_err(cfa4_store::ext::postgres_error)?;
+        row.try_get(0).map_err(cfa4_store::ext::postgres_error)
     }
 
     /// Take an acceptance back; how many rows were removed.
@@ -584,14 +585,14 @@ impl AiStore {
         check_text("implementation", implementation, 1, 128)?;
         check_sha256("weight sha256", weight_sha256)?;
         check_text("project", project_ref, 0, 4096)?;
-        let client = self.store.client().await?;
+        let client = cfa4_store::ext::client(&self.store).await?;
         client
             .execute(
                 "DELETE FROM ai.license_acceptance WHERE implementation = $1 AND weight_sha256 = $2 AND project_ref = $3",
                 &[&implementation, &weight_sha256, &project_ref],
             )
             .await
-            .map_err(StoreError::postgres)
+            .map_err(cfa4_store::ext::postgres_error)
     }
 }
 

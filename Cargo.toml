@@ -28,6 +28,7 @@ cfa4-time = { path = "crates/time" }
 cfa4-route = { path = "crates/route" }
 cfa4-tasks = { path = "crates/tasks" }
 cfa4-store = { path = "crates/store" }
+cfa4-ai-store = { path = "crates/ai-store" }
 cfa4-conlang = { path = "crates/conlang" }
 cfa4-accel = { path = "crates/accel" }
 cfa4-geom = { path = "crates/geom" }
@@ -100,6 +101,7 @@ cfa4-dcp-validate = { path = "crates/dcp-validate" }
 cfa4-dcp-inspect = { path = "crates/dcp-inspect" }
 cfa4-dcpomatic = { path = "crates/dcpomatic" }
 cfa4-rawadapter = { path = "crates/rawadapter" }
+cfa4-skills = { path = "crates/skills" }
 cfa4-apv = { path = "crates/apv" }
 cfa4-dng = { path = "crates/dng" }
 cfa4-g729 = { path = "crates/g729" }

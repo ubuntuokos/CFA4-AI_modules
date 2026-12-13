@@ -23,6 +23,9 @@ pub enum ModelError {
     /// The same model id is already in the catalogue with another record.
     #[error("model `{0}` is already in the catalogue")]
     Duplicate(String),
+    /// The user has not accepted the model's terms yet; nothing is downloaded.
+    #[error("the terms of model `{0}` are not accepted yet")]
+    NotAccepted(String),
     /// The model is in use and may not be moved or replaced now.
     #[error("model `{0}` is in use")]
     InUse(String),

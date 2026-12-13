@@ -7,6 +7,8 @@ pub enum Lang {
     EnUs,
     /// British English: day/month dates, "pounds and pence".
     EnGb,
+    /// Hungarian: its own pass (`hu.rs`); the English rules below are never used for it.
+    Hu,
 }
 
 /// A piece of a normalized script.
@@ -55,6 +57,9 @@ const MAX_PAUSE_MARKER_BYTES: usize = 64;
 pub fn normalize(text: &str, lang: Lang) -> Result<Vec<Token>, NormalizeError> {
     if text.len() > MAX_INPUT {
         return Err(NormalizeError::TooLong);
+    }
+    if lang == Lang::Hu {
+        return crate::hu::normalize(text);
     }
     let mut out: Vec<Token> = Vec::new();
     let mut pos = 0usize;
@@ -205,7 +210,7 @@ fn peek(s: &str, i: usize) -> Option<char> {
 
 /// `[pause 1s]`, `[pause 500ms]`, `[pause 1.5s]` → a capped pause. Malformed markers
 /// return `None` and fall through to plain text (never an error).
-fn parse_pause(rest: &str) -> Option<(u32, usize)> {
+pub(crate) fn parse_pause(rest: &str) -> Option<(u32, usize)> {
     // search bytes: the 64-byte cut may fall inside a multi-byte character that follows the marker
     let close = rest.as_bytes().iter().take(MAX_PAUSE_MARKER_BYTES).position(|&b| b == b']')?;
     let inner = rest.get(1..close)?.trim();
@@ -488,7 +493,7 @@ fn parse_date(rest: &str, lang: Lang) -> Option<(Vec<Token>, usize)> {
     }
     let (month, day) = match lang {
         Lang::EnUs => (a, b),
-        Lang::EnGb => (b, a),
+        Lang::EnGb | Lang::Hu => (b, a),
     };
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
@@ -518,7 +523,7 @@ fn date_words(month: u64, day: u64, lang: Lang) -> Vec<Token> {
             out.push(Token::Word(month_name.into()));
             out.push(Token::Word(english_ordinal(day)));
         }
-        Lang::EnGb => {
+        Lang::EnGb | Lang::Hu => {
             out.push(Token::Word("the".into()));
             out.push(Token::Word(english_ordinal(day)));
             out.push(Token::Word("of".into()));

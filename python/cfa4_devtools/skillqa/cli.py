@@ -17,7 +17,8 @@ from .errors import SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
 from .gate import load_policy
 from .intake import read_skill
 from .scan import run_scan
-from .validate import DEFAULT_HARNESS, HARNESSES, MODES, diff_findings, validate
+from .harness import HARNESSES
+from .validate import DEFAULT_HARNESS, MODES, diff_findings, validate
 
 ENVELOPE_SCHEMA = "cfa4.skillqa.result/1"
 

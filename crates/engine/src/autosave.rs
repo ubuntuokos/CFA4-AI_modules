@@ -186,6 +186,10 @@ pub struct Preferences {
     pub project_panel: crate::project_panel::ProjectPanelPrefs,
     /// Media Browser: Favorites, recent directories, file types, view, columns.
     pub media_browser: crate::media_browser::MediaBrowserPrefs,
+    /// Model Manager: the model store roots the user chose (no default; an unmounted root stays listed).
+    pub model_stores: Vec<String>,
+    /// Model Manager: the terms the user accepted (one time per model and weights hash).
+    pub model_acceptances: cfa4_ai_models::Acceptances,
 }
 
 impl Default for Preferences {
@@ -216,6 +220,8 @@ impl Default for Preferences {
             control_surfaces: Default::default(),
             project_panel: Default::default(),
             media_browser: Default::default(),
+            model_stores: Vec::new(),
+            model_acceptances: Default::default(),
         }
     }
 }

@@ -1,0 +1,473 @@
+# CFA4 AI: nyelv x modul lefedettség (a CFA4-AI-NYELVI-LEFEDETTSEG terv 3. fejezetének gépi másolata).
+# Nyelvlista forrása: CFA4-editor python/cfa4_qt/i18n.py LANGUAGES (2026-12-12). Ha ott új nyelv kerül be,
+# ide is új blokk kell; ezt python/tests/test_ai_language_coverage.py ellenőrzi.
+# Állapot: full = van modell a nyelvre; unmeasured = van, de a minőség mérés nélkül nem állítható (NY-4);
+# partial = kerülőúttal; planned = a terv szerint még nincs megvalósítva; none = nincs modell. partial/none/planned: note kötelező.
+# Modulok: asr, word_timing, forced_align, translation, tts_voice, tts_text.
+schema_version = 1
+source = "CFA4-editor i18n.py LANGUAGES, 2026-12-12"
+
+[[language]]
+code = "en"
+name = "English (US)"
+
+asr = "full"
+word_timing = "full"
+forced_align = "full"
+forced_align_note = "F3 wav2vec2"
+translation = "full"
+tts_voice = "full"
+tts_text = "full"
+tts_text_note = "tts-text Lang::EnUs/EnGb"
+
+[[language]]
+code = "en-gb"
+name = "English (UK)"
+
+asr = "full"
+word_timing = "full"
+forced_align = "full"
+forced_align_note = "F3 wav2vec2"
+translation = "full"
+tts_voice = "full"
+tts_text = "full"
+tts_text_note = "tts-text Lang::EnUs/EnGb"
+
+[[language]]
+code = "en-au"
+name = "English (AU)"
+
+asr = "full"
+word_timing = "full"
+forced_align = "full"
+forced_align_note = "F3 wav2vec2"
+translation = "full"
+tts_voice = "partial"
+tts_voice_note = "nincs AU hang; en-GB hang"
+tts_text = "partial"
+tts_text_note = "en-GB szabály"
+
+[[language]]
+code = "hu"
+name = "Magyar"
+
+asr = "unmeasured"
+word_timing = "unmeasured"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "de"
+name = "Deutsch"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "es"
+name = "Español"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "fr"
+name = "Français"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "it"
+name = "Italiano"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "pt-br"
+name = "Português (Brasil)"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "id"
+name = "Bahasa Indonesia"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "ja"
+name = "日本語"
+
+asr = "unmeasured"
+word_timing = "unmeasured"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "ko"
+name = "한국어"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "zh-cn"
+name = "简体中文"
+
+asr = "unmeasured"
+word_timing = "unmeasured"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "zh-hant"
+name = "繁體中文"
+
+asr = "partial"
+asr_note = "Whisper zh; írásrendszer-átalakítás kell"
+word_timing = "partial"
+word_timing_note = "Whisper zh; írásrendszer-átalakítás kell"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "partial"
+translation_note = "MADLAD zh; írásrendszer-átalakítás (OpenCC jelölt) kell"
+tts_voice = "partial"
+tts_voice_note = "csak zh_CN hang + szöveg-átalakítás"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "ru"
+name = "Русский"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "uk"
+name = "Українська"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "pl"
+name = "Polski"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "tr"
+name = "Türkçe"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "nl"
+name = "Nederlands"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "cs"
+name = "Čeština"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "vi"
+name = "Tiếng Việt"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "el"
+name = "Ελληνικά"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "sv"
+name = "Svenska"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "sr-latn"
+name = "Srpski (latinica)"
+
+asr = "partial"
+asr_note = "Whisper sr; cirill-latin átírás kell"
+word_timing = "partial"
+word_timing_note = "Whisper sr; cirill-latin átírás kell"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "partial"
+translation_note = "MADLAD sr; cirill-latin átírás kell"
+tts_voice = "partial"
+tts_voice_note = "sr_RS hang + átírás"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "bg"
+name = "Български"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "ka"
+name = "ქართული"
+
+asr = "unmeasured"
+word_timing = "unmeasured"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "da"
+name = "Dansk"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "fi"
+name = "Suomi"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "lt"
+name = "Lietuvių"
+
+asr = "unmeasured"
+word_timing = "unmeasured"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "hr"
+name = "Hrvatski"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "none"
+tts_voice_note = "nincs Kokoro-, Piper- vagy MMS-TTS-hang; jelölt: SpeechT5-hr, Coqui VITS hr (D3')"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "kk"
+name = "Қазақ тілі"
+
+asr = "unmeasured"
+word_timing = "unmeasured"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "sl"
+name = "Slovenščina"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "et"
+name = "Eesti"
+
+asr = "unmeasured"
+word_timing = "unmeasured"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "sr"
+name = "Српски (ћирилица)"
+
+asr = "full"
+word_timing = "full"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"
+
+[[language]]
+code = "te"
+name = "తెలుగు"
+
+asr = "unmeasured"
+word_timing = "unmeasured"
+forced_align = "planned"
+forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
+translation = "full"
+tts_voice = "full"
+tts_text = "planned"
+tts_text_note = "a tts-text csak angolul tud (NY-2)"

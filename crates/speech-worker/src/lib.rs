@@ -14,6 +14,13 @@
 //! * `run.params`: `language` (string, optional), `diarize` (bool, default true),
 //!   `max_speakers` (1..=64, default 6).
 //!
+//! * `silero-vad` (AI-MOVE 2a, VAD): `run.inputs.audio` as above; `run.outputs.vad` is a `json`
+//!   buffer holding `{"window_samples":512,"sample_rate":16000,"probabilities":[..],"voiced":[..],
+//!   "silence":[{"start":ticks,"duration":ticks}]}` (the model's 32 ms windows, hysteresis flags,
+//!   and the silent regions of `cfa4_speech::vad::silence_regions_from_voiced`). `run.params`:
+//!   `min_silence` seconds (default 0.5), `padding` seconds (default 0.1). The model is the
+//!   user's own download (`silero-vad` in the models directory); a missing one is `model_missing`.
+//!
 //! Single job at a time; `cancel` is not offered (features: `progress` only).
 
 use std::collections::BTreeMap;
@@ -39,6 +46,44 @@ pub const MAX_OUTPUT_BYTES: u64 = 64 << 20;
 /// Loads the transcriber of catalogue model `id` from the models directory.
 pub type Loader = dyn Fn(&Path, &str) -> Result<Arc<dyn Transcriber>, SpeechError>;
 
+/// The Silero VAD model id (`cfa4_speech::vad::silero::MODEL.id`), also an `impl` id of this worker.
+pub const VAD_ID: &str = "silero-vad";
+
+/// A speech detector: speech probability per [`cfa4_speech::vad::silero::WINDOW`]-sample window.
+pub trait VoiceDetector: Send + Sync {
+    /// Probability of every window of `audio` (16 kHz mono), the last one zero padded.
+    ///
+    /// # Errors
+    /// The model failed.
+    fn probabilities(&self, audio: &[f32]) -> Result<Vec<f32>, SpeechError>;
+}
+
+/// Loads the voice detector from the models directory.
+pub type VadLoader = dyn Fn(&Path) -> Result<Arc<dyn VoiceDetector>, SpeechError>;
+
+#[cfg(feature = "silero")]
+impl VoiceDetector for cfa4_speech::vad::silero::SileroVad {
+    fn probabilities(&self, audio: &[f32]) -> Result<Vec<f32>, SpeechError> {
+        Self::probabilities(self, audio)
+    }
+}
+
+/// The Silero VAD model of the models directory (feature `silero`).
+///
+/// # Errors
+/// `NotInstalled` when the model is not downloaded (or modified), `Unavailable` without the feature.
+pub fn load_silero(models_dir: &Path) -> Result<Arc<dyn VoiceDetector>, SpeechError> {
+    #[cfg(feature = "silero")]
+    {
+        Ok(Arc::new(cfa4_speech::vad::silero::SileroVad::load(models_dir)?))
+    }
+    #[cfg(not(feature = "silero"))]
+    {
+        let _ = models_dir;
+        Err(SpeechError::Unavailable("built without the `silero` feature".into()))
+    }
+}
+
 /// Failure that ends the session (not a job error, those are protocol `error` messages).
 #[derive(Debug)]
 pub enum ServeError {
@@ -63,6 +108,8 @@ impl From<ProtocolError> for ServeError {
 
 struct Session<'a> {
     loader: &'a Loader,
+    vad_loader: &'a VadLoader,
+    vads: BTreeMap<String, Arc<dyn VoiceDetector>>,
     shm_dir: &'a Path,
     next_id: u64,
     loaded: BTreeMap<String, Arc<dyn Transcriber>>,
@@ -76,9 +123,17 @@ fn error(id: u64, reply_to: u64, job: Option<String>, code: ErrorCode, message: 
 ///
 /// # Errors
 /// A transport or framing failure; job failures are answered with `error` messages instead.
-pub fn serve<R: BufRead, W: Write>(reader: R, mut writer: W, loader: &Loader, shm_dir: &Path) -> Result<(), ServeError> {
+pub fn serve<R: BufRead, W: Write>(reader: R, writer: W, loader: &Loader, shm_dir: &Path) -> Result<(), ServeError> {
+    serve_with_vad(reader, writer, loader, &load_silero, shm_dir)
+}
+
+/// [`serve`] with an explicit voice-detector loader (tests use a fixed one).
+///
+/// # Errors
+/// A transport or framing failure; job failures are answered with `error` messages instead.
+pub fn serve_with_vad<R: BufRead, W: Write>(reader: R, mut writer: W, loader: &Loader, vad_loader: &VadLoader, shm_dir: &Path) -> Result<(), ServeError> {
     let mut reader = MessageReader::new(reader);
-    let mut s = Session { loader, shm_dir, next_id: 1, loaded: BTreeMap::new() };
+    let mut s = Session { loader, vad_loader, vads: BTreeMap::new(), shm_dir, next_id: 1, loaded: BTreeMap::new() };
     while let Some(msg) = reader.next_message()? {
         if let Err(e) = validate(&msg) {
             let reply = error(s.id(), msg.id(), None, ErrorCode::Protocol, e.to_string());
@@ -120,7 +175,7 @@ impl Session<'_> {
                         version: env!("CARGO_PKG_VERSION").into(),
                         license: Some("GPL-3.0-or-later".into()),
                     },
-                    impls: cfa4_speech::models::catalogue().iter().map(|m| m.id.to_string()).collect(),
+                    impls: cfa4_speech::models::catalogue().iter().map(|m| m.id.to_string()).chain(std::iter::once(VAD_ID.to_string())).collect(),
                     limits: Limits { max_jobs: 1, max_buffer_bytes: Some(MAX_AUDIO_BYTES) },
                     devices: Some(vec![Device::Cpu]),
                     features: Some(vec![Feature::Progress]),
@@ -134,6 +189,15 @@ impl Session<'_> {
                 let Some(dir) = l.weights_dir.as_deref() else {
                     return Ok(vec![error(self.id(), l.id, None, ErrorCode::InvalidInput, "`weights_dir` is required")]);
                 };
+                if l.implementation == VAD_ID {
+                    return Ok(match (self.vad_loader)(Path::new(dir)) {
+                        Ok(v) => {
+                            self.vads.insert(VAD_ID.to_string(), v);
+                            vec![Message::Loaded(Loaded { id: self.id(), reply_to: l.id, implementation: l.implementation, vram_mb: 0 })]
+                        }
+                        Err(e) => vec![error(self.id(), l.id, None, speech_code(&e), e.to_string())],
+                    });
+                }
                 match (self.loader)(Path::new(dir), &l.implementation) {
                     Ok(t) => {
                         self.loaded.insert(l.implementation.clone(), t);
@@ -144,12 +208,14 @@ impl Session<'_> {
             }
             Message::Unload(u) => {
                 self.loaded.remove(&u.implementation);
+                self.vads.remove(&u.implementation);
                 vec![self.stats(Some(u.id))]
             }
             Message::Run(r) => self.run(r, w)?,
             Message::Cancel(c) => vec![error(self.id(), c.id, Some(c.job), ErrorCode::Unsupported, "cancel is not supported; the job runs to its end")],
             Message::Shutdown(_) => {
                 self.loaded.clear();
+                self.vads.clear();
                 Vec::new()
             }
             other => vec![error(self.id(), other.id(), None, ErrorCode::Protocol, format!("unexpected `{}` from the host", other.kind()))],
@@ -157,13 +223,16 @@ impl Session<'_> {
     }
 
     fn stats(&mut self, reply_to: Option<u64>) -> Message {
-        let loaded = self.loaded.keys().map(|k| Residency { implementation: k.clone(), device: Device::Cpu, vram_mb: 0 }).collect();
+        let loaded = self.loaded.keys().chain(self.vads.keys()).map(|k| Residency { implementation: k.clone(), device: Device::Cpu, vram_mb: 0 }).collect();
         Message::Stats(Stats { id: self.id(), reply_to, loaded, rss_mb: None })
     }
 
     fn run<W: Write>(&mut self, r: Run, w: &mut W) -> Result<Vec<Message>, ServeError> {
         let job = Some(r.job.clone());
         let fail = |s: &mut Self, code, m: String| Ok(vec![error(s.id(), r.id, job.clone(), code, m)]);
+        if let Some(v) = self.vads.get(&r.implementation).cloned() {
+            return self.run_vad(&r, &v);
+        }
         let Some(t) = self.loaded.get(&r.implementation).cloned() else {
             return fail(self, ErrorCode::Unsupported, format!("`{}` is not loaded", r.implementation));
         };
@@ -232,6 +301,78 @@ impl Session<'_> {
             watermarked: None,
         })])
     }
+}
+
+impl Session<'_> {
+    fn run_vad(&mut self, r: &Run, vad: &Arc<dyn VoiceDetector>) -> Result<Vec<Message>, ServeError> {
+        let job = Some(r.job.clone());
+        let fail = |s: &mut Self, code, m: String| Ok(vec![error(s.id(), r.id, job.clone(), code, m)]);
+        let (Some(input), Some(output)) = (r.inputs.get("audio"), r.outputs.get("vad")) else {
+            return fail(self, ErrorCode::InvalidInput, "needs the `audio` input and the `vad` output".into());
+        };
+        if input.kind != BufferKind::Audio || input.format != Some(PixelFormat::PcmF32) || output.kind != BufferKind::Json {
+            return fail(self, ErrorCode::InvalidInput, "`audio` must be an audio pcm-f32 buffer and `vad` a json buffer".into());
+        }
+        let params = match silence_params(&r.params) {
+            Ok(p) => p,
+            Err(m) => return fail(self, ErrorCode::InvalidInput, m),
+        };
+        let audio = match read_audio(self.shm_dir, input) {
+            Ok(a) => a,
+            Err(m) => return fail(self, ErrorCode::InvalidInput, m),
+        };
+        let started = Instant::now();
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| vad.probabilities(&audio)));
+        let probabilities = match outcome {
+            Ok(Ok(p)) => p,
+            Ok(Err(e)) => return fail(self, speech_code(&e), e.to_string()),
+            Err(_) => return fail(self, ErrorCode::ModelError, "the model stopped unexpectedly".into()),
+        };
+        let voiced = cfa4_speech::vad::silero::voiced(&probabilities);
+        let silence: Vec<serde_json::Value> = cfa4_speech::vad::silence_regions_from_voiced(&voiced, VAD_WINDOW, audio.len(), &params)
+            .into_iter()
+            .map(|(start, duration)| serde_json::json!({ "start": start, "duration": duration }))
+            .collect();
+        let json = match serde_json::to_vec(&serde_json::json!({
+            "window_samples": VAD_WINDOW,
+            "sample_rate": 16_000,
+            "probabilities": probabilities,
+            "voiced": voiced,
+            "silence": silence,
+        })) {
+            Ok(j) => j,
+            Err(e) => return fail(self, ErrorCode::ModelError, e.to_string()),
+        };
+        let written = match write_output(self.shm_dir, output, &json) {
+            Ok(n) => n,
+            Err(m) => return fail(self, ErrorCode::InvalidInput, m),
+        };
+        let mut out = output.clone();
+        out.len = written;
+        let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        Ok(vec![Message::Result(RunResult {
+            id: self.id(),
+            reply_to: r.id,
+            job: r.job.clone(),
+            outputs: BTreeMap::from([("vad".to_string(), out)]),
+            metrics: Some(Metrics { elapsed_ms: Some(elapsed), peak_vram_mb: None }),
+            watermarked: None,
+        })])
+    }
+}
+
+/// Samples per detector window (Silero: 512, 32 ms at 16 kHz).
+const VAD_WINDOW: usize = cfa4_speech::vad::silero::WINDOW;
+
+fn silence_params(p: &cfa4_ai_protocol::Params) -> Result<cfa4_speech::vad::SilenceParams, String> {
+    let mut o = cfa4_speech::vad::SilenceParams::default();
+    for (key, slot) in [("min_silence", &mut o.min_silence), ("padding", &mut o.padding)] {
+        if let Some(v) = p.get(key) {
+            let s = v.as_f64().filter(|s| s.is_finite() && (0.0..=3600.0).contains(s)).ok_or(format!("`{key}` must be 0..=3600 seconds"))?;
+            *slot = cfa4_speech::seconds_tick(s);
+        }
+    }
+    Ok(o)
 }
 
 fn speech_code(e: &SpeechError) -> ErrorCode {

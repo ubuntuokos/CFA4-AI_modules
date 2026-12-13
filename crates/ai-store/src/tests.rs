@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::testdb::{count, setup};
+use cfa4_store::testdb::{count, setup};
 
 const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const SHA_B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -168,7 +168,7 @@ async fn the_ai_schema_migrates_back_and_forth() {
 
 #[tokio::test]
 async fn without_a_server_the_ai_store_reports_unavailable() {
-    use crate::{ErrorCode, StoreConfig};
+    use cfa4_store::{ErrorCode, StoreConfig};
     let config = StoreConfig { host: "/nonexistent/cfa4-socket".into(), connect_timeout_ms: 200, ..StoreConfig::default() };
     assert!(matches!(Store::connect(&config).await, Err(StoreError::Unavailable { code: ErrorCode::DbServerMissing, .. })));
 }
