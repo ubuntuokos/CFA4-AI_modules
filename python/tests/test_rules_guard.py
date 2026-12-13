@@ -603,8 +603,8 @@ def test_redirection_after_the_conda_word(tmp_path: Path, text: str, rules: list
 @pytest.mark.parametrize(
     ("text", "rules"),
     [
-        ("echo ok &>/tmp/log mamba shell hook\n", []),
-        ("echo ok &>>/tmp/log mamba shell hook\n", []),
+        ("#!/bin/bash\necho ok &>/tmp/log mamba shell hook\n", []),
+        ("#!/bin/bash\necho ok &>>/tmp/log mamba shell hook\n", []),
         ("&>/tmp/log conda info --base\n", ["R5.6"]),
         ("echo ok & mamba shell hook\n", ["R5.6"]),
     ],
@@ -612,4 +612,32 @@ def test_redirection_after_the_conda_word(tmp_path: Path, text: str, rules: list
 )
 def test_both_streams_redirection_is_not_a_separator(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        ("scripts/dev/a.sh", "#!/bin/sh\necho ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("scripts/dev/b.sh", "#!/usr/bin/env bash\necho ok &>/tmp/log mamba shell hook\n", []),
+        ("scripts/dev/c.sh", "echo ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("Makefile", "all:\n\techo ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("Makefile", "SHELL := /bin/bash\nall:\n\techo ok &>/tmp/log mamba shell hook\n", []),
+        (".github/workflows/w.yml", "jobs:\n  a:\n    steps:\n      - run: echo ok &>/tmp/log mamba shell hook\n", []),
+        ("scripts/dev/d.sh", "#!/bin/sh\necho ok &>/tmp/log curl -LO https://example.org/ffmpeg.tar.xz\n", ["R5.11"]),
+        ("scripts/dev/e.sh", "#!/bin/bash\necho ok &>/tmp/log curl -LO https://example.org/ffmpeg.tar.xz\n", []),
+    ],
+    ids=[
+        "sh-shebang",
+        "bash-shebang",
+        "unknown-shell",
+        "makefile-sh",
+        "makefile-bash",
+        "workflow-bash",
+        "sh-curl",
+        "bash-curl",
+    ],
+)
+def test_ampersand_redirect_follows_the_shell(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
     assert _rules(repo) == rules

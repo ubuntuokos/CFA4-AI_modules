@@ -338,7 +338,12 @@ class _Scope:
 
 
 def command_segments(
-    line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False, first: bool = False
+    line: str,
+    tools: frozenset[str],
+    needs_argument: bool = False,
+    makefile: bool = False,
+    first: bool = False,
+    bash: bool = True,
 ) -> list[tuple[int, int]]:
     """The simple commands on the line whose command word is one of `tools`: (start, end) indexes into the
     line, from that word to the end of its command.
@@ -479,8 +484,8 @@ def command_segments(
             add("")
             in_double = True
             i += 1
-        elif (c in "<>" or text.startswith("&>", i)) and not text.startswith("(", i + 1 + (c == "&")):
-            # `&>`/`&>>` redirect both streams: not a command separator like a lone `&`.
+        elif (c in "<>" or (bash and text.startswith("&>", i))) and not text.startswith("(", i + 1 + (c == "&")):
+            # In bash `&>`/`&>>` redirect both streams; in a POSIX sh (dash) the `&` ends the command.
             # A redirection (`>`, `2>>`, `>&2`, `<<EOF`): its operator and target are not command words, but
             # a substitution in the target still runs (`>"$(conda info --base)/log"`). `<(…)`/`>(…)` run
             # their command and are read as a subshell.
@@ -509,9 +514,36 @@ def command_segments(
     return segments
 
 
-def runs_command(line: str, tools: frozenset[str], needs_argument: bool = False, makefile: bool = False) -> bool:
-    """Whether one of `tools` is the command word of a simple command on the line (see command_segments)."""
-    return bool(command_segments(line, tools, needs_argument, makefile, first=True))
+def runs_command(
+    line: str,
+    tools: frozenset[str],
+    needs_argument: bool = False,
+    makefile: bool = False,
+    dialects: tuple[bool, ...] = (True,),
+) -> bool:
+    """Whether one of `tools` is the command word of a simple command on the line (see command_segments), in any
+    of the shell dialects (`True` = bash, `False` = POSIX sh)."""
+    return any(command_segments(line, tools, needs_argument, makefile, first=True, bash=bash) for bash in dialects)
+
+
+def shell_dialects(path: str, text: str) -> tuple[bool, ...]:
+    """The shells a file's commands may run in (`True` = bash, `False` = POSIX sh such as dash), so `&>` is read
+    as each of them would: a bash or sh shebang decides; workflow `run:` steps default to bash, Makefiles and
+    Dockerfiles to /bin/sh; otherwise (or with a mix) both readings are checked, the stricter one winning.
+    """
+    name = path.rsplit("/", 1)[-1].lower()
+    first = text.split("\n", 1)[0]
+    if first.startswith("#!"):
+        words = first[2:].replace("/", " ").split()
+        if any(word in ("bash", "zsh") for word in words):
+            return (True,)
+        if any(word in ("sh", "dash", "ash") for word in words):
+            return (False,)
+    if path.startswith(".github/workflows/") and name.endswith((".yml", ".yaml")):
+        return (True,) if not re.search(r"^\s*shell:\s*sh\b", text, re.MULTILINE) else (True, False)
+    if is_makefile(name) or name == "dockerfile":
+        return (True,) if re.search(r"^\s*SHELL\s*:?=.*\bbash\b", text, re.MULTILINE) else (False,)
+    return (True, False)
 
 
 def gh_tokens(args: str) -> list[str]:
@@ -650,13 +682,24 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
     name = path.rsplit("/", 1)[-1].lower()
     script = name.endswith(SCRIPT_SUFFIXES) or name == "dockerfile" or is_makefile(name)
     path_names_ffmpeg = "ffmpeg" in path.lower()
+    dialects = shell_dialects(path, text)
     for lineno, raw in logical_lines(text):
         # In scripts and config files a comment is not run, so it is not a download; a redirection target is
         # kept, because it can run one (`>"$(curl …)"`).
         line = strip_comments(raw) if script else raw
         line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in line.lower()
         # The curl/wget commands of the line; a URL inside one belongs to that download only.
-        fetches = command_segments(line, FETCH_TOOLS, makefile=is_makefile(name)) if script else []
+        fetches = (
+            sorted(
+                {
+                    seg
+                    for bash in dialects
+                    for seg in command_segments(line, FETCH_TOOLS, makefile=is_makefile(name), bash=bash)
+                }
+            )
+            if script
+            else []
+        )
         fetch_names = names_ffmpeg(line, fetches)
         releases = list(RELEASE_URL.finditer(line))
         release_in_fetch = enclosing_flags([m.start() for m in releases], fetch_names)
@@ -721,12 +764,17 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
 
 def check_conda(path: str, text: str) -> list[Finding]:
     makefile = is_makefile(path.rsplit("/", 1)[-1].lower())
+    dialects = shell_dialects(path, text)
     findings: list[Finding] = []
     for lineno, raw in logical_lines(text):
         # A comment (`# Previously: conda install numpy`) does not run; quoted text and redirection targets
         # (which can run a substitution) are kept (the stricter reading).
         line = strip_comments(raw)
-        if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
+        if (
+            CONDA_CMD.search(line)
+            or runs_command(line, CONDA_TOOLS, True, makefile, dialects)
+            or CONDA_ACTION.search(line)
+        ):
             findings.append(Finding("R5.6", path, "conda/mamba is never used", lineno))
     return findings
 
