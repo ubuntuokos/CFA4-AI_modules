@@ -1,0 +1,237 @@
+# CFA4-AI-JOBS-001 – a `cfa4-ai-jobs` crate terve
+
+> **Állapot:** TERVJAVASLAT 1.2-draft (tulajdonosi jóváhagyásra vár) · **Dátum:** 2026-12-14 · **Jelleg:** terv. Kódot nem módosít, folyamatot nem indít, crate-et nem hoz létre.
+> **Példányok:** ez a fájl a `ubuntuokos/CFA4-AI_modules` és a `ubuntuokos/CFA4-editor` repó `docs/plans/` mappájában él, azonos tartalommal. A szinkront kézzel kell tartani; ha a két példány eltér, a frissebb a mérvadó (tulajdonosi döntés, 2026-12-14).
+> **Alap:** `CFA4-PRAISONAI-AGENT-001-ERTEKELES` (2026-12-14), `CFA4-AI_modules` @ `3e2dc5e` (2026-12-14), `CFA4-editor` @ `main` (2026-12-14), `ADR-0008-ai-processing-layer.md`, `ADR-0017-context-budget.md`, `CFA4-PG-ALLAPOT-ES-ELOREHOZAS-2026-11-27.md`, `CFA4-DATA-PG-001-1.0.md`, `CFA4-TASKSTORE-PG-001.md`.
+> **Beolvasztva:** a bírálat 4.2 pontjában javasolt `CFA4-AI-AGENT-001`. Nem készül külön agent-terv; az agent-réteg a 10. pont.
+
+---
+
+## 0. Vezetői összefoglaló
+
+1. Az AI-régió hiányzó crate-je a `cfa4-ai-jobs`. Az `ADR-0008` crate-táblájának 3. sora kijelöli: „Feladattervező | `cfa4-ai-jobs` | L2”.
+2. A crate ma nem létezik. A `crates/tasks/README.md` és a `crates/tasks/src/lib.rs` fejléce nevezi meg kliensként; a `xtask/src/main.rs` LAYERS táblájában nincs sora.
+3. **A munkát két repó adja.** Az AI-crate-ek (`ai-runtime-api`, `ai-service`, `ai-store`, `ai-model-registry`, `ai-models`, `ai-llmfit`, `magnitude-adapter`) csak a `CFA4-AI_modules`-ban vannak. A közös szolgáltatások (`tasks`, `store`, `audit`, `approval`, `ctx`, `gate`, `plan-review`, `engine`) a `CFA4-editor`-ban vannak. A crate mindkettőre épít, ezért a függőség formája döntés (D9).
+4. **A jóváhagyás már kész.** A `cfa4-approval` crate (L2) tartja a hat állapotot és az írásvédett naplót, a szabályával: „only a person approves (an agent, a run or the system never writes APPROVED)”. A crate nem hoz létre új jóváhagyást, hanem ezt használja.
+5. **A kimenet-költségvetés már kész.** A `cfa4-ctx` (L2, C1) adja a `Budget`-et, a `HandleStore`-t és a `CtxRef`-et. A crate ezt használja, nem épít újat.
+6. **A tároló már kész.** A `tasks` séma v1–v6 (`checkpoint`, `run_history` is) és az `ai` séma (`ai.job`) létezik. Az `ai.job`-ot ma senki nem írja: ezért nyitott a PG-3 kapu, és ezért kell ez a crate.
+7. A hiányzó képesség nem az LLM-hívás (az kész), hanem a végrehajtási réteg: agent-szerep, döntési hurok, a jóváhagyás bekötése, handoff, folytatás.
+
+---
+
+## 1. Kiindulás (ellenőrzött tények)
+
+Ellenőrizve 2026-12-14-én, helyi klónban.
+
+| Tény | Bizonyíték |
+|---|---|
+| `cfa4-ai-jobs` az ADR-0008 3. komponense, L2 | `CFA4-AI_modules`: `docs/adr/ADR-0008-ai-processing-layer.md`, crate-tábla 3. sor |
+| A crate nem létezik | egyik repó `crates/` listájában sincs `ai-jobs`; a LAYERS táblában nincs sor |
+| Kliensként nevezik meg | `CFA4-AI_modules/crates/tasks/README.md` 4–5. sor; `src/lib.rs` 6. sor |
+| Az AI al-fázisok a crate-hez tartoznak | `crates/tasks/src/queue.rs` 10–12. sor: „AI sub-phases (`preparing_model`, `loading`) belong to `cfa4-ai-jobs`” |
+| A crate adja a számokat a tervezőnek | `crates/tasks/src/plan.rs` 1–10. sor: a kliens (`cfa4-ai-jobs`, render, proxies) oldja fel a számokat, plain `ExecutionPath`-okat ad |
+| A `tasks` séma kész (v1–v6) | `crates/store/src/migrate.rs`: `task`, `transition`, `outbox`, v4 `schedule`/`checkpoint`/`estimate`/`run_history`, v6 `session_task` |
+| Az `ai` séma kész | `crates/store/src/migrate.rs`: `ai.job` (`task_id UNIQUE`, `capability`, `implementation`, `route_decision`), `ai.model*`, `ai.license_acceptance`; írás: `crates/ai-store/src/lib.rs` `NewAiJob`, `put_job` (hívó nélkül) |
+| A folytatás mechanizmusa kész | `TaskStore::checkpoint_keyed`, `record_run`, `runs_for`, `current_estimate`; a `queue` bérlete folytat, nem indít újra |
+| A minta, amit követni kell | `crates/tasks/src/index.rs`: `IndexJob` + `IndexStage` + `resume_stage(task)` |
+| A motor kliens-oldala kész | `crates/engine/src/task_host.rs`: `admit`, `end`, `decide`, `preview`, `fit`, `schedule`, `set_journal`; napló: `TaskJournal` |
+| A parancsok megvannak | `crates/engine/src/commands.rs`: `tasks.list`, `tasks.decide` (`runNow|nextSlot|cancel`), `tasks.check`; minta: `cmd!`/`query!` |
+| **A jóváhagyás kész** | `CFA4-editor/crates/approval/README.md` és `src/lib.rs`: `ApprovalStatus` (DRAFT, PENDING_REVIEW, APPROVED, REJECTED, SUPERSEDED, QUARANTINED), `ApprovalLedger`, `ApprovalRecord`, `Approved` token, `Actor`; „only a person approves” |
+| **A kimenet-költségvetés kész** | `CFA4-editor/crates/ctx/src/lib.rs`: `Budget`, `classify`, `Applied`, `Envelope`, `HandleStore`, `CtxRef` (`ctx://`), lapozás |
+| **A kapu-réteg kész** | `CFA4-editor/crates/gate/README.md`: hét szakasz, `approval_input` az S1 jóváhagyási rekordhoz |
+| Az audit lánc kész | `crates/audit/src/lib.rs`: RFC 8785 szűkített formája, `SHA-256("cfa4-audit/v1"‖0x00‖canonical)`, `prev_hash` lánc |
+| A homokozó profiljai | `crates/sandbox/src/profile.rs`: 9 `ProcessKind`; **agent-host nincs köztük** |
+| Az `ai-service` csak szállító | `CFA4-AI_modules/crates/ai-service/src/api.rs`: 11 útvonal, csak inference; licenc-útvonal szándékosan nincs (R5.12) |
+| Az `ai.*` motorparancs nincs | `crates/engine/src/commands.rs`: nincs `ai.*` parancs; a `cfa4-route` `ai` családja csak útvonalválasztás |
+
+**Pontosítás az 1.0-hoz képest:** a `checkpoint`/`run_history` táblák nem hiányoznak (v4 kész); a bekötés helye nem az `ai-service`; a `crates/skills` fejlesztői készség-ellenőrző, nem futásidejű eszköztár.
+
+---
+
+## 2. A két repó felosztása
+
+| Hol | Mi van ott | A crate mit használ belőle |
+|---|---|---|
+| `CFA4-AI_modules` | `ai-runtime-api`, `ai-service`, `ai-store`, `ai-model-registry`, `ai-models`, `ai-llmfit`, `magnitude-adapter`, `tasks`, `store`, `audit`, `sandbox`, `engine` (régebbi példányok), AI ADR-0008, ADR-0017 | `InferenceRuntime`, `ModelRegistry`, `NewAiJob`/`put_job`, `cfa4_tasks` |
+| `CFA4-editor` | `tasks`, `store`, `audit`, `approval`, `ctx`, `gate`, `plan-review`, `redline`, `engine`, `route`, `sandbox`, `automation` — AI-crate nincs | `ApprovalLedger`, `Budget`/`CtxRef`, `TaskHost`, `checkpoint_keyed`, `run_history` |
+
+Következmények:
+
+- A `tasks`/`store`/`engine` **mindkét** repóban létezik, eltérő állapotban. D7 szerint a frissebb példány a mérvadó, fájlonként összevetve. A sekély klón minden fájlra a csúcs commit dátumát adja, ezért az összevetés előtt `git fetch --unshallow` kell.
+- A `cfa4-ai-jobs` az AI-repóba kerül, de három dolgot csak az editor ad: jóváhagyás, költségvetés, DB-vezérelt `TaskHost`. Ennek formája nyitott döntés (D9).
+
+---
+
+## 3. Alapdöntések
+
+- **D-A Réteg és portok.** A crate L2. Három port: `AiJobStore` (az `ai.job` sora; a `cfa4-ai-store` felületét követi), `JobJournal` (write-behind, a `TaskJournal` szerződésével: soha nem blokkol, soha nem bukik el), `ToolHost` (eszközhívás parancs-id szerint).
+- **D-B Nincs új Tool Broker.** Az eszközlista az engine parancsregisztrumából jön. A hosszú hívásra az `automation` `LONG_COMMANDS` + `wait: true` + progress minta érvényes.
+- **D-C Tárolás.** Az adatbázist csak a `cfa4-store`/`cfa4-ai-store` éri el; a crate porton kér, a bekötést az alkalmazás végzi.
+- **D-D Nincs új tábla.** Futásállapot: `tasks.task.doc` (`jsonb`) + `ai.job`. Folytatás: `tasks.checkpoint`. Előzmény: `tasks.run_history`. A crate csak ír ezekbe.
+- **D-E Agent-definíció.** Fájl-alapú TOML manifest, verziókezelve; nem adatbázis-tábla.
+- **D-F Egy terv-azonosító.** A bírálat `CFA4-AI-AGENT-001` javaslata ide olvad (10. pont).
+- **D-G Jóváhagyás a meglévő naplóval.** A lépés-szintű jóváhagyás a `cfa4-approval` `ApprovalLedger`-ére megy: a crate `PENDING_REVIEW` állapotba tesz, és **személy** hagyja jóvá. A crate soha nem ír `APPROVED`-ot, és nem ad `Approved` tokent magától.
+- **D-H Kimenet-költségvetés a meglévő crate-tel.** A korlát a `cfa4-ctx` `Budget`-je; a crate csak kéri és méri, a vágást a szállítási réteg (`automation`) végzi.
+
+---
+
+## 4. A crate tartalma (modulok)
+
+| Modul | Tartalom | Mire épül |
+|---|---|---|
+| `job` | `AiJobSpec`: `capability`, `implementation`, `task_id` (`<prefix>-<uuid>-<n>` minta), `route_decision` | `NewAiJob`, `IndexJob` |
+| `agent` | Manifest: szerep, instrukció, engedélyezett eszköz-idek, modell, korlátok; betöltés, validálás | `serde`, `ModelManifest` |
+| `step` | Egy lépés: megfigyelés, modellválasz, eszközhívás kérése és eredménye | `InferenceRequest`/`InferenceResponse` |
+| `run` | Hurok és állapotgép (5. pont); korlátok kényszerítése | `CancellationToken`, `plan::Job` |
+| `approval` | Bekötés a `cfa4-approval`-ba: `ApprovalRecord`, `ApprovalStatus`, várakozás, lejárat | `cfa4-approval` (L2) |
+| `handoff` | Átadás: állapot, felelősség, visszaadás | `run_history` |
+| `plan` | A `cfa4_tasks::plan::plan` bemenete: `Job { class, work_units }` és `ExecutionPath`-ok a worker manifestből (v5), golden-korláttal (v7) | `plan::plan`, `Tolerance::admits` |
+| `budget` | A `try_reserve` döntés leképezése (`Run`/`Wait`/`block`) és a kimenet-korlát | `cfa4-tasks`, `cfa4-ctx` |
+| `audit` | Lépés-esemény a kanonikus formával | `cfa4-audit` |
+| `store` | `AiJobStore`, `JobJournal` portok | `cfa4-ai-store`, `cfa4-store` |
+| `tool` | `ToolHost` port | `cfa4-engine` parancsai |
+
+A crate nem tartalmaz: saját LLM-klienst, erőforrás-kezelőt, adatbázis-klienst, homokozót, MCP-szervert, jóváhagyás-tárat, költségvetés-számítót.
+
+---
+
+## 5. Állapotgép
+
+A `queue` állapotai az SDK host report v2 szerintiek; az AI al-fázisok a crate-hez tartoznak:
+
+```text
+scheduled → queued → waiting → block
+running: preparing_model → loading → planning
+         → step(n): PENDING_REVIEW → APPROVED | REJECTED → tool_call → observation
+         → … → finalizing
+succeeded | failed | cancelled | paused | cancelling
+```
+
+- A `preparing_model` és `loading` a `queue.rs` szerint ehhez a crate-hez tartozik, tehát itt kap állapotot és naplót.
+- A `PENDING_REVIEW`/`APPROVED`/`REJECTED` a `cfa4-approval` `ApprovalStatus` értékei; a crate nem vezet saját állapotnevet ugyanarra.
+- **Korlátok:** `max_steps`, falóra, `max_tool_calls`, kimenet-költségvetés, `CancellationToken`. Minden korlát tipizált hiba stabil kóddal (`AIJOB_STEP_LIMIT`, `AIJOB_WALL_TIME`, `AIJOB_TOOL_BUDGET`, `AIJOB_OUTPUT_BUDGET`).
+- **Megszakítás** lépéshatáron: a félbehagyott lépés nem ír checkpointot.
+- **Erőforrás:** `Wait` esetén a feladat a sorban marad, nem lesz `failed`.
+- **Idő:** a hívó adja át (UTC ms), ahogy a `cfa4-tasks` mindenhol.
+
+---
+
+## 6. Munkacsomagok
+
+- **WP0 – Döntések és réteghely.** D7/D9 eldöntése. Az `ai-jobs` sor a LAYERS táblába (L2) és a `docs/architecture.md`-be; a `ai-jobs → tasks` azonos rétegű él a `SAME_LAYER` listába.
+  *Kész, ha:* `cargo xtask layers` zöld.
+- **WP1 – Típusok és manifest.** `AiJobSpec`, `AgentManifest`, `AgentStage`, `Step`.
+  *Kész, ha:* ismeretlen mező, ismeretlen eszköz-id, hiányzó modell, rossz korlát elutasítva stabil hibakóddal.
+- **WP2 – Tervezés a queue-hoz.** `ExecutionPath`-ok a manifestből, `Job`, döntés-leképezés `Run`/`Wait`/`NeedsApproval`/`Unavailable`.
+  *Kész, ha:* `Wait` → `waiting`, `NeedsApproval` → `PENDING_REVIEW`, `Unavailable` → `block` indoklással.
+- **WP3 – Döntési hurok.** `submit`/`submit_stream`/`cancel_job` fölött, hamis runtime-nal.
+  *Kész, ha:* AC-02, AC-05, AC-12 zöld; a lépésszám a `tasks.checkpoint`-ba kerül.
+- **WP4 – Eszközök.** `ToolHost` port; engine-oldali `run()`; a hívás sandbox-profilban.
+  *Kész, ha:* tiltott eszköz `AIJOB_TOOL_DENIED`; engedély nélküli osztály nem hívható; D5 döntés rögzítve.
+- **WP5 – Lépés-szintű jóváhagyás.** `cfa4-approval` `ApprovalLedger` + `ai.job.approve` engine-parancs a `tasks.decide` minta szerint (id, verzió-ellenőrzés, `approve|reject|expire`).
+  *Kész, ha:* az `APPROVED` bejegyzést csak személy írhatja (humán parancs, ADR-0017-human-only-parancsok); jóváhagyás nélkül nem fut író parancs; az elutasítás lezárja a futást; a döntés az audit-láncba kerül; a licenc-elfogadás **nem** ezen az úton megy.
+- **WP6 – Handoff.** Egy szint.
+  *Kész, ha:* mindkét futás a `run_history`-ban; az első futás audit-lánca lezárt.
+- **WP7 – Tartósítás, audit, mérés.** `AiJobStore`, `JobJournal`; `put_job`, `checkpoint_keyed`, `record_run`; lépésenként egy audit-esemény.
+  *Kész, ha:* AC-03, AC-06, AC-13 zöld; az `ai.job` sora végre íródik (ez zárja a PG-3 kaput).
+- **WP8 – Bekötés a motorba.** `ai.job.submit|list|approve|cancel` parancsok a `cmd!`/`query!` makróval; a `cfa4-cli serve` köti be a store-t és a journalt. Az `ai-service` **nem** változik.
+  *Kész, ha:* a futás indítható, listázható, jóváhagyható, megszakítható; a `tasks.list` is mutatja; MCP-n `wait: true` progress és `notifications/cancelled` leállítás.
+
+---
+
+## 7. Kapuk és állapotuk
+
+| Kapu | Mit ad | Állapot (2026-12-14) |
+|---|---|---|
+| **AI-F6** (`ADR-0008`, „F6 – PyTorch és LLM”) | a crate indítási engedélye | nyitott |
+| **F0-motor** | worker-oldali indítás; a bírálat H6 pontja szerint ketté kell bontani | tulajdonosi döntés kell |
+| **PG-2** | `schedule`, `checkpoint`, `estimate`, `run_history` | **séma kész**; a kapu tesztjei részben hiányoznak |
+| **PG-3** | `ai.job`, licenc-elfogadás, jobállapot a DB-ben | **séma kész**; a kapu nyitott, mert az `ai.job`-ot senki nem használja — ezt a crate zárja |
+| **PG-C** | DB-vezérelt ütemezés a `TaskHost`-ban | nyitott, külön munka; a crate memóriasorral is működik |
+| **ADR-0017 C4** | ellenőrzőpont/folytatás az asszisztens felé | külön terv; ezzel a crate-nal nem azonos |
+
+A bírálat H1, H2, H6 hibái előfeltételek. Ezt a terv nem javítja, csak jelzi.
+
+---
+
+## 8. Elfogadási feltételek
+
+| Kód | Feltétel |
+|---|---|
+| AC-01 | A manifest-validálás minden hibás bemenetet elutasít, stabil hibakóddal |
+| AC-02 | Minden korlát tipizált hibával áll meg |
+| AC-03 | Lépésenként pontosan egy audit-esemény; a lánc visszajátszható |
+| AC-04 | Jóváhagyás nélkül nem fut író parancs |
+| AC-05 | Megszakítás lépéshatáron; a checkpoint megmarad |
+| AC-06 | Újraindítás után nincs kétszer futó lépés |
+| AC-07 | Handoff után mindkét futás a `run_history`-ban van |
+| AC-08 | `cargo xtask layers` zöld, a crate L2, a `SAME_LAYER` él bejegyezve |
+| AC-09 | Nincs `unwrap`, `expect`, `panic!` teszten kívül |
+| AC-10 | Ellenséges manifest és lépés-JSON nem okoz pánikot |
+| AC-11 | `try_reserve` elutasítás `Wait`/`block`, nem `failed` |
+| AC-12 | Azonos scriptelt válaszokból azonos audit-események |
+| AC-13 | Az `ai.job` sor és a `tasks.checkpoint` szakaszok a futás végére írva vannak |
+| AC-14 | Az `ai-service` API változatlan |
+| AC-15 | Az `APPROVED` bejegyzés kizárólag a `cfa4-approval` naplón és személyen át jön létre; a crate agent-ágon nem tud jóváhagyni |
+| AC-16 | A kimenet-korlát a `cfa4-ctx` `Budget`-jét használja; a crate nem vág szöveget maga |
+
+---
+
+## 9. Tesztek
+
+- **Egység:** korlátok, állapotgép, manifest, `AgentStage` számozás és `after_checkpoint`, hash-lánc, jóváhagyás-átmenetek.
+- **Integráció:** hamis `InferenceRuntime` és hamis `ToolHost`; folytatás checkpointtól; megszakítás; tiltott eszköz; `Wait` foglalás; handoff; `APPROVED` nélküli író hívás elutasítva.
+- **Adatbázis:** eldobható klaszter a `cfa4-store` mintájára; PostgreSQL nélkül kihagy, `CFA4_PG_REQUIRE=1` esetén bukik.
+- **Ellenséges bemenet:** csonkolt és túl nagy JSON, `catch_unwind` alatt.
+
+---
+
+## 10. Az agent-réteg
+
+1. **Agent-szerep:** manifest.
+2. **Handoff:** állapot, felelősség, visszaadás.
+3. **Döntési hurok:** megfigyelés → modellválasz → eszközhívás → eredmény, az 5. pont korlátaival.
+4. **Lépés-szintű jóváhagyás:** a `cfa4-approval` naplóján, személyi döntéssel.
+
+Kizárt (a bírálat 3.2 pontja): új táblacsoport, `ModelRouter`, `AgentExecutor`, új Tool Broker, modellletöltés, pénzügyi budget és felhő-fallback, `chrono`. Kizárt továbbá: új jóváhagyás-tár és új költségvetés-számító (D-G, D-H).
+
+---
+
+## 11. Kockázatok
+
+| Kockázat | Kezelés |
+|---|---|
+| A crate két repóra épül (2. pont) | D9 döntés a függőség formájáról; a verziót rögzíteni kell |
+| A `tasks`/`store`/`engine` példányai eltérnek a két repóban | D7: a frissebb példány; összevetés teljes klónnal |
+| L2 crate és adatbázis-igény | portok (D-A, D-C) |
+| Az F6 kapu kétértelmű (H6) | a terv nem indít kódot a kapu előtt |
+| Nem determinisztikus modell | csak hamis runtime-mal tesztelünk |
+| Az AI-repó CI-je korábban `skipped` Rust-ellenőrzéseket mutatott | a „zöld” állításhoz futási bizonyíték kell |
+| Az `ai-service` és a motor határa elmosódik | AC-14 |
+| Két ADR-0017 van (`context-budget`, `human-only-parancsok`) | minden hivatkozás fájlnévvel; a számrendezés a bírálat H1 körébe tartozik |
+
+---
+
+## 12. Nyitott tulajdonosi döntések
+
+| Kód | Kérdés | Javaslat |
+|---|---|---|
+| D1 | A crate most létrejöjjön, vagy az F6 után? | Most csak ez a dokumentum |
+| D2 | Hol él a manifest? | Repóban, verziózva |
+| D3 | Milyen mély a handoff? | Egy szint |
+| D4 | Mit kérjen jóváhagyás? | Csak az író parancsok |
+| D5 | Hol fusson az eszköz? | Új `AgentHost` `ProcessKind` |
+| D6 | Hol éljenek a portok implementációi? | `AiJobStore`: `cfa4-ai-store`; `JobJournal`: `cfa4-store`; `ToolHost`: `cfa4-engine` |
+| D7 | Melyik repó mérvadó? | **Eldöntve: a frissebb példány**, fájlonként |
+| D8 | Ki írja az `ai.job` sort? | A crate, a futás elején |
+| D9 | Milyen formában függ a crate a `CFA4-editor` crate-jeitől (`approval`, `ctx`, `tasks`, `store`)? | Az editor crate-jei git-függőségként, rögzített commit-tal; az AI-repó példányai nem maradnak párhuzamosan |
+
+---
+
+## 13. Ellenőrzés
+
+**Ellenőrizve 2026-12-14-én:** `CFA4-AI_modules` @ `3e2dc5e`: `crates/` lista, `xtask/src/main.rs` LAYERS/SAME_LAYER, `crates/tasks/{README.md,src/lib.rs,src/queue.rs,src/plan.rs,src/index.rs,src/journal.rs}`, `crates/store/src/migrate.rs`, `crates/store/src/tasks.rs`, `crates/store/src/tasks/history.rs`, `crates/store/README.md`, `crates/ai-store/src/lib.rs`, `crates/ai-service/src/{api,lib,main}.rs`, `crates/ai-runtime-api/src/{traits,types}.rs`, `crates/engine/src/{task_host.rs,commands.rs}`, `crates/audit/src/lib.rs`, `crates/sandbox/src/profile.rs`, `crates/automation/src/{long_job,server}.rs`, `docs/adr/{ADR-0008-ai-processing-layer.md,ADR-0017-context-budget.md}`, `docs/plans/{CFA4-PG-ALLAPOT-ES-ELOREHOZAS-2026-11-27.md,CFA4-TASKSTORE-PG-001.md,CFA4-DATA-PG-001-1.0.md}`. `CFA4-editor` @ `main`: `crates/` lista, `crates/approval/{README.md,src/lib.rs}`, `crates/ctx/src/lib.rs`, `crates/gate/README.md`, `docs/adr/` lista, `docs/plans/` lista.
+
+**Nem ellenőrizve:** a `cfa4-plan-review` és `cfa4-redline` belső felülete; a `cfa4-gate` `approval_input` pontos típusa; a worker SDK manifest v5/v7 teljes szövege; a PG-2 kapu legfrissebb futása; a `mi.job_checkpoint` és `tasks.checkpoint` viszonya.
+
+**Ez a dokumentum nem módosít kódot, nem hoz létre branchet, nem commitol és nem pushol.**
