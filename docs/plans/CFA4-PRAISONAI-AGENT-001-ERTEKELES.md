@@ -28,7 +28,7 @@ A `docs/` alatt talált, a CFA4 AI-rétegére vonatkozó tervek. A státusz a f�
 | Fájl | Státusz | Mire mérvadó |
 |---|---|---|
 | `docs/adr/ADR-0008-ai-processing-layer.md` ✔ | ELFOGADVA (2026-10-30), kiadás HOLD; fejléc 4. sora elavult (H2) | Az AI-réteg fő döntése: 8 komponens, `ai.*` L4 parancsok, F0–F6 kapuk |
-| `docs/adr/ADR-0008-cfa4-audit.md` ✔ | elfogadva (2026-11-08) | Közös auditnapló: `cfa4_audit` séma, `cfa4-audit` crate. **Sorszám-ütközés** (H1) |
+| `docs/adr/ADR-0018-cfa4-audit.md` ✔ | elfogadva (2026-11-08) | Közös auditnapló: `cfa4_audit` séma, `cfa4-audit` crate. **Sorszám-ütközés** (H1; 2026-12-14 óta átszámozva `ADR-0018`-ra) |
 | `docs/adr/ADR-0006-backlothub-postgresql.md` | elfogadva | PostgreSQL-döntés (BacklotHub); a TASKSTORE erre épül |
 | `docs/adr/ADR-0004-compute-routing.md` | elfogadva | Számítási útvonalválasztó: `crates/route`, `routing.toml`, `ai` család |
 | `docs/adr/ADR-0017-context-budget.md` ✔ | elfogadva (2026-11-28) | Kimenet-költségvetés és munkanapló az MCP/asszisztens felé: `crates/automation`, új `crates/ctx` |
@@ -72,9 +72,10 @@ Minden tételnél a bizonyíték: fájl és sorszám a fenti commiton.
 ### H1 – Az `ADR-0008` sorszám kétszer szerepel
 
 - `docs/adr/ADR-0008-ai-processing-layer.md` 1. sor: „CFA4 ADR 0008 – AI-feldolgozó réteg (korábban ADR 0006)”.
-- `docs/adr/ADR-0008-cfa4-audit.md` 1. sor: „ADR 0008 – Közös CFA4-auditnapló (CFA4-AUDIT-001)”.
+- `docs/adr/ADR-0018-cfa4-audit.md` 1. sor: „ADR 0008 – Közös CFA4-auditnapló (CFA4-AUDIT-001)”.
 - Következmény: minden „ADR 0008” hivatkozás kétértelmű. A két ADR tartalmilag nem rokon (AI-réteg vs. auditnapló).
 - **Javaslat (szerkesztés, tulajdonosi jóváhagyással):** az audit-ADR kapjon új, szabad számot (a sorrend szerint `ADR-0018`), és a fájl neve is kövesse. Utána a rá mutató hivatkozásokat (keresztlink, `docs/plans/CFA4-AUDIT-001-1.0.md` 4. sora) egy körben át kell írni.
+- **Állapot (2026-12-14):** javítva a #234 A csomagjában. Az audit-ADR az `ADR-0018-cfa4-audit.md` néven él, a fejléce „ADR 0018”, és minden rá mutató hivatkozás átíródott.
 
 ### H2 – Az AI-ADR fejléce elavult
 
@@ -82,6 +83,7 @@ Minden tételnél a bizonyíték: fájl és sorszám a fenti commiton.
 - A valóság: `crates/ai-runtime-api`, `ai-service`, `ai-models`, `ai-model-registry`, `ai-llmfit`, `ai-store`, `magnitude-adapter` mind létezik.
 - Következmény: a fő AI-ADR azt állítja, hogy nincs AI-crate. Ez hamis, és félrevezeti a tervezőt (a PraisonAI-terv is erre a hibára épít).
 - **Javaslat (szerkesztés):** a státuszsor helyett egy „Megvalósítás állapota” blokk, crate-táblázattal, dátummal.
+- **Állapot (2026-12-14):** javítva a #234 B csomagjában; a blokk a helyén van, hét crate-tel és dátummal.
 
 ### H3 – A `CFA4-TASKSTORE-PG-001` két helyen él, és a két példány eltér
 
@@ -143,7 +145,7 @@ Minden tételnél a bizonyíték: fájl és sorszám a fenti commiton.
 | Erőforrás- és időkeret | `crates/tasks` ACS: `Budget`, `Manager::try_reserve`, `Monitor`, `plan`, `queue` | **Kész** |
 | Kimenet-költségvetés | `ADR-0017` + `crates/automation`, tervezett `crates/ctx` | **Kész döntés, részben kód** |
 | Jobállapot, lease, checkpoint-folytatás | `crates/tasks` (`queue`), `docs/plans/CFA4-TASKSTORE-PG-001.md` | **Részben** — a `checkpoint` tábla hiányzik (3.4.) |
-| Auditnapló | `docs/adr/ADR-0008-cfa4-audit.md`, `crates/audit`, `cfa4_audit` séma | **Kész döntés** |
+| Auditnapló | `docs/adr/ADR-0018-cfa4-audit.md`, `crates/audit`, `cfa4_audit` séma | **Kész döntés** |
 | Homokozó, jogosultság | `crates/sandbox` (Landlock + seccomp, folyamattípus-profilok) | **Kész** |
 | Emberi jóváhagyás | `crates/tasks` `plan`: `NeedsApproval`; `crates/engine` `tasks.decide`; `crates/skills` `confirm: true` | **Részben** — csak feladatra, nem agent-lépésre |
 | Több agent, handoff, hurok | — | **HIÁNYZIK** |
@@ -199,7 +201,7 @@ Ezért a terv checkpoint- és újrafelvétel-része nem ismétlés: a `crates/ta
 **Ellenőrizve ebben a körben** (fájl + sor a fenti commiton):
 
 - `ADR-0008-ai-processing-layer.md` 1, 4–6, 553. sor;
-- `ADR-0008-cfa4-audit.md` 1, 4–5. sor;
+- `ADR-0018-cfa4-audit.md` 1, 4–5. sor;
 - `ADR-0017-context-budget.md` 1–4. sor;
 - `CFA4-TASKSTORE-PG-001.md` és `docs/ai/postgresql-adatreteg.md` 1–8. sor, 232 sor, eltérő sha256;
 - `CFA4-MODEL-MANAGER-001.md` két példánya, azonos sha256 `f9838d13…`;

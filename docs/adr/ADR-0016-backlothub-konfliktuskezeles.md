@@ -32,7 +32,7 @@ PostgreSQL-lel mindenhol.
 1. Minden módosítás egy **művelet**: `op_id` (UUIDv7, kliensoldalon), `entity_id`, `base_version`, mezőszintű
    változás, szereplő, idő. A szerver az `op_id` alapján idempotensen fogadja: az ismétlés ugyanazt a nyugtát adja.
 2. A művelet ugyanabban a tranzakcióban kerül az üzleti rekordhoz és a közös auditnaplóhoz
-   ([ADR 0008](ADR-0008-cfa4-audit.md)), így az audit és a visszakövethetőség ugyanabból a forrásból jön.
+   ([ADR 0018](ADR-0018-cfa4-audit.md)), így az audit és a visszakövethetőség ugyanabból a forrásból jön.
 3. A szerver a változásokat monoton `server_seq` sorszámmal adja vissza a klienseknek.
 
 ### 3. Konfliktusszabály rekordtípusonként
@@ -55,7 +55,7 @@ PostgreSQL-lel mindenhol.
    megszűnt. Az elutasított művelet nem vész el: „Ütközik” állapotban, a döntési nézetben marad, az audit rögzíti.
 3. **Jogosultság offline:** a kliens a legutóbb szinkronizált jogosultságokkal dolgozik; a szerver visszakapcsoláskor
    minden művelet jogosultságát újraellenőrzi. Az offline időszak maximális hossza és a jogosultság lejárata a
-   CFA4 Identity tervének része (az M2 előfeltétele, [ADR 0008](ADR-0008-cfa4-audit.md) 5. pont).
+   CFA4 Identity tervének része (az M2 előfeltétele, [ADR 0018](ADR-0018-cfa4-audit.md) 5. pont).
 4. **Helyi másolat:** az offline kliens helyi másolatának tárolása (a szerver ugyanazon PostgreSQL-sémájának
    helyi példánya vagy más) az M2 G2 kapuján dől el; az ADR 0006 szerinti PostgreSQL-döntést ez nem érinti, és
    második adatbázismotor nem kerül be (ADR 0006, 1. pont, TASKSTORE kiegészítés).
@@ -80,6 +80,6 @@ PostgreSQL-lel mindenhol.
 
 ## Kapcsolódó dokumentumok
 
-- [ADR 0006](ADR-0006-backlothub-postgresql.md) – PostgreSQL minden módban; [ADR 0008](ADR-0008-cfa4-audit.md) – közös auditnapló
+- [ADR 0006](ADR-0006-backlothub-postgresql.md) – PostgreSQL minden módban; [ADR 0018](ADR-0018-cfa4-audit.md) – közös auditnapló
 - [`docs/open-editors-parity.md`](../open-editors-parity.md) E1/E2 – revízióhoz kötött commit, ág és összefésülés (a minta)
 - A BacklotHub-elemzések (SQL/offline elemzés, nyitott kérdések) a projekt munkaanyagai.

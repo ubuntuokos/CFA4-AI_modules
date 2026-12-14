@@ -28,7 +28,7 @@ felülírás soha), a médiaazonosság (`MediaClip::identity`), a Link Media új
    ingest-kódra építve, `files.*` parancsként a `cfa4-cli serve`-en (ADR 0007 mintájára), így a CLI, az MCP
    és a felület is eléri.
 4. **Katalógus Pythonban** (`cfa4_files`), saját `cfa4_files` sémában a BacklotHub PostgreSQL-adatbázisában
-   (ADR 0006). Így a katalógusírás, a BacklotHub hivatkozása és az auditesemény (ADR 0008) **egy
+   (ADR 0006). Így a katalógusírás, a BacklotHub hivatkozása és az auditesemény (ADR 0018) **egy
    tranzakcióban** történik. A Rust-motornak M1-ben nem kell PostgreSQL-kliens.
 5. **Kivonat: BLAKE3** (CC0-1.0 / Apache-2.0, új Rust-függőség, a G3 kapun rögzített verzióval). Ok: a
    referenciagép Xeon E5 v4 processzorán nincs SHA-hardvergyorsítás. A katalógus az algoritmust is tárolja.
@@ -64,5 +64,5 @@ felülírás soha), a médiaazonosság (`MediaClip::identity`), a Link Media új
 ## Kapcsolódó dokumentumok
 
 - [`docs/plans/CFA4-FILE-SERVICES-001-1.0.md`](../plans/CFA4-FILE-SERVICES-001-1.0.md) – a részletes terv
-- ADR 0006 (BacklotHub: PostgreSQL), ADR 0007 (Media Services), ADR 0008 (közös auditnapló, PR #767)
+- ADR 0006 (BacklotHub: PostgreSQL), ADR 0007 (Media Services), ADR 0018 (közös auditnapló, PR #767)
 - `docs/project-files.md` (ingest, médiaazonosság, Link Media)

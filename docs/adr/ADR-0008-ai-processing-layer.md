@@ -1,11 +1,28 @@
 # CFA4 ADR 0008 – AI-feldolgozó réteg (korábban ADR 0006)
 
 **Dátum:** 2026-10-25, átdolgozva 2026-10-30  
-**Állapot:** ELFOGADVA (tulajdonosi jóváhagyás, 2026-10-30); AI-crate még nincs, a közös, nem AI-s
-`cfa4-tasks` és `cfa4-store` (ACS-1…ACS-4) elkészült  
+**Állapot:** ELFOGADVA (tulajdonosi jóváhagyás, 2026-10-30)  
 **Kiadás:** HOLD
 
-> **Utolsó átnézés:** 2026-11-22 (2026-11-13: 3. pont tájékoztatási kategória és osztálysorrend, 4. pont gazdajelentés, 7. pont sémaverziók, 9. pont eredményhelyesség; 10. és 11. pont: végrehajtási modell, színkezelés, gyorsítótárkulcs, idő, ComfyUI-szerű kezelhetőség és kezelt ComfyUI-worker; a terv jóváhagyva és véglegesítve; 2026-11-08: 8. pont: nincs fizetős rész, a zárt workerek, a licenckulcs és a 2K fölötti vízjel kikerült; 2026-11-07: 9. pont: RAM-minimum 16 GB, ajánlott 32 GB; tartós jobtár: PostgreSQL, [PostgreSQL-adatréteg](../ai/postgresql-adatreteg.md); 2. pont: a súly és a tanítóadat licence a felhasználó felelőssége; 2026-11-02: F3: angol felirat-időzítés; 2026-11-01: a 6. pont, az ONNX nem kötelező; 2026-10-31: a 2. pont kivétele a zárt workerekre) · **Változás:** major (CFA4-AI-PLAN-001 és a CFA3/FA3 elődtervek
+**Megvalósítás állapota** (2026-12-14, a `main` szerint; #234, B csomag): a döntés él, és a
+crate-ek egy része már elkészült. A közös, nem AI-s `cfa4-tasks` és `cfa4-store` (ACS-1…ACS-4)
+kész; az AI-crate-ek:
+
+| Crate | Fázis | Mi van kész |
+|---|---|---|
+| `cfa4-ai-runtime-api` | F1 | Motor nélküli szerződés: típusok, állapotgépek, kérésellenőrzés, runtime trait-ek |
+| `cfa4-ai-service` | F6 | Külön folyamat, csak loopback, minden útvonalon tokenes JSON API (licencelfogadás nélkül) |
+| `cfa4-ai-models` | MM-F1, MM-F2 | Modellrekordok, revíziók, artifactok, forrás, licenc, SHA-256, a modelltár helyei |
+| `cfa4-ai-model-registry` | F3 | Helyi fájlok regisztrálása, méret- és SHA-256-ellenőrzés, licenckapu, erőforrás-becslés |
+| `cfa4-ai-llmfit` | MM-F3c | llmfit könyvtárként: illeszkedési ítélet nyelvi modellekhez |
+| `cfa4-ai-store` | PG-3 | Az `ai` PostgreSQL-séma: AI-jobok, modellregiszter, licencelfogadások |
+| `cfa4-magnitude-adapter` | F2, F4 | Életciklus, health, eszközpróba; szöveg/chat következtetés F4-ben (hamis szolgáltatás ellen ellenőrizve, valódi modellre blokkolva) |
+
+Még nincs: `cfa4-ai-jobs` (feladattervező), `cfa4-ai-types`, `cfa4-ai-registry`
+(képesség-útválasztó) és `cfa4-ai-workers` (worker-felügyelő). Az F0–F6 kapuk állapotát a
+[CFA4-AI-UTEMTERV](CFA4-AI-UTEMTERV-2026-11-27.md) követi.
+
+> **Utolsó átnézés:** 2026-12-14 (a 4–6. sor helyén „Megvalósítás állapota” blokk crate-táblázattal, #234 B; 2026-11-22: 2026-11-13: 3. pont tájékoztatási kategória és osztálysorrend, 4. pont gazdajelentés, 7. pont sémaverziók, 9. pont eredményhelyesség; 10. és 11. pont: végrehajtási modell, színkezelés, gyorsítótárkulcs, idő, ComfyUI-szerű kezelhetőség és kezelt ComfyUI-worker; a terv jóváhagyva és véglegesítve; 2026-11-08: 8. pont: nincs fizetős rész, a zárt workerek, a licenckulcs és a 2K fölötti vízjel kikerült; 2026-11-07: 9. pont: RAM-minimum 16 GB, ajánlott 32 GB; tartós jobtár: PostgreSQL, [PostgreSQL-adatréteg](../ai/postgresql-adatreteg.md); 2. pont: a súly és a tanítóadat licence a felhasználó felelőssége; 2026-11-02: F3: angol felirat-időzítés; 2026-11-01: a 6. pont, az ONNX nem kötelező; 2026-10-31: a 2. pont kivétele a zárt workerekre) · **Változás:** major (CFA4-AI-PLAN-001 és a CFA3/FA3 elődtervek
 > beépítése: F0–F6 kapuk, ONNX-es első kör, modellkezelő, erőforrás-kezelési szabályok, tartós
 > jobtár, bővített jobállapotok, szétbontott licencmezők) · **Részletes terv:**
 > [CFA4 AI tervdokumentum](https://claude.ai/artifact/MLd6UfHG1uPBdJ16B2JZBh) ·

@@ -1,4 +1,4 @@
-//! CFA4 common audit trail, layer L1 (CFA4-AUDIT-001, phase AU-1; [ADR 0008](../../../docs/adr/ADR-0008-cfa4-audit.md)).
+//! CFA4 common audit trail, layer L1 (CFA4-AUDIT-001, phase AU-1; [ADR 0018](../../../docs/adr/ADR-0018-cfa4-audit.md)).
 //!
 //! This crate has **no database**. It owns the one thing the Rust and the Python side of the audit
 //! trail must agree on, byte for byte: the **canonical form** of an event and its **hash**
