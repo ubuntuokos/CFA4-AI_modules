@@ -14,4 +14,4 @@ serde = { workspace = true }
 thiserror = { workspace = true }
 toml = "1"
 # hardware test reports (docs/audit/hw/*.yaml); pure Rust, no unsafe-libyaml
-serde-saphyr = "2"
+serde-saphyr = "3"
