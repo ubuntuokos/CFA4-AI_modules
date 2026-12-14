@@ -1,4 +1,8 @@
-# ADR 0008 – Közös CFA4-auditnapló (CFA4-AUDIT-001)
+# ADR 0018 – Közös CFA4-auditnapló (CFA4-AUDIT-001)
+
+**Átszámozás:** ez az ADR 2026-12-14-ig a 0008-as számot viselte, és ütközött a CFA4-AI_modules
+AI-réteg ADR-jével (`ADR-0008-ai-processing-layer.md`). A tulajdonos jóváhagyásával (#234, A csomag)
+a 0018-as, szabad számot kapta; minden rá mutató hivatkozás erre a fájlra mutat.
 
 **Dátum:** 2026-11-08 · **Állapot:** elfogadva (a tulajdonos, `ubuntuokos`, 2026-11-08; BacklotHub #40 és #41) ·
 **Terv:** [`docs/plans/CFA4-AUDIT-001-1.0.md`](../plans/CFA4-AUDIT-001-1.0.md) · **Érintett rész:** új Python-csomag

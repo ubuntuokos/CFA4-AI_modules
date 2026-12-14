@@ -1,7 +1,7 @@
 # CFA4-AUDIT-001 – Közös CFA4-auditnapló (1.0)
 
 **Dátum:** 2026-11-08 · **Állapot:** a tulajdonos (`ubuntuokos`) jóváhagyta 2026-11-08-án (BacklotHub #40: a
-napló közös CFA4-szolgáltatás; #41: M1-ben a szereplő a helyi OS-felhasználó). Döntés: [ADR 0008](../adr/ADR-0008-cfa4-audit.md).
+napló közös CFA4-szolgáltatás; #41: M1-ben a szereplő a helyi OS-felhasználó). Döntés: [ADR 0018](../adr/ADR-0018-cfa4-audit.md).
 **Előzmény:** a BacklotHub 1. lépcső (Audit Trail) G1-forrásvizsgálata (projekt-munkaanyag)
 **Kiinduló terv:** FA3 Unified Journal (`FA3-JOURNAL-ARCHIVE-001`, FA3 `a9c724da`), CFA4-hez igazítva (lásd 11. pont)
 

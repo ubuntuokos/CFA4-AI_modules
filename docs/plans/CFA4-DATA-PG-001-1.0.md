@@ -10,7 +10,7 @@
 > **Hivatalos alapok, ezekre épül:**
 > - CFA4 `docs/adr/ADR-0006-backlothub-postgresql.md` (2026-11-02), a 2026-11-07-i kiegészítéssel (56–63) és a 2026-11-11-i G2-kiegészítéssel (65–85);
 > - CFA4 `docs/plans/CFA4-TASKSTORE-PG-001.md`: elfogadva 2026-11-07 (3. sor), a CFA4-példány a hiteles (216–217);
-> - CFA4 `docs/adr/ADR-0008-cfa4-audit.md` (2026-11-08);
+> - CFA4 `docs/adr/ADR-0018-cfa4-audit.md` (2026-11-08);
 > - CFA4 `docs/adr/ADR-0009-cfa4-file-services.md` (2026-11-08);
 > - AI_modules `docs/adr/ADR-0008-ai-processing-layer.md`;
 > - CFA4 `docs/plans/CFA4-EVENT-FABRIC-001-1.0.md` és `…-CFA4-ILLESZTES.md` (Q9, Q10: 47–48).
@@ -147,7 +147,7 @@ flowchart TB
 | `cfa4-tasks` | L2, Rust | Sorszabályok tár nélkül; minden tárra kötelezők | acs 150–156; AI ADR-0008 64 |
 | `cfa4-ai-jobs` | L2, Rust | A `cfa4-tasks` kliense | AI ADR-0008 217–219 (crate-tábla) |
 | BacklotHub, `cfa4_audit`, `cfa4_files` | Python | psycopg 3, SQLAlchemy 2, Alembic a `backlot` sémára | ADR-0006 77–85; ADR-0009 30–32 |
-| `cfa4-audit` (Rust) | Rust | Közös tesztvektorok a Python-könyvtárral | ADR-0008 (audit) 34–36 |
+| `cfa4-audit` (Rust) | Rust | Közös tesztvektorok a Python-könyvtárral | ADR-0018 (audit) 34–36 |
 | Outbox-relay | Rust | `tasks.outbox` → JetStream, at-least-once | TASKSTORE 68; AI #52 (outbox.rs) |
 | `LISTEN`/`NOTIFY` | – | Ütemező-ébresztés: `Wake::Changed/Timeout/Lost` | TASKSTORE 144–145; AI #52 (listen.rs) |
 
@@ -584,7 +584,7 @@ Megjegyzések:
 **Korábbi jóváhagyások:**
 - ADR-0006: 2026-11-02 (3. sor); kiegészítések 2026-11-07 (56–63) és 2026-11-11 (65–85; BacklotHub #48, #49, #52).
 - TASKSTORE-PG-001: 2026-11-07 (3. sor); közös klaszter a BacklotHubbal (45–46); PostgreSQL kell a sorhoz és az AI-hoz (47–51); a MI most kerül a tervbe (42–44).
-- Audit ADR 0008: 2026-11-08. ADR-0009: 2026-11-08 (BacklotHub #43/#45/#14; #770).
+- Audit ADR 0018: 2026-11-08. ADR-0009: 2026-11-08 (BacklotHub #43/#45/#14; #770).
 - EF: Q9, Q10 2026-11-06 (ILLESZTES 47–48); az EF-terv jóváhagyva 2026-11-02 (EF 3–4).
 - Meghajtó: 2026-11-11 (lib.rs 4–5; AI #45). Az ACS-1…4 mehet az F0-ban: 2026-11-07 (AI #34).
 - Sorrend P0, R, P1, P2: 2026-11-13 (AI #50; osszevetes 115).
@@ -619,7 +619,7 @@ Megjegyzések:
 ## 16. Források
 
 **CFA4 (`ce8057bb`):**
-- `docs/adr/ADR-0006-backlothub-postgresql.md`, `ADR-0008-cfa4-audit.md`, `ADR-0009-cfa4-file-services.md`, `ADR-0014-cfa4-app-launcher.md` (29–30)
+- `docs/adr/ADR-0006-backlothub-postgresql.md`, `ADR-0018-cfa4-audit.md`, `ADR-0009-cfa4-file-services.md`, `ADR-0014-cfa4-app-launcher.md` (29–30)
 - `docs/plans/CFA4-TASKSTORE-PG-001.md`, `CFA4-EVENT-FABRIC-001-1.0.md`, `…-CFA4-ILLESZTES.md`, `CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md`, `CFA4-ADAPTIVE-CAPABILITY-001-OSSZEVETES.md` és `…-osszevetes.md`, `CFA4-AI-MODEL-TRAINING-001.md`, `CFA4-TITLE-CREDITS-001-1.0-CFA4-ILLESZTES.md`
 - `docs/audit/RENDER-F0a-BASELINE-2026-11-14.md` (126, 139)
 - `docs/architecture.md`, `docs/coordination.md`, `docs/transcripts.md`, `docs/gaps.md`
