@@ -3,7 +3,7 @@
 ## Teljes Magnitude inference-runtime átvételi és CFA4-integrációs fejlesztési terv
 
 **Verzió:** FINAL 1.0  
-**Állapot:** TERV – implementációra, repository-módosításra, telepítésre és konfigurálásra nem ad engedélyt  
+**Állapot:** **RÉSZBEN MEGVALÓSULT** (2026-12-15) – a terv F1–F4 fázisa részben elkészült, a kód a `CFA4-AI_modules` repóban fut. A terv továbbra sem ad engedélyt új implementációra, repository-módosításra, telepítésre vagy konfigurálásra: az új munka külön indítási engedéllyel indul (AGENTS.md R1.1)  
 **Célprojekt:** CinemaFundArchitecture4 (CFA4)  
 **Technológiai forrás:** `https://github.com/magnitudedev/magnitude`  
 **Licenc kiindulópont:** Magnitude repository Apache-2.0; a ténylegesen átvett források, függőségek, modellfájlok és runtime-elemek licencét külön auditálni kell  
@@ -11,7 +11,20 @@
 **GUI:** Qt6  
 **Elsődleges implementációs nyelv:** Rust  
 **Adatbázis:** CFA4 meglévő PostgreSQL; Media Intelligence esetén pgvector  
-**Munkamód:** helyi-first, explicit felhasználói kontroll, opcionális runtime, offline működés modellbeszerzés után
+**Munkamód:** helyi-first, explicit felhasználói kontroll, opcionális runtime, offline működés modellbeszerzés után  
+**Utolsó átnézés:** 2026-12-15 (a státusz a kódhoz igazítva, #234 E csomag)
+
+**Megvalósítás állapota (2026-12-15, a crate-ek README-je alapján):**
+
+| Fázis | Állapot | Crate és bizonyíték |
+|---|---|---|
+| F1 – runtime contract | részben | `cfa4-ai-runtime-api`: típusok, trait-ek, állapotgépek, `mock` runtime, contract-tesztek. Motor nincs bekötve. |
+| F2 – engine bring-up | részben | `cfa4-magnitude-adapter`: valódi szolgáltatáson ellenőrizve `probe`, `start` → `Ready`, `health`, `enumerate_devices`, `shutdown` → `Stopped` (2026-12-11, CPU-only gép, modell nélkül). |
+| F3 – registry, integritás, erőforrás | részben | `cfa4-ai-model-registry`: regisztráció, SHA-256, licencvárakozás, méretbecslés; az adapter belépési kapuja ezt használja. Betöltés a valódi motoron nincs igazolva. |
+| F4 – job manager, streaming | részben | `submit`, `submit_stream`, `cancel_job` és a belépési kapu kész; csak hamis szolgáltatással tesztelve. `load_model`/`unload_model` `AdapterIncompatible`, amíg nincs helyi GGUF. |
+| F5–F7 | nem indult | GPU-backendek, Qt6 felület, biztonsági keményítés. |
+
+Külön folyamat: `cfa4-ai-service` (tulajdonosi döntés, 2026-12-12) – loopback HTTP a `127.0.0.1`-en, token, scripted mock runtime; az editor még nem hajtja, a valódi motor útja helyi GGUF-ra vár.
 
 ---
 
