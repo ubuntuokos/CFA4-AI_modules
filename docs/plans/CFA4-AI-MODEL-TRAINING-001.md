@@ -1,8 +1,8 @@
 # CFA4 helyi AI-modellképzés, finomhangolás és tanulás (CFA4-AI-MODEL-TRAINING-001)
 
-> **Állapot:** JÓVÁHAGYVA 1.2 (István, 2026-11-22); a fejlesztés a 11. fejezet kapui szerint indulhat,
-> az előfeltételek teljesülése után. Egy függő pont: a D5 hivatkozás átírása a CFA4-MEDIA-INTELLIGENCE-001
-> tervre, amint az a `docs/plans`-ban van · **Utolsó átnézés:** 2026-11-22 · **Változás:** az 1.0 vázlat (István,
+> **Állapot:** JÓVÁHAGYVA 1.3 (István, 2026-11-22); a fejlesztés a 11. fejezet kapui szerint indulhat,
+> az előfeltételek teljesülése után. Nincs függő pont. · **Utolsó átnézés:** 2026-12-14 · **Változás:** 1.3
+> (#234 D csomag, H5): a D5 a `docs/plans`-ban lévő MEDIA-INTELLIGENCE-tervre mutat; 1.2: az 1.0 vázlat (István,
 > 2026-11-07) igazítása a CFA4 AI-tervéhez · **Platform:** Ubuntu 26.04, amd64 · **Kapcsolódik:**
 > [CFA4-AI_modules ADR 0008](https://github.com/ubuntuokos/CFA4-AI_modules/blob/main/docs/adr/ADR-0008-ai-processing-layer.md)
 > (AI-feldolgozó réteg, F0–F6 kapuk), [`CFA4-TASKSTORE-PG-001`](CFA4-TASKSTORE-PG-001.md)
@@ -20,10 +20,10 @@
 | D2 | CPU-s tanítás csak adat-előkészítésre és CI-tesztmodellre? | Igen. Nincs GPU nélküli felhasználói tanítási út. |
 | D3 | Adat- és modelllicenc: rögzítés és megjelenítés tiltás helyett? | Igen, ugyanúgy, mint a letöltött modelleknél. |
 | D4 | A tanító worker az AI-terv F6 közös uv-környezetét bővíti? | Ellenőrizve (13. fejezet): igen, külön környezet nem kell. |
-| D5 | Media Intelligence hivatkozás | A CFA4-MEDIA-INTELLIGENCE-001 FINAL 2.0 nincs a tárolókban; a hivatkozás a [`CFA4-TASKSTORE-PG-001`](CFA4-TASKSTORE-PG-001.md) 4. pontjának `mi` sémája. |
+| D5 | Media Intelligence hivatkozás | A terv a `docs/plans`-ban van: [`CFA4-MEDIA-INTELLIGENCE-001`](CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md) (FINAL 2.0); a hivatkozás arra mutat, a `mi` séma pedig a [`CFA4-TASKSTORE-PG-001`](CFA4-TASKSTORE-PG-001.md) 4. pontjában van. |
 | D6 | Hová kerül? | Ide, a CFA4 `docs/plans` mappájába; az ADR 0008 egy hivatkozó sort kap. |
 
-A D1–D4 döntést István 2026-11-22-én a javaslat szerint megerősítette; az 1.1-es szöveg ezt már tartalmazza.
+A D1–D4 döntést István 2026-11-22-én a javaslat szerint megerősítette; az 1.3-as szöveg ezt már tartalmazza.
 
 ## 1. Cél és szerep
 
