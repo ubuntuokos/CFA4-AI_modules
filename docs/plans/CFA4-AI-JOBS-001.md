@@ -72,6 +72,7 @@ Következmények:
 - **D-F Egy terv-azonosító.** A bírálat `CFA4-AI-AGENT-001` javaslata ide olvad (10. pont).
 - **D-G Jóváhagyás a meglévő naplóval.** A lépés-szintű jóváhagyás a `cfa4-approval` `ApprovalLedger`-ére megy: a crate `PENDING_REVIEW` állapotba tesz, és **személy** hagyja jóvá. A crate soha nem ír `APPROVED`-ot, és nem ad `Approved` tokent magától.
 - **D-H Kimenet-költségvetés a meglévő crate-tel.** A korlát a `cfa4-ctx` `Budget`-je; a crate csak kéri és méri, a vágást a szállítási réteg (`automation`) végzi.
+- **D-I (a D9 döntés) Függőség a két repó között.** A `cfa4-ai-jobs` nem függ cross-repo crate-től. Az `approval`, `ctx` és `gate` típusai portok mögé kerülnek (`ApprovalPort`, `OutputBudgetPort`); az engine (editor) köti be a valódi típusokat. Ok: a git-függőség behúzná az editor workspace-ét, és a `cfa4-tasks`/`cfa4-store` két példánya összeférhetetlen típusokat adna. A crate csak AI-repó crate-ektől függ: `cfa4-tasks` (L2), `cfa4-ai-runtime-api` (L2) – mindkettő `SAME_LAYER` él –, valamint `cfa4-audit` (L1). Az `ai-store` (L5) nem lehet függőség, ezt a `AiJobStore` port kerüli el.
 
 ---
 
@@ -118,8 +119,8 @@ succeeded | failed | cancelled | paused | cancelling
 
 ## 6. Munkacsomagok
 
-- **WP0 – Döntések és réteghely.** D7/D9 eldöntése. Az `ai-jobs` sor a LAYERS táblába (L2) és a `docs/architecture.md`-be; a `ai-jobs → tasks` azonos rétegű él a `SAME_LAYER` listába.
-  *Kész, ha:* `cargo xtask layers` zöld.
+- **WP0 – Döntések és réteghely.** D7/D9 eldöntése. Az `ai-jobs` sor a LAYERS táblába (L2) és a `docs/architecture.md`-be; a `ai-jobs → tasks` és `ai-jobs → ai-runtime-api` azonos rétegű él a `SAME_LAYER` listába.
+  *Kész, ha:* `cargo xtask layers` zöld. *Állapot:* D9 eldöntve (D-I), a LAYERS/SAME_LAYER sor és az architektúra-sor bejegyezve.
 - **WP1 – Típusok és manifest.** `AiJobSpec`, `AgentManifest`, `AgentStage`, `Step`.
   *Kész, ha:* ismeretlen mező, ismeretlen eszköz-id, hiányzó modell, rossz korlát elutasítva stabil hibakóddal.
 - **WP2 – Tervezés a queue-hoz.** `ExecutionPath`-ok a manifestből, `Job`, döntés-leképezés `Run`/`Wait`/`NeedsApproval`/`Unavailable`.
