@@ -1,6 +1,6 @@
 [package]
 name = "cfa4-ai-jobs"
-description = "CFA4 AI job execution layer (layer L2): AI job spec, agent manifest with validation, agent stages and step types; no database, no LLM client, no sandbox, no cross-repo crate dependency"
+description = "CFA4 AI job execution layer (layer L2): AI job spec, agent manifest with validation, agent stages and step types, queue planning and the decision loop; no database, no LLM client, no sandbox, no cross-repo crate dependency"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,7 +11,11 @@ workspace = true
 
 [dependencies]
 cfa4-ai-runtime-api = { workspace = true }
+cfa4-audit = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 toml = "1"
+async-trait = "0.1.92"
+tokio = { version = "1.54.1", features = ["sync", "rt", "time", "macros"] }
+tokio-util = { version = "0.7.19", default-features = false }
