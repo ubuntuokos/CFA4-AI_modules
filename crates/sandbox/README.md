@@ -30,6 +30,7 @@ Apache-2.0 OR BSD-3-Clause); this crate has no `unsafe`. Layer L1: it depends on
 | `fetch` | – | download target | connect to 443 (and UDP for DNS) | none |
 | `pluginHost` | plug-in files | nothing | none | none |
 | `modelConverter` | source model | output file | none | none |
+| `agentHost` | app dirs, project, media, fonts | cache, runtime dir | none | none |
 
 "The system" is `SYSTEM_READ` (`/usr`, `/lib*`, `/etc`, `/opt/cfa4`, `/sys`, this process's own
 `/proc` entries, a few `/proc` summaries, the fontconfig cache), never `$HOME` or other processes'
