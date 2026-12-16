@@ -69,6 +69,18 @@ fn profiles_follow_plan_table() {
     assert!(mc.covers(&PathBuf::from("/tmp/m.safetensors")) && !mc.covers(&PathBuf::from("/tmp/other")), "only the output file");
     assert!(p(ProcessKind::PluginHost).write.is_empty());
 
+    // agent host (AI job tools): no network, no program start, reads the project, writes cache and
+    // runtime only (D5)
+    let c2 = Context { runtime_dir: Some(PathBuf::from("/run/user/1000")), font_dirs: vec![PathBuf::from("/home/u/.fonts")], ..c.clone() };
+    let ah = Profile::for_process(ProcessKind::AgentHost, &c2);
+    assert_eq!(ah.network, Network::None);
+    assert!(ah.exec.is_empty() && ah.outputs.is_empty() && ah.devices.is_empty() && !ah.gpu);
+    assert_eq!(ah.read, vec![PathBuf::from("/opt/cfa4"), PathBuf::from("/work/film"), PathBuf::from("/media/rushes"), PathBuf::from("/home/u/.fonts")]);
+    assert_eq!(ah.write, vec![PathBuf::from("/home/u/.cache/cfa4"), PathBuf::from("/run/user/1000")]);
+    assert!(ah.covers(&PathBuf::from("/work/film/a.fcproj")) && !ah.write.contains(&PathBuf::from("/work/film")), "the project is read-only");
+    assert_eq!(ProcessKind::AgentHost.id(), "agentHost");
+    assert_eq!(ProcessKind::AgentHost.label(), "Agent host (AI job tools)");
+
     // only the studio host goes out to the network
     for k in ProcessKind::ALL {
         let any = p(k).network == Network::Any;

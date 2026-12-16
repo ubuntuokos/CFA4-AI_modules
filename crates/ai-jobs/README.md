@@ -1,12 +1,13 @@
 # cfa4-ai-jobs
 
-Layer L2. The execution layer of the AI region (plan: [`docs/plans/CFA4-AI-JOBS-001.md`](../../docs/plans/CFA4-AI-JOBS-001.md)). Status: **WP1** (types and manifest validation; no loop, no storage, no engine).
+Layer L2. The execution layer of the AI region (plan: [`docs/plans/CFA4-AI-JOBS-001.md`](../../docs/plans/CFA4-AI-JOBS-001.md)). Status: **WP4** (types, manifest validation and the tool host port; no database, no engine, no approval store). The engine side of the tool host lives in the AI repository's engine (`crates/engine/src/ai_tools.rs`: `run()`, `EngineToolHost`, `HUMAN_ONLY`, the `AgentHost` sandbox profile).
 
-The crate touches no database, no model file, no sandbox and no inference engine. Storage, approval and output budget are ports, and the engine binds the real types (D-A, D-C, D-I). It depends only on AI-repository crates (`cfa4-ai-runtime-api`; `cfa4-tasks` from WP2).
+The crate touches no database, no model file, no sandbox and no inference engine. Storage, approval and output budget are ports, and the engine binds the real types (D-A, D-C, D-I). It depends only on AI-repository crates (`cfa4-ai-runtime-api`).
 
 - `job`: `AiJobSpec` (the `ai.job` row: `capability`, `implementation`, `task_id`, `route_decision`). The task id is `<prefix>-<uuid>-<n>` (`make_task_id`, `parse_task_id`), like `IndexJob` in `cfa4-tasks`.
 - `agent`: `AgentManifest` (TOML; `version`, `role`, `instruction`, `model`, `tools`, `limits`), loaded with `AgentManifest::from_toml(text, known_tools)`; `Limits`; `AgentStage` with numbered checkpoints (`number`, `from_number`, `after_checkpoint`), like `IndexStage`.
 - `step`: `Step` (observation, `InferenceResponse`, `ToolCall`, `ToolResult`); `Step::parse_json` treats the text as hostile (size bound, unknown fields refused).
+- `tool`: the `ToolHost` port (`needs_approval(tool)`, `call(tool, input, approved) -> ToolResult`); the engine binds the real command registry (`crates/engine/src/ai_tools.rs` in the AI repository, WP4, D-B).
 - `error`: `AiJobsError` and `code()`, the stable code callers match on.
 
 ## Stable codes (WP1)
