@@ -1229,6 +1229,7 @@ name = "cfa4-ai-jobs"
 version = "0.10.0"
 dependencies = [
  "cfa4-ai-runtime-api",
+ "cfa4-tasks",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

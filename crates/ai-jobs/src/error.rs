@@ -51,6 +51,12 @@ pub enum AiJobsError {
     /// The step text is too large, or a step field is inconsistent.
     #[error("step is not valid: {0}")]
     StepInvalid(&'static str),
+    /// The worker manifest text is over [`crate::MAX_PATHS_MANIFEST_BYTES`].
+    #[error("worker manifest is too large")]
+    PlanManifestTooLarge,
+    /// The worker manifest is not valid JSON, or has no usable `paths` list.
+    #[error("worker manifest paths are not valid: {0}")]
+    PlanManifestParse(String),
 }
 
 impl AiJobsError {
@@ -72,6 +78,8 @@ impl AiJobsError {
             Self::StepParse(_) => "AIJOB_STEP_PARSE",
             Self::StepTooLarge => "AIJOB_STEP_TOO_LARGE",
             Self::StepInvalid(_) => "AIJOB_STEP_INVALID",
+            Self::PlanManifestTooLarge => "AIJOB_PLAN_MANIFEST_TOO_LARGE",
+            Self::PlanManifestParse(_) => "AIJOB_PLAN_MANIFEST_PARSE",
         }
     }
 }
