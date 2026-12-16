@@ -123,6 +123,7 @@ succeeded | failed | cancelled | paused | cancelling
   *Kész, ha:* `cargo xtask layers` zöld. *Állapot:* D9 eldöntve (D-I), a LAYERS/SAME_LAYER sor és az architektúra-sor bejegyezve.
 - **WP1 – Típusok és manifest.** `AiJobSpec`, `AgentManifest`, `AgentStage`, `Step`.
   *Kész, ha:* ismeretlen mező, ismeretlen eszköz-id, hiányzó modell, rossz korlát elutasítva stabil hibakóddal.
+  *Állapot:* a crate létrejött (`crates/ai-jobs`), a négy típus és a manifest-validálás kész, stabil `AIJOB_*` hibakóddal; a tesztek zöldek.
 - **WP2 – Tervezés a queue-hoz.** `ExecutionPath`-ok a manifestből, `Job`, döntés-leképezés `Run`/`Wait`/`NeedsApproval`/`Unavailable`.
   *Kész, ha:* `Wait` → `waiting`, `NeedsApproval` → `PENDING_REVIEW`, `Unavailable` → `block` indoklással.
 - **WP3 – Döntési hurok.** `submit`/`submit_stream`/`cancel_job` fölött, hamis runtime-nal.
