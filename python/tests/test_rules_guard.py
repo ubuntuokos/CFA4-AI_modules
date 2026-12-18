@@ -802,6 +802,60 @@ def test_docker_stages_heredocs_and_wide_items(tmp_path: Path, path: str, text: 
     assert _rules(repo) == rules
 
 
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        ("Makefile", f"t: SHELL := bash\nt:\n\t{HIDDEN_MAMBA}\n", []),
+        ("Makefile", f"t: SHELL := bash\nt u:\n\t{HIDDEN_MAMBA}\nu:\n\t{HIDDEN_MAMBA}\n", ["R5.6", "R5.6"]),
+        ("Makefile", f"SHELL := bash\nSHELL := /bin/sh\nt:\n\t{HIDDEN_MAMBA}\n", ["R5.6"]),
+        ("Makefile", f"SHELL := /bin/sh # bash\nt:\n\t{HIDDEN_MAMBA}\n", ["R5.6"]),
+        ("Makefile", f"SHELL := /bin/sh\nSHELL := /bin/bash\nt:\n\t{HIDDEN_MAMBA}\n", []),
+        (
+            "Dockerfile",
+            'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\n# <<EOF\nSHELL ["/bin/sh", "-c"]\n'
+            + f"RUN {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f"jobs:\n  a:\n    defaults: {{run: {{shell: sh}}}}\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f"jobs:\n  a:\n    defaults:\n      run: {{shell: sh}}\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f"jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      - {{shell: bash, name: x}}\n"
+            f"      - run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f"env:\n  shell: sh\njobs:\n  a:\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+    ],
+    ids=[
+        "make-target-specific-bash",
+        "make-target-specific-only-its-target",
+        "make-last-shell-wins",
+        "make-shell-comment-ignored",
+        "make-last-shell-bash",
+        "docker-comment-opens-no-heredoc",
+        "workflow-flow-defaults",
+        "workflow-flow-run-under-defaults",
+        "workflow-flow-step-shell-own-step-only",
+        "workflow-env-shell-is-not-a-shell",
+    ],
+)
+def test_make_docker_and_flow_shell_settings(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
 def test_many_printed_gh_matches_stay_fast(tmp_path: Path) -> None:
     line = "echo '" + "gh release download ffmpeg " * 20000 + "'\n"
     repo = _repo(tmp_path, {"scripts/dev/a.sh": line})

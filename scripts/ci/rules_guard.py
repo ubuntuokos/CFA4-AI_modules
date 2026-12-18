@@ -627,13 +627,47 @@ def item_key_column(line: str) -> int:
     return yaml_indent(line) + 1 + (len(stripped) - 1 - len(stripped[1:].lstrip(" ")))
 
 
+def flow_keys(text: str) -> dict[str, str]:
+    """The top-level keys of a YAML flow mapping (`{run: {shell: sh}, x: 'a,b'}`) and their raw values;
+    quoted scalars lose their quotes. Anything that is not a flow mapping gives no keys."""
+    text = text.strip()
+    if not text.startswith("{"):
+        return {}
+    keys: dict[str, str] = {}
+    depth = 0
+    start = 1
+    quote = ""
+    for index, char in enumerate(text):
+        if quote:
+            if char == quote:
+                quote = ""
+            continue
+        if char in "\"'":
+            quote = char
+        elif char in "{[":
+            depth += 1
+        elif char in "}]" or (char == "," and depth == 1):
+            if depth == 1:
+                key, colon, value = text[start:index].partition(":")
+                if colon:
+                    keys[key.strip().strip("\"'")] = value.strip().strip("\"'")
+                start = index + 1
+            if char != ",":
+                depth -= 1
+                if depth == 0:
+                    break
+    return keys
+
+
 def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
     """A workflow's default dialect and, per line, the dialect that GitHub Actions picks for its `run:` steps.
 
     Precedence, as in Actions: a step's own `shell:` (the `- ` list item whose keys sit in the column of the first
     key after its dash, however many spaces follow the dash; until the next line not indented past the dash), then its job's `defaults: run: shell:`, then the
-    top-level `defaults`, then sh for a job with a `container:`, else bash. Text inside block scalars
-    (`run: |` bodies) is never read as a key, and trailing comments after keys are ignored.
+    top-level `defaults`, then sh for a job with a `container:`, else bash. Block and flow forms
+    (`- {run: x, shell: sh}`, `defaults: {run: {shell: sh}}`) count the same; a `shell:` key anywhere else
+    (`env:`, `with:`) is not a shell setting. Text inside block scalars (`run: |` bodies) is never read as a key,
+    and trailing comments after keys are ignored.
     """
     lines = text.splitlines()
     blocks = yaml_block_lines(lines)
@@ -642,10 +676,40 @@ def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
     container_scopes: list[range] = []
     job_scopes: list[tuple[range, tuple[bool, ...]]] = []
     step_scopes: list[tuple[range, tuple[bool, ...]]] = []
+
+    def scope_of(defaults: int, kind: tuple[bool, ...]) -> None:
+        """A `defaults: run: shell:` setting on line `defaults`: the job that holds it, or the whole workflow."""
+        nonlocal default, workflow_default
+        owner = yaml_parent(lines, defaults, yaml_indent(lines[defaults]))
+        if owner < 0:
+            default = kind
+            workflow_default = True
+        else:
+            job_scopes.append((yaml_span(lines, owner), kind))
+
     for index, line in enumerate(lines):
         if index in blocks:
             continue
-        if yaml_key(line).startswith("container:") and yaml_indent(line) > 0:
+        key = yaml_key(line)
+        stripped = key.lstrip("- ").rstrip()
+        # Flow mappings: `- {run: x, shell: sh}`, `defaults: {run: {shell: sh}}`, `run: {shell: sh}`.
+        if key.startswith("- {"):
+            shell = flow_keys(key[1:]).get("shell")
+            if shell:
+                step_scopes.append((yaml_span(lines, index), shell_kind(shell)))
+            continue
+        if stripped.startswith("defaults:") and stripped[len("defaults:") :].strip().startswith("{"):
+            shell = flow_keys(flow_keys(stripped[len("defaults:") :]).get("run", "")).get("shell")
+            if shell:
+                scope_of(index, shell_kind(shell))
+            continue
+        if stripped.startswith("run:") and stripped[len("run:") :].strip().startswith("{"):
+            shell = flow_keys(stripped[len("run:") :]).get("shell")
+            defaults = yaml_parent(lines, index, yaml_indent(line))
+            if shell and defaults >= 0 and yaml_key(lines[defaults]) == "defaults:":
+                scope_of(defaults, shell_kind(shell))
+            continue
+        if key.startswith("container:") and yaml_indent(line) > 0:
             job = yaml_parent(lines, index, yaml_indent(line))
             jobs = yaml_parent(lines, job, yaml_indent(lines[job])) if job >= 0 else -1
             if jobs >= 0 and yaml_key(lines[jobs]) == "jobs:" and yaml_indent(lines[jobs]) == 0:
@@ -660,18 +724,12 @@ def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
         if parent >= 0 and lines[parent].lstrip(" ").startswith("- ") and item_key_column(lines[parent]) == key_col:
             step_scopes.append((yaml_span(lines, parent), kind))
             continue
-        # `shell:` under `run:` under `defaults:`: the block that holds `defaults` is its scope.
+        # `shell:` under `run:` under `defaults:`: the block that holds `defaults` is its scope. A `shell:` key
+        # anywhere else (`env:`, `with:`) is not a shell setting.
         run = parent
         defaults = yaml_parent(lines, run, yaml_indent(lines[run])) if run >= 0 else -1
-        if run < 0 or defaults < 0 or yaml_key(lines[run]) != "run:" or yaml_key(lines[defaults]) != "defaults:":
-            default = tuple(sorted(set(default) | set(kind), reverse=True))
-            continue
-        owner = yaml_parent(lines, defaults, yaml_indent(lines[defaults]))
-        if owner < 0:
-            default = kind
-            workflow_default = True
-        else:
-            job_scopes.append((yaml_span(lines, owner), kind))
+        if run >= 0 and defaults >= 0 and yaml_key(lines[run]) == "run:" and yaml_key(lines[defaults]) == "defaults:":
+            scope_of(defaults, kind)
     per_line: dict[int, tuple[bool, ...]] = {}
     if not workflow_default:
         for span in container_scopes:
@@ -708,6 +766,8 @@ def dockerfile_dialects(text: str) -> dict[int, tuple[bool, ...]]:
             if (line.lstrip("\t") if strip_tabs else line) == word:
                 ends.pop(0)
             continue
+        if line.lstrip().startswith("#"):  # a comment: no heredoc, no instruction
+            continue
         ends = [(m.group(3), m.group(1) == "-") for m in DOCKER_HEREDOC.finditer(line)]
         match = DOCKER_SHELL.match(line)
         if match:
@@ -725,10 +785,70 @@ def dockerfile_dialects(text: str) -> dict[int, tuple[bool, ...]]:
     return per_line
 
 
+# `[override|export] SHELL = …` (also `:=`, `::=`, `:::=`): the value after the operator.
+MAKE_SHELL = re.compile(r"\s*(?:(?:override|export)\s+)*SHELL\s*:{0,3}=")
+
+
+def make_line(line: str) -> tuple[list[str] | None, str | None]:
+    """A Makefile line split as make reads it: the targets of a rule line (None: not a rule) and the value of a
+    `SHELL` assignment on it (`SHELL := v` or target-specific `t: SHELL := v`; None: none). Comments ignored."""
+    if line.startswith("\t"):
+        return None, None
+    code = line.split("#", 1)[0]
+    match = MAKE_SHELL.match(code)
+    if match:
+        return None, code[match.end() :]
+    colon = code.find(":")
+    if colon <= 0 or "=" in code[:colon] or not code[:colon].strip():
+        return None, None
+    rest = code[colon + 1 :]
+    rest = rest[1:] if rest.startswith(":") else rest  # `t:: …` double-colon rule
+    if rest.startswith("="):  # `X := …`, `X ::= …`: an assignment
+        return None, None
+    match = MAKE_SHELL.match(rest)
+    return code[:colon].split(), (rest[match.end() :] if match else None)
+
+
+def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
+    """A Makefile's recipe shell: /bin/sh unless the last global `SHELL =` names bash (comments ignored), and per
+    recipe line the target-specific `target: SHELL := …` of its rule's targets (several targets: each reading)."""
+    lines = text.splitlines()
+    default: tuple[bool, ...] = (False,)
+    shells: dict[str, tuple[bool, ...]] = {}
+    for line in lines:
+        targets, value = make_line(line)
+        if value is None:
+            continue
+        kind: tuple[bool, ...] = (True,) if any(shell_kind(w) == (True,) for w in value.split()) else (False,)
+        if targets is None:
+            default = kind
+        else:
+            for target in targets:
+                shells[target] = kind
+    per_line: dict[int, tuple[bool, ...]] = {}
+    if not shells:
+        return default, per_line
+    current: tuple[bool, ...] | None = None
+    continued = False
+    for lineno, line in enumerate(lines, start=1):
+        if continued or line.startswith("\t"):
+            if current is not None:
+                per_line[lineno] = current
+        elif line.strip() and not line.lstrip().startswith("#"):
+            targets, value = make_line(line)
+            current = None
+            if targets is not None and value is None:
+                kinds = {k for target in targets for k in shells.get(target, default)}
+                current = tuple(sorted(kinds, reverse=True))
+                per_line[lineno] = current  # `target: ; recipe`
+        continued = line.endswith("\\")
+    return default, per_line
+
+
 def shell_dialects(path: str, text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
     """The shells a file's commands may run in (`True` = bash, `False` = POSIX sh such as dash), so `&>` is read
     as each of them would: a bash or sh shebang decides; a workflow step uses the shell Actions picks for it
-    (workflow_dialects); a Makefile uses /bin/sh unless `SHELL` names bash; a Dockerfile RUN uses /bin/sh unless
+    (workflow_dialects); a Makefile recipe uses /bin/sh unless `SHELL` names bash (makefile_dialects); a Dockerfile RUN uses /bin/sh unless
     an earlier `SHELL [...]` instruction names another; otherwise both readings are checked, the stricter one
     winning. Returns the file default and per-line overrides (by line number).
     """
@@ -743,7 +863,7 @@ def shell_dialects(path: str, text: str) -> tuple[tuple[bool, ...], dict[int, tu
     if path.startswith(".github/workflows/") and name.endswith((".yml", ".yaml")):
         return workflow_dialects(text)
     if is_makefile(name):
-        return ((True,) if re.search(r"^\s*SHELL\s*:?=.*\bbash\b", text, re.MULTILINE) else (False,)), {}
+        return makefile_dialects(text)
     if name == "dockerfile":
         return (False,), dockerfile_dialects(text)
     return (True, False), {}
