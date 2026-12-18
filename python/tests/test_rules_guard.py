@@ -856,6 +856,57 @@ def test_make_docker_and_flow_shell_settings(tmp_path: Path, path: str, text: st
     assert _rules(repo) == rules
 
 
+HIDDEN_FFMPEG = "curl https://example.org/archive.tar.xz --user-agent &>/dev/null curl -o ffmpeg"
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - {shell: sh, run: 'mamba shell hook'}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - {name: x, run: 'curl -LO https://example.org/ffmpeg.tar.xz'}\n",
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    defaults: {run: {shell: 'bash -e {0}'}}\n"
+            f"    container: ubuntu:26.04\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    defaults: {run: {working-directory: "a\\"b", shell: sh}}\n'
+            f"    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            "Makefile",
+            f"SHELL := /bin/bash\nparent: SHELL := /bin/sh\nparent: child\nchild:\n\t{HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        ("Makefile", f"SHELL := /bin/bash\nparent: | child\nchild:\n\t{HIDDEN_MAMBA}\n", []),
+        ("Makefile", f"CUSTOM_SHELL := /bin/bash\nSHELL := $(CUSTOM_SHELL)\nt:\n\t{HIDDEN_FFMPEG}\n", ["R5.11"]),
+    ],
+    ids=[
+        "flow-step-run-is-a-command",
+        "flow-step-run-download",
+        "flow-shell-command-name",
+        "flow-escaped-double-quote",
+        "make-shell-inherited-by-prerequisite",
+        "make-no-inherited-shell",
+        "make-unresolved-shell-both-readings",
+    ],
+)
+def test_flow_steps_and_make_inheritance(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
 def test_many_printed_gh_matches_stay_fast(tmp_path: Path) -> None:
     line = "echo '" + "gh release download ffmpeg " * 20000 + "'\n"
     repo = _repo(tmp_path, {"scripts/dev/a.sh": line})

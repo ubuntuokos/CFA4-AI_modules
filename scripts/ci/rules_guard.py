@@ -384,7 +384,23 @@ def command_segments(
     """
     text = line
     key = RUN_KEY.match(text)
-    if key:
+    item = line.lstrip(" ")
+    if item.startswith("- {"):
+        # A flow-mapping step (`- {shell: sh, run: 'cmd'}`): only its `run` value is a command line.
+        base = line.index("{")
+        span = flow_spans(line[base:]).get("run")
+        if span is None:
+            return []
+        start, end = base + span[0], base + span[1]
+        while start < end and line[start] in " \t":
+            start += 1
+        while end > start and line[end - 1] in " \t":
+            end -= 1
+        value = line[start:end]
+        if value[:1] in ("'", '"') and len(value) > 1 and value[-1] == value[0]:
+            value = " " + value[1:-1] + " "
+        text = value + " " * (len(line) - end)
+    elif key:
         start = key.end()
         if text[start : start + 1] in ("'", '"'):
             # A quoted YAML `run:` value is the command line itself.
@@ -627,19 +643,24 @@ def item_key_column(line: str) -> int:
     return yaml_indent(line) + 1 + (len(stripped) - 1 - len(stripped[1:].lstrip(" ")))
 
 
-def flow_keys(text: str) -> dict[str, str]:
-    """The top-level keys of a YAML flow mapping (`{run: {shell: sh}, x: 'a,b'}`) and their raw values;
-    quoted scalars lose their quotes. Anything that is not a flow mapping gives no keys."""
-    text = text.strip()
+def flow_spans(text: str) -> dict[str, tuple[int, int]]:
+    """The top-level keys of a YAML flow mapping that starts `text` (`{run: {shell: sh}, x: 'a,b'}`) and the
+    (start, end) indexes of each raw value in `text`. In double quotes a backslash escapes the next character.
+    Anything that does not start with `{` gives no keys."""
     if not text.startswith("{"):
         return {}
-    keys: dict[str, str] = {}
+    spans: dict[str, tuple[int, int]] = {}
     depth = 0
     start = 1
     quote = ""
+    escaped = False
     for index, char in enumerate(text):
         if quote:
-            if char == quote:
+            if escaped:
+                escaped = False
+            elif quote == '"' and char == "\\":
+                escaped = True
+            elif char == quote:
                 quote = ""
             continue
         if char in "\"'":
@@ -648,15 +669,27 @@ def flow_keys(text: str) -> dict[str, str]:
             depth += 1
         elif char in "}]" or (char == "," and depth == 1):
             if depth == 1:
-                key, colon, value = text[start:index].partition(":")
-                if colon:
-                    keys[key.strip().strip("\"'")] = value.strip().strip("\"'")
+                colon = text.find(":", start, index)
+                if colon >= 0:
+                    spans[text[start:colon].strip().strip("\"'")] = (colon + 1, index)
                 start = index + 1
             if char != ",":
                 depth -= 1
                 if depth == 0:
                     break
-    return keys
+    return spans
+
+
+def flow_keys(text: str) -> dict[str, str]:
+    """The top-level keys of a YAML flow mapping and their values; quoted scalars lose their quotes."""
+    text = text.strip()
+    return {key: text[a:b].strip().strip("\"'") for key, (a, b) in flow_spans(text).items()}
+
+
+def flow_shell(value: str) -> tuple[bool, ...]:
+    """The dialect of a workflow `shell:` value: its command name decides (`bash -e {0}` is bash)."""
+    words = value.split()
+    return shell_kind(words[0] if words else "")
 
 
 def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
@@ -696,18 +729,18 @@ def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
         if key.startswith("- {"):
             shell = flow_keys(key[1:]).get("shell")
             if shell:
-                step_scopes.append((yaml_span(lines, index), shell_kind(shell)))
+                step_scopes.append((yaml_span(lines, index), flow_shell(shell)))
             continue
         if stripped.startswith("defaults:") and stripped[len("defaults:") :].strip().startswith("{"):
             shell = flow_keys(flow_keys(stripped[len("defaults:") :]).get("run", "")).get("shell")
             if shell:
-                scope_of(index, shell_kind(shell))
+                scope_of(index, flow_shell(shell))
             continue
         if stripped.startswith("run:") and stripped[len("run:") :].strip().startswith("{"):
             shell = flow_keys(stripped[len("run:") :]).get("shell")
             defaults = yaml_parent(lines, index, yaml_indent(line))
             if shell and defaults >= 0 and yaml_key(lines[defaults]) == "defaults:":
-                scope_of(defaults, shell_kind(shell))
+                scope_of(defaults, flow_shell(shell))
             continue
         if key.startswith("container:") and yaml_indent(line) > 0:
             job = yaml_parent(lines, index, yaml_indent(line))
@@ -789,37 +822,58 @@ def dockerfile_dialects(text: str) -> dict[int, tuple[bool, ...]]:
 MAKE_SHELL = re.compile(r"\s*(?:(?:override|export)\s+)*SHELL\s*:{0,3}=")
 
 
-def make_line(line: str) -> tuple[list[str] | None, str | None]:
-    """A Makefile line split as make reads it: the targets of a rule line (None: not a rule) and the value of a
-    `SHELL` assignment on it (`SHELL := v` or target-specific `t: SHELL := v`; None: none). Comments ignored."""
+def make_line(line: str) -> tuple[list[str] | None, str | None, list[str]]:
+    """A Makefile line split as make reads it: the targets of a rule line (None: not a rule), the value of a
+    `SHELL` assignment on it (`SHELL := v` or target-specific `t: SHELL := v`; None: none) and the prerequisites
+    of a rule (normal and order-only, before any `;` recipe). Comments ignored."""
     if line.startswith("\t"):
-        return None, None
+        return None, None, []
     code = line.split("#", 1)[0]
     match = MAKE_SHELL.match(code)
     if match:
-        return None, code[match.end() :]
+        return None, code[match.end() :], []
     colon = code.find(":")
     if colon <= 0 or "=" in code[:colon] or not code[:colon].strip():
-        return None, None
+        return None, None, []
     rest = code[colon + 1 :]
     rest = rest[1:] if rest.startswith(":") else rest  # `t:: …` double-colon rule
     if rest.startswith("="):  # `X := …`, `X ::= …`: an assignment
-        return None, None
+        return None, None, []
     match = MAKE_SHELL.match(rest)
-    return code[:colon].split(), (rest[match.end() :] if match else None)
+    if match:
+        return code[:colon].split(), rest[match.end() :], []
+    prereqs = [word for word in rest.split(";", 1)[0].split() if word != "|"]
+    return code[:colon].split(), None, prereqs
+
+
+def make_shell_kind(value: str) -> tuple[bool, ...]:
+    """The dialect of a Makefile `SHELL` value: bash if a word names bash, sh if the command is a known sh,
+    otherwise (a variable such as `$(MY_SHELL)`, an unknown program) both readings."""
+    words = value.split()
+    if any(shell_kind(word) == (True,) for word in words):
+        return (True,)
+    if not words or shell_kind(words[0]) == (False,):
+        return (False,)
+    return (True, False)
 
 
 def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
-    """A Makefile's recipe shell: /bin/sh unless the last global `SHELL =` names bash (comments ignored), and per
-    recipe line the target-specific `target: SHELL := …` of its rule's targets (several targets: each reading)."""
+    """A Makefile's recipe shell: /bin/sh unless the last global `SHELL =` names another (comments ignored), and
+    per recipe line the target-specific `target: SHELL := …` of its rule's targets (several targets: each
+    reading). A target-specific value is inherited by the target's prerequisites (GNU make), so a prerequisite
+    without its own value is read both with its default and with every shell it can inherit."""
     lines = text.splitlines()
     default: tuple[bool, ...] = (False,)
     shells: dict[str, tuple[bool, ...]] = {}
+    prereqs: dict[str, set[str]] = {}
     for line in lines:
-        targets, value = make_line(line)
+        targets, value, needs = make_line(line)
+        if targets is not None and value is None:
+            for target in targets:
+                prereqs.setdefault(target, set()).update(needs)
         if value is None:
             continue
-        kind: tuple[bool, ...] = (True,) if any(shell_kind(w) == (True,) for w in value.split()) else (False,)
+        kind = make_shell_kind(value)
         if targets is None:
             default = kind
         else:
@@ -828,6 +882,17 @@ def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
     per_line: dict[int, tuple[bool, ...]] = {}
     if not shells:
         return default, per_line
+    inherited: dict[str, set[bool]] = {}
+    for reading in (True, False):  # one walk per reading from all targets that set it: each node once
+        todo = [child for parent, kind in shells.items() if reading in kind for child in prereqs.get(parent, ())]
+        seen: set[str] = set()
+        while todo:
+            child = todo.pop()
+            if child in seen or child in shells:  # a child's own value wins over an inherited one
+                continue
+            seen.add(child)
+            inherited.setdefault(child, set()).add(reading)
+            todo.extend(prereqs.get(child, ()))
     current: tuple[bool, ...] | None = None
     continued = False
     for lineno, line in enumerate(lines, start=1):
@@ -835,10 +900,13 @@ def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
             if current is not None:
                 per_line[lineno] = current
         elif line.strip() and not line.lstrip().startswith("#"):
-            targets, value = make_line(line)
+            targets, value, _ = make_line(line)
             current = None
             if targets is not None and value is None:
-                kinds = {k for target in targets for k in shells.get(target, default)}
+                kinds: set[bool] = set()
+                for target in targets:
+                    kinds.update(shells.get(target, default))
+                    kinds.update(inherited.get(target, ()))
                 current = tuple(sorted(kinds, reverse=True))
                 per_line[lineno] = current  # `target: ; recipe`
         continued = line.endswith("\\")
