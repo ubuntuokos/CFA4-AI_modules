@@ -251,9 +251,10 @@ class RemoveSilenceDialog(QDialog):
     def _refresh_model_buttons(self, *_args: Any) -> None:
         m = self._model or {}
         needs = not self.model_installed() and m.get("detectorAvailable") is True
-        self.accept_licence.setVisible(needs)
+        accepted = m.get("accepted") is True  # the engine keeps the one-time acceptance
+        self.accept_licence.setVisible(needs and not accepted)
         self.download.setVisible(needs)
-        self.download.setEnabled(needs and m.get("downloadAvailable") is True and self.accept_licence.isChecked())
+        self.download.setEnabled(needs and m.get("downloadAvailable") is True and (accepted or self.accept_licence.isChecked()))
 
     def _detector_changed(self, _index: int = 0) -> None:
         model = self.uses_model()
@@ -266,7 +267,8 @@ class RemoveSilenceDialog(QDialog):
 
     def run_download(self) -> None:
         """Download the model after the licence was accepted (the engine refuses without it)."""
-        if not self.accept_licence.isChecked():
+        accepted = bool(self._model and self._model.get("accepted") is True)
+        if not accepted and not self.accept_licence.isChecked():
             self.status.setText(tr("Accept the licence first."))
             return
         self.download.setEnabled(False)
@@ -280,7 +282,8 @@ class RemoveSilenceDialog(QDialog):
             self.status.setText(message)
             self._refresh_model_buttons()
 
-        self.engine.execute("speech.downloadVadModel", {"licenseAccepted": True}, on_reply=done, on_error=failed)
+        params = {} if accepted else {"licenseAccepted": True}
+        self.engine.execute("speech.downloadVadModel", params, on_reply=done, on_error=failed)
 
     def _auto_toggled(self, on: bool) -> None:
         self.threshold.setEnabled(not on and not self.uses_model())

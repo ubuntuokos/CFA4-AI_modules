@@ -12,7 +12,7 @@
 
 1. A vizsgált PraisonAI-terv **nem adaptációs terv, hanem hiánylista**. Képességeinek kb. 80 %-a a CFA4-ben már eldöntött (ADR) vagy megépített (crate) komponens.
 2. A terv hasznos magja egyetlen dolog: **LLM-agent réteg** — agent-szerep, handoff, döntési hurok, emberi jóváhagyás. Ez a CFA4-ben ma nincs meg tervként.
-3. Ennek a régiónak a helye a kódban **`cfa4-ai-jobs`** — ez a crate ma **még nem létezik**; a `crates/tasks/README.md` nevezi meg jövőbeli kliensként. Kapuja az **AI-F6** (`ADR-0008-ai-processing-layer.md` 553. sor).
+3. Ennek a régiónak a helye a kódban **`cfa4-ai-jobs`** — ez a crate ma **még nem létezik**; a `crates/tasks/README.md` nevezi meg jövőbeli kliensként. Kapuja az **AI-F6** (`ADR-0008-ai-processing-layer.md` 570. sor).
 4. A terv további részei (táblák, trait-ek, Tool Broker, modellkezelés, pénzügyi budget) **ütköznek** a meglévő döntésekkel, ezért azokat nem szabad átvenni (3.2. pont).
 5. **Javaslat:** a PraisonAI-terv önálló dokumentumként ne kerüljön be. A hasznos mag egy `CFA4-AI-AGENT-001` tervjavaslat legyen (4. pont).
 6. Közben **8 hiba** van a meglévő CFA4 AI-tervekben (2. pont). Ezeket a terv beillesztése előtt rendezni kell, különben a hivatkozási lánc hibás marad.
@@ -50,7 +50,7 @@ A `docs/` alatt talált, a CFA4 AI-rétegére vonatkozó tervek. A státusz a f�
 | `CFA4-MAGNITUDE-F7-SECURITY-REPORT.md`, `CFA4-MAGNITUDE-AC-EVIDENCE-2026-12-12.md` | jelentések | Biztonsági és mérési bizonyíték |
 | `CFA4-AI-MODEL-TRAINING-001.md` ✔ | JÓVÁHAGYVA 1.2 (2026-11-22); **egy függő pont: D5** (4. sor) | Helyi modellképzés, finomhangolás, TR-F0…TR-F10 kapuk (H5) |
 | `CFA4-AI-MATTING-ENGINE-001-1.0.md` + `…-F0-AUDIT-LICENCKAPU-2026-12-11.md` | elfogadva + F0-audit | Mattelés-motor (MODNet/MatAnyone), licenckapu |
-| `CFA4-AI-ORCHESTRATION-F2-001.md` + `CFA4-AI-ORCHESTRATION-F2-WP0-leltar.md` | fejlesztői vonal, F1 után | AI-orchestráció a Qt6 felületen |
+| CFA4-AI-ORCHESTRATION-F2-001.md + CFA4-AI-ORCHESTRATION-F2-WP0-leltar.md | fejlesztői vonal, F1 után | A DEV-AI-ORCHESTRATION-001 F2 fázisa: szabály- és SPEC-integráció (szabályjegyzék, paritásteszt, követelménygráf); fejlesztői eszköz, nem termékfunkció |
 | `docs/audit/AI-ORCHESTRATION-F0-2026-10-30.md`, `…-F0-v3-2026-11-06.md`, `…-F1-felho-2026-11-06.md` | auditok | Az F0/F1 kapuk bizonyítékai |
 | `docs/development/ai-orchestration/CFA4-DEV-AI-ORCHESTRATION-001-FINAL-1.0/1.2` | fejlesztői szabályok | Hogyan dolgozik a fejlesztői orchestráció (nem futásidejű agent) |
 | `CFA4-AI-MODULES-HIANYLISTA-2026-12-06.md`, `…-POTLASI-TERV-2026-12-06.md`, `AI-LELTAR-2026-12-06.md`, `AI-MODULES-DONTESEK-2026-12-06.md` | munkajegyzékek | Mi hiányzik, mi dőlt el — a legfrissebb kép az AI-modulokról |
@@ -170,7 +170,7 @@ Egy régió marad, amit a CFA4 nem fed le:
 - **döntési hurok** (gondolkodás → eszközhívás → eredmény → következő lépés, korlátokkal);
 - **lépés-szintű jóváhagyás** (nem csak a feladat egésze, hanem egy-egy író művelet).
 
-Helye: **`cfa4-ai-jobs`**. Ez a crate ma nem létezik: a `crates/tasks/README.md` első bekezdése nevezi meg jövőbeli kliensként („`cfa4-ai-jobs` will be a client”). Kapuja: **AI-F6** (`ADR-0008-ai-processing-layer.md` 553. sor: „F6 – PyTorch és LLM”).
+Helye: **`cfa4-ai-jobs`**. Ez a crate ma nem létezik: a `crates/tasks/README.md` első bekezdése nevezi meg jövőbeli kliensként („`cfa4-ai-jobs` will be a client”). Kapuja: **AI-F6** (`ADR-0008-ai-processing-layer.md` 570. sor: „F6 – PyTorch és LLM”).
 
 ### 3.4 Kód-tények, amelyek a terv egy részét valóban értékessé teszik
 

@@ -547,6 +547,21 @@ fn silero_model_is_shown_first_and_downloaded_only_after_acceptance() {
     }
 }
 
+/// The user's acceptance is kept once per model, in the preferences: `speech.vadModel` reports it,
+/// and a download then needs no parameter.
+#[test]
+fn silero_acceptance_is_kept_once() {
+    let mut s = new_session();
+    assert_eq!(s.execute("speech.vadModel", json!({})).unwrap()["accepted"], false);
+    let rec = crate::silence::vad_record().unwrap();
+    assert!(s.prefs.model_acceptances.accept(&rec, cfa4_ai_models::Scope::Everywhere, 1, "test"));
+    assert_eq!(s.execute("speech.vadModel", json!({})).unwrap()["accepted"], true);
+    // the download itself needs the network and the `speech-download` feature: only the licence gate is checked
+    if let Err(e) = s.execute("speech.downloadVadModel", json!({})) {
+        assert!(!e.to_string().contains("must be shown and accepted"), "{e}");
+    }
+}
+
 /// Without the model (or the feature) `silero` is an error that says what to do; it never falls
 /// back to the energy detector silently.
 #[cfg(not(feature = "silero"))]
