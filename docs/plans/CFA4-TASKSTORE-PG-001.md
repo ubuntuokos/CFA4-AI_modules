@@ -1,8 +1,8 @@
 # CFA4 PostgreSQL-adatréteg a feladatsorhoz és az AI-jobtárhoz (CFA4-TASKSTORE-PG-001)
 
-> **Állapot:** ELFOGADVA (István, 2026-11-07); KÓD MÉG NINCS · **Utolsó átnézés:** 2026-11-07 ·
+> **Állapot:** ELFOGADVA (István, 2026-11-07); KÓD MÉG NINCS · **Utolsó átnézés:** 2026-12-14 (a `docs/ai/` példány mutatóvá alakult, #234 C csomag) ·
 > **Változás:** major (első változat; a tartós jobtár redb helyett PostgreSQL; a Media Intelligence és a pgvector a tervben, István, 2026-11-07) · **Beépítve:**
-> [CFA4-AI_modules ADR 0008 (korábban 0006)](https://github.com/ubuntuokos/CFA4-AI_modules/blob/main/docs/adr/ADR-0008-ai-processing-layer.md) F1, F2, F4 és F5 kapu · **Kapcsolódik:** CFA4
+> [CFA4-AI_modules ADR 0008 (korábban 0006)](../adr/ADR-0008-ai-processing-layer.md) F1, F2, F4 és F5 kapu · **Kapcsolódik:** CFA4
 > [`ADR 0006`](../adr/ADR-0006-backlothub-postgresql.md) (BacklotHub: PostgreSQL, 2026-11-02),
 > [`CFA4-EVENT-FABRIC-001`](CFA4-EVENT-FABRIC-001-1.0.md) és [illesztési melléklete](CFA4-EVENT-FABRIC-001-1.0-CFA4-ILLESZTES.md),
 > CFA4-ADAPTIVE-CAPABILITY-001 (adaptív erőforrás-kezelés, tulajdonosi specifikáció, 2026-11-07;
@@ -212,9 +212,8 @@ keverhet.
   tervre és az adaptív erőforrás-kezelési specifikációra hivatkozhat.
 - **CFA4 BacklotHub ADR 0006:** kiegészül azzal, hogy a klasztert a feladatsor, az AI és a Media
   Intelligence is használja, saját sémával; ez a terv a CFA4 fő repójába is bekerül
-  (ez a fájl). Azonos tartalmú példánya a CFA4-AI_modules repóban van
-  ([`docs/ai/postgresql-adatreteg.md`](https://github.com/ubuntuokos/CFA4-AI_modules/blob/main/docs/ai/postgresql-adatreteg.md)); eltérés esetén ez a
-  példány az irányadó.
+  (ez a fájl). A `docs/ai/postgresql-adatreteg.md` 2026-12-14 óta csak mutató erre a fájlra
+  (#234 C csomag, H3): ez az egyetlen példány, másolattal nem kell számolni.
 - **Saját modellképzés** ([CFA4-AI-MODEL-TRAINING-001](CFA4-AI-MODEL-TRAINING-001.md), tervezet, 2026-11-07): a `train` sémát
   kapja ugyanebben a klaszterben; a képzési feladat egy `tasks.task` sor, a súly és a checkpoint
   fájlrendszeren marad, a DB-ben csak hivatkozás és SHA-256.

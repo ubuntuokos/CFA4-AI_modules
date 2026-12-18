@@ -1,6 +1,6 @@
 # CFA4 AI – összehangolt ütemterv v1.1 (v1.0 VÉGLEGES + OpenSet-LLM és PG sor, 2026-11-28)
 
-**Állapot:** JÓVÁHAGYVA és véglegesítve (István, 2026-11-27, 23:26 CET); a fejlesztés a tervek és szabályok szerint indulhat, a 8. pont válaszai szerint (a #63 beolvadása után). `.md` fájl, **nem PR** (István szabálya). Dátum: 2026-11-27, 22:30 körül (UTC). Az adatok élő GitHub-forrásból, ma ellenőrizve.
+**Állapot:** JÓVÁHAGYVA és véglegesítve (István, 2026-11-27, 23:26 CET); a fejlesztés a tervek és szabályok szerint indulhat, a 8. pont válaszai szerint (a #63 beolvadása után). `.md` fájl, **nem PR** (István szabálya). Dátum: 2026-11-27, 22:30 körül (UTC). Az adatok élő GitHub-forrásból, ma ellenőrizve. · **Kiegészítés:** 2026-12-14: az F0 kapu két részre vált, F0-UI és F0-motor (#234 F csomag, H6; István jóváhagyásával).
 Alap: `CFA4-AI-200-TERV-002.md` v1.0 (D1–D13 elfogadva), `ADR-0008-kiegeszites-S1-S3-TERVEZET.md` (jóváhagyásra vár), `CFA4-MODEL-MANAGER-001.md` v1.0.
 
 ## 1. A lényeg
@@ -75,10 +75,17 @@ Ha István a #63 beolvadása előtt kéri a folytatást: ág a #63 fejéről (`c
 
 **Javítás:** az új UI-munka kizárólag a Qt6 felületre készül, az egui-t nem érinti, ezért az egui eltávolítása (ADR-F8) a Qt6 UI-munkát nem blokkolja. Az ADR-F8 csak az egui kivételét jelenti, nem az AI Qt6 felületét. Az alábbi lista „F0-ra vár” címkéit ennek megfelelően kell érteni: a kapu a motor/worker-részekre és István indítási engedélyére vonatkozik, az UI-részekre nem.
 
-F0 feltétele: Qt6 kész, egui eltávolítva. Az egui eltávolításhoz külön **ADR-F8 jóváhagyás** hiányzik; négy qt-parity sor még 🟡: 1.9, 1.10, 4.14, 5.5.
+Az F0 kapu két részre vált (#234 F csomag, H6; István jóváhagyása 2026-12-14):
 
-Várakozik az F0-ra:
+| Kapu | Feltétele | Mi vár rá |
+|---|---|---|
+| **F0-UI** | Qt6 kész: a négy qt-parity sor (1.9, 1.10, 4.14, 5.5) zöld. Az egui eltávolítása (ADR-F8) **nem** feltétele; az egui kivétele külön teendő (5.1 pont). | Qt6-oldali AI-munka, külön indítási engedéllyel |
+| **F0-motor** | Worker-oldali indítási engedély a tulajdonostól | AI-F2–F6 motor- és worker-részei |
+
+Várakozik az F0-UI-ra:
 - MM-UI (Qt6 modellkezelő), a Qt6 AI-felület (`docs/ai/qt6-ai-felulet.md`, AI #60 előkészítés)
+
+Várakozik az F0-motorra:
 - AI-F2: jobtár, S3 jobosztályok, SDK-oldali időbeli konzisztencia (T6)
 - AI-F3: wav2vec2 angol feliratillesztés, HT-7 (referenciaszöveg Istvántól)
 - AI-F4+: adapterek, worker-burkolók, ComfyUI kezelt telepítés (ADR-0008 §11), saját tanítású modell (TR-F1: a tanítási terv beolvadt, de az AI-F1 modellkezelőnek a mainen kell lennie)
@@ -88,7 +95,7 @@ Várakozik az F0-ra:
 
 ### 5.1 Qt6-ba írt AI-munka ütemezése (István 2026-11-27)
 
-Nem blokkolja az F0/egui: MM-UI (modellkezelő), Qt6 AI-felület (`docs/ai/qt6-ai-felulet.md`: feladatsor, licenc-elfogadás, modellválasztó, job-állapotok), a hozzájuk tartozó `cfa4-qt` tesztek. Sorrend: MM-UI első (#63 parancsai), utána a feladatsor/licenc felület (CFA4 #1584 után), majd a többi képesség-felület, ahogy a motoroldal megjelenik. A motor/worker-oldali AI-F2–F6 külön indítási engedélyt kér továbbra is.
+Nem blokkolja az egui eltávolítása (F0-UI): MM-UI (modellkezelő), Qt6 AI-felület (`docs/ai/qt6-ai-felulet.md`: feladatsor, licenc-elfogadás, modellválasztó, job-állapotok), a hozzájuk tartozó `cfa4-qt` tesztek. Sorrend: MM-UI első (#63 parancsai), utána a feladatsor/licenc felület (CFA4 #1584 után), majd a többi képesség-felület, ahogy a motoroldal megjelenik. Az F0-motor kapu (motor/worker-oldali AI-F2–F6) külön indítási engedélyt kér továbbra is.
 
 ## 6. Javasolt beolvasztási sorrend (a #1705-be is bekerül)
 
@@ -112,7 +119,7 @@ AI #61 ─► #58 ─► #50 ─► #52 ─► #57 ─► #59 ─► #63 ─► 
                  │       │                       └► MM-F2c      └► (MM-F3c) ─► MM-F4*
                  │       └─► SDK #17 ─► CFA4 #1584 ─────────────────────────────┘
 SDK #15 ─► #17        SDK #18, #16, AI #60, #62: függetlenek
-F0 kapu (ADR-F8 jóváhagyás!) ─► MM-UI, AI-F2…F6, ComfyUI, TR-F1
+F0-UI (Qt6 kész) ─► MM-UI; F0-motor (indítási engedély) ─► AI-F2…F6, ComfyUI, TR-F1
 ```
 (* MM-F4 a #1584 beolvadása után.)
 
@@ -148,7 +155,7 @@ Terv: `CFA4-DEV-OPENSET-LLM-002.md` (v2.0 FINAL, D1–D15 elfogadva). Kód és P
 |---|---|---|---|
 | LLM-F0 (audit, nem kód) | jóváhagyott terv | git-ből kész rész; mérés nyitott | folyamatban, `.md`; mérés a referenciagépen István/gép dolga |
 | LLM-F1 SDK (S16: `runtime.kind = llamacpp`, tokenfolyam) | SDK #15/#17 beolvadt; D4 | SDK #15/#17 nyitott | **az SDK-sor után** (B. sor) |
-| LLM-F2 worker | AI-F2 worker-felügyelő; D3 | nincs; F0/UI-kapu nem blokkol, de motoroldal: külön „mehet” | AI-F2 után, külön engedély |
+| LLM-F2 worker | AI-F2 worker-felügyelő; D3 | nincs; F0-motor: külön „mehet” | AI-F2 után, külön engedély |
 | LLM-F3 sor és modell | **AI #63** + MM-F2b, F3c, F4, F5; PG-alapú ütemezés | MM-sor a #63-ra vár | az MM-sor és a PG-sor **után** |
 | LLM-F4 csomagolás | LLM-F2 | – | párhuzamosan az F2-vel |
 | LLM-F5 magyar mérés | LLM-F2 | – | az F2 után; küszöböt István hagyja jóvá (D10) |

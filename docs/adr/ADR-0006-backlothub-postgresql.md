@@ -71,7 +71,7 @@ Ez lezárja a fenti 2. és 6. pontot:
    (`pg_createcluster <ubuntu-főverzió> cfa4`); a rendszer alapklaszterét a CFA4 nem használja. M1-ben
    csak Unix-socket, TCP-port nincs (`listen_addresses = ''`); hitelesítés `peer`, jelszó nincs tárolva.
    Egy `cfa4` adatbázis, benne modulonként saját séma és szerep (`backlot`, `cfa4_audit`, a TASKSTORE
-   sémái). A közös auditnapló ([ADR 0008](ADR-0008-cfa4-audit.md)) a `backlot` sémával egy adatbázisban
+   sémái). A közös auditnapló ([ADR 0018](ADR-0018-cfa4-audit.md)) a `backlot` sémával egy adatbázisban
    van, hogy az üzleti változás és az auditesemény egy tranzakcióban íródjon. Ha a `postgresql` hiányzik,
    angol hibakód (`DB_SERVER_MISSING`) és olvasható üzenet, összeomlás nincs.
 2. **Kliensmeghajtó (#49).**

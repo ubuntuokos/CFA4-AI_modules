@@ -9,7 +9,7 @@
 ## 0. Röviden
 
 - A megbízás nagy része **már le van fektetve** az ADR 0008 2. pontjában (`cfa4-ai-models`), a
-  [PostgreSQL-tervben](postgresql-adatreteg.md) (`ai.model`, `ai.model_use`), az SDK manifestjében (pontos revízió, SHA-256,
+  [PostgreSQL-tervben](CFA4-TASKSTORE-PG-001.md) (`ai.model`, `ai.model_use`), az SDK manifestjében (pontos revízió, SHA-256,
   négyrészes licenc) és a CFA4 meglévő `cfa4-fetch` letöltőjében. Ezeket **bővítem, nem duplikálom**.
 - **Új** a megbízásból: a katalógus (keresés, szűrés, adatlap), az importfolyamat és a karantén, a
   tárolóterületek szétválasztása (store, cache, staging, quarantine), a frissítés és az eltávolítás szabályai, a
@@ -21,7 +21,7 @@
 
 ## 1. Mit vizsgáltam
 
-CFA3 `docs/plans/accepted/CFA3-AI-VIDEO-TOOLS-V2-FINAL.md` (6–8., 20.3 pont) és `docs/architecture/AI-VIDEO-TOOLS-CFA3-INTEGRATION.md` (a CFA3 repó többi részét nem néztem át), ADR 0008 (2., 5., 6., 7. pont, F1–F2 kapu), `docs/ai/postgresql-adatreteg.md`, `docs/ai/modellvalasztas-091.md`,
+CFA3 `docs/plans/accepted/CFA3-AI-VIDEO-TOOLS-V2-FINAL.md` (6–8., 20.3 pont) és `docs/architecture/AI-VIDEO-TOOLS-CFA3-INTEGRATION.md` (a CFA3 repó többi részét nem néztem át), ADR 0008 (2., 5., 6., 7. pont, F1–F2 kapu), `docs/plans/CFA4-TASKSTORE-PG-001.md`, `docs/ai/modellvalasztas-091.md`,
 `docs/ai/acs-adaptiv-eroforras.md`, a CFA4-SDK `manifest.schema.json` (6. verzió) és `host.schema.json`
 (jobállapotok), a CFA4 `apps/cfa4-fetch` (CFA4-SECURITY-001 D5), a CFA4-AI-MODEL-TRAINING-001 modellre vonatkozó
 pontjai (3. és a nyilvántartás-hivatkozás). **Nem vizsgáltam:** a CFA3 repó modellkezelésen kívüli részeit, a `plan/` mappát (gép-lokális),
