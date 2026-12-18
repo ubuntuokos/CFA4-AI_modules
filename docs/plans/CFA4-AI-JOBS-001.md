@@ -1,6 +1,6 @@
 # CFA4-AI-JOBS-001 – a `cfa4-ai-jobs` crate terve
 
-> **Állapot:** TERVJAVASLAT 1.2-draft (tulajdonosi jóváhagyásra vár) · **Dátum:** 2026-12-14 · **Jelleg:** terv. Kódot nem módosít, folyamatot nem indít, crate-et nem hoz létre.
+> **Állapot:** JÓVÁHAGYVA (István, 2026-12-14: „jóváhagyom véglegesítsd”, #236; megerősítve 2026-12-15); 1.2. A D9 döntés beírva 2026-12-15-én (#241). A jóváhagyás a tervre vonatkozik, nem a crate indítására: a kapukat a 7., a D1-et a 12. pont tartalmazza. · **Dátum:** 2026-12-14 · **Jelleg:** terv; a `main`-en csak a WP0 réteghely van (#241), a crate kódja még nincs.
 > **Példányok:** ez a fájl a `ubuntuokos/CFA4-AI_modules` és a `ubuntuokos/CFA4-editor` repó `docs/plans/` mappájában él, azonos tartalommal. A szinkront kézzel kell tartani; ha a két példány eltér, a frissebb a mérvadó (tulajdonosi döntés, 2026-12-14).
 > **Alap:** `CFA4-PRAISONAI-AGENT-001-ERTEKELES` (2026-12-14), `CFA4-AI_modules` @ `3e2dc5e` (2026-12-14), `CFA4-editor` @ `main` (2026-12-14), `ADR-0008-ai-processing-layer.md`, `ADR-0017-context-budget.md`, `CFA4-PG-ALLAPOT-ES-ELOREHOZAS-2026-11-27.md`, `CFA4-DATA-PG-001-1.0.md`, `CFA4-TASKSTORE-PG-001.md`.
 > **Beolvasztva:** a bírálat 4.2 pontjában javasolt `CFA4-AI-AGENT-001`. Nem készül külön agent-terv; az agent-réteg a 10. pont.

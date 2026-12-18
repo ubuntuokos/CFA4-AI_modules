@@ -1,6 +1,6 @@
 # CFA4-MODEL-MANAGER-001: az egységes modellkezelő és -letöltő, F0-audit és adaptáció
 
-> **Állapot:** **véglegesítve, 1.0** · **jóváhagyta: István, 2026-11-22** (D1–D11, lásd a 6a, 6b, 7. pont és a 2a pont D9-e) · **Készült:** 2026-11-22 · **Nyelv:** magyar
+> **Állapot:** **véglegesítve, 1.1** · **jóváhagyta: István, 2026-11-22 (1.0), 2026-12-12 (12. fejezet)** (D1–D11, lásd a 6a, 6b, 7. pont és a 2a pont D9-e) · **Készült:** 2026-11-22 · **Nyelv:** magyar
 > **Indítás:** a jóváhagyás a **tervet** véglegesíti, **nem indít megvalósítást**. A megvalósítás az F0 kapu (Qt6 kész, egui kint,
 > [ADR 0008](../adr/ADR-0008-ai-processing-layer.md)) és külön indítási engedély után kezdődik. Ez a dokumentum a megbízás
 > (CFA4-MODEL-MANAGER-001, 2026-11-22) **F0 – Architecture & Audit** szakasza és az abból következő, CFA4-hez igazított terv.
@@ -296,6 +296,55 @@ CFA4 projekt módosítása; aktiválás ellenőrzés nélkül; jóváhagyás né
    munka a letöltőben, nem meglévő képesség.
 4. Nem futtattam semmit, nincs kód- vagy tesztváltozás.
 
-## 12. Változások
+## 12. Megvalósítási állapot és a PG-kötés (István jóváhagyta, 2026-12-12 23:33 CET; korábbi neve: CFA4-MM-PG-KOTES-001)
+
+**Állapot (2026-12-18, a `main`-en):** MM-F2c (áthelyezés), MM-F3b (modelscan), MM-F3c (llmfit), MM-F4 modell-oldala és a `models.download` parancs, MM-F5 (elfogadás, javaslatkártya), MM-UI (Qt6 modellkezelő) és a `ai` séma v2 beolvadt. Hátra van: az engine `models.*` parancsainak PG-kötése, amely a katalógus-importtal együtt készül (addig nincs, ami az `ai.model` táblákat töltse; a tárolólista és az elfogadások a beállításokba mentődnek).
+
+Cél: a modellkezelő (`crates/ai-models`) tartós tárolása a PG `ai` sémában (`crates/store`). Az `ai.*` táblák ma egy fájl = egy modellsor alakúak, az `ai-models` `ModelRecord` több fájlos, ezért az irányt el kell dönteni.
+
+### 12.1 Eltérések (ellenőrizve a kódban, 2026-12-12)
+
+| Terület | `ai-models` (`ModelRecord`) | `cfa4-store` (`ai.model`) |
+|---|---|---|
+| fájlok | `artifacts[]` (több fájl, mindegyiknek hash, méret, formátum) | egy `sha256`, egy `format` |
+| licenc | `weights`, `dataset`, `code`, `dependencies` | `code`, `weights`, `training_data`, `output` |
+| forrás | `source{url, trust, status}` | `source` szöveg |
+| állapot | 14 állapot (Discovered … Removed) | 5 (`known`, `downloading`, `ready`, `broken`, `removed`) |
+| tár | több, a felhasználó választja (`prefs.modelStores`) | egy `path` |
+| elfogadás | `Acceptances` (modell + súly-hash + hatókör) | `ai.license_acceptance` (jól illeszkedik) |
+
+### 12.2 Döntés: a store igazodik az ai-models-hez
+
+Indok: a modellkezelő terv (D1–D11) és a jóváhagyott 200 képességes terv több fájlos modelleket kér; az egy fájlra szűkítés ezeket kizárná. Az `ai.model` még nem fut éles adaton, így a migráció olcsó.
+
+Új migráció (`ai` v2, a v1-et nem írjuk át):
+1. `ai.model`: `sha256`, `format`, `variant`, `path` oszlopok kivezetve; új: `source_url`, `source_trust`, `source_status`, `vram_mib`, `ram_mib`; `license_*` négy oszlop az `ai-models` nevei szerint (`weights`, `dataset`, `code`, `dependencies`), a régiek átvétele: `training_data`→`dataset`, `output` kimarad (nem része a döntésnek, az `ai-models` nem használja); `state` CHECK a 14 állapotra.
+2. Új `ai.model_artifact(model_id, file_name, sha256 UNIQUE-per-model, format, size_bytes, precision, quantization)`.
+3. Új `ai.model_store(id, root, label)`: a felhasználó által választott tárak (a mostani `prefs.modelStores` átvétele, a beállításokból egyszeri áthozatallal; a hely sorrendje megmarad).
+4. Új `ai.model_placement(artifact_sha256, store_id)`: melyik hash melyik tárban van (az áthelyezés és a nem csatolt tár kezeléséhez; nem csatolt tár = `unavailable`, nem törlés).
+5. `ai.license_acceptance` marad; a `commercial_warning` mező neve marad (nem érint kereskedelmi verziót, csak a figyelmeztetés szövege).
+
+Kód: `AiStore` új metódusok (`put_model(&ModelRecord)`, `list_models`, `set_placement`, `stores`), a `NewModel`/`ModelLicense` az `ai-models` típusaiból képződik; az `ai-models` nem függ a `store`-tól (az átalakítás a store oldalán, `From<&ModelRecord>`).
+
+### 12.3 Lépések (mind AI-tároló, külön PR, sorban)
+1. PG-migráció + store-típusok + tesztek (a PG-tesztek a CI-ben futnak; helyben nincs Postgres, ezt a PR jelzi).
+2. Az engine `models.*` parancsok olvasása/írása a store-ból (ha a PG elérhető), a beállításokba mentett lista tartaléknak marad (nincs PG = nincs változás, egy naplósor).
+3. `models.download` engine-parancs (már jóváhagyott sorrend szerint a #190 után).
+
+### 12.4 Amit nem csinálok
+- Meglévő `ai.model` v1 sémát nem írom át, csak új lépést adok hozzá.
+- A `cfa4-store` többi sémájához (`tasks`, `cache`, `mi`) nem nyúlok.
+
+### 12.5 Döntések (mind lezárva)
+1. A store igazodik az ai-models-hez, a fenti migrációval: JÓVÁHAGYVA.
+2. Több fájlos modell URL-je: a forrás-URL `/`-re végződő alap + fájlnév (egy fájlosnál maga a forrás-URL): JÓVÁHAGYVA (ha egy forrásnál nem működik, javítjuk).
+3. Az elfogadások mentése a beállításokba (az `ai.license_acceptance` a PG-lépésben veszi át), a modelscan útja környezeti változó (`CFA4_MODELSCAN`), később beállítás: JÓVÁHAGYVA (nem kérdés).
+4. A CFA4 #1584 nem létezik; semmi sem függ tőle.
+5. Beolvasztási sorrend (koordinátor): #190, #194, `models.download`; a store-migráció csak `crates/store`, ezért független.
+
+A lépés 1 indulhat.
+
+## 13. Változások
 
 - 2026-11-22, 1.0: első változat F0-audittal; D1–D8 (7. pont), D9 (CFA3-összevetés, 2a), a tár helye a felhasználóé (AC-25), javaslat hiányzó vagy megszűnt modellnél (AC-26), llmfit mint kötelező funkció a CFA4 részeként (6a, D10, AC-27), modelscan a letöltési és importfolyamatban (6b, D11, AC-28); a tulajdonos jóváhagyta és véglegesítette.
+- 2026-12-12, 1.1: új 12. fejezet: a megvalósítás állapota és a PG-kötés (a store igazodik az ai-models-hez; több fájl, 14 állapot, tárak és elhelyezések). A Változások fejezet 13. lett. Jóváhagyta: István, 2026-12-12 23:33 CET.

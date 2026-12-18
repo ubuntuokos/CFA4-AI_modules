@@ -68,7 +68,7 @@ class FakeEngine:
         elif command == "speech.vadModel":
             reply = dict(self.model)
         elif command == "speech.downloadVadModel":
-            if not (params or {}).get("licenseAccepted"):
+            if not ((params or {}).get("licenseAccepted") or self.model.get("accepted")):
                 if on_error:
                     on_error("the model's licence must be shown and accepted first")
                 return 0
@@ -228,6 +228,17 @@ def test_the_speech_model_is_offered_but_downloaded_only_after_the_licence_is_ac
     assert len(d.ui_state()["regions"]) == 2
     d.set_ui_state({"detector": "energy"})
     assert d.auto_threshold.isEnabled() and not d.model_box.isVisibleTo(d)
+
+
+def test_an_accepted_model_is_downloaded_without_asking_again(app: Any, win: FakeWindow) -> None:
+    win.engine.model["accepted"] = True
+    d = RemoveSilenceDialog(win, win)
+    d.set_ui_state({"detector": "silero"})
+    d.refresh_model()
+    assert not d.accept_licence.isVisibleTo(d), "the engine keeps the one-time acceptance"
+    assert d.download.isEnabled()
+    d.run_download()
+    assert [(c, p) for c, p in win.engine.calls if c == "speech.downloadVadModel"] == [("speech.downloadVadModel", {})]
 
 
 def test_a_build_without_the_detector_keeps_energy_and_a_failed_download_is_shown(app: Any, win: FakeWindow) -> None:
