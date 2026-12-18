@@ -1107,3 +1107,55 @@ def test_make_expansion_budget_gives_unknown(tmp_path: Path) -> None:
     started = time.monotonic()
     assert _rules(repo) == ["R5.6"]  # past the budget a prerequisite may be any target, `other` included
     assert time.monotonic() - started < 10
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (
+            "Makefile",
+            "SHELL := /bin/bash\nCHILDREN := first\nCHILDREN := $(CHILDREN) child\nparent: SHELL := /bin/sh\n"
+            f"parent: $(CHILDREN)\nfirst:\nchild:\n\t{HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            "Makefile",
+            "SHELL := /bin/bash\nCHILDREN := first\nCHILDREN += $(CHILDREN) child\nparent: SHELL := /bin/sh\n"
+            f"parent: $(CHILDREN)\nfirst:\nchild:\n\t{HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f'jobs:\n  a:\n    steps:\n      - run: "echo ok\\n# it\'s\\ncurl -LO {JVS}"\n',
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f'jobs:\n  a:\n    steps:\n      - run: "echo ok\\n# curl -LO {JVS}\\necho done"\n',
+            [],
+        ),
+        (".github/workflows/w.yml", 'jobs:\n  a:\n    steps:\n      - run: "echo a#b; conda info"\n', ["R5.6"]),
+        (
+            ".github/workflows/w.yml",
+            f"jobs:\n  a:\n    steps:\n      - 'shell': sh\n        run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f'jobs:\n  a:\n    steps:\n      - "shell": sh\n        run: {HIDDEN_MAMBA}\n',
+            ["R5.6"],
+        ),
+    ],
+    ids=[
+        "make-cache-refreshed-after-assignment",
+        "make-cache-refreshed-after-append",
+        "yaml-newline-ends-shell-comment",
+        "yaml-command-only-in-comment",
+        "hash-inside-word-is-no-comment",
+        "workflow-single-quoted-shell-key",
+        "workflow-double-quoted-shell-key",
+    ],
+)
+def test_make_cache_comments_and_quoted_shell_key(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules

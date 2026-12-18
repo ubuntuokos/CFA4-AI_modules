@@ -342,7 +342,7 @@ def has_argument(text: str, at: int) -> bool:
     """
     n = len(text)
     j = at
-    while j < n and text[j].isspace():
+    while j < n and text[j] in " \t":  # a newline ends the command
         j += 1
     k = j
     while k < n and text[k].isdigit():
@@ -386,7 +386,7 @@ YAML_ESCAPES = {
 
 def yaml_decoded(value: str) -> tuple[str, list[int]]:
     """A YAML scalar as the text YAML gives (`'it''s'` is `it's`, `"a\\"b"` is `a"b`, `"\\x63url"` is `curl`;
-    an escaped newline `\\n`, also `\\x0a`, becomes `;`, which separates commands like a newline), and for each
+    an escaped newline `\\n`, also `\\x0a`, stays a newline, which ends a command and a shell comment), and for each
     character of it, plus one past the end, its index in `value`, so that findings still point into the source.
     A plain scalar is returned as it is; text after a closing quote is dropped."""
     quote = value[:1]
@@ -411,7 +411,7 @@ def yaml_decoded(value: str) -> tuple[str, list[int]]:
             else:
                 decoded = YAML_ESCAPES.get(escape, escape)
                 step = 2
-            out.append(";" if decoded == "\n" else " " if decoded == "\t" else decoded)
+            out.append(" " if decoded == "\t" else decoded)
             positions.append(i)
             i += step
             continue
@@ -625,11 +625,16 @@ def command_segments(
             while i < n and text[i] in "<>&|":
                 i += 1
             redirect = True
-        elif c == "(" or c == ")" or c in ";&|" or c.isspace():
+        elif c == "#" and not in_word:
+            # A shell comment (`# it's`) runs to the end of the line: its words are no command, its quotes
+            # open nothing. Inside a word (`a#b`, `${#x}`) `#` is a plain character.
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+        elif c == "(" or c == ")" or c in ";&|\n" or c.isspace():
             end_word(i)
             if c == "(":
                 open_scope("(")
-            elif c in ";&|)":
+            elif c in ";&|)\n":
                 close_segments(len(stack), i)
                 expecting = True
             i += 1
@@ -653,7 +658,7 @@ def runs_command(
     return any(command_segments(line, tools, needs_argument, makefile, first=True, bash=bash) for bash in dialects)
 
 
-WORKFLOW_SHELL = re.compile(r"""^(\s*(?:-\s+)?)shell:\s*["']?([^\s"'{]+)""")
+WORKFLOW_SHELL = re.compile(r"""^(\s*(?:-\s+)?)["']?shell["']?:\s*["']?([^\s"'{]+)""")
 
 
 def shell_kind(command: str) -> tuple[bool, ...]:
@@ -1013,6 +1018,7 @@ class MakeVariables:
         else:
             self.values[name] = value
             self.simple.discard(name)
+        self.cache.clear()  # the right-hand side may have cached the old value (`X := $(X) more`)
         return True
 
     def immediate(self, value: str) -> str:
