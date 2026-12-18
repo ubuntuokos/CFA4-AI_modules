@@ -885,6 +885,12 @@ HIDDEN_FFMPEG = "curl https://example.org/archive.tar.xz --user-agent &>/dev/nul
             ["R5.6"],
         ),
         (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    defaults: {run: {working-directory: "a\\"b", shell: sh}}\n    steps:\n'
+            "      - run: echo ok &>/tmp/x curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz\n",
+            ["R5.11"],
+        ),
+        (
             "Makefile",
             f"SHELL := /bin/bash\nparent: SHELL := /bin/sh\nparent: child\nchild:\n\t{HIDDEN_MAMBA}\n",
             ["R5.6"],
@@ -897,6 +903,7 @@ HIDDEN_FFMPEG = "curl https://example.org/archive.tar.xz --user-agent &>/dev/nul
         "flow-step-run-download",
         "flow-shell-command-name",
         "flow-escaped-double-quote",
+        "flow-escaped-double-quote-download",
         "make-shell-inherited-by-prerequisite",
         "make-no-inherited-shell",
         "make-unresolved-shell-both-readings",
