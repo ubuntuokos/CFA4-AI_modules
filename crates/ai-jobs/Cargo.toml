@@ -12,8 +12,11 @@ workspace = true
 [dependencies]
 cfa4-ai-runtime-api = { workspace = true }
 cfa4-tasks = { workspace = true }
+cfa4-audit = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 toml = "1"
 async-trait = "0.1.92"
+tokio = { version = "1.54.1", features = ["sync", "rt", "time", "macros"] }
+tokio-util = { version = "0.7.19", default-features = false }

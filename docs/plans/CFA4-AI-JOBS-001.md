@@ -1,6 +1,6 @@
 # CFA4-AI-JOBS-001 – a `cfa4-ai-jobs` crate terve
 
-> **Állapot:** TERVJAVASLAT 1.2-draft (tulajdonosi jóváhagyásra vár) · **Dátum:** 2026-12-14 · **Jelleg:** terv. Kódot nem módosít, folyamatot nem indít, crate-et nem hoz létre.
+> **Állapot:** TERV 1.4 (tulajdonosi jóváhagyás megtörtént) · **Dátum:** 2026-12-16 · **Jelleg:** terv. A WP0 kész és a main-en van; a WP1–WP5 kódja kis PR-okban készül. A WP6–WP8 nyitott.
 > **Példányok:** ez a fájl a `ubuntuokos/CFA4-AI_modules` és a `ubuntuokos/CFA4-editor` repó `docs/plans/` mappájában él, azonos tartalommal. A szinkront kézzel kell tartani; ha a két példány eltér, a frissebb a mérvadó (tulajdonosi döntés, 2026-12-14).
 > **Alap:** `CFA4-PRAISONAI-AGENT-001-ERTEKELES` (2026-12-14), `CFA4-AI_modules` @ `3e2dc5e` (2026-12-14), `CFA4-editor` @ `main` (2026-12-14), `ADR-0008-ai-processing-layer.md`, `ADR-0017-context-budget.md`, `CFA4-PG-ALLAPOT-ES-ELOREHOZAS-2026-11-27.md`, `CFA4-DATA-PG-001-1.0.md`, `CFA4-TASKSTORE-PG-001.md`.
 > **Beolvasztva:** a bírálat 4.2 pontjában javasolt `CFA4-AI-AGENT-001`. Nem készül külön agent-terv; az agent-réteg a 10. pont.
@@ -72,7 +72,7 @@ Következmények:
 - **D-F Egy terv-azonosító.** A bírálat `CFA4-AI-AGENT-001` javaslata ide olvad (10. pont).
 - **D-G Jóváhagyás a meglévő naplóval.** A lépés-szintű jóváhagyás a `cfa4-approval` `ApprovalLedger`-ére megy: a crate `PENDING_REVIEW` állapotba tesz, és **személy** hagyja jóvá. A crate soha nem ír `APPROVED`-ot, és nem ad `Approved` tokent magától.
 - **D-H Kimenet-költségvetés a meglévő crate-tel.** A korlát a `cfa4-ctx` `Budget`-je; a crate csak kéri és méri, a vágást a szállítási réteg (`automation`) végzi.
-- **D-I (a D9 döntés) Függőség a két repó között.** A `cfa4-ai-jobs` nem függ cross-repo crate-től. Az `approval`, `ctx` és `gate` típusai portok mögé kerülnek (`ApprovalPort`, `OutputBudgetPort`); az engine (editor) köti be a valódi típusokat. Ok: a git-függőség behúzná az editor workspace-ét, és a `cfa4-tasks`/`cfa4-store` két példánya összeférhetetlen típusokat adna. A crate csak AI-repó crate-ektől függ: `cfa4-tasks` (L2), `cfa4-ai-runtime-api` (L2) – mindkettő `SAME_LAYER` él –, valamint `cfa4-audit` (L1). Az `ai-store` (L5) nem lehet függőség, ezt a `AiJobStore` port kerüli el.
+- **D-I (a D9 döntés) Függőség a két repó között.** A `cfa4-ai-jobs` nem függ cross-repo crate-től. Az `approval`, `ctx` és `gate` típusai portok mögé kerülnek (`ApprovalPort`, `OutputBudgetPort`); az engine (editor) köti be a valódi típusokat. Ok: a git-függőség behúzná az editor workspace-ét, és a `cfa4-tasks`/`cfa4-store` két példánya összeférhetetlen típusokat adna. A crate csak AI-repó crate-ektől függ: `cfa4-tasks` (L2), `cfa4-ai-runtime-api` (L2) – mindkettő `SAME_LAYER` él –, valamint `cfa4-audit` (L1). Az `ai-store` (L5) nem lehet függőség, ezt a `AiJobStore` port kerüli el. A WP4-es engine-kötés ezért az AI-repó `crates/engine` példányában van (`ai_tools.rs`); az editor engine kódja nem változik (csak a sandbox `AgentHost` profil és a `security.status` tesztlista szinkronja). A WP5 `ai.job.approve` parancsa ezért az editor engine-jében él (`crates/engine/src/commands.rs`, `Session.approvals`), ahol a `cfa4-approval` `ApprovalLedger` és az ADR-0017 human-only út elérhető.
 
 ---
 
@@ -126,17 +126,21 @@ succeeded | failed | cancelled | paused | cancelling
   *Állapot:* a crate létrejött (`crates/ai-jobs`), a négy típus és a manifest-validálás kész, stabil `AIJOB_*` hibakóddal; a tesztek zöldek.
 - **WP2 – Tervezés a queue-hoz.** `ExecutionPath`-ok a manifestből, `Job`, döntés-leképezés `Run`/`Wait`/`NeedsApproval`/`Unavailable`.
   *Kész, ha:* `Wait` → `waiting`, `NeedsApproval` → `PENDING_REVIEW`, `Unavailable` → `block` indoklással.
+  *Állapot:* a `plan` modul kész: `paths_from_manifest` (v5 `paths`, v7 `validated.golden.worst`), `plan_job` (`cfa4_tasks::plan::plan`), `Disposition::from_plan` (`Run` → `running`, `Wait` → `waiting`, `NeedsApproval` → `PENDING_REVIEW`, `Unavailable`/`InvalidPaths` → `blocked` indoklással); a tesztek zöldek.
 - **WP3 – Döntési hurok.** `submit`/`submit_stream`/`cancel_job` fölött, hamis runtime-nal.
   *Kész, ha:* AC-02, AC-05, AC-12 zöld; a lépésszám a `tasks.checkpoint`-ba kerül.
+  *Állapot:* a `run` modul kész: `run_job` (`submit`/`submit_stream`/`cancel_job`, hamis runtime-nal, minden korlát stabil kóddal, megszakítás lépéshatáron, lépésenként egy audit-esemény a `cfa4-audit` láncon), a `store`, `tool` és `audit` portok; a lépésszám a `JobJournal` checkpointjába kerül; a tesztek zöldek.
 - **WP4 – Eszközök.** `ToolHost` port; engine-oldali `run()`; a hívás sandbox-profilban.
   *Kész, ha:* tiltott eszköz `AIJOB_TOOL_DENIED`; engedély nélküli osztály nem hívható; D5 döntés rögzítve.
+  *Állapot:* a `ToolHost` port (`crates/ai-jobs/src/tool.rs`) és az engine-oldali kötés az AI-repó engine-ében (`crates/engine/src/ai_tools.rs`: `run()`, `EngineToolHost`, `HUMAN_ONLY`, `TOOL_DENIED`) kész; az új `AgentHost` `ProcessKind` profil (D5) mindkét sandbox-példányban kész. A profilon belüli futtatás még nincs meg: az `EngineToolHost::call` az engine saját folyamatában hívja a `Session::execute`-t, a profilt csak adatként adja (`profile()`), és a `cfa4_sandbox::apply` egy folyamatnak csak egyszer, visszafordíthatatlanul fut. A külön `AgentHost` folyamat (a profillal elindítva) és az IPC a motorral a WP8 része; a tesztek zöldek.
 - **WP5 – Lépés-szintű jóváhagyás.** `cfa4-approval` `ApprovalLedger` + `ai.job.approve` engine-parancs a `tasks.decide` minta szerint (id, verzió-ellenőrzés, `approve|reject|expire`).
   *Kész, ha:* az `APPROVED` bejegyzést csak személy írhatja (humán parancs, ADR-0017-human-only-parancsok); jóváhagyás nélkül nem fut író parancs; az elutasítás lezárja a futást; a döntés az audit-láncba kerül; a licenc-elfogadás **nem** ezen az úton megy.
+  *Állapot:* az `approval` modul kész (`ApprovalStatus`, `ApprovalDecision`, `ApprovalRequest`, `ApprovalPort`; a port nem ír `APPROVED`-ot, AC-15); a hurok író eszközhívás előtt `PENDING_REVIEW`-t kér, és csak `Approved` után futtat (`approved = true`), az elutasítás/lejárat stabil kóddal zárja a futást, a döntés az audit-láncba kerül (`ai.job.step` `approval` mező, illetve `ai.job.approval` esemény); az `ai.job.approve` parancs az editor engine-jében él (`HUMAN_ONLY`, `tasks.decide` minta, `approve|reject|expire`, verzió-ellenőrzés `CONFLICT_STALE_VERSION`, `cfa4-approval` `ApprovalLedger` a `Session`-ben); a `ToolHost` a `needs_approval` + `approved` flaggel hívódik; a valódi `ApprovalPort` adapter (`LedgerApprovalPort`) az editor engine-jében él (`crates/engine/src/ai_jobs_approval.rs`), a `Session.approvals` `ApprovalLedger`-jére kötve (`Arc<Mutex<ApprovalLedger>>`), és az `ai.job.approve` a döntését a `cfa4-audit` láncába írja (`Session.ai_job_audit`, `ai.job.approve` esemény); a `cfa4-ai-jobs` crate a `CFA4-AI_modules` adott commitjából vendorozott pillanatkép (`vendor/cfa4-ai/`, `SOURCE_MANIFEST.json`, `scripts/dev/vendor_ai_jobs.py`), így nincs Cargo git-függőség (F1-02); a host-ba kötés a WP8 dolga; a tesztek zöldek. A WP5 tulajdonosi döntései (2026-12-16): a parancs az editor engine-jében él a `cfa4-approval` naplóval; a `HUMAN_ONLY` lista bővítése (ADR-0017) jóváhagyva; a lejárat útja: a futás jelez (`Expired`, `AIJOB_APPROVAL_EXPIRED`, audit-esemény), a napló-bejegyzést személy zárja (`action: "expire"`).
 - **WP6 – Handoff.** Egy szint.
   *Kész, ha:* mindkét futás a `run_history`-ban; az első futás audit-lánca lezárt.
 - **WP7 – Tartósítás, audit, mérés.** `AiJobStore`, `JobJournal`; `put_job`, `checkpoint_keyed`, `record_run`; lépésenként egy audit-esemény.
   *Kész, ha:* AC-03, AC-06, AC-13 zöld; az `ai.job` sora végre íródik (ez zárja a PG-3 kaput).
-- **WP8 – Bekötés a motorba.** `ai.job.submit|list|approve|cancel` parancsok a `cmd!`/`query!` makróval; a `cfa4-cli serve` köti be a store-t és a journalt. Az `ai-service` **nem** változik.
+- **WP8 – Bekötés a motorba.** `ai.job.submit|list|approve|cancel` parancsok a `cmd!`/`query!` makróval; a `cfa4-cli serve` köti be a store-t és a journalt; a `ToolHost` valódi futtatása a külön `AgentHost` folyamatban (`cfa4_sandbox::apply(profile)` a folyamat elején, IPC a motorral). Az `ai-service` **nem** változik.
   *Kész, ha:* a futás indítható, listázható, jóváhagyható, megszakítható; a `tasks.list` is mutatja; MCP-n `wait: true` progress és `notifications/cancelled` leállítás.
 
 ---
@@ -218,15 +222,16 @@ Kizárt (a bírálat 3.2 pontja): új táblacsoport, `ModelRouter`, `AgentExecut
 
 | Kód | Kérdés | Javaslat |
 |---|---|---|
-| D1 | A crate most létrejöjjön, vagy az F6 után? | Most csak ez a dokumentum |
+| D1 | A crate most létrejöjjön, vagy az F6 után? | **Eldöntve: a crate létrejött.** WP0 kész (L2 sor, `SAME_LAYER` élek, architektúra-sor), WP1–WP5 kész (`crates/ai-jobs`: `AiJobSpec`, `AgentManifest`, `AgentStage`, `Step`, `Disposition`, `run_job`, `ToolHost`, `ApprovalPort`, stabil `AIJOB_*` hibakódok; a WP4 kötése az AI-repó engine-jében: `crates/engine/src/ai_tools.rs`; a WP5 `ai.job.approve` az editor engine-jében); a WP6–WP8 nyitott |
 | D2 | Hol él a manifest? | Repóban, verziózva |
 | D3 | Milyen mély a handoff? | Egy szint |
 | D4 | Mit kérjen jóváhagyás? | Csak az író parancsok |
-| D5 | Hol fusson az eszköz? | Új `AgentHost` `ProcessKind` |
+| D5 | Hol fusson az eszköz? | **Eldöntve (2026-12-15): új `AgentHost` `ProcessKind`** a sandbox-profilban; az eszközhívás ebben a profilban fut |
 | D6 | Hol éljenek a portok implementációi? | `AiJobStore`: `cfa4-ai-store`; `JobJournal`: `cfa4-store`; `ToolHost`: `cfa4-engine` |
 | D7 | Melyik repó mérvadó? | **Eldöntve: a frissebb példány**, fájlonként |
 | D8 | Ki írja az `ai.job` sort? | A crate, a futás elején |
-| D9 | Milyen formában függ a crate a `CFA4-editor` crate-jeitől (`approval`, `ctx`, `tasks`, `store`)? | Az editor crate-jei git-függőségként, rögzített commit-tal; az AI-repó példányai nem maradnak párhuzamosan |
+| D9 | Milyen formában függ a crate a `CFA4-editor` crate-jeitől (`approval`, `ctx`, `tasks`, `store`)? | **Eldöntve (D-I): nincs cross-repo crate-függőség.** Az `approval`, `ctx` és `gate` típusai portok mögé kerülnek (`ApprovalPort`, `OutputBudgetPort`); az engine (editor) köti be a valódi típusokat. A crate csak AI-repó crate-ektől függ: `cfa4-tasks` (L2), `cfa4-ai-runtime-api` (L2), `cfa4-audit` (L1) |
+| D10 | Hol él az `ai.job.approve`, és hogyan záródik a lejárat? | **Eldöntve (2026-12-16).** A parancs az editor engine-jében él (`CFA4-editor/crates/engine/src/commands.rs`) a `cfa4-approval` `ApprovalLedger` naplóval (`Session.approvals`); a `HUMAN_ONLY` lista bővítése (ADR-0017) jóváhagyva: a megosztott belépés `HUMAN_ONLY_REFUSED`-dal elutasítja, csak a GUI saját felhasználói útja (`execute_human`) futtatja. A lejárat: a futás jelez (`ApprovalDecision::Expired` → `AIJOB_APPROVAL_EXPIRED`, `ai.job.approval` audit-esemény `EXPIRED` döntéssel), a napló-bejegyzés `PENDING_REVIEW`-ben marad, amíg egy személy az `ai.job.approve` `action: "expire"` akcióval `REJECTED`-re zárja `expired` megjegyzéssel (vagy `expired: <megjegyzés>`) |
 
 ---
 

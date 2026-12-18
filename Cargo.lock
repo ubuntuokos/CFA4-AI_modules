@@ -1230,10 +1230,13 @@ version = "0.10.0"
 dependencies = [
  "async-trait",
  "cfa4-ai-runtime-api",
+ "cfa4-audit",
  "cfa4-tasks",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
  "toml",
 ]
 

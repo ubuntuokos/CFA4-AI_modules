@@ -57,6 +57,39 @@ pub enum AiJobsError {
     /// The worker manifest is not valid JSON, or has no usable `paths` list.
     #[error("worker manifest paths are not valid: {0}")]
     PlanManifestParse(String),
+    /// The run reached its step limit (`max_steps`).
+    #[error("the run reached its step limit")]
+    StepLimit,
+    /// The run reached its wall-clock limit (`wall_time_ms`).
+    #[error("the run reached its wall-clock limit")]
+    WallTime,
+    /// The run reached its tool-call limit (`max_tool_calls`).
+    #[error("the run reached its tool-call limit")]
+    ToolBudget,
+    /// The run spent more output tokens than its budget (`max_output_tokens`).
+    #[error("the run reached its output budget")]
+    OutputBudget,
+    /// The model asked for a tool that is not in the manifest's allowlist.
+    #[error("the tool `{0}` is not allowed by the manifest")]
+    ToolDenied(String),
+    /// A writing tool call needs a person's approval, and no approval port is given (WP5).
+    #[error("the tool `{0}` is a writing command and has no approval")]
+    ApprovalRequired(String),
+    /// A person rejected the step's writing tool call (WP5).
+    #[error("a person rejected the approval request")]
+    ApprovalRejected,
+    /// The step's approval request expired before a person decided (WP5).
+    #[error("the approval request expired")]
+    ApprovalExpired,
+    /// The approval ledger refused the request or the decision (WP5).
+    #[error("approval: {0}")]
+    Approval(String),
+    /// The inference runtime failed the request (not a cancellation).
+    #[error("inference runtime failed: {0}")]
+    Runtime(String),
+    /// An audit event could not be put into the canonical form.
+    #[error("audit event is not canonical: {0}")]
+    Audit(String),
 }
 
 impl AiJobsError {
@@ -80,6 +113,17 @@ impl AiJobsError {
             Self::StepInvalid(_) => "AIJOB_STEP_INVALID",
             Self::PlanManifestTooLarge => "AIJOB_PLAN_MANIFEST_TOO_LARGE",
             Self::PlanManifestParse(_) => "AIJOB_PLAN_MANIFEST_PARSE",
+            Self::StepLimit => "AIJOB_STEP_LIMIT",
+            Self::WallTime => "AIJOB_WALL_TIME",
+            Self::ToolBudget => "AIJOB_TOOL_BUDGET",
+            Self::OutputBudget => "AIJOB_OUTPUT_BUDGET",
+            Self::ToolDenied(_) => "AIJOB_TOOL_DENIED",
+            Self::ApprovalRequired(_) => "AIJOB_APPROVAL_REQUIRED",
+            Self::ApprovalRejected => "AIJOB_APPROVAL_REJECTED",
+            Self::ApprovalExpired => "AIJOB_APPROVAL_EXPIRED",
+            Self::Approval(_) => "AIJOB_APPROVAL",
+            Self::Runtime(_) => "AIJOB_RUNTIME",
+            Self::Audit(_) => "AIJOB_AUDIT",
         }
     }
 }
