@@ -1,7 +1,7 @@
 # CFA4-AI-JOBS-001 – a `cfa4-ai-jobs` crate terve
 
 > **Állapot:** TERV 1.4 (tulajdonosi jóváhagyás megtörtént) · **Dátum:** 2026-12-16 · **Jelleg:** terv. A WP0 kész és a main-en van; a WP1–WP5 kódja kis PR-okban készül. A WP6–WP8 nyitott.
-> **Példányok:** ez a fájl a `ubuntuokos/CFA4-AI_modules` és a `ubuntuokos/CFA4-editor` repó `docs/plans/` mappájában él, azonos tartalommal. A szinkront kézzel kell tartani; ha a két példány eltér, a frissebb a mérvadó (tulajdonosi döntés, 2026-12-14).
+> **Példányok:** a terv a `ubuntuokos/CFA4-Plans` tárolóban él (`CFA4-AI_modules/docs/plans/CFA4-AI-JOBS-001.md` és `CFA4-editor/docs/plans/CFA4-AI-JOBS-001.md`); a tervek olvasásának helye a `CFA4-Plans` tároló (AGENTS.md R1.14). Másolat a `ubuntuokos/CFA4-AI_modules` és a `ubuntuokos/CFA4-editor` repó `docs/plans/` mappájában. A szinkront kézzel kell tartani; ha a példányok eltérnek, a frissebb a mérvadó (tulajdonosi döntés, 2026-12-14).
 > **Alap:** `CFA4-PRAISONAI-AGENT-001-ERTEKELES` (2026-12-14), `CFA4-AI_modules` @ `3e2dc5e` (2026-12-14), `CFA4-editor` @ `main` (2026-12-14), `ADR-0008-ai-processing-layer.md`, `ADR-0017-context-budget.md`, `CFA4-PG-ALLAPOT-ES-ELOREHOZAS-2026-11-27.md`, `CFA4-DATA-PG-001-1.0.md`, `CFA4-TASKSTORE-PG-001.md`.
 > **Beolvasztva:** a bírálat 4.2 pontjában javasolt `CFA4-AI-AGENT-001`. Nem készül külön agent-terv; az agent-réteg a 10. pont.
 
