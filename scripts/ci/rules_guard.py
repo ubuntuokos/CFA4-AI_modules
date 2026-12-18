@@ -363,35 +363,35 @@ class _Scope:
     redirect: bool
 
 
-def yaml_decoded(value: str) -> str:
-    """A quoted YAML scalar (`'it''s'`, `"a\\"b"`) as the text YAML gives, padded to the same length so that
-    indexes still point into the source: quotes become spaces, `''` becomes `' `, `\\X` becomes ` X`, and an
-    escaped newline (`\\n`) becomes ` ;` (a newline separates commands like `;`). Text after the closing quote
-    becomes spaces."""
+def yaml_decoded(value: str) -> tuple[str, list[int]]:
+    """A YAML scalar as the text YAML gives (`'it''s'` is `it's`, `"a\\"b"` is `a"b`, an escaped newline `\\n`
+    becomes `;`, which separates commands like a newline), and for each character of it, plus one past the end,
+    its index in `value`, so that findings still point into the source. A plain scalar is returned as it is;
+    text after a closing quote is dropped."""
     quote = value[:1]
     if quote not in ("'", '"'):
-        return value
-    out = [" "]
+        return value, list(range(len(value) + 1))
+    out: list[str] = []
+    positions: list[int] = []
     i = 1
     while i < len(value):
         char = value[i]
         if quote == "'" and char == "'":
-            if value[i + 1 : i + 2] == "'":
-                out.append("' ")
-                i += 2
-                continue
-            break
-        if quote == '"' and char == "\\" and i + 1 < len(value):
-            following = value[i + 1]
-            out.append(" " + {"n": ";", "t": " "}.get(following, following))
+            if value[i + 1 : i + 2] != "'":
+                break
+            i += 1  # `''` is one quote
+        elif quote == '"' and char == "\\" and i + 1 < len(value):
+            out.append({"n": ";", "t": " "}.get(value[i + 1], value[i + 1]))
+            positions.append(i)
             i += 2
             continue
-        if quote == '"' and char == '"':
+        elif quote == '"' and char == '"':
             break
-        out.append(char)
+        out.append(value[i])
+        positions.append(i)
         i += 1
-    text = "".join(out)
-    return text + " " * (len(value) - len(text))
+    positions.append(i)
+    return "".join(out), positions
 
 
 def flow_item_brace(line: str) -> int:
@@ -427,6 +427,7 @@ def command_segments(
     flow = line.lstrip(" \t").startswith("{")  # `{run: …}` on the line after a bare `-`
     base = brace if brace >= 0 else (line.index("{") if flow else -1)
     span = flow_spans(line[base:]).get("run") if base >= 0 else None
+    source: list[int]  # the index in `line` of each character of `text`, plus one past its end
     if brace >= 0 and span is None:
         return []  # a flow-mapping step without `run`: no command on the line
     if span is not None:
@@ -436,15 +437,18 @@ def command_segments(
             start += 1
         while end > start and line[end - 1] in " \t":
             end -= 1
-        text = yaml_decoded(line[start:end]) + " " * (len(line) - end)
+        text, positions = yaml_decoded(line[start:end])
+        source = [start + at for at in positions]
     elif key:
         start = key.end()
         # A quoted YAML `run:` value is the command line itself, as YAML decodes it.
-        text = yaml_decoded(text[start:])
+        text, positions = yaml_decoded(text[start:])
+        source = [start + at for at in positions]
     else:
         text = (MAKE_RECIPE_PREFIX if makefile else RECIPE_PREFIX).sub("", text, count=1)
+        offset = len(line) - len(text)  # only a prefix was cut; the rest keeps the line's indexes
+        source = [offset + at for at in range(len(text) + 1)]
     n = len(text)
-    offset = len(line) - len(text)  # only a prefix was cut; the rest keeps the line's indexes
     stack: list[_Scope] = []
     expecting = True
     in_double = False
@@ -469,7 +473,7 @@ def command_segments(
         """End the matched commands nested at `depth` or deeper at index `at`."""
         while open_segments and open_segments[-1][1] >= depth:
             start, _ = open_segments.pop()
-            segments.append((start + offset, at + offset))
+            segments.append((source[start], source[at]))
 
     def end_word(at: int) -> bool:
         nonlocal in_word, expecting, word, redirect

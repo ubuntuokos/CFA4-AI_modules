@@ -939,6 +939,16 @@ def test_flow_steps_and_make_inheritance(tmp_path: Path, path: str, text: str, r
         ),
         (
             ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - {run: 'cu''r''l -LO https://example.org/ffmpeg.tar.xz'}\n",
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    steps:\n      - run: "cu\\"r\\"l -LO https://example.org/ffmpeg.tar.xz"\n',
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
             "jobs:\n  a:\n    steps:\n      -   {run: curl -LO https://example.org/ffmpeg.tar.xz}\n",
             ["R5.11"],
         ),
@@ -971,6 +981,8 @@ def test_flow_steps_and_make_inheritance(tmp_path: Path, path: str, text: str, r
         "flow-run-double-quote-escape",
         "flow-run-escaped-newline-separates",
         "block-run-single-quote-escape",
+        "flow-run-quote-inside-command-word",
+        "block-run-escaped-quote-inside-command-word",
         "flow-step-wide-dash",
         "flow-step-tab-dash",
         "flow-step-on-next-line",
