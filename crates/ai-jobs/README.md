@@ -1,6 +1,6 @@
 # cfa4-ai-jobs
 
-Layer L2. The execution layer of the AI region (plan: [`docs/plans/CFA4-AI-JOBS-001.md`](../../docs/plans/CFA4-AI-JOBS-001.md)). Status: **WP5** (types, manifest validation, planning for the queue, the decision loop, the tool host port and the step-level approval port; no database, no engine, no approval store). The engine side of the tool host lives in the AI repository's engine (`crates/engine/src/ai_tools.rs`: `run()`, `EngineToolHost`, `HUMAN_ONLY`, the `AgentHost` sandbox profile). The human-only `ai.job.approve` command (the only writer of `APPROVED`) lives in the editor engine (`crates/engine/src/commands.rs`, `Session.approvals`, `cfa4-approval` `ApprovalLedger`, ADR-0017).
+Layer L2. The execution layer of the AI region (plan: [`docs/plans/CFA4-AI-JOBS-001.md`](../../docs/plans/CFA4-AI-JOBS-001.md)). Status: **WP6** (types, manifest validation, planning for the queue, the decision loop, the tool host port, the step-level approval port and the one-level handoff; no database, no engine, no approval store). The engine side of the tool host lives in the AI repository's engine (`crates/engine/src/ai_tools.rs`: `run()`, `EngineToolHost`, `HUMAN_ONLY`, the `AgentHost` sandbox profile). The human-only `ai.job.approve` command (the only writer of `APPROVED`) lives in the editor engine (`crates/engine/src/commands.rs`, `Session.approvals`, `cfa4-approval` `ApprovalLedger`, ADR-0017).
 
 The crate touches no database, no model file, no sandbox and no inference engine. Storage, approval and output budget are ports, and the engine binds the real types (D-A, D-C, D-I). It depends only on AI-repository crates (`cfa4-ai-runtime-api`, `cfa4-tasks`, `cfa4-audit`).
 
@@ -11,11 +11,12 @@ The crate touches no database, no model file, no sandbox and no inference engine
 - `tool`: the `ToolHost` port (`needs_approval(tool)`, `call(tool, input, approved) -> ToolResult`); the engine binds the real command registry (`crates/engine/src/ai_tools.rs` in the AI repository, WP4, D-B).
 - `run`: `run_job` drives the model over `InferenceRuntime::submit`/`submit_stream`/`cancel_job` (stream mode collects the stream with `collect_stream`), enforces the manifest limits, calls tools through `ToolHost`, and sends every finished step, its checkpoint (the step count) and its audit event to `JobJournal`. A writing tool call (`ToolHost::needs_approval`) goes through `ApprovalPort` first: only an `APPROVED` decision passes `approved = true`; rejection or expiry ends the run (`AIJOB_APPROVAL_REJECTED`, `AIJOB_APPROVAL_EXPIRED`). `RunInput` (`approval: Option<&dyn ApprovalPort>`), `RunOutcome` (`Finished`/`Cancelled`).
 - `approval`: the approval port (D-G, D-I, AC-15): `ApprovalStatus` (the `cfa4-approval` states and names), `ApprovalDecision` (`Approved`, `Rejected`, `Expired`, `Cancelled`), `ApprovalRequest` (`task_id`, `version` = the step number, `tool`, `input`), `ApprovalPort` (`request_review` puts the step in `PENDING_REVIEW`, `decision` waits for the person or the deadline). The port has no method that writes `APPROVED`: the crate can never approve itself. License acceptance is not on this path.
+- `handoff` (WP6, D3, AC-07): `Handoff` (the one-level payload: `state`, `responsibility`, `return_to`), `RunRecord` (mirrors the `tasks.run_history` row: `task_id`, `implementation`, `path`, `hardware`, `input_bytes`, `duration_ms`, `peak_ram_bytes`, `peak_vram_bytes`; same bounds as `TaskStore::record_run`), `RunHistory` port (`record_run`), `HandoffRuns` (`first`, `second`, `path`, `hardware`) and `handoff_run`. The first run is recorded in `run_history`, its audit chain is closed by one `ai.job.handoff` event (the state, responsibility and return, linked to the last step event with `AuditChain::continue_after`), then the second run starts from the handoff state as its observation and is recorded too. A cancelled first run is recorded, but writes no handoff event and starts no second run. The WP7 adapter binds `RunHistory` to `TaskStore::record_run`.
 - `store`: the `JobJournal` port (write-behind, never blocks, never fails; the `TaskJournal` contract, D-A) and `Checkpoint` (`task_id`, `stage`, `step`).
 - `audit`: `AuditChain` builds the `cfa4-audit` hash chain (`seq`, `prev_hash`, `hash`); one `ai.job.step` event per finished step (its `approval` field carries the person's decision when the step needed one; a refused review writes one `ai.job.approval` event), no clock in it (AC-12).
 - `error`: `AiJobsError` and `code()`, the stable code callers match on.
 
-## Stable codes (WP1–WP5)
+## Stable codes (WP1–WP6)
 
 | Code | Refusal |
 |---|---|
@@ -45,6 +46,9 @@ The crate touches no database, no model file, no sandbox and no inference engine
 | `AIJOB_APPROVAL_REJECTED` | a person rejected the step's writing tool call |
 | `AIJOB_APPROVAL_EXPIRED` | the step's approval request expired before a person decided |
 | `AIJOB_APPROVAL` | the approval ledger refused the request or the decision |
+| `AIJOB_HANDOFF_FIELD` | a handoff field is empty, not a valid name or too long |
+| `AIJOB_RUN_RECORD` | a run_history record field is empty or too long |
+| `AIJOB_HISTORY` | the run history port refused the record |
 | `AIJOB_RUNTIME` | the inference runtime failed the request (not a cancellation) |
 | `AIJOB_AUDIT` | an audit event is not in the canonical form |
 

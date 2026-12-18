@@ -1,7 +1,7 @@
 //! The execution layer of the AI region (CFA4-AI-JOBS-001; layer L2, no UI, no FFI, no `unsafe`).
 //!
 //! The crate gives what the AI region is missing: an agent role, the decision loop, per-step
-//! approval and resumption (plan 0.7). It touches no database, no model file, no sandbox
+//! approval, handoff and resumption (plan 0.7). It touches no database, no model file, no sandbox
 //! and no inference engine: storage, approval and output budget are ports, and the engine binds
 //! the real types (D-A, D-C, D-I).
 //!
@@ -28,6 +28,11 @@
 //!   AC-15). A writing tool call runs only after `Approved`; rejection or expiry ends the run
 //!   (`AIJOB_APPROVAL_REJECTED`, `AIJOB_APPROVAL_EXPIRED`), and the decision enters the audit
 //!   chain.
+//! - **WP6 (here now): handoff.** [`Handoff`] carries the state, the responsibility and the
+//!   return of a one-level handoff (D3); [`handoff_run`] runs the first job, records it in the
+//!   `run_history` port ([`RunRecord`], [`RunHistory`]), closes its audit chain with one
+//!   `ai.job.handoff` event, then runs the second job from the handoff state and records that
+//!   run too (AC-07). The WP7 adapter maps [`RunRecord`] to `TaskStore::record_run`.
 //!
 //! The crate depends only on AI-repository crates (`cfa4-ai-runtime-api`, `cfa4-tasks`,
 //! `cfa4-audit`): no `CFA4-editor` crate, no `cfa4-ai-store` (D-I).
@@ -38,6 +43,7 @@ pub mod agent;
 pub mod approval;
 pub mod audit;
 pub mod error;
+pub mod handoff;
 pub mod job;
 pub mod plan;
 pub mod run;
@@ -49,6 +55,7 @@ pub use agent::{AgentManifest, AgentStage, Limits, MANIFEST_VERSION, MAX_MANIFES
 pub use approval::{ApprovalDecision, ApprovalPort, ApprovalRequest, ApprovalStatus};
 pub use audit::AuditChain;
 pub use error::AiJobsError;
+pub use handoff::{Handoff, HandoffOutcome, HandoffRuns, MAX_HANDOFF_STATE_BYTES, RunHistory, RunRecord, handoff_run};
 pub use job::{AiJobSpec, ID_PREFIX};
 pub use plan::{APPROVAL_PENDING_REVIEW, Disposition, MAX_PATHS_MANIFEST_BYTES, paths_from_manifest, plan_job};
 pub use run::{MAX_STREAM_TEXT_BYTES, RunInput, RunOutcome, run_job};

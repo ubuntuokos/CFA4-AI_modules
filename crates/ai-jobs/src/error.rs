@@ -84,6 +84,15 @@ pub enum AiJobsError {
     /// The approval ledger refused the request or the decision (WP5).
     #[error("approval: {0}")]
     Approval(String),
+    /// A handoff field is missing, empty, not a valid name or too long (WP6).
+    #[error("handoff field `{0}` is empty, not a valid name or too long")]
+    HandoffField(&'static str),
+    /// A run_history record field is empty or too long (WP6).
+    #[error("run record field `{0}` is empty or too long")]
+    RunRecordField(&'static str),
+    /// The run history port refused the record (WP6).
+    #[error("run history: {0}")]
+    History(String),
     /// The inference runtime failed the request (not a cancellation).
     #[error("inference runtime failed: {0}")]
     Runtime(String),
@@ -122,6 +131,9 @@ impl AiJobsError {
             Self::ApprovalRejected => "AIJOB_APPROVAL_REJECTED",
             Self::ApprovalExpired => "AIJOB_APPROVAL_EXPIRED",
             Self::Approval(_) => "AIJOB_APPROVAL",
+            Self::HandoffField(_) => "AIJOB_HANDOFF_FIELD",
+            Self::RunRecordField(_) => "AIJOB_RUN_RECORD",
+            Self::History(_) => "AIJOB_HISTORY",
             Self::Runtime(_) => "AIJOB_RUNTIME",
             Self::Audit(_) => "AIJOB_AUDIT",
         }
