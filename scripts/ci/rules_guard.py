@@ -363,6 +363,45 @@ class _Scope:
     redirect: bool
 
 
+def yaml_decoded(value: str) -> str:
+    """A quoted YAML scalar (`'it''s'`, `"a\\"b"`) as the text YAML gives, padded to the same length so that
+    indexes still point into the source: quotes become spaces, `''` becomes `' `, `\\X` becomes ` X`, and an
+    escaped newline (`\\n`) becomes ` ;` (a newline separates commands like `;`). Text after the closing quote
+    becomes spaces."""
+    quote = value[:1]
+    if quote not in ("'", '"'):
+        return value
+    out = [" "]
+    i = 1
+    while i < len(value):
+        char = value[i]
+        if quote == "'" and char == "'":
+            if value[i + 1 : i + 2] == "'":
+                out.append("' ")
+                i += 2
+                continue
+            break
+        if quote == '"' and char == "\\" and i + 1 < len(value):
+            following = value[i + 1]
+            out.append(" " + {"n": ";", "t": " "}.get(following, following))
+            i += 2
+            continue
+        if quote == '"' and char == '"':
+            break
+        out.append(char)
+        i += 1
+    text = "".join(out)
+    return text + " " * (len(value) - len(text))
+
+
+def flow_item_brace(line: str) -> int:
+    """The index of the `{` of a YAML flow-mapping list item (`- {…}`, `-   {…}`, `-\\t{…}`), or -1."""
+    item = line.lstrip(" \t")
+    if item[:1] == "-" and item[1:2] in (" ", "\t") and item[1:].lstrip(" \t").startswith("{"):
+        return line.index("{")
+    return -1
+
+
 def command_segments(
     line: str,
     tools: frozenset[str],
@@ -384,32 +423,24 @@ def command_segments(
     """
     text = line
     key = RUN_KEY.match(text)
-    item = line.lstrip(" ")
-    if item.startswith("- {"):
+    brace = flow_item_brace(line)
+    flow = line.lstrip(" \t").startswith("{")  # `{run: …}` on the line after a bare `-`
+    base = brace if brace >= 0 else (line.index("{") if flow else -1)
+    span = flow_spans(line[base:]).get("run") if base >= 0 else None
+    if brace >= 0 and span is None:
+        return []  # a flow-mapping step without `run`: no command on the line
+    if span is not None:
         # A flow-mapping step (`- {shell: sh, run: 'cmd'}`): only its `run` value is a command line.
-        base = line.index("{")
-        span = flow_spans(line[base:]).get("run")
-        if span is None:
-            return []
         start, end = base + span[0], base + span[1]
         while start < end and line[start] in " \t":
             start += 1
         while end > start and line[end - 1] in " \t":
             end -= 1
-        value = line[start:end]
-        if value[:1] in ("'", '"') and len(value) > 1 and value[-1] == value[0]:
-            value = " " + value[1:-1] + " "
-        text = value + " " * (len(line) - end)
+        text = yaml_decoded(line[start:end]) + " " * (len(line) - end)
     elif key:
         start = key.end()
-        if text[start : start + 1] in ("'", '"'):
-            # A quoted YAML `run:` value is the command line itself.
-            end = quote_end(text, start)
-            closes = end - 1 > start and text[end - 1] == text[start]
-            text = (
-                text[:start] + " " + text[start + 1 : end - 1] + (" " if closes else text[end - 1 : end]) + text[end:]
-            )
-        text = text[start:]
+        # A quoted YAML `run:` value is the command line itself, as YAML decodes it.
+        text = yaml_decoded(text[start:])
     else:
         text = (MAKE_RECIPE_PREFIX if makefile else RECIPE_PREFIX).sub("", text, count=1)
     n = len(text)
@@ -726,10 +757,16 @@ def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
         key = yaml_key(line)
         stripped = key.lstrip("- ").rstrip()
         # Flow mappings: `- {run: x, shell: sh}`, `defaults: {run: {shell: sh}}`, `run: {shell: sh}`.
-        if key.startswith("- {"):
-            shell = flow_keys(key[1:]).get("shell")
+        brace = flow_item_brace(key)
+        item = index if brace >= 0 else -1
+        if brace < 0 and key.startswith("{"):
+            previous = next((back for back in range(index - 1, -1, -1) if yaml_content(lines[back])), -1)
+            if previous >= 0 and yaml_key(lines[previous]) == "-":
+                item = previous  # `-` alone, then `{…}` on the next line: the same step
+        if item >= 0:
+            shell = flow_keys(key[max(brace, 0) :]).get("shell")
             if shell:
-                step_scopes.append((yaml_span(lines, index), flow_shell(shell)))
+                step_scopes.append((yaml_span(lines, item), flow_shell(shell)))
             continue
         if stripped.startswith("defaults:") and stripped[len("defaults:") :].strip().startswith("{"):
             shell = flow_keys(flow_keys(stripped[len("defaults:") :]).get("run", "")).get("shell")
@@ -846,6 +883,68 @@ def make_line(line: str) -> tuple[list[str] | None, str | None, list[str]]:
     return code[:colon].split(), None, prereqs
 
 
+# `[override|export] NAME = value` (also `:=`, `::=`, `:::=`, `?=`, `+=`, `!=`): a make variable definition.
+MAKE_VAR = re.compile(r"\s*(?:(?:override|export)\s+)*([A-Za-z_][A-Za-z0-9_.-]*)\s*(:{0,3}|[?+!])=(.*)")
+MAKE_EXPAND_DEPTH = 8
+MAKE_EXPAND_LIMIT = 100_000
+
+
+def make_variables(lines: list[str]) -> dict[str, str]:
+    """The simple variable definitions of a Makefile (comments removed; `+=` appends, `?=` keeps an earlier
+    value; `!=` runs a command, so its value is unknown and stays a reference)."""
+    variables: dict[str, str] = {}
+    for line in lines:
+        if line.startswith("\t"):
+            continue
+        match = MAKE_VAR.match(line.split("#", 1)[0])
+        if not match or match.group(2) == "!":
+            continue
+        name, operator, value = match.group(1), match.group(2), match.group(3).strip()
+        if operator == "+" and name in variables:
+            variables[name] = variables[name] + " " + value
+        elif operator != "?" or name not in variables:
+            variables[name] = value
+    return variables
+
+
+def make_expand(text: str, variables: dict[str, str], depth: int = 0) -> tuple[str, bool]:
+    """`text` with `$(NAME)` and `${NAME}` references to known variables expanded (nested up to
+    MAKE_EXPAND_DEPTH levels, at most MAKE_EXPAND_LIMIT characters) and whether every reference was known."""
+    out: list[str] = []
+    known = True
+    size = 0
+    i = 0
+    while i < len(text):
+        char = text[i]
+        if char == "$" and text[i + 1 : i + 2] in ("(", "{"):
+            close = ")" if text[i + 1] == "(" else "}"
+            end = text.find(close, i + 2)
+            name = text[i + 2 : end] if end >= 0 else ""
+            if end >= 0 and name in variables and depth < MAKE_EXPAND_DEPTH:
+                value, value_known = make_expand(variables[name], variables, depth + 1)
+                known = known and value_known
+                out.append(value)
+                size += len(value)
+                i = end + 1
+            else:
+                known = False
+                stop = end + 1 if end >= 0 else len(text)
+                out.append(text[i:stop])
+                size += stop - i
+                i = stop
+        elif char == "$" and text[i + 1 : i + 2] == "$":
+            out.append("$$")
+            size += 2
+            i += 2
+        else:
+            out.append(char)
+            size += 1
+            i += 1
+        if size > MAKE_EXPAND_LIMIT:
+            return "".join(out), False
+    return "".join(out), known
+
+
 def make_shell_kind(value: str) -> tuple[bool, ...]:
     """The dialect of a Makefile `SHELL` value: bash if a word names bash, sh if the command is a known sh,
     otherwise (a variable such as `$(MY_SHELL)`, an unknown program) both readings."""
@@ -861,16 +960,23 @@ def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
     """A Makefile's recipe shell: /bin/sh unless the last global `SHELL =` names another (comments ignored), and
     per recipe line the target-specific `target: SHELL := …` of its rule's targets (several targets: each
     reading). A target-specific value is inherited by the target's prerequisites (GNU make), so a prerequisite
-    without its own value is read both with its default and with every shell it can inherit."""
+    without its own value is read both with its default and with every shell it can inherit. Prerequisites that
+    name variables are expanded from the file's simple definitions; one that stays unknown may be any target,
+    so its shell then reaches every target without its own value."""
     lines = text.splitlines()
     default: tuple[bool, ...] = (False,)
     shells: dict[str, tuple[bool, ...]] = {}
     prereqs: dict[str, set[str]] = {}
+    variables = make_variables(lines)
+    unresolved: set[str] = set()  # targets with a prerequisite list that names an unknown variable
     for line in lines:
         targets, value, needs = make_line(line)
         if targets is not None and value is None:
+            expanded, known = make_expand(" ".join(needs), variables)
             for target in targets:
-                prereqs.setdefault(target, set()).update(needs)
+                prereqs.setdefault(target, set()).update(w for w in expanded.split() if w != "|")
+                if not known:
+                    unresolved.add(target)
         if value is None:
             continue
         kind = make_shell_kind(value)
@@ -883,15 +989,22 @@ def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
     if not shells:
         return default, per_line
     inherited: dict[str, set[bool]] = {}
+    anywhere: set[bool] = set()  # readings that may reach any target (through an unknown prerequisite)
     for reading in (True, False):  # one walk per reading from all targets that set it: each node once
         todo = [child for parent, kind in shells.items() if reading in kind for child in prereqs.get(parent, ())]
+        todo += [parent for parent, kind in shells.items() if reading in kind and parent in unresolved]
         seen: set[str] = set()
         while todo:
             child = todo.pop()
-            if child in seen or child in shells:  # a child's own value wins over an inherited one
+            if child in seen:
                 continue
             seen.add(child)
-            inherited.setdefault(child, set()).add(reading)
+            if child in unresolved:
+                anywhere.add(reading)
+            if child in shells and reading not in shells[child]:
+                continue  # a child's own value wins over an inherited one
+            if child not in shells:
+                inherited.setdefault(child, set()).add(reading)
             todo.extend(prereqs.get(child, ()))
     current: tuple[bool, ...] | None = None
     continued = False
@@ -906,7 +1019,9 @@ def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
                 kinds: set[bool] = set()
                 for target in targets:
                     kinds.update(shells.get(target, default))
-                    kinds.update(inherited.get(target, ()))
+                    if target not in shells:
+                        kinds.update(inherited.get(target, ()))
+                        kinds.update(anywhere)
                 current = tuple(sorted(kinds, reverse=True))
                 per_line[lineno] = current  # `target: ; recipe`
         continued = line.endswith("\\")

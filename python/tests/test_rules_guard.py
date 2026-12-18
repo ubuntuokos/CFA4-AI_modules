@@ -914,6 +914,76 @@ def test_flow_steps_and_make_inheritance(tmp_path: Path, path: str, text: str, r
     assert _rules(repo) == rules
 
 
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - {run: 'echo ''hello; curl -LO https://example.org/ffmpeg.tar.xz'''}\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    steps:\n      - {run: "echo \\"hello; curl -LO https://example.org/ffmpeg.tar.xz\\""}\n',
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    steps:\n      - {run: "echo hello\\ncurl -LO https://example.org/ffmpeg.tar.xz"}\n',
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - run: 'echo ''hello; curl -LO https://example.org/ffmpeg.tar.xz'''\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      -   {run: curl -LO https://example.org/ffmpeg.tar.xz}\n",
+            ["R5.11"],
+        ),
+        (".github/workflows/w.yml", "jobs:\n  a:\n    steps:\n      -\t{run: conda info --base}\n", ["R5.6"]),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      -\n        {run: curl -LO https://example.org/ffmpeg.tar.xz}\n",
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      -\n        {shell: bash, name: x}\n"
+            f"      - run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            "Makefile",
+            "SHELL := /bin/bash\nCHILDREN := child\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
+            f"child:\n\t{HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            "Makefile",
+            f"SHELL := /bin/bash\nparent: SHELL := /bin/sh\nparent: $(shell ls)\nchild:\n\t{HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+    ],
+    ids=[
+        "flow-run-single-quote-escape",
+        "flow-run-double-quote-escape",
+        "flow-run-escaped-newline-separates",
+        "block-run-single-quote-escape",
+        "flow-step-wide-dash",
+        "flow-step-tab-dash",
+        "flow-step-on-next-line",
+        "flow-shell-on-next-line-own-step-only",
+        "make-variable-prerequisite",
+        "make-unknown-prerequisite-reaches-all",
+    ],
+)
+def test_yaml_quoting_flow_items_and_make_variables(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
 def test_many_printed_gh_matches_stay_fast(tmp_path: Path) -> None:
     line = "echo '" + "gh release download ffmpeg " * 20000 + "'\n"
     repo = _repo(tmp_path, {"scripts/dev/a.sh": line})
