@@ -1002,3 +1002,108 @@ def test_many_printed_gh_matches_stay_fast(tmp_path: Path) -> None:
     started = time.monotonic()
     assert _rules(repo) == []
     assert time.monotonic() - started < 10
+
+
+JVS = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz"
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (
+            "Makefile",
+            "SHELL := /bin/bash\nparent: SHELL := /bin/sh\nparent: child\nchild: SHELL := /bin/bash\n"
+            f"child: $(shell printf leaf)\nleaf:\nother:\n\t{HIDDEN_MAMBA}\n",
+            [],
+        ),
+        (
+            "Makefile",
+            "SHELL := /bin/bash\nCHILDREN := child\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
+            f"CHILDREN := other\nchild:\n\t{HIDDEN_MAMBA}\nother:\n\techo ok\n",
+            ["R5.6"],
+        ),
+        (
+            "Makefile",
+            "SHELL := /bin/bash\nCHILDREN := child\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
+            f"CHILDREN := other\nchild:\n\techo ok\nother:\n\t{HIDDEN_MAMBA}\n",
+            [],
+        ),
+        (
+            "Makefile",
+            "SHELL := /bin/bash\nCHILDREN = $(LATER)\nLATER = other\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
+            f"LATER = child\nchild:\n\techo ok\nother:\n\t{HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            "Makefile",
+            "SHELL := /bin/bash\nCHILDREN = $(LATER)\nLATER = other\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
+            f"LATER = child\nchild:\n\t{HIDDEN_MAMBA}\nother:\n\techo ok\n",
+            [],
+        ),
+        (".github/workflows/w.yml", f'jobs:\n  a:\n    steps:\n      - run: "\\x63url -LO {JVS}"\n', ["R5.11"]),
+        (".github/workflows/w.yml", f'jobs:\n  a:\n    steps:\n      - {{run: "\\u0063url -LO {JVS}"}}\n', ["R5.11"]),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    steps:\n      - run: "curl -LO https:\\/\\/johnvansickle.com/ff\\x6dpeg/x.tar.xz"\n',
+            ["R5.11"],
+        ),
+        (".github/workflows/w.yml", 'jobs:\n  a:\n    steps:\n      - run: "echo \\x22curl -LO x\\x22"\n', []),
+        (
+            "Dockerfile",
+            f'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\nRUN echo \'<<EOF\'\nFROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\n',
+            ["R5.6"],
+        ),
+        (
+            "Dockerfile",
+            f'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\nRUN echo "<<EOF"\nFROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\n',
+            ["R5.6"],
+        ),
+        (
+            "Dockerfile",
+            f'FROM ubuntu:26.04\nRUN cat <<"EOF" > /x\nSHELL ["/bin/bash", "-c"]\nEOF\nRUN {HIDDEN_MAMBA}\n',
+            ["R5.6"],
+        ),
+    ],
+    ids=[
+        "make-own-shell-stops-unknown-prerequisite",
+        "make-prerequisite-uses-value-at-read-time",
+        "make-later-value-is-not-a-prerequisite",
+        "make-recursive-variable-uses-value-at-read-time",
+        "make-recursive-variable-later-value-unused",
+        "yaml-hex-escape-command-word",
+        "yaml-unicode-escape-in-flow-step",
+        "yaml-escaped-slash-url-and-name",
+        "yaml-hex-escaped-quotes-stay-printed",
+        "docker-single-quoted-heredoc-word",
+        "docker-double-quoted-heredoc-word",
+        "docker-quoted-heredoc-delimiter-still-opens",
+    ],
+)
+def test_make_order_yaml_escapes_and_docker_quotes(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
+def test_nested_make_variables_stay_fast(tmp_path: Path) -> None:
+    lines = ["SHELL := /bin/bash", "E ="]
+    previous = "E"
+    for level in range(1, 8):
+        lines.append(f"A{level} = " + f"$({previous})" * 100)
+        previous = f"A{level}"
+    lines += ["parent: SHELL := /bin/sh", f"parent: $({previous})", "other:", f"\t{HIDDEN_MAMBA}"]
+    repo = _repo(tmp_path, {"Makefile": "\n".join(lines) + "\n"})
+    started = time.monotonic()
+    assert _rules(repo) == []
+    assert time.monotonic() - started < 10
+
+
+def test_make_expansion_budget_gives_unknown(tmp_path: Path) -> None:
+    lines = ["SHELL := /bin/bash", "parent: SHELL := /bin/sh"]
+    for level in range(400):
+        lines.append(f"V{level} := " + "x" * 3000)
+        lines.append(f"parent: $(V{level})")
+    lines += ["other:", f"\t{HIDDEN_MAMBA}"]
+    repo = _repo(tmp_path, {"Makefile": "\n".join(lines) + "\n"})
+    started = time.monotonic()
+    assert _rules(repo) == ["R5.6"]  # past the budget a prerequisite may be any target, `other` included
+    assert time.monotonic() - started < 10

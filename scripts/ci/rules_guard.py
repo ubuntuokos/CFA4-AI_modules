@@ -28,6 +28,7 @@ import re
 from collections import Counter
 import shlex
 import stat
+import string
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -363,11 +364,31 @@ class _Scope:
     redirect: bool
 
 
+# YAML double-quoted escapes: `\\x41` (2 hex digits), `\\u0041` (4), `\\U00000041` (8), and the one-letter ones.
+YAML_HEX_ESCAPES = {"x": 2, "u": 4, "U": 8}
+YAML_ESCAPES = {
+    "0": "\x00",
+    "a": "\x07",
+    "b": "\x08",
+    "t": "\t",
+    "\t": "\t",
+    "n": "\n",
+    "v": "\x0b",
+    "f": "\x0c",
+    "r": "\r",
+    "e": "\x1b",
+    "N": "\x85",
+    "_": "\xa0",
+    "L": "\u2028",
+    "P": "\u2029",
+}
+
+
 def yaml_decoded(value: str) -> tuple[str, list[int]]:
-    """A YAML scalar as the text YAML gives (`'it''s'` is `it's`, `"a\\"b"` is `a"b`, an escaped newline `\\n`
-    becomes `;`, which separates commands like a newline), and for each character of it, plus one past the end,
-    its index in `value`, so that findings still point into the source. A plain scalar is returned as it is;
-    text after a closing quote is dropped."""
+    """A YAML scalar as the text YAML gives (`'it''s'` is `it's`, `"a\\"b"` is `a"b`, `"\\x63url"` is `curl`;
+    an escaped newline `\\n`, also `\\x0a`, becomes `;`, which separates commands like a newline), and for each
+    character of it, plus one past the end, its index in `value`, so that findings still point into the source.
+    A plain scalar is returned as it is; text after a closing quote is dropped."""
     quote = value[:1]
     if quote not in ("'", '"'):
         return value, list(range(len(value) + 1))
@@ -381,9 +402,18 @@ def yaml_decoded(value: str) -> tuple[str, list[int]]:
                 break
             i += 1  # `''` is one quote
         elif quote == '"' and char == "\\" and i + 1 < len(value):
-            out.append({"n": ";", "t": " "}.get(value[i + 1], value[i + 1]))
+            escape = value[i + 1]
+            digits = YAML_HEX_ESCAPES.get(escape, 0)
+            code = value[i + 2 : i + 2 + digits]
+            if digits and len(code) == digits and all(c in string.hexdigits for c in code):
+                decoded = chr(min(int(code, 16), sys.maxunicode))
+                step = 2 + digits
+            else:
+                decoded = YAML_ESCAPES.get(escape, escape)
+                step = 2
+            out.append(";" if decoded == "\n" else " " if decoded == "\t" else decoded)
             positions.append(i)
-            i += 2
+            i += step
             continue
         elif quote == '"' and char == '"':
             break
@@ -400,6 +430,39 @@ def flow_item_brace(line: str) -> int:
     if item[:1] == "-" and item[1:2] in (" ", "\t") and item[1:].lstrip(" \t").startswith("{"):
         return line.index("{")
     return -1
+
+
+def run_value(line: str) -> tuple[int, int] | None:
+    """Where the YAML `run` value of a workflow line is: (start, end) indexes of the value of a flow-mapping step
+    (`- {shell: sh, run: 'cmd'}`, also `{…}` on the line after a bare `-`) or of a `run:` key; (-1, -1) for a
+    flow-mapping step without `run` (no command on the line); None for any other line."""
+    brace = flow_item_brace(line)
+    flow = line.lstrip(" \t").startswith("{")  # `{run: …}` on the line after a bare `-`
+    base = brace if brace >= 0 else (line.index("{") if flow else -1)
+    span = flow_spans(line[base:]).get("run") if base >= 0 else None
+    if brace >= 0 and span is None:
+        return -1, -1
+    if span is not None:
+        start, end = base + span[0], base + span[1]
+        while start < end and line[start] in " \t":
+            start += 1
+        while end > start and line[end - 1] in " \t":
+            end -= 1
+        return start, end
+    key = RUN_KEY.match(line)
+    return (key.end(), len(line)) if key else None
+
+
+def decoded_line(line: str) -> tuple[str, list[int]]:
+    """The line with its YAML `run` value decoded as YAML gives it to the shell (see `yaml_decoded`), and for
+    each character, plus one past the end, its index in `line`. Any other line is returned as it is."""
+    span = run_value(line)
+    if span is None or span[0] < 0:
+        return line, list(range(len(line) + 1))
+    start, end = span
+    text, positions = yaml_decoded(line[start:end])
+    source = list(range(start)) + [start + at for at in positions[:-1]] + list(range(end, len(line) + 1))
+    return line[:start] + text + line[end:], source
 
 
 def command_segments(
@@ -421,31 +484,18 @@ def command_segments(
     close of the substitution or subshell it runs in. With `first`, the scan stops at the first match (its
     segment then ends there).
     """
-    text = line
-    key = RUN_KEY.match(text)
-    brace = flow_item_brace(line)
-    flow = line.lstrip(" \t").startswith("{")  # `{run: …}` on the line after a bare `-`
-    base = brace if brace >= 0 else (line.index("{") if flow else -1)
-    span = flow_spans(line[base:]).get("run") if base >= 0 else None
+    span = run_value(line)
     source: list[int]  # the index in `line` of each character of `text`, plus one past its end
-    if brace >= 0 and span is None:
+    if span is not None and span[0] < 0:
         return []  # a flow-mapping step without `run`: no command on the line
     if span is not None:
-        # A flow-mapping step (`- {shell: sh, run: 'cmd'}`): only its `run` value is a command line.
-        start, end = base + span[0], base + span[1]
-        while start < end and line[start] in " \t":
-            start += 1
-        while end > start and line[end - 1] in " \t":
-            end -= 1
+        # A YAML `run` value (a `run:` key or a flow-mapping step's `run`) is the command line itself, as YAML
+        # decodes it; the rest of a flow-mapping step is not a command.
+        start, end = span
         text, positions = yaml_decoded(line[start:end])
         source = [start + at for at in positions]
-    elif key:
-        start = key.end()
-        # A quoted YAML `run:` value is the command line itself, as YAML decodes it.
-        text, positions = yaml_decoded(text[start:])
-        source = [start + at for at in positions]
     else:
-        text = (MAKE_RECIPE_PREFIX if makefile else RECIPE_PREFIX).sub("", text, count=1)
+        text = (MAKE_RECIPE_PREFIX if makefile else RECIPE_PREFIX).sub("", line, count=1)
         offset = len(line) - len(text)  # only a prefix was cut; the rest keeps the line's indexes
         source = [offset + at for at in range(len(text) + 1)]
     n = len(text)
@@ -822,6 +872,32 @@ DOCKER_HEREDOC = re.compile(r"""<<(-?)(["']?)([A-Za-z_][A-Za-z0-9_]*)\2""")
 DOCKER_SHELL = re.compile(r'^\s*SHELL\s+\[\s*"([^"]+)"', re.IGNORECASE)
 
 
+def docker_heredocs(line: str) -> list[re.Match[str]]:
+    """The heredoc operators of a Dockerfile line that are outside quotes (`RUN echo '<<EOF'` opens none;
+    `<<"EOF"` is an operator with a quoted word). One linear scan."""
+    found: list[re.Match[str]] = []
+    quote = ""
+    i = 0
+    while i < len(line):
+        char = line[i]
+        if char == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif line.startswith("<<", i):
+            match = DOCKER_HEREDOC.match(line, i)
+            if match:
+                found.append(match)
+                i = match.end()
+                continue
+        i += 1
+    return found
+
+
 def dockerfile_dialects(text: str) -> dict[int, tuple[bool, ...]]:
     """Per line, the shell of a Dockerfile's RUN instructions: /bin/sh until a `SHELL ["…", …]` instruction,
     whose first element is the shell of the instructions after it. Each `FROM` starts a stage: a new image
@@ -842,7 +918,7 @@ def dockerfile_dialects(text: str) -> dict[int, tuple[bool, ...]]:
             continue
         if line.lstrip().startswith("#"):  # a comment: no heredoc, no instruction
             continue
-        ends = [(m.group(3), m.group(1) == "-") for m in DOCKER_HEREDOC.finditer(line)]
+        ends = [(m.group(3), m.group(1) == "-") for m in docker_heredocs(line)]
         match = DOCKER_SHELL.match(line)
         if match:
             words = match.group(1).split()
@@ -891,62 +967,102 @@ def make_line(line: str) -> tuple[list[str] | None, str | None, list[str]]:
 MAKE_VAR = re.compile(r"\s*(?:(?:override|export)\s+)*([A-Za-z_][A-Za-z0-9_.-]*)\s*(:{0,3}|[?+!])=(.*)")
 MAKE_EXPAND_DEPTH = 8
 MAKE_EXPAND_LIMIT = 100_000
+# The characters and references that all expansions of one Makefile may read together: past it, every further
+# expansion is unknown (and so read with every shell), never a clean answer.
+MAKE_EXPAND_BUDGET = 1_000_000
+# The value of a variable whose value cannot be known (`X != cmd`, or `X := $(UNKNOWN)`): a reference that
+# never resolves.
+MAKE_UNKNOWN = "$(\x00)"
 
 
-def make_variables(lines: list[str]) -> dict[str, str]:
-    """The simple variable definitions of a Makefile (comments removed; `+=` appends, `?=` keeps an earlier
-    value; `!=` runs a command, so its value is unknown and stays a reference)."""
-    variables: dict[str, str] = {}
-    for line in lines:
+class MakeVariables:
+    """The variables of a Makefile as make knows them while it reads the file line by line: `=` and `?=` keep
+    the text (expanded when used), `:=`, `::=` and `:::=` expand it at once, `+=` appends in the variable's own
+    flavour, `!=` runs a command (unknown). Expansion shares one work budget and caches each variable's
+    expansion until the next definition, so nested references (`A2 = $(A1)$(A1)…`) are expanded once each."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+        self.simple: set[str] = set()
+        self.cache: dict[str, tuple[str, bool]] = {}
+        self.budget = MAKE_EXPAND_BUDGET
+
+    def define(self, line: str) -> bool:
+        """Read the line as a variable definition (comments removed); False if it is none."""
         if line.startswith("\t"):
-            continue
+            return False
         match = MAKE_VAR.match(line.split("#", 1)[0])
-        if not match or match.group(2) == "!":
-            continue
+        if not match:
+            return False
         name, operator, value = match.group(1), match.group(2), match.group(3).strip()
-        if operator == "+" and name in variables:
-            variables[name] = variables[name] + " " + value
-        elif operator != "?" or name not in variables:
-            variables[name] = value
-    return variables
-
-
-def make_expand(text: str, variables: dict[str, str], depth: int = 0) -> tuple[str, bool]:
-    """`text` with `$(NAME)` and `${NAME}` references to known variables expanded (nested up to
-    MAKE_EXPAND_DEPTH levels, at most MAKE_EXPAND_LIMIT characters) and whether every reference was known."""
-    out: list[str] = []
-    known = True
-    size = 0
-    i = 0
-    while i < len(text):
-        char = text[i]
-        if char == "$" and text[i + 1 : i + 2] in ("(", "{"):
-            close = ")" if text[i + 1] == "(" else "}"
-            end = text.find(close, i + 2)
-            name = text[i + 2 : end] if end >= 0 else ""
-            if end >= 0 and name in variables and depth < MAKE_EXPAND_DEPTH:
-                value, value_known = make_expand(variables[name], variables, depth + 1)
-                known = known and value_known
-                out.append(value)
-                size += len(value)
-                i = end + 1
-            else:
-                known = False
-                stop = end + 1 if end >= 0 else len(text)
-                out.append(text[i:stop])
-                size += stop - i
-                i = stop
-        elif char == "$" and text[i + 1 : i + 2] == "$":
-            out.append("$$")
-            size += 2
-            i += 2
+        self.cache.clear()  # any cached expansion may name this variable
+        if operator == "!":
+            self.values[name] = MAKE_UNKNOWN
+            self.simple.add(name)
+        elif operator == "?":
+            if name not in self.values:
+                self.values[name] = value
+                self.simple.discard(name)
+        elif operator == "+" and name in self.values:
+            if name in self.simple:
+                value = self.immediate(value)
+            self.values[name] = self.values[name] + " " + value
+        elif operator.startswith(":"):
+            self.values[name] = self.immediate(value)
+            self.simple.add(name)
         else:
-            out.append(char)
-            size += 1
-            i += 1
-        if size > MAKE_EXPAND_LIMIT:
-            return "".join(out), False
-    return "".join(out), known
+            self.values[name] = value
+            self.simple.discard(name)
+        return True
+
+    def immediate(self, value: str) -> str:
+        expanded, known = self.expand(value)
+        return expanded if known else MAKE_UNKNOWN  # `$$` stays escaped in the expanded text
+
+    def expand(self, text: str, depth: int = 0) -> tuple[str, bool]:
+        """`text` with `$(NAME)` and `${NAME}` references to known variables expanded (nested up to
+        MAKE_EXPAND_DEPTH levels, at most MAKE_EXPAND_LIMIT characters) and whether every reference was known."""
+        out: list[str] = []
+        known = True
+        size = 0
+        i = 0
+        while i < len(text):
+            self.budget -= 1
+            if self.budget < 0:
+                return "".join(out), False
+            char = text[i]
+            if char == "$" and text[i + 1 : i + 2] in ("(", "{"):
+                close = ")" if text[i + 1] == "(" else "}"
+                end = text.find(close, i + 2)
+                name = text[i + 2 : end] if end >= 0 else ""
+                if end >= 0 and name in self.values and depth < MAKE_EXPAND_DEPTH:
+                    cached = self.cache.get(name)
+                    if cached is None:
+                        cached = self.expand(self.values[name], depth + 1)
+                        self.cache[name] = cached
+                    value, value_known = cached
+                    known = known and value_known
+                    out.append(value)
+                    size += len(value)
+                    self.budget -= len(value)
+                    i = end + 1
+                else:
+                    known = False
+                    stop = end + 1 if end >= 0 else len(text)
+                    out.append(text[i:stop])
+                    size += stop - i
+                    i = stop
+            elif char == "$" and text[i + 1 : i + 2] == "$":
+                out.append("$$")
+                size += 2
+                i += 2
+            else:
+                out.append(char)
+                size += 1
+                i += 1
+            if size > MAKE_EXPAND_LIMIT:
+                return "".join(out), False
+        return "".join(out), known
 
 
 def make_shell_kind(value: str) -> tuple[bool, ...]:
@@ -965,18 +1081,21 @@ def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
     per recipe line the target-specific `target: SHELL := …` of its rule's targets (several targets: each
     reading). A target-specific value is inherited by the target's prerequisites (GNU make), so a prerequisite
     without its own value is read both with its default and with every shell it can inherit. Prerequisites that
-    name variables are expanded from the file's simple definitions; one that stays unknown may be any target,
-    so its shell then reaches every target without its own value."""
+    name variables are expanded as make reads the rule (with the definitions above it); one that stays unknown
+    may be any target, so its shell then reaches every target without its own value."""
     lines = text.splitlines()
     default: tuple[bool, ...] = (False,)
     shells: dict[str, tuple[bool, ...]] = {}
     prereqs: dict[str, set[str]] = {}
-    variables = make_variables(lines)
+    variables = MakeVariables()
     unresolved: set[str] = set()  # targets with a prerequisite list that names an unknown variable
     for line in lines:
         targets, value, needs = make_line(line)
+        if targets is None and value is None and variables.define(line):
+            continue
         if targets is not None and value is None:
-            expanded, known = make_expand(" ".join(needs), variables)
+            # make expands a rule's prerequisites as it reads the rule: with the values defined above it.
+            expanded, known = variables.expand(" ".join(needs))
             for target in targets:
                 prereqs.setdefault(target, set()).update(w for w in expanded.split() if w != "|")
                 if not known:
@@ -1003,10 +1122,10 @@ def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
             if child in seen:
                 continue
             seen.add(child)
+            if child in shells and reading not in shells[child]:
+                continue  # a child's own value wins over an inherited one, also for what it passes on
             if child in unresolved:
                 anywhere.add(reading)
-            if child in shells and reading not in shells[child]:
-                continue  # a child's own value wins over an inherited one
             if child not in shells:
                 inherited.setdefault(child, set()).add(reading)
             todo.extend(prereqs.get(child, ()))
@@ -1139,15 +1258,18 @@ def is_makefile(name: str) -> bool:
     return name in ("makefile", "gnumakefile") or name.endswith(".mk")
 
 
-def names_ffmpeg(line: str, segments: list[tuple[int, int]]) -> list[tuple[int, int, bool]]:
+def names_ffmpeg(view: str, source: list[int], segments: list[tuple[int, int]]) -> list[tuple[int, int, bool]]:
     """Each segment with whether its own words name FFmpeg (not a command nested in it: the outer curl of
-    `curl "$(curl …ffmpeg…)" https://x/health` downloads health). Counted by bisecting the `ffmpeg`
-    positions of the line itself (case-insensitive, no lower-cased copy whose indexes could shift).
+    `curl "$(curl …ffmpeg…)" https://x/health` downloads health). `view` is the line as the shell gets it
+    (`decoded_line`) and `source` maps its indexes to the line's, in which the segments are given. Counted by
+    bisecting the line positions where an `ffmpeg` of the view starts (case-insensitive, no lower-cased copy
+    whose indexes could shift); a word starts inside a segment only if it is in it, as segments end at a
+    separator.
     """
-    found = [m.start() for m in re.finditer("ffmpeg", line, re.IGNORECASE)]
+    found = [source[m.start()] for m in re.finditer("ffmpeg", view, re.IGNORECASE)]
 
     def count(start: int, end: int) -> int:
-        return max(0, bisect.bisect_right(found, end - len("ffmpeg")) - bisect.bisect_left(found, start))
+        return max(0, bisect.bisect_left(found, end) - bisect.bisect_left(found, start))
 
     # Segments nest or follow one another (command_segments); a stack sweep finds each one's parent.
     order = sorted(range(len(segments)), key=lambda k: (segments[k][0], -segments[k][1]))
@@ -1198,7 +1320,10 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         # In scripts and config files a comment is not run, so it is not a download; a redirection target is
         # kept, because it can run one (`>"$(curl …)"`).
         line = strip_comments(raw) if script else raw
-        line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in line.lower()
+        # A YAML `run` value is read as YAML gives it to the shell (`"\\x63url https:\\/\\/…"` is `curl https://…`):
+        # URLs and FFmpeg names are searched in that view, and their positions mapped back to the line.
+        view, source = decoded_line(line)
+        line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in line.lower() or "ffmpeg" in view.lower()
         # Each shell reading is checked on its own and the findings are merged: one reading's nested command
         # must not hide a download that the other reading sees (no shebang: both).
         # The gh downloads do not depend on the shell reading: they are found once per line.
@@ -1230,15 +1355,15 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
             line_findings: list[Finding] = []
             # The curl/wget commands of the line; a URL inside one belongs to that download only.
             fetches = command_segments(line, FETCH_TOOLS, makefile=is_makefile(name), bash=bash) if script else []
-            fetch_names = names_ffmpeg(line, fetches)
-            releases = list(RELEASE_URL.finditer(line))
-            release_in_fetch = enclosing_flags([m.start() for m in releases], fetch_names)
+            fetch_names = names_ffmpeg(view, source, fetches)
+            releases = list(RELEASE_URL.finditer(view))
+            release_in_fetch = enclosing_flags([source[m.start()] for m in releases], fetch_names)
             for m in releases:
                 repo, kind, rest = m.group(1), m.group(2), m.group(3)
                 # An FFmpeg download: the URL or the file (e.g. fetch-ffmpeg.sh) names FFmpeg, or the download
                 # command it is in does (`curl …/health.tgz && ffmpeg -version` is not one); outside a curl/wget
                 # command (an assignment, a document), the line does.
-                in_fetch = release_in_fetch.get(m.start())
+                in_fetch = release_in_fetch.get(source[m.start()])
                 context = line_names_ffmpeg if in_fetch is None else path_names_ffmpeg or in_fetch
                 if not context and "ffmpeg" not in (repo + rest).lower():
                     continue
@@ -1254,8 +1379,8 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                 # (not another command: `curl …/health && curl -o ffmpeg.tar.xz …` flags only the second URL). A URL
                 # elsewhere on the line (`URL=…; curl "$URL"`) counts when it, the file or any download names FFmpeg.
                 # The line is read once, however many URLs or nested commands it has.
-                urls = list(ANY_URL.finditer(line))
-                url_in_fetch = enclosing_flags([m.start() for m in urls], fetch_names)
+                urls = list(ANY_URL.finditer(view))
+                url_in_fetch = enclosing_flags([source[m.start()] for m in urls], fetch_names)
                 any_fetch_names_ffmpeg = any(names for _, _, names in fetch_names)
                 for m in urls:
                     host = m.group(1).lower()
@@ -1264,8 +1389,8 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                         host in GITHUB_HOSTS and github_url_checked_or_source(host, url_path)
                     ):
                         continue
-                    if m.start() in url_in_fetch:
-                        ffmpeg = path_names_ffmpeg or url_in_fetch[m.start()]
+                    if source[m.start()] in url_in_fetch:
+                        ffmpeg = path_names_ffmpeg or url_in_fetch[source[m.start()]]
                     else:
                         ffmpeg = path_names_ffmpeg or any_fetch_names_ffmpeg or "ffmpeg" in m.group(0).lower()
                     if ffmpeg:
