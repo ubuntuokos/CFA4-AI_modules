@@ -113,6 +113,20 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 
 - **R7.1** Csak a saját embered `contributors/people.toml`-bejegyzését veheted fel, és csak az ő kérésére; másét soha. A `contributors.json`-t kézzel nem szerkeszted. [kézi]
 
+## 8. Kötelező tervezési alapelv – alkalmazás- és technológiaintegráció
+
+Ez a szabály a CFA4 tervezési folyamatának kötelező része: **minden felhasználásra javasolt alkalmazás és technológia integrációja önálló megvalósítási és ellenőrzési folyamatot kap.** A lépéseket a tervfájlban (R1.14b) külön fejezetként kell rögzíteni, és mindegyikhez bizonyíték jár; a hiányzó bizonyíték nem `PASS` (R1.2, R6.3).
+
+- **R8.1** Funkcionális átvétel megtervezése: a forrásalkalmazás képességeinek feltérképezése és CFA4-funkciókká alakítása. [kézi]
+- **R8.2** Technikai integráció megtervezése: interfészek, adatmodellek, függőségek és Rust/Qt6 adapterek meghatározása. [kézi]
+- **R8.3** Licenc- és függőségellenőrzés: a ténylegesen felhasználni kívánt komponensek külön vizsgálata (R3.1–R3.3, R4.1–R4.3). [kézi; CI: `cargo deny check licenses` a függőségekre]
+- **R8.4** Kompatibilitási és minőségi ellenőrzés: Ubuntu 26.04, amd64, Rust, Qt6 és CFA4-architektúra szerinti tesztelés. [kézi]
+- **R8.5** Teljesítmény- és erőforrásvizsgálat: CPU/GPU, memória, videófelbontás és többkamerás terhelés mérése (CFA4-RULE-PERF-GATE-001). [kézi]
+- **R8.6** Biztonsági és adatkezelési ellenőrzés: lokális működés, jogosultságok, fájlkezelés és külső komponensek vizsgálata (docs/rules/platform.md, docs/security). [kézi]
+- **R8.7** Elfogadási döntés: dokumentált eredmények alapján döntés az átvételről, módosításról vagy alternatív megoldásról; BLOCKER mellett nincs folytatás (R1.1, R1.2). [kézi]
+  - Ez NEM jelenti, hogy a 7 lépés bármelyike kihagyható, akkor sem, ha a komponens „csak” opcionális gyorsító vagy külön folyamat: az önálló folyamat és ellenőrzés rá is vonatkozik (R5.4).
+  - Ez NEM jelenti, hogy az elfogadási döntés helyettesíti a tulajdonosi jóváhagyást: a döntést a tulajdonos hagyja jóvá (R1.1, R1.7).
+
 <!-- repo-specifikus kiegészítés -->
 
 ## Repó-specifikus kiegészítés (R0.7; tulajdonosi döntés, 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1)
