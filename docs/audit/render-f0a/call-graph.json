@@ -2574,6 +2574,13 @@
    "class": "other",
    "crate": "cfa4-engine",
    "kind": "struct",
+   "module": "ai_tools.rs",
+   "name": "EngineToolHost"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
    "module": "atrac_convert.rs",
    "name": "Outcome"
   },
