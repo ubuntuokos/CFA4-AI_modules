@@ -6,6 +6,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -754,3 +755,56 @@ def test_each_shell_reading_finds_its_own_download(tmp_path: Path) -> None:
     line = "curl https://example.org/archive.tar.xz --user-agent &>/dev/null curl -o ffmpeg\n"
     repo = _repo(tmp_path, {"scripts/dev/a.sh": line, "scripts/dev/b.sh": "#!/bin/bash\n" + line})
     assert _rules(repo) == ["R5.11", "R5.11"]
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (
+            "Dockerfile",
+            'FROM ubuntu:26.04\nCOPY <<EOF /tmp/note\nSHELL ["/bin/bash", "-c"]\nEOF\n' + f"RUN {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        ("Dockerfile", 'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\n' + f"RUN {HIDDEN_MAMBA}\n", []),
+        (
+            "Dockerfile",
+            'FROM ubuntu:26.04 AS build\nSHELL ["/bin/bash", "-c"]\nFROM ubuntu:26.04\n' + f"RUN {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            "Dockerfile",
+            'FROM ubuntu:26.04 AS build\nSHELL ["/bin/bash", "-c"]\nFROM build AS next\n' + f"RUN {HIDDEN_MAMBA}\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n"
+            f"      -   shell: bash\n          run: {HIDDEN_MAMBA}\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f"jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      -   run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+    ],
+    ids=[
+        "shell-inside-copy-heredoc",
+        "shell-outside-heredoc",
+        "new-stage-starts-from-sh",
+        "stage-from-earlier-stage-keeps-shell",
+        "wide-list-item-explicit-bash",
+        "wide-list-item-container-sh",
+    ],
+)
+def test_docker_stages_heredocs_and_wide_items(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
+def test_many_printed_gh_matches_stay_fast(tmp_path: Path) -> None:
+    line = "echo '" + "gh release download ffmpeg " * 20000 + "'\n"
+    repo = _repo(tmp_path, {"scripts/dev/a.sh": line})
+    started = time.monotonic()
+    assert _rules(repo) == []
+    assert time.monotonic() - started < 10

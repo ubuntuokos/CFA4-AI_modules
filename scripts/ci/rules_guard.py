@@ -110,8 +110,6 @@ FOREIGN_TARGET = re.compile(
     r"|wasm32-[a-z]|[a-z0-9_]+-unknown-freebsd|[a-z0-9_]+-linux-android)",
     re.IGNORECASE,
 )
-# The command before a quoted argument prints it (echo or printf, with options): the text does not run.
-PRINTED = re.compile(r"(?:^|[;&|(`\s])(?:echo|printf)(?:\s+-[A-Za-z]+)*$")
 # Command substitutions nested deeper than this are not unpicked (no unbounded recursion).
 MAX_NESTING = 32
 # A YAML mapping key (optionally a list item) and the rest of its line.
@@ -264,6 +262,33 @@ def substitution_end(text: str, start: int) -> int:
                 return i + 1
         i += 1
     return len(text)
+
+
+PRINT_TOKEN = re.compile(r"[^\s;&|(`]+|[;&|(`]")
+
+
+def printed_at(words: str, positions: list[int]) -> list[bool]:
+    """For each position (ascending), whether the command word before it (skipping its `-x` options) is echo
+    or printf, so quoted text there is only printed. One forward pass over the words of the line, however
+    many positions there are (a backward scan per position would be quadratic on long blanked quotes)."""
+    result: list[bool] = []
+    state = False  # the words so far end in echo/printf followed only by options
+    k = 0
+    for token in PRINT_TOKEN.finditer(words):
+        while k < len(positions) and positions[k] <= token.start():
+            result.append(state)
+            k += 1
+        word = token.group(0)
+        while k < len(positions) and positions[k] < token.end():
+            part = word[: positions[k] - token.start()]
+            result.append(state if part.startswith("-") and part[1:].isalpha() else part in ("echo", "printf"))
+            k += 1
+        if word in ("echo", "printf"):
+            state = True
+        elif not (state and word.startswith("-") and word[1:].isalpha()):
+            state = False
+    result.extend([state] * (len(positions) - k))
+    return result
 
 
 def command_words(text: str, depth: int = 0) -> str:
@@ -596,11 +621,17 @@ def yaml_block_lines(lines: list[str]) -> set[int]:
     return inside
 
 
+def item_key_column(line: str) -> int:
+    """The column of the first key of a YAML list item: `  -   shell: bash` -> 6."""
+    stripped = line.lstrip(" ")
+    return yaml_indent(line) + 1 + (len(stripped) - 1 - len(stripped[1:].lstrip(" ")))
+
+
 def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
     """A workflow's default dialect and, per line, the dialect that GitHub Actions picks for its `run:` steps.
 
-    Precedence, as in Actions: a step's own `shell:` (the `- ` list item whose keys sit two columns right of its
-    dash, until the next line not indented past the dash), then its job's `defaults: run: shell:`, then the
+    Precedence, as in Actions: a step's own `shell:` (the `- ` list item whose keys sit in the column of the first
+    key after its dash, however many spaces follow the dash; until the next line not indented past the dash), then its job's `defaults: run: shell:`, then the
     top-level `defaults`, then sh for a job with a `container:`, else bash. Text inside block scalars
     (`run: |` bodies) is never read as a key, and trailing comments after keys are ignored.
     """
@@ -626,7 +657,7 @@ def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
         kind = shell_kind(match.group(2))
         key_col = len(match.group(1))
         parent = yaml_parent(lines, index, key_col) if not match.group(1).strip() else index
-        if parent >= 0 and lines[parent].lstrip(" ").startswith("- ") and yaml_indent(lines[parent]) + 2 == key_col:
+        if parent >= 0 and lines[parent].lstrip(" ").startswith("- ") and item_key_column(lines[parent]) == key_col:
             step_scopes.append((yaml_span(lines, parent), kind))
             continue
         # `shell:` under `run:` under `defaults:`: the block that holds `defaults` is its scope.
@@ -652,19 +683,45 @@ def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool
     return default, per_line
 
 
+# `FROM [--platform=…] image [AS name]`: the image (or earlier stage) and the new stage's name.
+DOCKER_FROM = re.compile(r"^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", re.IGNORECASE)
+# A heredoc in an instruction: `<<EOF`, `<<-EOF`, `<<"EOF"`, `<<'EOF'`.
+DOCKER_HEREDOC = re.compile(r"""<<(-?)(["']?)([A-Za-z_][A-Za-z0-9_]*)\2""")
 DOCKER_SHELL = re.compile(r'^\s*SHELL\s+\[\s*"([^"]+)"', re.IGNORECASE)
 
 
 def dockerfile_dialects(text: str) -> dict[int, tuple[bool, ...]]:
     """Per line, the shell of a Dockerfile's RUN instructions: /bin/sh until a `SHELL ["…", …]` instruction,
-    whose first element is the shell of the instructions after it."""
+    whose first element is the shell of the instructions after it. Each `FROM` starts a stage: a new image
+    starts again from /bin/sh, `FROM <earlier stage>` keeps that stage's shell. Heredoc bodies (`COPY <<EOF`)
+    are file contents, not instructions, so a `SHELL` or `FROM` line inside one changes nothing.
+    """
     per_line: dict[int, tuple[bool, ...]] = {}
     kind: tuple[bool, ...] = (False,)
+    stages: dict[str, tuple[bool, ...]] = {}
+    stage = ""
+    ends: list[tuple[str, bool]] = []  # heredoc terminators still open, in order (word, `<<-` strips tabs)
     for lineno, line in logical_lines(text):  # an instruction may continue over `\` lines
         per_line[lineno] = kind
+        if ends:
+            word, strip_tabs = ends[0]
+            if (line.lstrip("\t") if strip_tabs else line) == word:
+                ends.pop(0)
+            continue
+        ends = [(m.group(3), m.group(1) == "-") for m in DOCKER_HEREDOC.finditer(line)]
         match = DOCKER_SHELL.match(line)
         if match:
-            kind = shell_kind(match.group(1).split()[0] if match.group(1).split() else "")
+            words = match.group(1).split()
+            kind = shell_kind(words[0] if words else "")
+            if stage:
+                stages[stage] = kind
+            continue
+        source = DOCKER_FROM.match(line)
+        if source:
+            kind = stages.get(source.group(1).lower(), (False,))
+            stage = (source.group(2) or "").lower()
+            if stage:
+                stages[stage] = kind
     return per_line
 
 
@@ -837,6 +894,30 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in line.lower()
         # Each shell reading is checked on its own and the findings are merged: one reading's nested command
         # must not hide a download that the other reading sees (no shebang: both).
+        # The gh downloads do not depend on the shell reading: they are found once per line.
+        gh_findings: list[Finding] = []
+        # Every `gh release download` on the line is checked (`a && b` runs both).
+        # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
+        # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
+        words = command_words(line)
+        downloads = list(GH_DOWNLOAD.finditer(line)) if line_names_ffmpeg else []
+        printed = printed_at(words, [dl.start() for dl in downloads])
+        for index, dl in enumerate(downloads):
+            # A gh command's arguments end at the next `gh release download` at the latest, so every part of
+            # the line is read once (linear in the number of commands, not quadratic).
+            end = downloads[index + 1].start() if index + 1 < len(downloads) else len(line)
+            args = line[dl.end() : end]
+            quoted = words[dl.start() : dl.end()] != line[dl.start() : dl.end()]
+            if quoted and printed[index]:
+                continue
+            repo, tag = gh_download_args(args)
+            if not ffmpeg_repo_ok(repo, configured):
+                shown = describe_repo(repo, configured)
+                gh_findings.append(Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno))
+            if not tag or tag.lower() == "latest":
+                gh_findings.append(
+                    Finding("R5.11", path, "FFmpeg release without a pinned tag (gh falls back to latest)", lineno)
+                )
         merged: Counter[Finding] = Counter()
         for bash in dialects:
             line_findings: list[Finding] = []
@@ -860,29 +941,6 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                     shown = describe_repo(repo, configured)
                     line_findings.append(
                         Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno)
-                    )
-            # Every `gh release download` on the line is checked (`a && b` runs both).
-            # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
-            # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
-            words = command_words(line)
-            downloads = list(GH_DOWNLOAD.finditer(line)) if line_names_ffmpeg else []
-            for index, dl in enumerate(downloads):
-                # A gh command's arguments end at the next `gh release download` at the latest, so every part of
-                # the line is read once (linear in the number of commands, not quadratic).
-                end = downloads[index + 1].start() if index + 1 < len(downloads) else len(line)
-                args = line[dl.end() : end]
-                quoted = words[dl.start() : dl.end()] != line[dl.start() : dl.end()]
-                if quoted and PRINTED.search(words[: dl.start()].rstrip()):
-                    continue
-                repo, tag = gh_download_args(args)
-                if not ffmpeg_repo_ok(repo, configured):
-                    shown = describe_repo(repo, configured)
-                    line_findings.append(
-                        Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno)
-                    )
-                if not tag or tag.lower() == "latest":
-                    line_findings.append(
-                        Finding("R5.11", path, "FFmpeg release without a pinned tag (gh falls back to latest)", lineno)
                     )
             if fetches:
                 # A URL inside a curl/wget command is an FFmpeg download when the file or that command names FFmpeg
@@ -908,6 +966,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                             Finding("R5.11", path, f"FFmpeg downloaded from {host}, not {FFMPEG_HOME}", lineno)
                         )
             merged |= Counter(line_findings)  # the larger count of each finding
+        merged += Counter(gh_findings)
         for finding, count in merged.items():
             findings.extend([finding] * count)
     return findings
