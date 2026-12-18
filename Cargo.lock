@@ -1228,6 +1228,7 @@ dependencies = [
 name = "cfa4-ai-jobs"
 version = "0.10.0"
 dependencies = [
+ "async-trait",
  "cfa4-ai-runtime-api",
  "cfa4-tasks",
  "serde",
@@ -1831,7 +1832,9 @@ dependencies = [
 name = "cfa4-engine"
 version = "0.10.0"
 dependencies = [
+ "async-trait",
  "base64 0.23.1",
+ "cfa4-ai-jobs",
  "cfa4-ai-llmfit",
  "cfa4-ai-models",
  "cfa4-atracenc",
@@ -1887,6 +1890,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tokio",
  "web-time",
 ]
 

@@ -15,6 +15,10 @@
 //!   maps its decision to the queue state (`running`, `waiting`, `blocked` with the reason) or to
 //!   the approval ledger's `PENDING_REVIEW`.
 //!
+//! - **WP4 (here now): the tool host port.** [`ToolHost`] is the engine command registry behind a
+//!   port; the engine binding lives in the AI repository's engine
+//!   (`crates/engine/src/ai_tools.rs`).
+//!
 //! The crate depends only on AI-repository crates (`cfa4-ai-runtime-api`, `cfa4-tasks`): no
 //! `CFA4-editor` crate, no `cfa4-ai-store` (D-I).
 
@@ -25,9 +29,11 @@ pub mod error;
 pub mod job;
 pub mod plan;
 pub mod step;
+pub mod tool;
 
 pub use agent::{AgentManifest, AgentStage, Limits, MANIFEST_VERSION, MAX_MANIFEST_BYTES, MAX_TOOLS};
 pub use error::AiJobsError;
 pub use job::{AiJobSpec, ID_PREFIX};
 pub use plan::{APPROVAL_PENDING_REVIEW, Disposition, MAX_PATHS_MANIFEST_BYTES, paths_from_manifest, plan_job};
 pub use step::{MAX_STEP_BYTES, Step, ToolCall, ToolResult};
+pub use tool::ToolHost;
