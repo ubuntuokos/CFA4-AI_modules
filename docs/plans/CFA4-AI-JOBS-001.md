@@ -74,6 +74,19 @@ Következmények:
 - **D-H Kimenet-költségvetés a meglévő crate-tel.** A korlát a `cfa4-ctx` `Budget`-je; a crate csak kéri és méri, a vágást a szállítási réteg (`automation`) végzi.
 - **D-I (a D9 döntés) Függőség a két repó között.** A `cfa4-ai-jobs` nem függ cross-repo crate-től. Az `approval`, `ctx` és `gate` típusai portok mögé kerülnek (`ApprovalPort`, `OutputBudgetPort`); az engine (editor) köti be a valódi típusokat. Ok: a git-függőség behúzná az editor workspace-ét, és a `cfa4-tasks`/`cfa4-store` két példánya összeférhetetlen típusokat adna. A crate csak AI-repó crate-ektől függ: `cfa4-tasks` (L2), `cfa4-ai-runtime-api` (L2) – mindkettő `SAME_LAYER` él –, valamint `cfa4-audit` (L1). Az `ai-store` (L5) nem lehet függőség, ezt a `AiJobStore` port kerüli el. A WP4-es engine-kötés ezért az AI-repó `crates/engine` példányában van (`ai_tools.rs`); az editor engine kódja nem változik (csak a sandbox `AgentHost` profil és a `security.status` tesztlista szinkronja). A WP5 `ai.job.approve` parancsa ezért az editor engine-jében él (`crates/engine/src/commands.rs`, `Session.approvals`), ahol a `cfa4-approval` `ApprovalLedger` és az ADR-0017 human-only út elérhető.
 
+### 3.1 Vendoring provenance (WP5 adapter)
+
+A `cfa4-ai-jobs` és a `cfa4-ai-runtime-api` crate vendoringgal került az editor repóba. Így nincs Cargo git-függőség, és az F1-02 kapu zöld.
+
+| Tétel | Érték |
+|---|---|
+| Forrás | `https://github.com/ubuntuokos/CFA4-AI_modules` @ `e9484245725a759fb1ba5c6e889e05d599e3230d` |
+| Vendored cél | `vendor/cfa4-ai/`: `cfa4-ai-jobs`, `cfa4-ai-runtime-api` |
+| Vendor script | `scripts/dev/vendor_ai_jobs.py`: a forrás és a README bájtra azonos; a `Cargo.toml` adaptálva (workspace mezők feloldva, `cfa4-ai-runtime-api` és `cfa4-audit` helyi útvonal, teszt-célok nélkül) |
+| Manifest fájlok | `vendor/cfa4-ai/cfa4-ai-jobs/SOURCE_MANIFEST.json`, `vendor/cfa4-ai/cfa4-ai-runtime-api/SOURCE_MANIFEST.json`: forrás-commit, az átmásolt fájlok git blob SHA-1 hash-e, az eredeti `Cargo.toml` blob SHA-1 hash-e |
+| `cfa4-audit` | nincs vendokolva: az editor saját `crates/audit` crate-jét használja |
+| Használat | csak a `cfa4-engine` használja (`crates/engine/Cargo.toml`), az `ApprovalPort` adapterhez (`LedgerApprovalPort`, `crates/engine/src/ai_jobs_approval.rs`) |
+
 ---
 
 ## 4. A crate tartalma (modulok)
