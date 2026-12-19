@@ -1225,6 +1225,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-align"
+version = "0.10.0"
+dependencies = [
+ "cfa4-captions",
+ "cfa4-time",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-ai-jobs"
 version = "0.10.0"
 dependencies = [
@@ -1315,6 +1325,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-train"
+version = "0.10.0"
+dependencies = [
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cfa4-ai-train-store"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-train",
+ "cfa4-store",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-postgres",
+]
+
+[[package]]
 name = "cfa4-amr"
 version = "0.10.0"
 dependencies = [
@@ -1377,6 +1410,7 @@ name = "cfa4-automation"
 version = "0.10.0"
 dependencies = [
  "base64 0.23.1",
+ "cfa4-ctx",
  "cfa4-engine",
  "cfa4-time",
  "image",
@@ -1696,6 +1730,15 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "cfa4-ctx"
+version = "0.10.0"
+dependencies = [
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

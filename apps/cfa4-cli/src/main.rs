@@ -685,15 +685,20 @@ async fn cli() {
             }
         }
         "mcp" => {
-            if let Some(opt) = a.unknown_opt(&["--bridge", "--project", "--demo", "--data-dir"]) {
+            if let Some(opt) = a.unknown_opt(&["--bridge", "--project", "--demo", "--data-dir", "--budget"]) {
                 usage(format!("unknown mcp option `{opt}`"));
             }
+            let budget = a.opt("--budget").map(|b| b.parse::<usize>().unwrap_or_else(|_| usage(format!("mcp: --budget takes a byte count, got `{b}`"))));
             let server = match a.opt("--bridge") {
                 Some(addr) => cfa4_automation::Cfa4Mcp::bridge(addr).unwrap_or_else(|e| usage(e)),
                 None => match Backend::open(&a) {
                     Backend::Local(s) => cfa4_automation::Cfa4Mcp::headless(*s),
                     Backend::Bridge(_) => usage("mcp: use --bridge ADDR to drive a running app"),
                 },
+            };
+            let server = match budget {
+                Some(bytes) => server.with_budget(bytes).unwrap_or_else(|e| usage(format!("mcp: {e}"))),
+                None => server,
             };
             if let Err(e) = server.serve_stdio().await {
                 fail(format!("mcp: {e}"));

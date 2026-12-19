@@ -1,0 +1,16 @@
+[package]
+name = "cfa4-ai-align"
+description = "CFA4 AI-F3 core: English subtitle timing by CTC forced alignment (text normalisation, Viterbi alignment, subtitle lines, clip time mapping, accuracy metrics); no model, no runtime, no network"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-time = { workspace = true }
+cfa4-captions = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

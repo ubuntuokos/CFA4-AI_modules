@@ -26,6 +26,7 @@ fn start_server() -> (SocketAddr, tokio::runtime::Runtime) {
     let svc = Arc::new(Service {
         runtime: Arc::new(MockRuntime::new(StreamScript::Complete)),
         registry: Arc::new(LocalModelRegistry::new()),
+        accept_license: Arc::new(|id: &str| if id == "m" { Ok(()) } else { Err(RuntimeError::InvalidRequest("unknown model".into())) }),
         rt: rt.handle().clone(),
     });
     let handler: Arc<Handler> = Arc::new(move |r| svc.handle(&r));
@@ -83,12 +84,15 @@ fn health_is_open_everything_else_needs_the_token() {
 }
 
 #[test]
-fn unknown_routes_and_methods_and_the_absent_licence_route() {
+fn unknown_routes_methods_and_the_licence_route() {
     let (a, _rt) = start_server();
     assert_eq!(call(a, "GET", "/nope", Some(TOKEN), "").0, 404);
     assert_eq!(call(a, "DELETE", "/v1/models", Some(TOKEN), "").0, 405);
-    // Licence acceptance is a human decision (R5.12): there is no route for it.
-    assert_eq!(call(a, "POST", "/v1/models/accept-license", Some(TOKEN), r#"{"model_id":"m"}"#).0, 404);
+    // Licence acceptance needs the token like every route, and a known model.
+    assert_eq!(call(a, "POST", "/v1/models/accept-license", None, r#"{"model_id":"m"}"#).0, 401);
+    assert_eq!(call(a, "POST", "/v1/models/accept-license", Some(TOKEN), r#"{"model_id":"m"}"#).0, 200);
+    assert_eq!(call(a, "POST", "/v1/models/accept-license", Some(TOKEN), r#"{"model_id":"x"}"#).0, 400);
+    assert_eq!(call(a, "GET", "/v1/models/accept-license", Some(TOKEN), "").0, 405);
     assert_eq!(call(a, "POST", "/v1/models/acceptLicense", Some(TOKEN), "{}").0, 404);
 }
 

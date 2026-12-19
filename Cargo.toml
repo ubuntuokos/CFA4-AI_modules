@@ -29,6 +29,9 @@ cfa4-route = { path = "crates/route" }
 cfa4-tasks = { path = "crates/tasks" }
 cfa4-store = { path = "crates/store" }
 cfa4-ai-store = { path = "crates/ai-store" }
+cfa4-ai-align = { path = "crates/ai-align" }
+cfa4-ai-train = { path = "crates/ai-train" }
+cfa4-ai-train-store = { path = "crates/ai-train-store" }
 cfa4-conlang = { path = "crates/conlang" }
 cfa4-accel = { path = "crates/accel" }
 cfa4-geom = { path = "crates/geom" }
@@ -155,6 +158,7 @@ cfa4-render = { path = "crates/render" }
 cfa4-gpu = { path = "crates/gpu" }
 cfa4-scopes = { path = "crates/scopes" }
 cfa4-mi = { path = "crates/mi" }
+cfa4-ctx = { path = "crates/ctx" }
 cfa4-qc = { path = "crates/qc" }
 cfa4-export = { path = "crates/export" }
 cfa4-smart-edit = { path = "crates/smart-edit" }
