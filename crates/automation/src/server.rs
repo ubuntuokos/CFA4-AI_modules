@@ -10,7 +10,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock as Content};
 use rmcp::{ErrorData as McpError, ServerHandler, ServiceExt, tool, tool_handler, tool_router};
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{AutomationError, BridgeClient, png_rgba};
@@ -68,6 +68,29 @@ pub struct ListParams {
     /// Only commands that can run right now.
     #[serde(default)]
     pub enabled_only: Option<bool>,
+}
+
+/// Optional projection and paging of `sequence_inspect`; all absent = the whole sequence.
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct SequenceInspectParams {
+    /// Top-level keys to return (e.g. `["video","audio","markers"]`); `id` is always kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fields: Option<Vec<String>>,
+    /// Clip keys to return (e.g. `["start","duration","name"]`); `clip` is always kept.
+    #[serde(default, rename = "itemFields", skip_serializing_if = "Option::is_none")]
+    pub item_fields: Option<Vec<String>>,
+    /// Only these tracks: a track id, "V1" / "A2", or a list of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track: Option<Value>,
+    /// Only clips, transitions and markers overlapping `{"start": ticks, "end": ticks}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<Value>,
+    /// Page size over the clips (video tracks first, then audio); the answer gets a `page` object.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    /// Clips to skip before the page starts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -482,8 +505,8 @@ impl Cfa4Mcp {
         description = "The active sequence as JSON: settings, tracks, clips (ids, start/duration in ticks and frames, effects), transitions, markers, in/out, playhead, selection. 254016000000 ticks = 1 second.",
         annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
-    async fn sequence_inspect(&self) -> Result<CallToolResult, McpError> {
-        wrap(self.run("sequence.inspect", json!({})).await)
+    async fn sequence_inspect(&self, Parameters(p): Parameters<SequenceInspectParams>) -> Result<CallToolResult, McpError> {
+        wrap(self.run("sequence.inspect", serde_json::to_value(&p).unwrap_or_else(|_| json!({}))).await)
     }
 
     #[tool(
