@@ -4000,11 +4000,16 @@ fn build() -> Vec<CommandSpec> {
             ))
         }),
         query!("project.inspect", "Inspect Project", "{}", |s, _| Ok(crate::commands::inspect_project(s))),
-        query!("sequence.inspect", "Inspect Sequence", r#"{"item":id?}"#, |s, p| {
-            let id = item_p(p, "item").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
-            let q = s.project.sequence(id).ok_or(EngineError::NoSequence)?;
-            Ok(inspect_sequence(s, id, q))
-        }),
+        query!(
+            "sequence.inspect",
+            "Inspect Sequence",
+            r#"{"item":id?,"fields":[string]?,"itemFields":[string]?,"track":id|"V1"|"A2"|[..]?,"range":{"start":ticks,"end":ticks}?,"limit":n?,"offset":n?}"#,
+            |s, p| {
+                let id = item_p(p, "item").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
+                let q = s.project.sequence(id).ok_or(EngineError::NoSequence)?;
+                crate::inspect_filter::apply(inspect_sequence(s, id, q), p)
+            }
+        ),
         query!("state.inspect", "Inspect Editor State", "{}", |s, _| Ok(serde_json::to_value(&s.state).unwrap_or_default())),
         query!(
             "effects.list",
