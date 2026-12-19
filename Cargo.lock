@@ -1251,6 +1251,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-comfy"
+version = "0.10.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
 name = "cfa4-ai-jobs"
 version = "0.10.0"
 dependencies = [
@@ -1302,6 +1313,17 @@ version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "cfa4-ai-provider-nvidia"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-models",
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

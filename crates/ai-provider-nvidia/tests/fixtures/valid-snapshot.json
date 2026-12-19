@@ -1,0 +1,33 @@
+{
+  "format": "cfa4-catalog-snapshot",
+  "version": 1,
+  "provider": "nvidia_build",
+  "generated_at": "2026-12-01T08:00:00Z",
+  "entries": [
+    {
+      "upstream_id": "example-org/sample-asr",
+      "display_name": "Sample ASR (synthetic test entry)",
+      "version": "1.0",
+      "doc_url": "https://example.org/docs/sample-asr",
+      "modalities": ["audio", "text"],
+      "tasks": ["asr"],
+      "languages": ["en", "hu"],
+      "license": { "id": "CC-BY-4.0", "terms_url": "https://example.org/license" },
+      "asserted": { "min_vram_mib": "4096" },
+      "checked_at": "2026-12-02T08:00:00+01:00"
+    },
+    {
+      "upstream_id": "example-org/sample-llm",
+      "display_name": "Sample LLM (synthetic test entry)",
+      "version": "2.1",
+      "modalities": ["text"],
+      "tasks": ["chat"],
+      "context_tokens": 8192
+    },
+    {
+      "upstream_id": "example-org/sample-llm",
+      "display_name": "Sample LLM, older revision (synthetic test entry)",
+      "version": "2.0"
+    }
+  ]
+}

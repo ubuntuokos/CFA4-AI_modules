@@ -354,3 +354,69 @@ fn dialog_defaults_capture_the_export_frame_and_interchange_settings() {
     assert_eq!((d["params"]["trimAudio"].as_bool(), d["params"]["handles"].as_i64()), (Some(false), Some(0)));
     assert!(!d["params"]["title"].as_str().unwrap().is_empty());
 }
+
+fn clip_count(js: &Value) -> usize {
+    ["video", "audio"].iter().flat_map(|k| js[*k].as_array().into_iter().flatten()).map(|t| t["items"].as_array().map_or(0, Vec::len)).sum()
+}
+
+#[test]
+fn sequence_inspect_projects_filters_and_pages() {
+    let mut s = Session::default();
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    let full = s.execute("sequence.inspect", json!({})).unwrap();
+    let all = clip_count(&full);
+    assert!(all >= 2);
+    // fields / itemFields: only what was asked for (plus the id keys)
+    let js = s.execute("sequence.inspect", json!({"fields": ["video"], "itemFields": ["name", "start"]})).unwrap();
+    let keys: Vec<&String> = js.as_object().unwrap().keys().collect();
+    assert_eq!(keys, vec!["id", "video"]);
+    let first = &js["video"][0]["items"][0];
+    assert_eq!(first.as_object().unwrap().len(), 3, "{first}");
+    assert!(js.to_string().len() < full.to_string().len() / 2);
+    // paging: pages of one clip cover every clip once, in order
+    let mut ids = Vec::new();
+    for off in 0..all {
+        let js = s.execute("sequence.inspect", json!({"limit": 1, "offset": off, "itemFields": []})).unwrap();
+        assert_eq!(js["page"]["total"], all);
+        assert_eq!(js["page"]["returned"], 1);
+        assert_eq!(js["page"]["more"], off + 1 < all);
+        for k in ["video", "audio"] {
+            for t in js[k].as_array().unwrap() {
+                ids.extend(t["items"].as_array().unwrap().iter().map(|i| i["clip"].as_u64().unwrap()));
+            }
+        }
+    }
+    assert_eq!(ids.len(), all);
+    let past = s.execute("sequence.inspect", json!({"limit": 5, "offset": all + 7})).unwrap();
+    assert_eq!((past["page"]["returned"].as_u64(), past["page"]["more"].as_bool()), (Some(0), Some(false)));
+    // track: by name and by id; range: only overlapping clips
+    let v1 = s.execute("sequence.inspect", json!({"track": "V1"})).unwrap();
+    assert_eq!((v1["video"].as_array().unwrap().len(), v1["audio"].as_array().unwrap().len()), (1, 0));
+    let by_id = s.execute("sequence.inspect", json!({"track": [full["video"][0]["id"].clone()]})).unwrap();
+    assert_eq!(by_id["video"], v1["video"]);
+    let c = &full["video"][0]["items"][0];
+    let (st, en) = (c["start"].as_i64().unwrap(), c["end"].as_i64().unwrap());
+    let r = s.execute("sequence.inspect", json!({"track": "V1", "range": {"start": st, "end": st + 1}})).unwrap();
+    assert_eq!(clip_count(&r), 1);
+    let none = s.execute("sequence.inspect", json!({"track": "V1", "range": [en + 1, en + 2]})).unwrap();
+    assert!(clip_count(&none) <= clip_count(&v1));
+    // hostile parameters are errors, not panics
+    for bad in [
+        json!({"track": "V99"}),
+        json!({"track": "Z1"}),
+        json!({"track": 123456789u64}),
+        json!({"limit": -1}),
+        json!({"limit": u64::MAX}),
+        json!({"limit": "ten"}),
+        json!({"offset": 1.5}),
+        json!({"range": [5, 1]}),
+        json!({"range": {"start": "a"}}),
+        json!({"fields": "video"}),
+        json!({"fields": ["nope"]}),
+        json!({"itemFields": [1]}),
+    ] {
+        assert!(s.execute("sequence.inspect", bad.clone()).is_err(), "{bad}");
+    }
+    let huge = s.execute("sequence.inspect", json!({"limit": 1_000_000, "offset": u32::MAX})).unwrap();
+    assert_eq!(huge["page"]["returned"], 0);
+}

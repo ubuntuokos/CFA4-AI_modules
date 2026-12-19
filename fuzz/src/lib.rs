@@ -227,6 +227,10 @@ pub fn cfb(data: &[u8]) {
     }
 }
 
+pub fn ai_provider_nvidia(data: &[u8]) {
+    let _ = cfa4_ai_provider_nvidia::Snapshot::parse(data, 0);
+}
+
 pub fn heif(data: &[u8]) {
     let _ = cfa4_heif::parse(data);
 }
@@ -1099,6 +1103,7 @@ pub const TARGETS: &[(&str, &str, Target)] = &[
     ("dirac", "cfa4-dirac", dirac),
     ("speex", "cfa4-speex", speex),
     ("cfb", "cfa4-cfb", cfb),
+    ("ai_provider_nvidia", "cfa4-ai-provider-nvidia", ai_provider_nvidia),
     ("heif", "cfa4-heif", heif),
     ("dcp", "cfa4-dcp", dcp),
     ("iab", "cfa4-iab", iab),
