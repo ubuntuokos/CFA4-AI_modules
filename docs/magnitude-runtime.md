@@ -1,0 +1,29 @@
+# Magnitude inference runtime (optional, experimental)
+
+Status: **In Progress, not Verified** (project CFA4-MAGNITUDE-RUNTIME-ADOPTION-001, F8 documentation). Nothing here is production-ready; no acceptance criterion is claimed beyond the evidence in `docs/plans/CFA4-MAGNITUDE-AC-EVIDENCE-2026-12-12.md`.
+
+## What it is
+
+A separate, optional local process. The editor never links the engine: it starts `cfa4-ai-service` (this repo, `crates/ai-service`), which supervises the pinned Magnitude inference binary (`packaging/magnitude-version.env`, upstream commit `4df9fb68`, Apache-2.0). It listens on `127.0.0.1` only, needs a random bearer token that only the editor engine holds, and has no downloader, telemetry or cloud path. The GUI reaches it only through the `aiRuntime.*` engine commands (CFA4-editor `docs/ai-runtime.md`).
+
+## Install (build from source, no prebuilt binary yet)
+
+1. `scripts/dev/build-magnitude.sh` builds the pinned upstream source (Rust 1.91.1) into `CFA4_MAGNITUDE_OUT`. The build is **not reproducible** (measured), so `CFA4_MAGNITUDE_BINARY_SHA256` stays empty until an artefact is published.
+2. `cargo build --release -p cfa4-ai-service`.
+3. Point the editor at them: `CFA4_AI_SERVICE=<path to cfa4-ai-service>` and `CFA4_MAGNITUDE_INSTALLATION=<path to installation.json>`. Without both, the editor reports `notInstalled` and nothing runs.
+4. Settings, Local AI, Inference Runtime: confirm the expert warning, then enable. Models are registered from a local path only; a model needing a licence stays unusable until the user accepts it in the GUI (a `human_only` step).
+
+## Rollback and switching off
+
+- Disable in the Settings page, or run `aiRuntime.stop`: the service stops, and after 5 s it is killed.
+- Remove the two environment variables: the editor returns to `notInstalled`. No project data, database or setting depends on the runtime, so nothing needs migrating.
+- Delete the build output directory and the `cfa4-ai-service` binary to uninstall. The editor works unchanged without them.
+
+## Known limitations
+
+- No real-model inference has been run (no local GGUF in the test environment); only fake/contract tests and the real service's lifecycle, health and device list are Verified.
+- No GPU/Vulkan path (no hardware); only the CPU device is listed. No CUDA in the first release.
+- Egress is observed in a test (all sockets of the real process are loopback), not enforced by a network namespace or firewall.
+- The upstream lockfile has 7 open RustSec advisories after `cargo update`; the pin is unchanged and this is recorded in the F7 report.
+- Synchronous commands only; the queue, priority, retry and resource admission belong to the editor's task system (ACS-6, another project).
+- No SSE streaming in the service yet; no crash auto-restart.
