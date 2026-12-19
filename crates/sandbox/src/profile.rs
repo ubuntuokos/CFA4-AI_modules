@@ -27,11 +27,14 @@ pub enum ProcessKind {
     PluginHost,
     /// The one-shot pickle → safetensors model converter (D7).
     ModelConverter,
+    /// The AI job's tool host (CFA4-AI-JOBS-001 D5): runs one engine command per tool call, reads
+    /// the project's media, writes only cache and runtime, no network, no program start.
+    AgentHost,
 }
 
 impl ProcessKind {
     /// Every kind, in the order of plan IV.2.
-    pub const ALL: [ProcessKind; 9] = [
+    pub const ALL: [ProcessKind; 10] = [
         ProcessKind::QtGui,
         ProcessKind::Engine,
         ProcessKind::MediaHost,
@@ -41,6 +44,7 @@ impl ProcessKind {
         ProcessKind::Fetch,
         ProcessKind::PluginHost,
         ProcessKind::ModelConverter,
+        ProcessKind::AgentHost,
     ];
 
     /// Stable id (serde name), for `security.status` and logs.
@@ -55,6 +59,7 @@ impl ProcessKind {
             ProcessKind::Fetch => "fetch",
             ProcessKind::PluginHost => "pluginHost",
             ProcessKind::ModelConverter => "modelConverter",
+            ProcessKind::AgentHost => "agentHost",
         }
     }
 
@@ -70,6 +75,7 @@ impl ProcessKind {
             ProcessKind::Fetch => "Downloader",
             ProcessKind::PluginHost => "Plug-in host",
             ProcessKind::ModelConverter => "Model converter",
+            ProcessKind::AgentHost => "Agent host (AI job tools)",
         }
     }
 
@@ -269,6 +275,15 @@ impl Profile {
             ProcessKind::ModelConverter => {
                 read.extend(some(&ctx.model_source));
                 outputs.extend(some(&ctx.model_output));
+                (Network::None, false)
+            }
+            ProcessKind::AgentHost => {
+                // reads the project and its media, never writes the project itself
+                read.extend(ctx.project_dirs.iter().cloned());
+                read.extend(ctx.media.iter().cloned());
+                read.extend(ctx.font_dirs.iter().cloned());
+                write.extend(some(&ctx.cache_dir));
+                write.extend(some(&ctx.runtime_dir));
                 (Network::None, false)
             }
         };
