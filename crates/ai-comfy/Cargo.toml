@@ -1,0 +1,17 @@
+[package]
+name = "cfa4-ai-comfy"
+description = "CFA4 managed ComfyUI (CU-F1): pin, one-time approval, verified install into a managed directory; no network of its own"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+sha2 = "0.11"
+toml = "1"
