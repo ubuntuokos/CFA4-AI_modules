@@ -842,6 +842,9 @@ def flow_spans(text: str) -> dict[str, tuple[int, int]]:
 
 # Stands for a command substitution in gh arguments (`gh_tokens`): its value is not known here.
 SUBSTITUTION = "\x00"
+# The repository of a gh command whose arguments cannot be read (`mark_substitutions`).
+UNRESOLVED_REPO = "unresolved-case-substitution"
+CASE_WORD = re.compile(r"(?<![\w$-])case(?![\w-])")
 
 
 def mark_substitutions(text: str) -> str:
@@ -866,8 +869,14 @@ def mark_substitutions(text: str) -> str:
             out.append(char)
             index += 1
         elif text.startswith("$(", index):
+            end = substitution_end(text, index + 2)
+            if CASE_WORD.search(text, index + 2, end):
+                # A `case` pattern's `)` is not a closing parenthesis, so where the substitution ends is not known:
+                # the rest of the command is read as a download from an unknown repository (a finding).
+                out.append(f"{SUBSTITUTION} -R {UNRESOLVED_REPO}")
+                break
             out.append(SUBSTITUTION)
-            index = substitution_end(text, index + 2)
+            index = end
         elif char == "`":
             close = index + 1
             while close < len(text) and text[close] != "`":
@@ -1222,10 +1231,15 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
 def conda_position(line: str, makefile: bool) -> int:
     """Where the conda command of a flagged line starts: the first simple command run by a conda tool, else the
     first conda pattern in the decoded run value, else the setup action, else the line's start."""
-    for bash in SHELL_READINGS:
-        segments = command_segments(line, CONDA_TOOLS, True, makefile, bash=bash)
-        if segments:
-            return segments[0][0]
+    # With `first`, each reading stops at its earliest command word (left to right, so an outer command comes
+    # before the commands nested in it); the earlier of the two readings is taken.
+    starts = [
+        start
+        for bash in SHELL_READINGS
+        for start, _ in command_segments(line, CONDA_TOOLS, True, makefile, first=True, bash=bash)
+    ]
+    if starts:
+        return min(starts)
     view, source = decoded_line(line)
     found = CONDA_CMD.search(view)
     if found:
