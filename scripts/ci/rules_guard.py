@@ -56,7 +56,7 @@ CONDA_FILES = ("environment.yml", "environment.yaml", ".condarc", "conda-lock.ym
 RELEASE_URL = re.compile(
     r"github\.com/(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|[^/\s\"'`$]+/[^/\s\"'`]+)/releases/(download|latest)\b([^\s\"'`)]*)"
 )
-GH_DOWNLOAD = re.compile(r"\bgh\s+release\s+download\b")
+GH_DOWNLOAD = re.compile(r"\bgh[ \t]+release[ \t]+download\b")  # a newline ends the command
 # `gh release download` options that take a value; every other option is a switch.
 GH_VALUE_FLAGS = ("-R", "--repo", "-p", "--pattern", "-D", "--dir", "-O", "--output", "-A", "--archive")
 # A shell control operator ends the gh command (`;`, `&&`, `||`, `|`, `&`, `(`, `)`).

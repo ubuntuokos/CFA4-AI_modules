@@ -931,3 +931,16 @@ def test_comment_words_substitutions_and_quoted_gh(tmp_path: Path, text: str, ru
 def test_gh_continuations_and_quoted_subcommand(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"gh release\\ndownload -R other/repo -p ffmpeg"\n', []),
+        (W + '"gh release download -R other/repo -p ffmpeg"\n', ["R5.11", "R5.11"]),
+    ],
+    ids=["decoded-newline-splits-gh-subcommand", "same-command-on-one-line-flagged"],
+)
+def test_decoded_newline_inside_gh_subcommand(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
