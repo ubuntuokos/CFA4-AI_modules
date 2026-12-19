@@ -879,6 +879,45 @@ def gh_download_args(args: str) -> tuple[str, str]:
     return repo, tag
 
 
+# The end of a key line that opens a folded block scalar: `run: >`, `- run: >-`, `key: >+2` (comment removed).
+YAML_FOLDED = re.compile(r":[ \t]+>[-+0-9]*$")
+
+
+def yaml_indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def fold_yaml_blocks(text: str) -> str:
+    """`text` (YAML) with each folded block scalar (`run: >-`) folded as YAML gives it to the shell: a run of
+    lines at the block's indentation becomes one line (joined by spaces, on the run's first line; the others
+    are left empty, so line numbers stay). Blank and more-indented lines keep their newlines, as in YAML.
+    Literal (`|`) blocks are not changed: their lines are already the shell's lines. One linear pass."""
+    lines = text.split("\n")
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        index += 1
+        if not YAML_FOLDED.search(yaml_key(line)):
+            continue
+        key_indent = yaml_indent(line)
+        base = -1
+        target = -1  # the line that the current run of lines is folded into
+        while index < len(lines) and (not lines[index].strip() or yaml_indent(lines[index]) > key_indent):
+            content = lines[index]
+            if content.strip():
+                base = yaml_indent(content) if base < 0 else base
+            if content.strip() and yaml_indent(content) == base:
+                if target >= 0:
+                    lines[target] += " " + content.strip()
+                    lines[index] = ""
+                else:
+                    target = index
+            else:
+                target = -1  # a blank or more-indented line keeps its newline
+            index += 1
+    return "\n".join(lines)
+
+
 def logical_lines(text: str) -> list[tuple[int, str]]:
     """Lines with shell continuations (a trailing backslash) joined, numbered by their first line."""
     joined: list[tuple[int, str]] = []
@@ -978,6 +1017,8 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
     name = path.rsplit("/", 1)[-1].lower()
     script = name.endswith(SCRIPT_SUFFIXES) or name == "dockerfile" or is_makefile(name)
     path_names_ffmpeg = "ffmpeg" in path.lower()
+    if name.endswith((".yml", ".yaml")):
+        text = fold_yaml_blocks(text)
     for lineno, raw in logical_lines(text):
         # In scripts and config files a comment is not run, so it is not a download; a redirection target is
         # kept, because it can run one (`>"$(curl …)"`).
@@ -988,8 +1029,9 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in view.lower()
         # Each shell reading is checked on its own and the findings are merged: one reading's nested command
         # must not hide a download that the other reading sees (SHELL_READINGS).
-        # The gh downloads do not depend on the shell reading: they are found once per line.
-        gh_findings: list[Finding] = []
+        # The gh downloads are found once per line; their arguments are read per shell reading (in sh, `&>` is
+        # `&` then `>`, so a tag after it is not gh's).
+        gh_findings: dict[bool, list[Finding]] = {bash: [] for bash in SHELL_READINGS}
         # Every `gh release download` on the line is checked (`a && b` runs both).
         # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
         # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
@@ -1004,23 +1046,29 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
             # A gh command's arguments end at the next `gh release download` at the latest, so every part of
             # the line is read once (linear in the number of commands, not quadratic).
             end = downloads[index + 1][0] if index + 1 < len(downloads) else len(view)
-            # The arguments start after the whole shell word (`release "download" …`: after its closing quote).
+            # The arguments start after the whole shell word (`release "download" …`: after its closing quote; a
+            # backslash-newline continuation ends the word and joins the next line).
             while dl_end < len(view) and not view[dl_end].isspace() and view[dl_end] not in ";&|()<>":
-                dl_end += 1
+                if view[dl_end] == "\\" and view[dl_end + 1 : dl_end + 2] in ("\n", ""):
+                    break
+                dl_end += 1 + (view[dl_end] == "\\")
             end = max(end, dl_end)
             # A decoded newline ends the command, unless it is quoted or escaped (part of an argument).
             args = drop_continuations(view[dl_end : command_line_end(view, dl_end, end)])
             quoted = words[dl_start:dl_end] != view[dl_start:dl_end]
             if quoted and printed[index]:
                 continue
-            repo, tag = gh_download_args(args)
-            if not ffmpeg_repo_ok(repo, configured):
-                shown = describe_repo(repo, configured)
-                gh_findings.append(Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno))
-            if not tag or tag.lower() == "latest":
-                gh_findings.append(
-                    Finding("R5.11", path, "FFmpeg release without a pinned tag (gh falls back to latest)", lineno)
-                )
+            for bash in SHELL_READINGS:
+                repo, tag = gh_download_args(args if bash else args.replace("&>", "& >"))
+                if not ffmpeg_repo_ok(repo, configured):
+                    shown = describe_repo(repo, configured)
+                    gh_findings[bash].append(
+                        Finding("R5.11", path, f"FFmpeg downloaded from {shown}, not {FFMPEG_HOME}", lineno)
+                    )
+                if not tag or tag.lower() == "latest":
+                    gh_findings[bash].append(
+                        Finding("R5.11", path, "FFmpeg release without a pinned tag (gh falls back to latest)", lineno)
+                    )
         merged: Counter[Finding] = Counter()
         for bash in SHELL_READINGS:
             line_findings: list[Finding] = []
@@ -1069,15 +1117,21 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                             Finding("R5.11", path, f"FFmpeg downloaded from {host}, not {FFMPEG_HOME}", lineno)
                         )
             merged |= Counter(line_findings)  # the larger count of each finding
-        merged += Counter(gh_findings)
+        gh_merged: Counter[Finding] = Counter()
+        for found in gh_findings.values():
+            gh_merged |= Counter(found)  # a finding in either reading, counted once
+        merged += gh_merged
         for finding, count in merged.items():
             findings.extend([finding] * count)
     return findings
 
 
 def check_conda(path: str, text: str) -> list[Finding]:
-    makefile = is_makefile(path.rsplit("/", 1)[-1].lower())
+    name = path.rsplit("/", 1)[-1].lower()
+    makefile = is_makefile(name)
     findings: list[Finding] = []
+    if name.endswith((".yml", ".yaml")):
+        text = fold_yaml_blocks(text)  # `run: >-` lines reach the shell joined
     for lineno, raw in logical_lines(text):
         # A comment (`# Previously: conda install numpy`) does not run; quoted text and redirection targets
         # (which can run a substitution) are kept (the stricter reading).

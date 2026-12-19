@@ -944,3 +944,36 @@ def test_gh_continuations_and_quoted_subcommand(tmp_path: Path, text: str, rules
 def test_decoded_newline_inside_gh_subcommand(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert _rules(repo) == rules
+
+
+FOLDED_URL = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz"
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"gh release download\\\\\\n v1 -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', []),
+        (W + '"gh release download\\\\\\n latest -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', ["R5.11"]),
+        (W + "gh release download -R ubuntuokos/CFA--ffmpeg -p ffmpeg &>/dev/null v1\n", ["R5.11"]),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p ffmpeg &>/dev/null\n", []),
+        (W + f">-\n          curl -LO\n          {FOLDED_URL}\n", ["R5.11"]),
+        (W + f">\n          curl -LO\n          {FOLDED_URL}\n", ["R5.11"]),
+        (W + ">-\n          conda\n          install numpy\n", ["R5.6"]),
+        (W + f">-\n          echo a\n\n          echo {FOLDED_URL}\n", []),
+        (W + f"|\n          curl -LO\n          echo {FOLDED_URL}\n", []),
+    ],
+    ids=[
+        "continuation-after-download-word",
+        "continuation-after-download-word-latest",
+        "sh-reading-ends-gh-at-ampersand",
+        "tag-before-ampersand-redirect",
+        "folded-block-joins-curl-and-url",
+        "folded-block-keep-chomping",
+        "folded-block-joins-conda-words",
+        "folded-blank-line-keeps-newline",
+        "literal-block-keeps-lines",
+    ],
+)
+def test_gh_continuation_sh_ampersand_and_folded_blocks(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
