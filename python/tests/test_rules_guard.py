@@ -977,3 +977,23 @@ FOLDED_URL = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-sta
 def test_gh_continuation_sh_ampersand_and_folded_blocks(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"cu\\\\\\nrl -LO https://example.org/ffmpeg.tar.xz"\n', ["R5.11"]),
+        (W + '"con\\\\\\nda info --base"\n', ["R5.6"]),
+        (W + '"echo ok\\n# conda install numpy"\n', []),
+        (W + '"echo ok\\nconda install numpy"\n', ["R5.6"]),
+    ],
+    ids=[
+        "decoded-continuation-inside-curl",
+        "decoded-continuation-inside-conda",
+        "decoded-conda-comment-not-run",
+        "decoded-conda-after-newline-run",
+    ],
+)
+def test_decoded_continuations_and_conda_comments(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules

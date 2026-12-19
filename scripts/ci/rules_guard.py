@@ -714,7 +714,8 @@ def command_segments(
             break  # one match answers runs_command; the segment's end is not needed
         c = text[i]
         if c == "\\":
-            add(text[i : i + 2])
+            if text[i + 1 : i + 2] != "\n":  # a backslash-newline joins lines: `cu\` + newline + `rl` is curl
+                add(text[i : i + 2])
             i += 2
         elif text.startswith("$(", i):
             open_scope(")")
@@ -1136,7 +1137,9 @@ def check_conda(path: str, text: str) -> list[Finding]:
         # A comment (`# Previously: conda install numpy`) does not run; quoted text and redirection targets
         # (which can run a substitution) are kept (the stricter reading).
         line = strip_comments(raw)
-        if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
+        # The pattern is searched in the run value as the shell gets it (decoded, comments blanked, lines joined).
+        view = drop_continuations(decoded_line(line)[0])
+        if CONDA_CMD.search(view) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
             findings.append(Finding("R5.6", path, "conda/mamba is never used", lineno))
     return findings
 
