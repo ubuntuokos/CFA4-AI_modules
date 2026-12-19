@@ -997,3 +997,24 @@ def test_gh_continuation_sh_ampersand_and_folded_blocks(tmp_path: Path, text: st
 def test_decoded_continuations_and_conda_comments(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "lines"),
+    [
+        (W + f">-\n          curl -LO\n          {FOLDED_URL}\n", [6]),
+        (W + f">-\n          curl -L\n          -o ffmpeg.tar.xz\n          {FOLDED_URL}\n", [7]),
+        (W + ">-\n          echo a\n          gh release download -R other/repo -p ffmpeg\n", [6, 6]),
+        (f"curl -LO \\\n  {FOLDED_URL}\n", [2]),
+    ],
+    ids=[
+        "folded-url-on-its-own-line",
+        "folded-url-on-third-line",
+        "folded-gh-on-its-own-line",
+        "continued-url-line-in-script",
+    ],
+)
+def test_finding_names_the_line_of_the_url(tmp_path: Path, text: str, lines: list[int]) -> None:
+    name = ".github/workflows/w.yml" if text.startswith("jobs:") else "scripts/get-ffmpeg.sh"
+    repo = _repo(tmp_path, {name: text})
+    assert [f.line for f in _mod().run(repo)] == lines

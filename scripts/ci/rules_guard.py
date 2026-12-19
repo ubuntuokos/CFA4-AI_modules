@@ -888,12 +888,16 @@ def yaml_indent(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 
 
-def fold_yaml_blocks(text: str) -> str:
+def fold_yaml_blocks(text: str) -> tuple[str, dict[int, list[tuple[int, int]]]]:
     """`text` (YAML) with each folded block scalar (`run: >-`) folded as YAML gives it to the shell: a run of
     lines at the block's indentation becomes one line (joined by spaces, on the run's first line; the others
     are left empty, so line numbers stay). Blank and more-indented lines keep their newlines, as in YAML.
-    Literal (`|`) blocks are not changed: their lines are already the shell's lines. One linear pass."""
+    Literal (`|`) blocks are not changed: their lines are already the shell's lines. One linear pass.
+
+    Also returned: for each joined line (by 1-based number), where each original line starts in it, as
+    (column, line number) pairs, so a finding names the line its text came from."""
     lines = text.split("\n")
+    origins: dict[int, list[tuple[int, int]]] = {}
     index = 0
     while index < len(lines):
         line = lines[index]
@@ -909,34 +913,53 @@ def fold_yaml_blocks(text: str) -> str:
                 base = yaml_indent(content) if base < 0 else base
             if content.strip() and yaml_indent(content) == base:
                 if target >= 0:
-                    lines[target] += " " + content.strip()
+                    lines[target] += " "
+                    origins.setdefault(target + 1, [(0, target + 1)]).append((len(lines[target]), index + 1))
+                    lines[target] += content.strip()
                     lines[index] = ""
                 else:
                     target = index
             else:
                 target = -1  # a blank or more-indented line keeps its newline
             index += 1
-    return "\n".join(lines)
+    return "\n".join(lines), origins
 
 
-def logical_lines(text: str) -> list[tuple[int, str]]:
-    """Lines with shell continuations (a trailing backslash) joined, numbered by their first line."""
-    joined: list[tuple[int, str]] = []
+def logical_lines(
+    text: str, origins: dict[int, list[tuple[int, int]]] | None = None
+) -> list[tuple[int, str, list[tuple[int, int]]]]:
+    """Lines with shell continuations (a trailing backslash) joined, numbered by their first line, each with
+    where its original lines start in it, as (column, line number) pairs (see `line_at`). `origins` are the
+    origins of lines that were already joined (`fold_yaml_blocks`)."""
+    joined: list[tuple[int, str, list[tuple[int, int]]]] = []
     start = 0
     parts: list[str] = []
+    starts: list[tuple[int, int]] = []
+    width = 0
     for lineno, line in enumerate(text.splitlines(), start=1):
         if not parts:
             start = lineno
+            starts = []
+            width = 0
+        for column, origin in (origins or {}).get(lineno, [(0, lineno)]):
+            starts.append((width + column, origin))
         # Only the backslash-newline pair is removed, as the shell does (`lat\` + `est` is `latest`).
         if line.endswith("\\") and not line.endswith("\\\\"):
             parts.append(line[:-1])
+            width += len(line) - 1
             continue
         parts.append(line)
-        joined.append((start, "".join(parts)))
+        joined.append((start, "".join(parts), starts))
         parts = []
     if parts:
-        joined.append((start, "".join(parts)))
+        joined.append((start, "".join(parts), starts))
     return joined
+
+
+def line_at(starts: list[tuple[int, int]], column: int) -> int:
+    """The original line number of `column` in a logical line (`logical_lines`)."""
+    index = bisect.bisect_right([at for at, _ in starts], column) - 1
+    return starts[max(index, 0)][1]
 
 
 def describe_repo(repo: str, configured: str | None) -> str:
@@ -1018,9 +1041,10 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
     name = path.rsplit("/", 1)[-1].lower()
     script = name.endswith(SCRIPT_SUFFIXES) or name == "dockerfile" or is_makefile(name)
     path_names_ffmpeg = "ffmpeg" in path.lower()
+    origins: dict[int, list[tuple[int, int]]] = {}
     if name.endswith((".yml", ".yaml")):
-        text = fold_yaml_blocks(text)
-    for lineno, raw in logical_lines(text):
+        text, origins = fold_yaml_blocks(text)
+    for _, raw, starts in logical_lines(text, origins):
         # In scripts and config files a comment is not run, so it is not a download; a redirection target is
         # kept, because it can run one (`>"$(curl …)"`).
         line = strip_comments(raw) if script else raw
@@ -1059,6 +1083,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
             quoted = words[dl_start:dl_end] != view[dl_start:dl_end]
             if quoted and printed[index]:
                 continue
+            lineno = line_at(starts, source[dl_start])  # the line of the gh command word
             for bash in SHELL_READINGS:
                 repo, tag = gh_download_args(args if bash else args.replace("&>", "& >"))
                 if not ffmpeg_repo_ok(repo, configured):
@@ -1087,6 +1112,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                 context = line_names_ffmpeg if in_fetch is None else path_names_ffmpeg or in_fetch
                 if not context and "ffmpeg" not in (repo + rest).lower():
                     continue
+                lineno = line_at(starts, source[m.start()])  # the line of the URL
                 if kind == "latest" or "/latest/" in rest:
                     line_findings.append(Finding("R5.11", path, "FFmpeg release pinned to `latest`", lineno))
                 elif not ffmpeg_repo_ok(repo, configured):
@@ -1114,6 +1140,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                     else:
                         ffmpeg = path_names_ffmpeg or any_fetch_names_ffmpeg or "ffmpeg" in m.group(0).lower()
                     if ffmpeg:
+                        lineno = line_at(starts, source[m.start()])  # the line of the URL
                         line_findings.append(
                             Finding("R5.11", path, f"FFmpeg downloaded from {host}, not {FFMPEG_HOME}", lineno)
                         )
@@ -1132,8 +1159,8 @@ def check_conda(path: str, text: str) -> list[Finding]:
     makefile = is_makefile(name)
     findings: list[Finding] = []
     if name.endswith((".yml", ".yaml")):
-        text = fold_yaml_blocks(text)  # `run: >-` lines reach the shell joined
-    for lineno, raw in logical_lines(text):
+        text = fold_yaml_blocks(text)[0]  # `run: >-` lines reach the shell joined
+    for lineno, raw, _ in logical_lines(text):
         # A comment (`# Previously: conda install numpy`) does not run; quoted text and redirection targets
         # (which can run a substitution) are kept (the stricter reading).
         line = strip_comments(raw)
