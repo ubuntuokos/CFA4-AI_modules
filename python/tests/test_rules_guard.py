@@ -1113,6 +1113,15 @@ def test_conda_finding_names_the_line_of_the_run_command(tmp_path: Path) -> None
         (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo 'case x in') -p x\n", []),
         (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D \"$(printf '; case')\" -p x\n", []),
         (
+            W
+            + "gh release download -R ubuntuokos/CFA--ffmpeg -p $(if case x in x) printf a;; esac; then :; fi) latest\n",
+            ["R5.11", "R5.11"],
+        ),
+        (
+            W + "gh release download -R ubuntuokos/CFA--ffmpeg -p $(time case x in x) printf a;; esac) latest\n",
+            ["R5.11", "R5.11"],
+        ),
+        (
             W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p $(:; case x in x) :;; esac) -R evil/ffmpeg\n",
             ["R5.11"],
         ),
@@ -1123,6 +1132,8 @@ def test_conda_finding_names_the_line_of_the_run_command(tmp_path: Path) -> None
         "case-as-an-argument-is-allowed",
         "quoted-case-is-allowed",
         "quoted-separator-before-case-is-allowed",
+        "case-after-if",
+        "case-after-time",
         "case-after-a-separator",
     ],
 )
@@ -1142,6 +1153,29 @@ def test_case_pattern_substitution_is_unresolved(tmp_path: Path, text: str, rule
 def test_conda_line_is_the_earliest_command(tmp_path: Path, text: str, line: int) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert {f.line for f in _mod().run(repo) if f.rule == "R5.6"} == {line}
+
+
+@pytest.mark.parametrize(
+    ("text", "rules", "line"),
+    [
+        (W + '"gh release download lat\\\n        est -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', ["R5.11"], 4),
+        (W + "'x\\\n        #tag; curl -L https://example.com/ffmpeg.tar.xz'\n", ["R5.11"], 5),
+        (W + '"echo ok;\n\n        curl -L https://example.com/ffmpeg.tar.xz"\n', ["R5.11"], 6),
+        (W + '"gh release download v1\n        -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', [], 0),
+    ],
+    ids=[
+        "double-quoted-escaped-line-break-joins-the-tag",
+        "single-quoted-line-break-is-a-space",
+        "empty-line-is-a-newline",
+        "pinned-download-over-two-lines-is-allowed",
+    ],
+)
+def test_multi_line_quoted_run_value(tmp_path: Path, text: str, rules: list[str], line: int) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    findings = _mod().run(repo)
+    assert _rules(repo) == rules
+    if rules:
+        assert [f.line for f in findings] == [line]
 
 
 def test_conda_line_after_an_escaped_continuation(tmp_path: Path) -> None:

@@ -855,7 +855,7 @@ UNRESOLVED_REPO = "unresolved-case-substitution"
 CASE_WORD = re.compile(r"(?<![\w$-])case(?![\w-])")
 # What may stand before a `case` that the shell reads as the reserved word (in command position).
 CASE_OPENERS = frozenset(";&|(){}!\n")
-CASE_KEYWORDS = ("do", "then", "else", "elif")
+CASE_KEYWORDS = ("do", "then", "else", "elif", "if", "while", "until", "time")
 
 
 def unquoted_view(text: str, start: int, end: int) -> str:
@@ -1017,6 +1017,69 @@ def yaml_key_column(line: str) -> int:
     return column
 
 
+def yaml_quote_end(text: str, quote: str, start: int) -> int:
+    """The index just past the closing `quote` of a YAML quoted scalar whose content starts at `start`, or -1
+    when it does not close in `text` (`\\` escapes in double quotes, `''` is a quote in single quotes)."""
+    i = start
+    while i < len(text):
+        char = text[i]
+        if quote == '"' and char == "\\":
+            i += 2
+            continue
+        if char == quote:
+            if quote == "'" and text[i + 1 : i + 2] == "'":
+                i += 2
+                continue
+            return i + 1
+        i += 1
+    return -1
+
+
+def fold_quoted_run(lines: list[str], index: int, origins: dict[int, list[tuple[int, int]]]) -> int:
+    """If `lines[index]` has a `run:` value in quotes that goes on to the next lines, fold it as YAML gives it to
+    the shell: onto that line, the other lines left empty (line numbers stay). A line break with the blanks
+    around it becomes one space (an empty line a newline, `\\n` in double quotes); in double quotes a trailing
+    `\\` (escaped line break) joins with nothing. Returns the index of the next line to read."""
+    line = lines[index]
+    key = RUN_KEY.match(line)
+    if key is None or line[key.end() : key.end() + 1] not in ('"', "'"):
+        return index + 1
+    quote = line[key.end()]
+    if yaml_quote_end(line, quote, key.end() + 1) >= 0:
+        return index + 1
+    pieces = [line.rstrip(" \t")]
+    width = len(pieces[0])
+    following = index + 1
+    blank = False
+    while following < len(lines):
+        content = lines[following].strip(" \t")
+        if not content:
+            blank = True
+            following += 1
+            continue
+        tail = pieces[-1]
+        escaped = quote == '"' and (len(tail) - len(tail.rstrip("\\"))) % 2 == 1
+        if escaped:
+            pieces[-1] = tail[:-1]
+            width -= 1
+            separator = ""
+        elif blank:
+            separator = "\\n" if quote == '"' else " "
+        else:
+            separator = " "
+        blank = False
+        width += len(separator)
+        origins.setdefault(index + 1, [(0, index + 1)]).append((width, following + 1))
+        pieces.extend((separator, content))
+        width += len(content)
+        lines[following] = ""
+        following += 1
+        if yaml_quote_end(content, quote, 0) >= 0:
+            break
+    lines[index] = "".join(pieces)
+    return following
+
+
 def fold_yaml_blocks(text: str) -> tuple[str, dict[int, list[tuple[int, int]]]]:
     """`text` (YAML) with each folded block scalar (`run: >-`) folded as YAML gives it to the shell: a run of
     lines at the block's indentation becomes one line (joined by spaces, on the run's first line; the others
@@ -1035,6 +1098,7 @@ def fold_yaml_blocks(text: str) -> tuple[str, dict[int, list[tuple[int, int]]]]:
         index += 1
         block = YAML_BLOCK.search(yaml_key(line))
         if block is None:
+            index = fold_quoted_run(lines, index - 1, origins)
             continue
         key_indent = yaml_key_column(line)  # the block ends at a line not indented past its key (a sibling key)
         folded = block.group(1) == ">"
