@@ -1338,6 +1338,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-runner"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-jobs",
+ "cfa4-ai-store",
+ "cfa4-ai-workers",
+ "cfa4-store",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "cfa4-ai-runtime-api"
 version = "0.10.0"
 dependencies = [

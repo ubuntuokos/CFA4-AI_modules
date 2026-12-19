@@ -485,6 +485,23 @@ impl AiStore {
         Ok(PhaseResult::Changed(state))
     }
 
+    /// The jobs that are not finished (`pending` is not unfinished: nothing has started), as
+    /// `(task id, phase)`: the ones a restart has to settle, because the supervisor that moved them
+    /// is gone. Oldest first, at most `MAX_ROWS`.
+    pub async fn unfinished_jobs(&self) -> Result<Vec<(String, String)>, StoreError> {
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT task_id, phase FROM ai.job WHERE phase IN ('preparing_model', 'loading', 'running', 'finishing') ORDER BY updated_at, task_id LIMIT $1",
+                &[&MAX_ROWS],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter()
+            .map(|r| Ok((r.try_get("task_id").map_err(cfa4_store::ext::postgres_error)?, r.try_get("phase").map_err(cfa4_store::ext::postgres_error)?)))
+            .collect()
+    }
+
     /// Every phase change of the job of a task, oldest first.
     pub async fn phase_history(&self, task_id: &str) -> Result<Vec<PhaseRow>, StoreError> {
         check_text("task id", task_id, 1, 256)?;
