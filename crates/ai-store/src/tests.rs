@@ -156,14 +156,140 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 #[tokio::test]
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
+    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 8);
+    assert_eq!(store.rollback("ai").await.expect("down to v2"), Some(3));
     assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 7);
     assert_eq!(store.rollback("ai").await.expect("down to v1"), Some(2));
     assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 4);
     assert_eq!(store.rollback("ai").await.expect("down"), Some(1));
     assert_eq!(count(&store, "SELECT count(*) FROM pg_namespace WHERE nspname = 'ai'").await, 0);
     assert_eq!(store.rollback("ai").await.expect("nothing left"), None);
-    assert_eq!(store.migrate().await.expect("up"), vec![("ai".to_owned(), 1), ("ai".to_owned(), 2)]);
-    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 7);
+    assert_eq!(store.migrate().await.expect("up"), vec![("ai".to_owned(), 1), ("ai".to_owned(), 2), ("ai".to_owned(), 3)]);
+    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 8);
+}
+
+async fn job(ai: &AiStore, n: u32) -> String {
+    let task = format!("t-{n}");
+    let new = NewAiJob { id: uuid(n), task_id: task.clone(), capability: "asr".into(), implementation: "whisper".into(), route_decision: json!({}) };
+    ai.put_job(&new).await.expect("put");
+    task
+}
+
+#[test]
+fn the_phase_table_is_the_documented_one() {
+    let allowed = [
+        ("pending", "preparing_model"),
+        ("pending", "cancelled"),
+        ("pending", "failed"),
+        ("preparing_model", "loading"),
+        ("preparing_model", "failed"),
+        ("preparing_model", "cancelled"),
+        ("loading", "running"),
+        ("loading", "failed"),
+        ("loading", "cancelled"),
+        ("running", "finishing"),
+        ("running", "failed"),
+        ("running", "cancelled"),
+        ("finishing", "succeeded"),
+        ("finishing", "failed"),
+        ("finishing", "cancelled"),
+    ];
+    for from in JOB_PHASES {
+        for to in JOB_PHASES {
+            assert_eq!(phase_follows(from, to), allowed.contains(&(from, to)), "{from} -> {to}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn every_phase_change_of_a_job_is_in_the_database() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let task = job(&ai, 1).await;
+    assert!(ai.set_job_profile(&task, "final", SHA_A).await.expect("profile"));
+    let st = ai.job_state(&task).await.expect("state").expect("job");
+    assert_eq!((st.class.as_str(), st.phase.as_str(), st.attempts, st.cache_key.as_deref()), ("final", "pending", 1, Some(SHA_A)));
+    let mut from = "pending";
+    for to in ["preparing_model", "loading", "running", "finishing", "succeeded"] {
+        let PhaseResult::Changed(s) = ai.advance_phase(&task, from, to, None).await.expect("advance") else { panic!("not changed at {to}") };
+        assert_eq!(s.phase, to);
+        from = to;
+    }
+    let history = ai.phase_history(&task).await.expect("history");
+    let names: Vec<(&str, &str)> = history.iter().map(|r| (r.from.as_str(), r.to.as_str())).collect();
+    assert_eq!(
+        names,
+        vec![("pending", "preparing_model"), ("preparing_model", "loading"), ("loading", "running"), ("running", "finishing"), ("finishing", "succeeded")]
+    );
+    assert_eq!(history.iter().map(|r| r.seq).collect::<Vec<_>>(), vec![1, 2, 3, 4, 5]);
+    // a terminal phase has no successor
+    assert!(ai.advance_phase(&task, "succeeded", "running", None).await.is_err());
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.job_phase").await, 5);
+}
+
+#[tokio::test]
+async fn a_failure_needs_its_kind_and_a_stale_or_missing_job_is_left_alone() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let task = job(&ai, 1).await;
+    assert!(ai.advance_phase(&task, "pending", "failed", None).await.is_err(), "failed needs a kind");
+    assert!(ai.advance_phase(&task, "pending", "preparing_model", Some("timeout")).await.is_err(), "a kind only with failed");
+    assert!(ai.advance_phase(&task, "pending", "failed", Some("not_a_kind")).await.is_err());
+    assert!(ai.advance_phase(&task, "pending", "running", None).await.is_err(), "a phase may not be skipped");
+    assert!(ai.advance_phase(&task, "bogus", "running", None).await.is_err());
+    assert_eq!(ai.advance_phase(&task, "loading", "running", None).await.expect("stale"), PhaseResult::Stale { current: "pending".into() });
+    assert_eq!(ai.advance_phase("nope", "pending", "preparing_model", None).await.expect("no job"), PhaseResult::NoJob);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.job_phase").await, 0, "a refused change leaves no trace");
+    let PhaseResult::Changed(s) = ai.advance_phase(&task, "pending", "failed", Some("out_of_memory")).await.expect("fail") else { panic!("not changed") };
+    assert_eq!((s.phase.as_str(), s.failure.as_deref()), ("failed", Some("out_of_memory")));
+    // the database itself refuses a failure without the phase
+    let admin = store.clone();
+    let client = cfa4_store::ext::client(&admin).await.expect("client");
+    assert!(client.execute("UPDATE ai.job SET failure = 'timeout' WHERE task_id = $1", &[&"t-1"]).await.is_ok(), "failed + any kind is allowed");
+    assert!(client.execute("UPDATE ai.job SET phase = 'running' WHERE task_id = $1", &[&"t-1"]).await.is_err(), "a running job with a failure is refused");
+}
+
+#[tokio::test]
+async fn two_supervisors_cannot_both_move_a_job() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let task = job(&ai, 1).await;
+    let mut set = tokio::task::JoinSet::new();
+    for _ in 0..8 {
+        let (ai, task) = (ai.clone(), task.clone());
+        set.spawn(async move { ai.advance_phase(&task, "pending", "preparing_model", None).await.expect("advance") });
+    }
+    let (mut changed, mut stale) = (0, 0);
+    while let Some(r) = set.join_next().await {
+        match r.expect("join") {
+            PhaseResult::Changed(_) => changed += 1,
+            PhaseResult::Stale { .. } => stale += 1,
+            PhaseResult::NoJob => panic!("job vanished"),
+        }
+    }
+    assert_eq!((changed, stale), (1, 7));
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.job_phase").await, 1);
+}
+
+#[tokio::test]
+async fn a_failed_job_restarts_a_bounded_number_of_times_and_the_history_keeps_every_attempt() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let task = job(&ai, 1).await;
+    assert_eq!(ai.restart_job(&task, 3).await.expect("not failed"), PhaseResult::Stale { current: "pending".into() });
+    for attempt in 1..=2 {
+        ai.advance_phase(&task, "pending", "failed", Some("worker_crash")).await.expect("fail");
+        let PhaseResult::Changed(s) = ai.restart_job(&task, 3).await.expect("restart") else { panic!("not restarted") };
+        assert_eq!((s.phase.as_str(), s.attempts, s.failure), ("pending", attempt + 1, None));
+    }
+    ai.advance_phase(&task, "pending", "failed", Some("worker_crash")).await.expect("fail");
+    assert!(ai.restart_job(&task, 3).await.is_err(), "the third attempt was the last");
+    assert!(ai.restart_job(&task, 0).await.is_err());
+    assert_eq!(ai.restart_job("nope", 3).await.expect("no job"), PhaseResult::NoJob);
+    let history = ai.phase_history(&task).await.expect("history");
+    assert_eq!(history.len(), 5);
+    assert_eq!(history.last().map(|r| (r.from.as_str(), r.to.as_str())), Some(("pending", "failed")));
+    assert_eq!(history.iter().filter(|r| r.to == "pending").count(), 2);
 }
 
 #[tokio::test]
