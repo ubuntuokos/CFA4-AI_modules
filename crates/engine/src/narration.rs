@@ -29,11 +29,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 
+use cfa4_ai_models::{
+    Artifact, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Scope, Sha256Hex, Source, SourceStatus, SourceTrust,
+};
 use cfa4_project::{ClipId, ItemId, ItemKind, MediaRef, Narration, TrackId, TrackKind, VocalPitch};
 use cfa4_time::{Tick, TimeRange};
 use cfa4_tts as tts;
 
-use crate::commands::{CommandSpec, always, bad, has_seq, str_p, time_p, u64_p};
+use crate::commands::{CommandSpec, always, bad, bool_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
 
 /// Item name prefix of generated narrations.
@@ -127,9 +130,56 @@ fn cache_put(c: &SynthCache, key: String, a: Arc<tts::Audio>) {
     c.drain(..extra);
 }
 
-fn package_json() -> Value {
+/// The natural-voices package as a model-manager record, so the user's one-time acceptance of its
+/// terms is kept with every other model's (`prefs.model_acceptances`, tied to the weights hash).
+pub(crate) fn package_record() -> Result<ModelRecord> {
+    let err = |e: &dyn std::fmt::Display| EngineError::Other(format!("the natural voices record: {e}"));
+    let text = |s: &str| LicenseText::new(s).map_err(|e| err(&e));
+    let artifacts = tts::catalog::FILES
+        .iter()
+        .map(|f| {
+            Ok(Artifact {
+                file_name: f.name.to_owned(),
+                format: if f.name.ends_with(".pth") || f.name.ends_with(".pt") { ModelFormat::Pickle } else { ModelFormat::Unknown },
+                sha256: Sha256Hex::parse(f.sha256).map_err(|e| err(&e))?,
+                size_bytes: f.size,
+                precision: None,
+                quantization: None,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    // the acceptance is tied to the first artifact: the weights' hash must lead the list
+    let mut artifacts = artifacts;
+    if let Some(i) = tts::catalog::FILES.iter().position(|f| f.name == "kokoro-v1_0.pth") {
+        artifacts.swap(0, i);
+    }
+    Ok(ModelRecord {
+        id: ModelId::new(&format!("hexgrad/{}", tts::catalog::PACKAGE_ID)).map_err(|e| err(&e))?,
+        family: "Kokoro".into(),
+        revision: Revision::new("f3ff357").map_err(|e| err(&e))?,
+        source: Source { url: tts::catalog::SOURCE.to_owned(), trust: SourceTrust::Canonical, status: SourceStatus::Ok },
+        license: LicenseInfo {
+            weights: text(tts::catalog::LICENSE)?,
+            dataset: text(tts::catalog::LICENSE)?,
+            code: text(tts::catalog::LICENSE)?,
+            dependencies: text("Apache-2.0")?,
+        },
+        artifacts,
+        capabilities: vec!["audio.tts".into()],
+        state: ModelState::Discovered,
+        vram_mib: None,
+        ram_mib: None,
+    })
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn package_json(accepted: bool) -> Value {
     let dir = crate::transcript::models_dir();
     json!({
+        "accepted": accepted,
         "id": tts::catalog::PACKAGE_ID,
         "name": tts::catalog::PACKAGE_NAME,
         "installed": dir.as_deref().is_some_and(tts::catalog::installed),
@@ -141,10 +191,11 @@ fn package_json() -> Value {
     })
 }
 
-fn voices(_s: &mut Session, _p: &Value) -> Result<Value> {
+fn voices(s: &mut Session, _p: &Value) -> Result<Value> {
     let dir = crate::transcript::models_dir();
+    let accepted = s.prefs.model_acceptances.is_accepted(&package_record()?, None);
     Ok(json!({
-        "package": package_json(),
+        "package": package_json(accepted),
         "languages": tts::LANGUAGES.iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>(),
         "voices": tts::voices_in(dir.as_deref()),
         "defaultVoice": tts::default_voice_id(),
@@ -448,6 +499,10 @@ fn render_job(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Download the natural voices (Kokoro-82M, its voices and CMUdict) in the background.
+///
+/// The user's one-time acceptance of the package's terms is kept in the preferences: the first call
+/// needs `licenseAccepted: true` (after the host showed `license` and `source`), later calls need
+/// nothing. Without an acceptance on record nothing is downloaded.
 fn download_voices(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "tts.downloadVoices";
     let dir = crate::transcript::models_dir().ok_or_else(|| bad(cmd, "no data directory for voice models"))?;
@@ -456,6 +511,21 @@ fn download_voices(s: &mut Session, p: &Value) -> Result<Value> {
     }
     if !cfg!(feature = "neural-voices") {
         return Err(bad(cmd, "natural voices are not available in this build (built without the `neural-voices` feature)"));
+    }
+    let rec = package_record()?;
+    if !s.prefs.model_acceptances.is_accepted(&rec, None) {
+        if bool_p(p, "licenseAccepted") != Some(true) {
+            return Err(bad(
+                cmd,
+                "the voices' licence must be shown and accepted first: pass `licenseAccepted: true` after the user accepted it (see `tts.voices`, `package.license`)",
+            ));
+        }
+        let mut prefs = s.prefs.clone();
+        let warning = format!("licence shown and accepted by the user: {}", tts::catalog::LICENSE);
+        if !prefs.model_acceptances.accept(&rec, Scope::Everywhere, unix_now(), &warning) {
+            return Err(bad(cmd, "the acceptance could not be recorded"));
+        }
+        s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
     }
     let wait = p.get("wait").and_then(Value::as_bool).unwrap_or(false);
     let job = new_job(s, format!("Downloading {}", tts::catalog::PACKAGE_NAME));

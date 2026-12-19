@@ -433,3 +433,27 @@ fn unique_wav_path_gives_up_instead_of_looping_forever() {
     }
     assert!(crate::voiceover::unique_wav_path(&s, "/nonexistent-dir", "Narration").is_err());
 }
+
+/// The natural voices' terms are accepted once and kept in the preferences, like every model's.
+#[test]
+fn the_voices_acceptance_is_kept_once() {
+    let mut s = demo();
+    let v = s.execute("tts.voices", json!({})).unwrap();
+    assert_eq!(v["package"]["accepted"], false);
+    let rec = crate::narration::package_record().unwrap();
+    assert!(s.prefs.model_acceptances.accept(&rec, cfa4_ai_models::Scope::Everywhere, 1, "test"));
+    assert_eq!(s.execute("tts.voices", json!({})).unwrap()["package"]["accepted"], true);
+}
+
+#[cfg(feature = "neural-voices")]
+#[test]
+fn the_voices_are_not_downloaded_without_an_acceptance() {
+    let mut s = demo();
+    if s.execute("tts.voices", json!({})).unwrap()["package"]["installed"].as_bool().unwrap() {
+        return;
+    }
+    for p in [json!({}), json!({"licenseAccepted": false}), json!({"licenseAccepted": "yes"})] {
+        let e = s.execute("tts.downloadVoices", p.clone()).unwrap_err().to_string();
+        assert!(e.contains("licence"), "{p}: {e}");
+    }
+}
