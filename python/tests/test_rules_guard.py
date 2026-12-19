@@ -1018,3 +1018,43 @@ def test_finding_names_the_line_of_the_url(tmp_path: Path, text: str, lines: lis
     name = ".github/workflows/w.yml" if text.startswith("jobs:") else "scripts/get-ffmpeg.sh"
     repo = _repo(tmp_path, {name: text})
     assert [f.line for f in _mod().run(repo)] == lines
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (
+            W + "|\n          : >-\n            # note\n            curl -LO https://example.org/ffmpeg.tar.xz\n",
+            ["R5.11"],
+        ),
+        (W + "|\n          : >-\n            # note\n            conda install numpy\n", ["R5.6"]),
+        (W + f">2-\n            echo first\n          curl -LO\n          {FOLDED_URL}\n", ["R5.11"]),
+        (W + f">-\n          curl -L\n          -o f\n          {FOLDED_URL}\n", ["R5.11"]),
+        (W + "gh release download -R ubuntuokos/CFA--ffmpeg $(echo) -p ffmpeg\n", ["R5.11"]),
+        (W + '"gh release download -R ubuntuokos/CFA--ffmpeg $(echo)\\n -p ffmpeg"\n', ["R5.11"]),
+        (W + "gh release download -R ubuntuokos/CFA--ffmpeg -p x v1\n", []),
+    ],
+    ids=[
+        "literal-block-content-is-not-a-folded-header",
+        "literal-block-content-conda",
+        "explicit-indentation-indicator",
+        "folded-run-of-three-lines",
+        "unquoted-substitution-tag",
+        "substitution-tag-before-decoded-newline",
+        "pinned-tag-after-pattern",
+    ],
+)
+def test_block_scalar_boundaries_and_substituted_tags(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+def test_long_folded_block_and_many_urls_stay_linear(tmp_path: Path) -> None:
+    body = "".join(
+        f"\n          https://github.com/ubuntuokos/CFA--ffmpeg/releases/download/v{i}/ffmpeg.tar.xz"
+        for i in range(20000)
+    )
+    repo = _repo(tmp_path, {".github/workflows/w.yml": W + ">-\n          curl -LO" + body + "\n"})
+    started = time.monotonic()
+    assert _rules(repo) == []
+    assert time.monotonic() - started < 10

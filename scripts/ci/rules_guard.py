@@ -841,19 +841,35 @@ def flow_spans(text: str) -> dict[str, tuple[int, int]]:
 
 
 def gh_tokens(args: str) -> list[str]:
-    """Shell words of the gh arguments, quotes kept together, up to a control operator or comment."""
+    """Shell words of the gh arguments, quotes kept together, up to a control operator or comment. An unquoted
+    command substitution (`$(echo)`) is one word, kept as `$(…)`: its value is not known here."""
     text = strip_shell(args)
     lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     lexer.commenters = ""  # comments are already gone; a `#` inside a word is literal
     tokens: list[str] = []
     try:
-        for token in lexer:
-            if token and set(token) <= GH_CONTROL:
-                break
-            tokens.append(token)
+        raw = list(lexer)
     except ValueError:  # unbalanced quote: fall back to whitespace words
-        tokens = [t.strip("\"'") for t in text.split()]
+        return [t.strip("\"'") for t in text.split()]
+    index = 0
+    while index < len(raw):
+        token = raw[index]
+        index += 1
+        if token.endswith("$") and index < len(raw) and raw[index].startswith("("):
+            depth = 0
+            while index < len(raw):  # skip to the `)` that closes the substitution
+                part = raw[index]
+                index += 1
+                if set(part) <= GH_CONTROL:
+                    depth += part.count("(") - part.count(")")
+                    if depth <= 0:
+                        break
+            tokens.append(token[:-1] + "$(…)")
+            continue
+        if token and set(token) <= GH_CONTROL:
+            break
+        tokens.append(token)
     return tokens
 
 
@@ -877,22 +893,37 @@ def gh_download_args(args: str) -> tuple[str, str]:
         elif token and not token.startswith("-") and not tag:
             tag = token
         i += 1
+    if "$(" in tag or "`" in tag:
+        tag = ""  # a command substitution can expand to nothing (`$(echo)`), and gh then takes `latest`
     return repo, tag
 
 
-# The end of a key line that opens a folded block scalar: `run: >`, `- run: >-`, `key: >+2` (comment removed).
-YAML_FOLDED = re.compile(r":[ \t]+>[-+0-9]*$")
+# The end of a key line that opens a block scalar: `run: |`, `- run: >-`, `key: >+2` (comment removed); group 1 is
+# the style (`|` literal, `>` folded), group 2 the indentation indicator, if any.
+YAML_BLOCK = re.compile(r":[ \t]+([|>])[-+]?([1-9]?)[-+]?$")
 
 
 def yaml_indent(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 
 
+def yaml_key_column(line: str) -> int:
+    """The column of a block mapping key, after any `- ` sequence entries (`  - run: …` -> 4)."""
+    column = yaml_indent(line)
+    while line[column : column + 1] == "-" and line[column + 1 : column + 2] in (" ", "\t"):
+        column += 1
+        while line[column : column + 1] in (" ", "\t"):
+            column += 1
+    return column
+
+
 def fold_yaml_blocks(text: str) -> tuple[str, dict[int, list[tuple[int, int]]]]:
     """`text` (YAML) with each folded block scalar (`run: >-`) folded as YAML gives it to the shell: a run of
     lines at the block's indentation becomes one line (joined by spaces, on the run's first line; the others
     are left empty, so line numbers stay). Blank and more-indented lines keep their newlines, as in YAML.
-    Literal (`|`) blocks are not changed: their lines are already the shell's lines. One linear pass.
+    The block's indentation is its indentation indicator (`>2-`: the key's column plus 2) or else that of its
+    first non-blank line. Literal (`|`) blocks are not changed, and their content is not read as YAML (a
+    `: >-` inside one is shell text): their lines are already the shell's lines. One linear pass.
 
     Also returned: for each joined line (by 1-based number), where each original line starts in it, as
     (column, line number) pairs, so a finding names the line its text came from."""
@@ -902,26 +933,34 @@ def fold_yaml_blocks(text: str) -> tuple[str, dict[int, list[tuple[int, int]]]]:
     while index < len(lines):
         line = lines[index]
         index += 1
-        if not YAML_FOLDED.search(yaml_key(line)):
+        block = YAML_BLOCK.search(yaml_key(line))
+        if block is None:
             continue
         key_indent = yaml_indent(line)
-        base = -1
+        folded = block.group(1) == ">"
+        base = yaml_key_column(line) + int(block.group(2)) if block.group(2) else -1
         target = -1  # the line that the current run of lines is folded into
+        pieces: list[str] = []  # the run's text, joined once when the run ends (linear)
+        width = 0
         while index < len(lines) and (not lines[index].strip() or yaml_indent(lines[index]) > key_indent):
             content = lines[index]
-            if content.strip():
+            if folded and content.strip():
                 base = yaml_indent(content) if base < 0 else base
-            if content.strip() and yaml_indent(content) == base:
+            if folded and content.strip() and yaml_indent(content) == base:
                 if target >= 0:
-                    lines[target] += " "
-                    origins.setdefault(target + 1, [(0, target + 1)]).append((len(lines[target]), index + 1))
-                    lines[target] += content.strip()
+                    width += 1
+                    origins.setdefault(target + 1, [(0, target + 1)]).append((width, index + 1))
+                    pieces.extend((" ", content.strip()))
+                    width += len(content.strip())
                     lines[index] = ""
                 else:
-                    target = index
-            else:
-                target = -1  # a blank or more-indented line keeps its newline
+                    target, pieces, width = index, [content], len(content)
+            elif target >= 0:  # a blank or more-indented line keeps its newline
+                lines[target] = "".join(pieces)
+                target = -1
             index += 1
+        if target >= 0:
+            lines[target] = "".join(pieces)
     return "\n".join(lines), origins
 
 
@@ -957,8 +996,9 @@ def logical_lines(
 
 
 def line_at(starts: list[tuple[int, int]], column: int) -> int:
-    """The original line number of `column` in a logical line (`logical_lines`)."""
-    index = bisect.bisect_right([at for at, _ in starts], column) - 1
+    """The original line number of `column` in a logical line (`logical_lines`); a binary search on `starts`,
+    which is sorted by column."""
+    index = bisect.bisect_right(starts, (column, sys.maxsize)) - 1
     return starts[max(index, 0)][1]
 
 
