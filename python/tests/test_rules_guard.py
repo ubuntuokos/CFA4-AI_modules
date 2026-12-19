@@ -604,14 +604,14 @@ def test_redirection_after_the_conda_word(tmp_path: Path, text: str, rules: list
 @pytest.mark.parametrize(
     ("text", "rules"),
     [
-        ("#!/bin/bash\necho ok &>/tmp/log mamba shell hook\n", []),
-        ("#!/bin/bash\necho ok &>>/tmp/log mamba shell hook\n", []),
+        ("#!/bin/bash\necho ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("#!/bin/bash\necho ok &>>/tmp/log mamba shell hook\n", ["R5.6"]),
         ("&>/tmp/log conda info --base\n", ["R5.6"]),
         ("echo ok & mamba shell hook\n", ["R5.6"]),
     ],
     ids=["both-streams-redirect", "both-streams-append", "both-streams-before-conda", "background-then-mamba"],
 )
-def test_both_streams_redirection_is_not_a_separator(tmp_path: Path, text: str, rules: list[str]) -> None:
+def test_both_streams_redirection_in_both_readings(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
     assert _rules(repo) == rules
 
@@ -620,13 +620,17 @@ def test_both_streams_redirection_is_not_a_separator(tmp_path: Path, text: str, 
     ("path", "text", "rules"),
     [
         ("scripts/dev/a.sh", "#!/bin/sh\necho ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
-        ("scripts/dev/b.sh", "#!/usr/bin/env bash\necho ok &>/tmp/log mamba shell hook\n", []),
+        ("scripts/dev/b.sh", "#!/usr/bin/env bash\necho ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
         ("scripts/dev/c.sh", "echo ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
         ("Makefile", "all:\n\techo ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
-        ("Makefile", "SHELL := /bin/bash\nall:\n\techo ok &>/tmp/log mamba shell hook\n", []),
-        (".github/workflows/w.yml", "jobs:\n  a:\n    steps:\n      - run: echo ok &>/tmp/log mamba shell hook\n", []),
+        ("Makefile", "SHELL := /bin/bash\nall:\n\techo ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - run: echo ok &>/tmp/log mamba shell hook\n",
+            ["R5.6"],
+        ),
         ("scripts/dev/d.sh", "#!/bin/sh\necho ok &>/tmp/log curl -LO https://example.org/ffmpeg.tar.xz\n", ["R5.11"]),
-        ("scripts/dev/e.sh", "#!/bin/bash\necho ok &>/tmp/log curl -LO https://example.org/ffmpeg.tar.xz\n", []),
+        ("scripts/dev/e.sh", "#!/bin/bash\necho ok &>/tmp/log curl -LO https://example.org/ffmpeg.tar.xz\n", ["R5.11"]),
     ],
     ids=[
         "sh-shebang",
@@ -639,221 +643,18 @@ def test_both_streams_redirection_is_not_a_separator(tmp_path: Path, text: str, 
         "bash-curl",
     ],
 )
-def test_ampersand_redirect_follows_the_shell(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+def test_every_file_is_read_as_bash_and_as_sh(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {path: text})
     assert _rules(repo) == rules
 
 
-WORKFLOW_STEPS = "jobs:\n  a:\n    steps:\n"
 HIDDEN_MAMBA = "echo ok &>/tmp/log mamba shell hook"
-
-
-@pytest.mark.parametrize(
-    ("text", "rules"),
-    [
-        (WORKFLOW_STEPS + f"      - shell: 'sh'\n        run: {HIDDEN_MAMBA}\n", ["R5.6"]),
-        (WORKFLOW_STEPS + f'      - shell: "sh"\n        run: {HIDDEN_MAMBA}\n', ["R5.6"]),
-        (WORKFLOW_STEPS + f"      - run: {HIDDEN_MAMBA}\n        shell: sh -e {{0}}\n", ["R5.6"]),
-        (WORKFLOW_STEPS + f"      - shell: sh\n        run: |\n          echo a\n          {HIDDEN_MAMBA}\n", ["R5.6"]),
-        (WORKFLOW_STEPS + f"      - shell: sh\n        run: echo a\n      - run: {HIDDEN_MAMBA}\n", []),
-        (
-            WORKFLOW_STEPS
-            + f"      - shell: sh\n        run: echo a\n      - shell: bash\n        run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        ("defaults:\n  run:\n    shell: sh\n" + WORKFLOW_STEPS + f"      - run: {HIDDEN_MAMBA}\n", ["R5.6"]),
-        (
-            "defaults:\n  run:\n    shell: sh\n"
-            + WORKFLOW_STEPS
-            + f"      - shell: bash\n        run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            "jobs:\n  sh_job:\n    defaults:\n      run:\n        shell: sh\n    steps:\n      - run: echo ok\n"
-            f"  bash_job:\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            f"jobs:\n  bash_job:\n    steps:\n      - run: echo ok\n"
-            f"  sh_job:\n    defaults:\n      run:\n        shell: sh\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-    ],
-    ids=[
-        "single-quoted-sh",
-        "double-quoted-sh",
-        "sh-with-arguments-after-run",
-        "sh-block-scalar",
-        "sh-step-does-not-touch-bash-step",
-        "explicit-bash-step",
-        "defaults-sh",
-        "bash-step-overrides-defaults-sh",
-        "job-defaults-stay-in-their-job",
-        "job-defaults-sh",
-    ],
-)
-def test_workflow_shell_is_read_per_step(tmp_path: Path, text: str, rules: list[str]) -> None:
-    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
-    assert _rules(repo) == rules
-
-
-@pytest.mark.parametrize(
-    ("path", "text", "rules"),
-    [
-        (
-            ".github/workflows/w.yml",
-            "jobs:\n  sh_job:\n    defaults:  # job default\n      run:  # shell\n        shell: sh\n"
-            "    steps:\n      - run: echo ok\n"
-            f"  bash_job:\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            ".github/workflows/w.yml",
-            "jobs:\n  a:\n    steps:\n      - run: |\n          cat <<EOF\n          shell: sh\n          EOF\n"
-            f"      - run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            ".github/workflows/w.yml",
-            f"jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        (
-            ".github/workflows/w.yml",
-            f"jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      - shell: bash\n        run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            ".github/workflows/w.yml",
-            "jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      - run: echo a\n"
-            f"  b:\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        ("Dockerfile", f'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\nRUN {HIDDEN_MAMBA}\n', []),
-        ("Dockerfile", f'FROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\nSHELL ["/bin/bash", "-c"]\n', ["R5.6"]),
-        ("Dockerfile", f"FROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\n", ["R5.6"]),
-        ("Dockerfile", f'FROM ubuntu:26.04\nSHELL [ \\\n  "/bin/bash", "-c"]\nRUN {HIDDEN_MAMBA}\n', []),
-    ],
-    ids=[
-        "comments-after-defaults-keys",
-        "shell-key-inside-block-scalar",
-        "container-job-uses-sh",
-        "container-job-explicit-bash",
-        "container-stays-in-its-job",
-        "dockerfile-shell-bash",
-        "dockerfile-shell-applies-only-after",
-        "dockerfile-default-sh",
-        "dockerfile-shell-continued",
-    ],
-)
-def test_shell_follows_actions_and_docker(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
-    repo = _repo(tmp_path, {path: text})
-    assert _rules(repo) == rules
 
 
 def test_each_shell_reading_finds_its_own_download(tmp_path: Path) -> None:
     line = "curl https://example.org/archive.tar.xz --user-agent &>/dev/null curl -o ffmpeg\n"
     repo = _repo(tmp_path, {"scripts/dev/a.sh": line, "scripts/dev/b.sh": "#!/bin/bash\n" + line})
     assert _rules(repo) == ["R5.11", "R5.11"]
-
-
-@pytest.mark.parametrize(
-    ("path", "text", "rules"),
-    [
-        (
-            "Dockerfile",
-            'FROM ubuntu:26.04\nCOPY <<EOF /tmp/note\nSHELL ["/bin/bash", "-c"]\nEOF\n' + f"RUN {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        ("Dockerfile", 'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\n' + f"RUN {HIDDEN_MAMBA}\n", []),
-        (
-            "Dockerfile",
-            'FROM ubuntu:26.04 AS build\nSHELL ["/bin/bash", "-c"]\nFROM ubuntu:26.04\n' + f"RUN {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        (
-            "Dockerfile",
-            'FROM ubuntu:26.04 AS build\nSHELL ["/bin/bash", "-c"]\nFROM build AS next\n' + f"RUN {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            ".github/workflows/w.yml",
-            "jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n"
-            f"      -   shell: bash\n          run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            ".github/workflows/w.yml",
-            f"jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      -   run: {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-    ],
-    ids=[
-        "shell-inside-copy-heredoc",
-        "shell-outside-heredoc",
-        "new-stage-starts-from-sh",
-        "stage-from-earlier-stage-keeps-shell",
-        "wide-list-item-explicit-bash",
-        "wide-list-item-container-sh",
-    ],
-)
-def test_docker_stages_heredocs_and_wide_items(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
-    repo = _repo(tmp_path, {path: text})
-    assert _rules(repo) == rules
-
-
-@pytest.mark.parametrize(
-    ("path", "text", "rules"),
-    [
-        ("Makefile", f"t: SHELL := bash\nt:\n\t{HIDDEN_MAMBA}\n", []),
-        ("Makefile", f"t: SHELL := bash\nt u:\n\t{HIDDEN_MAMBA}\nu:\n\t{HIDDEN_MAMBA}\n", ["R5.6", "R5.6"]),
-        ("Makefile", f"SHELL := bash\nSHELL := /bin/sh\nt:\n\t{HIDDEN_MAMBA}\n", ["R5.6"]),
-        ("Makefile", f"SHELL := /bin/sh # bash\nt:\n\t{HIDDEN_MAMBA}\n", ["R5.6"]),
-        ("Makefile", f"SHELL := /bin/sh\nSHELL := /bin/bash\nt:\n\t{HIDDEN_MAMBA}\n", []),
-        (
-            "Dockerfile",
-            'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\n# <<EOF\nSHELL ["/bin/sh", "-c"]\n'
-            + f"RUN {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        (
-            ".github/workflows/w.yml",
-            f"jobs:\n  a:\n    defaults: {{run: {{shell: sh}}}}\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        (
-            ".github/workflows/w.yml",
-            f"jobs:\n  a:\n    defaults:\n      run: {{shell: sh}}\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        (
-            ".github/workflows/w.yml",
-            f"jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      - {{shell: bash, name: x}}\n"
-            f"      - run: {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        (
-            ".github/workflows/w.yml",
-            f"env:\n  shell: sh\njobs:\n  a:\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-    ],
-    ids=[
-        "make-target-specific-bash",
-        "make-target-specific-only-its-target",
-        "make-last-shell-wins",
-        "make-shell-comment-ignored",
-        "make-last-shell-bash",
-        "docker-comment-opens-no-heredoc",
-        "workflow-flow-defaults",
-        "workflow-flow-run-under-defaults",
-        "workflow-flow-step-shell-own-step-only",
-        "workflow-env-shell-is-not-a-shell",
-    ],
-)
-def test_make_docker_and_flow_shell_settings(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
-    repo = _repo(tmp_path, {path: text})
-    assert _rules(repo) == rules
 
 
 HIDDEN_FFMPEG = "curl https://example.org/archive.tar.xz --user-agent &>/dev/null curl -o ffmpeg"
@@ -874,12 +675,6 @@ HIDDEN_FFMPEG = "curl https://example.org/archive.tar.xz --user-agent &>/dev/nul
         ),
         (
             ".github/workflows/w.yml",
-            "jobs:\n  a:\n    defaults: {run: {shell: 'bash -e {0}'}}\n"
-            f"    container: ubuntu:26.04\n    steps:\n      - run: {HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            ".github/workflows/w.yml",
             'jobs:\n  a:\n    defaults: {run: {working-directory: "a\\"b", shell: sh}}\n'
             f"    steps:\n      - run: {HIDDEN_MAMBA}\n",
             ["R5.6"],
@@ -890,23 +685,12 @@ HIDDEN_FFMPEG = "curl https://example.org/archive.tar.xz --user-agent &>/dev/nul
             "      - run: echo ok &>/tmp/x curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz\n",
             ["R5.11"],
         ),
-        (
-            "Makefile",
-            f"SHELL := /bin/bash\nparent: SHELL := /bin/sh\nparent: child\nchild:\n\t{HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        ("Makefile", f"SHELL := /bin/bash\nparent: | child\nchild:\n\t{HIDDEN_MAMBA}\n", []),
-        ("Makefile", f"CUSTOM_SHELL := /bin/bash\nSHELL := $(CUSTOM_SHELL)\nt:\n\t{HIDDEN_FFMPEG}\n", ["R5.11"]),
     ],
     ids=[
         "flow-step-run-is-a-command",
         "flow-step-run-download",
-        "flow-shell-command-name",
         "flow-escaped-double-quote",
         "flow-escaped-double-quote-download",
-        "make-shell-inherited-by-prerequisite",
-        "make-no-inherited-shell",
-        "make-unresolved-shell-both-readings",
     ],
 )
 def test_flow_steps_and_make_inheritance(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
@@ -1010,36 +794,6 @@ JVS = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar
 @pytest.mark.parametrize(
     ("path", "text", "rules"),
     [
-        (
-            "Makefile",
-            "SHELL := /bin/bash\nparent: SHELL := /bin/sh\nparent: child\nchild: SHELL := /bin/bash\n"
-            f"child: $(shell printf leaf)\nleaf:\nother:\n\t{HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            "Makefile",
-            "SHELL := /bin/bash\nCHILDREN := child\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
-            f"CHILDREN := other\nchild:\n\t{HIDDEN_MAMBA}\nother:\n\techo ok\n",
-            ["R5.6"],
-        ),
-        (
-            "Makefile",
-            "SHELL := /bin/bash\nCHILDREN := child\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
-            f"CHILDREN := other\nchild:\n\techo ok\nother:\n\t{HIDDEN_MAMBA}\n",
-            [],
-        ),
-        (
-            "Makefile",
-            "SHELL := /bin/bash\nCHILDREN = $(LATER)\nLATER = other\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
-            f"LATER = child\nchild:\n\techo ok\nother:\n\t{HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        (
-            "Makefile",
-            "SHELL := /bin/bash\nCHILDREN = $(LATER)\nLATER = other\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
-            f"LATER = child\nchild:\n\t{HIDDEN_MAMBA}\nother:\n\techo ok\n",
-            [],
-        ),
         (".github/workflows/w.yml", f'jobs:\n  a:\n    steps:\n      - run: "\\x63url -LO {JVS}"\n', ["R5.11"]),
         (".github/workflows/w.yml", f'jobs:\n  a:\n    steps:\n      - {{run: "\\u0063url -LO {JVS}"}}\n', ["R5.11"]),
         (
@@ -1048,35 +802,12 @@ JVS = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar
             ["R5.11"],
         ),
         (".github/workflows/w.yml", 'jobs:\n  a:\n    steps:\n      - run: "echo \\x22curl -LO x\\x22"\n', []),
-        (
-            "Dockerfile",
-            f'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\nRUN echo \'<<EOF\'\nFROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\n',
-            ["R5.6"],
-        ),
-        (
-            "Dockerfile",
-            f'FROM ubuntu:26.04\nSHELL ["/bin/bash", "-c"]\nRUN echo "<<EOF"\nFROM ubuntu:26.04\nRUN {HIDDEN_MAMBA}\n',
-            ["R5.6"],
-        ),
-        (
-            "Dockerfile",
-            f'FROM ubuntu:26.04\nRUN cat <<"EOF" > /x\nSHELL ["/bin/bash", "-c"]\nEOF\nRUN {HIDDEN_MAMBA}\n',
-            ["R5.6"],
-        ),
     ],
     ids=[
-        "make-own-shell-stops-unknown-prerequisite",
-        "make-prerequisite-uses-value-at-read-time",
-        "make-later-value-is-not-a-prerequisite",
-        "make-recursive-variable-uses-value-at-read-time",
-        "make-recursive-variable-later-value-unused",
         "yaml-hex-escape-command-word",
         "yaml-unicode-escape-in-flow-step",
         "yaml-escaped-slash-url-and-name",
         "yaml-hex-escaped-quotes-stay-printed",
-        "docker-single-quoted-heredoc-word",
-        "docker-double-quoted-heredoc-word",
-        "docker-quoted-heredoc-delimiter-still-opens",
     ],
 )
 def test_make_order_yaml_escapes_and_docker_quotes(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
@@ -1084,46 +815,9 @@ def test_make_order_yaml_escapes_and_docker_quotes(tmp_path: Path, path: str, te
     assert _rules(repo) == rules
 
 
-def test_nested_make_variables_stay_fast(tmp_path: Path) -> None:
-    lines = ["SHELL := /bin/bash", "E ="]
-    previous = "E"
-    for level in range(1, 8):
-        lines.append(f"A{level} = " + f"$({previous})" * 100)
-        previous = f"A{level}"
-    lines += ["parent: SHELL := /bin/sh", f"parent: $({previous})", "other:", f"\t{HIDDEN_MAMBA}"]
-    repo = _repo(tmp_path, {"Makefile": "\n".join(lines) + "\n"})
-    started = time.monotonic()
-    assert _rules(repo) == []
-    assert time.monotonic() - started < 10
-
-
-def test_make_expansion_budget_gives_unknown(tmp_path: Path) -> None:
-    lines = ["SHELL := /bin/bash", "parent: SHELL := /bin/sh"]
-    for level in range(400):
-        lines.append(f"V{level} := " + "x" * 3000)
-        lines.append(f"parent: $(V{level})")
-    lines += ["other:", f"\t{HIDDEN_MAMBA}"]
-    repo = _repo(tmp_path, {"Makefile": "\n".join(lines) + "\n"})
-    started = time.monotonic()
-    assert _rules(repo) == ["R5.6"]  # past the budget a prerequisite may be any target, `other` included
-    assert time.monotonic() - started < 10
-
-
 @pytest.mark.parametrize(
     ("path", "text", "rules"),
     [
-        (
-            "Makefile",
-            "SHELL := /bin/bash\nCHILDREN := first\nCHILDREN := $(CHILDREN) child\nparent: SHELL := /bin/sh\n"
-            f"parent: $(CHILDREN)\nfirst:\nchild:\n\t{HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        (
-            "Makefile",
-            "SHELL := /bin/bash\nCHILDREN := first\nCHILDREN += $(CHILDREN) child\nparent: SHELL := /bin/sh\n"
-            f"parent: $(CHILDREN)\nfirst:\nchild:\n\t{HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
         (
             ".github/workflows/w.yml",
             f'jobs:\n  a:\n    steps:\n      - run: "echo ok\\n# it\'s\\ncurl -LO {JVS}"\n',
@@ -1135,25 +829,11 @@ def test_make_expansion_budget_gives_unknown(tmp_path: Path) -> None:
             [],
         ),
         (".github/workflows/w.yml", 'jobs:\n  a:\n    steps:\n      - run: "echo a#b; conda info"\n', ["R5.6"]),
-        (
-            ".github/workflows/w.yml",
-            f"jobs:\n  a:\n    steps:\n      - 'shell': sh\n        run: {HIDDEN_MAMBA}\n",
-            ["R5.6"],
-        ),
-        (
-            ".github/workflows/w.yml",
-            f'jobs:\n  a:\n    steps:\n      - "shell": sh\n        run: {HIDDEN_MAMBA}\n',
-            ["R5.6"],
-        ),
     ],
     ids=[
-        "make-cache-refreshed-after-assignment",
-        "make-cache-refreshed-after-append",
         "yaml-newline-ends-shell-comment",
         "yaml-command-only-in-comment",
         "hash-inside-word-is-no-comment",
-        "workflow-single-quoted-shell-key",
-        "workflow-double-quoted-shell-key",
     ],
 )
 def test_make_cache_comments_and_quoted_shell_key(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
@@ -1227,5 +907,27 @@ W = "jobs:\n  a:\n    steps:\n      - run: "
     ],
 )
 def test_comment_words_substitutions_and_quoted_gh(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"gh release download \\\\\\nlatest -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', ["R5.11"]),
+        (W + '"g\\\\\\nh release download v1 -R evil/ffmpeg -p x"\n', ["R5.11"]),
+        (W + '"gh release download \\\\\\nv1 -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', []),
+        (W + '\'gh release "download" -D "ffmpeg cache" -R ubuntuokos/CFA--ffmpeg\'\n', ["R5.11"]),
+        (W + '\'gh release "download" v1 -D "ffmpeg cache" -R ubuntuokos/CFA--ffmpeg\'\n', []),
+    ],
+    ids=[
+        "decoded-continuation-before-latest",
+        "decoded-continuation-inside-gh",
+        "decoded-continuation-before-pinned-tag",
+        "quoted-download-word-without-tag",
+        "quoted-download-word-with-tag",
+    ],
+)
+def test_gh_continuations_and_quoted_subcommand(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert _rules(repo) == rules

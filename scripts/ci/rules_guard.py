@@ -537,9 +537,33 @@ def command_line_end(text: str, start: int, end: int) -> int:
     return end
 
 
+def drop_continuations(text: str) -> str:
+    """`text` without its backslash-newline pairs outside single quotes, as the shell joins continued lines
+    (`download \\` + newline + `latest` gives the tag `latest`); a quoted newline stays."""
+    out: list[str] = []
+    quote = ""
+    i = 0
+    n = len(text)
+    while i < n:
+        char = text[i]
+        if char == "\\" and quote != "'" and i + 1 < n:
+            if text[i + 1] != "\n":
+                out.append(text[i : i + 2])
+            i += 2
+            continue
+        if quote and char == quote:
+            quote = ""
+        elif not quote and char in "'\"":
+            quote = char
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
 def shell_unquoted(text: str) -> tuple[str, list[int]]:
     """`text` with its quote characters and escaping backslashes removed, as the shell joins a word
-    (`"gh"`, `'gh'` and `g\\h` are all `gh`), and for each kept character its index in `text`."""
+    (`"gh"`, `'gh'` and `g\\h` are all `gh`; a backslash-newline outside single quotes joins lines), and for
+    each kept character its index in `text`."""
     kept: list[str] = []
     source: list[int] = []
     quote = ""
@@ -548,8 +572,9 @@ def shell_unquoted(text: str) -> tuple[str, list[int]]:
     while i < n:
         char = text[i]
         if char == "\\" and quote != "'" and i + 1 < n:
-            kept.append(text[i + 1])
-            source.append(i + 1)
+            if text[i + 1] != "\n":  # a backslash-newline is a line continuation: both go
+                kept.append(text[i + 1])
+                source.append(i + 1)
             i += 2
             continue
         if quote and char == quote:
@@ -561,6 +586,12 @@ def shell_unquoted(text: str) -> tuple[str, list[int]]:
             source.append(i)
         i += 1
     return "".join(kept), source
+
+
+# Every line is read both as bash and as POSIX sh (dash) would read it, and a finding in either counts (the
+# stricter reading, R0.1; owner decision 2026-12-19): which shell a file, step or recipe really uses is not
+# worked out. The two differ for example in `&>` (bash: redirection; sh: `&` then `>`).
+SHELL_READINGS: tuple[bool, ...] = (True, False)
 
 
 # Characters that never change the scanner's state inside or at the start of a word.
@@ -755,54 +786,12 @@ def runs_command(
     tools: frozenset[str],
     needs_argument: bool = False,
     makefile: bool = False,
-    dialects: tuple[bool, ...] = (True,),
 ) -> bool:
-    """Whether one of `tools` is the command word of a simple command on the line (see command_segments), in any
-    of the shell dialects (`True` = bash, `False` = POSIX sh)."""
-    return any(command_segments(line, tools, needs_argument, makefile, first=True, bash=bash) for bash in dialects)
-
-
-WORKFLOW_SHELL = re.compile(r"""^(\s*(?:-\s+)?)["']?shell["']?:\s*["']?([^\s"'{]+)""")
-
-
-def shell_kind(command: str) -> tuple[bool, ...]:
-    """The dialect of a shell named by a shebang word or a workflow `shell:` value."""
-    word = command.rsplit("/", 1)[-1].lower()
-    if word in ("bash", "zsh"):
-        return (True,)
-    if word in ("sh", "dash", "ash"):
-        return (False,)
-    return (True, False)
-
-
-def yaml_indent(line: str) -> int:
-    return len(line) - len(line.lstrip(" "))
-
-
-def yaml_content(line: str) -> bool:
-    stripped = line.strip()
-    return bool(stripped) and not stripped.startswith("#")
-
-
-def yaml_parent(lines: list[str], index: int, below: int) -> int:
-    """The nearest line above `index` that holds content indented less than `below` columns (-1: none)."""
-    for back in range(index - 1, -1, -1):
-        if yaml_content(lines[back]) and yaml_indent(lines[back]) < below:
-            return back
-    return -1
-
-
-def yaml_span(lines: list[str], index: int) -> range:
-    """1-based line numbers of the block that starts at `index`: until content not indented past it."""
-    column = yaml_indent(lines[index])
-    end = index + 1
-    while end < len(lines) and not (yaml_content(lines[end]) and yaml_indent(lines[end]) <= column):
-        end += 1
-    return range(index + 1, end + 1)
-
-
-# The end of a key line that opens a block scalar: `key: |`, `- run: >-`, `run: |2` (comment already removed).
-YAML_BLOCK_INDICATOR = re.compile(r":[ \t]+[|>][-+0-9]*$")
+    """Whether one of `tools` is the command word of a simple command on the line (see command_segments), in
+    either shell reading (SHELL_READINGS)."""
+    return any(
+        command_segments(line, tools, needs_argument, makefile, first=True, bash=bash) for bash in SHELL_READINGS
+    )
 
 
 def yaml_key(line: str) -> str:
@@ -811,30 +800,6 @@ def yaml_key(line: str) -> str:
         if char == "#" and (index == 0 or line[index - 1] in " \t"):
             return line[:index].strip()
     return line.strip()
-
-
-def yaml_block_lines(lines: list[str]) -> set[int]:
-    """Indexes of the lines inside YAML block scalars (`run: |` bodies): their text is a value, not keys."""
-    inside: set[int] = set()
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if YAML_BLOCK_INDICATOR.search(yaml_key(line)):
-            stripped = line.lstrip(" ")
-            key_col = yaml_indent(line) + (len(stripped) - len(stripped.lstrip("- ")))
-            index += 1
-            while index < len(lines) and (not lines[index].strip() or yaml_indent(lines[index]) > key_col):
-                inside.add(index)
-                index += 1
-            continue
-        index += 1
-    return inside
-
-
-def item_key_column(line: str) -> int:
-    """The column of the first key of a YAML list item: `  -   shell: bash` -> 6."""
-    stripped = line.lstrip(" ")
-    return yaml_indent(line) + 1 + (len(stripped) - 1 - len(stripped[1:].lstrip(" ")))
 
 
 def flow_spans(text: str) -> dict[str, tuple[int, int]]:
@@ -872,417 +837,6 @@ def flow_spans(text: str) -> dict[str, tuple[int, int]]:
                 if depth == 0:
                     break
     return spans
-
-
-def flow_keys(text: str) -> dict[str, str]:
-    """The top-level keys of a YAML flow mapping and their values; quoted scalars lose their quotes."""
-    text = text.strip()
-    return {key: text[a:b].strip().strip("\"'") for key, (a, b) in flow_spans(text).items()}
-
-
-def flow_shell(value: str) -> tuple[bool, ...]:
-    """The dialect of a workflow `shell:` value: its command name decides (`bash -e {0}` is bash)."""
-    words = value.split()
-    return shell_kind(words[0] if words else "")
-
-
-def workflow_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
-    """A workflow's default dialect and, per line, the dialect that GitHub Actions picks for its `run:` steps.
-
-    Precedence, as in Actions: a step's own `shell:` (the `- ` list item whose keys sit in the column of the first
-    key after its dash, however many spaces follow the dash; until the next line not indented past the dash), then its job's `defaults: run: shell:`, then the
-    top-level `defaults`, then sh for a job with a `container:`, else bash. Block and flow forms
-    (`- {run: x, shell: sh}`, `defaults: {run: {shell: sh}}`) count the same; a `shell:` key anywhere else
-    (`env:`, `with:`) is not a shell setting. Text inside block scalars (`run: |` bodies) is never read as a key,
-    and trailing comments after keys are ignored.
-    """
-    lines = text.splitlines()
-    blocks = yaml_block_lines(lines)
-    default: tuple[bool, ...] = (True,)
-    workflow_default = False
-    container_scopes: list[range] = []
-    job_scopes: list[tuple[range, tuple[bool, ...]]] = []
-    step_scopes: list[tuple[range, tuple[bool, ...]]] = []
-
-    def scope_of(defaults: int, kind: tuple[bool, ...]) -> None:
-        """A `defaults: run: shell:` setting on line `defaults`: the job that holds it, or the whole workflow."""
-        nonlocal default, workflow_default
-        owner = yaml_parent(lines, defaults, yaml_indent(lines[defaults]))
-        if owner < 0:
-            default = kind
-            workflow_default = True
-        else:
-            job_scopes.append((yaml_span(lines, owner), kind))
-
-    for index, line in enumerate(lines):
-        if index in blocks:
-            continue
-        key = yaml_key(line)
-        stripped = key.lstrip("- ").rstrip()
-        # Flow mappings: `- {run: x, shell: sh}`, `defaults: {run: {shell: sh}}`, `run: {shell: sh}`.
-        brace = flow_item_brace(key)
-        item = index if brace >= 0 else -1
-        if brace < 0 and key.startswith("{"):
-            previous = next((back for back in range(index - 1, -1, -1) if yaml_content(lines[back])), -1)
-            if previous >= 0 and yaml_key(lines[previous]) == "-":
-                item = previous  # `-` alone, then `{…}` on the next line: the same step
-        if item >= 0:
-            shell = flow_keys(key[max(brace, 0) :]).get("shell")
-            if shell:
-                step_scopes.append((yaml_span(lines, item), flow_shell(shell)))
-            continue
-        if stripped.startswith("defaults:") and stripped[len("defaults:") :].strip().startswith("{"):
-            shell = flow_keys(flow_keys(stripped[len("defaults:") :]).get("run", "")).get("shell")
-            if shell:
-                scope_of(index, flow_shell(shell))
-            continue
-        if stripped.startswith("run:") and stripped[len("run:") :].strip().startswith("{"):
-            shell = flow_keys(stripped[len("run:") :]).get("shell")
-            defaults = yaml_parent(lines, index, yaml_indent(line))
-            if shell and defaults >= 0 and yaml_key(lines[defaults]) == "defaults:":
-                scope_of(defaults, flow_shell(shell))
-            continue
-        if key.startswith("container:") and yaml_indent(line) > 0:
-            job = yaml_parent(lines, index, yaml_indent(line))
-            jobs = yaml_parent(lines, job, yaml_indent(lines[job])) if job >= 0 else -1
-            if jobs >= 0 and yaml_key(lines[jobs]) == "jobs:" and yaml_indent(lines[jobs]) == 0:
-                container_scopes.append(yaml_span(lines, job))
-            continue
-        match = WORKFLOW_SHELL.match(line)
-        if not match:
-            continue
-        kind = shell_kind(match.group(2))
-        key_col = len(match.group(1))
-        parent = yaml_parent(lines, index, key_col) if not match.group(1).strip() else index
-        if parent >= 0 and lines[parent].lstrip(" ").startswith("- ") and item_key_column(lines[parent]) == key_col:
-            step_scopes.append((yaml_span(lines, parent), kind))
-            continue
-        # `shell:` under `run:` under `defaults:`: the block that holds `defaults` is its scope. A `shell:` key
-        # anywhere else (`env:`, `with:`) is not a shell setting.
-        run = parent
-        defaults = yaml_parent(lines, run, yaml_indent(lines[run])) if run >= 0 else -1
-        if run >= 0 and defaults >= 0 and yaml_key(lines[run]) == "run:" and yaml_key(lines[defaults]) == "defaults:":
-            scope_of(defaults, kind)
-    per_line: dict[int, tuple[bool, ...]] = {}
-    if not workflow_default:
-        for span in container_scopes:
-            for lineno in span:
-                per_line[lineno] = (False,)
-    for span, kind in job_scopes + step_scopes:
-        for lineno in span:
-            per_line[lineno] = kind
-    return default, per_line
-
-
-# `FROM [--platform=…] image [AS name]`: the image (or earlier stage) and the new stage's name.
-DOCKER_FROM = re.compile(r"^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", re.IGNORECASE)
-# A heredoc in an instruction: `<<EOF`, `<<-EOF`, `<<"EOF"`, `<<'EOF'`.
-DOCKER_HEREDOC = re.compile(r"""<<(-?)(["']?)([A-Za-z_][A-Za-z0-9_]*)\2""")
-DOCKER_SHELL = re.compile(r'^\s*SHELL\s+\[\s*"([^"]+)"', re.IGNORECASE)
-
-
-def docker_heredocs(line: str) -> list[re.Match[str]]:
-    """The heredoc operators of a Dockerfile line that are outside quotes (`RUN echo '<<EOF'` opens none;
-    `<<"EOF"` is an operator with a quoted word). One linear scan."""
-    found: list[re.Match[str]] = []
-    quote = ""
-    i = 0
-    while i < len(line):
-        char = line[i]
-        if char == "\\" and quote != "'":
-            i += 2
-            continue
-        if quote:
-            if char == quote:
-                quote = ""
-        elif char in "'\"":
-            quote = char
-        elif line.startswith("<<", i):
-            match = DOCKER_HEREDOC.match(line, i)
-            if match:
-                found.append(match)
-                i = match.end()
-                continue
-        i += 1
-    return found
-
-
-def dockerfile_dialects(text: str) -> dict[int, tuple[bool, ...]]:
-    """Per line, the shell of a Dockerfile's RUN instructions: /bin/sh until a `SHELL ["…", …]` instruction,
-    whose first element is the shell of the instructions after it. Each `FROM` starts a stage: a new image
-    starts again from /bin/sh, `FROM <earlier stage>` keeps that stage's shell. Heredoc bodies (`COPY <<EOF`)
-    are file contents, not instructions, so a `SHELL` or `FROM` line inside one changes nothing.
-    """
-    per_line: dict[int, tuple[bool, ...]] = {}
-    kind: tuple[bool, ...] = (False,)
-    stages: dict[str, tuple[bool, ...]] = {}
-    stage = ""
-    ends: list[tuple[str, bool]] = []  # heredoc terminators still open, in order (word, `<<-` strips tabs)
-    for lineno, line in logical_lines(text):  # an instruction may continue over `\` lines
-        per_line[lineno] = kind
-        if ends:
-            word, strip_tabs = ends[0]
-            if (line.lstrip("\t") if strip_tabs else line) == word:
-                ends.pop(0)
-            continue
-        if line.lstrip().startswith("#"):  # a comment: no heredoc, no instruction
-            continue
-        ends = [(m.group(3), m.group(1) == "-") for m in docker_heredocs(line)]
-        match = DOCKER_SHELL.match(line)
-        if match:
-            words = match.group(1).split()
-            kind = shell_kind(words[0] if words else "")
-            if stage:
-                stages[stage] = kind
-            continue
-        source = DOCKER_FROM.match(line)
-        if source:
-            kind = stages.get(source.group(1).lower(), (False,))
-            stage = (source.group(2) or "").lower()
-            if stage:
-                stages[stage] = kind
-    return per_line
-
-
-# `[override|export] SHELL = …` (also `:=`, `::=`, `:::=`): the value after the operator.
-MAKE_SHELL = re.compile(r"\s*(?:(?:override|export)\s+)*SHELL\s*:{0,3}=")
-
-
-def make_line(line: str) -> tuple[list[str] | None, str | None, list[str]]:
-    """A Makefile line split as make reads it: the targets of a rule line (None: not a rule), the value of a
-    `SHELL` assignment on it (`SHELL := v` or target-specific `t: SHELL := v`; None: none) and the prerequisites
-    of a rule (normal and order-only, before any `;` recipe). Comments ignored."""
-    if line.startswith("\t"):
-        return None, None, []
-    code = line.split("#", 1)[0]
-    match = MAKE_SHELL.match(code)
-    if match:
-        return None, code[match.end() :], []
-    colon = code.find(":")
-    if colon <= 0 or "=" in code[:colon] or not code[:colon].strip():
-        return None, None, []
-    rest = code[colon + 1 :]
-    rest = rest[1:] if rest.startswith(":") else rest  # `t:: …` double-colon rule
-    if rest.startswith("="):  # `X := …`, `X ::= …`: an assignment
-        return None, None, []
-    match = MAKE_SHELL.match(rest)
-    if match:
-        return code[:colon].split(), rest[match.end() :], []
-    prereqs = [word for word in rest.split(";", 1)[0].split() if word != "|"]
-    return code[:colon].split(), None, prereqs
-
-
-# `[override|export] NAME = value` (also `:=`, `::=`, `:::=`, `?=`, `+=`, `!=`): a make variable definition.
-MAKE_VAR = re.compile(r"\s*(?:(?:override|export)\s+)*([A-Za-z_][A-Za-z0-9_.-]*)\s*(:{0,3}|[?+!])=(.*)")
-MAKE_EXPAND_DEPTH = 8
-MAKE_EXPAND_LIMIT = 100_000
-# The characters and references that all expansions of one Makefile may read together: past it, every further
-# expansion is unknown (and so read with every shell), never a clean answer.
-MAKE_EXPAND_BUDGET = 1_000_000
-# The value of a variable whose value cannot be known (`X != cmd`, or `X := $(UNKNOWN)`): a reference that
-# never resolves.
-MAKE_UNKNOWN = "$(\x00)"
-
-
-class MakeVariables:
-    """The variables of a Makefile as make knows them while it reads the file line by line: `=` and `?=` keep
-    the text (expanded when used), `:=`, `::=` and `:::=` expand it at once, `+=` appends in the variable's own
-    flavour, `!=` runs a command (unknown). Expansion shares one work budget and caches each variable's
-    expansion until the next definition, so nested references (`A2 = $(A1)$(A1)…`) are expanded once each."""
-
-    def __init__(self) -> None:
-        self.values: dict[str, str] = {}
-        self.simple: set[str] = set()
-        self.cache: dict[str, tuple[str, bool]] = {}
-        self.budget = MAKE_EXPAND_BUDGET
-
-    def define(self, line: str) -> bool:
-        """Read the line as a variable definition (comments removed); False if it is none."""
-        if line.startswith("\t"):
-            return False
-        match = MAKE_VAR.match(line.split("#", 1)[0])
-        if not match:
-            return False
-        name, operator, value = match.group(1), match.group(2), match.group(3).strip()
-        self.cache.clear()  # any cached expansion may name this variable
-        if operator == "!":
-            self.values[name] = MAKE_UNKNOWN
-            self.simple.add(name)
-        elif operator == "?":
-            if name not in self.values:
-                self.values[name] = value
-                self.simple.discard(name)
-        elif operator == "+" and name in self.values:
-            if name in self.simple:
-                value = self.immediate(value)
-            self.values[name] = self.values[name] + " " + value
-        elif operator.startswith(":"):
-            self.values[name] = self.immediate(value)
-            self.simple.add(name)
-        else:
-            self.values[name] = value
-            self.simple.discard(name)
-        self.cache.clear()  # the right-hand side may have cached the old value (`X := $(X) more`)
-        return True
-
-    def immediate(self, value: str) -> str:
-        expanded, known = self.expand(value)
-        return expanded if known else MAKE_UNKNOWN  # `$$` stays escaped in the expanded text
-
-    def expand(self, text: str, depth: int = 0) -> tuple[str, bool]:
-        """`text` with `$(NAME)` and `${NAME}` references to known variables expanded (nested up to
-        MAKE_EXPAND_DEPTH levels, at most MAKE_EXPAND_LIMIT characters) and whether every reference was known."""
-        out: list[str] = []
-        known = True
-        size = 0
-        i = 0
-        while i < len(text):
-            self.budget -= 1
-            if self.budget < 0:
-                return "".join(out), False
-            char = text[i]
-            if char == "$" and text[i + 1 : i + 2] in ("(", "{"):
-                close = ")" if text[i + 1] == "(" else "}"
-                end = text.find(close, i + 2)
-                name = text[i + 2 : end] if end >= 0 else ""
-                if end >= 0 and name in self.values and depth < MAKE_EXPAND_DEPTH:
-                    cached = self.cache.get(name)
-                    if cached is None:
-                        cached = self.expand(self.values[name], depth + 1)
-                        self.cache[name] = cached
-                    value, value_known = cached
-                    known = known and value_known
-                    out.append(value)
-                    size += len(value)
-                    self.budget -= len(value)
-                    i = end + 1
-                else:
-                    known = False
-                    stop = end + 1 if end >= 0 else len(text)
-                    out.append(text[i:stop])
-                    size += stop - i
-                    i = stop
-            elif char == "$" and text[i + 1 : i + 2] == "$":
-                out.append("$$")
-                size += 2
-                i += 2
-            else:
-                out.append(char)
-                size += 1
-                i += 1
-            if size > MAKE_EXPAND_LIMIT:
-                return "".join(out), False
-        return "".join(out), known
-
-
-def make_shell_kind(value: str) -> tuple[bool, ...]:
-    """The dialect of a Makefile `SHELL` value: bash if a word names bash, sh if the command is a known sh,
-    otherwise (a variable such as `$(MY_SHELL)`, an unknown program) both readings."""
-    words = value.split()
-    if any(shell_kind(word) == (True,) for word in words):
-        return (True,)
-    if not words or shell_kind(words[0]) == (False,):
-        return (False,)
-    return (True, False)
-
-
-def makefile_dialects(text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
-    """A Makefile's recipe shell: /bin/sh unless the last global `SHELL =` names another (comments ignored), and
-    per recipe line the target-specific `target: SHELL := …` of its rule's targets (several targets: each
-    reading). A target-specific value is inherited by the target's prerequisites (GNU make), so a prerequisite
-    without its own value is read both with its default and with every shell it can inherit. Prerequisites that
-    name variables are expanded as make reads the rule (with the definitions above it); one that stays unknown
-    may be any target, so its shell then reaches every target without its own value."""
-    lines = text.splitlines()
-    default: tuple[bool, ...] = (False,)
-    shells: dict[str, tuple[bool, ...]] = {}
-    prereqs: dict[str, set[str]] = {}
-    variables = MakeVariables()
-    unresolved: set[str] = set()  # targets with a prerequisite list that names an unknown variable
-    for line in lines:
-        targets, value, needs = make_line(line)
-        if targets is None and value is None and variables.define(line):
-            continue
-        if targets is not None and value is None:
-            # make expands a rule's prerequisites as it reads the rule: with the values defined above it.
-            expanded, known = variables.expand(" ".join(needs))
-            for target in targets:
-                prereqs.setdefault(target, set()).update(w for w in expanded.split() if w != "|")
-                if not known:
-                    unresolved.add(target)
-        if value is None:
-            continue
-        kind = make_shell_kind(value)
-        if targets is None:
-            default = kind
-        else:
-            for target in targets:
-                shells[target] = kind
-    per_line: dict[int, tuple[bool, ...]] = {}
-    if not shells:
-        return default, per_line
-    inherited: dict[str, set[bool]] = {}
-    anywhere: set[bool] = set()  # readings that may reach any target (through an unknown prerequisite)
-    for reading in (True, False):  # one walk per reading from all targets that set it: each node once
-        todo = [child for parent, kind in shells.items() if reading in kind for child in prereqs.get(parent, ())]
-        todo += [parent for parent, kind in shells.items() if reading in kind and parent in unresolved]
-        seen: set[str] = set()
-        while todo:
-            child = todo.pop()
-            if child in seen:
-                continue
-            seen.add(child)
-            if child in shells and reading not in shells[child]:
-                continue  # a child's own value wins over an inherited one, also for what it passes on
-            if child in unresolved:
-                anywhere.add(reading)
-            if child not in shells:
-                inherited.setdefault(child, set()).add(reading)
-            todo.extend(prereqs.get(child, ()))
-    current: tuple[bool, ...] | None = None
-    continued = False
-    for lineno, line in enumerate(lines, start=1):
-        if continued or line.startswith("\t"):
-            if current is not None:
-                per_line[lineno] = current
-        elif line.strip() and not line.lstrip().startswith("#"):
-            targets, value, _ = make_line(line)
-            current = None
-            if targets is not None and value is None:
-                kinds: set[bool] = set()
-                for target in targets:
-                    kinds.update(shells.get(target, default))
-                    if target not in shells:
-                        kinds.update(inherited.get(target, ()))
-                        kinds.update(anywhere)
-                current = tuple(sorted(kinds, reverse=True))
-                per_line[lineno] = current  # `target: ; recipe`
-        continued = line.endswith("\\")
-    return default, per_line
-
-
-def shell_dialects(path: str, text: str) -> tuple[tuple[bool, ...], dict[int, tuple[bool, ...]]]:
-    """The shells a file's commands may run in (`True` = bash, `False` = POSIX sh such as dash), so `&>` is read
-    as each of them would: a bash or sh shebang decides; a workflow step uses the shell Actions picks for it
-    (workflow_dialects); a Makefile recipe uses /bin/sh unless `SHELL` names bash (makefile_dialects); a Dockerfile RUN uses /bin/sh unless
-    an earlier `SHELL [...]` instruction names another; otherwise both readings are checked, the stricter one
-    winning. Returns the file default and per-line overrides (by line number).
-    """
-    name = path.rsplit("/", 1)[-1].lower()
-    first = text.split("\n", 1)[0]
-    if first.startswith("#!"):
-        words = first[2:].replace("/", " ").split()
-        if any(word in ("bash", "zsh") for word in words):
-            return (True,), {}
-        if any(word in ("sh", "dash", "ash") for word in words):
-            return (False,), {}
-    if path.startswith(".github/workflows/") and name.endswith((".yml", ".yaml")):
-        return workflow_dialects(text)
-    if is_makefile(name):
-        return makefile_dialects(text)
-    if name == "dockerfile":
-        return (False,), dockerfile_dialects(text)
-    return (True, False), {}
 
 
 def gh_tokens(args: str) -> list[str]:
@@ -1424,9 +978,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
     name = path.rsplit("/", 1)[-1].lower()
     script = name.endswith(SCRIPT_SUFFIXES) or name == "dockerfile" or is_makefile(name)
     path_names_ffmpeg = "ffmpeg" in path.lower()
-    default, per_line = shell_dialects(path, text)
     for lineno, raw in logical_lines(text):
-        dialects = per_line.get(lineno, default)
         # In scripts and config files a comment is not run, so it is not a download; a redirection target is
         # kept, because it can run one (`>"$(curl …)"`).
         line = strip_comments(raw) if script else raw
@@ -1435,7 +987,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         view, source = decoded_line(line)
         line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in view.lower()
         # Each shell reading is checked on its own and the findings are merged: one reading's nested command
-        # must not hide a download that the other reading sees (no shebang: both).
+        # must not hide a download that the other reading sees (SHELL_READINGS).
         # The gh downloads do not depend on the shell reading: they are found once per line.
         gh_findings: list[Finding] = []
         # Every `gh release download` on the line is checked (`a && b` runs both).
@@ -1452,9 +1004,12 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
             # A gh command's arguments end at the next `gh release download` at the latest, so every part of
             # the line is read once (linear in the number of commands, not quadratic).
             end = downloads[index + 1][0] if index + 1 < len(downloads) else len(view)
+            # The arguments start after the whole shell word (`release "download" …`: after its closing quote).
+            while dl_end < len(view) and not view[dl_end].isspace() and view[dl_end] not in ";&|()<>":
+                dl_end += 1
             end = max(end, dl_end)
             # A decoded newline ends the command, unless it is quoted or escaped (part of an argument).
-            args = view[dl_end : command_line_end(view, dl_end, end)]
+            args = drop_continuations(view[dl_end : command_line_end(view, dl_end, end)])
             quoted = words[dl_start:dl_end] != view[dl_start:dl_end]
             if quoted and printed[index]:
                 continue
@@ -1467,7 +1022,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
                     Finding("R5.11", path, "FFmpeg release without a pinned tag (gh falls back to latest)", lineno)
                 )
         merged: Counter[Finding] = Counter()
-        for bash in dialects:
+        for bash in SHELL_READINGS:
             line_findings: list[Finding] = []
             # The curl/wget commands of the line; a URL inside one belongs to that download only.
             fetches = command_segments(line, FETCH_TOOLS, makefile=is_makefile(name), bash=bash) if script else []
@@ -1522,18 +1077,12 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
 
 def check_conda(path: str, text: str) -> list[Finding]:
     makefile = is_makefile(path.rsplit("/", 1)[-1].lower())
-    default, per_line = shell_dialects(path, text)
     findings: list[Finding] = []
     for lineno, raw in logical_lines(text):
-        dialects = per_line.get(lineno, default)
         # A comment (`# Previously: conda install numpy`) does not run; quoted text and redirection targets
         # (which can run a substitution) are kept (the stricter reading).
         line = strip_comments(raw)
-        if (
-            CONDA_CMD.search(line)
-            or runs_command(line, CONDA_TOOLS, True, makefile, dialects)
-            or CONDA_ACTION.search(line)
-        ):
+        if CONDA_CMD.search(line) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
             findings.append(Finding("R5.6", path, "conda/mamba is never used", lineno))
     return findings
 
