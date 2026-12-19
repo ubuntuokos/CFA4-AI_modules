@@ -1,5 +1,8 @@
 # CFA4 – OpenTimelineIO integrációs terv
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/OTIO-INTEGRATION-2026-10-24.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/OTIO-INTEGRATION-2026-10-24.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Dátum:** 2026-10-24 · **Tulajdonos:** ubuntuokos
 
 > **Státusz: jóváhagyva** (2026-10-24, ubuntuokos). A tulajdonosi döntések a javaslatok szerint

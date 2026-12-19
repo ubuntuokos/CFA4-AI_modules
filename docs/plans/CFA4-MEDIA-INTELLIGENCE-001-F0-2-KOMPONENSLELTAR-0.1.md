@@ -1,5 +1,8 @@
 # CFA4-MEDIA-INTELLIGENCE-001 — F0.2 komponensleltár 0.1 (JÓVÁHAGYVA 2026-11-25)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-MEDIA-INTELLIGENCE-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-MEDIA-INTELLIGENCE-001.md); ez a másolat nem érvényes** (az összevont projekt-tervfájl fejezete lett; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Státusz:** felmérés, István jóváhagyta 2026-11-25-én. **Nem PR, nem a repóba kerül** (István szabálya: tervek és felmérések jóváhagyásra .md-ben).
 **Készült:** 2026-11-24, a `main` fe96750a állapotán, csak olvasással; kódot nem futtattam és nem módosítottam.
 **Kapcsolódás:** [`CFA4-MEDIA-INTELLIGENCE-001-VEGREHAJTASI-TERV-0.1.md`](CFA4-MEDIA-INTELLIGENCE-001-VEGREHAJTASI-TERV-0.1.md) F0.2 (DEV-01), a FINAL 2.0 (`docs/plans/`) alapján.

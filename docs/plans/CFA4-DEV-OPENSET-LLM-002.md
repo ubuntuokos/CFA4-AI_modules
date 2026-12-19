@@ -1,5 +1,8 @@
 # CFA4-DEV-OPENSET-LLM-002 – Helyi LLM-worker (OpenSet-LLM mint gyorsított CPU-motor) – v2.0 VÉGLEGES
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-DEV-OPENSET-LLM-002.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-DEV-OPENSET-LLM-002.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Állapot:** JÓVÁHAGYVA ÉS VÉGLEGESÍTVE, v2.0 FINAL (István, 2026-11-28 07:49 UTC; előtte 07:45 UTC: a 12. pont döntési listájának javaslatait D1–D15 mind elfogadta; a D15 és a 2 perces várakozási küszöb a 4.8 pontban). Az LLM-F0 (audit és mérés, kód nélkül) indulhat (D14); a többi kapu a 9. pont előfeltételeire vár. Kód- és PR-munka külön „mehet”-re (D13). `.md` fájl, **nem PR** (István szabálya). Kód nem készült, PR nem nyílt, semmi nem lett beolvasztva.
 **Dátum:** 2026-11-28. **Alap:** a CFA4-DEV-OPENSET-LLM-001 v1.0 (István, 2026-11-28) elemzése és javítása.
 **Kapcsolódó dokumentumok:** `VISION.md` (§1–4), `AGENTS.md` (a CFA4-szakasz eleje: licenc, „port vagy eredeti nyelv”), `docs/coordination.md` (§2.10–2.11) átolvasva, nem soronként; `CFA4-MODEL-MANAGER-001.md` v1.0 FINAL, `CFA4-AI-200-TERV-002.md` v1.0, ADR-0008 (AI-réteg), ADR-0004 (útválasztó), ADR-0006 + CFA4-TASKSTORE-PG-001, `acs-adaptiv-eroforras.md`, CFA4-MEDIA-INTELLIGENCE-001 v2.0, CFA4-SECURITY-001, az SDK protokollja és manifest-sémája, a `cfa4-route`, `cfa4-tasks`, `cfa4-store` crate-ek, `docs/development/reference-machine.md`, `CFA4-AI-UTEMTERV-2026-11-27.md`.

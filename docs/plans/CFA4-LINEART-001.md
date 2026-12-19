@@ -1,5 +1,8 @@
 # CFA4-LINEART-001 – Animált vonalrajz-réteg Rustban (a stáblista-terv C12-je)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-LINEART-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-LINEART-001.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Verzió:** 1.1 (jóváhagyva; 1.1: a rétegek pontosítása, IV.1 és IV.3)
 **Dátum:** 2026-11-14
 **Projekt:** CinemaFundArchitecture4 (CFA4)

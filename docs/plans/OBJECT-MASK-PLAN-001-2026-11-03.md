@@ -1,5 +1,8 @@
 # CFA4-OBJECT-MASK-PLAN-001 — Objektumfelismerés, -követés és -maszkolás
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/OBJECT-MASK-PLAN-001-2026-11-03.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/OBJECT-MASK-PLAN-001-2026-11-03.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 | Dokumentumadat | Érték |
 |---|---|
 | Állapot | **Jóváhagyva** 2026-11-03; **végrehajtás megkezdve 2026-11-20** (A szakasz, OM-A1-gyel), a tulajdonos „haladj tovább logikusan” utasítására; a frissítés a Változások szakaszban |

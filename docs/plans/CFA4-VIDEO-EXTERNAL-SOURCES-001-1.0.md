@@ -1,5 +1,8 @@
 # CFA4-VIDEO-EXTERNAL-SOURCES-001 v1.0: külső videóforrások (metaadat, felirat, átirat, engedélyes letöltés)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-VIDEO-EXTERNAL-SOURCES-001-1.0.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-VIDEO-EXTERNAL-SOURCES-001-1.0.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 > **Állapot:** JÓVÁHAGYVA – végleges (FINAL-1.0). Horváth István 2026-11-15-én 23:40-kor (Europe/Budapest) jóváhagyta. A V-1–V-14 döntéseket István 2026-11-15-én meghozta (11. fejezet). A jóváhagyás a tervre szól, nem megvalósítási engedély: minden fázis (F0–F6) külön engedélyt igényel, automatikus merge vagy kiadás nincs. A dokumentum a `main`-re nem került fel.
 > **Pontosítás (2026-11-15, Europe/Budapest):** a korábban csak részben olvasott `lib.rs`, `request.rs`, `real_dcpomatic.rs` és `docs/agents.md` teljes olvasása után a 5.1, 5.3, 5.4, 7., 9., 12. és 13. fejezet frissült. Ezt követően a tulajdonos a dokumentumot jóváhagyta (lásd Állapot).
 > **Kiinduló `main`:** `ce8057bb53fdee862a91633608af58d97a5a71c4` (#1385, 2026-11-15 20:59 CET). Ellenőrizve a `git fetch` után: a `main` nem változott. A négy fájl teljes olvasásakor a HEAD ugyanaz volt, fetch, pull és módosítás nélkül.

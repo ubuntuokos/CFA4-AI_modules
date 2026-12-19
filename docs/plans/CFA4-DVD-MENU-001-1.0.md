@@ -1,5 +1,8 @@
 # CFA4-DVD-MENU-001 — VÉGLEGES 1.0 — DVD-Video menük, feliratok (subpicture), több cím, pulldown (#1812, #244 3. rész)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-DVD-MENU-001-1.0.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-DVD-MENU-001-1.0.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 Állapot: **jóváhagyva** (István, 2026-11-27: minden javaslat elfogadva; a D1 indulása a #1841 beolvasztásától függ, lásd 4a.). Régi állapot: jóváhagyásig nem készült kód (`docs/coordination.md` §2.10). A terv nem PR, hanem külön .md (állandó szabály); jóváhagyás után kerül a `docs/plans/` mappába a megvalósító PR-ral.
 Dátum: 2026-11-27. Utána jön a Blu-ray (#245), külön terv.
 

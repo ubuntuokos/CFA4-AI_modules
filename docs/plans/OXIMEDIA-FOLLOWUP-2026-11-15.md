@@ -1,5 +1,8 @@
 # OXIMEDIA-FOLLOWUP – az OxiMedia-értékelés utáni feladatok (C2PA, FFmpeg-stílusú CLI)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/OXIMEDIA-FOLLOWUP-2026-11-15.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/OXIMEDIA-FOLLOWUP-2026-11-15.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Dátum:** 2026-11-15 · **Állapot:** a tulajdonos (`ubuntuokos`) jóváhagyta 2026-11-15-én („Jóváhagyom, QC
 nélkül”). Döntés: [ADR 0015](../adr/ADR-0015-c2pa.md) (C2PA). ·
 **Előzmény:** az OxiMedia 0.2.1 értékelése (2026-10-30; átvétel: `cfa4-metrics`, #905/#908) és a 2026-11-08-i

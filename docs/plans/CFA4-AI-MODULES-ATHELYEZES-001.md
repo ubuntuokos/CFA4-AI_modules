@@ -1,5 +1,8 @@
 # CFA4-AI-MODULES-ATHELYEZES-001: az AI-kód áthelyezése a CFA4-AI_modules repóba
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-AI-MODULES-ATHELYEZES-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-AI-MODULES-ATHELYEZES-001.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 > **Állapot:** JÓVÁHAGYVA (István, 2026-12-06) · **Dátum:** 2026-12-06 · **Készítette:** Claude (projekt-szál)
 > **Hely:** jóváhagyás után `docs/plans/`, a gazda olvasztja be (R1.14a). A párhuzamos, régebbi tervezet törölve; ez az érvényes. A nyitott kérdésekre a 7. pont javaslatai érvényesek (István jóváhagyta). Modelleket a CFA4 nem terjeszt; a felhasználó tölti le, az első használatkor, a licenc elfogadása után. FFmpeg-et nem töltöttem le.
 

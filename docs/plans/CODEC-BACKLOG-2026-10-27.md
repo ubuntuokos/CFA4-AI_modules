@@ -1,5 +1,8 @@
 # Kodek-backlog (alacsony prioritás)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CODEC-BACKLOG-2026-10-27.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CODEC-BACKLOG-2026-10-27.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 > **Utolsó frissítés:** 2026-11-21 · **Változás:** minor (Matroska-lefedettségi kiegészítés, tulajdonosi jóváhagyás) · **Hely a tervben:** a kodekfejlesztés legvégén, az [M9](../roadmap.md#milestones-history-and-remaining) és a [B3](../roadmap.md#beta-milestones) után
 
 A tulajdonos 2026-10-27-én két kodeklistát adott át (általánosan használt, valamint ritkább és

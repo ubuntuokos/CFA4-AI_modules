@@ -1,5 +1,8 @@
 # BacklotHub: G2 architektúra-tervek, G3 nyilvántartás, V1 mérés
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/backlothub/README.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/backlothub/README.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 Tulajdonosi jóváhagyás: István, 2026-11-21 (G2-01–G2-26, G3 nyilvántartás, proxyszabvány). Csak dokumentáció,
 implementáció nincs. A G1 (funkcionális követelmények) jelentései és a nyitott-kérdés lista a BacklotHub
 projektmappájában vannak; az egyes G2-k hivatkozásai ezekre ott érvényesek.
