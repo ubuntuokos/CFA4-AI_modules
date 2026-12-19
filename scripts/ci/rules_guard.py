@@ -102,6 +102,7 @@ CONDA_TOOLS = frozenset({"conda", "mamba", "micromamba"})
 # Every URL on a curl/wget line is checked (one command can download several files).
 ANY_URL = re.compile(r"\bhttps?://([^/\s\"'`:]+)(\S*)")
 CONDA_CMD = re.compile(r"\b(?:conda|mamba|micromamba)\s+(?:install|create|env|activate|run|update|config|init)\b")
+CONDA_TOOL = re.compile(r"(?:micromamba|mamba|conda)")
 CONDA_ACTION = re.compile(r"uses:\s*[\"']?(?:conda-incubator/setup-miniconda|mamba-org/)")
 RUNS_ON = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*(.+)$")
 RUNS_ON_BLOCK = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*$")
@@ -840,36 +841,61 @@ def flow_spans(text: str) -> dict[str, tuple[int, int]]:
     return spans
 
 
+# Stands for a command substitution in gh arguments (`gh_tokens`): its value is not known here.
+SUBSTITUTION = "\x00"
+
+
+def mark_substitutions(text: str) -> str:
+    """`text` with each command substitution that the shell runs (`$(…)` or a backquoted command, unquoted or
+    in double quotes, not in single quotes) replaced by SUBSTITUTION, so it stays inside its shell word
+    (`ffmpeg$(printf '')bundle` is one word) and its own quotes and parentheses do not split the arguments."""
+    out: list[str] = []
+    index = 0
+    double = False
+    while index < len(text):
+        char = text[index]
+        if char == "\\":
+            out.append(text[index : index + 2])
+            index += 2
+        elif char == "'" and not double:
+            close = text.find("'", index + 1)
+            end = len(text) if close < 0 else close + 1
+            out.append(text[index:end])
+            index = end
+        elif char == '"':
+            double = not double
+            out.append(char)
+            index += 1
+        elif text.startswith("$(", index):
+            out.append(SUBSTITUTION)
+            index = substitution_end(text, index + 2)
+        elif char == "`":
+            close = index + 1
+            while close < len(text) and text[close] != "`":
+                close += 2 if text[close] == "\\" else 1
+            out.append(SUBSTITUTION)
+            index = close + 1
+        else:
+            out.append(char)
+            index += 1
+    return "".join(out)
+
+
 def gh_tokens(args: str) -> list[str]:
-    """Shell words of the gh arguments, quotes kept together, up to a control operator or comment. An unquoted
-    command substitution (`$(echo)`) is one word, kept as `$(…)`: its value is not known here."""
-    text = strip_shell(args)
+    """Shell words of the gh arguments, quotes kept together, up to a control operator or comment. A command
+    substitution stays in its word as SUBSTITUTION (`mark_substitutions`)."""
+    text = mark_substitutions(strip_shell(args))
     lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     lexer.commenters = ""  # comments are already gone; a `#` inside a word is literal
     tokens: list[str] = []
     try:
-        raw = list(lexer)
+        for token in lexer:
+            if token and set(token) <= GH_CONTROL:
+                break
+            tokens.append(token)
     except ValueError:  # unbalanced quote: fall back to whitespace words
-        return [t.strip("\"'") for t in text.split()]
-    index = 0
-    while index < len(raw):
-        token = raw[index]
-        index += 1
-        if token.endswith("$") and index < len(raw) and raw[index].startswith("("):
-            depth = 0
-            while index < len(raw):  # skip to the `)` that closes the substitution
-                part = raw[index]
-                index += 1
-                if set(part) <= GH_CONTROL:
-                    depth += part.count("(") - part.count(")")
-                    if depth <= 0:
-                        break
-            tokens.append(token[:-1] + "$(…)")
-            continue
-        if token and set(token) <= GH_CONTROL:
-            break
-        tokens.append(token)
+        tokens = [t.strip("\"'") for t in text.split()]
     return tokens
 
 
@@ -893,7 +919,7 @@ def gh_download_args(args: str) -> tuple[str, str]:
         elif token and not token.startswith("-") and not tag:
             tag = token
         i += 1
-    if "$(" in tag or "`" in tag:
+    if SUBSTITUTION in tag:
         tag = ""  # a command substitution can expand to nothing (`$(echo)`), and gh then takes `latest`
     return repo, tag
 
@@ -936,9 +962,9 @@ def fold_yaml_blocks(text: str) -> tuple[str, dict[int, list[tuple[int, int]]]]:
         block = YAML_BLOCK.search(yaml_key(line))
         if block is None:
             continue
-        key_indent = yaml_indent(line)
+        key_indent = yaml_key_column(line)  # the block ends at a line not indented past its key (a sibling key)
         folded = block.group(1) == ">"
-        base = yaml_key_column(line) + int(block.group(2)) if block.group(2) else -1
+        base = key_indent + int(block.group(2)) if block.group(2) else -1
         target = -1  # the line that the current run of lines is folded into
         pieces: list[str] = []  # the run's text, joined once when the run ends (linear)
         width = 0
@@ -1198,15 +1224,18 @@ def check_conda(path: str, text: str) -> list[Finding]:
     name = path.rsplit("/", 1)[-1].lower()
     makefile = is_makefile(name)
     findings: list[Finding] = []
+    origins: dict[int, list[tuple[int, int]]] = {}
     if name.endswith((".yml", ".yaml")):
-        text = fold_yaml_blocks(text)[0]  # `run: >-` lines reach the shell joined
-    for lineno, raw, _ in logical_lines(text):
+        text, origins = fold_yaml_blocks(text)  # `run: >-` lines reach the shell joined
+    for _, raw, starts in logical_lines(text, origins):
         # A comment (`# Previously: conda install numpy`) does not run; quoted text and redirection targets
         # (which can run a substitution) are kept (the stricter reading).
         line = strip_comments(raw)
         # The pattern is searched in the run value as the shell gets it (decoded, comments blanked, lines joined).
         view = drop_continuations(decoded_line(line)[0])
         if CONDA_CMD.search(view) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
+            tool = CONDA_TOOL.search(line)  # the line of the first conda/mamba name (else the command's first)
+            lineno = line_at(starts, tool.start() if tool else 0)
             findings.append(Finding("R5.6", path, "conda/mamba is never used", lineno))
     return findings
 

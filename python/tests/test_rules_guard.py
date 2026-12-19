@@ -1058,3 +1058,38 @@ def test_long_folded_block_and_many_urls_stay_linear(tmp_path: Path) -> None:
     started = time.monotonic()
     assert _rules(repo) == []
     assert time.monotonic() - started < 10
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + 'gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo ")") -R evil/ffmpeg -p "cfa4-*"\n', ["R5.11"]),
+        (W + 'gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo ")") -p "cfa4-*"\n', []),
+        (W + "gh release download -p ffmpeg$(printf '')bundle -R ubuntuokos/CFA--ffmpeg\n", ["R5.11"]),
+        (W + "gh release download -p ffmpeg$(printf '')bundle -R ubuntuokos/CFA--ffmpeg v1\n", []),
+        (W + "gh release download '$(v1' -R ubuntuokos/CFA--ffmpeg -p ffmpeg\n", []),
+        (W + "gh release download `echo` -R ubuntuokos/CFA--ffmpeg -p ffmpeg\n", ["R5.11"]),
+        (
+            "jobs:\n  a:\n    steps:\n      - name: |\n          fetch FFmpeg\n        run: >-\n"
+            f"          curl -LO\n          {FOLDED_URL}\n",
+            ["R5.11"],
+        ),
+    ],
+    ids=[
+        "quoted-paren-inside-substitution",
+        "quoted-paren-inside-substitution-allowed",
+        "suffix-after-substitution-same-word",
+        "suffix-after-substitution-with-tag",
+        "single-quoted-literal-dollar-paren-tag",
+        "backquoted-substitution-tag",
+        "literal-block-ends-at-sibling-key",
+    ],
+)
+def test_substitution_words_and_literal_block_end(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+def test_conda_finding_names_the_line_of_the_command(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": W + ">-\n          :;\n          conda info --base\n"})
+    assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 6)]
