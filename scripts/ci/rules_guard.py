@@ -519,6 +519,10 @@ def blank_shell_comments(text: str) -> str:
         elif char == "#" and (i == 0 or (i - 1 != escaped and (text[i - 1].isspace() or text[i - 1] in ";&|()<>"))):
             stop = text.find("\n", i)
             stop = n if stop < 0 else stop
+            if frames and frames[-1][2] == "`":
+                # A comment in a backquoted command ends at its closing backquote, which is then read.
+                tick = text.find("`", i, stop)
+                stop = stop if tick < 0 else tick
             out[i:stop] = " " * (stop - i)
             i = stop
             continue
@@ -781,7 +785,12 @@ def command_segments(
             # A shell comment (`# it's`) runs to the end of the line: its words are no command, its quotes
             # open nothing. Inside a word (`a#b`, `${#x}`) `#` is a plain character.
             end = text.find("\n", i)
-            i = n if end < 0 else end
+            end = n if end < 0 else end
+            if stack and stack[-1].closer == "`":
+                # In a backquoted command the comment ends at the closing backquote, which is then read.
+                tick = text.find("`", i, end)
+                end = end if tick < 0 else tick
+            i = end
         elif c == "(" or c == ")" or c in ";&|\n" or c.isspace():
             end_word(i)
             if c == "(":
@@ -1071,9 +1080,14 @@ def as_double_quoted(text: str) -> str:
     return text.replace("''", "'").replace("\\", "\\\\").replace('"', '\\"')
 
 
+# The `run` key of a flow-mapping step, bare or quoted, and its colon.
+FLOW_RUN_KEY = re.compile(r"""(?:run|"run"|'run')[ \t]*:""")
+
+
 def flow_run_start(line: str) -> int:
     """Where the value of the `run` key of a flow-mapping step starts (`- {shell: sh, run: "…`), or -1 if the line
-    has none. Quoted text is skipped."""
+    has none. Only the step's own key counts (not one in a nested mapping), bare or quoted (`"run":`); quoted text
+    is skipped."""
     brace = flow_item_brace(line)
     if brace < 0 and line.lstrip(" \t").startswith("{"):
         brace = line.index("{")
@@ -1081,8 +1095,9 @@ def flow_run_start(line: str) -> int:
         return -1
     quote = ""
     previous = "{"  # the last character outside quotes that is not blank
+    depth = 1  # open braces and brackets; the step's own keys are at depth 1
     i = brace + 1
-    while i < len(line):
+    while i < len(line) and depth:
         char = line[i]
         if quote:
             if quote == '"' and char == "\\":
@@ -1090,13 +1105,20 @@ def flow_run_start(line: str) -> int:
                 continue
             if char == quote:
                 quote = ""
-        elif char in "'\"":
-            quote = char
-        elif previous in "{," and line.startswith("run:", i):
-            i += 4
+                previous = char
+        elif depth == 1 and previous in "{," and (key := FLOW_RUN_KEY.match(line, i)):
+            i = key.end()
             while i < len(line) and line[i] in " \t":
                 i += 1
             return i
+        elif char in "'\"":
+            quote = char
+        elif char in "{[":
+            depth += 1
+            previous = char
+        elif char in "}]":
+            depth -= 1
+            previous = char
         elif not char.isspace():
             previous = char
         i += 1

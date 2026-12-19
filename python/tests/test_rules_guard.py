@@ -1173,6 +1173,17 @@ def test_conda_line_is_the_earliest_command(tmp_path: Path, text: str, line: int
             5,
         ),
         (W + '\'out="`echo " #tag"`"; curl -L https://example.com/ffmpeg.tar.xz\'\n', ["R5.11"], 4),
+        (W + "'out=\"`printf hi # note`\"; curl -L https://example.com/ffmpeg.tar.xz'\n", ["R5.11"], 4),
+        (
+            'jobs:\n  a:\n    steps:\n      - {env: {run: "ok"}, run: "curl -LO\n        https://example.com/ffmpeg.tar.xz"}\n',
+            ["R5.11"],
+            5,
+        ),
+        (
+            'jobs:\n  a:\n    steps:\n      - {shell: bash, "run": "curl -LO\n        https://example.com/ffmpeg.tar.xz"}\n',
+            ["R5.11"],
+            5,
+        ),
     ],
     ids=[
         "double-quoted-escaped-line-break-joins-the-tag",
@@ -1184,6 +1195,9 @@ def test_conda_line_is_the_earliest_command(tmp_path: Path, text: str, line: int
         "escaped-trailing-space-stays",
         "multi-line-flow-mapping-step",
         "backquote-has-its-own-quotes",
+        "comment-in-backquote-ends-at-the-backquote",
+        "outer-run-key-of-nested-flow-mapping",
+        "quoted-run-key-of-flow-mapping",
     ],
 )
 def test_multi_line_quoted_run_value(tmp_path: Path, text: str, rules: list[str], line: int) -> None:
@@ -1200,3 +1214,10 @@ def test_conda_line_after_an_escaped_continuation(tmp_path: Path) -> None:
     text = W + '"echo ok; \\\n          conda \\\\\\n install numpy"\n'
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 5)]
+
+
+def test_conda_after_a_comment_in_a_backquote(tmp_path: Path) -> None:
+    # The comment in the backquoted command ends at its closing backquote, so the outer conda command is read.
+    text = W + "'X=`printf hi # note`; conda install numpy'\n"
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 4)]
