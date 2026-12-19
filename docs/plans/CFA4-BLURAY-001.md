@@ -1,7 +1,7 @@
 # CFA4-BLURAY-001 — VÉGLEGES 1.0 — Blu-ray (BDMV) authoring: m2ts, playlist, clipinfo, fejezetek, később feliratok és menük (#245)
 
 Állapot: **jóváhagyva** (István, 2026-11-27: „a javaslataid elfogadom”, vagyis a B1–B5 sorrend és az ajánlott válaszok: libbluray-bin/bdpl ellenőrzésre, bdinfo-rs-core (LGPL) csak olvasás-szintű referencia, UHD/BD-J/3D/AACS/ISO külön issue-ban [#1875 AACS, #1876 3D MVC]); a B1 indulása a #1857 és #1841 beolvasztásától függ, a BD-RE white paper (T-STD) és a Sodalite #185 még nyitott. A jóváhagyatlan fázisokhoz nem készül kód (`docs/coordination.md` §2.10). A terv nem PR, hanem külön .md (állandó szabály); jóváhagyás után kerül a `docs/plans/` mappába a megvalósító PR-ral.
-Dátum: 2026-11-27. Előzmény: [CFA4-DVD-MENU-001.md](CFA4-DVD-MENU-001.md) 6. pontja („Blu-ray külön terv”). Sorrend (István): előbb DVD (#1812), utána Blu-ray (#245).
+Dátum: 2026-11-27. Előzmény: [CFA4-DVD-MENU-001.md](CFA4-DVD-MENU-001-1.0.md) 6. pontja („Blu-ray külön terv”). Sorrend (István): előbb DVD (#1812), utána Blu-ray (#245).
 
 ## Rövidítések (első említéskor kifejtve; a tervben a félreérthetők mindig a teljes névvel szerepelnek)
 

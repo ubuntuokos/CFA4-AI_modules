@@ -35,7 +35,7 @@ kapcsolódik, csak a helyi gépen. A csatorna `CFA4_CONTROL_TOKEN`-t kér, amely
 szabad átadni (fájlba, parancssorba nem; `docs/control-protocol.md`). Ezért:
 
 - **Ha a szerkesztőt a BacklotHub indítja** (CFA4 Application Launcher, lásd a
-  [tervvázlatot](CFA4-APP-LAUNCHER-001-TERVVAZLAT-2026-11-13.md)), a Launcher munkamenetenként új tokent
+  [tervvázlatot](../CFA4-APP-LAUNCHER-001-1.0.md)), a Launcher munkamenetenként új tokent
   generál, a szerkesztő környezetébe adja, a BacklotHub pedig a memóriájában tartja. Ez a szokásos út.
 - **Ha a szerkesztőt a felhasználó külön indította**, a BacklotHub nem fér hozzá a tokenhez, és nem is kéri
   be: `LOAD_TARGET_UNAVAILABLE`, a felület a „helyi út másolása” lehetőséget ajánlja, és azt, hogy a

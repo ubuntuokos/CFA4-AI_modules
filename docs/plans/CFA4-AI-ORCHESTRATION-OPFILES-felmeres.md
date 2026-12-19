@@ -2,8 +2,8 @@
 
 **Állapot:** TERVEZET, tulajdonosi döntésre vár. Csak olvasás: a CFA4 repóban semmi nem változott, PR nincs, beolvasztás nincs.
 **Dátum:** 2026-11-25. **Kérte:** István. **Típus:** felmérés és javaslat, nem terv és nem engedély.
-**Összevetett anyagok:** [F2 tervezet](CFA4-AI-ORCHESTRATION-F2-tervezet.md) (jóváhagyott), [WP0 leltár](CFA4-AI-ORCHESTRATION-F2-WP0-leltar.md) (jóváhagyott),
-[CFA4-AIQT-PROFILE-001](CFA4-AIQT-PROFILE-001.md) (tervezet, #1852), `docs/coordination.md`, `AGENTS.md`/`CLAUDE.md` a friss `main`-en.
+**Összevetett anyagok:** [F2 tervezet](CFA4-AI-ORCHESTRATION-F2-001.md) (jóváhagyott), [WP0 leltár](CFA4-AI-ORCHESTRATION-F2-WP0-leltar.md) (jóváhagyott),
+[CFA4-AIQT-PROFILE-001](../development/ai-orchestration/CFA4-AIQT-PROFILE-001.md) (tervezet, #1852), `docs/coordination.md`, `AGENTS.md`/`CLAUDE.md` a friss `main`-en.
 
 ## 1. Rövid válasz
 
