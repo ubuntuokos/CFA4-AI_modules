@@ -18,6 +18,7 @@ pub mod metrics;
 pub mod normalize;
 pub mod timemap;
 pub mod vocab;
+pub mod window;
 
 use cfa4_time::Tick;
 

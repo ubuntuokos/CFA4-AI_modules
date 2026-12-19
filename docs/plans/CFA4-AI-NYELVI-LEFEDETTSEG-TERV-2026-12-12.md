@@ -1,6 +1,6 @@
-# CFA4-AI-NYELVI-LEFEDETTSEG – az AI-tervek nyelvfüggő moduljai a CFA4 összes támogatott nyelvére (1.1 VÉGLEGES)
+# CFA4-AI-NYELVI-LEFEDETTSEG – az AI-tervek nyelvfüggő moduljai a CFA4 összes támogatott nyelvére (1.2 VÉGLEGES)
 
-> **Állapot:** JÓVÁHAGYVA, VÉGLEGES 1.1 (István, 2026-12-12). D1–D5 a javaslat szerint elfogadva; az NY-0 után D3 helyett D3′, és új D6 (7. fejezet), szintén elfogadva. A hiányzó tételeket (NY-0 ellenőrzések, hr hang, MMS-FA, licencek) a fejlesztés folyamán pótoljuk, amikor odaérünk.
+> **Állapot:** JÓVÁHAGYVA, VÉGLEGES 1.2 (István, 2026-12-19: „jóváhagyom véglegesítsd és mehet”; benne a 8. fejezet, NY-2b). Az 1.1-et István 2026-12-12-én hagyta jóvá.
 > **Dátum:** 2026-12-12 · **Kérte:** István („csak az AI-tervek nyelvi moduljaira gondoltam”).
 > **Hatókör:** csak az AI-modulok nyelvfüggő képességei (felismerés, igazítás, fordítás, TTS, szöveg-előfeldolgozás). **Az UI-sztringek (i18n/*.tsv) fordítása NEM része**; ha azt is kéred, az külön kérdés és külön terv.
 > **Szabályok, amiket követ:** a modelleket a CFA4 nem terjeszti, a felhasználó tölti le az első használatkor és ő ismeri meg a feltételeket; a modell/súly licence nem akadály, csak a megjelenített figyelmeztetés + egyszeri elfogadás (R0.2, memória: István 2026-11-07). A kód- és függőséglicencek a GPL-szabályok szerint maradnak (R3.x). Nincs saját modell.
@@ -128,9 +128,29 @@ Becslés nincs megadva: nincs mérésem; NY-2 a meghatározó (31 nyelv).
 
 Részletes jelentés: `CFA4-AI-NYELVI-LEFEDETTSEG-NY0-JELENTES-2026-12-12.md`.
 
+## 8. NY-2b: a Piper-nyelvek kiejtése és szintézise (tervmódosítás, 1.2)
+
+**Miért:** a magyar Piper-hang konfigja `phoneme_type: espeak`, `espeak.voice: hu` (a `hu_HU-anna-medium.onnx.json`-ból, 2026-12-18). A Piper-hangok az espeak-ng fonémáin tanultak, ezért egy saját G2P csak akkor szólna jól, ha pontosan az espeak-ng kimenetét adná. Ráadásul a repóban ma nincs Piper/VITS szintézis (a `crates/tts` csak Kokoro-t tud, az pedig a 35 nyelvből 7-et). Az 1.1 NY-2 sora („szövegelőfeldolgozás, G2P nyelvenként”) ezt nem tartalmazta.
+
+**Döntés (István, 2026-12-18, kártya: „espeak-ng külön folyamatban”):** a Piper-nyelvekhez a kiejtést az **espeak-ng** adja külön folyamatban, és kell egy **Piper/VITS szintézis-worker**. Jóváhagyva 2026-12-19 (R1.2a szerinti kifejezett „mehet”).
+
+| Fázis | Tartalom | Átvételi feltétel |
+|---|---|---|
+| NY-2a (kész, #207, #211) | magyar szövegnormalizálás (`hu.rs`) | beolvadt |
+| NY-2b-0 | Ellenőrzés: espeak-ng verzió és licenc (a `COPYING` GPL-3; a „vagy újabb” és a csomagolt adatfájlok licence még nem ellenőrzött), Ubuntu 26.04-es csomag, hívási mód (processz, nincs `unsafe`), Piper-hangok hangonkénti licence (`MODEL_CARD`), Piper `phoneme_id_map` formátum | jelentés a terv fejezeteként |
+| NY-2b-1 | `espeak-ng` hívó réteg: processz-hívás időkorláttal és kimeneti korláttal, `Result`, nincs pánik; a normalizált szöveg megy be, IPA megy ki | tesztek hamis (`PATH`-on lévő) és valódi espeak-ng ellen; magyar mintamondatok aranyfájlja |
+| NY-2b-2 | Piper/VITS szintézis-worker az AI_modules-ban, az SDK worker-protokoll szerint (a protokollt nem módosítja; ha módosítani kellene, az külön SDK-PR és külön jóváhagyás, §3c) | a `hu_HU` hang a felhasználó által letöltött modellel szól; CPU-n; minimumgép-mérés |
+| NY-2b-3 | A többi Piper-nyelv bekötése: nyelvenként normalizáló (NY-2a mintájára) + espeak-ng nyelvkód | nyelvenként golden-tesztek, a lefedettségi tábla frissül |
+
+**Nem ez:** a Kokoro-nyelvek (en, es, fr, it, pt-br, ja, zh) G2P-je; azt a Kokoro saját fonémakészlete szabja (a `phonemize.rs` angol), külön kérdés. A modellt a CFA4 nem terjeszti, a felhasználó tölti le az első használatkor (VISION, projekt-döntés).
+
+**Nyitott a NY-2b-0-ban:** az espeak-ng pontos licencfeltételei, és hogy Rust-portolás (R5.4) szükséges-e (alapértelmezés: nem, külön folyamat, Rust-interfész mögött).
+
 ## Változásnapló
 | Dátum | Változás |
 |---|---|
 | 2026-12-12 | Első tervezet. |
 | 2026-12-12 | 1.0 véglegesítve: István jóváhagyta, D1–D5 elfogadva. |
 | 2026-12-12 | 1.1: NY-0 eredmények (7. fejezet); D3 → D3′ (nincs MMS-TTS horvátra), új D6; István jóváhagyta. |
+| 2026-12-18 | 1.2 tervezet: 8. fejezet (NY-2b: espeak-ng külön folyamatban + Piper/VITS worker a Piper-nyelvekhez); jóváhagyásra vár. |
+| 2026-12-19 | 1.2 véglegesítve: István jóváhagyta (8. fejezet, NY-2b). |

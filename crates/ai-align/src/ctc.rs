@@ -9,8 +9,8 @@ use crate::normalize::Normalized;
 use crate::vocab::Vocab;
 use crate::{AlignError, Result};
 
-/// Largest trellis (frames × (tokens + 1)); one byte per cell is kept for the backtrace.
-pub const MAX_CELLS: u64 = 400_000_000;
+/// Largest trellis (frames × (tokens + 1)); one bit per cell is kept for the backtrace.
+pub const MAX_CELLS: u64 = 2_000_000_000;
 
 /// The frame on which one token was emitted (`start..end`, end exclusive) and the model's
 /// probability for it (0..=1).
@@ -52,7 +52,7 @@ pub fn align(emission: &[f32], vocab_size: usize, blank: u32, tokens: &[u32]) ->
     let lp = |t: usize, id: u32| emission.get(t * vocab_size + id as usize).copied().unwrap_or(f32::NEG_INFINITY);
 
     // came_from_emit[t * states + j]: state j at the end of frame t was reached by emitting token j-1.
-    let mut came_from_emit = vec![false; frames * states];
+    let mut came_from_emit = vec![0u64; (cells as usize).div_ceil(64)];
     let mut prev = vec![f32::NEG_INFINITY; states];
     let mut cur = vec![f32::NEG_INFINITY; states];
     prev[0] = 0.0;
@@ -63,7 +63,9 @@ pub fn align(emission: &[f32], vocab_size: usize, blank: u32, tokens: &[u32]) ->
             let emit = if j > 0 { prev[j - 1] + lp(t, tokens[j - 1]) } else { f32::NEG_INFINITY };
             if emit > stay {
                 cur[j] = emit;
-                came_from_emit[t * states + j] = true;
+                if let Some(w) = came_from_emit.get_mut((t * states + j) / 64) {
+                    *w |= 1 << ((t * states + j) % 64);
+                }
             } else {
                 cur[j] = stay;
             }
@@ -78,7 +80,7 @@ pub fn align(emission: &[f32], vocab_size: usize, blank: u32, tokens: &[u32]) ->
     let mut spans = vec![TokenSpan { start: 0, end: 0, score: 0.0 }; tokens.len()];
     let mut j = states - 1;
     for t in (0..frames).rev() {
-        if j > 0 && came_from_emit[t * states + j] {
+        if j > 0 && came_from_emit.get((t * states + j) / 64).is_some_and(|w| w >> ((t * states + j) % 64) & 1 == 1) {
             let k = j - 1;
             // CTC emits each token on exactly one frame (the model's spikes); blanks fill the rest.
             spans[k] = TokenSpan { start: t, end: t + 1, score: lp(t, tokens[k]).exp() };

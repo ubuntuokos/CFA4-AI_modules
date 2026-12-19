@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# CFA4 AI-F6-1: egyetlen, közös PyTorch-környezet (ADR-0008, 3. lezárt pont).
+# Szerkesztőfolyamaton kívül fut (R5.4/R5.4a), a worker-protokollon át. Nincs modellfájl itt:
+# a modellt a felhasználó tölti le (licenc-elfogadás után), a CFA4 nem terjeszti.
+# Modellspecifikus pin ide nem kerül; külön környezet csak írásos indoklással (F6-0 jelentés).
+[project]
+name = "cfa4-pytorch-worker-env"
+version = "0.0.0"
+description = "CFA4 AI-F6 shared PyTorch environment (pinned, hash-locked, CUDA 12.6)"
+requires-python = ">=3.11,<3.15"
+license = "GPL-3.0-or-later"
+dependencies = [
+    "torch==2.14.1",
+    "diffusers==0.43.0",
+    "transformers==5.27.1",
+    "accelerate==1.16.0",
+    "safetensors==0.8.0",
+]
+
+[tool.uv]
+package = false
+# Csak Linux x86_64 (R5.1).
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
