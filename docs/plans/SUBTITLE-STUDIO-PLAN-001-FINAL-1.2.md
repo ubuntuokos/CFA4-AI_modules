@@ -1,5 +1,8 @@
 # CFA4-SUBTITLE-STUDIO-PLAN-001 — FINAL 1.2
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/SUBTITLE-STUDIO-PLAN-001-FINAL-1.2.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/SUBTITLE-STUDIO-PLAN-001-FINAL-1.2.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 ## Professzionális feliratozó munkakörnyezet — egységes, végleges, jóváhagyott terv
 
 | Dokumentumadat | Érték |

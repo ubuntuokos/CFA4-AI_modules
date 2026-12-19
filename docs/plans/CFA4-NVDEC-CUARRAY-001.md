@@ -1,5 +1,8 @@
 # CFA4-NVDEC-CUARRAY-001 – NVDEC CUDA Array (a CFA4-FFMPEG-9.1-001 F2f része)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-NVDEC-CUARRAY-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-NVDEC-CUARRAY-001.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Verzió:** FINAL 1.0 (jóváhagyva 2026-11-28: „jóváhagyom véglegesítsd a véglegesítés után mehet a fejlesztés”)
 **Projekt:** CinemaFundArchitecture4 (CFA4)
 **Előzmény:** [CFA4-FFMPEG-9.1-001](CFA4-FFMPEG-9.1-001.md) F2f és D10. A tulajdonos 2026-11-28-án

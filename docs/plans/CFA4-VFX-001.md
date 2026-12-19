@@ -1,5 +1,8 @@
 # CFA4-VFX-001 – VFX és motion graphics: tartalmi réteg a CFA4 render-infrastruktúráján
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-VFX-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-VFX-001.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Verzió:** 1.1 (végleges) · **Dátum:** 2026-11-22 · a változások: 11. fejezet
 **Előzmények:** `CFA4_VFX_EGYESITETT_TERV.md` v0.9.8 (a master- és az After Effects-terv egyesítése) és `CFA4_VFX_OSSZEVETES_A_REPO_TERVEKKEL.md` (összevetés a `main` `3d1615e` állapotával). A bemeneti tervek és a v0.9.8 lépésről lépésre megőrzik a részleteket; ahol ez a terv eltér tőlük, **ez az irányadó**.
 **Állapot:** `JÓVÁHAGYOTT` a tulajdonos által, 2026-11-22; a fejlesztés a 5. fejezet sorrendje szerint indul (VFX-0a → 0b → 1; a VFX-2…6 a render-terv függőségeinek készültéig vár; a VFX-8 az X-4/X-5 döntésig áll). A repóba vitel PR-ral történik (`coordination.md` §2.11).

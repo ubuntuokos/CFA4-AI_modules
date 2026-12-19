@@ -1,5 +1,8 @@
 # CFA4-MEDIA-INTELLIGENCE-001 — Végrehajtási terv 0.1 (JÓVÁHAGYVA 2026-11-24)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-MEDIA-INTELLIGENCE-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-MEDIA-INTELLIGENCE-001.md); ez a másolat nem érvényes** (az összevont projekt-tervfájl fejezete lett; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Státusz:** JÓVÁHAGYVA István által 2026-11-24-én, a javítások és kiegészítések átvezetése után (H1–H10 javaslatok, D1–D8 az ajánlás szerint, F0.1/H1/D2 törölve, 2.4 és 9. pont beírva). **Az F0 dokumentumai kész; a fejlesztés (F1) 2026-11-25-től kezdhető** (István jóváhagyta a [hézagrendezési tervet](CFA4-MEDIA-INTELLIGENCE-001-F0-HEZAGRENDEZES-0.1.md), és kimondta: kezdhető a fejlesztés). Az F0.5–F0.8 ([licenc- és méréstervek](CFA4-MEDIA-INTELLIGENCE-001-F0-5-8-LICENC-MERES-TERV-0.1.md)) jóváhagyása párhuzamosan nyitott; az F2 (magyar ASR kapu) és az F3 (modellek) ezekre épül.
 **Készült:** 2026-11-24, a `main` fe96750a állapota alapján. **Tulajdonos:** ubuntuokos.
 **Forma:** Markdown-fájl, nem PR (István szabálya: a tervet sosem PR-ben nyújtjuk be, hanem jóváhagyásra .md-ben).

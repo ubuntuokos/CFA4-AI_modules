@@ -1,5 +1,8 @@
 # CFA4-FFMPEG-9.1-001 – Átállás a CFA4 saját FFmpeg-buildjében 9.0.2-ről 9.1-re
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-FFMPEG-9.1-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-FFMPEG-9.1-001.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Verzió:** FINAL 1.4 (jóváhagyva 2026-11-24); kiegészítés 2026-11-24: D4 időpont, F1-es megállapítások, D10; 2026-11-28: D10 eldöntve
 **Dátum:** 2026-11-24
 **Projekt:** CinemaFundArchitecture4 (CFA4)

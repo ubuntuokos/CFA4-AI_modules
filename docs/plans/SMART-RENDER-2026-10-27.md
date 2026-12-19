@@ -1,5 +1,8 @@
 # CFA4 Smart Render – megvalósítási terv
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/SMART-RENDER-2026-10-27.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/SMART-RENDER-2026-10-27.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Dátum:** 2026-10-27  
 **Státusz:** a terv tulajdonos által jóváhagyva (2026-10-27); a natív CFA4-integráció irányát a korábbi tulajdonosi döntés rögzíti  
 **Kapcsolódó tervek:** [GOP-alapú Smart Cut](GOP-SMART-CUT-2026-10-27.md), [CFA4-SCE-001 v1.5](CFA4-SCE-001-STREAM-COPY-EXPORT-2026-10-27.md) (a végleges, egyesített terv), `CFA4-SMART-CUT-RENDER-R1.md` munkacsomag-terv (ág: `feature/native-smart-cut-render`)

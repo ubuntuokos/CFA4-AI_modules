@@ -1,5 +1,8 @@
 # CFA4-SCE-001 v1.5: Stream Copy export, MPEG-TS kimenet, GOP Smart Cut és Smart Render
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-SCE-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-SCE-001.md); ez a másolat nem érvényes** (a terv új neve `CFA4-SCE-001.md`; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Dátum:** 2026-10-27  
 **Státusz:** végleges, a tulajdonos által jóváhagyva (2026-10-27); implementáció a Qt port elkészülte után  
 **Kapcsolódó tervek:** [GOP-alapú Smart Cut](GOP-SMART-CUT-2026-10-27.md), [Smart Render](SMART-RENDER-2026-10-27.md), [CFA4-SMART-CUT-RENDER-R1](CFA4-SMART-CUT-RENDER-R1.md) · **P0 audit:** [SCE-001-P0-AUDIT-2026-11-08](../audit/SCE-001-P0-AUDIT-2026-11-08.md)

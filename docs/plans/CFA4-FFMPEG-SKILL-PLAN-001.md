@@ -1,5 +1,8 @@
 # CFA4 FFmpeg Skill – Linux megvalósítási terv 1.1
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-FFMPEG-SKILL-PLAN-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-FFMPEG-SKILL-PLAN-001.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Verzió:** FINAL 1.1 (jóváhagyva 2026-10-31, véglegesítve és újra jóváhagyva 2026-11-29)
 **Dátum:** 2026-10-30; utolsó módosítás 2026-11-29
 **Projekt:** CinemaFundArchitecture4 (CFA4)

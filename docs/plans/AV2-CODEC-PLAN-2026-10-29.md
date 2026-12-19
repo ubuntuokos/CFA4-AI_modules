@@ -1,5 +1,8 @@
 # CFA4-AV2-PLAN-001 – AV2 kodekbevezetési és fejlesztési terv
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/AV2-CODEC-PLAN-2026-10-29.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/AV2-CODEC-PLAN-2026-10-29.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Verzió:** 1.2 (a források 2026-11-07-i újraellenőrzése és az AV2-00 mérések alapján; a v1.1 a 2026-10-29-i review javított változata volt)
 **Dátum:** 2026-11-07 (v1.2); 2026-10-29 (v1.1)
 **Projekt:** CinemaFundArchitecture4 (CFA4)

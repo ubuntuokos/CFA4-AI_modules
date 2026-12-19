@@ -1,5 +1,8 @@
 # CFA4-CONTROL-SURFACE-001 – F0 műszaki specifikáció
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-CONTROL-SURFACE-F0-TECHNICAL-SPEC.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-CONTROL-SURFACE-F0-TECHNICAL-SPEC.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Dátum:** 2026-11-13 · **Állapot:** elfogadva (a tulajdonos, 2026-11-13), **véglegesítve** 2026-11-16; a 13. fejezet nyitott kérdései a javaslat szerint eldöntve · **ADR:** [ADR 0012](../adr/ADR-0012-control-surface.md) ·
 **Alap:** `ubuntuokos/CinemaFundArchitecture4` main `92e29e4`; referenciagép a repó
 `docs/development/reference-machine.md` fájlja szerint (Ubuntu Studio 26.04, kernel 7.0.0-43-generic, KDE Plasma 6.6.6,

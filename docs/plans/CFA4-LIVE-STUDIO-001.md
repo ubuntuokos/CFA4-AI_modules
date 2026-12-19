@@ -1,5 +1,8 @@
 # CFA4-LIVE-STUDIO-001 – Az OBS Studio képességei a CFA4-ben
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-LIVE-STUDIO-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-LIVE-STUDIO-001.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Verzió:** 1.5 (a tulajdonos 2026-11-24-én jóváhagyta: D7a, T1b, T4b elvi jóváhagyás, #1212 lezárása)
 **Dátum:** 2026-11-24 (1.4: 2026-11-21, 1.3: 2026-11-11, 1.2: 2026-11-11, 1.1: 2026-11-10, 1.0: 2026-11-09)
 **Projekt:** CinemaFundArchitecture4 (CFA4)
