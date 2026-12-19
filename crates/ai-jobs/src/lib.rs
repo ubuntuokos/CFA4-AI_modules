@@ -42,6 +42,7 @@
 pub mod agent;
 pub mod approval;
 pub mod audit;
+pub mod class;
 pub mod error;
 pub mod handoff;
 pub mod job;
@@ -54,6 +55,7 @@ pub mod tool;
 pub use agent::{AgentManifest, AgentStage, Limits, MANIFEST_VERSION, MAX_MANIFEST_BYTES, MAX_TOOLS};
 pub use approval::{ApprovalDecision, ApprovalPort, ApprovalRequest, ApprovalStatus};
 pub use audit::AuditChain;
+pub use class::{FailureKind, JobClass, JobPhase, JobProfile, PhaseLog};
 pub use error::AiJobsError;
 pub use handoff::{Handoff, HandoffOutcome, HandoffRuns, MAX_HANDOFF_STATE_BYTES, RunHistory, RunRecord, handoff_run};
 pub use job::{AiJobSpec, ID_PREFIX};
