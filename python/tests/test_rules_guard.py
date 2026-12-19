@@ -1109,8 +1109,20 @@ def test_conda_finding_names_the_line_of_the_run_command(tmp_path: Path) -> None
             ["R5.11"],
         ),
         (W + 'gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo ")") -p "cfa4-*"\n', []),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(printf case) -p x\n", []),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo 'case x in') -p x\n", []),
+        (
+            W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p $(:; case x in x) :;; esac) -R evil/ffmpeg\n",
+            ["R5.11"],
+        ),
     ],
-    ids=["case-pattern-inside-substitution", "quoted-paren-substitution-still-allowed"],
+    ids=[
+        "case-pattern-inside-substitution",
+        "quoted-paren-substitution-still-allowed",
+        "case-as-an-argument-is-allowed",
+        "quoted-case-is-allowed",
+        "case-after-a-separator",
+    ],
 )
 def test_case_pattern_substitution_is_unresolved(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
@@ -1128,3 +1140,11 @@ def test_case_pattern_substitution_is_unresolved(tmp_path: Path, text: str, rule
 def test_conda_line_is_the_earliest_command(tmp_path: Path, text: str, line: int) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert {f.line for f in _mod().run(repo) if f.rule == "R5.6"} == {line}
+
+
+def test_conda_line_after_an_escaped_continuation(tmp_path: Path) -> None:
+    # The decoded run value is `echo ok; \` + newline + `conda \` + newline + ` install numpy`: the shell joins
+    # it to `conda  install numpy`, so the finding names the second physical line.
+    text = W + '"echo ok; \\\n          conda \\\\\\n install numpy"\n'
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 5)]

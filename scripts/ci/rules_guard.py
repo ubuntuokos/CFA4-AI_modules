@@ -540,7 +540,13 @@ def command_line_end(text: str, start: int, end: int) -> int:
 def drop_continuations(text: str) -> str:
     """`text` without its backslash-newline pairs outside single quotes, as the shell joins continued lines
     (`download \\` + newline + `latest` gives the tag `latest`); a quoted newline stays."""
+    return joined_continuations(text)[0]
+
+
+def joined_continuations(text: str) -> tuple[str, list[int]]:
+    """`drop_continuations(text)` and, for each kept character, its index in `text`."""
     out: list[str] = []
+    source: list[int] = []
     quote = ""
     i = 0
     n = len(text)
@@ -549,6 +555,7 @@ def drop_continuations(text: str) -> str:
         if char == "\\" and quote != "'" and i + 1 < n:
             if text[i + 1] != "\n":
                 out.append(text[i : i + 2])
+                source.extend((i, i + 1))
             i += 2
             continue
         if quote and char == quote:
@@ -556,8 +563,9 @@ def drop_continuations(text: str) -> str:
         elif not quote and char in "'\"":
             quote = char
         out.append(char)
+        source.append(i)
         i += 1
-    return "".join(out)
+    return "".join(out), source
 
 
 def shell_unquoted(text: str) -> tuple[str, list[int]]:
@@ -845,6 +853,31 @@ SUBSTITUTION = "\x00"
 # The repository of a gh command whose arguments cannot be read (`mark_substitutions`).
 UNRESOLVED_REPO = "unresolved-case-substitution"
 CASE_WORD = re.compile(r"(?<![\w$-])case(?![\w-])")
+# What may stand before a `case` that the shell reads as the reserved word (in command position).
+CASE_OPENERS = frozenset(";&|(){}!\n")
+CASE_KEYWORDS = ("do", "then", "else", "elif")
+
+
+def runs_case(text: str, start: int, end: int) -> bool:
+    """Whether `text[start:end]` (a command substitution's body) has a `case` in command position: at the
+    start, or after a control operator, a parenthesis or brace, `!`, a newline or `do`/`then`/`else`/`elif`.
+    An argument (`$(printf case)`) or quoted text is not a `case` command."""
+    for found in CASE_WORD.finditer(text, start, end):
+        before = found.start()
+        while before > start and text[before - 1] in " \t":
+            before -= 1
+        if before == start or text[before - 1] in CASE_OPENERS:
+            return True
+        # The word before it: at most four characters are looked at, so many `case` arguments stay linear.
+        word_start = before
+        while word_start > max(start, before - 5) and not (
+            text[word_start - 1].isspace() or text[word_start - 1] in CASE_OPENERS
+        ):
+            word_start -= 1
+        boundary = word_start == start or text[word_start - 1].isspace() or text[word_start - 1] in CASE_OPENERS
+        if boundary and text[word_start:before] in CASE_KEYWORDS:
+            return True
+    return False
 
 
 def mark_substitutions(text: str) -> str:
@@ -870,7 +903,7 @@ def mark_substitutions(text: str) -> str:
             index += 1
         elif text.startswith("$(", index):
             end = substitution_end(text, index + 2)
-            if CASE_WORD.search(text, index + 2, end):
+            if runs_case(text, index + 2, end):
                 # A `case` pattern's `)` is not a closing parenthesis, so where the substitution ends is not known:
                 # the rest of the command is read as a download from an unknown repository (a finding).
                 out.append(f"{SUBSTITUTION} -R {UNRESOLVED_REPO}")
@@ -1240,10 +1273,11 @@ def conda_position(line: str, makefile: bool) -> int:
     ]
     if starts:
         return min(starts)
-    view, source = decoded_line(line)
+    decoded, source = decoded_line(line)
+    view, joined = joined_continuations(decoded)  # searched as `check_conda` does: continued lines joined
     found = CONDA_CMD.search(view)
     if found:
-        return source[found.start()]
+        return source[joined[found.start()]]
     action = CONDA_ACTION.search(line)
     return action.start() if action else 0
 
