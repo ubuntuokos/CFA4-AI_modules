@@ -1,0 +1,17 @@
+[package]
+name = "cfa4-ai-provider-nvidia"
+description = "CFA4 NVIDIA Build catalogue adapter (CFA4-NVIDIA-BUILD-MODEL-MANAGER-001, F1): metadata only, parsers for a user-imported catalogue snapshot, source provenance; no network, no download"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-ai-models = { workspace = true }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

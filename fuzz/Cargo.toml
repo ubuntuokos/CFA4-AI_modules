@@ -25,6 +25,7 @@ cfa4-av1 = { path = "../crates/av1" }
 cfa4-avi = { path = "../crates/avi" }
 cfa4-captions = { path = "../crates/captions" }
 cfa4-cfb = { path = "../crates/cfb" }
+cfa4-ai-provider-nvidia = { path = "../crates/ai-provider-nvidia" }
 cfa4-cineform = { path = "../crates/cineform" }
 cfa4-credits = { path = "../crates/credits" }
 cfa4-dcp = { path = "../crates/dcp" }
@@ -750,6 +751,13 @@ bench = false
 [[bin]]
 name = "dvd"
 path = "fuzz_targets/dvd.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ai_provider_nvidia"
+path = "fuzz_targets/ai_provider_nvidia.rs"
 test = false
 doc = false
 bench = false
