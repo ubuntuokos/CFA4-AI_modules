@@ -8,6 +8,7 @@ tiny model run only where torch and safetensors are installed (`workers/pytorch`
 from __future__ import annotations
 
 import hashlib
+import importlib
 import io
 import json
 import struct
@@ -19,9 +20,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workers" / "pytorch"))
 
-from cfa4_pytorch_worker import protocol as p  # noqa: E402
-from cfa4_pytorch_worker.ledger import VramLedger, VramRefused  # noqa: E402
-from cfa4_pytorch_worker.worker import ModelHost, parse_request, serve  # noqa: E402
+# Loaded by name: the worker package lives outside `python/` (a separate environment), so mypy does not follow it.
+p: Any = importlib.import_module("cfa4_pytorch_worker.protocol")
+_ledger: Any = importlib.import_module("cfa4_pytorch_worker.ledger")
+_worker: Any = importlib.import_module("cfa4_pytorch_worker.worker")
+VramLedger, VramRefused = _ledger.VramLedger, _ledger.VramRefused
+ModelHost, parse_request, serve = _worker.ModelHost, _worker.parse_request, _worker.serve
 
 
 def safetensors_bytes(tensors: dict[str, tuple[list[int], list[float]]]) -> bytes:
@@ -96,7 +100,7 @@ def model_file(tmp_path: Path) -> Path:
 def kind_of(raw: Any) -> str:
     with pytest.raises(p.RunError) as e:
         parse_request(raw)
-    return e.value.kind
+    return str(e.value.kind)
 
 
 def test_a_request_is_validated_strictly(model_file: Path) -> None:
@@ -211,9 +215,7 @@ def test_an_oversize_line_is_refused() -> None:
 def test_a_real_tiny_model_on_the_cpu(model_file: Path) -> None:
     pytest.importorskip("torch")
     pytest.importorskip("safetensors")
-    from cfa4_pytorch_worker.torch_backend import TorchBackend
-
-    host = ModelHost(TorchBackend())
+    host = ModelHost(importlib.import_module("cfa4_pytorch_worker.torch_backend").TorchBackend())
     out = host.run(parse_request(req(model_file, shape=[2, 3], data=[1, 2, 3, -5, 1, 0])), 7)
     # W=[[1,0,-1],[0,1,1]], b=[0.5,-10]; relu(Wx+b)
     assert out["shape"] == [2, 2] and out["data"] == [0.0, 0.0, 0.0, 0.0]
