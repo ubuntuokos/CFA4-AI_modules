@@ -324,6 +324,43 @@ CREATE TABLE ai.model_use (
 );
 "#,
     },
+    Step {
+        version: 3,
+        // AI-F2 (ADR-0008 F2, S3): the job's class (preview / background / final), its content-addressed
+        // result key, and its AI phase with the history of every change, so that every state change of
+        // an AI job is in the database. The phase is changed only through `AiStore::advance_phase`
+        // (compare-and-set under a row lock).
+        up: r#"
+ALTER TABLE ai.job
+    ADD COLUMN class text NOT NULL DEFAULT 'background' CHECK (class IN ('preview', 'background', 'final')),
+    ADD COLUMN cache_key text CHECK (cache_key ~ '^[0-9a-f]{64}$'),
+    ADD COLUMN phase text NOT NULL DEFAULT 'pending'
+        CHECK (phase IN ('pending', 'preparing_model', 'loading', 'running', 'finishing', 'succeeded', 'failed', 'cancelled')),
+    ADD COLUMN attempts integer NOT NULL DEFAULT 1 CHECK (attempts BETWEEN 1 AND 64),
+    ADD COLUMN failure text CHECK (failure IN ('worker_crash', 'out_of_memory', 'timeout', 'model_integrity', 'license_missing',
+        'security_rejected', 'invalid_request', 'database_unavailable')),
+    ADD CONSTRAINT job_failure_only_when_failed CHECK ((phase = 'failed') = (failure IS NOT NULL));
+CREATE TABLE ai.job_phase (
+    job_id uuid NOT NULL REFERENCES ai.job (id) ON DELETE CASCADE,
+    seq integer NOT NULL CHECK (seq BETWEEN 1 AND 4096),
+    from_phase text NOT NULL,
+    to_phase text NOT NULL,
+    failure text,
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (job_id, seq)
+);
+"#,
+        down: r#"
+DROP TABLE ai.job_phase;
+ALTER TABLE ai.job
+    DROP CONSTRAINT job_failure_only_when_failed,
+    DROP COLUMN failure,
+    DROP COLUMN attempts,
+    DROP COLUMN phase,
+    DROP COLUMN cache_key,
+    DROP COLUMN class;
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

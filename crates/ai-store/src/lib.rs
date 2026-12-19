@@ -66,6 +66,62 @@ pub const MODEL_STATES: [&str; 14] = [
     "removing",
     "removed",
 ];
+/// The AI phases of a job (`cfa4-ai-jobs` `JobPhase`), by their snake_case names.
+pub const JOB_PHASES: [&str; 8] = ["pending", "preparing_model", "loading", "running", "finishing", "succeeded", "failed", "cancelled"];
+/// The three job classes (S3).
+pub const JOB_CLASSES: [&str; 3] = ["preview", "background", "final"];
+/// Why a job failed (`cfa4-ai-jobs` `FailureKind`), by their snake_case names.
+pub const FAILURE_KINDS: [&str; 8] =
+    ["worker_crash", "out_of_memory", "timeout", "model_integrity", "license_missing", "security_rejected", "invalid_request", "database_unavailable"];
+/// Longest history of phase changes of one job (the table's bound).
+const MAX_PHASE_ROWS: i32 = 4096;
+
+/// Whether the job phase `to` may follow `from`. The same table as `cfa4_ai_jobs::JobPhase::can_follow`
+/// (a test in `cfa4-ai-runner` keeps the two equal); a terminal phase has no successor.
+pub fn phase_follows(from: &str, to: &str) -> bool {
+    matches!(
+        (from, to),
+        ("pending", "preparing_model" | "cancelled" | "failed")
+            | ("preparing_model", "loading" | "failed" | "cancelled")
+            | ("loading", "running" | "failed" | "cancelled")
+            | ("running", "finishing" | "failed" | "cancelled")
+            | ("finishing", "succeeded" | "failed" | "cancelled")
+    )
+}
+
+/// The AI state of a job: class, result key, phase, attempts and failure.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobState {
+    pub class: String,
+    pub cache_key: Option<String>,
+    pub phase: String,
+    pub attempts: i32,
+    pub failure: Option<String>,
+}
+
+/// One recorded phase change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhaseRow {
+    pub seq: i32,
+    pub from: String,
+    pub to: String,
+    pub failure: Option<String>,
+    pub at: i64,
+}
+
+/// The result of a compare-and-set on a job's phase.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PhaseResult {
+    /// Done; the state after the change.
+    Changed(JobState),
+    /// The job was not in the expected phase; this is the phase it is in.
+    Stale { current: String },
+    /// No job for that task.
+    NoJob,
+}
+
 const SOURCE_TRUSTS: [&str; 5] = ["canonical", "validated", "attributed", "unverified", "blocked"];
 const SOURCE_STATUSES: [&str; 6] = ["ok", "temporarily_unreachable", "permanently_unreachable", "discontinued", "archived", "withdrawn"];
 const FORMATS: [&str; 6] = ["onnx", "safetensors", "gguf", "pickle", "hdf5", "unknown"];
@@ -150,6 +206,7 @@ pub struct LicenseAcceptance {
     pub commercial_warning: String,
 }
 
+#[derive(Clone)]
 pub struct AiStore {
     store: Store,
 }
@@ -165,6 +222,51 @@ const ACCEPT_COLS: &str =
 
 fn corrupt(id: &str, e: impl std::fmt::Display) -> StoreError {
     StoreError::Corrupt { id: id.to_owned(), detail: e.to_string() }
+}
+
+fn state_from(row: &Row) -> Result<JobState, StoreError> {
+    let get = |e: tokio_postgres::Error| corrupt("ai.job", e);
+    Ok(JobState {
+        class: row.try_get("class").map_err(get)?,
+        cache_key: row.try_get("cache_key").map_err(get)?,
+        phase: row.try_get("phase").map_err(get)?,
+        attempts: row.try_get("attempts").map_err(get)?,
+        failure: row.try_get("failure").map_err(get)?,
+    })
+}
+
+/// Update the job's phase and add the history row, inside the caller's transaction (the job row is locked).
+async fn record_phase(
+    tx: &tokio_postgres::Transaction<'_>,
+    id: &str,
+    task_id: &str,
+    from: &str,
+    to: &str,
+    failure: Option<&str>,
+    attempts: Option<i32>,
+) -> Result<(), StoreError> {
+    let seq: i32 = tx
+        .query_one("SELECT COALESCE(max(seq), 0) + 1 FROM ai.job_phase WHERE job_id = $1::text::uuid", &[&id])
+        .await
+        .map_err(cfa4_store::ext::postgres_error)?
+        .try_get(0)
+        .map_err(cfa4_store::ext::postgres_error)?;
+    if seq > MAX_PHASE_ROWS {
+        return Err(StoreError::Query { detail: format!("a job has at most {MAX_PHASE_ROWS} phase changes") });
+    }
+    tx.execute(
+        "UPDATE ai.job SET phase = $2, failure = $3, attempts = COALESCE($4, attempts), updated_at = now() WHERE task_id = $1",
+        &[&task_id, &to, &failure, &attempts],
+    )
+    .await
+    .map_err(cfa4_store::ext::postgres_error)?;
+    tx.execute(
+        "INSERT INTO ai.job_phase (job_id, seq, from_phase, to_phase, failure) VALUES ($1::text::uuid, $2, $3, $4, $5)",
+        &[&id, &seq, &from, &to, &failure],
+    )
+    .await
+    .map_err(cfa4_store::ext::postgres_error)?;
+    Ok(())
 }
 
 fn job_from(row: &Row) -> Result<AiJob, StoreError> {
@@ -281,6 +383,132 @@ impl AiStore {
         let client = cfa4_store::ext::client(&self.store).await?;
         let row = client.query_opt(&format!("SELECT {JOB_COLS} FROM ai.job WHERE task_id = $1"), &[&task_id]).await.map_err(cfa4_store::ext::postgres_error)?;
         row.as_ref().map(job_from).transpose()
+    }
+
+    /// Record the class and the result key of a job (once the spec is known). `false`: no job.
+    pub async fn set_job_profile(&self, task_id: &str, class: &str, cache_key: &str) -> Result<bool, StoreError> {
+        check_text("task id", task_id, 1, 256)?;
+        one_of("class", class, &JOB_CLASSES)?;
+        check_sha256("cache key", cache_key)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let n = client
+            .execute("UPDATE ai.job SET class = $2, cache_key = $3, updated_at = now() WHERE task_id = $1", &[&task_id, &class, &cache_key])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(n == 1)
+    }
+
+    /// The AI state of the job of a task.
+    pub async fn job_state(&self, task_id: &str) -> Result<Option<JobState>, StoreError> {
+        check_text("task id", task_id, 1, 256)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let row = client
+            .query_opt("SELECT class, cache_key, phase, attempts, failure FROM ai.job WHERE task_id = $1", &[&task_id])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        row.as_ref().map(state_from).transpose()
+    }
+
+    /// Change the phase of a job from `expected_from` to `to`, in one transaction under a row lock,
+    /// and record the change. A job that is in another phase is left alone (`Stale`), so two
+    /// supervisors can never both move it. `failure` is needed for `failed` and refused otherwise.
+    pub async fn advance_phase(&self, task_id: &str, expected_from: &str, to: &str, failure: Option<&str>) -> Result<PhaseResult, StoreError> {
+        check_text("task id", task_id, 1, 256)?;
+        one_of("phase", expected_from, &JOB_PHASES)?;
+        one_of("phase", to, &JOB_PHASES)?;
+        if (to == "failed") != failure.is_some() {
+            return Err(StoreError::Query { detail: "a failure kind goes with the phase `failed` and only with it".into() });
+        }
+        if let Some(f) = failure {
+            one_of("failure", f, &FAILURE_KINDS)?;
+        }
+        if !phase_follows(expected_from, to) {
+            return Err(StoreError::Query { detail: format!("phase `{to}` may not follow `{expected_from}`") });
+        }
+        let mut client = cfa4_store::ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(cfa4_store::ext::postgres_error)?;
+        let Some(row) = tx
+            .query_opt("SELECT id::text AS id, phase FROM ai.job WHERE task_id = $1 FOR UPDATE", &[&task_id])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?
+        else {
+            return Ok(PhaseResult::NoJob);
+        };
+        let id: String = row.try_get("id").map_err(cfa4_store::ext::postgres_error)?;
+        let current: String = row.try_get("phase").map_err(cfa4_store::ext::postgres_error)?;
+        if current != expected_from {
+            return Ok(PhaseResult::Stale { current });
+        }
+        record_phase(&tx, &id, task_id, expected_from, to, failure, None).await?;
+        let state = tx
+            .query_one("SELECT class, cache_key, phase, attempts, failure FROM ai.job WHERE task_id = $1", &[&task_id])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        let state = state_from(&state)?;
+        tx.commit().await.map_err(cfa4_store::ext::postgres_error)?;
+        Ok(PhaseResult::Changed(state))
+    }
+
+    /// Start a failed job again (a new attempt): `failed` to `pending`, `attempts + 1`, in one
+    /// transaction. Refused when it has had `max_attempts` already. Whether the failure kind may be
+    /// retried at all is the Job Manager's policy (`FailureKind::retryable`), not decided here.
+    pub async fn restart_job(&self, task_id: &str, max_attempts: i32) -> Result<PhaseResult, StoreError> {
+        check_text("task id", task_id, 1, 256)?;
+        if !(1..=64).contains(&max_attempts) {
+            return Err(StoreError::Query { detail: "max attempts must be 1..=64".into() });
+        }
+        let mut client = cfa4_store::ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(cfa4_store::ext::postgres_error)?;
+        let Some(row) = tx
+            .query_opt("SELECT id::text AS id, phase, attempts FROM ai.job WHERE task_id = $1 FOR UPDATE", &[&task_id])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?
+        else {
+            return Ok(PhaseResult::NoJob);
+        };
+        let id: String = row.try_get("id").map_err(cfa4_store::ext::postgres_error)?;
+        let current: String = row.try_get("phase").map_err(cfa4_store::ext::postgres_error)?;
+        let attempts: i32 = row.try_get("attempts").map_err(cfa4_store::ext::postgres_error)?;
+        if current != "failed" {
+            return Ok(PhaseResult::Stale { current });
+        }
+        if attempts >= max_attempts {
+            return Err(StoreError::Query { detail: format!("the job has had its {max_attempts} attempts") });
+        }
+        record_phase(&tx, &id, task_id, "failed", "pending", None, Some(attempts + 1)).await?;
+        let state = tx
+            .query_one("SELECT class, cache_key, phase, attempts, failure FROM ai.job WHERE task_id = $1", &[&task_id])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        let state = state_from(&state)?;
+        tx.commit().await.map_err(cfa4_store::ext::postgres_error)?;
+        Ok(PhaseResult::Changed(state))
+    }
+
+    /// Every phase change of the job of a task, oldest first.
+    pub async fn phase_history(&self, task_id: &str) -> Result<Vec<PhaseRow>, StoreError> {
+        check_text("task id", task_id, 1, 256)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT p.seq, p.from_phase, p.to_phase, p.failure, (extract(epoch from p.at) * 1000)::bigint AS at_ms \
+                 FROM ai.job_phase p JOIN ai.job j ON j.id = p.job_id WHERE j.task_id = $1 ORDER BY p.seq",
+                &[&task_id],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter()
+            .map(|r| {
+                let get = |e: tokio_postgres::Error| corrupt(task_id, e);
+                Ok(PhaseRow {
+                    seq: r.try_get("seq").map_err(get)?,
+                    from: r.try_get("from_phase").map_err(get)?,
+                    to: r.try_get("to_phase").map_err(get)?,
+                    failure: r.try_get("failure").map_err(get)?,
+                    at: r.try_get("at_ms").map_err(get)?,
+                })
+            })
+            .collect()
     }
 
     /// Record the project version Preview and/or Apply used; `None` leaves a value as it is.
