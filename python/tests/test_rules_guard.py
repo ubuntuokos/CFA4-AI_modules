@@ -1194,3 +1194,38 @@ def test_make_cache_comments_and_quoted_shell_key(tmp_path: Path, path: str, tex
 def test_decoded_comments_and_gh_downloads(tmp_path: Path, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": text})
     assert _rules(repo) == rules
+
+
+W = "jobs:\n  a:\n    steps:\n      - run: "
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"echo x\\\\ #tag; curl https://example.org/ffmpeg.tar.xz"\n', ["R5.11"]),
+        (W + '"echo x #tag; curl https://example.org/ffmpeg.tar.xz"\n', []),
+        (W + '\'out="$(echo " #tag")"; curl https://example.org/ffmpeg.tar.xz\'\n', ["R5.11"]),
+        (W + "'out=\"$(echo x)\" #tag; curl https://example.org/ffmpeg.tar.xz'\n", []),
+        (W + "\"gh release download v1 -D 'ffmpeg\\ncache' -R ubuntuokos/CFA--ffmpeg\"\n", []),
+        (W + '"gh release download v1 -D ffmpeg\\ncache -R ubuntuokos/CFA--ffmpeg"\n', ["R5.11"]),
+        (W + "'\"gh\" release download v1 -R evil/ffmpeg -p x'\n", ["R5.11"]),
+        (W + "\"'gh' release download v1 -R evil/ffmpeg -p x\"\n", ["R5.11"]),
+        (W + "'g\\h release download v1 -R evil/ffmpeg -p x'\n", ["R5.11"]),
+        (W + "'echo \"gh\" release download v1 -R evil/ffmpeg'\n", []),
+    ],
+    ids=[
+        "escaped-space-keeps-hash-in-word",
+        "real-comment-still-blanked",
+        "substitution-has-own-quotes",
+        "comment-after-substitution-blanked",
+        "quoted-newline-in-gh-argument",
+        "unquoted-newline-ends-gh-command",
+        "double-quoted-gh-name",
+        "single-quoted-gh-name",
+        "escaped-gh-name",
+        "printed-quoted-gh-name",
+    ],
+)
+def test_comment_words_substitutions_and_quoted_gh(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules

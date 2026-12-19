@@ -469,12 +469,59 @@ def decoded_line(line: str) -> tuple[str, list[int]]:
 def blank_shell_comments(text: str) -> str:
     """`text` (shell lines) with each comment, a `#` starting a word outside quotes up to the end of its line,
     replaced by spaces of the same length, so that its URLs and names are not searched and indexes stay the
-    same. One linear scan."""
+    same. One linear scan. An escaped character belongs to its word (`x\\ #tag` has no comment), and a
+    `$(…)` has its own quote state (`"$(echo " #tag")"`: the `#` is quoted inside the substitution)."""
     out = list(text)
     quote = ""
+    # The quote state and the open parentheses outside each `$(` that is still open.
+    frames: list[tuple[str, int]] = []
+    parens = 0
+    escaped = -1  # index of the last character taken literally by a backslash
     i = 0
     n = len(text)
     while i < n:
+        char = text[i]
+        if char == "\\" and quote != "'":
+            escaped = i + 1
+            i += 2
+            continue
+        if quote == "'":
+            if char == "'":
+                quote = ""
+        elif char == "$" and text.startswith("$(", i) and len(frames) < MAX_NESTING:
+            frames.append((quote, parens))
+            quote = ""
+            parens = 0
+            i += 2
+            continue
+        elif quote == '"':
+            if char == '"':
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif char == "(":
+            parens += 1
+        elif char == ")":
+            if parens:
+                parens -= 1
+            elif frames:
+                quote, parens = frames.pop()
+        elif char == "#" and (i == 0 or (i - 1 != escaped and (text[i - 1].isspace() or text[i - 1] in ";&|()<>"))):
+            stop = text.find("\n", i)
+            stop = n if stop < 0 else stop
+            out[i:stop] = " " * (stop - i)
+            i = stop
+            continue
+        i += 1
+    return "".join(out)
+
+
+def command_line_end(text: str, start: int, end: int) -> int:
+    """The index of the first newline in `text[start:end]` outside quotes and not escaped (a newline inside
+    `'ffmpeg\\ncache'` is part of the argument), or `end`."""
+    quote = ""
+    i = start
+    while i < end:
         char = text[i]
         if char == "\\" and quote != "'":
             i += 2
@@ -484,14 +531,36 @@ def blank_shell_comments(text: str) -> str:
                 quote = ""
         elif char in "'\"":
             quote = char
-        elif char == "#" and (i == 0 or text[i - 1].isspace() or text[i - 1] in ";&|()<>"):
-            stop = text.find("\n", i)
-            stop = n if stop < 0 else stop
-            out[i:stop] = " " * (stop - i)
-            i = stop
-            continue
+        elif char == "\n":
+            return i
         i += 1
-    return "".join(out)
+    return end
+
+
+def shell_unquoted(text: str) -> tuple[str, list[int]]:
+    """`text` with its quote characters and escaping backslashes removed, as the shell joins a word
+    (`"gh"`, `'gh'` and `g\\h` are all `gh`), and for each kept character its index in `text`."""
+    kept: list[str] = []
+    source: list[int] = []
+    quote = ""
+    i = 0
+    n = len(text)
+    while i < n:
+        char = text[i]
+        if char == "\\" and quote != "'" and i + 1 < n:
+            kept.append(text[i + 1])
+            source.append(i + 1)
+            i += 2
+            continue
+        if quote and char == quote:
+            quote = ""
+        elif not quote and char in "'\"":
+            quote = char
+        else:
+            kept.append(char)
+            source.append(i)
+        i += 1
+    return "".join(kept), source
 
 
 # Characters that never change the scanner's state inside or at the start of a word.
@@ -1374,14 +1443,19 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
         # They are searched in the decoded view too (`"\\x67h release download …"` runs gh).
         words = command_words(view)
-        downloads = list(GH_DOWNLOAD.finditer(view)) if line_names_ffmpeg else []
-        printed = printed_at(words, [dl.start() for dl in downloads])
-        for index, dl in enumerate(downloads):
+        # The command name is searched as the shell joins it (`"gh"`, `'gh'`, `g\\h` run gh), and each match
+        # is mapped back to the view.
+        joined, joined_source = shell_unquoted(view) if line_names_ffmpeg else ("", [])
+        downloads = [(joined_source[m.start()], joined_source[m.end() - 1] + 1) for m in GH_DOWNLOAD.finditer(joined)]
+        printed = printed_at(words, [start for start, _ in downloads])
+        for index, (dl_start, dl_end) in enumerate(downloads):
             # A gh command's arguments end at the next `gh release download` at the latest, so every part of
             # the line is read once (linear in the number of commands, not quadratic).
-            end = downloads[index + 1].start() if index + 1 < len(downloads) else len(view)
-            args = view[dl.end() : end].split("\n", 1)[0]  # a decoded newline ends the command
-            quoted = words[dl.start() : dl.end()] != view[dl.start() : dl.end()]
+            end = downloads[index + 1][0] if index + 1 < len(downloads) else len(view)
+            end = max(end, dl_end)
+            # A decoded newline ends the command, unless it is quoted or escaped (part of an argument).
+            args = view[dl_end : command_line_end(view, dl_end, end)]
+            quoted = words[dl_start:dl_end] != view[dl_start:dl_end]
             if quoted and printed[index]:
                 continue
             repo, tag = gh_download_args(args)
