@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::Engine as _;
+use cfa4_ctx::{Budget, CtxRef, MemoryCtxStore, Outcome};
 use cfa4_engine::Session;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -36,6 +37,27 @@ fn join_error(e: tokio::task::JoinError) -> AutomationError {
 pub struct Cfa4Mcp {
     backend: Arc<Backend>,
     tool_router: ToolRouter<Self>,
+    /// Output budget and handle store; `None` (the default) leaves every result unchanged.
+    ctx: Option<Arc<CtxState>>,
+}
+
+/// The Context Mode state of one MCP process (plan CFA4-APP-CONTEXT-MODE-001 §4.1): handles live
+/// only as long as the process; durable storage is the plan's C2.
+struct CtxState {
+    budget: Budget,
+    store: Mutex<MemoryCtxStore>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct CtxGetParams {
+    /// The `ctx://…` handle from a digest (the bare 16-character id works too).
+    pub r#ref: String,
+    /// Byte offset to start at (default 0).
+    #[serde(default)]
+    pub offset: Option<usize>,
+    /// Most bytes to return (default: half the output budget).
+    #[serde(default)]
+    pub limit: Option<usize>,
 }
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
@@ -197,11 +219,53 @@ fn wrap(r: Result<Value, AutomationError>) -> Result<CallToolResult, McpError> {
 }
 
 impl Cfa4Mcp {
+    /// The tool router without `ctx_get`, which only exists while a budget is on.
+    fn base_router() -> ToolRouter<Self> {
+        let mut r = Self::tool_router();
+        r.remove_route("ctx_get");
+        r
+    }
     pub fn headless(session: Session) -> Self {
-        Self { backend: Arc::new(Backend::Headless(Arc::new(Mutex::new(session)))), tool_router: Self::tool_router() }
+        Self { backend: Arc::new(Backend::Headless(Arc::new(Mutex::new(session)))), tool_router: Self::base_router(), ctx: None }
     }
     pub fn bridge(addr: &str) -> Result<Self, AutomationError> {
-        Ok(Self { backend: Arc::new(Backend::Bridge(Arc::new(BridgeClient::new(addr)?))), tool_router: Self::tool_router() })
+        Ok(Self { backend: Arc::new(Backend::Bridge(Arc::new(BridgeClient::new(addr)?))), tool_router: Self::base_router(), ctx: None })
+    }
+    /// Turn on the output budget: a text result above `bytes` is replaced by a digest and a
+    /// `ctx://` handle (read back with `ctx_get` or `resources/read`). Off by default.
+    pub fn with_budget(mut self, bytes: usize) -> Result<Self, AutomationError> {
+        let budget = Budget::new(bytes).map_err(|e| AutomationError::BadRequest(e.to_string()))?;
+        self.ctx = Some(Arc::new(CtxState { budget, store: Mutex::new(MemoryCtxStore::new(cfa4_ctx::DEFAULT_STORE_BYTES)) }));
+        self.tool_router = Self::tool_router();
+        Ok(self)
+    }
+
+    /// Replace over-budget text blocks of a tool result by their digest. Images and results
+    /// under the budget are untouched; so is `ctx_get`, which is paged by its own limit.
+    fn budgeted(&self, resp: rmcp::model::CallToolResponse) -> rmcp::model::CallToolResponse {
+        let Some(ctx) = &self.ctx else { return resp };
+        let rmcp::model::CallToolResponse::Complete(mut r) = resp else { return resp };
+        let is_error = r.is_error == Some(true);
+        let mut store = ctx.store.lock().unwrap_or_else(PoisonError::into_inner);
+        for block in &mut r.content {
+            if let Content::Text(t) = block
+                && let Outcome::Digest { text, .. } = cfa4_ctx::apply(ctx.budget, &mut store, is_error, &t.text)
+            {
+                t.text = text;
+            }
+        }
+        r.into()
+    }
+
+    /// One page of a stored output as the JSON `ctx_get` and `ctx://` reads return.
+    fn ctx_page(&self, uri: &str, offset: Option<usize>, limit: Option<usize>) -> Result<Value, AutomationError> {
+        let ctx = self.ctx.as_ref().ok_or_else(|| AutomationError::BadRequest("output budget is off (start the server with --budget)".into()))?;
+        let r = CtxRef::parse(uri).map_err(|e| AutomationError::BadRequest(e.to_string()))?;
+        let page = {
+            let mut store = ctx.store.lock().unwrap_or_else(PoisonError::into_inner);
+            store.get(&r, offset.unwrap_or(0), limit.unwrap_or(ctx.budget.bytes() / 2)).map_err(|e| AutomationError::BadRequest(e.to_string()))?
+        };
+        Ok(json!({"ref": r.uri(), "offset": page.offset, "total": page.total, "next": page.next, "text": page.text}))
     }
 
     pub async fn serve_stdio(self) -> Result<(), AutomationError> {
@@ -384,6 +448,15 @@ impl Cfa4Mcp {
     )]
     async fn doc_inspect(&self) -> Result<CallToolResult, McpError> {
         wrap(self.document().await)
+    }
+
+    #[tool(
+        title = "Read a stored output",
+        description = "Read back a large tool output that was replaced by a digest and a ctx:// handle: {ref, offset?, limit?} returns one page {ref, offset, total, next, text}; pass `next` as offset for the following page. Only exists while the server runs with --budget.",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn ctx_get(&self, Parameters(p): Parameters<CtxGetParams>) -> Result<CallToolResult, McpError> {
+        wrap(self.ctx_page(&p.r#ref, p.offset, p.limit))
     }
 
     #[tool(
@@ -641,11 +714,13 @@ impl ServerHandler for Cfa4Mcp {
         {
             let params = a.get("params").cloned().filter(Value::is_object).unwrap_or_else(|| json!({}));
             if crate::long_job::is_long(id, &params) {
-                return Ok(self.run_long(id, params, &context).await.into());
+                return Ok(self.budgeted(self.run_long(id, params, &context).await.into()));
             }
         }
+        let is_ctx_get = request.name == "ctx_get";
         let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
-        self.tool_router.call(tcc).await
+        let resp = self.tool_router.call(tcc).await?;
+        Ok(if is_ctx_get { resp } else { self.budgeted(resp) })
     }
 
     async fn list_resources(
@@ -676,6 +751,12 @@ impl ServerHandler for Cfa4Mcp {
         context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<rmcp::model::ReadResourceResponse, McpError> {
         let v = match request.uri.as_str() {
+            u if u.starts_with(cfa4_ctx::SCHEME) => {
+                let q = |k: &str| {
+                    u.split_once('?').and_then(|(_, q)| q.split('&').find_map(|kv| kv.strip_prefix(k)?.strip_prefix('='))).and_then(|v| v.parse::<usize>().ok())
+                };
+                self.ctx_page(u, q("offset"), q("limit"))
+            }
             DOCUMENT_URI => self.document().await,
             COMMANDS_URI => self.run("command.list", json!({})).await,
             other => return Err(McpError::resource_not_found(format!("resource not found: {other}"), None)),
@@ -750,10 +831,13 @@ mod tests {
 
     impl Client {
         fn start(s: Session) -> Self {
+            Self::start_with(Cfa4Mcp::headless(s))
+        }
+        fn start_with(server: Cfa4Mcp) -> Self {
             use tokio::io::AsyncBufReadExt;
             let (tx, server_in) = tokio::io::duplex(1 << 22);
             let (server_out, rx) = tokio::io::duplex(1 << 22);
-            tokio::spawn(Cfa4Mcp::headless(s).serve_io(server_in, server_out));
+            tokio::spawn(server.serve_io(server_in, server_out));
             Self { tx, rx: tokio::io::BufReader::new(rx).lines() }
         }
         async fn send(&mut self, line: &str) {
@@ -817,6 +901,70 @@ mod tests {
         }
         let ro = |n: &str| tools.iter().find(|t| t["name"] == n).map(|t| t["annotations"]["readOnlyHint"].clone());
         assert_eq!((ro("command_list"), ro("command_run")), (Some(json!(true)), Some(json!(false))));
+    }
+
+    fn text_of(r: &Value) -> String {
+        r["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn without_a_budget_nothing_changes_and_ctx_get_is_absent() {
+        let mut c = Client::start(demo());
+        c.init().await;
+        let r = c.ask(json!({"jsonrpc":"2.0","id":1,"method":"tools/list"})).await;
+        assert!(!r["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "ctx_get"), "{r}");
+        let r = c.call(2, "command_list", json!({})).await;
+        assert!(text_of(&r).len() > 10_000 && !text_of(&r).contains("ctx://"));
+        let r = c.ask(json!({"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"ctx://0123456789abcdef"}})).await;
+        assert!(r["error"].is_object(), "{r}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_budget_digests_big_results_and_ctx_get_reads_them_back() {
+        let mut plain = Client::start(demo());
+        plain.init().await;
+        let full = text_of(&plain.call(1, "command_list", json!({})).await);
+
+        let mut c = Client::start_with(Cfa4Mcp::headless(demo()).with_budget(2000).unwrap());
+        c.init().await;
+        let r = c.ask(json!({"jsonrpc":"2.0","id":1,"method":"tools/list"})).await;
+        assert!(r["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "ctx_get"), "{r}");
+        // small results pass unchanged
+        let small = text_of(&c.call(2, "command_list", json!({"filter": "timeline.razor"})).await);
+        assert!(small.contains("timeline.razor") && !small.contains("ctx://"), "{small}");
+        // a big one becomes a digest within the budget, with a handle
+        let digest = text_of(&c.call(3, "command_list", json!({})).await);
+        assert!(digest.len() <= 2000 && full.len() > 10_000, "{} {}", digest.len(), full.len());
+        let d: Value = serde_json::from_str(&digest).unwrap();
+        let uri = d["digest"]["ctx"].as_str().unwrap().to_string();
+        // pages come back exactly, in order
+        let (mut got, mut at) = (String::new(), 0u64);
+        loop {
+            let p: Value = serde_json::from_str(&text_of(&c.call(4, "ctx_get", json!({"ref": uri, "offset": at, "limit": 7000})).await)).unwrap();
+            got.push_str(p["text"].as_str().unwrap());
+            match p["next"].as_u64() {
+                Some(n) => at = n,
+                None => break,
+            }
+        }
+        assert_eq!(got, full);
+        // the same through a resource read
+        let r = c.ask(json!({"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri": format!("{uri}?offset=0&limit=50")}})).await;
+        let p: Value = serde_json::from_str(r["result"]["contents"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(p["text"].as_str().unwrap(), &full[..50], "{r}");
+        // a bad handle is an error result, not a crash
+        let r = c.call(6, "ctx_get", json!({"ref": "nope"})).await;
+        assert_eq!(r["result"]["isError"], true, "{r}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_big_error_keeps_its_message_under_a_budget() {
+        let mut c = Client::start_with(Cfa4Mcp::headless(demo()).with_budget(512).unwrap());
+        c.init().await;
+        let r = c.call(1, "command_run", json!({"id": "no.such.command", "params": {"pad": "x".repeat(5000)}})).await;
+        assert_eq!(r["result"]["isError"], true, "{r}");
+        assert!(text_of(&r).contains("no.such.command"), "{r}");
+        assert!(Cfa4Mcp::headless(demo()).with_budget(10).is_err());
     }
 
     /// Strict arguments, malformed JSON, batch, doc_inspect and render_preview over the raw line

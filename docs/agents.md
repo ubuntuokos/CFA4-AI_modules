@@ -14,7 +14,19 @@ CFA4 from an agent. Part 2 covers developing CFA4 as an agent.
 | Headless | `cfa4-cli mcp --demo` or `--project p.fcproj` (neither = empty project) | an in-process engine session, no window |
 | Bridge | `cfa4-cli mcp --bridge 127.0.0.1:9876` | the running desktop app started with `cfa4 --control 9876` |
 
-Headless mode also takes `--data-dir DIR` (user presets). Any other option is rejected (exit 2):
+Headless mode also takes `--data-dir DIR` (user presets).
+
+**Output budget (Context Mode C1, off by default).** `cfa4-cli mcp --budget BYTES` (256 to 16 MiB, both
+modes) keeps big tool results out of the model's context. A text result up to `BYTES` passes
+unchanged. A bigger one is replaced by a digest of at most `BYTES`: the kind (`json`, `text`,
+`error`), the size, a `ctx://<id>` handle and a preview (the shape of a JSON value; head and tail of a
+log or an error, so an error message is never lost). The full text stays in the server's memory
+(least recently used out, 64 MiB at most) and is read back with the `ctx_get` tool
+(`{ref, offset?, limit?}`) or `resources/read` of `ctx://<id>?offset=&limit=`. Handles live only as
+long as the MCP process. `ctx_get` is not an engine command: it reads the server's own state
+(documented exception, [ADR 0017](adr/ADR-0017-context-budget.md) D6). Without `--budget` the tool
+does not exist and nothing changes. Plan: [`CFA4-APP-CONTEXT-MODE-001`](plans/CFA4-APP-CONTEXT-MODE-001-1.0.md) §4.1,
+placement [1.1 FINAL](plans/CFA4-APP-CONTEXT-MODE-001-1.1-FINAL.md). Any other option is rejected (exit 2):
 there are no folder-confinement flags such as `--automation-read-root`, so the server can read
 and write wherever the user can.
 
