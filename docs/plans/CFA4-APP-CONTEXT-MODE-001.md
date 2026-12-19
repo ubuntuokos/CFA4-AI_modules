@@ -1,3 +1,18 @@
+# CFA4-APP-CONTEXT-MODE-001 – projektfájl (egy projekt, egy tervfájl; R1.14b)
+
+**Elsőbbség (CFA4-PLANS-DUPLIKACIO-001, 10. fejezet 2.7, István jóváhagyta 2026-12-19):** ahol a fejezetek eltérnek, a **2. fejezet (1.1-FINAL, 2026-12-13)** érvényes; az 1. fejezet 69. sora ezzel felülírt (a megvalósítás helye a CFA4-AI_modules). A C1 nem indul, amíg a SYNC-1 be nem olvadt (D-C). A fejezetek szövege változatlan, csak a fájl lett egy.
+
+**Fejezetek:**
+1. 1.0 (VÉGLEGES, 2026-11-28)
+2. 1.1-FINAL: a megvalósítás helye (2026-12-13)
+3. DATA-PG-JAVASLAT (C0)
+
+**Hivatkozás az editorból:** a CFA4-editor 1.0 és DATA-PG fájlja helyén rövid hivatkozó fájl áll erre a fájlra (az editor szál végzi).
+
+---
+
+# 1. fejezet – 1.0 (korábbi fájl: `CFA4-APP-CONTEXT-MODE-001.md`)
+
 # CFA4-APP-CONTEXT-MODE-001 – Context Mode-szerű képesség a CFA4 alkalmazásban (ellenőrzés és javított terv), VÉGLEGES 1.0
 
 > **Állapot:** VÉGLEGES 1.0, jóváhagyta István (ubuntuokos) 2026-11-28-án (D1–D9 az ajánlás szerint; a „véglegesítsd, és utána kezdheted a fejlesztést” utasítással). Ez a szöveg a 0.3 változata; a 0.1–0.3 a munkamenet előzménye, a repóban ez a fájl az irányadó (`docs/coordination.md` §2.11).
@@ -66,7 +81,7 @@ Jelölés: ✔ igaz · ✘ téves · ◐ részben igaz / pontosítandó · ＋ h
 | 23 | Az egész projekt-JSON felemészti a kis modell kontextusát | **nem mért** | Sehol nincs feljegyezve tényleges kimenet-méret. A `crates/automation/src/server.rs` egyetlen méretkorlátja a képméret (`max_side`), szöveges kimenetre nincs. Mérni kell (§7) |
 | 24 | `docs/coordination.md` §2.11 szerint terv a `docs/plans/`-ba, PR-rel | ✔ | A 0.1 helyesen jelzi az ellentmondást a tulajdonosi szabállyal. **Megoldandó**, lásd §9 D7 |
 | ＋ | SDK-hatás | ＋ | A `CFA4-sdk` (MIT OR Apache-2.0, worker-protokoll) **nem érintett**: a ctx nem worker és nem része a protokollnak. Kisebb dokumentációs eltérés: az SDK README „10 állapotot” említ, a `host.schema.json` 12-t sorol fel. Ezt itt nem javítjuk |
-| ＋ | `CFA4-AI_modules` repó | ＋ | **Nem érintett és nem ide kerül.** Régebbi (2026-11-16), a `store` itt még csak PG-1 állapotú (nincs `ai`, `cache`, `mirror`). A ctx kódja a `CinemaFundArchitecture4`-be kerülne (ott él a teljes `store`, az `automation` és az `engine`) |
+| ＋ | `CFA4-AI_modules` repó | ＋ | **Nem érintett és nem ide kerül.** Régebbi (2026-11-16), a `store` itt még csak PG-1 állapotú (nincs `ai`, `cache`, `mirror`). A ctx kódja a `CinemaFundArchitecture4`-be kerülne (ott él a teljes `store`, az `automation` és az `engine`) | **(felülírva: 1.1 D-A, 2026-12-13: a ctx kódja a CFA4-AI_modules-ba kerül)**
 | ＋ | Projekt-revízió | ＋ | A motor `Session.revision` számlálót és `Event::ProjectChanged{revision}` eseményt ad (`commands.rs:1343–1347`). A C4 ellenőrzőpontja erre köthető |
 | ＋ | Mentés/biztonsági másolat | ＋ | `CFA4-DATA-PG-001` R7/P9: élő RPO ≤ 5 s, napi külső mentés RPO 24 óra; a D-14 szerint az `mi` és a `cache` **benne van** a mentésben, ha a méret engedi. A ctx tartalma (hibalogok, átiratok, projektnevek) érzékeny lehet, ezért alapból **ne** kerüljön a mentésbe (§6, D9) |
 | ＋ | Sémaszabályok (DATA-PG §6) | ＋ | Minden sémának pontosan egy migrációs eszköze van; **sémák közötti idegen kulcs nincs**, a hivatkozás UUID, az épséget alkalmazásszintű ellenőrzés adja; a `cfa4-db-setup migrate` egy belépési pont, rögzített sorrendben. A ctx-nek is így kell (nincs FK a `tasks`-ra) |
@@ -208,3 +223,91 @@ A terv jóváhagyva; a C0 a `claude/project-thread-ht1ub6` ágon fut. Kódválto
 - A donor kódját szándékosan nem olvastam; a donorról szóló állítások a `README.md`, `LICENSE` és `package.json` szövegén alapulnak (2026-11-28). A donor mérései önbevallottak.
 - Nem néztem végig minden inspect-parancs paraméterezését (§4.2 hatóköre C0-ban dől el), és az `audit.*` parancsok hiányát a crate leírásából és forrásából, nem teljes kereséssel állapítottam meg.
 - A `CFA4-MEDIA-INTELLIGENCE-001` (FINAL 2.0, 266 sor) és a `CFA4-DATA-PG-001` (1.0, 644 sor) szövegét a 0.3-hoz **teljes egészében elolvastam**. A DATA-PG által hivatkozott többi dokumentumot (TASKSTORE-PG-001, EVENT-FABRIC, ADR-0009, KDENLIVE-terv) nem olvastam végig.
+
+
+---
+
+# 2. fejezet – 1.1-FINAL (korábbi fájl: `CFA4-APP-CONTEXT-MODE-001.md`)
+
+# CFA4-APP-CONTEXT-MODE-001 1.1 FINAL: a megvalósítás helye
+
+Állapot: FINAL, jóváhagyva (István, 2026-12-13: "a javaslataimat elfogadom, véglegesítsd őket"). Döntés: az AI helye a ubuntuokos/CFA4-AI_modules. Nincs PR; a repóba kerülés (docs/plans, R1.14a) külön István-jóváhagyásra vár.
+
+## 1. Mi változik az 1.0-hoz képest
+Az 1.0 69. sora szerint a `cfa4-ctx` és az MCP-oldali kód a fő repóba (CFA4-editor) kerülne. Az új döntés szerint az AI-alkalmazások, köztük a Context Mode (`cfa4-ctx` mag, kimenet-költségvetés, `ctx://` resource, asszisztens-oldali használat) a **CFA4-AI_modules** repóba kerülnek. A terv többi része (C0–C3 sorrend, ADR 0017 szerinti költségvetés, PG 18, "kód csak külön engedéllyel") változatlan.
+
+## 2. Ami az editorban marad (nem AI)
+- C0 már beolvasztott anyaga: ADR 0017, mérés, OOM-fix (`edit_group`). Ez motor- és dokumentációs rész, nem költözik.
+- Az `engine` (L4) parancsai, köztük a `sequence.inspect` szűrés (C1b): motor-módosítás, az editorban készül (a mérés: 200 klipnél 417 KB kimenet; ma csak `{"item":id?}` paraméter van). A Context Mode ezt fogyasztja.
+- Az undo (UNDO-STRUCTURE-SHARING-001) nem AI, az editorban marad.
+
+## 3. Ami az AI_modules-ba kerül
+- `cfa4-ctx` (L2, tiszta logika): kimenet-osztályozó, költségvetés-kezelő, `CtxRef`, `CtxBackend` trait.
+- Az MCP/automation oldali költségvetés-réteg és a `ctx://` resource, amennyiben az AI_modules `automation` crate-je a szinkron után megegyezik az editoréval.
+- `CtxStore` (PostgreSQL, PG 18) a `cfa4-store`-ban, `MemoryCtxStore` tartalékkal.
+- A DATA-PG-javaslat sémamódosítása (C2).
+
+## 4. Előfeltételek és kockázatok (ellenőrzendő)
+1. **Szinkron:** az AI_modules `store`, `tasks`, `speech`, `tts` crate-jei ma eltérnek az editoréitól (23, 18, 12, 3 eltérő fájl). A SYNC-1 (AI_modules #68) hozza helyre; a C1 csak ennek beolvasztása után indulhat, nyitott PR-ra nem építünk (coordination §2.1).
+2. **Réteghatár:** a motor (L4) nem függhet a `cfa4-store`-tól (L5); a ctx tiszta L2 marad, a bekötés az `apps/cfa4-cli`-ben történik. Ez a két repóban egyezően ellenőrzendő (`cargo xtask layers`).
+3. **Két repó, egy funkció:** a `sequence.inspect` szűrés (editor) és a költségvetés-réteg (AI_modules) külön PR-ban, külön gazdával halad; a C1 mérési kapuja (előtte/utána kimenet-méret) a két repó összekötött állapotán futna. Javaslat: C1b először az editorban, C1 utána az AI_modules-ban.
+4. **Gazda:** az AI_modules beolvasztását az AI_modules-szal foglalkozó gazda végzi; "Gazda: …" issue a CFA4-AI_modules-ban.
+5. **Dokumentum-helyek:** a jóváhagyott terv (1.0 + ez az 1.1) a CFA4-AI_modules `docs/plans`-ába kerül (jóváhagyás után, változatlanul, R1.14a). Az editorban lévő másolat (1.0, DATA-PG) marad, a fejlécébe csak hivatkozás kerülne, ha István kéri.
+
+## 5. Elfogadott döntések (2026-12-13)
+- D-A (elfogadva): a `cfa4-ctx` és a költségvetés-réteg az AI_modules-ba kerül.
+- D-B (elfogadva, az ajánlott ág): a `sequence.inspect` szűrés (C1b) az editorban készül (motor-módosítás, nem AI).
+- D-C (elfogadva): a C1 indulása a SYNC-1 beolvasztása után.
+
+Kód nem készül, amíg István külön nem engedélyezi a C1 indítását (és a SYNC-1 be nem olvadt).
+
+
+---
+
+# 3. fejezet – DATA-PG-JAVASLAT (korábbi fájl: `CFA4-APP-CONTEXT-MODE-001.md`)
+
+# CFA4-APP-CONTEXT-MODE-001 – javaslat a CFA4-DATA-PG-001 módosítására (C0)
+
+> **Állapot:** a tulajdonos (`ubuntuokos`) `.md` fájlban jóváhagyta, 2026-11-29; véglegesítve. A DATA-PG átvezetéséről a tulajdonos és a gazda még dönt.
+> A `CFA4-DATA-PG-001` és a `CFA4-MEDIA-INTELLIGENCE-001` szövegét ez a fájl nem módosítja. A tulajdonos és a gazda
+> együtt dönt (`docs/coordination.md` §2.8). **Már elfogadott, a javaslattól független:** a terv D4 döntése (30 napos megőrzés, a `ctx` kimarad a napi mentésből; 2026-11-28).
+> **Terv:** [`CFA4-APP-CONTEXT-MODE-001.md`](CFA4-APP-CONTEXT-MODE-001.md) · **ADR:** [ADR 0017](../adr/ADR-0017-context-budget.md)
+
+## 1. Miért kell
+
+A `ctx` munkanapló új PostgreSQL-sémát igényel. A DATA-PG szerint minden sémának egy gazdája és egy migrációs
+eszköze van, a szerepeket sémánként a §4.1 rögzíti, és a mentés rétegeit az §5.6. Az új séma ezért a DATA-PG
+három helyét érinti. A MI-vel nincs közös tábla, de a keresés elve közös.
+
+## 2. A javasolt módosítások
+
+| Hely a DATA-PG-ben | Javasolt változás | Indok |
+|---|---|---|
+| §4.2 sématérkép | Új sor: `ctx` · `cfa4-store` · fázis: C2 (a Qt6-felület befejezése után) · tartalom: munkanapló-index (esemény, job, export- és QC-napló kivonata, `ctx://` hivatkozások), megőrzési szabály · forrás: ADR 0017 | Egy gazda, egy migrációs eszköz (§6) |
+| §4.1 szerepek | `cfa4_owner_ctx`, `cfa4_app_ctx` a szokásos mintával. **A D-6 kivétel (alkalmazásoldali DDL) a `ctx`-re nem vonatkozik.** | Az alkalmazásszerep nem végez DDL-t |
+| §5.2 beállító lépés | A `pg_trgm` és az `unaccent` kiterjesztés létrehozása a `cfa4-db-setup`-ban (superuser), a pgvector 6. lépésének mintájára, `IF NOT EXISTS` | Az alkalmazás nem hoz létre kiterjesztést |
+| §5.6 mentés | Új sor: `ctx` · **alapból nincs a napi mentésben** · RTO: nincs (rövid életű előzmény) · a felhasználó bekapcsolhatja. **A D-14 mintától tudatosan eltér.** | Tartalmi titok (átirat, forgatókönyvrészlet, ügyfélnév); a `ctx` nem származtatott, nem újraépíthető |
+| §6 migráció | A `ctx` komponens a „Rust-komponensek” csoportban, a `tasks`, `ai`, `cache` után. Nincs idegen kulcs a `tasks`-ra; a task-azonosító szöveg, amíg a D-5 `uuid`-átállása nem fut | Sémák közötti idegen kulcs tilos |
+| §10 tesztek | A `ctx` migrációja oda-vissza valódi PostgreSQL 18-on a CI-ben, a DB nélküli út tesztje a `MemoryCtxStore`-ral | P15 |
+| §1.4 kiindulási állapot | Frissítendő a main-hez (`4e6f9b0b`): a `tasks` sémában már van `schedule`, `checkpoint`, `estimate`, `run_history`, `session_task`; megvan az `ai` és a `cache` séma és a `SessionMirror` | A táblázat 2026-11-15-i, elavult |
+
+## 3. A MI-vel való viszony (nincs módosítási kérés)
+
+- A `ctx` csak a saját naplójában keres (`simple` konfig, GIN, `pg_trgm`), mint a MI §6 és a DATA-PG §4.5 `mi.transcript` indexe. A `cfa4-mi-search` marad a közös, hibrid és szemantikus kereső felelőse.
+- A magyar keresési minőség a MI F0/DEV-17 magyar benchmarkjának feladata; a `ctx` az eredményét veszi át (a `hungarian` konfig opció).
+- Idővonal-hivatkozásnál a `ctx` a `cfa4-mi::TimeAnchor` típust használja (`Tick`, félig nyitott tartomány).
+- A MI §11 prompt-injection követelménye csak a MI dokumentumaira szól; az MCP-kimenetre vonatkozó követelmény felvételét az E3 és a `CFA4-SECURITY-001` tervbe a `ctx` külön javasolja (a C1 belépési feltétele).
+
+## 4. Döntés (a tulajdonos és a gazda tölti ki)
+
+| Kérdés | Ajánlás | Döntés |
+|---|---|---|
+| Felvehető-e a `ctx` séma a DATA-PG sématérképébe? | Igen, a fenti módosításokkal | a javaslatot a tulajdonos jóváhagyta (2026-11-29); a gazda döntése: _nyitott_ |
+| Marad-e a `ctx` a napi mentésen kívül? | Igen (alapból kimarad) | a tulajdonos a D4-ben 2026-11-28-án elfogadta; a DATA-PG-be vezetéséről: _nyitott_ |
+| Ki vezeti át a DATA-PG módosításait? | A gazda, külön PR-ban | _nyitott_ |
+
+
+---
+
+## Változásnapló
+- 2026-12-19: a három fájl egy projektfájllá egyesítve (CFA4-PLANS-DUPLIKACIO-001 10. fejezet 2.7); az 1.0 69. sora mellé „felülírva: 1.1 D-A (2026-12-13)”.

@@ -1,0 +1,244 @@
+//! CFA4 ONNX worker (AI-F2 WP3; layer L4; no network, no `unsafe`).
+//!
+//! The worker side of the `cfa4-ai-workers` protocol: [`serve`] reads `run`/`cancel`/`shutdown`
+//! lines and answers `ready`, `result` or `error` lines. A `run` input is one dense `f32` tensor
+//! and the model file it runs on:
+//!
+//! ```json
+//! {"modelPath": "/…/model.onnx", "modelSha256": "<64 hex>", "licenseAccepted": true,
+//!  "shape": [1, 4], "data": [1.0, -2.0, 3.0, -4.0]}
+//! ```
+//!
+//! Rules kept here:
+//! - the model file is read **once** into memory, its SHA-256 is checked against `modelSha256`
+//!   and the same bytes are loaded (no check-then-use gap); a mismatch is `model_integrity`;
+//! - `licenseAccepted` must be `true`, else `license_missing`. The worker cannot know the user's
+//!   acceptance itself: the Job Manager sets the flag only from the stored acceptance (`ai.license_acceptance`);
+//! - every number from the input is hostile: the shape product is checked, element count and model
+//!   size are bounded, unknown fields are refused (`invalid_request`);
+//! - the model is CPU-only (tract); the loaded plan stays resident for the next run on the same hash;
+//! - the worker never opens a socket and never downloads a model.
+//!
+//! A `cancel` line that arrives while a run is in progress is read after the result and ignored:
+//! the tensor runs are short, a mid-run abort belongs to the larger workers (the supervisor
+//! kills after its grace period).
+
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+
+use std::io::{BufRead, Cursor, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
+
+use cfa4_ai_workers::{FailureKind, FromWorker, MAX_LINE, PROTOCOL, ToWorker};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use tract_onnx::prelude::*;
+
+/// Largest model file accepted, in bytes.
+pub const MAX_MODEL_BYTES: u64 = 1024 * 1024 * 1024;
+/// Most elements in one input or output tensor.
+pub const MAX_ELEMENTS: usize = 16 * 1024 * 1024;
+/// Most dimensions of a tensor.
+pub const MAX_RANK: usize = 8;
+
+type Plan = Arc<TypedSimplePlan>;
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct OnnxInput {
+    model_path: String,
+    model_sha256: String,
+    license_accepted: bool,
+    shape: Vec<usize>,
+    data: Vec<f32>,
+}
+
+/// A failure of one run, in the Job Manager's terms.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RunError {
+    pub kind: FailureKind,
+    pub message: String,
+}
+
+fn err(kind: FailureKind, message: impl Into<String>) -> RunError {
+    RunError { kind, message: message.into() }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn is_sha256(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// The element count of `shape`, or an error: no zero or overflowing dimension, rank and count bounded.
+fn element_count(shape: &[usize]) -> Result<usize, RunError> {
+    if shape.is_empty() || shape.len() > MAX_RANK {
+        return Err(err(FailureKind::InvalidRequest, format!("shape needs 1..={MAX_RANK} dimensions")));
+    }
+    let mut n: usize = 1;
+    for &d in shape {
+        if d == 0 {
+            return Err(err(FailureKind::InvalidRequest, "a dimension of zero"));
+        }
+        n = n.checked_mul(d).filter(|&n| n <= MAX_ELEMENTS).ok_or_else(|| err(FailureKind::InvalidRequest, format!("more than {MAX_ELEMENTS} elements")))?;
+    }
+    Ok(n)
+}
+
+/// A worker: holds the plan of the last model resident.
+#[derive(Default)]
+pub struct OnnxWorker {
+    resident: Option<(String, Vec<usize>, Plan)>,
+}
+
+impl OnnxWorker {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Runs one job's input; the output is `{"shape": [...], "data": [...]}`.
+    pub fn run(&mut self, input: &Value) -> Result<Value, RunError> {
+        let input: OnnxInput = serde_json::from_value(input.clone()).map_err(|e| err(FailureKind::InvalidRequest, format!("input: {e}")))?;
+        if !input.license_accepted {
+            return Err(err(FailureKind::LicenseMissing, "the model's terms are not accepted"));
+        }
+        if !is_sha256(&input.model_sha256) {
+            return Err(err(FailureKind::InvalidRequest, "modelSha256 must be 64 lowercase hex characters"));
+        }
+        let count = element_count(&input.shape)?;
+        if count != input.data.len() {
+            return Err(err(FailureKind::InvalidRequest, "data does not fill the shape"));
+        }
+        let resident = matches!(&self.resident, Some((sha, shape, _)) if *sha == input.model_sha256 && *shape == input.shape);
+        if !resident {
+            let plan = load(&input)?;
+            self.resident = Some((input.model_sha256.clone(), input.shape.clone(), plan));
+        }
+        let Some((_, _, plan)) = &self.resident else {
+            return Err(err(FailureKind::WorkerCrash, "no resident model"));
+        };
+        let tensor = Tensor::from_shape(&input.shape, &input.data).map_err(|e| err(FailureKind::InvalidRequest, format!("input tensor: {e}")))?;
+        let out = plan.run(tvec!(tensor.into())).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e:#}")))?;
+        let first = out.first().ok_or_else(|| err(FailureKind::WorkerCrash, "the model has no output"))?;
+        let view = first.to_plain_array_view::<f32>().map_err(|e| err(FailureKind::WorkerCrash, format!("output is not f32: {e:#}")))?;
+        let shape: Vec<usize> = view.shape().to_vec();
+        let data: Vec<f32> = view.iter().copied().collect();
+        if data.len() > MAX_ELEMENTS || data.iter().any(|v| !v.is_finite()) {
+            return Err(err(FailureKind::WorkerCrash, "the output is too large or not finite"));
+        }
+        Ok(json!({ "shape": shape, "data": data }))
+    }
+}
+
+fn load(input: &OnnxInput) -> Result<Plan, RunError> {
+    let meta = std::fs::metadata(&input.model_path).map_err(|e| err(FailureKind::ModelIntegrity, format!("model file: {e}")))?;
+    if !meta.is_file() || meta.len() > MAX_MODEL_BYTES {
+        return Err(err(FailureKind::ModelIntegrity, "the model is not a regular file or is too large"));
+    }
+    let bytes = std::fs::read(&input.model_path).map_err(|e| err(FailureKind::ModelIntegrity, format!("model file: {e}")))?;
+    if bytes.len() as u64 > MAX_MODEL_BYTES {
+        return Err(err(FailureKind::ModelIntegrity, "the model is too large"));
+    }
+    let sha = hex(&Sha256::digest(&bytes));
+    if sha != input.model_sha256 {
+        return Err(err(FailureKind::ModelIntegrity, "the model file does not match its SHA-256"));
+    }
+    let build = || -> TractResult<Plan> {
+        tract_onnx::onnx()
+            .model_for_read(&mut Cursor::new(&bytes))?
+            .with_input_fact(0, f32::fact(input.shape.clone()).into())?
+            .into_optimized()?
+            .into_runnable()
+    };
+    build().map_err(|e| err(FailureKind::ModelIntegrity, format!("the model cannot be loaded: {e:#}")))
+}
+
+fn send<W: Write>(w: &mut W, msg: &FromWorker) -> std::io::Result<()> {
+    let line = serde_json::to_string(msg).map_err(std::io::Error::other)?;
+    writeln!(w, "{line}")?;
+    w.flush()
+}
+
+/// Reads protocol lines from `input` and writes answers to `output` until `shutdown` or EOF.
+/// Returns the process exit code: 0 after `shutdown` or EOF, 2 after a line it cannot parse.
+pub fn serve<R: BufRead, W: Write>(input: R, output: &mut W) -> i32 {
+    let mut input = input;
+    if send(output, &FromWorker::Ready { protocol: PROTOCOL }).is_err() {
+        return 1;
+    }
+    let mut worker = OnnxWorker::new();
+    let mut line = String::new();
+    loop {
+        line.clear();
+        // bounded read: never more than MAX_LINE bytes of one line
+        let mut limited = std::io::Read::take(&mut input, MAX_LINE as u64 + 1);
+        match limited.read_line(&mut line) {
+            Ok(0) | Err(_) => return 0,
+            Ok(_) if line.len() > MAX_LINE => return 2,
+            Ok(_) => {}
+        }
+        match serde_json::from_str::<ToWorker>(line.trim_end()) {
+            Ok(ToWorker::Shutdown) => return 0,
+            Ok(ToWorker::Cancel) => {}
+            Ok(ToWorker::Run { input: job_input, .. }) => {
+                let answer = match catch_unwind(AssertUnwindSafe(|| worker.run(&job_input))) {
+                    Ok(Ok(output)) => FromWorker::Result { output },
+                    Ok(Err(e)) => FromWorker::Error { kind: e.kind, message: e.message },
+                    Err(_) => FromWorker::Error { kind: FailureKind::WorkerCrash, message: "the worker panicked".into() },
+                };
+                if send(output, &answer).is_err() {
+                    return 1;
+                }
+            }
+            Err(_) => return 2,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lines(input: &str) -> (i32, Vec<String>) {
+        let mut out = Vec::new();
+        let code = serve(input.as_bytes(), &mut out);
+        (code, String::from_utf8(out).unwrap().lines().map(str::to_owned).collect())
+    }
+
+    #[test]
+    fn announces_ready_and_stops_on_shutdown_or_eof() {
+        let (code, out) = lines("{\"type\":\"shutdown\"}\n");
+        assert_eq!(code, 0);
+        assert_eq!(out, vec![r#"{"type":"ready","protocol":1}"#]);
+        assert_eq!(lines("").0, 0);
+    }
+
+    #[test]
+    fn an_idle_cancel_is_ignored_and_a_bad_line_ends_the_worker() {
+        let (code, out) = lines("{\"type\":\"cancel\"}\n{\"type\":\"shutdown\"}\n");
+        assert_eq!((code, out.len()), (0, 1));
+        assert_eq!(lines("garbage\n").0, 2);
+        assert_eq!(lines("{\"type\":\"run\"}\n").0, 2);
+        assert_eq!(lines(&format!("{}\n", "a".repeat(MAX_LINE + 10))).0, 2);
+    }
+
+    #[test]
+    fn a_run_without_acceptance_answers_an_error_line_and_keeps_serving() {
+        let run = r#"{"type":"run","jobId":"j","seed":1,"params":{},"input":{"modelPath":"/x","modelSha256":"0000000000000000000000000000000000000000000000000000000000000000","licenseAccepted":false,"shape":[1],"data":[1.0]}}"#;
+        let (code, out) = lines(&format!("{run}\n{{\"type\":\"shutdown\"}}\n"));
+        assert_eq!(code, 0);
+        assert!(out[1].contains(r#""kind":"license_missing""#), "{}", out[1]);
+    }
+
+    #[test]
+    fn shape_arithmetic_cannot_overflow_or_allocate_without_bound() {
+        assert!(element_count(&[usize::MAX, 2]).is_err());
+        assert!(element_count(&[MAX_ELEMENTS + 1]).is_err());
+        assert!(element_count(&[1; MAX_RANK + 1]).is_err());
+        assert_eq!(element_count(&[2, 3]).unwrap(), 6);
+    }
+}

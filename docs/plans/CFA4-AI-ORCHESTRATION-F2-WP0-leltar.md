@@ -1,7 +1,7 @@
 # CFA4-DEV-AI-ORCHESTRATION-001 – F2 / WP0: szabályleltár (jóváhagyásra)
 
 **Állapot:** JÓVÁHAGYOTT (István, 2026-11-25); WP0 kimenet, csak olvasás; a repóban semmi nem változott, PR nincs. **Dátum:** 2026-11-25.
-**Alap:** `main` friss klónja; a [F2 tervezet](CFA4-AI-ORCHESTRATION-F2-tervezet.md) WP0 pontja.
+**Alap:** `main` friss klónja; a [F2 tervezet](CFA4-AI-ORCHESTRATION-F2-001.md) WP0 pontja.
 **Cél:** a WP2 szabályjegyzék (`rules.toml`) alapja: mi kötelező, hol él, hogyan érvényesül, mi ütközik.
 
 ## 1. A négy szövegforrás és a rangsoruk

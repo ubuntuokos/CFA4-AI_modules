@@ -93,7 +93,7 @@ A meglévő szabályokkal való viszony:
     operating path.
   - **Evidence:** performance claims rest on measurement, benchmarks, profiling or other
     verifiable technical evidence, taken on the reference machine
-    ([`docs/development/reference-machine.md`](docs/development/reference-machine.md)) and
+    ([`docs/development/reference-machine.md`](../development/reference-machine.md)) and
     recorded in the plan or ADR that brings the technology in. Without measured evidence,
     suitability may only be marked as a preliminary proposal, never as verified compliance.
   - **Priority:** the performance of CFA4's core operation comes before adding supplementary
