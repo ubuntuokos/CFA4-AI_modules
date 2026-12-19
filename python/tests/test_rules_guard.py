@@ -6,6 +6,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -545,3 +546,678 @@ def test_long_or_deeply_nested_commands_scan_quickly(tmp_path: Path, text: str, 
     started = time.monotonic()
     assert _rules(repo) == rules
     assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("printf 'İ'; curl https://example.org/x.tar.xz -o ffmpeg\n", ["R5.11"]),
+        ('"/usr/$(curl -o /dev/null -w bin https://ffmpeg.org/ffmpeg.html -s)/curl" https://example.org/health\n', []),
+        ('curl -o ffmpeg.tar.xz "$(curl -s https://example.org/url)"\n', ["R5.11"]),
+    ],
+    ids=["dotted-capital-i", "substitution-inside-the-command-word", "download-url-from-a-substitution"],
+)
+def test_ffmpeg_belongs_to_the_command_itself(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/fetch.sh": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("> /tmp/guard.log conda info --base\n", ["R5.6"]),
+        ("2>/dev/null >>/tmp/guard.log mamba install x\n", ["R5.6"]),
+        ("> /tmp/guard.log curl -LO https://example.org/ffmpeg.tar.xz\n", ["R5.11"]),
+        ("<in.txt 2>&1 wget https://example.org/ffmpeg.tar.xz\n", ["R5.11"]),
+        ("cat >conda.log; echo ok\n", []),
+        ("echo ok >&2 conda\n", []),
+    ],
+    ids=[
+        "redirect-before-conda",
+        "fd-redirects-before-mamba",
+        "redirect-before-curl",
+        "input-redirect-before-wget",
+        "conda-as-target",
+        "conda-as-argument",
+    ],
+)
+def test_redirection_before_the_command_word(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("conda>/tmp/log info --base\n", ["R5.6"]),
+        ("conda 2>/dev/null info\n", ["R5.6"]),
+        ("conda info --base >/tmp/log\n", ["R5.6"]),
+        ("echo conda 2 things\n", []),
+    ],
+    ids=["redirect-glued-to-conda", "fd-redirect-after-conda", "redirect-at-the-end", "prose"],
+)
+def test_redirection_after_the_conda_word(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("#!/bin/bash\necho ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("#!/bin/bash\necho ok &>>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("&>/tmp/log conda info --base\n", ["R5.6"]),
+        ("echo ok & mamba shell hook\n", ["R5.6"]),
+    ],
+    ids=["both-streams-redirect", "both-streams-append", "both-streams-before-conda", "background-then-mamba"],
+)
+def test_both_streams_redirection_in_both_readings(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {"scripts/dev/setup.sh": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        ("scripts/dev/a.sh", "#!/bin/sh\necho ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("scripts/dev/b.sh", "#!/usr/bin/env bash\necho ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("scripts/dev/c.sh", "echo ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("Makefile", "all:\n\techo ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        ("Makefile", "SHELL := /bin/bash\nall:\n\techo ok &>/tmp/log mamba shell hook\n", ["R5.6"]),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - run: echo ok &>/tmp/log mamba shell hook\n",
+            ["R5.6"],
+        ),
+        ("scripts/dev/d.sh", "#!/bin/sh\necho ok &>/tmp/log curl -LO https://example.org/ffmpeg.tar.xz\n", ["R5.11"]),
+        ("scripts/dev/e.sh", "#!/bin/bash\necho ok &>/tmp/log curl -LO https://example.org/ffmpeg.tar.xz\n", ["R5.11"]),
+    ],
+    ids=[
+        "sh-shebang",
+        "bash-shebang",
+        "unknown-shell",
+        "makefile-sh",
+        "makefile-bash",
+        "workflow-bash",
+        "sh-curl",
+        "bash-curl",
+    ],
+)
+def test_every_file_is_read_as_bash_and_as_sh(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
+HIDDEN_MAMBA = "echo ok &>/tmp/log mamba shell hook"
+
+
+def test_each_shell_reading_finds_its_own_download(tmp_path: Path) -> None:
+    line = "curl https://example.org/archive.tar.xz --user-agent &>/dev/null curl -o ffmpeg\n"
+    repo = _repo(tmp_path, {"scripts/dev/a.sh": line, "scripts/dev/b.sh": "#!/bin/bash\n" + line})
+    assert _rules(repo) == ["R5.11", "R5.11"]
+
+
+HIDDEN_FFMPEG = "curl https://example.org/archive.tar.xz --user-agent &>/dev/null curl -o ffmpeg"
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - {shell: sh, run: 'mamba shell hook'}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - {name: x, run: 'curl -LO https://example.org/ffmpeg.tar.xz'}\n",
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    defaults: {run: {working-directory: "a\\"b", shell: sh}}\n'
+            f"    steps:\n      - run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    defaults: {run: {working-directory: "a\\"b", shell: sh}}\n    steps:\n'
+            "      - run: echo ok &>/tmp/x curl -LO https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz\n",
+            ["R5.11"],
+        ),
+    ],
+    ids=[
+        "flow-step-run-is-a-command",
+        "flow-step-run-download",
+        "flow-escaped-double-quote",
+        "flow-escaped-double-quote-download",
+    ],
+)
+def test_flow_steps_and_make_inheritance(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - {run: 'echo ''hello; curl -LO https://example.org/ffmpeg.tar.xz'''}\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    steps:\n      - {run: "echo \\"hello; curl -LO https://example.org/ffmpeg.tar.xz\\""}\n',
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    steps:\n      - {run: "echo hello\\ncurl -LO https://example.org/ffmpeg.tar.xz"}\n',
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - run: 'echo ''hello; curl -LO https://example.org/ffmpeg.tar.xz'''\n",
+            [],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      - {run: 'cu''r''l -LO https://example.org/ffmpeg.tar.xz'}\n",
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    steps:\n      - run: "cu\\"r\\"l -LO https://example.org/ffmpeg.tar.xz"\n',
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      -   {run: curl -LO https://example.org/ffmpeg.tar.xz}\n",
+            ["R5.11"],
+        ),
+        (".github/workflows/w.yml", "jobs:\n  a:\n    steps:\n      -\t{run: conda info --base}\n", ["R5.6"]),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    steps:\n      -\n        {run: curl -LO https://example.org/ffmpeg.tar.xz}\n",
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            "jobs:\n  a:\n    container: ubuntu:26.04\n    steps:\n      -\n        {shell: bash, name: x}\n"
+            f"      - run: {HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            "Makefile",
+            "SHELL := /bin/bash\nCHILDREN := child\nparent: SHELL := /bin/sh\nparent: $(CHILDREN)\n"
+            f"child:\n\t{HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+        (
+            "Makefile",
+            f"SHELL := /bin/bash\nparent: SHELL := /bin/sh\nparent: $(shell ls)\nchild:\n\t{HIDDEN_MAMBA}\n",
+            ["R5.6"],
+        ),
+    ],
+    ids=[
+        "flow-run-single-quote-escape",
+        "flow-run-double-quote-escape",
+        "flow-run-escaped-newline-separates",
+        "block-run-single-quote-escape",
+        "flow-run-quote-inside-command-word",
+        "block-run-escaped-quote-inside-command-word",
+        "flow-step-wide-dash",
+        "flow-step-tab-dash",
+        "flow-step-on-next-line",
+        "flow-shell-on-next-line-own-step-only",
+        "make-variable-prerequisite",
+        "make-unknown-prerequisite-reaches-all",
+    ],
+)
+def test_yaml_quoting_flow_items_and_make_variables(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
+def test_many_printed_gh_matches_stay_fast(tmp_path: Path) -> None:
+    line = "echo '" + "gh release download ffmpeg " * 20000 + "'\n"
+    repo = _repo(tmp_path, {"scripts/dev/a.sh": line})
+    started = time.monotonic()
+    assert _rules(repo) == []
+    assert time.monotonic() - started < 10
+
+
+JVS = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz"
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (".github/workflows/w.yml", f'jobs:\n  a:\n    steps:\n      - run: "\\x63url -LO {JVS}"\n', ["R5.11"]),
+        (".github/workflows/w.yml", f'jobs:\n  a:\n    steps:\n      - {{run: "\\u0063url -LO {JVS}"}}\n', ["R5.11"]),
+        (
+            ".github/workflows/w.yml",
+            'jobs:\n  a:\n    steps:\n      - run: "curl -LO https:\\/\\/johnvansickle.com/ff\\x6dpeg/x.tar.xz"\n',
+            ["R5.11"],
+        ),
+        (".github/workflows/w.yml", 'jobs:\n  a:\n    steps:\n      - run: "echo \\x22curl -LO x\\x22"\n', []),
+    ],
+    ids=[
+        "yaml-hex-escape-command-word",
+        "yaml-unicode-escape-in-flow-step",
+        "yaml-escaped-slash-url-and-name",
+        "yaml-hex-escaped-quotes-stay-printed",
+    ],
+)
+def test_make_order_yaml_escapes_and_docker_quotes(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "rules"),
+    [
+        (
+            ".github/workflows/w.yml",
+            f'jobs:\n  a:\n    steps:\n      - run: "echo ok\\n# it\'s\\ncurl -LO {JVS}"\n',
+            ["R5.11"],
+        ),
+        (
+            ".github/workflows/w.yml",
+            f'jobs:\n  a:\n    steps:\n      - run: "echo ok\\n# curl -LO {JVS}\\necho done"\n',
+            [],
+        ),
+        (".github/workflows/w.yml", 'jobs:\n  a:\n    steps:\n      - run: "echo a#b; conda info"\n', ["R5.6"]),
+    ],
+    ids=[
+        "yaml-newline-ends-shell-comment",
+        "yaml-command-only-in-comment",
+        "hash-inside-word-is-no-comment",
+    ],
+)
+def test_make_cache_comments_and_quoted_shell_key(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {path: text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (
+            'jobs:\n  a:\n    steps:\n      - run: "curl -LO https://ffmpeg.org/releases/ffmpeg-snapshot.tar.bz2'
+            '\\n# curl https:\\/\\/example.org/ffmpeg.tar.xz"\n',
+            [],
+        ),
+        (
+            'jobs:\n  a:\n    steps:\n      - run: "curl -LO https://ffmpeg.org/releases/ffmpeg-snapshot.tar.bz2'
+            '\\ncurl https:\\/\\/example.org/ffmpeg.tar.xz"\n',
+            ["R5.11"],
+        ),
+        (
+            'jobs:\n  a:\n    steps:\n      - run: "\\x67h release download latest -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n',
+            ["R5.11"],
+        ),
+        (
+            'jobs:\n  a:\n    steps:\n      - run: "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p ffmpeg'
+            '\\necho -p latest"\n',
+            [],
+        ),
+    ],
+    ids=[
+        "decoded-comment-url-not-searched",
+        "same-url-without-comment-flagged",
+        "decoded-gh-command-word",
+        "decoded-newline-ends-gh-arguments",
+    ],
+)
+def test_decoded_comments_and_gh_downloads(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+W = "jobs:\n  a:\n    steps:\n      - run: "
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"echo x\\\\ #tag; curl https://example.org/ffmpeg.tar.xz"\n', ["R5.11"]),
+        (W + '"echo x #tag; curl https://example.org/ffmpeg.tar.xz"\n', []),
+        (W + '\'out="$(echo " #tag")"; curl https://example.org/ffmpeg.tar.xz\'\n', ["R5.11"]),
+        (W + "'out=\"$(echo x)\" #tag; curl https://example.org/ffmpeg.tar.xz'\n", []),
+        (W + "\"gh release download v1 -D 'ffmpeg\\ncache' -R ubuntuokos/CFA--ffmpeg\"\n", []),
+        (W + '"gh release download v1 -D ffmpeg\\ncache -R ubuntuokos/CFA--ffmpeg"\n', ["R5.11"]),
+        (W + "'\"gh\" release download v1 -R evil/ffmpeg -p x'\n", ["R5.11"]),
+        (W + "\"'gh' release download v1 -R evil/ffmpeg -p x\"\n", ["R5.11"]),
+        (W + "'g\\h release download v1 -R evil/ffmpeg -p x'\n", ["R5.11"]),
+        (W + "'echo \"gh\" release download v1 -R evil/ffmpeg'\n", []),
+    ],
+    ids=[
+        "escaped-space-keeps-hash-in-word",
+        "real-comment-still-blanked",
+        "substitution-has-own-quotes",
+        "comment-after-substitution-blanked",
+        "quoted-newline-in-gh-argument",
+        "unquoted-newline-ends-gh-command",
+        "double-quoted-gh-name",
+        "single-quoted-gh-name",
+        "escaped-gh-name",
+        "printed-quoted-gh-name",
+    ],
+)
+def test_comment_words_substitutions_and_quoted_gh(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"gh release download \\\\\\nlatest -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', ["R5.11"]),
+        (W + '"g\\\\\\nh release download v1 -R evil/ffmpeg -p x"\n', ["R5.11"]),
+        (W + '"gh release download \\\\\\nv1 -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', []),
+        (W + '\'gh release "download" -D "ffmpeg cache" -R ubuntuokos/CFA--ffmpeg\'\n', ["R5.11"]),
+        (W + '\'gh release "download" v1 -D "ffmpeg cache" -R ubuntuokos/CFA--ffmpeg\'\n', []),
+    ],
+    ids=[
+        "decoded-continuation-before-latest",
+        "decoded-continuation-inside-gh",
+        "decoded-continuation-before-pinned-tag",
+        "quoted-download-word-without-tag",
+        "quoted-download-word-with-tag",
+    ],
+)
+def test_gh_continuations_and_quoted_subcommand(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"gh release\\ndownload -R other/repo -p ffmpeg"\n', []),
+        (W + '"gh release download -R other/repo -p ffmpeg"\n', ["R5.11", "R5.11"]),
+    ],
+    ids=["decoded-newline-splits-gh-subcommand", "same-command-on-one-line-flagged"],
+)
+def test_decoded_newline_inside_gh_subcommand(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+FOLDED_URL = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz"
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"gh release download\\\\\\n v1 -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', []),
+        (W + '"gh release download\\\\\\n latest -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', ["R5.11"]),
+        (W + "gh release download -R ubuntuokos/CFA--ffmpeg -p ffmpeg &>/dev/null v1\n", ["R5.11"]),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p ffmpeg &>/dev/null\n", []),
+        (W + f">-\n          curl -LO\n          {FOLDED_URL}\n", ["R5.11"]),
+        (W + f">\n          curl -LO\n          {FOLDED_URL}\n", ["R5.11"]),
+        (W + ">-\n          conda\n          install numpy\n", ["R5.6"]),
+        (W + f">-\n          echo a\n\n          echo {FOLDED_URL}\n", []),
+        (W + f"|\n          curl -LO\n          echo {FOLDED_URL}\n", []),
+    ],
+    ids=[
+        "continuation-after-download-word",
+        "continuation-after-download-word-latest",
+        "sh-reading-ends-gh-at-ampersand",
+        "tag-before-ampersand-redirect",
+        "folded-block-joins-curl-and-url",
+        "folded-block-keep-chomping",
+        "folded-block-joins-conda-words",
+        "folded-blank-line-keeps-newline",
+        "literal-block-keeps-lines",
+    ],
+)
+def test_gh_continuation_sh_ampersand_and_folded_blocks(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + '"cu\\\\\\nrl -LO https://example.org/ffmpeg.tar.xz"\n', ["R5.11"]),
+        (W + '"con\\\\\\nda info --base"\n', ["R5.6"]),
+        (W + '"echo ok\\n# conda install numpy"\n', []),
+        (W + '"echo ok\\nconda install numpy"\n', ["R5.6"]),
+    ],
+    ids=[
+        "decoded-continuation-inside-curl",
+        "decoded-continuation-inside-conda",
+        "decoded-conda-comment-not-run",
+        "decoded-conda-after-newline-run",
+    ],
+)
+def test_decoded_continuations_and_conda_comments(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "lines"),
+    [
+        (W + f">-\n          curl -LO\n          {FOLDED_URL}\n", [6]),
+        (W + f">-\n          curl -L\n          -o ffmpeg.tar.xz\n          {FOLDED_URL}\n", [7]),
+        (W + ">-\n          echo a\n          gh release download -R other/repo -p ffmpeg\n", [6, 6]),
+        (f"curl -LO \\\n  {FOLDED_URL}\n", [2]),
+    ],
+    ids=[
+        "folded-url-on-its-own-line",
+        "folded-url-on-third-line",
+        "folded-gh-on-its-own-line",
+        "continued-url-line-in-script",
+    ],
+)
+def test_finding_names_the_line_of_the_url(tmp_path: Path, text: str, lines: list[int]) -> None:
+    name = ".github/workflows/w.yml" if text.startswith("jobs:") else "scripts/get-ffmpeg.sh"
+    repo = _repo(tmp_path, {name: text})
+    assert [f.line for f in _mod().run(repo)] == lines
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (
+            W + "|\n          : >-\n            # note\n            curl -LO https://example.org/ffmpeg.tar.xz\n",
+            ["R5.11"],
+        ),
+        (W + "|\n          : >-\n            # note\n            conda install numpy\n", ["R5.6"]),
+        (W + f">2-\n            echo first\n          curl -LO\n          {FOLDED_URL}\n", ["R5.11"]),
+        (W + f">-\n          curl -L\n          -o f\n          {FOLDED_URL}\n", ["R5.11"]),
+        (W + "gh release download -R ubuntuokos/CFA--ffmpeg $(echo) -p ffmpeg\n", ["R5.11"]),
+        (W + '"gh release download -R ubuntuokos/CFA--ffmpeg $(echo)\\n -p ffmpeg"\n', ["R5.11"]),
+        (W + "gh release download -R ubuntuokos/CFA--ffmpeg -p x v1\n", []),
+    ],
+    ids=[
+        "literal-block-content-is-not-a-folded-header",
+        "literal-block-content-conda",
+        "explicit-indentation-indicator",
+        "folded-run-of-three-lines",
+        "unquoted-substitution-tag",
+        "substitution-tag-before-decoded-newline",
+        "pinned-tag-after-pattern",
+    ],
+)
+def test_block_scalar_boundaries_and_substituted_tags(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+def test_long_folded_block_and_many_urls_stay_linear(tmp_path: Path) -> None:
+    body = "".join(
+        f"\n          https://github.com/ubuntuokos/CFA--ffmpeg/releases/download/v{i}/ffmpeg.tar.xz"
+        for i in range(20000)
+    )
+    repo = _repo(tmp_path, {".github/workflows/w.yml": W + ">-\n          curl -LO" + body + "\n"})
+    started = time.monotonic()
+    assert _rules(repo) == []
+    assert time.monotonic() - started < 10
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (W + 'gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo ")") -R evil/ffmpeg -p "cfa4-*"\n', ["R5.11"]),
+        (W + 'gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo ")") -p "cfa4-*"\n', []),
+        (W + "gh release download -p ffmpeg$(printf '')bundle -R ubuntuokos/CFA--ffmpeg\n", ["R5.11"]),
+        (W + "gh release download -p ffmpeg$(printf '')bundle -R ubuntuokos/CFA--ffmpeg v1\n", []),
+        (W + "gh release download '$(v1' -R ubuntuokos/CFA--ffmpeg -p ffmpeg\n", []),
+        (W + "gh release download `echo` -R ubuntuokos/CFA--ffmpeg -p ffmpeg\n", ["R5.11"]),
+        (
+            "jobs:\n  a:\n    steps:\n      - name: |\n          fetch FFmpeg\n        run: >-\n"
+            f"          curl -LO\n          {FOLDED_URL}\n",
+            ["R5.11"],
+        ),
+    ],
+    ids=[
+        "quoted-paren-inside-substitution",
+        "quoted-paren-inside-substitution-allowed",
+        "suffix-after-substitution-same-word",
+        "suffix-after-substitution-with-tag",
+        "single-quoted-literal-dollar-paren-tag",
+        "backquoted-substitution-tag",
+        "literal-block-ends-at-sibling-key",
+    ],
+)
+def test_substitution_words_and_literal_block_end(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+def test_conda_finding_names_the_line_of_the_command(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": W + ">-\n          :;\n          conda info --base\n"})
+    assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 6)]
+
+
+def test_conda_finding_names_the_line_of_the_run_command(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": W + ">-\n          echo conda;\n          conda info --base\n"})
+    assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 6)]
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (
+            W
+            + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p $(case x in x) echo a;; esac) -R evil/ffmpeg -p x\n",
+            ["R5.11"],
+        ),
+        (W + 'gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo ")") -p "cfa4-*"\n', []),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(printf case) -p x\n", []),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo 'case x in') -p x\n", []),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D \"$(printf '; case')\" -p x\n", []),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(printf '%s' while case) -p x\n", []),
+        (
+            W
+            + "gh release download -R ubuntuokos/CFA--ffmpeg -p $(if case x in x) printf a;; esac; then :; fi) latest\n",
+            ["R5.11", "R5.11"],
+        ),
+        (
+            W + "gh release download -R ubuntuokos/CFA--ffmpeg -p $(time case x in x) printf a;; esac) latest\n",
+            ["R5.11", "R5.11"],
+        ),
+        (
+            W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p $(:; case x in x) :;; esac) -R evil/ffmpeg\n",
+            ["R5.11"],
+        ),
+    ],
+    ids=[
+        "case-pattern-inside-substitution",
+        "quoted-paren-substitution-still-allowed",
+        "case-as-an-argument-is-allowed",
+        "quoted-case-is-allowed",
+        "quoted-separator-before-case-is-allowed",
+        "keyword-as-an-argument-is-allowed",
+        "case-after-if",
+        "case-after-time",
+        "case-after-a-separator",
+    ],
+)
+def test_case_pattern_substitution_is_unresolved(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "line"),
+    [
+        (W + ">-\n          echo ok &>/tmp/log mamba info;\n          conda info\n", 5),
+        (W + ">-\n          echo $(\n          mamba info)\n", 6),
+    ],
+    ids=["earliest-of-both-readings", "nested-command"],
+)
+def test_conda_line_is_the_earliest_command(tmp_path: Path, text: str, line: int) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert {f.line for f in _mod().run(repo) if f.rule == "R5.6"} == {line}
+
+
+@pytest.mark.parametrize(
+    ("text", "rules", "line"),
+    [
+        (W + '"gh release download lat\\\n        est -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', ["R5.11"], 4),
+        (W + "'x\\\n        #tag; curl -L https://example.com/ffmpeg.tar.xz'\n", ["R5.11"], 5),
+        (W + '"echo ok;\n\n        curl -L https://example.com/ffmpeg.tar.xz"\n', ["R5.11"], 6),
+        (W + '"gh release download v1\n        -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', [], 0),
+        (W + "'echo ok\n\n        curl -L https://example.com/ffmpeg.tar.xz'\n", ["R5.11"], 6),
+        (W + '"echo ok\\\n\n        curl -L https://example.com/ffmpeg.tar.xz"\n', ["R5.11"], 6),
+        (W + '"curl\\ \n        https://example.com/ffmpeg.tar.xz"\n', ["R5.11"], 5),
+        (
+            'jobs:\n  a:\n    steps:\n      - {shell: bash, run: "curl -LO\n        https://example.com/ffmpeg.tar.xz"}\n',
+            ["R5.11"],
+            5,
+        ),
+        (W + '\'out="`echo " #tag"`"; curl -L https://example.com/ffmpeg.tar.xz\'\n', ["R5.11"], 4),
+        (W + "'out=\"`printf hi # note`\"; curl -L https://example.com/ffmpeg.tar.xz'\n", ["R5.11"], 4),
+        (
+            'jobs:\n  a:\n    steps:\n      - {env: {run: "ok"}, run: "curl -LO\n        https://example.com/ffmpeg.tar.xz"}\n',
+            ["R5.11"],
+            5,
+        ),
+        (
+            'jobs:\n  a:\n    steps:\n      - {shell: bash, "run": "curl -LO\n        https://example.com/ffmpeg.tar.xz"}\n',
+            ["R5.11"],
+            5,
+        ),
+    ],
+    ids=[
+        "double-quoted-escaped-line-break-joins-the-tag",
+        "single-quoted-line-break-is-a-space",
+        "empty-line-is-a-newline",
+        "pinned-download-over-two-lines-is-allowed",
+        "single-quoted-empty-line-is-a-newline",
+        "escaped-line-break-then-empty-line-is-a-newline",
+        "escaped-trailing-space-stays",
+        "multi-line-flow-mapping-step",
+        "backquote-has-its-own-quotes",
+        "comment-in-backquote-ends-at-the-backquote",
+        "outer-run-key-of-nested-flow-mapping",
+        "quoted-run-key-of-flow-mapping",
+    ],
+)
+def test_multi_line_quoted_run_value(tmp_path: Path, text: str, rules: list[str], line: int) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    findings = _mod().run(repo)
+    assert _rules(repo) == rules
+    if rules:
+        assert [f.line for f in findings] == [line]
+
+
+def test_conda_line_after_an_escaped_continuation(tmp_path: Path) -> None:
+    # The decoded run value is `echo ok; \` + newline + `conda \` + newline + ` install numpy`: the shell joins
+    # it to `conda  install numpy`, so the finding names the second physical line.
+    text = W + '"echo ok; \\\n          conda \\\\\\n install numpy"\n'
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 5)]
+
+
+def test_conda_after_a_comment_in_a_backquote(tmp_path: Path) -> None:
+    # The comment in the backquoted command ends at its closing backquote, so the outer conda command is read.
+    text = W + "'X=`printf hi # note`; conda install numpy'\n"
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 4)]
