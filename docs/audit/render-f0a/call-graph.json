@@ -3091,6 +3091,20 @@
   {
    "class": "other",
    "crate": "cfa4-engine",
+   "kind": "trait",
+   "module": "models_catalog.rs",
+   "name": "CatalogJournal"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models_catalog.rs",
+   "name": "ModelCatalog"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
    "kind": "struct",
    "module": "multicam.rs",
    "name": "MulticamView"
