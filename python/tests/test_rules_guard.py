@@ -1167,6 +1167,12 @@ def test_conda_line_is_the_earliest_command(tmp_path: Path, text: str, line: int
         (W + "'echo ok\n\n        curl -L https://example.com/ffmpeg.tar.xz'\n", ["R5.11"], 6),
         (W + '"echo ok\\\n\n        curl -L https://example.com/ffmpeg.tar.xz"\n', ["R5.11"], 6),
         (W + '"curl\\ \n        https://example.com/ffmpeg.tar.xz"\n', ["R5.11"], 5),
+        (
+            'jobs:\n  a:\n    steps:\n      - {shell: bash, run: "curl -LO\n        https://example.com/ffmpeg.tar.xz"}\n',
+            ["R5.11"],
+            5,
+        ),
+        (W + '\'out="`echo " #tag"`"; curl -L https://example.com/ffmpeg.tar.xz\'\n', ["R5.11"], 4),
     ],
     ids=[
         "double-quoted-escaped-line-break-joins-the-tag",
@@ -1176,6 +1182,8 @@ def test_conda_line_is_the_earliest_command(tmp_path: Path, text: str, line: int
         "single-quoted-empty-line-is-a-newline",
         "escaped-line-break-then-empty-line-is-a-newline",
         "escaped-trailing-space-stays",
+        "multi-line-flow-mapping-step",
+        "backquote-has-its-own-quotes",
     ],
 )
 def test_multi_line_quoted_run_value(tmp_path: Path, text: str, rules: list[str], line: int) -> None:

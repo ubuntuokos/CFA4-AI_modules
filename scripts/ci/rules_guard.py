@@ -470,11 +470,13 @@ def blank_shell_comments(text: str) -> str:
     """`text` (shell lines) with each comment, a `#` starting a word outside quotes up to the end of its line,
     replaced by spaces of the same length, so that its URLs and names are not searched and indexes stay the
     same. One linear scan. An escaped character belongs to its word (`x\\ #tag` has no comment), and a
-    `$(…)` has its own quote state (`"$(echo " #tag")"`: the `#` is quoted inside the substitution)."""
+    `$(…)` or backquoted command has its own quote state (`"$(echo " #tag")"`, `` "`echo " #tag"`" ``: the `#`
+    is quoted inside the substitution)."""
     out = list(text)
     quote = ""
-    # The quote state and the open parentheses outside each `$(` that is still open.
-    frames: list[tuple[str, int]] = []
+    # The quote state and the open parentheses outside each `$(` or backquote that is still open, and which of
+    # the two opened it.
+    frames: list[tuple[str, int, str]] = []
     parens = 0
     escaped = -1  # index of the last character taken literally by a backslash
     i = 0
@@ -488,8 +490,16 @@ def blank_shell_comments(text: str) -> str:
         if quote == "'":
             if char == "'":
                 quote = ""
+        elif char == "`":
+            # A backquote closes the innermost backquoted command whatever its inner quotes, else opens one.
+            if frames and frames[-1][2] == "`":
+                quote, parens, _ = frames.pop()
+            elif len(frames) < MAX_NESTING:
+                frames.append((quote, parens, "`"))
+                quote = ""
+                parens = 0
         elif char == "$" and text.startswith("$(", i) and len(frames) < MAX_NESTING:
-            frames.append((quote, parens))
+            frames.append((quote, parens, "("))
             quote = ""
             parens = 0
             i += 2
@@ -504,8 +514,8 @@ def blank_shell_comments(text: str) -> str:
         elif char == ")":
             if parens:
                 parens -= 1
-            elif frames:
-                quote, parens = frames.pop()
+            elif frames and frames[-1][2] == "(":
+                quote, parens, _ = frames.pop()
         elif char == "#" and (i == 0 or (i - 1 != escaped and (text[i - 1].isspace() or text[i - 1] in ";&|()<>"))):
             stop = text.find("\n", i)
             stop = n if stop < 0 else stop
@@ -1061,6 +1071,38 @@ def as_double_quoted(text: str) -> str:
     return text.replace("''", "'").replace("\\", "\\\\").replace('"', '\\"')
 
 
+def flow_run_start(line: str) -> int:
+    """Where the value of the `run` key of a flow-mapping step starts (`- {shell: sh, run: "…`), or -1 if the line
+    has none. Quoted text is skipped."""
+    brace = flow_item_brace(line)
+    if brace < 0 and line.lstrip(" \t").startswith("{"):
+        brace = line.index("{")
+    if brace < 0:
+        return -1
+    quote = ""
+    previous = "{"  # the last character outside quotes that is not blank
+    i = brace + 1
+    while i < len(line):
+        char = line[i]
+        if quote:
+            if quote == '"' and char == "\\":
+                i += 2
+                continue
+            if char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif previous in "{," and line.startswith("run:", i):
+            i += 4
+            while i < len(line) and line[i] in " \t":
+                i += 1
+            return i
+        elif not char.isspace():
+            previous = char
+        i += 1
+    return -1
+
+
 def fold_quoted_run(lines: list[str], index: int, origins: dict[int, list[tuple[int, int]]]) -> int:
     """If `lines[index]` has a `run:` value in quotes that goes on to the next lines, fold it as YAML gives it to
     the shell: onto that line, the other lines left empty (line numbers stay). A line break with the blanks
@@ -1069,14 +1111,15 @@ def fold_quoted_run(lines: list[str], index: int, origins: dict[int, list[tuple[
     newline can be kept. Returns the index of the next line to read."""
     line = lines[index]
     key = RUN_KEY.match(line)
-    if key is None or line[key.end() : key.end() + 1] not in ('"', "'"):
+    start = key.end() if key else flow_run_start(line)
+    if start < 0 or line[start : start + 1] not in ('"', "'"):
         return index + 1
-    quote = line[key.end()]
-    if yaml_quote_end(line, quote, key.end() + 1) >= 0:
+    quote = line[start]
+    if yaml_quote_end(line, quote, start + 1) >= 0:
         return index + 1
     first = yaml_rstrip(line, quote)
     if quote == "'":
-        first = first[: key.end()] + '"' + as_double_quoted(first[key.end() + 1 :])
+        first = first[:start] + '"' + as_double_quoted(first[start + 1 :])
     pieces = [first]
     width = len(first)
     following = index + 1
