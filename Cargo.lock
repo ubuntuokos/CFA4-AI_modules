@@ -1956,6 +1956,7 @@ dependencies = [
  "cfa4-ai-jobs",
  "cfa4-ai-llmfit",
  "cfa4-ai-models",
+ "cfa4-ai-provider-nvidia",
  "cfa4-atracenc",
  "cfa4-audio-dsp",
  "cfa4-auro",
