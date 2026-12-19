@@ -1,0 +1,21 @@
+[package]
+name = "cfa4-ai-onnx-worker"
+description = "CFA4 ONNX worker (AI-F2 WP3): a worker process for cfa4-ai-workers that runs one ONNX model on the CPU with tract (pure Rust); checks the model hash and the licence flag first; the model is never bundled"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "cfa4-ai-onnx-worker"
+path = "src/main.rs"
+
+[dependencies]
+cfa4-ai-workers = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.11"
+tract-onnx = { version = "0.23", default-features = false }
