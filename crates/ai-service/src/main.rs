@@ -30,7 +30,11 @@ fn run() -> Result<(), String> {
     let registry = Arc::new(LocalModelRegistry::new());
     let runtime = Arc::new(MagnitudeRuntime::new(install).with_registry(registry.clone()));
     let tokio_rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
-    let service = Arc::new(Service { runtime, registry, rt: tokio_rt.handle().clone() });
+    let accept: Arc<cfa4_ai_service::api::AcceptLicense> = {
+        let reg = registry.clone();
+        Arc::new(move |id: &str| reg.accept_license(id))
+    };
+    let service = Arc::new(Service { runtime, registry, accept_license: accept, rt: tokio_rt.handle().clone() });
     let handler: Arc<Handler> = Arc::new(move |req| service.handle(&req));
     let listener = server::bind_loopback(port).map_err(|e| e.to_string())?;
     let bound = listener.local_addr().map_err(|e| e.to_string())?.port();

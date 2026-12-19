@@ -1,6 +1,7 @@
 //! JSON routes over the runtime traits. Every route except `GET /health` needs the bearer token.
-//! There is no licence-acceptance route on purpose: accepting a model licence is a human decision
-//! (R5.12) taken in the GUI, never through this automation-reachable API.
+//! The licence-acceptance route is reachable only with the service token, which only the editor
+//! engine holds; there the command is `human_only` (R5.12), so accepting a model licence stays a
+//! human decision taken in the GUI.
 
 use std::sync::Arc;
 
@@ -11,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::server::Request;
 
-const KNOWN: [&str; 11] = [
+const KNOWN: [&str; 12] = [
     "/health",
     "/v1/status",
     "/v1/runtime/start",
@@ -21,13 +22,20 @@ const KNOWN: [&str; 11] = [
     "/v1/models/register",
     "/v1/models/load",
     "/v1/models/unload",
+    "/v1/models/accept-license",
     "/v1/infer",
     "/v1/cancel",
 ];
 
+/// Records the user's acceptance of one model's licence. Reachable only through the service token,
+/// which the editor engine holds: the engine's `aiRuntime.acceptLicense` is `human_only` (R5.12),
+/// so automation cannot reach this route through the editor.
+pub type AcceptLicense = dyn Fn(&str) -> Result<(), RuntimeError> + Send + Sync;
+
 pub struct Service {
     pub runtime: Arc<dyn InferenceRuntime>,
     pub registry: Arc<dyn ModelRegistry>,
+    pub accept_license: Arc<AcceptLicense>,
     pub rt: tokio::runtime::Handle,
 }
 
@@ -125,6 +133,10 @@ impl Service {
             },
             ("POST", "/v1/models/unload") => match parse::<ModelBody>(&req.body) {
                 Ok(b) => self.runtime.unload_model(&b.model_id).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
+                Err(r) => r,
+            },
+            ("POST", "/v1/models/accept-license") => match parse::<ModelBody>(&req.body) {
+                Ok(b) => (self.accept_license)(&b.model_id).map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
                 Err(r) => r,
             },
             ("POST", "/v1/infer") => match parse::<InferenceRequest>(&req.body) {
