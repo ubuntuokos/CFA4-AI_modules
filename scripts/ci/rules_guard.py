@@ -858,24 +858,57 @@ CASE_OPENERS = frozenset(";&|(){}!\n")
 CASE_KEYWORDS = ("do", "then", "else", "elif")
 
 
+def unquoted_view(text: str, start: int, end: int) -> str:
+    """`text[start:end]` with the quoted characters (and backslash-escaped ones) replaced by `x`, length kept, so
+    a `;` or `case` inside quotes is not read as shell syntax. A `$(` inside double quotes ends the masking of that
+    quoted string (its command substitution runs; the stricter reading)."""
+    out = list(text[start:end])
+    quote = ""
+    i = start
+    while i < end:
+        char = text[i]
+        if quote == "'":
+            if char == "'":
+                quote = ""
+            else:
+                out[i - start] = "x"
+        elif char == "\\":
+            if i + 1 < end:
+                out[i + 1 - start] = "x"
+            i += 2
+            continue
+        elif quote == '"':
+            if char == '"':
+                quote = ""
+            elif text.startswith("$(", i):
+                quote = ""  # the substitution inside the quotes is read as unquoted from here on
+            else:
+                out[i - start] = "x"
+        elif char in "'\"":
+            quote = char
+        i += 1
+    return "".join(out)
+
+
 def runs_case(text: str, start: int, end: int) -> bool:
     """Whether `text[start:end]` (a command substitution's body) has a `case` in command position: at the
     start, or after a control operator, a parenthesis or brace, `!`, a newline or `do`/`then`/`else`/`elif`.
-    An argument (`$(printf case)`) or quoted text is not a `case` command."""
-    for found in CASE_WORD.finditer(text, start, end):
+    An argument (`$(printf case)`) or quoted text (`$(printf '; case')`) is not a `case` command."""
+    body = unquoted_view(text, start, end)
+    for found in CASE_WORD.finditer(body):
         before = found.start()
-        while before > start and text[before - 1] in " \t":
+        while before > 0 and body[before - 1] in " \t":
             before -= 1
-        if before == start or text[before - 1] in CASE_OPENERS:
+        if before == 0 or body[before - 1] in CASE_OPENERS:
             return True
         # The word before it: at most four characters are looked at, so many `case` arguments stay linear.
         word_start = before
-        while word_start > max(start, before - 5) and not (
-            text[word_start - 1].isspace() or text[word_start - 1] in CASE_OPENERS
+        while word_start > max(0, before - 5) and not (
+            body[word_start - 1].isspace() or body[word_start - 1] in CASE_OPENERS
         ):
             word_start -= 1
-        boundary = word_start == start or text[word_start - 1].isspace() or text[word_start - 1] in CASE_OPENERS
-        if boundary and text[word_start:before] in CASE_KEYWORDS:
+        boundary = word_start == 0 or body[word_start - 1].isspace() or body[word_start - 1] in CASE_OPENERS
+        if boundary and body[word_start:before] in CASE_KEYWORDS:
             return True
     return False
 

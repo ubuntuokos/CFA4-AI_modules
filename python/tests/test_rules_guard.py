@@ -1111,6 +1111,7 @@ def test_conda_finding_names_the_line_of_the_run_command(tmp_path: Path) -> None
         (W + 'gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo ")") -p "cfa4-*"\n', []),
         (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(printf case) -p x\n", []),
         (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo 'case x in') -p x\n", []),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D \"$(printf '; case')\" -p x\n", []),
         (
             W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p $(:; case x in x) :;; esac) -R evil/ffmpeg\n",
             ["R5.11"],
@@ -1121,6 +1122,7 @@ def test_conda_finding_names_the_line_of_the_run_command(tmp_path: Path) -> None
         "quoted-paren-substitution-still-allowed",
         "case-as-an-argument-is-allowed",
         "quoted-case-is-allowed",
+        "quoted-separator-before-case-is-allowed",
         "case-after-a-separator",
     ],
 )
