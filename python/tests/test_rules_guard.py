@@ -1093,3 +1093,8 @@ def test_substitution_words_and_literal_block_end(tmp_path: Path, text: str, rul
 def test_conda_finding_names_the_line_of_the_command(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {".github/workflows/w.yml": W + ">-\n          :;\n          conda info --base\n"})
     assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 6)]
+
+
+def test_conda_finding_names_the_line_of_the_run_command(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": W + ">-\n          echo conda;\n          conda info --base\n"})
+    assert [(f.rule, f.line) for f in _mod().run(repo)] == [("R5.6", 6)]

@@ -102,7 +102,6 @@ CONDA_TOOLS = frozenset({"conda", "mamba", "micromamba"})
 # Every URL on a curl/wget line is checked (one command can download several files).
 ANY_URL = re.compile(r"\bhttps?://([^/\s\"'`:]+)(\S*)")
 CONDA_CMD = re.compile(r"\b(?:conda|mamba|micromamba)\s+(?:install|create|env|activate|run|update|config|init)\b")
-CONDA_TOOL = re.compile(r"(?:micromamba|mamba|conda)")
 CONDA_ACTION = re.compile(r"uses:\s*[\"']?(?:conda-incubator/setup-miniconda|mamba-org/)")
 RUNS_ON = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*(.+)$")
 RUNS_ON_BLOCK = re.compile(r"^\s*[\"']?runs-on[\"']?:\s*$")
@@ -1220,6 +1219,21 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
     return findings
 
 
+def conda_position(line: str, makefile: bool) -> int:
+    """Where the conda command of a flagged line starts: the first simple command run by a conda tool, else the
+    first conda pattern in the decoded run value, else the setup action, else the line's start."""
+    for bash in SHELL_READINGS:
+        segments = command_segments(line, CONDA_TOOLS, True, makefile, bash=bash)
+        if segments:
+            return segments[0][0]
+    view, source = decoded_line(line)
+    found = CONDA_CMD.search(view)
+    if found:
+        return source[found.start()]
+    action = CONDA_ACTION.search(line)
+    return action.start() if action else 0
+
+
 def check_conda(path: str, text: str) -> list[Finding]:
     name = path.rsplit("/", 1)[-1].lower()
     makefile = is_makefile(name)
@@ -1234,8 +1248,7 @@ def check_conda(path: str, text: str) -> list[Finding]:
         # The pattern is searched in the run value as the shell gets it (decoded, comments blanked, lines joined).
         view = drop_continuations(decoded_line(line)[0])
         if CONDA_CMD.search(view) or runs_command(line, CONDA_TOOLS, True, makefile) or CONDA_ACTION.search(line):
-            tool = CONDA_TOOL.search(line)  # the line of the first conda/mamba name (else the command's first)
-            lineno = line_at(starts, tool.start() if tool else 0)
+            lineno = line_at(starts, conda_position(line, makefile))
             findings.append(Finding("R5.6", path, "conda/mamba is never used", lineno))
     return findings
 
