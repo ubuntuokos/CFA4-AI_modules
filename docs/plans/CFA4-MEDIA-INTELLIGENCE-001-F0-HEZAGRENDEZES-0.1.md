@@ -1,5 +1,8 @@
 # CFA4-MEDIA-INTELLIGENCE-001 — Hézagrendezési terv 1.0 (F0.3 + F0.4, VÉGLEGES, JÓVÁHAGYVA 2026-11-25)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-MEDIA-INTELLIGENCE-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-MEDIA-INTELLIGENCE-001.md); ez a másolat nem érvényes** (az összevont projekt-tervfájl fejezete lett; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Státusz:** **VÉGLEGES.** István 2026-11-25-én jóváhagyta a módosítások rögzítése után, és a fejlesztés kezdését engedélyezte. **Nem PR, nem kerül a repóba** (István szabálya: tervek .md-ben, jóváhagyásra). Fejlesztés nem indul.
 **Készült:** 2026-11-25, a `main` fe96750a állapotán, csak olvasással.
 **Alap:** [F0.2 leltár](CFA4-MEDIA-INTELLIGENCE-001-F0-2-KOMPONENSLELTAR-0.1.md) L1–L8 hézagai; [végrehajtási terv](CFA4-MEDIA-INTELLIGENCE-001-VEGREHAJTASI-TERV-0.1.md); FINAL 2.0 és DATA-PG 4.5 (`docs/plans/`).

@@ -1,5 +1,8 @@
 # CFA4-AGENT-RULES-001 – végrehajtási terv (új projekthez)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-AGENT-RULES-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-AGENT-RULES-001.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Tulajdonosi jóváhagyás:** 2026-11-29 13:08 (terv és magyar nyelvű mag), 13:18 (feltöltés és beolvasztás).
 **Repó:** `CFA4-video-editor/CinemaFundArchitecture4` · **Kiinduló állapot:** `main` @ `39beee1`
 **Opcionális gyorsító:** `CFA4-AGENT-RULES-001.patch`. Ha csatolva van, és tisztán ráillik a friss `main`-re, a 2–6. lépés helyett elég alkalmazni (`git apply --3way`). Ha nem illik, vagy nincs csatolva, a lépéseket az itt leírtak szerint kell végrehajtani; ez a fájl minden szükséges szöveget tartalmaz.

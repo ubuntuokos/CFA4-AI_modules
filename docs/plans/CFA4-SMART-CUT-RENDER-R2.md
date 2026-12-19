@@ -1,5 +1,8 @@
 # CFA4 – Smart Cut R2: Matroska és bitstream-hang (Atmos, DTS:X, E-AC-3)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-SMART-CUT-RENDER-R2.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-SMART-CUT-RENDER-R2.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Specifikáció:** `CFA4-SMART-CUT-RENDER-R2`
 **Dátum:** 2026-11-27
 **Állapot:** Jóváhagyva 2026-11-27 (István, a projektszálban): a terv ebben a formában, sorrend: előbb a hang MP4-ben (5. fejezet, 2. döntés).

@@ -1,5 +1,8 @@
 # CFA4 – CineCert Digital Cinema & IMF Mastering (v2, elemzéssel kiegészítve)
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-CINECERT-001-v2.3.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-CINECERT-001-v2.3.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Azonosító:** CFA4-PLAN-CINECERT-001 · **Verzió:** v2.3 (elemzés + kiegészítések, a v2.1/v2.2 kiegészítések jóváhagyva)  
 **Dátum:** 2026-10-27 · utolsó módosítás: 2026-11-09  
 **Állapot:** ✅ jóváhagyott implementációs terv (István, 2026-11-13); a fejlesztés a 15. fejezet PR-sorrendjével indul  

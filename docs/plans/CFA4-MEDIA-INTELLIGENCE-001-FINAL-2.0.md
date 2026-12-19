@@ -1,5 +1,8 @@
 # CFA4-MEDIA-INTELLIGENCE-001 — FINAL 2.0
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-MEDIA-INTELLIGENCE-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-MEDIA-INTELLIGENCE-001.md); ez a másolat nem érvényes** (az összevont projekt-tervfájl fejezete lett; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Cím:** Media Intelligence – egységes intelligens multimédiás kereső- és tartalomértelmező rendszer  
 **Projekt:** CinemaFundArchitecture4 (CFA4)  
 **Dátum:** 2026-10-31 (igazítva a CFA4 akkori állapotához: 2026-11-22)  

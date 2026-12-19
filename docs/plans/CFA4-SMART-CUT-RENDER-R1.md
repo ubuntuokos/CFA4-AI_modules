@@ -1,4 +1,7 @@
 # CFA4 – Native Smart Cut / Smart Render
+
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-SMART-CUT-RENDER-R1.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-SMART-CUT-RENDER-R1.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
 ## GOPchop-alapelvek integrációs és végrehajtási terve
 
 **Projekt:** CinemaFundArchitecture4 (CFA4)

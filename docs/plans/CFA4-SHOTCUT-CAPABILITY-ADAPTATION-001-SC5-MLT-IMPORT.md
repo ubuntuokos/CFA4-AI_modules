@@ -1,5 +1,8 @@
 # CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001 / SC-5: Shotcut-projekt (`.mlt`) import, tervpótlás
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001-SC5-MLT-IMPORT.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001-SC5-MLT-IMPORT.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Állapot:** **a tervet a tulajdonos jóváhagyta (István, 2026-11-22), a D1 döntéssel (közös MLT-mag) és a D2–D6 javasolt alapértelmezéseivel; az SC-5.0 jelentés C1–C7 pontosításait is elfogadta, ezek átvezetve (13. pont).** A jóváhagyás **nem indít megvalósítást**: az SC-5.0…SC-5.6 fázisok mindegyike külön tulajdonosi indítási engedélyt igényel (7. pont). (Korábbi állapot: jóváhagyásra várt.)
 **Dátum:** 2026-11-22 · **Alap:** `main` @ `bd84c4d` · **Módszer:** csak olvasás: `VISION.md`, `AGENTS.md`, `docs/coordination.md`, a [`CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001`](CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001.md) F0-terv, a [`CFA4-V1-SILENCE-REMOVAL-001`](CFA4-V1-SILENCE-REMOVAL-001.md) terv (formai minta), a Kdenlive-terv KDN-1/KDN-20/KDN-25/KDN-42 pontjai, a `crates/interchange` fejléce és `Report` típusa. A kódot nem futtattam, a Shotcut forrását és fájlformátum-leírását nem vizsgáltam.
 **Nyelv:** magyar.

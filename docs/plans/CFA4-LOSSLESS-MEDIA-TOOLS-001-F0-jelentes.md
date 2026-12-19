@@ -1,5 +1,8 @@
 # CFA4 Media Cutter – F0 architektúra- és követelményellenőrzés
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-LOSSLESS-MEDIA-TOOLS-001-F0-jelentes.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-LOSSLESS-MEDIA-TOOLS-001-F0-jelentes.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Terv:** CFA4-LOSSLESS-MEDIA-TOOLS-001 v1.0 (tervezet) · **Fázis:** F0 (csak olvasás) · **Dátum:** 2026-11-12
 **Vizsgált állapot:** `ubuntuokos/CinemaFundArchitecture4`, `main` @ `108c2d08` (#1107)
 **Módszer:** a repó dokumentumainak és kódjának olvasása. Kód nem változott, nem futott build vagy teszt, függőség nem települt.

@@ -1,5 +1,8 @@
 # CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001: F0-audit és végrehajtható terv
 
+> **Kanonikus példány: [CFA4-Plans `CFA4-editor/docs/plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001.md); ez a másolat nem érvényes** (a CFA4-Plans-ban a másik tároló példánya a legfrissebben elfogadott; István, 2026-12-19, CFA4-PLANS-DUPLIKACIO-001 10. fejezet). A szöveg alatta változatlan.
+
+
 **Állapot:** F0-audit kész; **a tervet a tulajdonos jóváhagyta (István, 2026-11-20)**. A jóváhagyás nem indít megvalósítást. (Korábbi állapot: tulajdonosi átnézésre vár (SC-4 és a V1-bővítés jóváhagyva 2026-11-20; a `docs/plans/` mappába másolást és a V1 átvezetését István 2026-11-20-án engedélyezte). A dokumentum **nem indít el semmit**: a megvalósítás (SC-1…SC-4) külön engedélyt igényel.)
 **Dátum:** 2026-11-20 · **Auditált állapot:** `ubuntuokos/CinemaFundArchitecture4` `main` @ `2140a51` (2026-11-20) · **Módszer:** csak olvasás (sekély klón egy ideiglenes mappába, kódkeresés, a `docs/` átnézése, a nyitott PR-ok és ágak címeinek átfutása).
 **Nyelv:** magyar. A Shotcut forráskódját ebben az auditban **nem** vizsgáltam; a Shotcut-képességek a megbízás F1–F13 leírásából valók.
