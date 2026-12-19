@@ -1159,3 +1159,38 @@ def test_make_expansion_budget_gives_unknown(tmp_path: Path) -> None:
 def test_make_cache_comments_and_quoted_shell_key(tmp_path: Path, path: str, text: str, rules: list[str]) -> None:
     repo = _repo(tmp_path, {path: text})
     assert _rules(repo) == rules
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        (
+            'jobs:\n  a:\n    steps:\n      - run: "curl -LO https://ffmpeg.org/releases/ffmpeg-snapshot.tar.bz2'
+            '\\n# curl https:\\/\\/example.org/ffmpeg.tar.xz"\n',
+            [],
+        ),
+        (
+            'jobs:\n  a:\n    steps:\n      - run: "curl -LO https://ffmpeg.org/releases/ffmpeg-snapshot.tar.bz2'
+            '\\ncurl https:\\/\\/example.org/ffmpeg.tar.xz"\n',
+            ["R5.11"],
+        ),
+        (
+            'jobs:\n  a:\n    steps:\n      - run: "\\x67h release download latest -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n',
+            ["R5.11"],
+        ),
+        (
+            'jobs:\n  a:\n    steps:\n      - run: "gh release download v1 -R ubuntuokos/CFA--ffmpeg -p ffmpeg'
+            '\\necho -p latest"\n',
+            [],
+        ),
+    ],
+    ids=[
+        "decoded-comment-url-not-searched",
+        "same-url-without-comment-flagged",
+        "decoded-gh-command-word",
+        "decoded-newline-ends-gh-arguments",
+    ],
+)
+def test_decoded_comments_and_gh_downloads(tmp_path: Path, text: str, rules: list[str]) -> None:
+    repo = _repo(tmp_path, {".github/workflows/w.yml": text})
+    assert _rules(repo) == rules

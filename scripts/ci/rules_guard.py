@@ -461,8 +461,41 @@ def decoded_line(line: str) -> tuple[str, list[int]]:
         return line, list(range(len(line) + 1))
     start, end = span
     text, positions = yaml_decoded(line[start:end])
+    text = blank_shell_comments(text)
     source = list(range(start)) + [start + at for at in positions[:-1]] + list(range(end, len(line) + 1))
     return line[:start] + text + line[end:], source
+
+
+def blank_shell_comments(text: str) -> str:
+    """`text` (shell lines) with each comment, a `#` starting a word outside quotes up to the end of its line,
+    replaced by spaces of the same length, so that its URLs and names are not searched and indexes stay the
+    same. One linear scan."""
+    out = list(text)
+    quote = ""
+    i = 0
+    n = len(text)
+    while i < n:
+        char = text[i]
+        if char == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and (i == 0 or text[i - 1].isspace() or text[i - 1] in ";&|()<>"):
+            stop = text.find("\n", i)
+            stop = n if stop < 0 else stop
+            out[i:stop] = " " * (stop - i)
+            i = stop
+            continue
+        i += 1
+    return "".join(out)
+
+
+# Characters that never change the scanner's state inside or at the start of a word.
+PLAIN_RUN = re.compile(r"""[^\\$`'"<>&;|()#\s]+""")
 
 
 def command_segments(
@@ -639,8 +672,10 @@ def command_segments(
                 expecting = True
             i += 1
         else:
-            add(c)
-            i += 1
+            plain = PLAIN_RUN.match(text, i)  # a run of ordinary word characters is added at once
+            chunk = plain.group() if plain else c
+            add(chunk)
+            i += len(chunk)
     end_word(n)
     close_segments(0, n)
     return segments
@@ -1329,7 +1364,7 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         # A YAML `run` value is read as YAML gives it to the shell (`"\\x63url https:\\/\\/…"` is `curl https://…`):
         # URLs and FFmpeg names are searched in that view, and their positions mapped back to the line.
         view, source = decoded_line(line)
-        line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in line.lower() or "ffmpeg" in view.lower()
+        line_names_ffmpeg = path_names_ffmpeg or "ffmpeg" in view.lower()
         # Each shell reading is checked on its own and the findings are merged: one reading's nested command
         # must not hide a download that the other reading sees (no shebang: both).
         # The gh downloads do not depend on the shell reading: they are found once per line.
@@ -1337,15 +1372,16 @@ def check_ffmpeg_source(path: str, text: str, configured: str | None) -> list[Fi
         # Every `gh release download` on the line is checked (`a && b` runs both).
         # A quoted gh command can still run (`bash -c '…'`, a quoted YAML `run:`), so it is checked; only
         # quoted text printed by echo or printf (`echo 'gh release download done'`) is skipped.
-        words = command_words(line)
-        downloads = list(GH_DOWNLOAD.finditer(line)) if line_names_ffmpeg else []
+        # They are searched in the decoded view too (`"\\x67h release download …"` runs gh).
+        words = command_words(view)
+        downloads = list(GH_DOWNLOAD.finditer(view)) if line_names_ffmpeg else []
         printed = printed_at(words, [dl.start() for dl in downloads])
         for index, dl in enumerate(downloads):
             # A gh command's arguments end at the next `gh release download` at the latest, so every part of
             # the line is read once (linear in the number of commands, not quadratic).
-            end = downloads[index + 1].start() if index + 1 < len(downloads) else len(line)
-            args = line[dl.end() : end]
-            quoted = words[dl.start() : dl.end()] != line[dl.start() : dl.end()]
+            end = downloads[index + 1].start() if index + 1 < len(downloads) else len(view)
+            args = view[dl.end() : end].split("\n", 1)[0]  # a decoded newline ends the command
+            quoted = words[dl.start() : dl.end()] != view[dl.start() : dl.end()]
             if quoted and printed[index]:
                 continue
             repo, tag = gh_download_args(args)
