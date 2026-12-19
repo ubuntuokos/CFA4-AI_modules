@@ -901,16 +901,29 @@ def runs_case(text: str, start: int, end: int) -> bool:
             before -= 1
         if before == 0 or body[before - 1] in CASE_OPENERS:
             return True
-        # The word before it: at most four characters are looked at, so many `case` arguments stay linear.
+        if keyword_in_command_position(body, before):
+            return True
+    return False
+
+
+def keyword_in_command_position(body: str, before: int) -> bool:
+    """Whether the word that ends at `before` (blanks skipped) is a reserved word (`if`, `then`, `time`, …) that
+    the shell reads in command position itself, so the word after it is in command position too. An argument
+    (`printf while case`) is not. Each step looks at most five characters back."""
+    while True:
         word_start = before
         while word_start > max(0, before - 5) and not (
             body[word_start - 1].isspace() or body[word_start - 1] in CASE_OPENERS
         ):
             word_start -= 1
         boundary = word_start == 0 or body[word_start - 1].isspace() or body[word_start - 1] in CASE_OPENERS
-        if boundary and body[word_start:before] in CASE_KEYWORDS:
+        if not boundary or body[word_start:before] not in CASE_KEYWORDS:
+            return False
+        before = word_start
+        while before > 0 and body[before - 1] in " \t":
+            before -= 1
+        if before == 0 or body[before - 1] in CASE_OPENERS:
             return True
-    return False
 
 
 def mark_substitutions(text: str) -> str:
@@ -1035,11 +1048,25 @@ def yaml_quote_end(text: str, quote: str, start: int) -> int:
     return -1
 
 
+def yaml_rstrip(text: str, quote: str) -> str:
+    """`text` without its trailing blanks, but in double quotes a blank escaped by a backslash (`curl\\ `) stays."""
+    stripped = text.rstrip(" \t")
+    if quote == '"' and len(stripped) < len(text) and (len(stripped) - len(stripped.rstrip("\\"))) % 2 == 1:
+        return text[: len(stripped) + 1]
+    return stripped
+
+
+def as_double_quoted(text: str) -> str:
+    """Single-quoted YAML content written as double-quoted content (`''` is `'`; `\\` and `"` escaped)."""
+    return text.replace("''", "'").replace("\\", "\\\\").replace('"', '\\"')
+
+
 def fold_quoted_run(lines: list[str], index: int, origins: dict[int, list[tuple[int, int]]]) -> int:
     """If `lines[index]` has a `run:` value in quotes that goes on to the next lines, fold it as YAML gives it to
     the shell: onto that line, the other lines left empty (line numbers stay). A line break with the blanks
-    around it becomes one space (an empty line a newline, `\\n` in double quotes); in double quotes a trailing
-    `\\` (escaped line break) joins with nothing. Returns the index of the next line to read."""
+    around it becomes one space; each empty line becomes a newline (`\\n`); in double quotes a trailing `\\`
+    (escaped line break) drops the break itself. A single-quoted value is written double-quoted, so that a
+    newline can be kept. Returns the index of the next line to read."""
     line = lines[index]
     key = RUN_KEY.match(line)
     if key is None or line[key.end() : key.end() + 1] not in ('"', "'"):
@@ -1047,34 +1074,38 @@ def fold_quoted_run(lines: list[str], index: int, origins: dict[int, list[tuple[
     quote = line[key.end()]
     if yaml_quote_end(line, quote, key.end() + 1) >= 0:
         return index + 1
-    pieces = [line.rstrip(" \t")]
-    width = len(pieces[0])
+    first = yaml_rstrip(line, quote)
+    if quote == "'":
+        first = first[: key.end()] + '"' + as_double_quoted(first[key.end() + 1 :])
+    pieces = [first]
+    width = len(first)
     following = index + 1
-    blank = False
+    blanks = 0
     while following < len(lines):
-        content = lines[following].strip(" \t")
-        if not content:
-            blank = True
+        raw = lines[following].lstrip(" \t")
+        if not raw.strip(" \t"):
+            blanks += 1
             following += 1
             continue
+        closing = yaml_quote_end(raw, quote, 0)
+        inside, rest = (raw, "") if closing < 0 else (raw[: closing - 1], raw[closing - 1 :])
+        if closing < 0:
+            inside = yaml_rstrip(inside, quote)
+        content = (as_double_quoted(inside) + ('"' + rest[1:] if rest else "")) if quote == "'" else inside + rest
         tail = pieces[-1]
         escaped = quote == '"' and (len(tail) - len(tail.rstrip("\\"))) % 2 == 1
         if escaped:
             pieces[-1] = tail[:-1]
             width -= 1
-            separator = ""
-        elif blank:
-            separator = "\\n" if quote == '"' else " "
-        else:
-            separator = " "
-        blank = False
+        separator = "\\n" * blanks if blanks else ("" if escaped else " ")
+        blanks = 0
         width += len(separator)
         origins.setdefault(index + 1, [(0, index + 1)]).append((width, following + 1))
         pieces.extend((separator, content))
         width += len(content)
         lines[following] = ""
         following += 1
-        if yaml_quote_end(content, quote, 0) >= 0:
+        if closing >= 0:
             break
     lines[index] = "".join(pieces)
     return following

@@ -1112,6 +1112,7 @@ def test_conda_finding_names_the_line_of_the_run_command(tmp_path: Path) -> None
         (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(printf case) -p x\n", []),
         (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(echo 'case x in') -p x\n", []),
         (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D \"$(printf '; case')\" -p x\n", []),
+        (W + "gh release download v1 -R ubuntuokos/CFA--ffmpeg -D $(printf '%s' while case) -p x\n", []),
         (
             W
             + "gh release download -R ubuntuokos/CFA--ffmpeg -p $(if case x in x) printf a;; esac; then :; fi) latest\n",
@@ -1132,6 +1133,7 @@ def test_conda_finding_names_the_line_of_the_run_command(tmp_path: Path) -> None
         "case-as-an-argument-is-allowed",
         "quoted-case-is-allowed",
         "quoted-separator-before-case-is-allowed",
+        "keyword-as-an-argument-is-allowed",
         "case-after-if",
         "case-after-time",
         "case-after-a-separator",
@@ -1162,12 +1164,18 @@ def test_conda_line_is_the_earliest_command(tmp_path: Path, text: str, line: int
         (W + "'x\\\n        #tag; curl -L https://example.com/ffmpeg.tar.xz'\n", ["R5.11"], 5),
         (W + '"echo ok;\n\n        curl -L https://example.com/ffmpeg.tar.xz"\n', ["R5.11"], 6),
         (W + '"gh release download v1\n        -R ubuntuokos/CFA--ffmpeg -p ffmpeg"\n', [], 0),
+        (W + "'echo ok\n\n        curl -L https://example.com/ffmpeg.tar.xz'\n", ["R5.11"], 6),
+        (W + '"echo ok\\\n\n        curl -L https://example.com/ffmpeg.tar.xz"\n', ["R5.11"], 6),
+        (W + '"curl\\ \n        https://example.com/ffmpeg.tar.xz"\n', ["R5.11"], 5),
     ],
     ids=[
         "double-quoted-escaped-line-break-joins-the-tag",
         "single-quoted-line-break-is-a-space",
         "empty-line-is-a-newline",
         "pinned-download-over-two-lines-is-allowed",
+        "single-quoted-empty-line-is-a-newline",
+        "escaped-line-break-then-empty-line-is-a-newline",
+        "escaped-trailing-space-stays",
     ],
 )
 def test_multi_line_quoted_run_value(tmp_path: Path, text: str, rules: list[str], line: int) -> None:
