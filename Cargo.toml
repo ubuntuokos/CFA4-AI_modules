@@ -30,6 +30,7 @@ cfa4-tasks = { path = "crates/tasks" }
 cfa4-store = { path = "crates/store" }
 cfa4-ai-store = { path = "crates/ai-store" }
 cfa4-ai-workers = { path = "crates/ai-workers" }
+cfa4-ai-onnx-worker = { path = "crates/ai-onnx-worker" }
 cfa4-ai-align = { path = "crates/ai-align" }
 cfa4-ai-train = { path = "crates/ai-train" }
 cfa4-ai-train-store = { path = "crates/ai-train-store" }

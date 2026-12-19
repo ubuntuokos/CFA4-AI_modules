@@ -58,7 +58,7 @@ A `docs/` alatt talált, a CFA4 AI-rétegére vonatkozó tervek. A státusz a f�
 | `CFA4-AI-NYELVI-LEFEDETTSEG-TERV-2026-12-12.md` | új terv | Nyelvi lefedettség (`docs/ai/nyelvi-lefedettseg.toml`) |
 | `CFA4-AI-FOLEY-MMAUDIO-2026-10-26.md` | terv | Hang–kép szinkron mesterséges intelligencia |
 | `CFA4-SUPERPOWERS-COST-001.md` | terv | Költség- és futásidő-mérés |
-| `CFA4-APP-CONTEXT-MODE-001-DATA-PG-JAVASLAT.md` | javaslat | Az ADR-0017 adatréteg-kapcsolata |
+| `CFA4-APP-CONTEXT-MODE-001.md` | javaslat | Az ADR-0017 adatréteg-kapcsolata |
 | `docs/ai/postgresql-adatreteg.md`, `acs-adaptiv-eroforras.md`, `qt6-ai-felulet.md`, `modellvalasztas-091.md`, `README.md` | elfogadott háttéranyagok | Sorrend: erőforrás → adatréteg → modellválasztás → felület |
 
 **Amit a leltár kimutat:** AI-terv van bőven (20+), de **agent-terv nincs**. A `docs/` fájllistájában nincs `agent`, `handoff` vagy `praison` nevű terv. A régió tehát valóban üres — ez a PraisonAI-terv egyetlen valódi értéke.

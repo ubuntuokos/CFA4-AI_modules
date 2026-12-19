@@ -1,6 +1,6 @@
 # CFA4-APP-CONTEXT-MODE-001 – C0 mérési jegyzőkönyv (2026-11-28)
 
-**Terv:** [`CFA4-APP-CONTEXT-MODE-001-1.0.md`](../plans/CFA4-APP-CONTEXT-MODE-001-1.0.md) §7 · **ADR:** [ADR 0017](../adr/ADR-0017-context-budget.md)
+**Terv:** [`CFA4-APP-CONTEXT-MODE-001.md`](../plans/CFA4-APP-CONTEXT-MODE-001.md) §7 · **ADR:** [ADR 0017](../adr/ADR-0017-context-budget.md)
 **Kérdés:** mekkora az a kimenet, amelyet a CFA4 parancsai ma egy agentnek visszaadnak, és megéri-e a C1 (kimenet-költségvetés)?
 
 ## 1. Módszer és korlátok

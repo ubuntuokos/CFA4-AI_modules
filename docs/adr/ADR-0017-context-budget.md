@@ -1,6 +1,6 @@
 # ADR 0017 – Kimenet-költségvetés és munkanapló az MCP/asszisztens felé (CFA4-APP-CONTEXT-MODE-001)
 
-**Dátum:** 2026-11-28 · **Állapot:** elfogadva (a tulajdonos, `ubuntuokos`, 2026-11-28; a [terv](../plans/CFA4-APP-CONTEXT-MODE-001-1.0.md) D1–D9) ·
+**Dátum:** 2026-11-28 · **Állapot:** elfogadva (a tulajdonos, `ubuntuokos`, 2026-11-28; a [terv](../plans/CFA4-APP-CONTEXT-MODE-001.md) D1–D9) ·
 **Érintett rész:** `crates/automation` (MCP), új `crates/ctx` (C1), később `crates/store` és a Qt6 Események panel (C2–C3).
 Ez az ADR kódot nem változtat; a fázisok a tervben vannak, a C0 után a C1 csak a mérés igazolásával indul.
 
@@ -39,7 +39,7 @@ alatt áll (`LICENSE`, `package.json`: `Elastic-2.0`), amely nem GPL-3.0-or-late
    adhat át; a redaktor fail-closed, a méretkorlát fail-open (hiba esetén az eredeti válasz megy). Felhős modell
    felé a `ctx` nem küld semmit (D5).
 9. **Átfedések (D9, `docs/coordination.md` §2.8):** a `ctx` nem módosítja a `CFA4-DATA-PG-001` és a
-   `CFA4-MEDIA-INTELLIGENCE-001` szövegét. A [javaslatot](../plans/CFA4-APP-CONTEXT-MODE-001-DATA-PG-JAVASLAT.md) a tulajdonos `.md` fájlban jóváhagyta (2026-11-29), azért került a repóba; az átvezetésről
+   `CFA4-MEDIA-INTELLIGENCE-001` szövegét. A [javaslatot](../plans/CFA4-APP-CONTEXT-MODE-001.md) a tulajdonos `.md` fájlban jóváhagyta (2026-11-29), azért került a repóba; az átvezetésről
    a tulajdonos és a gazda dönt; a döntés a `docs/coordination-log.md`-be kerül, és a C2 addig nem indul.
    A magyar keresési minőséget a MI magyar benchmarkja (DEV-17) dönti el; a `ctx` addig `simple` + `pg_trgm`.
 
@@ -53,6 +53,6 @@ alatt áll (`LICENSE`, `package.json`: `Elastic-2.0`), amely nem GPL-3.0-or-late
 
 ## Kapcsolódó dokumentumok
 
-- [`docs/plans/CFA4-APP-CONTEXT-MODE-001-1.0.md`](../plans/CFA4-APP-CONTEXT-MODE-001-1.0.md) – a terv
+- [`docs/plans/CFA4-APP-CONTEXT-MODE-001.md`](../plans/CFA4-APP-CONTEXT-MODE-001.md) – a terv
 - [`docs/plans/CFA4-DATA-PG-001-1.0.md`](../plans/CFA4-DATA-PG-001-1.0.md), [`docs/plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md`](../plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md)
 - [ADR 0006](ADR-0006-backlothub-postgresql.md), [ADR 0018 (audit)](ADR-0018-cfa4-audit.md), [`docs/agents.md`](../agents.md)
