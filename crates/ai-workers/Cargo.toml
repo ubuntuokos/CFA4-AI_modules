@@ -1,0 +1,15 @@
+[package]
+name = "cfa4-ai-workers"
+description = "CFA4 AI worker supervisor (AI-F2 WP2): the JSON-lines worker protocol, start, run, cancel, timeout and crash/OOM classification of a worker child process; no network, no unsafe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-ai-jobs = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
