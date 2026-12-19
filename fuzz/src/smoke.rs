@@ -80,6 +80,7 @@ fn builtin_seeds(target: &str) -> Vec<Vec<u8>> {
         "mpegts" => &[&[0x47, 0x40, 0x00, 0x10, 0x00, 0x00, 0xb0, 0x0d, 0x00, 0x01, 0xc1, 0x00, 0x00]],
         "ogg" => &[b"OggS\0\x02\0\0\0\0\0\0\0\0\x01\0\0\0\0\0\0\0\0\0\0\0\x01\x13OpusHead\x01\x02\x38\x01\x80\xbb\0\0\0\0\0"],
         "opus" => &[b"OpusHead\x01\x02\x38\x01\x80\xbb\0\0\0\0\0", &[0x78, 0xff, 0xfe]],
+        "ai_provider_nvidia" => &[br#"{"format":"cfa4-catalog-snapshot","version":1,"provider":"nvidia_build","generated_at":"2026-12-01T08:00:00Z","entries":[{"upstream_id":"a/b","display_name":"B","version":"1","tasks":["asr"],"asserted":{"k":"v"}}]}"#],
         "cfb" => &[&[0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]],
         "h264" => &[&[0, 0, 0, 1, 0x67, 0x42, 0xc0, 0x1e, 0xd9, 0, 0, 0, 1, 0x68, 0xce, 0x3c, 0x80, 0, 0, 0, 1, 0x65, 0x88, 0x84]],
         "hevc" => &[&[0, 0, 0, 1, 0x40, 0x01, 0x0c, 0x01, 0xff, 0xff, 0, 0, 0, 1, 0x42, 0x01, 0x01, 0, 0, 0, 1, 0x26, 0x01, 0xaf]],
