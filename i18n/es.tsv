@@ -15,6 +15,7 @@
 # spelling. "video" is written without an accent, as in the rest of this catalog.
 
 	About CFA4	Acerca de CFA4
+	Activate Skill	Activar skill
 	Add Audio Submix Track	Añadir pista de submezcla de audio
 	Add Caption at Playhead	Añadir subtítulo en el cabezal
 	Add Chapter Marker…	Añadir marcador de capítulo…
@@ -42,6 +43,8 @@
 	Arrange	Organizar
 	Assembly	Ensamblaje
 	Attach Proxies…	Adjuntar proxies…
+	Deactivate Skill	Desactivar skill
+	Evaluate Skill Gate	Evaluar la puerta de calidad del skill
 	Find Camera Proxies	Buscar proxies de cámara
 	Audio Channels…	Canales de audio…
 	Audio Clip Mixer	Mezclador de clips de audio
@@ -171,6 +174,7 @@
 	Import From	Importar desde
 	Import Image Sequence…	Importar secuencia de imágenes…
 	Import from Media Browser	Importar desde el navegador de medios
+	Import Skill…	Importar skill…
 	Import…	Importar…
 	Info	Información
 	Ingest Settings…	Ajustes de ingesta…
@@ -190,6 +194,8 @@
 	Light	Claro
 	Link	Vincular
 	Link Media…	Vincular medios…
+	List Skills	Listar skills
+	Quarantine Skill	Poner el skill en cuarentena
 	Refresh Changed Media	Actualizar medios cambiados
 	Linked Selection	Selección vinculada
 	Lock Guides	Bloquear guías
@@ -258,6 +264,7 @@
 	Red	Rojo
 	Redo	Rehacer
 	Reference Monitor	Monitor de referencia
+	Release Skill from Quarantine	Sacar el skill de la cuarentena
 	Remix	Remezcla
 	Remix Properties…	Propiedades de remezcla…
 	Remove Attributes…	Quitar atributos…
@@ -295,6 +302,7 @@
 	Save a Copy…	Guardar una copia…
 	Save as Template…	Guardar como plantilla…
 	Scale to Frame Size	Escalar al tamaño del fotograma
+	Scan Skill for Security Issues	Analizar la seguridad del skill
 	Scene Edit Detection…	Detección de cambios de escena…
 	Scratch Disks…	Discos de trabajo…
 	Search Bin	Bandeja de búsqueda
@@ -322,6 +330,7 @@
 	Show Rulers	Mostrar reglas
 	Show Through Edits	Mostrar cortes continuos
 	Simplify Sequence…	Simplificar secuencia…
+	Skill Report	Informe del skill
 	Snap in Program Monitor	Ajustar en el monitor de programa
 	Snap in Timeline	Ajustar en la línea de tiempo
 	Source	Origen
@@ -352,6 +361,7 @@
 	Update Metadata…	Actualizar metadatos…
 	Upgrade Caption to Graphic	Convertir subtítulo en gráfico
 	Upgrade to Source Graphic	Convertir en gráfico de origen
+	Validate Skill	Validar skill
 	Vertical Text	Texto vertical
 	Video In	Entrada de video
 	Video Options	Opciones de video
