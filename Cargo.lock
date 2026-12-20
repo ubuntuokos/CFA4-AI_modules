@@ -2451,6 +2451,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-llm-worker"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-protocol",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cfa4-mace"
 version = "0.10.0"
 dependencies = [
