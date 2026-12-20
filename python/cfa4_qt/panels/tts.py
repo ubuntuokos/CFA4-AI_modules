@@ -572,6 +572,9 @@ class TextToSpeechPanel(QWidget):
             self.start("tts.create", p, False)
 
     def _ask_download(self) -> None:
+        if bool((self.catalog.get("package") or {}).get("accepted")):
+            self._download()  # the engine keeps the one-time acceptance: no second confirmation
+            return
         self.confirm_download = True
         self.download_error = ""
         self._sync()
@@ -594,7 +597,9 @@ class TextToSpeechPanel(QWidget):
             self.status.emit(m)
             self._sync()
 
-        self.engine.execute("tts.downloadVoices", {}, on_reply=started, on_error=failed)
+        accepted = bool((self.catalog.get("package") or {}).get("accepted"))
+        params = {} if accepted else {"licenseAccepted": True}  # the confirmation shown the terms
+        self.engine.execute("tts.downloadVoices", params, on_reply=started, on_error=failed)
         self._sync()
 
     def _cancel_download(self) -> None:

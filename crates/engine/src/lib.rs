@@ -61,6 +61,7 @@ pub mod media_route;
 pub mod media_watch;
 pub mod mixer;
 pub mod models;
+pub mod models_catalog;
 pub mod multicam;
 pub mod narration;
 pub mod objects_track;
@@ -542,6 +543,8 @@ pub struct Session {
     pub tts_preview: Option<Arc<cfa4_tts::Audio>>,
     /// Synthesized narrations (`tts.render` fills it from a background job).
     pub tts_cache: narration::SynthCache,
+    /// The imported model catalogue snapshot (metadata only) and its optional write-behind journal.
+    pub model_catalog: models_catalog::ModelCatalog,
     /// Dynamic (J/K/L) trimming and trim-mode loop playback in progress.
     pub trim_play: trim::TrimPlayback,
     /// Live graphics: cues, preview, program, the live page and the OBS link (`live.*`).
@@ -668,6 +671,7 @@ impl Session {
             timecode_sync: Default::default(),
             tts_preview: None,
             tts_cache: Default::default(),
+            model_catalog: Default::default(),
             trim_play: Default::default(),
             live: Default::default(),
             shortcuts: shortcuts::Shortcuts::new(),
@@ -1505,6 +1509,8 @@ mod media_watch_tests;
 mod mixer_tests;
 #[cfg(test)]
 mod mlt_import_tests;
+#[cfg(test)]
+mod models_catalog_tests;
 #[cfg(test)]
 mod models_tests;
 #[cfg(test)]

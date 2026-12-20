@@ -1,0 +1,23 @@
+[package]
+name = "cfa4-ai-runner"
+description = "CFA4 AI job runner (AI-F2 WP4b): runs a job through its phases, every change in the database, one worker at a time"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-ai-jobs = { workspace = true }
+cfa4-ai-store = { workspace = true }
+cfa4-ai-workers = { workspace = true }
+cfa4-store = { workspace = true }
+serde_json = { workspace = true }
+tokio = { version = "1.54.1", features = ["rt", "macros", "sync"] }
+
+[dev-dependencies]
+cfa4-store = { workspace = true, features = ["test-support"] }
+tempfile = "3.27"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "sync"] }
