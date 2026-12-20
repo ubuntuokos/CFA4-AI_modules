@@ -5178,3 +5178,21 @@
 	{n} regions removed	{n} regiones quitadas
 	{n} silent regions, {s} s in all	{n} regiones silenciosas, {s} s en total
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s de duración
+skills.error	SKILL_NOT_FOUND	No se encuentra el skill.
+skills.error	SKILL_INVALID_ARCHIVE	El paquete del skill no es válido o no se puede leer.
+skills.error	SKILL_LIMIT_EXCEEDED	El skill supera el límite de tamaño o de número de archivos.
+skills.error	SKILL_PATH_ESCAPE	El skill saldría de su carpeta (ruta o enlace simbólico no permitidos).
+skills.error	SKILL_IO_ERROR	Falló una operación de archivo al tratar el skill.
+skills.error	SKILL_UNKNOWN_ID	No hay ningún skill con ese identificador en el registro.
+skills.error	SKILL_AMBIGUOUS_ID	El identificador coincide con varios skills; indique más caracteres.
+skills.error	SCANNER_MISSING	El analizador de seguridad no está instalado; el análisis no se ha ejecutado.
+skills.error	SKILLQA_INTERNAL	Error interno en la revisión del skill.
+skills.error	SKILLQA_BAD_ARGUMENTS	Parámetros no válidos.
+skills.error	SKILLQA_TIMEOUT	La revisión del skill superó el tiempo límite.
+skills.error	SKILLQA_OUTPUT_INVALID	La salida de la revisión del skill no es válida y no se acepta.
+skills.error	SKILLQA_POLICY_INVALID	El archivo de reglas de la puerta de calidad no es válido.
+skills.error	SKILLQA_REVIEW_INVALID	El certificado de revisión no es válido.
+skills.error	SKILL_BAD_TRANSITION	Esta operación no está permitida desde el estado actual.
+skills.error	SKILL_BLOCKED	La puerta de calidad ha bloqueado el skill; no se puede activar.
+skills.error	SKILL_CONFIRM_REQUIRED	La operación requiere una confirmación explícita.
+skills.error	AUDIT_UNAVAILABLE	No se puede escribir el registro de auditoría; la operación no se ejecuta.
