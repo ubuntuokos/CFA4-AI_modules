@@ -16,7 +16,10 @@
 //!   acceptance itself: the Job Manager sets the flag only from the stored acceptance (`ai.license_acceptance`);
 //! - every number from the input is hostile: the shape product is checked, element count and model
 //!   size are bounded, unknown fields are refused (`invalid_request`);
-//! - the model is CPU-only (tract); the loaded plan stays resident for the next run on the same hash;
+//! - without a `provider` the model runs on the CPU with tract; the loaded plan stays resident for the next run on the same hash;
+//! - with the `onnxruntime` feature a `provider` of `"cpu"` runs the same model on ONNX Runtime (ADR-0021,
+//!   `ORT_DYLIB_PATH`, loaded at run time, never downloaded). `"cuda"` and `"migraphx"` are refused until the
+//!   GPU steps (X3, X4) land; there is no silent fallback to the CPU;
 //! - the worker never opens a socket and never downloads a model.
 //!
 //! A `cancel` line that arrives while a run is in progress is read after the result and ignored:
@@ -36,6 +39,9 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tract_onnx::prelude::*;
 
+#[cfg(feature = "onnxruntime")]
+mod ort_backend;
+
 /// Largest model file accepted, in bytes.
 pub const MAX_MODEL_BYTES: u64 = 1024 * 1024 * 1024;
 /// Most elements in one input or output tensor.
@@ -53,6 +59,18 @@ struct OnnxInput {
     license_accepted: bool,
     shape: Vec<usize>,
     data: Vec<f32>,
+    /// Which runtime executes the model; absent means the tract CPU path.
+    #[serde(default)]
+    provider: Option<Provider>,
+}
+
+/// The execution provider a job asks for (the Job Manager takes it from the ACS `plan()`; the worker only executes it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Provider {
+    Cpu,
+    Cuda,
+    Migraphx,
 }
 
 /// A failure of one run, in the Job Manager's terms.
@@ -89,10 +107,17 @@ fn element_count(shape: &[usize]) -> Result<usize, RunError> {
     Ok(n)
 }
 
-/// A worker: holds the plan of the last model resident.
+/// The loaded model of the last run.
+enum Engine {
+    Tract(Plan),
+    #[cfg(feature = "onnxruntime")]
+    Ort(ort_backend::OrtSession),
+}
+
+/// A worker: holds the engine of the last model resident.
 #[derive(Default)]
 pub struct OnnxWorker {
-    resident: Option<(String, Vec<usize>, Plan)>,
+    resident: Option<(String, Vec<usize>, Option<Provider>, Engine)>,
 }
 
 impl OnnxWorker {
@@ -113,20 +138,21 @@ impl OnnxWorker {
         if count != input.data.len() {
             return Err(err(FailureKind::InvalidRequest, "data does not fill the shape"));
         }
-        let resident = matches!(&self.resident, Some((sha, shape, _)) if *sha == input.model_sha256 && *shape == input.shape);
+        check_provider(input.provider)?;
+        let resident =
+            matches!(&self.resident, Some((sha, shape, provider, _)) if *sha == input.model_sha256 && *shape == input.shape && *provider == input.provider);
         if !resident {
-            let plan = load(&input)?;
-            self.resident = Some((input.model_sha256.clone(), input.shape.clone(), plan));
+            let engine = load(&input)?;
+            self.resident = Some((input.model_sha256.clone(), input.shape.clone(), input.provider, engine));
         }
-        let Some((_, _, plan)) = &self.resident else {
+        let Some((_, _, _, engine)) = &mut self.resident else {
             return Err(err(FailureKind::WorkerCrash, "no resident model"));
         };
-        let tensor = Tensor::from_shape(&input.shape, &input.data).map_err(|e| err(FailureKind::InvalidRequest, format!("input tensor: {e}")))?;
-        let out = plan.run(tvec!(tensor.into())).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e:#}")))?;
-        let first = out.first().ok_or_else(|| err(FailureKind::WorkerCrash, "the model has no output"))?;
-        let view = first.to_plain_array_view::<f32>().map_err(|e| err(FailureKind::WorkerCrash, format!("output is not f32: {e:#}")))?;
-        let shape: Vec<usize> = view.shape().to_vec();
-        let data: Vec<f32> = view.iter().copied().collect();
+        let (shape, data) = match engine {
+            Engine::Tract(plan) => run_tract(plan, &input)?,
+            #[cfg(feature = "onnxruntime")]
+            Engine::Ort(session) => session.run(&input.shape, &input.data).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e}")))?,
+        };
         if data.len() > MAX_ELEMENTS || data.iter().any(|v| !v.is_finite()) {
             return Err(err(FailureKind::WorkerCrash, "the output is too large or not finite"));
         }
@@ -134,7 +160,26 @@ impl OnnxWorker {
     }
 }
 
-fn load(input: &OnnxInput) -> Result<Plan, RunError> {
+/// Refuses a provider this build cannot run, with a message that says why; never falls back to another one.
+fn check_provider(provider: Option<Provider>) -> Result<(), RunError> {
+    match provider {
+        None => Ok(()),
+        Some(Provider::Cpu) if cfg!(feature = "onnxruntime") => Ok(()),
+        Some(Provider::Cpu) => Err(err(FailureKind::InvalidRequest, "provider cpu needs the `onnxruntime` build of the worker")),
+        Some(Provider::Cuda | Provider::Migraphx) => Err(err(FailureKind::InvalidRequest, "this GPU provider is not available in this build")),
+    }
+}
+
+fn run_tract(plan: &Plan, input: &OnnxInput) -> Result<(Vec<usize>, Vec<f32>), RunError> {
+    let tensor = Tensor::from_shape(&input.shape, &input.data).map_err(|e| err(FailureKind::InvalidRequest, format!("input tensor: {e}")))?;
+    let out = plan.run(tvec!(tensor.into())).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e:#}")))?;
+    let first = out.first().ok_or_else(|| err(FailureKind::WorkerCrash, "the model has no output"))?;
+    let view = first.to_plain_array_view::<f32>().map_err(|e| err(FailureKind::WorkerCrash, format!("output is not f32: {e:#}")))?;
+    Ok((view.shape().to_vec(), view.iter().copied().collect()))
+}
+
+/// Reads the model file once and checks its SHA-256 on the same bytes that are then loaded.
+fn read_model(input: &OnnxInput) -> Result<Vec<u8>, RunError> {
     let meta = std::fs::metadata(&input.model_path).map_err(|e| err(FailureKind::ModelIntegrity, format!("model file: {e}")))?;
     if !meta.is_file() || meta.len() > MAX_MODEL_BYTES {
         return Err(err(FailureKind::ModelIntegrity, "the model is not a regular file or is too large"));
@@ -147,6 +192,17 @@ fn load(input: &OnnxInput) -> Result<Plan, RunError> {
     if sha != input.model_sha256 {
         return Err(err(FailureKind::ModelIntegrity, "the model file does not match its SHA-256"));
     }
+    Ok(bytes)
+}
+
+fn load(input: &OnnxInput) -> Result<Engine, RunError> {
+    let bytes = read_model(input)?;
+    #[cfg(feature = "onnxruntime")]
+    if input.provider == Some(Provider::Cpu) {
+        return ort_backend::OrtSession::load(&bytes)
+            .map(Engine::Ort)
+            .map_err(|e| err(FailureKind::ModelIntegrity, format!("the model cannot be loaded: {e}")));
+    }
     let build = || -> TractResult<Plan> {
         tract_onnx::onnx()
             .model_for_read(&mut Cursor::new(&bytes))?
@@ -154,7 +210,7 @@ fn load(input: &OnnxInput) -> Result<Plan, RunError> {
             .into_optimized()?
             .into_runnable()
     };
-    build().map_err(|e| err(FailureKind::ModelIntegrity, format!("the model cannot be loaded: {e:#}")))
+    build().map(Engine::Tract).map_err(|e| err(FailureKind::ModelIntegrity, format!("the model cannot be loaded: {e:#}")))
 }
 
 fn send<W: Write>(w: &mut W, msg: &FromWorker) -> std::io::Result<()> {
