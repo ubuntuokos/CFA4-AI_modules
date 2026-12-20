@@ -1586,19 +1586,24 @@ def check_workflow(path: str, text: str) -> list[Finding]:
     lines = text.splitlines()
     jobs = job_of_lines(lines)
     scalars = block_scalar_lines(lines)
-    # The matrix keys a job's `runs-on` names are runners in that job only (heredoc text names none).
-    runner_keys: dict[int, set[str]] = {}
+    # The matrix keys a job's `runs-on` names are runners in that job only (heredoc text names none). Each key
+    # keeps the text around it in `runs-on` (`ubuntu-${{ matrix.v }}`: prefix `ubuntu-`), so that the runner
+    # checked is the one the value makes; `os` is a runner on its own even if `runs-on` does not name it.
+    runner_keys: dict[int, dict[str, set[tuple[str, str]]]] = {}
     for job, line, in_scalar in zip(jobs, lines, scalars, strict=True):
         runs_on = None if in_scalar else RUNS_ON.match(line.split("#", 1)[0])
         if runs_on:
-            runner_keys.setdefault(job, set()).update(RUNS_ON_MATRIX.findall(runs_on.group(1)))
+            value = runs_on.group(1).strip().strip("\"'")
+            for used in RUNS_ON_MATRIX.finditer(value):
+                templates = runner_keys.setdefault(job, {}).setdefault(used.group(1), set())
+                templates.add((value[: used.start()], value[used.end() :]))
     matchers: dict[int, re.Pattern[str]] = {}
     matrix_indent: int | None = None  # indentation of the enclosing `strategy.matrix:` key, if inside one
     parents: list[tuple[int, str]] = []  # (indentation, key) of the enclosing mapping keys
     for lineno, line in enumerate(lines, start=1):
         job = jobs[lineno - 1]
         if job not in matchers:
-            keys = sorted({"os"} | runner_keys.get(job, set()))
+            keys = sorted({"os"} | set(runner_keys.get(job, {})))
             matchers[job] = re.compile(r"^\s*(?:-\s*)?(" + "|".join(re.escape(k) for k in keys) + r"):\s*(.*)$")
         matrix_key = matchers[job]
         code = line.split("#", 1)[0]
@@ -1636,11 +1641,15 @@ def check_workflow(path: str, text: str) -> list[Finding]:
                 values = [v.strip().strip("\"'") for v in raw.strip("[]").split(",")]
             else:
                 values = block_labels(lines, lineno - 1) or []
+            templates = runner_keys.get(job, {}).get(key) or {("", "")}
             for value in values:
-                if value and not value.startswith("ubuntu-"):
-                    findings.append(
-                        Finding("R5.1", path, f"matrix {key} `{value}` is not an Ubuntu x86_64 runner", lineno)
-                    )
+                for prefix, suffix in sorted(templates):
+                    runner = prefix + value + suffix
+                    if value and (not runner.startswith("ubuntu-") or FOREIGN_TARGET.search(runner)):
+                        made = "" if runner == value else f" (runner `{runner}`)"
+                        message = f"matrix {key} `{value}`{made} is not an Ubuntu x86_64 runner"
+                        findings.append(Finding("R5.1", path, message, lineno))
+                        break
         foreign = FOREIGN_TARGET.search(code)
         if foreign:
             findings.append(Finding("R5.1", path, f"`{foreign.group(0)}` is not the Linux x86_64 target", lineno))
