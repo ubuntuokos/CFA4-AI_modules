@@ -1,6 +1,6 @@
 # CFA4-AI-JOBS-001 – a `cfa4-ai-jobs` crate terve
 
-> **Állapot:** JÓVÁHAGYVA (István, 2026-12-14: „jóváhagyom véglegesítsd”, #236; megerősítve 2026-12-15); 1.4. A D9 döntés beírva 2026-12-15-én (#241). A jóváhagyás a tervre vonatkozik, nem a crate indítására: a kapukat a 7., a D1-et a 12. pont tartalmazza. · **Dátum:** 2026-12-20 · **Jelleg:** terv. A WP0–WP6 a `main`-en van: WP0 #241, WP1 #243, WP2–WP6 a #260 kötegben (#247, #248, #249, #250); a #274 az AI-F2 `class` modult adta a crate-hez. A WP7 (tartósítás, audit, mérés) és a WP8 (motorba kötés) nyitott.
+> **Állapot:** JÓVÁHAGYVA (István, 2026-12-14: „jóváhagyom véglegesítsd”, #236; megerősítve 2026-12-15); 1.4. A D9 döntés beírva 2026-12-15-én (#241). A jóváhagyás a tervre vonatkozik, nem a crate indítására: a kapukat a 7., a D1-et a 12. pont tartalmazza. · **Dátum:** 2026-12-16 · **Jelleg:** terv. A WP0 kész és a main-en van; a WP1–WP6 kódja kis PR-okban készül (WP1 a mainben, #243). A WP7–WP8 nyitott.
 > **Példányok:** ez a fájl a `ubuntuokos/CFA4-AI_modules` és a `ubuntuokos/CFA4-editor` repó `docs/plans/` mappájában él, azonos tartalommal. A szinkront kézzel kell tartani; ha a két példány eltér, a frissebb a mérvadó (tulajdonosi döntés, 2026-12-14).
 > **Alap:** `CFA4-PRAISONAI-AGENT-001-ERTEKELES` (2026-12-14), `CFA4-AI_modules` @ `3e2dc5e` (2026-12-14), `CFA4-editor` @ `main` (2026-12-14), `ADR-0008-ai-processing-layer.md`, `ADR-0017-context-budget.md`, `CFA4-PG-ALLAPOT-ES-ELOREHOZAS-2026-11-27.md`, `CFA4-DATA-PG-001-1.0.md`, `CFA4-TASKSTORE-PG-001.md`.
 > **Beolvasztva:** a bírálat 4.2 pontjában javasolt `CFA4-AI-AGENT-001`. Nem készül külön agent-terv; az agent-réteg a 10. pont.
@@ -148,16 +148,14 @@ succeeded | failed | cancelled | paused | cancelling
 
 ## 7. Kapuk és állapotuk
 
-Ellenőrizve 2026-12-20-án a `CFA4-AI_modules` `main` ágán (`6a3e66cc9`). Kapu csak akkor szerepel lezártként, ha a kilépési feltétel a repóban igazolt.
-
-| Kapu | Mit ad | Állapot (2026-12-20) |
+| Kapu | Mit ad | Állapot (2026-12-14) |
 |---|---|---|
-| **AI-F6** (`ADR-0008`, „F6 – PyTorch és LLM”) | a crate indítási engedélye | **nyitott.** A kapu kilépése (első generatív család a `run-minspec.sh` alatt) nincs meg. A `main`-en van az F6-1 közös PyTorch-környezet (`e1bc5e397`, #280) és az F6-2 PyTorch-worker váz (`9e32aead6`, `72dcc350f`, #319); a GPU-s fizikai teszt a `docs/development/deferred-physical-tests.md` szerint nyitott. A `cfa4-ai-jobs` WP0–WP6 ettől függetlenül már a `main`-en van. |
-| **F0-motor** | worker-oldali indítás; a bírálat H6 pontja szerint ketté kell bontani | **tulajdonosi döntés kell.** A `docs/plans/CFA4-AI-UTEMTERV-2026-11-27.md` 83. és 98. sora továbbra is külön indítási engedélyt kér; a `main` történetében nincs későbbi „mehet” az F0-motorra. |
-| **PG-2** | `schedule`, `checkpoint`, `estimate`, `run_history` | **séma kész**; a korábban hiányzónak jelölt kaputesztek a `crates/store/src/pg2_gate.rs`-ben vannak (`72a9531d0`), és a `main` `cfa4-pg` futása (`6a3e66cc9`, run 50559687209) zöld. A D-5 `uuid` fele nincs alkalmazva (`crates/store/README.md` 29. sor; `crates/store/src/migrate.rs` 82. sor). A kaput ez a terv nem jelöli lezártnak. |
-| **PG-3** | `ai.job`, licenc-elfogadás, jobállapot a DB-ben | **séma kész**; a kapu **nyitott.** Az `ai.job`-ot a `cfa4-ai-runner` már írja (AI-F2-WP4a #304, WP4b `b1bb1f878` / #319; `crates/ai-runner/tests/gate.rs`). A `cfa4-ai-jobs` WP7 tartósítása (`AiJobStore` adapter, `put_job` a crate futásából) nincs a `main`-en, ezért a WP7 „kész, ha” sora és a PG-3 kilépése nincs kész. |
-| **PG-C** | DB-vezérelt ütemezés a `TaskHost`-ban | **nyitott**, külön munka. A `QueueBackend` trait megvan (PG-C-1, `76a54d69e`); a `TaskHost` alapértelmezett sora memóriában él (`crates/engine/src/task_host.rs` 17. sor). `DbQueue` adapter nincs. A crate memóriasorral is működik. |
-| **ADR-0017 C4** | ellenőrzőpont/folytatás az asszisztens felé | külön terv; ezzel a crate-nal nem azonos. Az `ADR-0017-context-budget.md` 20. sora: C4 az E1, E3 és AI F6 után, külön tervvel. |
+| **AI-F6** (`ADR-0008`, „F6 – PyTorch és LLM”) | a crate indítási engedélye | nyitott |
+| **F0-motor** | worker-oldali indítás; a bírálat H6 pontja szerint ketté kell bontani | tulajdonosi döntés kell |
+| **PG-2** | `schedule`, `checkpoint`, `estimate`, `run_history` | **séma kész**; a kapu tesztjei részben hiányoznak |
+| **PG-3** | `ai.job`, licenc-elfogadás, jobállapot a DB-ben | **séma kész**; a kapu nyitott, mert az `ai.job`-ot senki nem használja — ezt a crate zárja |
+| **PG-C** | DB-vezérelt ütemezés a `TaskHost`-ban | nyitott, külön munka; a crate memóriasorral is működik |
+| **ADR-0017 C4** | ellenőrzőpont/folytatás az asszisztens felé | külön terv; ezzel a crate-nal nem azonos |
 
 A bírálat H1, H2, H6 hibái előfeltételek. Ezt a terv nem javítja, csak jelzi.
 
@@ -225,7 +223,7 @@ Kizárt (a bírálat 3.2 pontja): új táblacsoport, `ModelRouter`, `AgentExecut
 
 | Kód | Kérdés | Javaslat |
 |---|---|---|
-| D1 | A crate most létrejöjjön, vagy az F6 után? | **Eldöntve: a crate létrejött.** WP0 kész (#241: L2 sor, `SAME_LAYER` élek, architektúra-sor), WP1 kész (#243), WP2–WP6 kész a `main`-en (#260 köteg: #247–#250; `crates/ai-jobs`: `AiJobSpec`, `AgentManifest`, `AgentStage`, `Step`, `Disposition`, `run_job`, `ToolHost`, `ApprovalPort`, `Handoff`, stabil `AIJOB_*` hibakódok; a WP4 kötése az AI-repó engine-jében: `crates/engine/src/ai_tools.rs`). A #274 az AI-F2 `class` modult adta hozzá. A WP7–WP8 nyitott. |
+| D1 | A crate most létrejöjjön, vagy az F6 után? | **Eldöntve: a crate létrejött.** WP0 kész (L2 sor, `SAME_LAYER` élek, architektúra-sor), WP1–WP5 kész (`crates/ai-jobs`: `AiJobSpec`, `AgentManifest`, `AgentStage`, `Step`, `Disposition`, `run_job`, `ToolHost`, `ApprovalPort`, stabil `AIJOB_*` hibakódok; a WP4 kötése az AI-repó engine-jében: `crates/engine/src/ai_tools.rs`; a WP5 `ai.job.approve` az editor engine-jében); a WP7–WP8 nyitott |
 | D2 | Hol él a manifest? | Repóban, verziózva |
 | D3 | Milyen mély a handoff? | Egy szint |
 | D4 | Mit kérjen jóváhagyás? | Csak az író parancsok |
@@ -242,16 +240,6 @@ Kizárt (a bírálat 3.2 pontja): új táblacsoport, `ModelRouter`, `AgentExecut
 
 **Ellenőrizve 2026-12-14-én:** `CFA4-AI_modules` @ `3e2dc5e`: `crates/` lista, `xtask/src/main.rs` LAYERS/SAME_LAYER, `crates/tasks/{README.md,src/lib.rs,src/queue.rs,src/plan.rs,src/index.rs,src/journal.rs}`, `crates/store/src/migrate.rs`, `crates/store/src/tasks.rs`, `crates/store/src/tasks/history.rs`, `crates/store/README.md`, `crates/ai-store/src/lib.rs`, `crates/ai-service/src/{api,lib,main}.rs`, `crates/ai-runtime-api/src/{traits,types}.rs`, `crates/engine/src/{task_host.rs,commands.rs}`, `crates/audit/src/lib.rs`, `crates/sandbox/src/profile.rs`, `crates/automation/src/{long_job,server}.rs`, `docs/adr/{ADR-0008-ai-processing-layer.md,ADR-0017-context-budget.md}`, `docs/plans/{CFA4-PG-ALLAPOT-ES-ELOREHOZAS-2026-11-27.md,CFA4-TASKSTORE-PG-001.md,CFA4-DATA-PG-001-1.0.md}`. `CFA4-editor` @ `main`: `crates/` lista, `crates/approval/{README.md,src/lib.rs}`, `crates/ctx/src/lib.rs`, `crates/gate/README.md`, `docs/adr/` lista, `docs/plans/` lista.
 
-**Nem ellenőrizve:** a `cfa4-plan-review` és `cfa4-redline` belső felülete; a `cfa4-gate` `approval_input` pontos típusa; a worker SDK manifest v5/v7 teljes szövege; a `mi.job_checkpoint` és `tasks.checkpoint` viszonya.
-
-**Ellenőrizve 2026-12-20-án** a `CFA4-AI_modules` `main` @ `6a3e66cc9` állapotán: `crates/ai-jobs/` (WP1–WP6 modulok + `class`), `crates/ai-jobs/README.md`, `xtask/src/main.rs` LAYERS/SAME_LAYER, `docs/architecture.md` `ai-jobs` sor, `crates/engine/src/ai_tools.rs`, `crates/sandbox/src/profile.rs` `AgentHost`, `crates/store/src/pg2_gate.rs`, `crates/store/README.md` D-5, `crates/ai-runner/`, `crates/engine/src/task_host.rs`, `docs/adr/ADR-0017-context-budget.md`, `docs/plans/CFA4-AI-UTEMTERV-2026-11-27.md`, `docs/development/deferred-physical-tests.md`. A `CFA4-editor` `docs/plans/CFA4-AI-JOBS-001.md` példánya ettől a fájltól eltér; a kézi szinkron külön lépés.
+**Nem ellenőrizve:** a `cfa4-plan-review` és `cfa4-redline` belső felülete; a `cfa4-gate` `approval_input` pontos típusa; a worker SDK manifest v5/v7 teljes szövege; a PG-2 kapu legfrissebb futása; a `mi.job_checkpoint` és `tasks.checkpoint` viszonya.
 
 **Ez a dokumentum nem módosít kódot, nem hoz létre branchet, nem commitol és nem pushol.**
-
----
-
-## Változásnapló
-
-- 2026-12-14: első terv (jóváhagyásra).
-- 2026-12-16: WP0–WP1 állapot a fejlécben; WP2–WP6 állapotsorok a 6. pontban.
-- 2026-12-20: a fejléc, a 7. pont kaputáblája és a 12. pont D1 sora a `main` ellenőrzött állapotára igazítva (WP0–WP6 kész, WP7–WP8 nyitott). Nyitott tulajdonosi döntés nem lett eldöntöttnek jelölve.
