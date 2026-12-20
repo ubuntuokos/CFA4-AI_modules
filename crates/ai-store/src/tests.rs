@@ -156,6 +156,8 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 #[tokio::test]
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
+    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 10);
+    assert_eq!(store.rollback("ai").await.expect("down to v3"), Some(4));
     assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 8);
     assert_eq!(store.rollback("ai").await.expect("down to v2"), Some(3));
     assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 7);
@@ -164,8 +166,8 @@ async fn the_ai_schema_migrates_back_and_forth() {
     assert_eq!(store.rollback("ai").await.expect("down"), Some(1));
     assert_eq!(count(&store, "SELECT count(*) FROM pg_namespace WHERE nspname = 'ai'").await, 0);
     assert_eq!(store.rollback("ai").await.expect("nothing left"), None);
-    assert_eq!(store.migrate().await.expect("up"), vec![("ai".to_owned(), 1), ("ai".to_owned(), 2), ("ai".to_owned(), 3)]);
-    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 8);
+    assert_eq!(store.migrate().await.expect("up"), vec![("ai".to_owned(), 1), ("ai".to_owned(), 2), ("ai".to_owned(), 3), ("ai".to_owned(), 4)]);
+    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 10);
 }
 
 async fn job(ai: &AiStore, n: u32) -> String {
@@ -297,4 +299,77 @@ async fn without_a_server_the_ai_store_reports_unavailable() {
     use cfa4_store::{ErrorCode, StoreConfig};
     let config = StoreConfig { host: "/nonexistent/cfa4-socket".into(), connect_timeout_ms: 200, ..StoreConfig::default() };
     assert!(matches!(Store::connect(&config).await, Err(StoreError::Unavailable { code: ErrorCode::DbServerMissing, .. })));
+}
+
+fn catalog_entry(id: &str, version: &str) -> CatalogEntryRow {
+    CatalogEntryRow {
+        upstream_id: id.into(),
+        version: version.into(),
+        display_name: "Sample".into(),
+        doc_url: Some("https://example.org/docs".into()),
+        modalities: vec!["audio".into()],
+        tasks: vec!["asr".into()],
+        languages: None,
+        context_tokens: None,
+        license_id: None,
+        license_terms_url: None,
+        asserted: json!({"min_vram_mib": "4096"}),
+        checked_at: 1_796_112_000,
+        source_sha256: SHA_A.into(),
+    }
+}
+
+fn catalog(entries: Vec<CatalogEntryRow>) -> NewCatalog {
+    NewCatalog { provider: "nvidia_build".into(), snapshot_sha256: SHA_A.into(), generated_at: 1_796_112_000, imported_at: 1_796_200_000, entries }
+}
+
+#[tokio::test]
+async fn a_catalogue_import_replaces_the_providers_entries_in_one_step_and_keeps_unknowns_null() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    assert!(ai.catalog_info("nvidia_build").await.expect("info").is_none());
+    let n =
+        ai.put_catalog(&catalog(vec![catalog_entry("example/a", "1"), catalog_entry("example/a", ""), catalog_entry("example/b", "2")])).await.expect("put");
+    assert_eq!(n, 3);
+    let info = ai.catalog_info("nvidia_build").await.expect("info").expect("known");
+    assert!(info.enabled && info.entry_count == 3 && info.snapshot_sha256.as_deref() == Some(SHA_A));
+    let rows = ai.catalog_entries("nvidia_build").await.expect("entries");
+    assert_eq!(rows.len(), 3);
+    assert!(rows[0].languages.is_none() && rows[0].context_tokens.is_none() && rows[0].license_id.is_none(), "unknown stays NULL");
+    assert_eq!(rows[0].version, "", "no version sorts first");
+    // a second import replaces, never adds
+    ai.put_catalog(&catalog(vec![catalog_entry("example/c", "9")])).await.expect("replace");
+    let rows = ai.catalog_entries("nvidia_build").await.expect("entries");
+    assert_eq!(rows.iter().map(|r| r.upstream_id.as_str()).collect::<Vec<_>>(), vec!["example/c"]);
+    // a bad import leaves the old catalogue alone
+    let mut bad = catalog(vec![catalog_entry("example/d", "1")]);
+    bad.entries[0].source_sha256 = "nope".into();
+    assert!(ai.put_catalog(&bad).await.is_err());
+    let mut dup = catalog(vec![catalog_entry("example/d", "1"), catalog_entry("example/d", "1")]);
+    dup.snapshot_sha256 = SHA_B.into();
+    assert!(ai.put_catalog(&dup).await.is_err(), "the same id and version twice is refused by the key");
+    assert_eq!(ai.catalog_entries("nvidia_build").await.expect("entries").len(), 1);
+    assert_eq!(
+        ai.catalog_info("nvidia_build").await.expect("info").expect("known").snapshot_sha256.as_deref(),
+        Some(SHA_A),
+        "the failed import did not change the header"
+    );
+    // a catalogue entry is not a model: ai.model is untouched
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.model").await, 0);
+}
+
+#[tokio::test]
+async fn catalogue_inputs_are_checked_before_the_database() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let mut c = catalog(vec![catalog_entry("example/a", "1")]);
+    c.entries[0].asserted = json!(["not", "an", "object"]);
+    assert!(ai.put_catalog(&c).await.is_err());
+    let mut c = catalog(vec![catalog_entry("example/a", "1")]);
+    c.entries[0].context_tokens = Some(-1);
+    assert!(ai.put_catalog(&c).await.is_err());
+    let mut c = catalog(vec![catalog_entry("example/a", "1")]);
+    c.provider = String::new();
+    assert!(ai.put_catalog(&c).await.is_err());
+    assert!(ai.catalog_info("nvidia_build").await.expect("info").is_none(), "nothing was written");
 }

@@ -361,6 +361,48 @@ ALTER TABLE ai.job
     DROP COLUMN class;
 "#,
     },
+    Step {
+        version: 4,
+        // CFA4-NVIDIA-BUILD-MODEL-MANAGER-001 E3 (plan 1.4, 6c.2 and 6e): the model catalogue of a provider
+        // (metadata only). A catalogue entry has no file and no hash of a file, so it is not an
+        // `ai.model` row; `ai.model`, its artifacts and the stores stay as they are. The user imports a
+        // snapshot (`AiStore::put_catalog`), which replaces the provider's entries in one transaction.
+        // Values the source does not state are NULL ("unknown"), never a guess; what the source claims
+        // (`asserted`, licence, context size) is kept apart from anything CFA4 measures.
+        up: r#"
+CREATE TABLE ai.provider_catalog (
+    provider text PRIMARY KEY CHECK (provider ~ '^[a-z][a-z0-9_]{0,63}$'),
+    enabled boolean NOT NULL DEFAULT false,
+    snapshot_sha256 text CHECK (snapshot_sha256 ~ '^[0-9a-f]{64}$'),
+    generated_at bigint,
+    imported_at bigint,
+    entry_count integer NOT NULL DEFAULT 0 CHECK (entry_count >= 0)
+);
+CREATE TABLE ai.provider_entry (
+    provider text NOT NULL REFERENCES ai.provider_catalog (provider) ON DELETE CASCADE,
+    upstream_id text NOT NULL CHECK (length(upstream_id) BETWEEN 1 AND 128),
+    -- '' = the source gives no version (unknown)
+    version text NOT NULL DEFAULT '' CHECK (length(version) <= 128),
+    display_name text NOT NULL CHECK (length(display_name) BETWEEN 1 AND 128),
+    doc_url text CHECK (length(doc_url) <= 2048),
+    modalities text[] NOT NULL DEFAULT '{}',
+    tasks text[] NOT NULL DEFAULT '{}',
+    languages text[],
+    context_tokens bigint CHECK (context_tokens >= 0),
+    license_id text CHECK (length(license_id) <= 256),
+    license_terms_url text CHECK (length(license_terms_url) <= 2048),
+    asserted jsonb NOT NULL DEFAULT '{}',
+    checked_at bigint NOT NULL,
+    source_sha256 text NOT NULL CHECK (source_sha256 ~ '^[0-9a-f]{64}$'),
+    PRIMARY KEY (provider, upstream_id, version)
+);
+CREATE INDEX provider_entry_tasks ON ai.provider_entry USING gin (tasks);
+"#,
+        down: r#"
+DROP TABLE ai.provider_entry;
+DROP TABLE ai.provider_catalog;
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {
