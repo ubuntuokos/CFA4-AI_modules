@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import bisect
 import fnmatch
+import itertools
 import os
 import re
 from collections import Counter
@@ -1586,24 +1587,34 @@ def check_workflow(path: str, text: str) -> list[Finding]:
     lines = text.splitlines()
     jobs = job_of_lines(lines)
     scalars = block_scalar_lines(lines)
-    # The matrix keys a job's `runs-on` names are runners in that job only (heredoc text names none). Each key
-    # keeps the text around it in `runs-on` (`ubuntu-${{ matrix.v }}`: prefix `ubuntu-`), so that the runner
-    # checked is the one the value makes; `os` is a runner on its own even if `runs-on` does not name it.
-    runner_keys: dict[int, dict[str, set[tuple[str, str]]]] = {}
-    for job, line, in_scalar in zip(jobs, lines, scalars, strict=True):
-        runs_on = None if in_scalar else RUNS_ON.match(line.split("#", 1)[0])
-        if runs_on:
-            value = runs_on.group(1).strip().strip("\"'")
-            for used in RUNS_ON_MATRIX.finditer(value):
-                templates = runner_keys.setdefault(job, {}).setdefault(used.group(1), set())
-                templates.add((value[: used.start()], value[used.end() :]))
+    # The matrix keys a job's `runs-on` names are runners in that job only (heredoc text names none). Each
+    # `runs-on` that names a matrix key is kept whole (an inline value, or a block list as `[a, b]`), and once
+    # the job's matrix values are known every reference in it is filled in together, so that the runner checked
+    # is the one the values make (`ubuntu-${{ matrix.r }}-${{ matrix.a }}`). `os` is a runner on its own even if
+    # `runs-on` does not name it.
+    runner_keys: dict[int, set[str]] = {}
+    runner_templates: dict[int, list[tuple[int, str]]] = {}
+    for index, (job, line, in_scalar) in enumerate(zip(jobs, lines, scalars, strict=True)):
+        code = line.split("#", 1)[0]
+        runs_on = None if in_scalar else RUNS_ON.match(code)
+        template = None
+        if runs_on and runs_on.group(1).strip():
+            template = runs_on.group(1).strip().strip("\"'")
+        elif not in_scalar and RUNS_ON_BLOCK.match(code):
+            labels = block_labels(lines, index)
+            if labels:
+                template = labels[0] if len(labels) == 1 else "[" + ", ".join(labels) + "]"
+        if template and RUNS_ON_MATRIX.search(template):
+            runner_keys.setdefault(job, set()).update(m.group(1) for m in RUNS_ON_MATRIX.finditer(template))
+            runner_templates.setdefault(job, []).append((index + 1, template))
+    matrix_values: dict[int, dict[str, list[tuple[str, int]]]] = {}
     matchers: dict[int, re.Pattern[str]] = {}
     matrix_indent: int | None = None  # indentation of the enclosing `strategy.matrix:` key, if inside one
     parents: list[tuple[int, str]] = []  # (indentation, key) of the enclosing mapping keys
     for lineno, line in enumerate(lines, start=1):
         job = jobs[lineno - 1]
         if job not in matchers:
-            keys = sorted({"os"} | set(runner_keys.get(job, {})))
+            keys = sorted({"os"} | runner_keys.get(job, set()))
             matchers[job] = re.compile(r"^\s*(?:-\s*)?(" + "|".join(re.escape(k) for k in keys) + r"):\s*(.*)$")
         matrix_key = matchers[job]
         code = line.split("#", 1)[0]
@@ -1641,19 +1652,63 @@ def check_workflow(path: str, text: str) -> list[Finding]:
                 values = [v.strip().strip("\"'") for v in raw.strip("[]").split(",")]
             else:
                 values = block_labels(lines, lineno - 1) or []
-            templates = runner_keys.get(job, {}).get(key) or {("", "")}
-            for value in values:
-                for prefix, suffix in sorted(templates):
-                    runner = prefix + value + suffix
-                    if value and (not runner.startswith("ubuntu-") or FOREIGN_TARGET.search(runner)):
-                        made = "" if runner == value else f" (runner `{runner}`)"
-                        message = f"matrix {key} `{value}`{made} is not an Ubuntu x86_64 runner"
+            if key in runner_keys.get(job, set()):
+                known = matrix_values.setdefault(job, {}).setdefault(key, [])
+                known.extend((value, lineno) for value in values if value)
+            else:
+                for value in values:
+                    if value and not matrix_runner_ok(value):
+                        message = f"matrix {key} `{value}` is not an Ubuntu x86_64 runner"
                         findings.append(Finding("R5.1", path, message, lineno))
-                        break
         foreign = FOREIGN_TARGET.search(code)
         if foreign:
             findings.append(Finding("R5.1", path, f"`{foreign.group(0)}` is not the Linux x86_64 target", lineno))
+    for job, templates in runner_templates.items():
+        for lineno, template in templates:
+            findings.extend(check_matrix_runner(path, template, lineno, matrix_values.get(job, {})))
     return findings
+
+
+MATRIX_COMBINATIONS_MAX = 4096
+
+
+def matrix_runner_ok(runner: str) -> bool:
+    """A runner made from matrix values: an `ubuntu-` label, or a self-hosted Linux x64 label list."""
+    if FOREIGN_TARGET.search(runner):
+        return False
+    return self_hosted_x64(runner) if runner.startswith("[") else runner.startswith("ubuntu-")
+
+
+def fill_matrix(template: str, chosen: dict[str, str]) -> str:
+    """`template` with each `${{ matrix.key }}` replaced by the chosen value of that key."""
+
+    def value(used: re.Match[str]) -> str:
+        return chosen.get(used.group(1), used.group(0))
+
+    return RUNS_ON_MATRIX.sub(value, template)
+
+
+def check_matrix_runner(
+    path: str, template: str, lineno: int, values: dict[str, list[tuple[str, int]]]
+) -> list[Finding]:
+    """Fill every matrix reference of one `runs-on` together and check each runner that makes.
+
+    A key with no readable value (`fromJSON`, `include` only) leaves the runner unknown, and it is not checked.
+    The number of combinations is bounded; past the bound the rest are not checked.
+    """
+    keys = list(dict.fromkeys(m.group(1) for m in RUNS_ON_MATRIX.finditer(template)))
+    if not keys or any(not values.get(key) for key in keys):
+        return []
+    choices = [list(dict.fromkeys(values[key])) for key in keys]
+    for combination in itertools.islice(itertools.product(*choices), MATRIX_COMBINATIONS_MAX):
+        chosen = {key: value for key, (value, _) in zip(keys, combination, strict=True)}
+        runner = fill_matrix(template, chosen)
+        if not matrix_runner_ok(runner):
+            named = ", ".join(f"{key} `{value}`" for key, value in chosen.items())
+            line = max(at for _, at in combination)
+            message = f"matrix {named} makes runner `{runner}`, not an Ubuntu x86_64 runner"
+            return [Finding("R5.1", path, message, line if line else lineno)]
+    return []
 
 
 def run(root: Path) -> list[Finding]:
