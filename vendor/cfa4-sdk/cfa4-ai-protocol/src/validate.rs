@@ -6,8 +6,8 @@ use std::collections::HashSet;
 use std::fmt;
 
 use crate::message::{
-    Buffer, BufferKind, Buffers, Caps, ErrorMessage, Hello, Load, Loaded, Message, Progress, Run,
-    RunResult, Stats, Unload,
+    Buffer, BufferKind, Buffers, Caps, ErrorMessage, Feature, Hello, Load, Loaded, Message,
+    Partial, Progress, Run, RunResult, StateMode, Stats, Unload,
 };
 
 /// Largest integer every JSON implementation reads exactly (2^53 - 1).
@@ -225,6 +225,25 @@ fn caps(m: &Caps) -> Check {
     if m.protocol == 1 && m.features.is_some() {
         return fail("caps.features", "not in protocol version 1");
     }
+    if m.protocol < 5 {
+        if let Some(f) = &m.features {
+            if f.contains(&Feature::Stream) {
+                return fail("caps.features", "stream needs protocol version 5");
+            }
+        }
+    }
+    if m.protocol < 4 {
+        if let Some(f) = &m.features {
+            if f.iter()
+                .any(|x| matches!(x, Feature::Matte | Feature::Recurrent | Feature::Seek))
+            {
+                return fail(
+                    "caps.features",
+                    "matte, recurrent and seek need protocol version 4",
+                );
+            }
+        }
+    }
     Ok(())
 }
 
@@ -266,6 +285,20 @@ fn run(m: &Run) -> Check {
             return fail("run.chunk.count", "must be at least 1");
         }
     }
+    if let Some(q) = &m.sequence {
+        token("run.sequence.clip", &q.clip)?;
+        safe_int("run.sequence.frame", q.frame)?;
+        match (q.state, q.warmup) {
+            (StateMode::Recover, Some(w)) => {
+                range("run.sequence.warmup", w, 1, 1024, "must be 1..=1024")?
+            }
+            (StateMode::Recover, None) => {
+                return fail("run.sequence.warmup", "required for recover");
+            }
+            (_, Some(_)) => return fail("run.sequence.warmup", "only for recover"),
+            _ => {}
+        }
+    }
     Ok(())
 }
 
@@ -282,11 +315,24 @@ fn progress(m: &Progress) -> Check {
     }
 }
 
+fn partial(m: &Partial) -> Check {
+    safe_int("partial.id", m.id)?;
+    safe_int("partial.reply_to", m.reply_to)?;
+    token("partial.job", &m.job)?;
+    safe_int("partial.seq", m.seq)?;
+    max_chars("partial.text", &m.text, 65536)
+}
+
 fn result(m: &RunResult) -> Check {
     safe_int("result.id", m.id)?;
     safe_int("result.reply_to", m.reply_to)?;
     token("result.job", &m.job)?;
-    buffers("result.outputs", &m.outputs)
+    buffers("result.outputs", &m.outputs)?;
+    if let Some(st) = m.state {
+        safe_int("result.state.epoch", st.epoch)?;
+        safe_int("result.state.frame", st.frame)?;
+    }
+    Ok(())
 }
 
 fn unload(m: &Unload) -> Check {
@@ -313,6 +359,9 @@ fn error(m: &ErrorMessage) -> Check {
     if let Some(job) = &m.job {
         token("error.job", job)?;
     }
+    if let Some(sub) = &m.subcode {
+        port("error.subcode", sub)?;
+    }
     max_chars("error.message", &m.message, 2000)
 }
 
@@ -325,6 +374,7 @@ pub fn validate(message: &Message) -> Result<(), ValidationError> {
         Message::Loaded(m) => loaded(m),
         Message::Run(m) => run(m),
         Message::Progress(m) => progress(m),
+        Message::Partial(m) => partial(m),
         Message::Result(m) => result(m),
         Message::Cancel(m) => {
             safe_int("cancel.id", m.id)?;
@@ -455,6 +505,78 @@ mod tests {
         assert_eq!(field_of(&v1), "caps.features");
         let v1 = v1.replace(",\"features\":[\"cancel\",\"resume\"]", "");
         assert!(decode(v1.as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn version_4_features_and_sequence() {
+        let caps = |p: u32, f: &str| {
+            format!(
+                r#"{{"type":"caps","id":0,"reply_to":0,"protocol":{p},"worker":{{"name":"w","version":"1"}},"impls":["a"],"limits":{{"max_jobs":1}},"features":["{f}"]}}"#
+            )
+        };
+        assert!(decode(caps(4, "recurrent").as_bytes()).is_ok());
+        assert!(
+            decode(caps(3, "matte").as_bytes()).is_err(),
+            "matte needs version 4"
+        );
+        let run = |seq: &str| {
+            format!(
+                r#"{{"type":"run","id":1,"job":"j","impl":"rvm","device":"cpu","inputs":{{}},"outputs":{{}},"params":{{}},"tier":"final","sequence":{seq}}}"#
+            )
+        };
+        let ok = r#"{"clip":"c1","scope":"full","frame":10,"state":"continue"}"#;
+        assert!(decode(run(ok).as_bytes()).is_ok());
+        let rec = r#"{"clip":"c1","scope":"preview","frame":10,"state":"recover","warmup":8}"#;
+        assert!(decode(run(rec).as_bytes()).is_ok());
+        for bad in [
+            r#"{"clip":"c1","scope":"full","frame":10,"state":"recover"}"#,
+            r#"{"clip":"c1","scope":"full","frame":10,"state":"recover","warmup":0}"#,
+            r#"{"clip":"c1","scope":"full","frame":10,"state":"reset","warmup":4}"#,
+            r#"{"clip":"c1","scope":"full","frame":9007199254740992,"state":"reset"}"#,
+            r#"{"clip":"c1","scope":"other","frame":1,"state":"reset"}"#,
+        ] {
+            assert!(decode(run(bad).as_bytes()).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn version_5_stream_partial_and_subcode() {
+        let caps = |p: u32, f: &str| {
+            format!(
+                r#"{{"type":"caps","id":0,"reply_to":0,"protocol":{p},"worker":{{"name":"w","version":"1"}},"impls":["a"],"limits":{{"max_jobs":1}},"features":["{f}"]}}"#
+            )
+        };
+        assert!(decode(caps(5, "stream").as_bytes()).is_ok());
+        assert_eq!(
+            field_of(&caps(4, "stream")),
+            "caps.features",
+            "stream needs version 5"
+        );
+        let partial = |extra: &str| {
+            format!(
+                r#"{{"type":"partial","id":3,"reply_to":2,"job":"j","seq":0,"text":"Szia"{extra}}}"#
+            )
+        };
+        assert!(decode(partial("").as_bytes()).is_ok());
+        assert!(decode(partial(r#","channel":"reasoning""#).as_bytes()).is_ok());
+        assert!(decode(partial(r#","channel":"other""#).as_bytes()).is_err());
+        assert!(decode(partial(r#","extra":1"#).as_bytes()).is_err());
+        let long = "a".repeat(65537);
+        assert_eq!(
+            field_of(&partial("").replace("Szia", &long)),
+            "partial.text"
+        );
+        assert!(decode(partial("").replace("\"seq\":0", "\"seq\":-1").as_bytes()).is_err());
+        let error = |extra: &str| {
+            format!(
+                r#"{{"type":"error","id":4,"reply_to":2,"job":"j","code":"model_error","message":"m"{extra}}}"#
+            )
+        };
+        assert!(decode(error(r#","subcode":"reasoning_exhausted""#).as_bytes()).is_ok());
+        assert_eq!(
+            field_of(&error(r#","subcode":"Bad-Code""#)),
+            "error.subcode"
+        );
     }
 
     #[test]
