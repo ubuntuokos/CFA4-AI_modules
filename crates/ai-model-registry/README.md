@@ -4,8 +4,9 @@
 
 - Registration needs `user_installed`, an absolute path without `..`, an existing regular file; `source_uri` is never opened.
 - `inspect` derives the state each time: `MissingFiles`, `HashMismatch` (size or SHA-256), `LicensePending`, else `Ready`. The hash is cached per (size, mtime).
-- `accept_license` is the explicit user acceptance; automation must not call it (UI gesture only).
+- Adapter over `cfa4-ai-models` (plan `CFA4-MAGNITUDE-RUNTIME-ADOPTION-001` chapter 7, O1): each file is one `ModelRecord` (id, pinned `local-<hash12>` revision, SHA-256 identity; a missing hash is taken from the file at registration; formats gguf/onnx/safetensors; ids follow the model manager's rules). An unknown or missing licence asks for acceptance and never blocks.
+- `accept_license` is the explicit user acceptance and the only one: it is stored in `cfa4_ai_models::Acceptances` (per model and weight hash). A caller cannot pre-accept (`accepted_license` is ignored on registration); `unregister` forgets the acceptance. Automation must not call it (`human_only`, UI gesture only).
 - `assess` is a size-based heuristic (`Heuristic` confidence, +20 % overhead, no VRAM without a device). The engine's own assessment replaces it in F4.
 - `unregister` removes only the entry, never the file. At most 1024 models.
 
-Not in F3: persistence, mapping into the `cfa4-ai-models` catalogue (download-centric records), real load/unload (needs a local GGUF and the engine; Blocked until a model is supplied).
+Not in F3: persistence, the `cfa4-ai-models` catalogue and download, real load/unload (needs a local GGUF and the engine; Blocked until a model is supplied).
