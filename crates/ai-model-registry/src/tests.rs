@@ -96,3 +96,62 @@ async fn estimate_is_a_labelled_heuristic_and_has_no_vram_without_a_device() {
     let e = reg.assess(&id, Some("dev0".into())).await.expect("assess");
     assert_eq!(e.estimated_vram_bytes, Some(1200));
 }
+
+#[tokio::test]
+async fn a_caller_cannot_pre_accept_and_the_acceptance_lives_in_the_model_manager() {
+    let b = b"GGUF-preaccepted";
+    let reg = LocalModelRegistry::new();
+    let mut m = manifest("pre", temp_file("pre", b), b, true);
+    m.accepted_license = true;
+    let id = reg.register_local(m).await.expect("register");
+    let st = reg.inspect(&id).await.expect("inspect");
+    assert_eq!(st.state, ModelState::LicensePending, "registration never accepts");
+    assert!(!st.manifest.accepted_license);
+    reg.accept_license(&id).expect("accept");
+    let st = reg.inspect(&id).await.expect("inspect");
+    assert_eq!(st.state, ModelState::Ready);
+    assert!(st.manifest.accepted_license);
+}
+
+#[tokio::test]
+async fn an_unknown_licence_asks_for_acceptance_and_does_not_block() {
+    let b = b"GGUF-nolicence";
+    let reg = LocalModelRegistry::new();
+    let mut m = manifest("nolic", temp_file("nolic", b), b, false);
+    m.model_license = None;
+    let id = reg.register_local(m).await.expect("register");
+    assert_eq!(reg.inspect(&id).await.expect("i").state, ModelState::LicensePending);
+    reg.accept_license(&id).expect("accept");
+    assert_eq!(reg.inspect(&id).await.expect("i").state, ModelState::Ready);
+}
+
+#[tokio::test]
+async fn the_hash_is_taken_from_the_file_when_missing_and_unregister_forgets_the_acceptance() {
+    let b = b"GGUF-hashme";
+    let path = temp_file("hashme", b);
+    let reg = LocalModelRegistry::new();
+    let id = reg.register_local(manifest("hm", path.clone(), b, false)).await.expect("register");
+    let st = reg.inspect(&id).await.expect("i");
+    assert_eq!(st.manifest.sha256, Some(sha256_file(&path).expect("hash")));
+    reg.accept_license(&id).expect("accept");
+    reg.unregister(&id).await.expect("unregister");
+    let id = reg.register_local(manifest("hm", path.clone(), b, false)).await.expect("again");
+    assert_eq!(reg.inspect(&id).await.expect("i").state, ModelState::LicensePending, "a new registration starts unaccepted");
+    // Tampering after the hash was taken is caught.
+    reg.accept_license(&id).expect("accept");
+    std::fs::write(&path, b"GGUF-hashXXX").expect("tamper");
+    assert_eq!(reg.inspect(&id).await.expect("i").state, ModelState::HashMismatch);
+}
+
+#[tokio::test]
+async fn ids_and_formats_the_model_manager_refuses_are_refused_here_too() {
+    let b = b"x";
+    let reg = LocalModelRegistry::new();
+    let path = temp_file("refuse", b);
+    let mut m = manifest("Upper Case", path.clone(), b, false);
+    assert!(matches!(reg.register_local(m.clone()).await, Err(RuntimeError::InvalidRequest(_))));
+    m.id = "ok-id".into();
+    m.format = "pickle".into();
+    assert!(matches!(reg.register_local(m).await, Err(RuntimeError::InvalidRequest(_))));
+    assert!(reg.accept_license("missing").is_err());
+}

@@ -19,3 +19,11 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.11"
 tract-onnx = { version = "0.23", default-features = false }
+
+[dev-dependencies]
+cfa4-ai-jobs = { workspace = true }
+cfa4-ai-runner = { workspace = true }
+cfa4-ai-store = { workspace = true }
+cfa4-store = { workspace = true, features = ["test-support"] }
+tempfile = "3.27"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "sync"] }
