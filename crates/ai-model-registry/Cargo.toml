@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 cfa4-ai-runtime-api = { workspace = true }
+cfa4-ai-models = { workspace = true }
 async-trait = "0.1.92"
 
 [dev-dependencies]
