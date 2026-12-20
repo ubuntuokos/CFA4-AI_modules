@@ -116,7 +116,7 @@ struct Session<'a> {
 }
 
 fn error(id: u64, reply_to: u64, job: Option<String>, code: ErrorCode, message: impl Into<String>) -> Message {
-    Message::Error(ErrorMessage { id, reply_to: Some(reply_to), job, code, message: message.into(), retryable: None })
+    Message::Error(ErrorMessage { id, reply_to: Some(reply_to), job, code, message: message.into(), retryable: None, subcode: None })
 }
 
 /// Serve one host connection until `shutdown`, end of input, or a protocol failure.
@@ -299,6 +299,7 @@ impl Session<'_> {
             outputs: BTreeMap::from([("transcript".to_string(), out)]),
             metrics: Some(Metrics { elapsed_ms: Some(elapsed), peak_vram_mb: None }),
             watermarked: None,
+            state: None,
         })])
     }
 }
@@ -357,6 +358,7 @@ impl Session<'_> {
             outputs: BTreeMap::from([("vad".to_string(), out)]),
             metrics: Some(Metrics { elapsed_ms: Some(elapsed), peak_vram_mb: None }),
             watermarked: None,
+            state: None,
         })])
     }
 }
