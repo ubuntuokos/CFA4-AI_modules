@@ -1,0 +1,129 @@
+//! Typed refusals of `cfa4-workforce`. Every error has a stable [`WorkforceError::code`].
+
+use thiserror::Error;
+
+/// What `cfa4-workforce` refuses, and why. [`WorkforceError::code`] is the stable
+/// code callers, logs and tests match on; the message text may change.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum WorkforceError {
+    /// The document is not valid JSON or TOML, or a field has the wrong shape.
+    #[error("document is not valid or has a wrong shape: {0}")]
+    Parse(String),
+    /// The document has a field this version does not know (`deny_unknown_fields`).
+    #[error("document has an unknown field `{0}`")]
+    UnknownField(String),
+    /// The document is over its size bound.
+    #[error("document is too large")]
+    TooLarge,
+    /// The document is truncated or incomplete.
+    #[error("document is truncated")]
+    Truncated,
+    /// The `kind` or format version is not the one this crate reads.
+    #[error("kind or version `{0}` is not supported")]
+    Version(String),
+    /// A field is missing, empty, too long or not a valid identifier.
+    #[error("field `{0}` is missing, empty or invalid")]
+    Field(&'static str),
+    /// A numeric or collection bound is exceeded.
+    #[error("limit `{0}` is out of range")]
+    Limit(&'static str),
+    /// Two subtasks share the same id.
+    #[error("duplicate subtask id `{0}`")]
+    DuplicateId(String),
+    /// A `depends_on` entry names a subtask that is not in the plan.
+    #[error("missing dependency `{0}`")]
+    MissingRef(String),
+    /// The subtask graph contains a cycle.
+    #[error("work plan graph contains a cycle")]
+    Cycle,
+    /// A SHA-256 digest does not match the canonical bytes (fail-closed).
+    #[error("digest `{0}` does not match")]
+    DigestMismatch(&'static str),
+    /// An adaptive graph is missing its template pin or digest.
+    #[error("adaptive graph is not pinned to a registered template")]
+    TemplateUnpinned,
+    /// A condition uses an operator that is not on the allowlist.
+    #[error("condition operator `{0}` is not allowlisted")]
+    ConditionOperator(String),
+    /// A field carries a shell, script, eval/exec or template-injection payload.
+    #[error("code injection rejected in `{0}`")]
+    CodeInjection(String),
+    /// A secret field or secret-looking value is present.
+    #[error("secret field `{0}` is forbidden")]
+    Secret(String),
+    /// A media blob or raw media payload is present in workflow state.
+    #[error("media blob field `{0}` is forbidden")]
+    MediaBlob(String),
+    /// The requested state transition is not in the guard table.
+    #[error("invalid state transition")]
+    InvalidTransition,
+    /// `WAITING` was entered without a wait reason, or the reason is unknown.
+    #[error("WAITING requires an explicit wait reason")]
+    WaitReason,
+    /// Event correlation ids do not match the running instance.
+    #[error("event correlation failed")]
+    Correlation,
+    /// A completion event was already applied (idempotent replay).
+    #[error("duplicate event `{0}`")]
+    DuplicateEvent(String),
+    /// A `human_gate` / `human_only` decision was attempted by a non-human actor.
+    #[error("human_only decision cannot be satisfied by `{0}`")]
+    HumanOnly(String),
+    /// A later-phase node type is present while F1–F4 base nodes are required.
+    #[error("node type `{0}` is not enabled in this phase")]
+    NodePhase(String),
+    /// The role claims a forbidden authority.
+    #[error("forbidden authority `{0}`")]
+    ForbiddenAuthority(String),
+    /// A capability is also listed as an anti-capability.
+    #[error("capability `{0}` overlaps an anti-capability")]
+    CapabilityOverlap(String),
+    /// Automatic retry is forbidden for this operation type.
+    #[error("automatic retry is forbidden for this operation type")]
+    RetryForbidden,
+    /// A timeout or kill switch requires reconciliation before retry.
+    #[error("operation requires reconciliation")]
+    ReconciliationRequired,
+    /// A side-effecting operation is missing its deterministic idempotency key.
+    #[error("idempotency key is missing or does not match")]
+    Idempotency,
+    /// A `boundary` node was skipped or bypassed.
+    #[error("boundary gate cannot be bypassed")]
+    BoundaryBypass,
+}
+
+impl WorkforceError {
+    /// The stable code of this error. Codes never change; new refusals get new codes.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Parse(_) => "WF_PARSE",
+            Self::UnknownField(_) => "WF_UNKNOWN_FIELD",
+            Self::TooLarge => "WF_TOO_LARGE",
+            Self::Truncated => "WF_TRUNCATED",
+            Self::Version(_) => "WF_VERSION",
+            Self::Field(_) => "WF_FIELD",
+            Self::Limit(_) => "WF_LIMIT",
+            Self::DuplicateId(_) => "WF_DUPLICATE_ID",
+            Self::MissingRef(_) => "WF_MISSING_REF",
+            Self::Cycle => "WF_CYCLE",
+            Self::DigestMismatch(_) => "WF_DIGEST_MISMATCH",
+            Self::TemplateUnpinned => "WF_TEMPLATE_UNPINNED",
+            Self::ConditionOperator(_) => "WF_CONDITION_OPERATOR",
+            Self::CodeInjection(_) => "WF_CODE_INJECTION",
+            Self::Secret(_) => "WF_SECRET",
+            Self::MediaBlob(_) => "WF_MEDIA_BLOB",
+            Self::InvalidTransition => "WF_INVALID_TRANSITION",
+            Self::WaitReason => "WF_WAIT_REASON",
+            Self::Correlation => "WF_CORRELATION",
+            Self::DuplicateEvent(_) => "WF_DUPLICATE_EVENT",
+            Self::HumanOnly(_) => "WF_HUMAN_ONLY",
+            Self::NodePhase(_) => "WF_NODE_PHASE",
+            Self::ForbiddenAuthority(_) => "WF_FORBIDDEN_AUTHORITY",
+            Self::CapabilityOverlap(_) => "WF_CAPABILITY_OVERLAP",
+            Self::RetryForbidden => "WF_RETRY_FORBIDDEN",
+            Self::ReconciliationRequired => "WF_RECONCILIATION_REQUIRED",
+            Self::Idempotency => "WF_IDEMPOTENCY",
+            Self::BoundaryBypass => "WF_BOUNDARY_BYPASS",
+        }
+    }
+}

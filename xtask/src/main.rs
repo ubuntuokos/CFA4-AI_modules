@@ -183,6 +183,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("magnitude-adapter", 3),
     ("ai-runtime-api", 2),
     ("ai-jobs", 2),
+    ("workforce", 2),
     ("ai-workers", 3),
     ("ai-onnx-worker", 4),
     ("ai-model-registry", 3),
