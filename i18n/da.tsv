@@ -5163,3 +5163,13 @@ export.summary	Low	lav
 	{n} regions removed	{n} områder fjernet
 	{n} silent regions, {s} s in all	{n} stille områder, {s} s i alt
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lang
+	Activate Skill	Aktivér skill
+	Deactivate Skill	Deaktivér skill
+	Evaluate Skill Gate	Evaluer skillens kvalitetsport
+	Import Skill…	Importér skill…
+	List Skills	Vis skills
+	Quarantine Skill	Sæt skill i karantæne
+	Release Skill from Quarantine	Frigiv skill fra karantæne
+	Scan Skill for Security Issues	Scan skill for sikkerhedsproblemer
+	Skill Report	Skill-rapport
+	Validate Skill	Valider skill

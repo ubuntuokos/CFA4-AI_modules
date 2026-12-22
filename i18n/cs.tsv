@@ -5161,3 +5161,13 @@ export.summary	Low	nízká
 	{n} regions removed	Odstraněno oblastí: {n}
 	{n} silent regions, {s} s in all	Tichých oblastí: {n}, celkem {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, délka {dur} s
+	Activate Skill	Aktivovat skill
+	Deactivate Skill	Deaktivovat skill
+	Evaluate Skill Gate	Vyhodnotit bránu kvality skillu
+	Import Skill…	Importovat skill…
+	List Skills	Vypsat skilly
+	Quarantine Skill	Dát skill do karantény
+	Release Skill from Quarantine	Uvolnit skill z karantény
+	Scan Skill for Security Issues	Zkontrolovat zabezpečení skillu
+	Skill Report	Zpráva o skillu
+	Validate Skill	Ověřit skill

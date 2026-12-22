@@ -5163,3 +5163,13 @@ export.summary	Low	nizak
 	{n} regions removed	Uklonjeno oblasti: {n}
 	{n} silent regions, {s} s in all	Tihih oblasti: {n}, ukupno {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, dužina {dur} s
+	Activate Skill	Aktiviraj skill
+	Deactivate Skill	Deaktiviraj skill
+	Evaluate Skill Gate	Proceni kapiju kvaliteta skilla
+	Import Skill…	Uvezi skill…
+	List Skills	Prikaži skillove
+	Quarantine Skill	Stavi skill u karantin
+	Release Skill from Quarantine	Izvadi skill iz karantina
+	Scan Skill for Security Issues	Skeniraj skill zbog bezbednosnih problema
+	Skill Report	Izveštaj o skillu
+	Validate Skill	Proveri skill

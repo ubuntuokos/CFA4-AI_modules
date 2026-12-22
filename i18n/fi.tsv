@@ -5163,3 +5163,13 @@ export.summary	Low	matala
 	{n} regions removed	{n} aluetta poistettu
 	{n} silent regions, {s} s in all	{n} hiljaista aluetta, yhteensä {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, pituus {dur} s
+	Activate Skill	Aktivoi skill
+	Deactivate Skill	Poista skill käytöstä
+	Evaluate Skill Gate	Arvioi skillin laatuportti
+	Import Skill…	Tuo skill…
+	List Skills	Luettele skillit
+	Quarantine Skill	Aseta skill karanteeniin
+	Release Skill from Quarantine	Vapauta skill karanteenista
+	Scan Skill for Security Issues	Tarkista skillin tietoturva
+	Skill Report	Skill-raportti
+	Validate Skill	Validoi skill

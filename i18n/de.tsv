@@ -5168,3 +5168,13 @@
 	{n} regions removed	{n} Bereiche entfernt
 	{n} silent regions, {s} s in all	{n} stille Bereiche, insgesamt {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lang
+	Activate Skill	Skill aktivieren
+	Deactivate Skill	Skill deaktivieren
+	Evaluate Skill Gate	Qualitätstor des Skills auswerten
+	Import Skill…	Skill importieren…
+	List Skills	Skills auflisten
+	Quarantine Skill	Skill unter Quarantäne stellen
+	Release Skill from Quarantine	Skill aus der Quarantäne holen
+	Scan Skill for Security Issues	Skill auf Sicherheitsprobleme prüfen
+	Skill Report	Skill-Bericht
+	Validate Skill	Skill validieren

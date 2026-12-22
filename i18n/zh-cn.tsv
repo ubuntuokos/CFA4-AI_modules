@@ -5159,3 +5159,13 @@
 	{n} regions removed	已移除 {n} 个区域
 	{n} silent regions, {s} s in all	{n} 个静音区域,共 {s} 秒
 	{n}: {start} s, {dur} s long	{n}:{start} 秒,时长 {dur} 秒
+	Activate Skill	激活技能
+	Deactivate Skill	停用技能
+	Evaluate Skill Gate	评估技能质量关卡
+	Import Skill…	导入技能…
+	List Skills	列出技能
+	Quarantine Skill	隔离技能
+	Release Skill from Quarantine	解除技能隔离
+	Scan Skill for Security Issues	扫描技能的安全问题
+	Skill Report	技能报告
+	Validate Skill	验证技能

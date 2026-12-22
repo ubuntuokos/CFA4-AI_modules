@@ -5164,3 +5164,13 @@ export.summary	Low	nizka
 	{n} regions removed	Odstranjenih območij: {n}
 	{n} silent regions, {s} s in all	Tihih območij: {n}, skupaj {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, dolžina {dur} s
+	Activate Skill	Aktiviraj skill
+	Deactivate Skill	Deaktiviraj skill
+	Evaluate Skill Gate	Oceni kakovostna vrata skilla
+	Import Skill…	Uvozi skill…
+	List Skills	Prikaži skille
+	Quarantine Skill	Daj skill v karanteno
+	Release Skill from Quarantine	Sprosti skill iz karantene
+	Scan Skill for Security Issues	Preglej skill glede varnostnih težav
+	Skill Report	Poročilo o skillu
+	Validate Skill	Preveri skill

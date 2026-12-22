@@ -5161,3 +5161,13 @@ export.summary	Low	thấp
 	{n} regions removed	Đã xóa {n} vùng
 	{n} silent regions, {s} s in all	{n} vùng im lặng, tổng cộng {s} giây
 	{n}: {start} s, {dur} s long	{n}: {start} giây, dài {dur} giây
+	Activate Skill	Kích hoạt skill
+	Deactivate Skill	Vô hiệu hóa skill
+	Evaluate Skill Gate	Đánh giá cổng chất lượng của skill
+	Import Skill…	Nhập skill…
+	List Skills	Liệt kê skill
+	Quarantine Skill	Cách ly skill
+	Release Skill from Quarantine	Gỡ skill khỏi diện cách ly
+	Scan Skill for Security Issues	Quét skill để tìm vấn đề bảo mật
+	Skill Report	Báo cáo skill
+	Validate Skill	Xác thực skill

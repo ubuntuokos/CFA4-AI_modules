@@ -5165,3 +5165,13 @@ export.summary	Low	తక్కువ
 	{n}: {start} s, {dur} s long	{n}: {start} సె, {dur} సె నిడివి
 	Sequence Profile	సీక్వెన్స్ ప్రొఫైల్
 	Sequence Profile:	సీక్వెన్స్ ప్రొఫైల్:
+	Activate Skill	స్కిల్‌ను సక్రియం చేయండి
+	Deactivate Skill	స్కిల్‌ను నిష్క్రియం చేయండి
+	Evaluate Skill Gate	స్కిల్ నాణ్యత గేట్‌ను మూల్యాంకనం చేయండి
+	Import Skill…	స్కిల్‌ను దిగుమతి చేయండి…
+	List Skills	స్కిల్‌ల జాబితా
+	Quarantine Skill	స్కిల్‌ను క్వారంటైన్‌లో ఉంచండి
+	Release Skill from Quarantine	స్కిల్‌ను క్వారంటైన్ నుండి విడుదల చేయండి
+	Scan Skill for Security Issues	స్కిల్ భద్రతా సమస్యల కోసం స్కాన్ చేయండి
+	Skill Report	స్కిల్ నివేదిక
+	Validate Skill	స్కిల్‌ను ధృవీకరించండి

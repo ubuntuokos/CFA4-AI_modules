@@ -5155,3 +5155,13 @@
 	{n} regions removed	{n}개 구간을 제거했습니다
 	{n} silent regions, {s} s in all	무음 구간 {n}개, 총 {s}초
 	{n}: {start} s, {dur} s long	{n}: {start}초, 길이 {dur}초
+	Activate Skill	스킬 활성화
+	Deactivate Skill	스킬 비활성화
+	Evaluate Skill Gate	스킬 품질 게이트 평가
+	Import Skill…	스킬 가져오기…
+	List Skills	스킬 목록
+	Quarantine Skill	스킬 격리
+	Release Skill from Quarantine	스킬 격리 해제
+	Scan Skill for Security Issues	스킬 보안 문제 검사
+	Skill Report	스킬 보고서
+	Validate Skill	스킬 검증

@@ -5144,3 +5144,13 @@
 	{n} regions removed	Удалено областей: {n}
 	{n} silent regions, {s} s in all	Областей тишины: {n}, всего {s} с
 	{n}: {start} s, {dur} s long	{n}: {start} с, длительность {dur} с
+	Activate Skill	Активировать скилл
+	Deactivate Skill	Деактивировать скилл
+	Evaluate Skill Gate	Оценить шлюз качества скилла
+	Import Skill…	Импортировать скилл…
+	List Skills	Список скиллов
+	Quarantine Skill	Поместить скилл в карантин
+	Release Skill from Quarantine	Вывести скилл из карантина
+	Scan Skill for Security Issues	Проверить скилл на проблемы безопасности
+	Skill Report	Отчёт о скилле
+	Validate Skill	Валидировать скилл

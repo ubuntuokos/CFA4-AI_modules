@@ -5161,3 +5161,13 @@ export.summary	Low	niska
 	{n} regions removed	Usunięto obszary: {n}
 	{n} silent regions, {s} s in all	Obszary ciszy: {n}, łącznie {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, długość {dur} s
+	Activate Skill	Aktywuj skill
+	Deactivate Skill	Dezaktywuj skill
+	Evaluate Skill Gate	Oceń bramkę jakości skilla
+	Import Skill…	Importuj skill…
+	List Skills	Wyświetl skille
+	Quarantine Skill	Przenieś skill do kwarantanny
+	Release Skill from Quarantine	Zwolnij skill z kwarantanny
+	Scan Skill for Security Issues	Przeskanuj skill pod kątem bezpieczeństwa
+	Skill Report	Raport skilla
+	Validate Skill	Zweryfikuj skill

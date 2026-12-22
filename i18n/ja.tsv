@@ -5170,3 +5170,13 @@
 	{n} regions removed	{n} 個の範囲を削除しました
 	{n} silent regions, {s} s in all	無音の範囲 {n} 個、合計 {s} 秒
 	{n}: {start} s, {dur} s long	{n}: {start} 秒、長さ {dur} 秒
+	Activate Skill	スキルを有効化
+	Deactivate Skill	スキルを無効化
+	Evaluate Skill Gate	スキルの品質ゲートを評価
+	Import Skill…	スキルをインポート…
+	List Skills	スキルを一覧表示
+	Quarantine Skill	スキルを隔離
+	Release Skill from Quarantine	スキルの隔離を解除
+	Scan Skill for Security Issues	スキルのセキュリティ問題をスキャン
+	Skill Report	スキルレポート
+	Validate Skill	スキルを検証

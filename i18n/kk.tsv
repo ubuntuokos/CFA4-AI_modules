@@ -5163,3 +5163,13 @@ export.summary	Low	төмен
 	{n} regions removed	Жойылған аймақтар: {n}
 	{n} silent regions, {s} s in all	Үнсіз аймақтар: {n}, барлығы {s} с
 	{n}: {start} s, {dur} s long	{n}: {start} с, ұзақтығы {dur} с
+	Activate Skill	Skill-ді белсендіру
+	Deactivate Skill	Skill-ді өшіру
+	Evaluate Skill Gate	Skill сапа қақпасын бағалау
+	Import Skill…	Skill импорттау…
+	List Skills	Skill тізімі
+	Quarantine Skill	Skill-ді карантинге қою
+	Release Skill from Quarantine	Skill-ді карантиннен шығару
+	Scan Skill for Security Issues	Skill қауіпсіздігін сканерлеу
+	Skill Report	Skill есебі
+	Validate Skill	Skill тексеру

@@ -5161,3 +5161,13 @@
 	{n} regions removed	{n} regioni rimosse
 	{n} silent regions, {s} s in all	{n} regioni silenziose, {s} s in tutto
 	{n}: {start} s, {dur} s long	{n}: {start} s, durata {dur} s
+	Activate Skill	Attiva skill
+	Deactivate Skill	Disattiva skill
+	Evaluate Skill Gate	Valuta il controllo qualità della skill
+	Import Skill…	Importa skill…
+	List Skills	Elenca skill
+	Quarantine Skill	Metti la skill in quarantena
+	Release Skill from Quarantine	Rilascia la skill dalla quarantena
+	Scan Skill for Security Issues	Analizza la sicurezza della skill
+	Skill Report	Rapporto sulla skill
+	Validate Skill	Convalida skill
