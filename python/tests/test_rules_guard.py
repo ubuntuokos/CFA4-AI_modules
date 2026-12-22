@@ -212,6 +212,14 @@ def test_conda_fails(tmp_path: Path, name: str, content: str) -> None:
         'jobs:\n  a:\n    "runs-on": [self-hosted, Linux, ARM64]\n',
         "jobs:\n  a:\n    'runs-on':\n      - self-hosted\n      - ARM64\n    steps: []\n",
         'jobs:\n  a:\n    "runs-on": ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [macos-15]\n',
+        "jobs:\n  a:\n    runs-on: ${{ matrix.v }}-latest\n    strategy:\n      matrix:\n        v: [macos]\n",
+        "jobs:\n  a:\n    runs-on: ubuntu-${{ matrix.v }}\n    strategy:\n      matrix:\n        v: [24.04-arm]\n",
+        "jobs:\n  a:\n    runs-on: ubuntu-${{ matrix.release }}-${{ matrix.arch }}\n    strategy:\n      matrix:\n"
+        '        release: ["24.04"]\n        arch: [arm]\n',
+        "jobs:\n  a:\n    runs-on:\n      - ${{ matrix.v }}-latest\n    strategy:\n      matrix:\n        v: [macos]\n",
+        "jobs:\n  a:\n    runs-on:\n      - ubuntu-${{ matrix.v }}\n    strategy:\n      matrix:\n        v: [24.04-arm]\n",
+        'jobs:\n  a:\n    runs-on: [self-hosted, Linux, X64, "${{ matrix.runner }}"]\n    strategy:\n      matrix:\n'
+        "        runner: [arm64]\n",
     ],
 )
 def test_foreign_platform_workflow_fails(tmp_path: Path, content: str) -> None:
@@ -233,6 +241,12 @@ def test_foreign_platform_workflow_fails(tmp_path: Path, content: str) -> None:
         "        runner: [ubuntu-26.04]\n    steps:\n      - run: echo ok\n",
         "jobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [ubuntu-26.04]\n"
         "    steps:\n      - run: |\n          cat <<'EOF'\n          matrix:\n            runner: serial\n          EOF\n",
+        'jobs:\n  a:\n    runs-on: ubuntu-${{ matrix.ubuntu }}\n    strategy:\n      matrix:\n        ubuntu: ["24.04", "26.04"]\n',
+        'jobs:\n  a:\n    runs-on: [self-hosted, Linux, X64, "${{ matrix.runner }}"]\n    strategy:\n      matrix:\n'
+        "        runner: [ubuntu-26.04]\n",
+        "jobs:\n  a:\n    runs-on: ubuntu-${{ matrix.release }}${{ matrix.suffix }}\n    strategy:\n      matrix:\n"
+        '        release: ["24.04", "26.04"]\n        suffix: ["", -large]\n',
+        'jobs:\n  a:\n    runs-on:\n      - ubuntu-${{ matrix.v }}\n    strategy:\n      matrix:\n        v: ["26.04"]\n',
     ],
 )
 def test_self_hosted_x64_linux_runner_passes(tmp_path: Path, content: str) -> None:

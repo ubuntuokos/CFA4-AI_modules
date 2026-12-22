@@ -5180,3 +5180,17 @@
 	Scan Skill for Security Issues	スキルのセキュリティ問題をスキャン
 	Skill Report	スキルレポート
 	Validate Skill	スキルを検証
+	Camera AI Intelligence	カメラAIインテリジェンス
+	Camera AI Intelligence…	カメラAIインテリジェンス…
+	Camera Motion Intelligence	カメラモーション解析
+	Lens Intelligence	レンズ解析
+	Virtual Camera Matching	仮想カメラ合わせ
+	Camera-to-Scene Intelligence	カメラとシーンの解析
+	Production Intelligence	制作インテリジェンス
+	Capability	機能
+	Enable AI model path	AIモデル経路を有効化
+	CPU fallback is always available. Models are never downloaded automatically.	CPUフォールバックは常に利用できます。モデルが自動でダウンロードされることはありません。
+	Rationale	根拠
+	Approve	承認
+	Suggestion pending approval ({path}).	提案は承認待ちです（{path}）。
+	Decision recorded: {status}	判断を記録しました: {status}

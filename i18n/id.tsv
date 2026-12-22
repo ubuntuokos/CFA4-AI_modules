@@ -5179,3 +5179,17 @@
 	Scan Skill for Security Issues	Pindai skill untuk masalah keamanan
 	Skill Report	Laporan skill
 	Validate Skill	Validasi skill
+	Camera AI Intelligence	Kecerdasan AI kamera
+	Camera AI Intelligence…	Kecerdasan AI kamera…
+	Camera Motion Intelligence	Kecerdasan gerak kamera
+	Lens Intelligence	Kecerdasan lensa
+	Virtual Camera Matching	Pencocokan kamera virtual
+	Camera-to-Scene Intelligence	Kecerdasan kamera-adegan
+	Production Intelligence	Kecerdasan produksi
+	Capability	Kemampuan
+	Enable AI model path	Aktifkan jalur model AI
+	CPU fallback is always available. Models are never downloaded automatically.	Cadangan CPU selalu tersedia. Model tidak pernah diunduh secara otomatis.
+	Rationale	Alasan
+	Approve	Setujui
+	Suggestion pending approval ({path}).	Saran menunggu persetujuan ({path}).
+	Decision recorded: {status}	Keputusan dicatat: {status}

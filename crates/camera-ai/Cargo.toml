@@ -1,0 +1,20 @@
+[package]
+name = "cfa4-camera-ai"
+description = "CFA4 Camera AI Intelligence (F8): motion, lens, virtual-camera, scene and production suggestions on the ai-jobs / ai-runtime-api contract; CPU path, no model download, human-only approval"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-ai-jobs = { workspace = true }
+cfa4-ai-runtime-api = { workspace = true }
+cfa4-audit = { workspace = true }
+cfa4-time = { workspace = true }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

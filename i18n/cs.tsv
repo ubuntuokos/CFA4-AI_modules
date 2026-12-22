@@ -5171,3 +5171,17 @@ export.summary	Low	nízká
 	Scan Skill for Security Issues	Zkontrolovat zabezpečení skillu
 	Skill Report	Zpráva o skillu
 	Validate Skill	Ověřit skill
+	Camera AI Intelligence	AI inteligence kamery
+	Camera AI Intelligence…	AI inteligence kamery…
+	Camera Motion Intelligence	Inteligence pohybu kamery
+	Lens Intelligence	Inteligence objektivu
+	Virtual Camera Matching	Přizpůsobení virtuální kamery
+	Camera-to-Scene Intelligence	Inteligence kamera–scéna
+	Production Intelligence	Produkční inteligence
+	Capability	Schopnost
+	Enable AI model path	Povolit cestu modelu AI
+	CPU fallback is always available. Models are never downloaded automatically.	Záložní cesta CPU je vždy dostupná. Modely se nikdy nestahují automaticky.
+	Rationale	Odůvodnění
+	Approve	Schválit
+	Suggestion pending approval ({path}).	Návrh čeká na schválení ({path}).
+	Decision recorded: {status}	Rozhodnutí zaznamenáno: {status}

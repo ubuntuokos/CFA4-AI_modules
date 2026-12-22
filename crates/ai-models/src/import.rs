@@ -137,6 +137,10 @@ fn structure_ok(path: &Path, format: ModelFormat, size: u64) -> Result<bool, Mod
             let version = h.get(4..8).and_then(|b| <[u8; 4]>::try_from(b).ok()).map(u32::from_le_bytes);
             Ok(size >= 24 && matches!(version, Some(1..=3)))
         }
+        ModelFormat::Ggml => {
+            let h = head(path, 4)?;
+            Ok(size >= 4 && (h.starts_with(b"ggml") || h.starts_with(b"lmgg") || h.starts_with(b"ggjt") || h.starts_with(b"fmgg")))
+        }
         // The ONNX tag byte was part of detection; a deeper parse comes with the ONNX worker.
         ModelFormat::Onnx => Ok(true),
         // Scanned instead.

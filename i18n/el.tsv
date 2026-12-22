@@ -5173,3 +5173,17 @@ export.summary	Low	χαμηλή
 	Scan Skill for Security Issues	Έλεγχος ασφάλειας του skill
 	Skill Report	Αναφορά skill
 	Validate Skill	Επικύρωση skill
+	Camera AI Intelligence	Νοημοσύνη κάμερας AI
+	Camera AI Intelligence…	Νοημοσύνη κάμερας AI…
+	Camera Motion Intelligence	Νοημοσύνη κίνησης κάμερας
+	Lens Intelligence	Νοημοσύνη φακού
+	Virtual Camera Matching	Αντιστοίχιση εικονικής κάμερας
+	Camera-to-Scene Intelligence	Νοημοσύνη κάμερας-σκηνής
+	Production Intelligence	Νοημοσύνη παραγωγής
+	Capability	Δυνατότητα
+	Enable AI model path	Ενεργοποίηση διαδρομής μοντέλου AI
+	CPU fallback is always available. Models are never downloaded automatically.	Η εφεδρική διαδρομή CPU είναι πάντα διαθέσιμη. Τα μοντέλα δεν λαμβάνονται ποτέ αυτόματα.
+	Rationale	Αιτιολόγηση
+	Approve	Έγκριση
+	Suggestion pending approval ({path}).	Η πρόταση εκκρεμεί για έγκριση ({path}).
+	Decision recorded: {status}	Η απόφαση καταγράφηκε: {status}

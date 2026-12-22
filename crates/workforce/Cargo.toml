@@ -1,0 +1,19 @@
+[package]
+name = "cfa4-workforce"
+description = "CFA4 workforce contracts, Competency Router and F3a Orchestration Director core (layer L2): immutable WorkPlan/v1, deterministic routing, intent decomposition and pure delegation ports; no database, no UI, no HTTP/LLM client, no cross-repo crate dependency"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-time = { workspace = true }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+toml = "1"

@@ -5171,3 +5171,17 @@ export.summary	Low	thấp
 	Scan Skill for Security Issues	Quét skill để tìm vấn đề bảo mật
 	Skill Report	Báo cáo skill
 	Validate Skill	Xác thực skill
+	Camera AI Intelligence	Trí tuệ AI máy quay
+	Camera AI Intelligence…	Trí tuệ AI máy quay…
+	Camera Motion Intelligence	Trí tuệ chuyển động máy quay
+	Lens Intelligence	Trí tuệ ống kính
+	Virtual Camera Matching	Khớp máy quay ảo
+	Camera-to-Scene Intelligence	Trí tuệ máy quay–cảnh
+	Production Intelligence	Trí tuệ sản xuất
+	Capability	Khả năng
+	Enable AI model path	Bật đường dẫn mô hình AI
+	CPU fallback is always available. Models are never downloaded automatically.	Đường dự phòng CPU luôn sẵn sàng. Mô hình không bao giờ được tải xuống tự động.
+	Rationale	Lý do
+	Approve	Phê duyệt
+	Suggestion pending approval ({path}).	Đề xuất đang chờ phê duyệt ({path}).
+	Decision recorded: {status}	Đã ghi quyết định: {status}

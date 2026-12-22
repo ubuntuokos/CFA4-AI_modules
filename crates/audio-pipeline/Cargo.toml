@@ -1,0 +1,36 @@
+[package]
+name = "cfa4-audio-pipeline"
+description = "CFA4 AUDIO-LAYER F4/M2: P0 Voice and ASR vertical (Whisper ASR, Silero VAD, Piper/Kokoro TTS, forced alignment, MI/subtitle export); Tick timestamps, no download, no bundled weights"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-ai-align = { workspace = true }
+cfa4-ai-jobs = { workspace = true }
+cfa4-ai-models = { workspace = true }
+cfa4-audit = { workspace = true }
+cfa4-conlang = { workspace = true }
+cfa4-voice-consent = { workspace = true }
+cfa4-ai-runtime-api = { workspace = true }
+cfa4-audiocpp-adapter = { workspace = true }
+cfa4-captions = { workspace = true }
+cfa4-mi = { workspace = true }
+cfa4-time = { workspace = true }
+cfa4-tts-text = { workspace = true }
+chrono = { workspace = true, features = ["clock"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.11"
+thiserror = { workspace = true }
+tokio-util = { version = "0.7.19", default-features = false }
+
+[dev-dependencies]
+async-trait = "0.1.92"
+cfa4-audio-runtime-worker = { workspace = true }
+tempfile = "3.27"
+tokio = { version = "1.54.1", features = ["sync", "rt", "time", "macros", "rt-multi-thread"] }

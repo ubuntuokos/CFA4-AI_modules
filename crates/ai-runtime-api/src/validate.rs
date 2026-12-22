@@ -104,6 +104,8 @@ fn task_matches_input(task: &InferenceTask, input: &InferenceInput) -> bool {
         T::ChatCompletion => matches!(input, I::Chat { .. }),
         T::Embedding => matches!(input, I::Text { .. } | I::Chat { .. } | I::LocalFiles { .. }),
         T::ImageUnderstanding | T::AudioTranscription | T::AudioGeneration | T::VideoUnderstanding => matches!(input, I::LocalFiles { .. } | I::Text { .. }),
+        T::AudioTts | T::VoiceDesign | T::AudioSfxGen => matches!(input, I::Text { .. } | I::Structured { .. }),
+        T::AudioVad | T::AudioAlign => matches!(input, I::LocalFiles { .. } | I::Structured { .. } | I::Text { .. }),
         T::StructuredExtraction => true,
         T::Custom { capability } => !capability.is_empty(),
     }

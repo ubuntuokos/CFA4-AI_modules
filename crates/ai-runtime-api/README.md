@@ -12,6 +12,7 @@ The stable, engine-agnostic contract between CFA4's AI Job Manager / application
 - `collect_stream`: a stream without a single final event is a failure, never a success (§4.3).
 - Traits `ModelRegistry`, `InferenceRuntime`, `RuntimeProviderFactory`. Only an adapter crate implements them.
 - Feature `mock`: a scripted in-memory runtime; `tests/contract.rs` is the contract suite a Magnitude adapter must also pass.
+- Audio-layer F1 (CFA4-AUDIO-LAYER-MASTER-PLAN-001): `InferenceTask::{AudioTts,AudioVad,AudioAlign,VoiceDesign,AudioSfxGen}`, `CapabilityDescriptor`, `BackendKind::Rocm`. Existing variants and JSON stay valid. No engine, no download.
 
 ## Where the plan is silent (narrowest reading, AGENTS.md R0.1)
 

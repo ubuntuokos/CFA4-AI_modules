@@ -5173,3 +5173,17 @@ export.summary	Low	låg
 	Scan Skill for Security Issues	Skanna skill efter säkerhetsproblem
 	Skill Report	Skillrapport
 	Validate Skill	Validera skill
+	Camera AI Intelligence	Kamera-AI-intelligens
+	Camera AI Intelligence…	Kamera-AI-intelligens…
+	Camera Motion Intelligence	Kamerarörelseintelligens
+	Lens Intelligence	Objektivintelligens
+	Virtual Camera Matching	Virtuell kameraanpassning
+	Camera-to-Scene Intelligence	Kamera-scen-intelligens
+	Production Intelligence	Produktionsintelligens
+	Capability	Förmåga
+	Enable AI model path	Aktivera AI-modellsökväg
+	CPU fallback is always available. Models are never downloaded automatically.	CPU-reservvägen är alltid tillgänglig. Modeller laddas aldrig ned automatiskt.
+	Rationale	Motivering
+	Approve	Godkänn
+	Suggestion pending approval ({path}).	Förslaget väntar på godkännande ({path}).
+	Decision recorded: {status}	Beslut registrerat: {status}

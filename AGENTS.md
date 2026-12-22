@@ -79,6 +79,8 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R4.4** A CFA4-logó (`assets/cfa4/`) a tulajdonos saját jele, nem GPL: csak változatlanul használható. [kézi]
 - **R4.5** Új betűtípus-fájl nem kerül a repóba (extra-fonts, `CFA4_FONTS_DIR`); a `plan/premiere/` anyaga soha nem kerül commitba. [CI: a betűtípus-fájlt a `rules_guard` fogja; a `plan/premiere/` kézi]
 - **R4.6** Adobe-alkalmazáscsomag tartalmát nem olvasod, nem bontod szét, nem másolod; kodeket nyilvános specifikációból valósítasz meg. [kézi]
+- **R4.7** (tulajdonosi döntés, 2026-12-20) A CFA4 a modelleket nem terjeszti, csak az azokat használó alkalmazásokat. Az alkalmazást használó felelőssége, hogy az adott modellre vonatkozó felhasználói feltételeket megismerje, és az első alkalommal magának töltse le. [kézi]
+  - Ez NEM jelenti, hogy modell (súlyfájl, ellenőrzőpont) a csomagba, a kiadásba vagy a repóba kerülhet, vagy hogy a CFA4 a felhasználó helyett elfogadhatja a modell feltételeit: a letöltés a felhasználó jóváhagyásával, rögzített SHA-256-tal történik (CFA4-FINAL-PLAN L-6).
 
 ## 5. Platform és architektúra (részletek: [`docs/rules/platform.md`](docs/rules/platform.md))
 

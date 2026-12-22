@@ -5171,3 +5171,17 @@
 	Scan Skill for Security Issues	Analizza la sicurezza della skill
 	Skill Report	Rapporto sulla skill
 	Validate Skill	Convalida skill
+	Camera AI Intelligence	Intelligenza camera IA
+	Camera AI Intelligence…	Intelligenza camera IA…
+	Camera Motion Intelligence	Intelligenza del movimento camera
+	Lens Intelligence	Intelligenza dell'obiettivo
+	Virtual Camera Matching	Corrispondenza camera virtuale
+	Camera-to-Scene Intelligence	Intelligenza camera-scena
+	Production Intelligence	Intelligenza di produzione
+	Capability	Capacità
+	Enable AI model path	Attiva il percorso del modello IA
+	CPU fallback is always available. Models are never downloaded automatically.	Il ripiego CPU è sempre disponibile. I modelli non vengono mai scaricati automaticamente.
+	Rationale	Motivazione
+	Approve	Approva
+	Suggestion pending approval ({path}).	Suggerimento in attesa di approvazione ({path}).
+	Decision recorded: {status}	Decisione registrata: {status}

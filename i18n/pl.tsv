@@ -5171,3 +5171,17 @@ export.summary	Low	niska
 	Scan Skill for Security Issues	Przeskanuj skill pod kątem bezpieczeństwa
 	Skill Report	Raport skilla
 	Validate Skill	Zweryfikuj skill
+	Camera AI Intelligence	Inteligencja AI kamery
+	Camera AI Intelligence…	Inteligencja AI kamery…
+	Camera Motion Intelligence	Inteligencja ruchu kamery
+	Lens Intelligence	Inteligencja obiektywu
+	Virtual Camera Matching	Dopasowanie kamery wirtualnej
+	Camera-to-Scene Intelligence	Inteligencja kamera–scena
+	Production Intelligence	Inteligencja produkcji
+	Capability	Funkcja
+	Enable AI model path	Włącz ścieżkę modelu AI
+	CPU fallback is always available. Models are never downloaded automatically.	Zapasowa ścieżka CPU jest zawsze dostępna. Modele nigdy nie są pobierane automatycznie.
+	Rationale	Uzasadnienie
+	Approve	Zatwierdź
+	Suggestion pending approval ({path}).	Sugestia oczekuje na zatwierdzenie ({path}).
+	Decision recorded: {status}	Decyzja zapisana: {status}

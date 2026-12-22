@@ -13,6 +13,8 @@ pub enum ModelFormat {
     Onnx,
     Safetensors,
     Gguf,
+    /// whisper.cpp / ggml weights (`ggml`, `lmgg`, `ggjt`, `fmgg` magic).
+    Ggml,
     /// Pickle stream or the ZIP container of `torch.save`: can run code on load.
     Pickle,
     /// Keras HDF5.
@@ -29,7 +31,7 @@ impl ModelFormat {
 
     /// Formats CFA4 checks structurally itself instead of with modelscan.
     pub fn structural_check(self) -> bool {
-        matches!(self, Self::Onnx | Self::Safetensors | Self::Gguf)
+        matches!(self, Self::Onnx | Self::Safetensors | Self::Gguf | Self::Ggml)
     }
 
     /// Detects the format from the first bytes (at least 16 are useful) and the file extension.
@@ -39,6 +41,9 @@ impl ModelFormat {
     pub fn detect(header: &[u8], extension: Option<&str>) -> Self {
         if header.starts_with(b"GGUF") {
             return Self::Gguf;
+        }
+        if header.starts_with(b"ggml") || header.starts_with(b"lmgg") || header.starts_with(b"ggjt") || header.starts_with(b"fmgg") {
+            return Self::Ggml;
         }
         if header.starts_with(b"\x89HDF\r\n\x1a\n") {
             return Self::Hdf5;
@@ -79,6 +84,8 @@ mod tests {
     #[test]
     fn detects_by_content() {
         assert_eq!(ModelFormat::detect(b"GGUF\x03\0\0\0", None), ModelFormat::Gguf);
+        assert_eq!(ModelFormat::detect(b"ggml\x00\x00\x00\x00", Some("bin")), ModelFormat::Ggml);
+        assert_eq!(ModelFormat::detect(b"lmggrest", None), ModelFormat::Ggml);
         assert_eq!(ModelFormat::detect(&safetensors(), Some("bin")), ModelFormat::Safetensors);
         assert_eq!(ModelFormat::detect(&[0x08, 0x07, 0x12], Some("onnx")), ModelFormat::Onnx);
         assert_eq!(ModelFormat::detect(b"\x89HDF\r\n\x1a\n..", None), ModelFormat::Hdf5);
@@ -112,6 +119,7 @@ mod tests {
         assert!(ModelFormat::Hdf5.scan_required());
         assert!(!ModelFormat::Safetensors.scan_required());
         assert!(ModelFormat::Onnx.structural_check());
+        assert!(ModelFormat::Ggml.structural_check());
         assert!(!ModelFormat::Unknown.structural_check() && !ModelFormat::Unknown.scan_required());
     }
 }

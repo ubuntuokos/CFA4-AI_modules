@@ -5174,3 +5174,17 @@ export.summary	Low	žema
 	Scan Skill for Security Issues	Tikrinti skill saugumą
 	Skill Report	Skill ataskaita
 	Validate Skill	Patikrinti skill
+	Camera AI Intelligence	Kameros DI intelektas
+	Camera AI Intelligence…	Kameros DI intelektas…
+	Camera Motion Intelligence	Kameros judesio intelektas
+	Lens Intelligence	Objektyvo intelektas
+	Virtual Camera Matching	Virtualios kameros derinimas
+	Camera-to-Scene Intelligence	Kameros ir scenos intelektas
+	Production Intelligence	Gamybos intelektas
+	Capability	Galimybė
+	Enable AI model path	Įjungti DI modelio kelią
+	CPU fallback is always available. Models are never downloaded automatically.	CPU atsarginis kelias visada prieinamas. Modeliai niekada neatsisiunčiami automatiškai.
+	Rationale	Pagrindimas
+	Approve	Patvirtinti
+	Suggestion pending approval ({path}).	Pasiūlymas laukia patvirtinimo ({path}).
+	Decision recorded: {status}	Sprendimas įrašytas: {status}

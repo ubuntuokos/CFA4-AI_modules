@@ -5196,3 +5196,17 @@ skills.error	SKILL_BAD_TRANSITION	Esta operación no está permitida desde el es
 skills.error	SKILL_BLOCKED	La puerta de calidad ha bloqueado el skill; no se puede activar.
 skills.error	SKILL_CONFIRM_REQUIRED	La operación requiere una confirmación explícita.
 skills.error	AUDIT_UNAVAILABLE	No se puede escribir el registro de auditoría; la operación no se ejecuta.
+	Camera AI Intelligence	Inteligencia de cámara con IA
+	Camera AI Intelligence…	Inteligencia de cámara con IA…
+	Camera Motion Intelligence	Inteligencia de movimiento de cámara
+	Lens Intelligence	Inteligencia de objetivo
+	Virtual Camera Matching	Ajuste de cámara virtual
+	Camera-to-Scene Intelligence	Inteligencia cámara-escena
+	Production Intelligence	Inteligencia de producción
+	Capability	Capacidad
+	Enable AI model path	Activar ruta del modelo de IA
+	CPU fallback is always available. Models are never downloaded automatically.	El respaldo de CPU siempre está disponible. Los modelos nunca se descargan automáticamente.
+	Rationale	Justificación
+	Approve	Aprobar
+	Suggestion pending approval ({path}).	Sugerencia pendiente de aprobación ({path}).
+	Decision recorded: {status}	Decisión registrada: {status}

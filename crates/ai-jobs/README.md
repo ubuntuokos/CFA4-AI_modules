@@ -15,6 +15,7 @@ The crate touches no database, no model file, no sandbox and no inference engine
 - `class` (AI-F2 WP1, S3): `JobProfile` (the three job classes `Preview` / `Background` / `Final`, pinned `seed` and `params` in every class, model and input SHA-256, resource needs; `validate()` bounds every field; `cache_key()` is the SHA-256 over all of it **including the class**, so a preview never shares a key with a final; `new_task()` makes the non-resumable `cfa4-tasks` task, the model hash is the batch key), `JobPhase` and `PhaseLog` (`pending → preparing_model → loading → running → finishing → succeeded`, `failed`/`cancelled` from any non-terminal phase, bounded history), `FailureKind` with `retryable()` (only worker crash, timeout and database outage, at most `MAX_ATTEMPTS`; integrity, licence, security, invalid input and OOM never repeat on their own). Persistence of the phases in `ai.job` is a later step.
 - `store`: the `JobJournal` port (write-behind, never blocks, never fails; the `TaskJournal` contract, D-A) and `Checkpoint` (`task_id`, `stage`, `step`).
 - `audit`: `AuditChain` builds the `cfa4-audit` hash chain (`seq`, `prev_hash`, `hash`); one `ai.job.step` event per finished step (its `approval` field carries the person's decision when the step needed one; a refused review writes one `ai.job.approval` event), no clock in it (AC-12).
+- `audio` (AUDIO-LAYER F3): `AudioCapability` (`tts`/`vad`/`align`/`voice_design`/`sfx_gen`) walks the existing `JobPhase` (`preparing_model → loading → running → finishing`). `AudioJobProvenance` (AC-17) is stored through `ProvenanceStore`; F3 ships `InMemoryProvenanceStore` (PostgreSQL waits for #334, ADR 0025). `accept_license` and `start_model_download` succeed only for `Caller::GuiGesture` (R5.12).
 - `error`: `AiJobsError` and `code()`, the stable code callers match on.
 
 ## Stable codes (WP1–WP6)
@@ -52,5 +53,9 @@ The crate touches no database, no model file, no sandbox and no inference engine
 | `AIJOB_HISTORY` | the run history port refused the record |
 | `AIJOB_RUNTIME` | the inference runtime failed the request (not a cancellation) |
 | `AIJOB_AUDIT` | an audit event is not in the canonical form |
+
+AUDIO-LAYER F4: `AudioCapability::AudioAsr` maps to `InferenceTask::AudioTranscription` (`asr`).
+
+AUDIO-LAYER M6: `AudioJobProvenance` may carry optional `consent_id` and `audit_hash` for clone / conversion jobs.
 
 Test: `cargo test -p cfa4-ai-jobs`.

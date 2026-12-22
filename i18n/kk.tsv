@@ -5173,3 +5173,17 @@ export.summary	Low	төмен
 	Scan Skill for Security Issues	Skill қауіпсіздігін сканерлеу
 	Skill Report	Skill есебі
 	Validate Skill	Skill тексеру
+	Camera AI Intelligence	Камера ЖИ зияткерлігі
+	Camera AI Intelligence…	Камера ЖИ зияткерлігі…
+	Camera Motion Intelligence	Камера қозғалысының зияткерлігі
+	Lens Intelligence	Объектив зияткерлігі
+	Virtual Camera Matching	Виртуалды камераны сәйкестендіру
+	Camera-to-Scene Intelligence	Камера–көрініс зияткерлігі
+	Production Intelligence	Өндіріс зияткерлігі
+	Capability	Мүмкіндік
+	Enable AI model path	ЖИ моделі жолын қосу
+	CPU fallback is always available. Models are never downloaded automatically.	CPU қосалқы жолы әрқашан қолжетімді. Модельдер ешқашан автоматты жүктелмейді.
+	Rationale	Негіздеме
+	Approve	Бекіту
+	Suggestion pending approval ({path}).	Ұсыныс бекітуді күтуде ({path}).
+	Decision recorded: {status}	Шешім жазылды: {status}

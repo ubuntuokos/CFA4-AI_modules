@@ -5154,3 +5154,17 @@
 	Scan Skill for Security Issues	Перевірити скіл на проблеми безпеки
 	Skill Report	Звіт про скіл
 	Validate Skill	Валідувати скіл
+	Camera AI Intelligence	ШІ-аналіз камери
+	Camera AI Intelligence…	ШІ-аналіз камери…
+	Camera Motion Intelligence	Аналіз руху камери
+	Lens Intelligence	Аналіз об'єктива
+	Virtual Camera Matching	Зіставлення віртуальної камери
+	Camera-to-Scene Intelligence	Аналіз камери і сцени
+	Production Intelligence	Виробничий аналіз
+	Capability	Можливість
+	Enable AI model path	Увімкнути шлях моделі ШІ
+	CPU fallback is always available. Models are never downloaded automatically.	Запасний шлях CPU завжди доступний. Моделі ніколи не завантажуються автоматично.
+	Rationale	Обґрунтування
+	Approve	Затвердити
+	Suggestion pending approval ({path}).	Пропозиція очікує затвердження ({path}).
+	Decision recorded: {status}	Рішення записано: {status}

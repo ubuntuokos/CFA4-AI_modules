@@ -5174,3 +5174,17 @@ export.summary	Low	დაბალი
 	Scan Skill for Security Issues	სკილის უსაფრთხოების სკანირება
 	Skill Report	სკილის ანგარიში
 	Validate Skill	სკილის შემოწმება
+	Camera AI Intelligence	კამერის AI ინტელექტი
+	Camera AI Intelligence…	კამერის AI ინტელექტი…
+	Camera Motion Intelligence	კამერის მოძრაობის ინტელექტი
+	Lens Intelligence	ობიექტივის ინტელექტი
+	Virtual Camera Matching	ვირტუალური კამერის შესაბამისობა
+	Camera-to-Scene Intelligence	კამერა-სცენის ინტელექტი
+	Production Intelligence	წარმოების ინტელექტი
+	Capability	შესაძლებლობა
+	Enable AI model path	AI მოდელის გზის ჩართვა
+	CPU fallback is always available. Models are never downloaded automatically.	CPU სარეზერვო გზა ყოველთვის ხელმისაწვდომია. მოდელები არასოდეს იტვირთება ავტომატურად.
+	Rationale	დასაბუთება
+	Approve	დამტკიცება
+	Suggestion pending approval ({path}).	წინადადება ელოდება დამტკიცებას ({path}).
+	Decision recorded: {status}	გადაწყვეტილება ჩაიწერა: {status}

@@ -5165,3 +5165,17 @@
 	Scan Skill for Security Issues	스킬 보안 문제 검사
 	Skill Report	스킬 보고서
 	Validate Skill	스킬 검증
+	Camera AI Intelligence	카메라 AI 인텔리전스
+	Camera AI Intelligence…	카메라 AI 인텔리전스…
+	Camera Motion Intelligence	카메라 모션 인텔리전스
+	Lens Intelligence	렌즈 인텔리전스
+	Virtual Camera Matching	가상 카메라 맞춤
+	Camera-to-Scene Intelligence	카메라-장면 인텔리전스
+	Production Intelligence	프로덕션 인텔리전스
+	Capability	기능
+	Enable AI model path	AI 모델 경로 사용
+	CPU fallback is always available. Models are never downloaded automatically.	CPU 대체 경로는 항상 사용할 수 있습니다. 모델은 자동으로 다운로드되지 않습니다.
+	Rationale	근거
+	Approve	승인
+	Suggestion pending approval ({path}).	제안이 승인 대기 중입니다({path}).
+	Decision recorded: {status}	결정이 기록됨: {status}

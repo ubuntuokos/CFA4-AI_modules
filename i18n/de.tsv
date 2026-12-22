@@ -5178,3 +5178,17 @@
 	Scan Skill for Security Issues	Skill auf Sicherheitsprobleme prüfen
 	Skill Report	Skill-Bericht
 	Validate Skill	Skill validieren
+	Camera AI Intelligence	Kamera-KI-Intelligenz
+	Camera AI Intelligence…	Kamera-KI-Intelligenz…
+	Camera Motion Intelligence	Kamerabewegungs-Intelligenz
+	Lens Intelligence	Objektiv-Intelligenz
+	Virtual Camera Matching	Virtuelle Kameraanpassung
+	Camera-to-Scene Intelligence	Kamera-Szene-Intelligenz
+	Production Intelligence	Produktionsintelligenz
+	Capability	Fähigkeit
+	Enable AI model path	KI-Modellpfad aktivieren
+	CPU fallback is always available. Models are never downloaded automatically.	Der CPU-Rückfall ist immer verfügbar. Modelle werden nie automatisch heruntergeladen.
+	Rationale	Begründung
+	Approve	Genehmigen
+	Suggestion pending approval ({path}).	Vorschlag wartet auf Genehmigung ({path}).
+	Decision recorded: {status}	Entscheidung gespeichert: {status}

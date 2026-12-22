@@ -1292,6 +1292,7 @@ name = "cfa4-ai-model-registry"
 version = "0.10.0"
 dependencies = [
  "async-trait",
+ "cfa4-ai-models",
  "cfa4-ai-runtime-api",
  "tokio",
 ]
@@ -1311,10 +1312,16 @@ dependencies = [
 name = "cfa4-ai-onnx-worker"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-jobs",
+ "cfa4-ai-runner",
+ "cfa4-ai-store",
  "cfa4-ai-workers",
+ "cfa4-store",
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "tokio",
  "tract-onnx",
 ]
 
@@ -1463,6 +1470,65 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-audio-pipeline"
+version = "0.10.0"
+dependencies = [
+ "async-trait",
+ "cfa4-ai-align",
+ "cfa4-ai-jobs",
+ "cfa4-ai-models",
+ "cfa4-ai-runtime-api",
+ "cfa4-audio-runtime-worker",
+ "cfa4-audiocpp-adapter",
+ "cfa4-audit",
+ "cfa4-captions",
+ "cfa4-conlang",
+ "cfa4-mi",
+ "cfa4-time",
+ "cfa4-tts-text",
+ "cfa4-voice-consent",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "cfa4-audio-runtime-worker"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-runtime-api",
+ "cfa4-audiocpp-adapter",
+ "libloading 0.9.1",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "cfa4-audiocpp-adapter"
+version = "0.10.0"
+dependencies = [
+ "async-trait",
+ "cfa4-ai-jobs",
+ "cfa4-ai-runtime-api",
+ "cfa4-runtime-supervisor",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "cfa4-audit"
 version = "0.10.0"
 dependencies = [
@@ -1552,6 +1618,20 @@ name = "cfa4-bitstream"
 version = "0.10.0"
 dependencies = [
  "proptest",
+]
+
+[[package]]
+name = "cfa4-camera-ai"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-jobs",
+ "cfa4-ai-runtime-api",
+ "cfa4-audit",
+ "cfa4-time",
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1786,8 +1866,11 @@ dependencies = [
 name = "cfa4-conlang"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-runtime-api",
+ "cfa4-time",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.21",
 ]
 
@@ -1960,6 +2043,7 @@ dependencies = [
  "cfa4-atracenc",
  "cfa4-audio-dsp",
  "cfa4-auro",
+ "cfa4-camera-ai",
  "cfa4-captions",
  "cfa4-codecs",
  "cfa4-color",
@@ -3249,6 +3333,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-voice-consent"
+version = "0.10.0"
+dependencies = [
+ "cfa4-audit",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-vp8"
 version = "0.10.0"
 dependencies = [
@@ -3264,6 +3360,19 @@ dependencies = [
  "cfa4-testkit",
  "rayon",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cfa4-workforce"
+version = "0.10.0"
+dependencies = [
+ "cfa4-time",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]
@@ -3323,6 +3432,7 @@ checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
  "num-traits",
+ "serde",
  "windows-link 0.2.1",
 ]
 
@@ -9208,6 +9318,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-sys 0.61.2",

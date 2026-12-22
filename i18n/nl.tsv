@@ -5171,3 +5171,17 @@ export.summary	Low	laag
 	Scan Skill for Security Issues	Skill scannen op beveiligingsproblemen
 	Skill Report	Skillrapport
 	Validate Skill	Skill valideren
+	Camera AI Intelligence	Camera-AI-intelligentie
+	Camera AI Intelligence…	Camera-AI-intelligentie…
+	Camera Motion Intelligence	Camerabewegingsintelligentie
+	Lens Intelligence	Lensintelligentie
+	Virtual Camera Matching	Virtuele camera-afstemming
+	Camera-to-Scene Intelligence	Camera-scène-intelligentie
+	Production Intelligence	Productie-intelligentie
+	Capability	Functie
+	Enable AI model path	AI-modelpad inschakelen
+	CPU fallback is always available. Models are never downloaded automatically.	CPU-terugval is altijd beschikbaar. Modellen worden nooit automatisch gedownload.
+	Rationale	Motivering
+	Approve	Goedkeuren
+	Suggestion pending approval ({path}).	Suggestie wacht op goedkeuring ({path}).
+	Decision recorded: {status}	Beslissing vastgelegd: {status}
