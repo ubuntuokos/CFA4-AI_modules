@@ -17,6 +17,7 @@ mod atrac_convert;
 pub mod autosave;
 pub mod background;
 pub mod beat_markers;
+pub mod camera_ai;
 pub mod camera_proxies;
 pub mod captions;
 pub mod captions_titles;
@@ -166,6 +167,8 @@ pub enum EngineError {
     Media(#[from] cfa4_media::MediaError),
     #[error("{0}")]
     Other(String),
+    #[error("`{0}` is a human_only command; only the GUI user-gesture path may run it")]
+    HumanOnly(String),
 }
 
 pub type Result<T> = std::result::Result<T, EngineError>;
@@ -594,6 +597,10 @@ pub struct Session {
     pub media_stamps: std::collections::HashMap<String, media_watch::Stamp>,
     /// The stamps being taken on a worker thread ([`Session::start_media_scan`]).
     pub media_scan: Option<media_watch::MediaScan>,
+    /// Camera AI Intelligence suggestions, approved records and the approval log (F8).
+    pub camera_ai: camera_ai::CameraAiSession,
+    /// Set only while [`Session::execute_human`] runs a `human_only` command.
+    human_gesture: bool,
 }
 
 /// An export advanced a batch at a time on the host's thread ([`Session::pump_jobs`]).
@@ -695,6 +702,8 @@ impl Session {
             exec_depth: 0,
             media_stamps: Default::default(),
             media_scan: None,
+            camera_ai: Default::default(),
+            human_gesture: false,
         }
     }
 
@@ -862,8 +871,20 @@ impl Session {
         self.revision != self.saved_revision
     }
 
-    /// Run a command by id.
+    /// Run a `human_only` command from the GUI user-gesture path (R5.12).
+    pub fn execute_human(&mut self, id: &str, params: Value) -> Result<Value> {
+        let previous = self.human_gesture;
+        self.human_gesture = true;
+        let result = self.execute(id, params);
+        self.human_gesture = previous;
+        result
+    }
+
+    /// Run a command by id. `human_only` commands are refused here (CLI, MCP, control channel).
     pub fn execute(&mut self, id: &str, params: Value) -> Result<Value> {
+        if crate::ai_tools::is_human_only(id) && !self.human_gesture {
+            return Err(EngineError::HumanOnly(id.to_string()));
+        }
         let spec = commands::find(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
         if self.exec_depth == 0 && spec.journal && self.trim_play.active() {
             self.settle_trim_playback(id);

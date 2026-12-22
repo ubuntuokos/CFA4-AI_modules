@@ -25,6 +25,7 @@ from PySide6.QtWidgets import QMenu
 from .atrac_converter import open_atrac_converter
 from .i18n import N_, tr
 from .model_dialog import open_model_manager
+from .panels.camera_ai import open_camera_ai
 from .silence_dialog import open_remove_silence
 
 if TYPE_CHECKING:
@@ -119,6 +120,11 @@ def build_tools_menu(win: MainWindow, menu: QMenu) -> None:
         models = menu.addAction(tr("Model Manager…"))
         models.setObjectName("tools.modelManager")
         models.triggered.connect(lambda _c=False: open_model_manager(win))
+
+    if "cameraAi.analyze" in getattr(win.registry, "commands", {"cameraAi.analyze": None}):
+        camera_ai = menu.addAction(tr("Camera AI Intelligence…"))
+        camera_ai.setObjectName("tools.cameraAi")
+        camera_ai.triggered.connect(lambda _c=False: open_camera_ai(win, win.engine))
 
     publication = menu.addMenu(tr("Publication Tools"))
     publication.setObjectName("menu.Tools.Publication")

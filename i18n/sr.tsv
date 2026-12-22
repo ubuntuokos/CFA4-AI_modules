@@ -5161,3 +5161,17 @@ export.summary	Low	низак
 	{n} regions removed	Уклоњено области: {n}
 	{n} silent regions, {s} s in all	Тихих области: {n}, укупно {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, дужина {dur} s
+	Camera AI Intelligence	АИ интелигенција камере
+	Camera AI Intelligence…	АИ интелигенција камере…
+	Camera Motion Intelligence	Интелигенција кретања камере
+	Lens Intelligence	Интелигенција објектива
+	Virtual Camera Matching	Усклађивање виртуелне камере
+	Camera-to-Scene Intelligence	Интелигенција камера–сцена
+	Production Intelligence	Продукцијска интелигенција
+	Capability	Способност
+	Enable AI model path	Омогући путању АИ модела
+	CPU fallback is always available. Models are never downloaded automatically.	CPU резервни пут је увек доступан. Модели се никада не преузимају аутоматски.
+	Rationale	Образложење
+	Approve	Одобри
+	Suggestion pending approval ({path}).	Предлог чека одобрење ({path}).
+	Decision recorded: {status}	Одлука забележена: {status}

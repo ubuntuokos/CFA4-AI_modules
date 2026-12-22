@@ -5144,3 +5144,17 @@
 	{n} regions removed	Удалено областей: {n}
 	{n} silent regions, {s} s in all	Областей тишины: {n}, всего {s} с
 	{n}: {start} s, {dur} s long	{n}: {start} с, длительность {dur} с
+	Camera AI Intelligence	ИИ-анализ камеры
+	Camera AI Intelligence…	ИИ-анализ камеры…
+	Camera Motion Intelligence	Анализ движения камеры
+	Lens Intelligence	Анализ объектива
+	Virtual Camera Matching	Сопоставление виртуальной камеры
+	Camera-to-Scene Intelligence	Анализ камеры и сцены
+	Production Intelligence	Производственный анализ
+	Capability	Возможность
+	Enable AI model path	Включить путь модели ИИ
+	CPU fallback is always available. Models are never downloaded automatically.	Запасной путь CPU всегда доступен. Модели никогда не скачиваются автоматически.
+	Rationale	Обоснование
+	Approve	Утвердить
+	Suggestion pending approval ({path}).	Предложение ожидает утверждения ({path}).
+	Decision recorded: {status}	Решение записано: {status}

@@ -5162,3 +5162,17 @@ export.summary	Low	düşük
 	{n} regions removed	{n} bölge kaldırıldı
 	{n} silent regions, {s} s in all	{n} sessiz bölge, toplam {s} sn
 	{n}: {start} s, {dur} s long	{n}: {start} sn, {dur} sn uzunluğunda
+	Camera AI Intelligence	Kamera YZ zekâsı
+	Camera AI Intelligence…	Kamera YZ zekâsı…
+	Camera Motion Intelligence	Kamera hareket zekâsı
+	Lens Intelligence	Objektif zekâsı
+	Virtual Camera Matching	Sanal kamera eşleme
+	Camera-to-Scene Intelligence	Kamera-sahne zekâsı
+	Production Intelligence	Yapım zekâsı
+	Capability	Yetenek
+	Enable AI model path	YZ model yolunu etkinleştir
+	CPU fallback is always available. Models are never downloaded automatically.	CPU yedek yolu her zaman kullanılabilir. Modeller asla otomatik indirilmez.
+	Rationale	Gerekçe
+	Approve	Onayla
+	Suggestion pending approval ({path}).	Öneri onay bekliyor ({path}).
+	Decision recorded: {status}	Karar kaydedildi: {status}

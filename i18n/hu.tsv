@@ -5192,3 +5192,17 @@ export.summary	Low	alacsony
 	Choose two stores first.	Előbb válassz két tárat.
 	Model moved.	A modell áthelyezve.
 	Enter a model name first.	Előbb adj meg egy modellnevet.
+	Camera AI Intelligence	Kamera-MI intelligencia
+	Camera AI Intelligence…	Kamera-MI intelligencia…
+	Camera Motion Intelligence	Kameramozgás-intelligencia
+	Lens Intelligence	Objektív-intelligencia
+	Virtual Camera Matching	Virtuális kameraillesztés
+	Camera-to-Scene Intelligence	Kamera–jelenet intelligencia
+	Production Intelligence	Gyártási intelligencia
+	Capability	Képesség
+	Enable AI model path	MI-modellút engedélyezése
+	CPU fallback is always available. Models are never downloaded automatically.	A CPU-tartalék mindig elérhető. A modellek soha nem töltődnek le automatikusan.
+	Rationale	Indoklás
+	Approve	Jóváhagyás
+	Suggestion pending approval ({path}).	A javaslat jóváhagyásra vár ({path}).
+	Decision recorded: {status}	A döntés rögzítve: {status}

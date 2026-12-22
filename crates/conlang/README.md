@@ -56,6 +56,14 @@ let json = serde_json::to_string_pretty(&lang)?;        // readable, hand-editab
   `tk`): it says every catalogue phoneme as written in every position tested,
   except three handled here. The trill uses the `R2` phoneme, `ɯ` has no long
   form, and the glottal stop is kept off word edges, where eSpeak NG drops it.
+- **Audio synthesis bridge** (`plan_ipa`, `Language::plan_spelling`,
+  `Language::synthesis_request`, `mock_synthesize`): IPA or a spelling becomes
+  a `ConlangUtterancePlan` whose phoneme, syllable and sentence times are
+  `cfa4_time::Tick` values, with stress, pitch and tempo. The
+  `ConlangSynthesisRequest` is an `AudioTts` / `VoiceDesign` payload for
+  `cfa4-ai-runtime-api`, with a deterministic source SHA-256 and a provenance
+  digest (model, language id, phoneme-inventory hash, parameters). No model is
+  downloaded and no weights are shipped. Empty or invalid IPA is an error.
 
 ## Stored form
 
