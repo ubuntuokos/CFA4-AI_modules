@@ -16,9 +16,10 @@ The crate touches no database, no model file, no sandbox and no inference engine
 - `store`: the `JobJournal` port (write-behind, never blocks, never fails; the `TaskJournal` contract, D-A) and `Checkpoint` (`task_id`, `stage`, `step`).
 - `audit`: `AuditChain` builds the `cfa4-audit` hash chain (`seq`, `prev_hash`, `hash`); one `ai.job.step` event per finished step (its `approval` field carries the person's decision when the step needed one; a refused review writes one `ai.job.approval` event), no clock in it (AC-12).
 - `audio` (AUDIO-LAYER F3): `AudioCapability` (`tts`/`vad`/`align`/`voice_design`/`sfx_gen`) walks the existing `JobPhase` (`preparing_model → loading → running → finishing`). `AudioJobProvenance` (AC-17) is stored through `ProvenanceStore`; F3 ships `InMemoryProvenanceStore` (PostgreSQL waits for #334, ADR 0025). `accept_license` and `start_model_download` succeed only for `Caller::GuiGesture` (R5.12).
+- `chain` (J9, AC-17…AC-19): `AiPlan`/`PlanNode`/`ChainStage` (Analysis → Proposal → Preview → Apply, `depends_on`, `Chunk`), `validate()` (cycle, unknown/self/duplicate/later-stage dependency, Preview needs a Proposal, Apply needs a Preview and is unique and not chunked, bounded sizes), `order()` and `run_plan`: one `ai.job.node` audit event per node, the `NodeExecutor` port returns the asset reference, the `ApplyPort` is the engine's project side. Apply reads the project version first: a changed project without an approval port ends as `PlanOutcome::Stale` (nothing written), with one a person decides (`ai.apply` review); the Apply must be exactly one undo step.
 - `error`: `AiJobsError` and `code()`, the stable code callers match on.
 
-## Stable codes (WP1–WP6)
+## Stable codes (WP1–WP6, J9)
 
 | Code | Refusal |
 |---|---|
@@ -47,6 +48,12 @@ The crate touches no database, no model file, no sandbox and no inference engine
 | `AIJOB_APPROVAL_REQUIRED` | a writing tool call needs approval, and no approval port is given |
 | `AIJOB_APPROVAL_REJECTED` | a person rejected the step's writing tool call |
 | `AIJOB_APPROVAL_EXPIRED` | the step's approval request expired before a person decided |
+| `AIJOB_PLAN_PARSE` | the plan is not valid JSON, or a field is unknown or has the wrong shape |
+| `AIJOB_PLAN_TOO_LARGE` | the plan has too many nodes or is larger than 256 KiB |
+| `AIJOB_PLAN_INVALID` | an invalid name, duplicate id, bad dependency, bad stage order, bad chunk, or the Apply rules broken |
+| `AIJOB_PLAN_CYCLE` | the plan's dependencies form a cycle |
+| `AIJOB_ASSET_REF` | a node returned (or a resume carried) an empty, too long or control-character asset reference |
+| `AIJOB_APPLY_UNDO_STEPS` | the Apply made a number of undo steps other than 1 |
 | `AIJOB_APPROVAL` | the approval ledger refused the request or the decision |
 | `AIJOB_HANDOFF_FIELD` | a handoff field is empty, not a valid name or too long |
 | `AIJOB_RUN_RECORD` | a run_history record field is empty or too long |
