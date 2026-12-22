@@ -1824,8 +1824,11 @@ dependencies = [
 name = "cfa4-conlang"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-runtime-api",
+ "cfa4-time",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.21",
 ]
 
