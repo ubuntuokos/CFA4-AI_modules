@@ -182,6 +182,7 @@ cfa4-audio-runtime-worker = { path = "crates/audio-runtime-worker" }
 cfa4-ai-runtime-api = { path = "crates/ai-runtime-api" }
 cfa4-audit = { path = "crates/audit" }
 cfa4-ai-jobs = { path = "crates/ai-jobs" }
+cfa4-workforce = { path = "crates/workforce" }
 cfa4-camera-ai = { path = "crates/camera-ai" }
 cfa4-ai-model-registry = { path = "crates/ai-model-registry" }
 cfa4-ai-service = { path = "crates/ai-service" }
