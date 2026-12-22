@@ -205,6 +205,7 @@ const NOT_CODECS: &[&str] = &[
     "usd-probe",
     "ai-store",
     "ai-jobs",
+    "camera-ai",
     "speech-worker",
     "rawadapter",
     "vdb",

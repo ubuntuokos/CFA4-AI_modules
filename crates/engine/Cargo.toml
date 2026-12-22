@@ -64,6 +64,7 @@ cfa4-qc = { workspace = true }
 cfa4-sandbox = { workspace = true }
 cfa4-vdb = { workspace = true }
 cfa4-ai-jobs = { workspace = true }
+cfa4-camera-ai = { workspace = true }
 async-trait = "0.1.92"
 serde = { workspace = true }
 serde_json = { workspace = true }

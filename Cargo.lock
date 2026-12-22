@@ -1562,6 +1562,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-camera-ai"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-jobs",
+ "cfa4-ai-runtime-api",
+ "cfa4-audit",
+ "cfa4-time",
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-canopus"
 version = "0.10.0"
 dependencies = [
@@ -1967,6 +1981,7 @@ dependencies = [
  "cfa4-atracenc",
  "cfa4-audio-dsp",
  "cfa4-auro",
+ "cfa4-camera-ai",
  "cfa4-captions",
  "cfa4-codecs",
  "cfa4-color",

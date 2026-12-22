@@ -178,6 +178,7 @@ cfa4-magnitude-adapter = { path = "crates/magnitude-adapter" }
 cfa4-ai-runtime-api = { path = "crates/ai-runtime-api" }
 cfa4-audit = { path = "crates/audit" }
 cfa4-ai-jobs = { path = "crates/ai-jobs" }
+cfa4-camera-ai = { path = "crates/camera-ai" }
 cfa4-ai-model-registry = { path = "crates/ai-model-registry" }
 cfa4-ai-service = { path = "crates/ai-service" }
 cfa4-testkit = { path = "crates/testkit" }

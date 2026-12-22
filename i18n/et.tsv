@@ -5163,3 +5163,17 @@ export.summary	Low	madal
 	{n} regions removed	{n} piirkonda eemaldatud
 	{n} silent regions, {s} s in all	{n} vaikset piirkonda, kokku {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, pikkus {dur} s
+	Camera AI Intelligence	Kaamera TI intelligentsus
+	Camera AI Intelligence…	Kaamera TI intelligentsus…
+	Camera Motion Intelligence	Kaamera liikumise intelligentsus
+	Lens Intelligence	Objektiivi intelligentsus
+	Virtual Camera Matching	Virtuaalkaamera sobitamine
+	Camera-to-Scene Intelligence	Kaamera–stseeni intelligentsus
+	Production Intelligence	Tootmise intelligentsus
+	Capability	Võimekus
+	Enable AI model path	Luba TI mudeli tee
+	CPU fallback is always available. Models are never downloaded automatically.	CPU varutee on alati saadaval. Mudeleid ei laadita kunagi automaatselt alla.
+	Rationale	Põhjendus
+	Approve	Kinnita
+	Suggestion pending approval ({path}).	Ettepanek ootab kinnitamist ({path}).
+	Decision recorded: {status}	Otsus salvestatud: {status}
