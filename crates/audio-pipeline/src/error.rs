@@ -27,6 +27,14 @@ pub enum PipelineError {
     Consent(String),
     #[error("licence: {0}")]
     License(String),
+    #[error("voice studio: {0}")]
+    VoiceStudio(String),
+    #[error("separation: {0}")]
+    Separation(String),
+    #[error("conlang: {0}")]
+    Conlang(String),
+    #[error(transparent)]
+    Mcp(#[from] crate::mcp::McpGateError),
 }
 
 pub type Result<T> = std::result::Result<T, PipelineError>;
