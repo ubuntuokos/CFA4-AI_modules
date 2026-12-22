@@ -12,4 +12,6 @@ The crate orchestrates the isolated `audio.cpp` worker through `cfa4-audiocpp-ad
 - **Languages (AC-29):** the 35 CFA4 codes, each marked `verified` / `supported` / `unsupported` per P0 engine. Nothing is assumed; F4 contract tests do not mark a language `verified`.
 - **U5:** 12 GB VRAM / 16 GB RAM floor; below it there is no independent CPU AI path.
 
+M6: `admit_clone_or_conversion` refuses Voice Clone / Voice Conversion without an active `human_only` consent and, for P1 rows, without the one-time licence acceptance (U1). Successful admission writes `consent_id` and `audit_hash` onto `AudioJobProvenance`. No clone inference and no model download in this crate.
+
 Tests: `cargo test -p cfa4-audio-pipeline`.

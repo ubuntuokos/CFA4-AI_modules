@@ -1484,6 +1484,7 @@ dependencies = [
  "cfa4-mi",
  "cfa4-time",
  "cfa4-tts-text",
+ "cfa4-voice-consent",
  "chrono",
  "serde",
  "serde_json",
@@ -3330,6 +3331,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-voice-consent"
+version = "0.10.0"
+dependencies = [
+ "cfa4-audit",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-vp8"
 version = "0.10.0"
 dependencies = [
@@ -3404,6 +3417,7 @@ checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
  "num-traits",
+ "serde",
  "windows-link 0.2.1",
 ]
 

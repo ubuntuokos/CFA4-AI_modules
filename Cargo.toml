@@ -177,6 +177,7 @@ cfa4-runtime-supervisor = { path = "crates/runtime-supervisor" }
 cfa4-magnitude-adapter = { path = "crates/magnitude-adapter" }
 cfa4-audiocpp-adapter = { path = "crates/audiocpp-adapter" }
 cfa4-audio-pipeline = { path = "crates/audio-pipeline" }
+cfa4-voice-consent = { path = "crates/voice-consent" }
 cfa4-audio-runtime-worker = { path = "crates/audio-runtime-worker" }
 cfa4-ai-runtime-api = { path = "crates/ai-runtime-api" }
 cfa4-audit = { path = "crates/audit" }
