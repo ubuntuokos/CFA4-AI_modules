@@ -206,6 +206,8 @@ const NOT_CODECS: &[&str] = &[
     "ai-store",
     "ai-jobs",
     "camera-ai",
+    "audio-runtime-worker",
+    "audiocpp-adapter",
     "speech-worker",
     "rawadapter",
     "vdb",

@@ -34,6 +34,8 @@ pub enum BackendKind {
     Cpu,
     Cuda,
     Vulkan,
+    /// AMD HIP/ROCm. Distinct from [`BackendKind::Other`] so a ROCm device is never silent.
+    Rocm,
     /// Recognisable in upstream metadata only; never enabled in the Linux build.
     Metal,
     Other {
@@ -184,7 +186,57 @@ pub enum InferenceTask {
     AudioGeneration,
     VideoUnderstanding,
     StructuredExtraction,
-    Custom { capability: String },
+    /// Speech synthesis. Added for CFA4-AUDIO-LAYER-MASTER-PLAN-001 F1; older JSON stays valid.
+    AudioTts,
+    AudioVad,
+    AudioAlign,
+    VoiceDesign,
+    AudioSfxGen,
+    Custom {
+        capability: String,
+    },
+}
+
+impl InferenceTask {
+    /// Stable capability token used by [`CapabilityDescriptor`] and the audio worker.
+    pub fn capability_id(&self) -> &str {
+        match self {
+            Self::TextGeneration => "text_generation",
+            Self::ChatCompletion => "chat_completion",
+            Self::Embedding => "embedding",
+            Self::ImageUnderstanding => "image_understanding",
+            Self::AudioTranscription => "asr",
+            Self::AudioGeneration => "audio_generation",
+            Self::VideoUnderstanding => "video_understanding",
+            Self::StructuredExtraction => "structured_extraction",
+            Self::AudioTts => "tts",
+            Self::AudioVad => "vad",
+            Self::AudioAlign => "align",
+            Self::VoiceDesign => "voice_design",
+            Self::AudioSfxGen => "sfx_gen",
+            Self::Custom { capability } => capability.as_str(),
+        }
+    }
+
+    /// True for the audio tasks added by the audio-layer plan, plus the two original audio tasks.
+    pub fn is_audio(&self) -> bool {
+        matches!(
+            self,
+            Self::AudioTranscription | Self::AudioGeneration | Self::AudioTts | Self::AudioVad | Self::AudioAlign | Self::VoiceDesign | Self::AudioSfxGen
+        )
+    }
+}
+
+/// Engine-agnostic capability row (audio-layer plan §6.1). Optional on older adapters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CapabilityDescriptor {
+    pub task: InferenceTask,
+    pub languages: Vec<String>,
+    pub backends: Vec<BackendKind>,
+    pub estimated_vram_bytes: Option<u64>,
+    pub estimated_ram_bytes: Option<u64>,
+    pub streaming: bool,
+    pub license_class: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

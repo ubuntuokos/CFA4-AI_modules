@@ -155,3 +155,14 @@ async fn ids_and_formats_the_model_manager_refuses_are_refused_here_too() {
     assert!(matches!(reg.register_local(m).await, Err(RuntimeError::InvalidRequest(_))));
     assert!(reg.accept_license("missing").is_err());
 }
+
+#[tokio::test]
+async fn audio_registration_refuses_a_missing_sha256() {
+    let b = b"onnx-bytes";
+    let path = temp_file("aud", b);
+    let mut m = manifest("piper-hu", path, b, false);
+    m.format = "onnx".into();
+    m.task_capabilities = vec!["tts".into()];
+    let reg = LocalModelRegistry::new();
+    assert!(matches!(reg.register_local(m).await, Err(RuntimeError::ModelIntegrity(_))));
+}
