@@ -42,6 +42,7 @@ pub enum AudioCapability {
     AudioTts,
     AudioVad,
     AudioAlign,
+    AudioAsr,
     VoiceDesign,
     AudioSfxGen,
 }
@@ -53,6 +54,7 @@ impl AudioCapability {
             Self::AudioTts => InferenceTask::AudioTts,
             Self::AudioVad => InferenceTask::AudioVad,
             Self::AudioAlign => InferenceTask::AudioAlign,
+            Self::AudioAsr => InferenceTask::AudioTranscription,
             Self::VoiceDesign => InferenceTask::VoiceDesign,
             Self::AudioSfxGen => InferenceTask::AudioSfxGen,
         }
@@ -64,6 +66,7 @@ impl AudioCapability {
             Self::AudioTts => "tts",
             Self::AudioVad => "vad",
             Self::AudioAlign => "align",
+            Self::AudioAsr => "asr",
             Self::VoiceDesign => "voice_design",
             Self::AudioSfxGen => "sfx_gen",
         }
