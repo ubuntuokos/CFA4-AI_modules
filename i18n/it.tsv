@@ -5161,3 +5161,17 @@
 	{n} regions removed	{n} regioni rimosse
 	{n} silent regions, {s} s in all	{n} regioni silenziose, {s} s in tutto
 	{n}: {start} s, {dur} s long	{n}: {start} s, durata {dur} s
+	Camera AI Intelligence	Intelligenza camera IA
+	Camera AI Intelligence…	Intelligenza camera IA…
+	Camera Motion Intelligence	Intelligenza del movimento camera
+	Lens Intelligence	Intelligenza dell'obiettivo
+	Virtual Camera Matching	Corrispondenza camera virtuale
+	Camera-to-Scene Intelligence	Intelligenza camera-scena
+	Production Intelligence	Intelligenza di produzione
+	Capability	Capacità
+	Enable AI model path	Attiva il percorso del modello IA
+	CPU fallback is always available. Models are never downloaded automatically.	Il ripiego CPU è sempre disponibile. I modelli non vengono mai scaricati automaticamente.
+	Rationale	Motivazione
+	Approve	Approva
+	Suggestion pending approval ({path}).	Suggerimento in attesa di approvazione ({path}).
+	Decision recorded: {status}	Decisione registrata: {status}

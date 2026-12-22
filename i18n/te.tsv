@@ -5165,3 +5165,17 @@ export.summary	Low	తక్కువ
 	{n}: {start} s, {dur} s long	{n}: {start} సె, {dur} సె నిడివి
 	Sequence Profile	సీక్వెన్స్ ప్రొఫైల్
 	Sequence Profile:	సీక్వెన్స్ ప్రొఫైల్:
+	Camera AI Intelligence	కెమెరా AI ఇంటెలిజెన్స్
+	Camera AI Intelligence…	కెమెరా AI ఇంటెలిజెన్స్…
+	Camera Motion Intelligence	కెమెరా కదలిక ఇంటెలిజెన్స్
+	Lens Intelligence	లెన్స్ ఇంటెలిజెన్స్
+	Virtual Camera Matching	వర్చువల్ కెమెరా సరిపోలిక
+	Camera-to-Scene Intelligence	కెమెరా-సన్నివేశ ఇంటెలిజెన్స్
+	Production Intelligence	నిర్మాణ ఇంటెలిజెన్స్
+	Capability	సామర్థ్యం
+	Enable AI model path	AI మోడల్ మార్గాన్ని ప్రారంభించు
+	CPU fallback is always available. Models are never downloaded automatically.	CPU ప్రత్యామ్నాయం ఎల్లప్పుడూ అందుబాటులో ఉంటుంది. మోడళ్లు ఎప్పుడూ స్వయంచాలకంగా డౌన్‌లోడ్ కావు.
+	Rationale	కారణం
+	Approve	ఆమోదించు
+	Suggestion pending approval ({path}).	సూచన ఆమోదం కోసం వేచి ఉంది ({path}).
+	Decision recorded: {status}	నిర్ణయం నమోదైంది: {status}

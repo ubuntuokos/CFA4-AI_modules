@@ -2713,6 +2713,13 @@
   {
    "class": "other",
    "crate": "cfa4-engine",
+   "kind": "type",
+   "module": "camera_ai.rs",
+   "name": "CameraAiSession"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
    "kind": "struct",
    "module": "commands.rs",
    "name": "CommandSpec"
