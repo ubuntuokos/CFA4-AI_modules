@@ -1,8 +1,8 @@
 # cfa4-workforce
 
-Layer L2. F1 contracts of [`CFA4-ORCHESTRATION-WORKFORCE-001`](https://github.com/ubuntuokos/CFA4-Plans) (FINAL 1.0): immutable `WorkPlan/v1`, allowlisted condition operators, `boundary` / `human_gate` separation, the durable `WAITING` / resume state machine, the secret-free event/trace envelope, and the TOML Workforce Registry.
+Layer L2. F1 contracts and F2 Competency Router of [`CFA4-ORCHESTRATION-WORKFORCE-001`](https://github.com/ubuntuokos/CFA4-Plans) (FINAL 1.0): immutable `WorkPlan/v1`, allowlisted condition operators, `boundary` / `human_gate` separation, the durable `WAITING` / resume state machine, the secret-free event/trace envelope, the TOML Workforce Registry, and the deterministic Competency Router.
 
-The crate is pure: no database, no UI, no HTTP/LLM client, no sandbox, no cross-repo crate dependency. It does **not** implement the Competency Router (F2), the Director (F3) or the Media Production Director (F4). It does not duplicate `cfa4-ai-jobs` `AgentManifest`, `ApprovalPort` or `Handoff`; those are referenced by id. There is no `ModelRouter` or `AgentExecutor` trait.
+The crate is pure: no database, no UI, no HTTP/LLM client, no sandbox, no cross-repo crate dependency. It does **not** implement the Director (F3) or the Media Production Director (F4). It does not duplicate `cfa4-ai-jobs` `AgentManifest`, `ApprovalPort` or `Handoff`; those are referenced by id. There is no `ModelRouter` or `AgentExecutor` trait. The router does not call `cfa4-tasks`, `cfa4-ai-model-registry` or `cfa4-route`; callers pass authority snapshots.
 
 ## Modules
 
@@ -14,7 +14,16 @@ The crate is pure: no database, no UI, no HTTP/LLM client, no sandbox, no cross-
 - `event`: `WorkforceEventEnvelope` / `TraceRecord` aligned with the `tasks.outbox` Canonical Envelope, plus `workplan_id` / `workplan_version` / `subtask_id`. Secrets and media blobs are refused.
 - `registry`: `cfa4.workforce-role/v1` TOML parser. Forbidden authorities, capability/anti-capability overlap and injection strings are refused.
 - `digest`: deterministic idempotency key `parent_task_id + step_reference + input_digest + graph_version`.
+- `router`: 11-step Competency Router. Hard filters run in fixed order and fail closed; soft ranking uses static versioned weights (`cfa4.competency-router.policy/v1`) and candidate-id tie-breaking. Default mode is `RECOMMEND`. `AUTO` requires an audited explicit opt-in.
+- `decision`: secret-free [`DecisionRecord`] with SHA-256 `decision_digest`, exclusions, ranked alternatives, fallback trace and `user_override`.
+- `snapshot`: platform, security, admission, model, evidence and runtime snapshots consumed by the router.
 - `error`: [`WorkforceError`] with stable `WF_*` codes.
+
+## Routing outcomes
+
+`Selected`, `Blocked`, `WaitForResourceAdmission`, `UserDecisionRequired`, `HumanApprovalRequired`, `Escalation`.
+
+Anti-capability, forbidden authority, platform/licence, security, local-first and `QUARANTINED`/`REJECTED` evidence cannot be overridden. Fallback is only a predeclared manifest candidate with the same output contract and verified evidence. Quality downgrade and media-engine CPU-headroom AI fallback are never silent.
 
 ## Stable codes
 
@@ -32,6 +41,7 @@ The crate is pure: no database, no UI, no HTTP/LLM client, no sandbox, no cross-
 | `WF_HUMAN_ONLY` / `WF_BOUNDARY_BYPASS` / `WF_NODE_PHASE` | gates and phase |
 | `WF_FORBIDDEN_AUTHORITY` / `WF_CAPABILITY_OVERLAP` | registry |
 | `WF_RETRY_FORBIDDEN` / `WF_RECONCILIATION_REQUIRED` / `WF_IDEMPOTENCY` | retry matrix |
+| `WF_ROUTING` / `WF_AUTO_UNAUTHORIZED` / `WF_OVERRIDE_REJECTED` | Competency Router |
 
 ## Limits
 

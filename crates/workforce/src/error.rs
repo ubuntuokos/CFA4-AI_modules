@@ -90,6 +90,15 @@ pub enum WorkforceError {
     /// A `boundary` node was skipped or bypassed.
     #[error("boundary gate cannot be bypassed")]
     BoundaryBypass,
+    /// A routing request or candidate snapshot is invalid.
+    #[error("routing request is invalid: `{0}`")]
+    Routing(&'static str),
+    /// `AUTO` routing was requested without an audited opt-in rule.
+    #[error("AUTO routing is not authorized")]
+    AutoUnauthorized,
+    /// A `user_override` named a candidate that fails a hard safety filter.
+    #[error("user override rejected: `{0}`")]
+    OverrideRejected(String),
 }
 
 impl WorkforceError {
@@ -124,6 +133,9 @@ impl WorkforceError {
             Self::ReconciliationRequired => "WF_RECONCILIATION_REQUIRED",
             Self::Idempotency => "WF_IDEMPOTENCY",
             Self::BoundaryBypass => "WF_BOUNDARY_BYPASS",
+            Self::Routing(_) => "WF_ROUTING",
+            Self::AutoUnauthorized => "WF_AUTO_UNAUTHORIZED",
+            Self::OverrideRejected(_) => "WF_OVERRIDE_REJECTED",
         }
     }
 }

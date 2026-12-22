@@ -1,6 +1,6 @@
 [package]
 name = "cfa4-workforce"
-description = "CFA4 workforce contracts (layer L2): immutable WorkPlan/v1, allowlisted conditions, WAITING/resume state machine, secret-free event envelope and TOML Workforce Registry; no database, no UI, no HTTP/LLM client, no cross-repo crate dependency"
+description = "CFA4 workforce contracts and Competency Router (layer L2): immutable WorkPlan/v1, allowlisted conditions, WAITING/resume state machine, secret-free event envelope, TOML Workforce Registry and deterministic F2 routing; no database, no UI, no HTTP/LLM client, no cross-repo crate dependency"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
