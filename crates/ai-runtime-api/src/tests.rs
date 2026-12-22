@@ -307,3 +307,65 @@ fn types_round_trip_through_json() {
     let j = serde_json::to_string(&s).unwrap();
     assert_eq!(serde_json::from_str::<RuntimeState>(&j).unwrap(), s);
 }
+
+#[test]
+fn backend_kind_rocm_round_trips_and_old_json_still_loads() {
+    let j = serde_json::to_string(&BackendKind::Rocm).unwrap();
+    assert_eq!(serde_json::from_str::<BackendKind>(&j).unwrap(), BackendKind::Rocm);
+    assert_eq!(serde_json::from_str::<BackendKind>("\"Cuda\"").unwrap(), BackendKind::Cuda);
+    assert_eq!(serde_json::from_str::<BackendKind>("\"Cpu\"").unwrap(), BackendKind::Cpu);
+}
+
+#[test]
+fn audio_tasks_round_trip_and_legacy_audio_tasks_remain() {
+    for task in [
+        InferenceTask::AudioTts,
+        InferenceTask::AudioVad,
+        InferenceTask::AudioAlign,
+        InferenceTask::VoiceDesign,
+        InferenceTask::AudioSfxGen,
+        InferenceTask::AudioTranscription,
+        InferenceTask::AudioGeneration,
+    ] {
+        let j = serde_json::to_string(&task).unwrap();
+        assert_eq!(serde_json::from_str::<InferenceTask>(&j).unwrap(), task);
+        assert!(task.is_audio());
+        assert!(!task.capability_id().is_empty());
+    }
+    assert_eq!(InferenceTask::AudioTts.capability_id(), "tts");
+    assert_eq!(InferenceTask::VoiceDesign.capability_id(), "voice_design");
+    assert!(!InferenceTask::TextGeneration.is_audio());
+}
+
+#[test]
+fn audio_task_input_matching() {
+    let l = RequestLimits::default();
+    let a = PathAllowlist::default();
+    let mut r = base_request(text("hello"));
+    r.task = InferenceTask::AudioTts;
+    assert!(r.validate(&l, &a).is_ok());
+    r.task = InferenceTask::VoiceDesign;
+    assert!(r.validate(&l, &a).is_ok());
+    r.task = InferenceTask::AudioSfxGen;
+    assert!(r.validate(&l, &a).is_ok());
+    r.task = InferenceTask::AudioVad;
+    assert!(r.validate(&l, &a).is_ok());
+    r.input = InferenceInput::Chat { messages: vec![ChatMessage { role: "user".into(), content: "x".into() }] };
+    r.task = InferenceTask::AudioTts;
+    assert!(r.validate(&l, &a).is_err());
+}
+
+#[test]
+fn capability_descriptor_round_trips() {
+    let d = CapabilityDescriptor {
+        task: InferenceTask::AudioTts,
+        languages: vec!["hu".into(), "en".into()],
+        backends: vec![BackendKind::Cuda, BackendKind::Rocm, BackendKind::Vulkan, BackendKind::Cpu],
+        estimated_vram_bytes: Some(4 << 30),
+        estimated_ram_bytes: Some(8 << 30),
+        streaming: false,
+        license_class: "user-supplied".into(),
+    };
+    let j = serde_json::to_string(&d).unwrap();
+    assert_eq!(serde_json::from_str::<CapabilityDescriptor>(&j).unwrap(), d);
+}

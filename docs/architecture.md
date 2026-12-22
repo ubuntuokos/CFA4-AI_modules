@@ -26,8 +26,8 @@ Design principles:
 ```text
  L6  apps/cfa4 · apps/cfa4-cli · apps/cfa4-studio-host · apps/cfa4-fetch
  L5  ui-egui · automation · store (cfa4-store) · tcsync-io · surface · surface-adapters · platform · gstreamer (cfa4-gstreamer, optional) · ffmpeg (cfa4-ffmpeg, optional) · obs (cfa4-obs)
- L4  engine
- L3  render · gpu · export · speech-worker · golden (test-only)
+ L4  engine · audio-runtime-worker
+ L3  render · gpu · export · speech-worker · audiocpp-adapter · golden (test-only)
  L2  edit · objtrack · codecs · interchange · captions · credits · speech · tts · tts-text · conlang · workforce
  L1  frame · media · project · audio-dsp · text · accel
  L0  foundation: time · geom · color · bitstream · testkit (dev-dependency only)
@@ -193,6 +193,8 @@ Crates are named `cfa4-<dir>` (`crates/time` is `cfa4-time`); new CFA4 crates ar
 | `ai-provider-nvidia` | L2 | NVIDIA Build catalogue adapter (CFA4-NVIDIA-BUILD-MODEL-MANAGER-001, F1): parser of a user-imported, versioned catalogue snapshot into metadata-only entries with source provenance (snapshot SHA-256, check time, stale marker); no network, no download, no scraping ([README](../crates/ai-provider-nvidia/README.md)) |
 | `runtime-supervisor` | L2 | Starts the pinned Magnitude inference service as a private child process (loopback, private token, own process group, ready-record check, bounded shutdown); no network, no download ([README](../crates/runtime-supervisor/README.md)) |
 | `magnitude-adapter` | L3 | Implements the runtime traits over the supervised Magnitude service: lifecycle, health and device probe (verified on the real service); F4: text/chat `submit`, SSE `submit_stream`, `cancel_job`, deadlines (verified against a fake service only, Blocked on a real model). Model load/unload return `AdapterIncompatible`. |
+| `audiocpp-adapter` | L3 | `cfa4-audiocpp-adapter`: audio `InferenceRuntime` over the isolated audio worker (AUDIO-LAYER F2, ADR 0022): SHM PCM, 12 GB/16 GB floor, no FFI, no download ([README](../crates/audiocpp-adapter/README.md)) |
+| `audio-runtime-worker` | L4 | `cfa4-audio-runtime-worker`: isolated process for the pinned audio.cpp C ABI (D2): persistent session, mock backend, optional dynamic `libaudiocpp`; `unsafe` only in `sys` ([README](../crates/audio-runtime-worker/README.md)) |
 | `ai-model-registry` | L3 | `ModelRegistry` of the runtime API for user-supplied local files (F3): size and SHA-256 re-check on every `inspect` (cached per size and mtime), licence gate, size-based estimate labelled `Heuristic`; in memory, no network, no download, the user's file is never touched. |
 | `ai-service` | L4 | Separate AI service process: loopback, token-protected JSON API over the runtime traits and the local model registry, so the editor never links the runtime; no licence-acceptance route (R5.12). Mock-tested only, not Verified (MAGNITUDE-F6). |
 | `ai-jobs` | L2 | `cfa4-ai-jobs`: the execution layer of the AI region ([plan](plans/CFA4-AI-JOBS-001.md), CFA4-AI-JOBS-001): agent role manifests, the step loop with its state machine and limits, per-step approval through a port, handoff and resumable checkpoints; ports only (`AiJobStore`, `JobJournal`, `ToolHost`, `ApprovalPort`, `OutputBudgetPort`) — no database, no sandbox, no LLM client, no cross-repo crate dependency (D9); same-layer edges to `tasks` and `ai-runtime-api` |

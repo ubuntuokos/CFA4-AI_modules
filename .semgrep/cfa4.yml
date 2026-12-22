@@ -42,11 +42,13 @@ rules:
     severity: ERROR
     message: >-
       `unsafe` is allowed only in crates/platform FFI modules (docs/rules/never-crash.md §0.3, ADR 0001) and in the
-      binding modules of non-Rust components named in ADR 0001 addenda (2026-11-09: libobs::sys).
+      binding modules of non-Rust components named in ADR 0001 addenda (2026-11-09: libobs::sys) and ADR 0022
+      (audio.cpp: crates/audio-runtime-worker/src/sys.rs).
     paths:
       include:
         - "*.rs"
       exclude:
         - "/crates/platform/**"
         - "/crates/obs/src/libobs/sys.rs"
+        - "/crates/audio-runtime-worker/src/sys.rs"
     pattern-regex: '#!?\[allow\(\s*unsafe_code\s*\)\]'
