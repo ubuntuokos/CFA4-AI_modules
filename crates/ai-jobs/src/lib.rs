@@ -41,6 +41,7 @@
 
 pub mod agent;
 pub mod approval;
+pub mod audio;
 pub mod audit;
 pub mod class;
 pub mod error;
@@ -54,6 +55,9 @@ pub mod tool;
 
 pub use agent::{AgentManifest, AgentStage, Limits, MANIFEST_VERSION, MAX_MANIFEST_BYTES, MAX_TOOLS};
 pub use approval::{ApprovalDecision, ApprovalPort, ApprovalRequest, ApprovalStatus};
+pub use audio::{
+    AudioCapability, AudioJobProvenance, AudioJobRun, Caller, InMemoryProvenanceStore, ProvenanceStore, accept_license, run_audio_job, start_model_download,
+};
 pub use audit::AuditChain;
 pub use class::{FailureKind, JobClass, JobPhase, JobProfile, PhaseLog};
 pub use error::AiJobsError;

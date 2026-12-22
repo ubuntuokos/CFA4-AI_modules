@@ -14,6 +14,15 @@ pub enum ModelError {
     /// The value is not a SHA-256 in lowercase hexadecimal.
     #[error("not a SHA-256 (64 lowercase hex characters)")]
     BadHash,
+    /// The file hash is missing or does not match the catalogue pin.
+    #[error("SHA-256 mismatch or missing for `{0}`")]
+    HashMismatch(String),
+    /// No TTS model in the catalogue covers this language.
+    #[error("no TTS model supports language `{0}`")]
+    LanguageUnsupported(String),
+    /// Automatic download is refused (R4.7).
+    #[error("models and runtimes are never downloaded automatically")]
+    AutoDownloadRefused,
     /// A source URL that is not `https`.
     #[error("source URL must be https")]
     InsecureUrl,
