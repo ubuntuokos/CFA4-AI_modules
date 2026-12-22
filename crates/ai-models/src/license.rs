@@ -35,6 +35,18 @@ impl LicenseText {
         let t = self.0.to_ascii_lowercase();
         matches!(t.as_str(), "noassertion" | "unknown" | "no" | "none")
     }
+
+    /// Non-commercial Creative Commons (`CC-BY-NC`, with optional `-SA`/`-ND` and version).
+    /// These never hard-block (U1 / MODEL-MANAGER-001 D1); they warn and need one acceptance.
+    pub fn is_non_commercial(&self) -> bool {
+        let t = self.0.to_ascii_lowercase().replace('_', "-");
+        t == "cc-by-nc" || t.starts_with("cc-by-nc-") || t.starts_with("cc-by-nc ")
+    }
+
+    /// Weights or dataset terms that need the user's one-time `license_accepted`.
+    pub fn needs_warning(&self) -> bool {
+        self.is_unclear() || self.is_non_commercial()
+    }
 }
 
 /// Which part a finding is about.
@@ -61,10 +73,10 @@ impl LicenseInfo {
     /// Parts that need the user's one-time acceptance (weights and dataset, when unclear).
     pub fn warnings(&self) -> Vec<LicensePart> {
         let mut v = Vec::new();
-        if self.weights.is_unclear() {
+        if self.weights.needs_warning() {
             v.push(LicensePart::Weights);
         }
-        if self.dataset.is_unclear() {
+        if self.dataset.needs_warning() {
             v.push(LicensePart::Dataset);
         }
         v
@@ -104,6 +116,15 @@ mod tests {
         let l = lic("MIT", "CC-BY-4.0", "No", "NOASSERTION");
         assert!(l.warnings().is_empty());
         assert_eq!(l.blockers(), vec![LicensePart::Code, LicensePart::Dependencies]);
+    }
+
+    #[test]
+    fn cc_by_nc_weights_warn_but_never_block() {
+        let l = lic("CC-BY-NC-4.0", "CC0", "MIT", "Apache-2.0");
+        assert_eq!(l.warnings(), vec![LicensePart::Weights]);
+        assert!(l.blockers().is_empty());
+        assert!(l.weights.is_non_commercial());
+        assert!(!l.dataset.is_non_commercial());
     }
 
     #[test]

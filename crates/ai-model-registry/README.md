@@ -2,8 +2,8 @@
 
 `LocalModelRegistry`: the `ModelRegistry` of `cfa4-ai-runtime-api` for **user-supplied local files** (MAGNITUDE-F3).
 
-- Registration needs `user_installed`, an absolute path without `..`, an existing regular file; `source_uri` is never opened.
-- `inspect` derives the state each time: `MissingFiles`, `HashMismatch` (size or SHA-256), `LicensePending`, else `Ready`. The hash is cached per (size, mtime).
+- Registration needs `user_installed`, an absolute path without `..`, an existing regular file; `source_uri` is never opened. Audio capabilities (`tts`/`asr`/`vad`/…) require a SHA-256 pin; a missing hash is refused. Formats include `ggml` for Whisper.
+- `inspect` derives the state each time: `MissingFiles`, `HashMismatch` (size or SHA-256), `LicensePending`, else `Ready`. Every inspect re-hashes the file.
 - Adapter over `cfa4-ai-models` (plan `CFA4-MAGNITUDE-RUNTIME-ADOPTION-001` chapter 7, O1): each file is one `ModelRecord` (id, pinned `local-<hash12>` revision, SHA-256 identity; a missing hash is taken from the file at registration; formats gguf/onnx/safetensors; ids follow the model manager's rules). An unknown or missing licence asks for acceptance and never blocks.
 - `accept_license` is the explicit user acceptance and the only one: it is stored in `cfa4_ai_models::Acceptances` (per model and weight hash). A caller cannot pre-accept (`accepted_license` is ignored on registration); `unregister` forgets the acceptance. Automation must not call it (`human_only`, UI gesture only).
 - `assess` is a size-based heuristic (`Heuristic` confidence, +20 % overhead, no VRAM without a device). The engine's own assessment replaces it in F4.

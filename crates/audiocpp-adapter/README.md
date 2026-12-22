@@ -10,3 +10,5 @@ Layer L3. F2 of `CFA4-AUDIO-LAYER-MASTER-PLAN-001` (ADR 0022, ADR 0023).
 - Crash isolation: the worker is a child process; a worker abort is `EngineCrashed`.
 
 The native library is optional and is opened only inside the worker (`CFA4_AUDIOCPP_LIB` / `--lib`). Tests use `--backend mock`.
+
+F3: `start_supervised` launches the worker through `cfa4-runtime-supervisor`; `record_provenance` writes AC-17 records. `AudioRuntime::start` also applies the supervisor U5 floor.

@@ -10,8 +10,7 @@
 //! Only user-supplied local files are registered. Nothing is downloaded and `source_uri` is
 //! never opened. The state is derived from the file on every `inspect`: a missing file,
 //! a changed size or hash and a pending licence are reported, in that order of severity.
-//! A file's SHA-256 is cached per (size, modified time) so a large model is not re-hashed on
-//! every call.
+//! Every `inspect` re-hashes the file so a same-size overwrite cannot hide behind a cached digest.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -102,16 +101,13 @@ impl LocalModelRegistry {
             return ModelState::HashMismatch;
         }
         if let Some(expected) = m.sha256.clone() {
-            let key = (meta.len(), meta.modified().ok());
-            let actual = match &entry.hash {
-                Some((size, mtime, h)) if (*size, *mtime) == key => h.clone(),
-                _ => match sha256_file(&m.local_path) {
-                    Ok(h) => {
-                        entry.hash = Some((key.0, key.1, h.clone()));
-                        h
-                    }
-                    Err(_) => return ModelState::MissingFiles,
-                },
+            // Always re-hash: size+mtime can stay unchanged after a same-second overwrite.
+            let actual = match sha256_file(&m.local_path) {
+                Ok(h) => {
+                    entry.hash = Some((meta.len(), meta.modified().ok(), h.clone()));
+                    h
+                }
+                Err(_) => return ModelState::MissingFiles,
             };
             if !actual.eq_ignore_ascii_case(&expected) {
                 return ModelState::HashMismatch;
@@ -128,13 +124,16 @@ fn record_of(m: &ModelManifest) -> Result<ModelRecord, RuntimeError> {
     let id = cfa4_ai_models::ModelId::new(&m.id).map_err(|e| bad("model id", &e))?;
     let format = match m.format.to_ascii_lowercase().as_str() {
         "gguf" => ModelFormat::Gguf,
+        "ggml" => ModelFormat::Ggml,
         "onnx" => ModelFormat::Onnx,
         "safetensors" => ModelFormat::Safetensors,
         other => return Err(RuntimeError::InvalidRequest(format!("model format not supported: {other}"))),
     };
+    let audio = m.task_capabilities.iter().any(|c| matches!(c.as_str(), "tts" | "asr" | "vad" | "align" | "voice_design" | "sfx_gen"));
     let hash = match &m.sha256 {
-        Some(h) => h.to_ascii_lowercase(),
-        None => sha256_file(&m.local_path)?,
+        Some(h) if !h.trim().is_empty() => h.to_ascii_lowercase(),
+        _ if audio => return Err(RuntimeError::ModelIntegrity("audio model registration requires a SHA-256 pin".into())),
+        _ => sha256_file(&m.local_path)?,
     };
     let sha256 = Sha256Hex::parse(&hash).map_err(|e| bad("sha256", &e))?;
     let file_name = m.local_path.file_name().and_then(|n| n.to_str()).ok_or_else(|| RuntimeError::InvalidRequest("model path has no file name".into()))?;
