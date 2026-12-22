@@ -107,7 +107,10 @@ impl WorkforceEventEnvelope {
         if let Some(subtask) = &self.subtask_id {
             check_id("subtask_id", subtask)?;
         }
-        check_id("policy_version", &self.policy_version)?;
+        if !crate::scan::is_policy_version(&self.policy_version) {
+            return Err(WorkforceError::Field("policy_version"));
+        }
+        reject_injection("policy_version", &self.policy_version)?;
         check_id("actor", &self.actor)?;
         if let Some(task_id) = &self.task_id {
             check_id("task_id", task_id)?;

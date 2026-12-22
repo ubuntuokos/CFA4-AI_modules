@@ -136,6 +136,14 @@ pub fn is_id(id: &str) -> bool {
     id.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
 }
 
+/// Policy versions may also contain `/` (for example `cfa4.competency-router.policy/v1`).
+pub fn is_policy_version(value: &str) -> bool {
+    if value.is_empty() || value.len() > crate::limits::MAX_ID_CHARS {
+        return false;
+    }
+    value.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' || c == '/')
+}
+
 /// True when `digest` is 64 lowercase hex characters.
 pub fn is_sha256_hex(digest: &str) -> bool {
     digest.len() == crate::limits::DIGEST_HEX_LEN && digest.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::WorkforceError;
 use crate::limits::{MAX_ID_CHARS, MAX_LIST, MAX_MANIFEST_BYTES};
 use crate::scan::{is_id, reject_injection};
+use crate::snapshot::RoutingCandidate;
 
 /// Kind string of a workforce role manifest.
 pub const ROLE_KIND: &str = "cfa4.workforce-role/v1";
@@ -188,4 +189,41 @@ fn check_id(field: &'static str, value: &str) -> Result<(), WorkforceError> {
         return Err(WorkforceError::Field(field));
     }
     reject_injection(field, value)
+}
+
+/// In-memory Workforce Registry of routable candidates. Not a durable store.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkforceRegistry {
+    candidates: Vec<RoutingCandidate>,
+}
+
+impl WorkforceRegistry {
+    /// Empty registry.
+    pub fn new() -> Self {
+        Self { candidates: Vec::new() }
+    }
+
+    /// Inserts a validated candidate. Duplicate ids are refused.
+    pub fn insert(&mut self, candidate: RoutingCandidate) -> Result<(), WorkforceError> {
+        check_id("candidate_id", &candidate.candidate_id)?;
+        candidate.manifest.validate()?;
+        if self.candidates.iter().any(|item| item.candidate_id == candidate.candidate_id) {
+            return Err(WorkforceError::DuplicateId(candidate.candidate_id));
+        }
+        if self.candidates.len() >= MAX_LIST {
+            return Err(WorkforceError::Limit("registry"));
+        }
+        self.candidates.push(candidate);
+        Ok(())
+    }
+
+    /// Registered candidates in insertion order.
+    pub fn candidates(&self) -> &[RoutingCandidate] {
+        &self.candidates
+    }
+
+    /// Candidates whose manifest declares `domain`.
+    pub fn candidates_for_domain(&self, domain: &str) -> Vec<RoutingCandidate> {
+        self.candidates.iter().filter(|item| item.manifest.domains.iter().any(|d| d == domain)).cloned().collect()
+    }
 }

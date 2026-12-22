@@ -99,6 +99,21 @@ pub enum WorkforceError {
     /// A `user_override` named a candidate that fails a hard safety filter.
     #[error("user override rejected: `{0}`")]
     OverrideRejected(String),
+    /// Nested or recursive agent handoff exceeds the single-level limit.
+    #[error("handoff depth `{0}` exceeds the single-level limit")]
+    HandoffDepth(u32),
+    /// The Director was asked to take a forbidden authority (§3.2).
+    #[error("director forbidden scope `{0}`")]
+    ForbiddenScope(String),
+    /// Intent domains or capabilities are unknown or ambiguous (AC-01).
+    #[error("intent domain or capability is unknown or ambiguous: `{0}`")]
+    AmbiguousIntent(String),
+    /// A completion event `graph_digest` does not match the frozen plan.
+    #[error("completion graph_digest does not match the frozen WorkPlan")]
+    GraphDigestMismatch,
+    /// A delegation port refused or could not accept the request.
+    #[error("delegation refused: `{0}`")]
+    Delegation(String),
 }
 
 impl WorkforceError {
@@ -136,6 +151,11 @@ impl WorkforceError {
             Self::Routing(_) => "WF_ROUTING",
             Self::AutoUnauthorized => "WF_AUTO_UNAUTHORIZED",
             Self::OverrideRejected(_) => "WF_OVERRIDE_REJECTED",
+            Self::HandoffDepth(_) => "WF_HANDOFF_DEPTH",
+            Self::ForbiddenScope(_) => "WF_FORBIDDEN_SCOPE",
+            Self::AmbiguousIntent(_) => "WF_AMBIGUOUS_INTENT",
+            Self::GraphDigestMismatch => "WF_GRAPH_DIGEST",
+            Self::Delegation(_) => "WF_DELEGATION",
         }
     }
 }

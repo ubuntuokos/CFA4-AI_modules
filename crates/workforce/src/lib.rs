@@ -1,28 +1,32 @@
-//! Workforce contracts and Competency Router for CFA4 orchestration
-//! (plan `CFA4-ORCHESTRATION-WORKFORCE-001` F1–F2).
+//! Workforce contracts, Competency Router and Orchestration Director core
+//! (plan `CFA4-ORCHESTRATION-WORKFORCE-001` F1–F3a).
 //!
 //! Layer L2: immutable [`WorkPlan`] (`cfa4.work-plan/v1`), allowlisted [`Condition`]
 //! operators, `boundary` / `human_gate` separation, the durable `WAITING` / resume
 //! state machine, the secret-free [`WorkforceEventEnvelope`], the TOML
-//! [`WorkforceRoleManifest`] (`cfa4.workforce-role/v1`), and the deterministic
-//! [`CompetencyRouter`] with an explainable [`DecisionRecord`].
+//! [`WorkforceRoleManifest`] (`cfa4.workforce-role/v1`), the deterministic
+//! [`CompetencyRouter`] with an explainable [`DecisionRecord`], and the F3a
+//! [`OrchestrationDirector`] with pure delegation ports.
 //!
-//! This crate does **not** implement the Director (F3) or the Media Production
-//! Director (F4). It does not depend on `cfa4-ai-jobs`; agent manifests are
-//! referenced by id only. There is no `ModelRouter` or `AgentExecutor` trait,
-//! no database, no UI and no HTTP/LLM client. The router consumes authority
-//! snapshots; it does not call `cfa4-tasks`, `cfa4-ai-model-registry` or
-//! `cfa4-route`.
+//! This crate does **not** implement the Media Production Director (F4) or live
+//! `cfa4-tasks` / `cfa4-ai-jobs` wiring (F3b). It does not depend on
+//! `cfa4-ai-jobs`; agent manifests are referenced by id only. There is no
+//! `ModelRouter` or `AgentExecutor` trait, no database, no UI and no HTTP/LLM
+//! client. The router consumes authority snapshots; it does not call
+//! `cfa4-tasks`, `cfa4-ai-model-registry` or `cfa4-route`.
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 pub mod condition;
 pub mod decision;
 pub mod digest;
+pub mod director;
 pub mod error;
 pub mod event;
 pub mod human;
 pub mod limits;
+pub mod mock;
+pub mod ports;
 pub mod registry;
 pub mod retry;
 pub mod router;
@@ -37,10 +41,20 @@ pub use decision::{
     RoutingOutcome, SelectedRef, SpecialistProposal, UserOverrideRecord, UserOverrideRequest,
 };
 pub use digest::{digest_of, idempotency_key, sha256_hex, verify_digest};
+pub use director::{
+    CompletionEvent, DOMAIN_CREATIVE, DelegationClass, DirectorBlocker, DirectorIntent, DirectorPlanBundle, DirectorRunState, DirectorRuntime,
+    DirectorSnapshots, DirectorSummary, DispatchReport, KNOWN_DOMAINS, OrchestrationDirector, ResumeOutcome, StepBinding, TARGET_CREATIVE_ENGINE,
+    TARGET_ENGINE_MANUAL,
+};
 pub use error::WorkforceError;
 pub use event::{EVENT_SCHEMA_ID, EVENT_VERSION, TraceRecord, WorkforceEventEnvelope};
 pub use human::{ActorKind, FailurePolicy, HumanDecision, HumanDecisionKind, enforce_boundary, reject_non_human_approval, satisfy_human_gate};
-pub use registry::{EvidenceState, Health, ROLE_KIND, ResourceProfile, WorkforceRoleManifest};
+pub use mock::{MockAiJobDelegationPort, MockHumanApprovalPort, MockTaskDelegationPort};
+pub use ports::{
+    AiJobDelegationPort, DelegatedAiJobRequest, DelegatedTaskRequest, DelegationAck, DelegationStatus, DirectorPorts, HumanApprovalPort, HumanGateRequest,
+    MAX_HANDOFF_DEPTH, TaskDelegationPort,
+};
+pub use registry::{EvidenceState, Health, ROLE_KIND, ResourceProfile, WorkforceRegistry, WorkforceRoleManifest};
 pub use retry::{OperationType, RetryRequest, RetryRule, admit_retry, retry_rule};
 pub use router::{CompetencyRouter, POLICY_VERSION, RoutingPolicy, RoutingRequest, WEIGHT_LATENCY, WEIGHT_LOAD, WEIGHT_PERFORMANCE, WEIGHT_SUCCESS};
 pub use snapshot::{
