@@ -5159,3 +5159,17 @@
 	{n} regions removed	已移除 {n} 个区域
 	{n} silent regions, {s} s in all	{n} 个静音区域,共 {s} 秒
 	{n}: {start} s, {dur} s long	{n}:{start} 秒,时长 {dur} 秒
+	Camera AI Intelligence	摄影机 AI 智能
+	Camera AI Intelligence…	摄影机 AI 智能…
+	Camera Motion Intelligence	摄影机运动智能
+	Lens Intelligence	镜头智能
+	Virtual Camera Matching	虚拟摄影机匹配
+	Camera-to-Scene Intelligence	摄影机与场景智能
+	Production Intelligence	制作智能
+	Capability	能力
+	Enable AI model path	启用 AI 模型路径
+	CPU fallback is always available. Models are never downloaded automatically.	CPU 回退始终可用。模型绝不会自动下载。
+	Rationale	理由
+	Approve	批准
+	Suggestion pending approval ({path}).	建议等待批准（{path}）。
+	Decision recorded: {status}	已记录决定：{status}

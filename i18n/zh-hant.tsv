@@ -5160,3 +5160,17 @@ export.summary	Low	低
 	{n} regions removed	已移除 {n} 個區域
 	{n} silent regions, {s} s in all	{n} 個靜音區域,共 {s} 秒
 	{n}: {start} s, {dur} s long	{n}:{start} 秒,長度 {dur} 秒
+	Camera AI Intelligence	攝影機 AI 智慧
+	Camera AI Intelligence…	攝影機 AI 智慧…
+	Camera Motion Intelligence	攝影機運動智慧
+	Lens Intelligence	鏡頭智慧
+	Virtual Camera Matching	虛擬攝影機匹配
+	Camera-to-Scene Intelligence	攝影機與場景智慧
+	Production Intelligence	製作智慧
+	Capability	能力
+	Enable AI model path	啟用 AI 模型路徑
+	CPU fallback is always available. Models are never downloaded automatically.	CPU 後援始終可用。模型絕不會自動下載。
+	Rationale	理由
+	Approve	核准
+	Suggestion pending approval ({path}).	建議等待核准（{path}）。
+	Decision recorded: {status}	已記錄決定：{status}

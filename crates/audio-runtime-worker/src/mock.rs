@@ -15,6 +15,7 @@ pub enum MockError {
 pub fn run_mock(
     task: &str,
     text: Option<&str>,
+    language: Option<&str>,
     pcm_in: Option<&[f32]>,
     sample_rate: u32,
     channels: u16,
@@ -54,15 +55,29 @@ pub fn run_mock(
             let pcm = pcm_in.ok_or_else(|| MockError::Invalid("vad needs audio".into()))?;
             let energy = if pcm.is_empty() { 0.0 } else { pcm.iter().map(|s| s.abs()).sum::<f32>() / pcm.len() as f32 };
             let voiced = energy > 0.01;
-            Ok((Vec::new(), None, Some(serde_json::json!({ "voiced": voiced, "energy": energy, "sample_rate": sample_rate }))))
+            let frames = frame_count(pcm, channels);
+            let segments = if voiced { serde_json::json!([{ "start_sample": 0, "end_sample": frames }]) } else { serde_json::json!([]) };
+            Ok((Vec::new(), None, Some(serde_json::json!({ "voiced": voiced, "energy": energy, "sample_rate": sample_rate, "segments": segments }))))
         }
         "asr" => {
-            let _ = pcm_in.ok_or_else(|| MockError::Invalid("asr needs audio".into()))?;
-            Ok((Vec::new(), Some("mock transcript".into()), None))
+            let pcm = pcm_in.ok_or_else(|| MockError::Invalid("asr needs audio".into()))?;
+            let frames = frame_count(pcm, channels);
+            let forced = language.filter(|s| !s.is_empty());
+            let detected = forced.unwrap_or("en");
+            let transcript = "mock transcript";
+            Ok((
+                Vec::new(),
+                Some(transcript.into()),
+                Some(serde_json::json!({
+                    "language": detected,
+                    "language_forced": forced.is_some(),
+                    "segments": [{ "text": transcript, "start_sample": 0, "end_sample": frames }],
+                })),
+            ))
         }
         "align" => {
             let pcm = pcm_in.ok_or_else(|| MockError::Invalid("align needs audio".into()))?;
-            let frames = if channels == 0 { 0 } else { pcm.len() / usize::from(channels) };
+            let frames = frame_count(pcm, channels);
             Ok((
                 Vec::new(),
                 text.map(str::to_string),
@@ -71,4 +86,8 @@ pub fn run_mock(
         }
         other => Err(MockError::Invalid(format!("unsupported mock task {other}"))),
     }
+}
+
+fn frame_count(pcm: &[f32], channels: u16) -> usize {
+    if channels == 0 { 0 } else { pcm.len() / usize::from(channels) }
 }

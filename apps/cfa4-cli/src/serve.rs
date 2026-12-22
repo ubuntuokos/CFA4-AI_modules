@@ -915,6 +915,16 @@ pub fn handle(s: &mut Session, id: Value, method: &str, params: Value) -> Option
                 Err(e) => Reply::err(id, e),
             }
         }
+        "engine.executeHuman" => {
+            let Some(cmd) = params.get("command").and_then(Value::as_str).map(str::to_string) else {
+                return Some(Reply::err(id, "engine.executeHuman needs a string `command`"));
+            };
+            let p = params.get("params").cloned().unwrap_or_else(|| json!({}));
+            match s.execute_human(&cmd, p) {
+                Ok(v) => Reply::ok(id, v),
+                Err(e) => Reply::err(id, e),
+            }
+        }
         "engine.commands" => match s.execute("command.list", json!({})) {
             Ok(v) => Reply::ok(id, v),
             Err(e) => Reply::err(id, e),

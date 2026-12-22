@@ -157,7 +157,7 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
                 let outcome = if let Some(n) = native.as_mut() {
                     run_native(n, &task, text.as_deref(), language.as_deref(), pcm_in.as_deref(), sample_rate, channels)
                 } else if delay_ms == 0 {
-                    match run_mock(&task, text.as_deref(), pcm_in.as_deref(), sample_rate, channels, &cancel, 0) {
+                    match run_mock(&task, text.as_deref(), language.as_deref(), pcm_in.as_deref(), sample_rate, channels, &cancel, 0) {
                         Ok(v) => Ok(v),
                         Err(MockError::Cancelled) => Err(RunFail::Cancelled),
                         Err(MockError::Invalid(m)) => Err(RunFail::Msg("invalid", m)),
@@ -171,6 +171,7 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
                         &mut deferred,
                         &task,
                         text.as_deref(),
+                        language.as_deref(),
                         pcm_in.as_deref(),
                         sample_rate,
                         channels,
@@ -272,6 +273,7 @@ fn run_mock_interruptible<W: Write>(
     deferred: &mut std::collections::VecDeque<ToWorker>,
     task: &str,
     text: Option<&str>,
+    language: Option<&str>,
     pcm: Option<&[f32]>,
     sample_rate: u32,
     channels: u16,
@@ -280,8 +282,10 @@ fn run_mock_interruptible<W: Write>(
     let cancel_flag = Arc::clone(cancel);
     let task_s = task.to_string();
     let text_s = text.map(str::to_string);
+    let language_s = language.map(str::to_string);
     let pcm_s = pcm.map(|p| p.to_vec());
-    let handle = thread::spawn(move || run_mock(&task_s, text_s.as_deref(), pcm_s.as_deref(), sample_rate, channels, &cancel_flag, delay_ms));
+    let handle =
+        thread::spawn(move || run_mock(&task_s, text_s.as_deref(), language_s.as_deref(), pcm_s.as_deref(), sample_rate, channels, &cancel_flag, delay_ms));
     loop {
         if handle.is_finished() {
             break;

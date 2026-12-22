@@ -5164,3 +5164,17 @@ export.summary	Low	ниско
 	{n} regions removed	Премахнати области: {n}
 	{n} silent regions, {s} s in all	Тихи области: {n}, общо {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, дължина {dur} s
+	Camera AI Intelligence	ИИ интелигентност на камерата
+	Camera AI Intelligence…	ИИ интелигентност на камерата…
+	Camera Motion Intelligence	Интелигентност на движението на камерата
+	Lens Intelligence	Интелигентност на обектива
+	Virtual Camera Matching	Съпоставяне на виртуална камера
+	Camera-to-Scene Intelligence	Интелигентност камера–сцена
+	Production Intelligence	Продукционна интелигентност
+	Capability	Възможност
+	Enable AI model path	Разреши пътя на ИИ модела
+	CPU fallback is always available. Models are never downloaded automatically.	Резервният CPU път винаги е наличен. Моделите никога не се изтеглят автоматично.
+	Rationale	Обосновка
+	Approve	Одобри
+	Suggestion pending approval ({path}).	Предложението чака одобрение ({path}).
+	Decision recorded: {status}	Решението е записано: {status}
