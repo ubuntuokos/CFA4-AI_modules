@@ -34,8 +34,8 @@ pub mod suggest;
 
 pub use acceptance::{Acceptance, Acceptances, Scope};
 pub use audio::{
-    AudioLanguageCoverage, P0_KOKORO_ID, P0_PIPER_HU_ID, P0_SILERO_ID, P0_WHISPER_ID, admit_audio_model, p0_audio_catalog, refuse_auto_download,
-    select_tts_model, verify_sha256,
+    AudioLanguageCoverage, P0_KOKORO_ID, P0_PIPER_HU_ID, P0_SILERO_ID, P0_WHISPER_ID, P1_F5_TTS_ID, P1_OMNIVOICE_ID, P1_QWEN3_TTS_ID, P1VoiceModelMeta,
+    admit_audio_model, admit_p1_voice_model, p0_audio_catalog, p1_voice_model, p1_voice_models, refuse_auto_download, select_tts_model, verify_sha256,
 };
 pub use catalog::{Catalog, Filter};
 pub use download::{DownloadPlan, PlannedFile, finish_download, plan_download};

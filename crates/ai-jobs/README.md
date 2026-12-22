@@ -56,4 +56,6 @@ The crate touches no database, no model file, no sandbox and no inference engine
 
 AUDIO-LAYER F4: `AudioCapability::AudioAsr` maps to `InferenceTask::AudioTranscription` (`asr`).
 
+AUDIO-LAYER M6: `AudioJobProvenance` may carry optional `consent_id` and `audit_hash` for clone / conversion jobs.
+
 Test: `cargo test -p cfa4-ai-jobs`.
