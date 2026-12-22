@@ -13,12 +13,21 @@ workspace = true
 name = "cfa4-ai-onnx-worker"
 path = "src/main.rs"
 
+[features]
+default = []
+# ONNX Runtime backend (CFA4-AI-ONNX-WORKER-001 X1, ADR-0021): the `ort` binding loads a pinned
+# libonnxruntime at run time (`ORT_DYLIB_PATH`); nothing is downloaded or linked at build time.
+# Without it the worker runs on tract (CPU) only and refuses a `provider` in the input.
+onnxruntime = ["dep:ort"]
+
 [dependencies]
 cfa4-ai-workers = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.11"
 tract-onnx = { version = "0.23", default-features = false }
+# ADR-0021: exact release candidate (no stable 2.0 yet), `load-dynamic` only: no download, no link.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic"], optional = true }
 
 [dev-dependencies]
 cfa4-ai-jobs = { workspace = true }
