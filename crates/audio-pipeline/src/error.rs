@@ -23,6 +23,10 @@ pub enum PipelineError {
     Provenance(String),
     #[error("captions: {0}")]
     Captions(String),
+    #[error("voice consent: {0}")]
+    Consent(String),
+    #[error("licence: {0}")]
+    License(String),
 }
 
 pub type Result<T> = std::result::Result<T, PipelineError>;

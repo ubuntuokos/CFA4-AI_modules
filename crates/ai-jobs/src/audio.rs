@@ -88,6 +88,12 @@ pub struct AudioJobProvenance {
     pub sample_rate: u32,
     pub channels: u16,
     pub created_at_unix: u64,
+    /// Voice-clone / conversion consent id (M6). Absent on P0 TTS/ASR jobs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consent_id: Option<String>,
+    /// Audit-chain tip after the consent check (M6). Absent on P0 jobs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit_hash: Option<String>,
 }
 
 impl AudioJobProvenance {
@@ -105,6 +111,16 @@ impl AudioJobProvenance {
         }
         if !self.params_json.is_object() {
             return Err(AiJobsError::JobField("params"));
+        }
+        if let Some(id) = &self.consent_id
+            && id.is_empty()
+        {
+            return Err(AiJobsError::JobField("consent_id"));
+        }
+        if let Some(hash) = &self.audit_hash
+            && !sha(hash)
+        {
+            return Err(AiJobsError::JobField("audit_hash"));
         }
         Ok(())
     }
@@ -231,6 +247,8 @@ pub async fn run_audio_job(
                 sample_rate: 48_000,
                 channels: 1,
                 created_at_unix: job.created_at_unix,
+                consent_id: None,
+                audit_hash: None,
             };
             store.put(rec)?;
             log.advance(JobPhase::Succeeded, at, None).map_err(|e| AiJobsError::Runtime(e.to_string()))?;
@@ -281,6 +299,8 @@ mod tests {
             sample_rate: 48_000,
             channels: 1,
             created_at_unix: 1,
+            consent_id: None,
+            audit_hash: None,
         };
         store.put(rec.clone()).unwrap();
         assert_eq!(store.get("job-1").unwrap().unwrap(), rec);

@@ -117,6 +117,8 @@ fn write_provenance(
         sample_rate,
         channels,
         created_at_unix: now_unix(),
+        consent_id: None,
+        audit_hash: None,
     };
     rec.validate().map_err(|e| PipelineError::Provenance(e.to_string()))?;
     ctx.store.put(rec.clone()).map_err(|e| PipelineError::Provenance(e.to_string()))?;

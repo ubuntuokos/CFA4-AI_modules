@@ -1,0 +1,18 @@
+[package]
+name = "cfa4-voice-consent"
+description = "CFA4 AUDIO-LAYER M6: human_only voice-clone consent ledger, RFC 8785 JCS SHA-256 audit chain, in-memory + JSONL persistence; no SQL, no network"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-audit = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
