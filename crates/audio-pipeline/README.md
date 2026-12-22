@@ -14,4 +14,6 @@ The crate orchestrates the isolated `audio.cpp` worker through `cfa4-audiocpp-ad
 
 M6: `admit_clone_or_conversion` refuses Voice Clone / Voice Conversion without an active `human_only` consent and, for P1 rows, without the one-time licence acceptance (U1). Successful admission writes `consent_id` and `audit_hash` onto `AudioJobProvenance`. No clone inference and no model download in this crate.
 
+M6 (2. kör): multi-track `VoiceStudioSession` with append-only takes (AC-16), `VoiceDesignSpec`, metadata-only `VoiceCapture`, `schedule_conlang_utterance` onto the timeline (AC-23), diarization JSON `cfa4.mi.audio.diarization.v1` (AC-24), offline separation/denoise provenance, and the Audio MCP `human_only` gate with a JCS audit chain (AC-25–AC-27, R5.12). `migrate.rs` and `#334` stay untouched.
+
 Tests: `cargo test -p cfa4-audio-pipeline`.
