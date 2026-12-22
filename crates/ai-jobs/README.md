@@ -54,4 +54,6 @@ The crate touches no database, no model file, no sandbox and no inference engine
 | `AIJOB_RUNTIME` | the inference runtime failed the request (not a cancellation) |
 | `AIJOB_AUDIT` | an audit event is not in the canonical form |
 
+AUDIO-LAYER F4: `AudioCapability::AudioAsr` maps to `InferenceTask::AudioTranscription` (`asr`).
+
 Test: `cargo test -p cfa4-ai-jobs`.

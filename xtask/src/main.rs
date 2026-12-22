@@ -182,6 +182,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("runtime-supervisor", 2),
     ("magnitude-adapter", 3),
     ("audiocpp-adapter", 3),
+    ("audio-pipeline", 3),
     ("ai-runtime-api", 2),
     ("ai-jobs", 2),
     ("ai-workers", 3),
@@ -250,6 +251,8 @@ const SAME_LAYER: &[(&str, &str)] = &[
     ("gpu", "render"),
     ("cli", "cfa4"),
     ("tts", "tts-text"),
+    ("audio-pipeline", "audiocpp-adapter"),
+    ("audio-pipeline", "ai-align"),
 ];
 
 /// Crates that must not appear below L5 (UI toolkits, windowing, OS audio/menus).
