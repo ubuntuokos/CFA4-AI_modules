@@ -99,6 +99,9 @@ pub enum AiJobsError {
     /// An audit event could not be put into the canonical form.
     #[error("audit event is not canonical: {0}")]
     Audit(String),
+    /// A `human_only` action was requested from an agent, MCP, CLI or control channel (R5.12).
+    #[error("`{0}` is human_only")]
+    HumanOnly(&'static str),
 }
 
 impl AiJobsError {
@@ -136,6 +139,7 @@ impl AiJobsError {
             Self::History(_) => "AIJOB_HISTORY",
             Self::Runtime(_) => "AIJOB_RUNTIME",
             Self::Audit(_) => "AIJOB_AUDIT",
+            Self::HumanOnly(_) => "AIJOB_HUMAN_ONLY",
         }
     }
 }

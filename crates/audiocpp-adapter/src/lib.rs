@@ -11,12 +11,14 @@ mod phase;
 pub mod protocol;
 mod runtime;
 mod shm;
+mod supervise;
 
 pub use floor::{AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, HardwareSnapshot, admit_ai};
 pub use phase::job_state_to_phase_name;
 pub use protocol::{PROTOCOL, ToWorker, WorkerEvent};
 pub use runtime::{AudioRuntime, AudioRuntimeConfig, WorkerBackend};
 pub use shm::{PcmMeta, SHM_DIR, ShmError, read_pcm, shm_path, write_pcm};
+pub use supervise::{record_provenance, start_supervised};
 
 /// Pinned upstream commit of audio.cpp v0.9.9 (ADR 0022).
 pub const AUDIOCPP_GIT_COMMIT: &str = "488cdc6f4b2e16ce01f000c5d93e717e70c0ff76";

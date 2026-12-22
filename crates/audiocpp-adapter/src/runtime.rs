@@ -197,6 +197,9 @@ impl InferenceRuntime for AudioRuntime {
             return Err(RuntimeError::RuntimeUnavailable);
         }
         admit_ai(self.config.hardware)?;
+        cfa4_runtime_supervisor::HardwareFloor { ram_bytes: self.config.hardware.ram_bytes, vram_bytes: self.config.hardware.vram_bytes }
+            .admit()
+            .map_err(|e| RuntimeError::ResourceRejected(e.to_string()))?;
         self.set_state(RuntimeState::Starting)?;
         let inner = match self.spawn_worker().await {
             Ok(i) => i,
