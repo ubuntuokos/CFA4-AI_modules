@@ -206,6 +206,55 @@ pub struct LicenseAcceptance {
     pub commercial_warning: String,
 }
 
+/// Most entries one catalogue holds (the same bound as the snapshot parser).
+pub const MAX_CATALOG_ENTRIES: usize = 20_000;
+
+/// One catalogue entry of a provider: metadata only (no file, no download address). `None` and an
+/// empty `version` are "unknown".
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogEntryRow {
+    pub upstream_id: String,
+    /// Empty: the source states no version.
+    pub version: String,
+    pub display_name: String,
+    pub doc_url: Option<String>,
+    pub modalities: Vec<String>,
+    pub tasks: Vec<String>,
+    pub languages: Option<Vec<String>>,
+    pub context_tokens: Option<i64>,
+    pub license_id: Option<String>,
+    pub license_terms_url: Option<String>,
+    /// What the source claims (text values), never a CFA4 measurement.
+    pub asserted: serde_json::Value,
+    /// Unix seconds, UTC.
+    pub checked_at: i64,
+    pub source_sha256: String,
+}
+
+/// A provider's catalogue as imported: the snapshot's identity and its entries.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewCatalog {
+    pub provider: String,
+    pub snapshot_sha256: String,
+    pub generated_at: i64,
+    pub imported_at: i64,
+    pub entries: Vec<CatalogEntryRow>,
+}
+
+/// What is known about a provider's catalogue (no entries).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogInfo {
+    pub provider: String,
+    pub enabled: bool,
+    pub snapshot_sha256: Option<String>,
+    pub generated_at: Option<i64>,
+    pub imported_at: Option<i64>,
+    pub entry_count: i64,
+}
+
 #[derive(Clone)]
 pub struct AiStore {
     store: Store,
@@ -735,6 +784,127 @@ impl AiStore {
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
         rows.iter().map(store_from).collect()
+    }
+
+    /// Replace a provider's catalogue with an imported snapshot, in one transaction: either all of
+    /// the new entries are there or the old catalogue is untouched. The user's import is what
+    /// enables the provider. Returns the number of entries stored.
+    pub async fn put_catalog(&self, new: &NewCatalog) -> Result<usize, StoreError> {
+        check_text("provider", &new.provider, 1, 64)?;
+        check_sha256("snapshot sha256", &new.snapshot_sha256)?;
+        if new.entries.len() > MAX_CATALOG_ENTRIES {
+            return Err(StoreError::Query { detail: format!("a catalogue has at most {MAX_CATALOG_ENTRIES} entries") });
+        }
+        for e in &new.entries {
+            check_text("upstream id", &e.upstream_id, 1, 128)?;
+            check_text("version", &e.version, 0, 128)?;
+            check_text("display name", &e.display_name, 1, 128)?;
+            check_sha256("entry source sha256", &e.source_sha256)?;
+            if e.modalities.len() > 16 || e.tasks.len() > 32 || e.languages.as_ref().is_some_and(|l| l.len() > 128) {
+                return Err(StoreError::Query { detail: "too many modalities, tasks or languages in one entry".into() });
+            }
+            if e.context_tokens.is_some_and(|c| c < 0) {
+                return Err(StoreError::Query { detail: "context size must not be negative".into() });
+            }
+            if !e.asserted.is_object() {
+                return Err(StoreError::Query { detail: "asserted values must be an object".into() });
+            }
+        }
+        let count = i32::try_from(new.entries.len()).map_err(cfa4_store::ext::query_error)?;
+        let mut client = cfa4_store::ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(cfa4_store::ext::postgres_error)?;
+        tx.execute(
+            "INSERT INTO ai.provider_catalog (provider, enabled, snapshot_sha256, generated_at, imported_at, entry_count) VALUES ($1, true, $2, $3, $4, $5) \
+             ON CONFLICT (provider) DO UPDATE SET enabled = true, snapshot_sha256 = EXCLUDED.snapshot_sha256, generated_at = EXCLUDED.generated_at, \
+             imported_at = EXCLUDED.imported_at, entry_count = EXCLUDED.entry_count",
+            &[&new.provider, &new.snapshot_sha256, &new.generated_at, &new.imported_at, &count],
+        )
+        .await
+        .map_err(cfa4_store::ext::postgres_error)?;
+        tx.execute("DELETE FROM ai.provider_entry WHERE provider = $1", &[&new.provider]).await.map_err(cfa4_store::ext::postgres_error)?;
+        for e in &new.entries {
+            tx.execute(
+                "INSERT INTO ai.provider_entry (provider, upstream_id, version, display_name, doc_url, modalities, tasks, languages, context_tokens, \
+                 license_id, license_terms_url, asserted, checked_at, source_sha256) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+                &[
+                    &new.provider,
+                    &e.upstream_id,
+                    &e.version,
+                    &e.display_name,
+                    &e.doc_url,
+                    &e.modalities,
+                    &e.tasks,
+                    &e.languages,
+                    &e.context_tokens,
+                    &e.license_id,
+                    &e.license_terms_url,
+                    &e.asserted,
+                    &e.checked_at,
+                    &e.source_sha256,
+                ],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        }
+        tx.commit().await.map_err(cfa4_store::ext::postgres_error)?;
+        Ok(new.entries.len())
+    }
+
+    /// What is known about a provider's catalogue; `None`: nothing was ever imported.
+    pub async fn catalog_info(&self, provider: &str) -> Result<Option<CatalogInfo>, StoreError> {
+        check_text("provider", provider, 1, 64)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let row = client
+            .query_opt(
+                "SELECT provider, enabled, snapshot_sha256, generated_at, imported_at, entry_count::bigint AS entry_count FROM ai.provider_catalog WHERE provider = $1",
+                &[&provider],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        let Some(row) = row else { return Ok(None) };
+        let get = |e: tokio_postgres::Error| corrupt("ai.provider_catalog", e);
+        Ok(Some(CatalogInfo {
+            provider: row.try_get("provider").map_err(get)?,
+            enabled: row.try_get("enabled").map_err(get)?,
+            snapshot_sha256: row.try_get("snapshot_sha256").map_err(get)?,
+            generated_at: row.try_get("generated_at").map_err(get)?,
+            imported_at: row.try_get("imported_at").map_err(get)?,
+            entry_count: row.try_get("entry_count").map_err(get)?,
+        }))
+    }
+
+    /// A provider's catalogue entries, in id and version order (at most [`MAX_CATALOG_ENTRIES`]).
+    pub async fn catalog_entries(&self, provider: &str) -> Result<Vec<CatalogEntryRow>, StoreError> {
+        check_text("provider", provider, 1, 64)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT upstream_id, version, display_name, doc_url, modalities, tasks, languages, context_tokens, license_id, license_terms_url, asserted, \
+                 checked_at, source_sha256 FROM ai.provider_entry WHERE provider = $1 ORDER BY upstream_id, version LIMIT $2",
+                &[&provider, &(MAX_CATALOG_ENTRIES as i64)],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter()
+            .map(|row| {
+                let get = |e: tokio_postgres::Error| corrupt("ai.provider_entry", e);
+                Ok(CatalogEntryRow {
+                    upstream_id: row.try_get("upstream_id").map_err(get)?,
+                    version: row.try_get("version").map_err(get)?,
+                    display_name: row.try_get("display_name").map_err(get)?,
+                    doc_url: row.try_get("doc_url").map_err(get)?,
+                    modalities: row.try_get("modalities").map_err(get)?,
+                    tasks: row.try_get("tasks").map_err(get)?,
+                    languages: row.try_get("languages").map_err(get)?,
+                    context_tokens: row.try_get("context_tokens").map_err(get)?,
+                    license_id: row.try_get("license_id").map_err(get)?,
+                    license_terms_url: row.try_get("license_terms_url").map_err(get)?,
+                    asserted: row.try_get("asserted").map_err(get)?,
+                    checked_at: row.try_get("checked_at").map_err(get)?,
+                    source_sha256: row.try_get("source_sha256").map_err(get)?,
+                })
+            })
+            .collect()
     }
 
     /// Say that a file (by hash) lies in a store. Idempotent; `false`: unknown store.
