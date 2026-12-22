@@ -154,6 +154,7 @@ pub fn parse_devices(body: &[u8]) -> Result<Vec<DeviceDescriptor>, RuntimeError>
                 Some("cpu") => BackendKind::Cpu,
                 Some("cuda") => BackendKind::Cuda,
                 Some("vulkan") => BackendKind::Vulkan,
+                Some("rocm" | "hip") => BackendKind::Rocm,
                 Some("metal") => BackendKind::Metal,
                 Some(other) => BackendKind::Other { name: other.into() },
                 None => continue,
