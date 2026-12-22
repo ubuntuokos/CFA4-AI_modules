@@ -22,3 +22,6 @@ toml = "1"
 async-trait = "0.1.92"
 tokio = { version = "1.54.1", features = ["sync", "rt", "time", "macros"] }
 tokio-util = { version = "0.7.19", default-features = false }
+
+[dev-dependencies]
+cfa4-ai-runtime-api = { workspace = true, features = ["mock"] }
