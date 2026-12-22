@@ -22,6 +22,12 @@ pub const P0_WHISPER_ID: &str = "whisper/ggml-base";
 pub const P0_SILERO_ID: &str = "silero/vad";
 /// Kokoro-82M TTS; `hu` is not supported.
 pub const P0_KOKORO_ID: &str = "kokoro/82m";
+/// P1 optional TTS / Voice Design candidate. Licence NOT VERIFIED (plan E-05).
+pub const P1_QWEN3_TTS_ID: &str = "qwen3-tts-1.7b";
+/// P1 optional TTS / clone candidate. Non-commercial weights (docs/ai/README.md).
+pub const P1_F5_TTS_ID: &str = "f5-tts-v1";
+/// Optional clone candidate. CC-BY-NC-4.0 (ADR 0024); never hard-blocked (U1).
+pub const P1_OMNIVOICE_ID: &str = "omnivoice";
 
 /// Language coverage of one catalogue model. `validated` stays false until a
 /// measurement exists; listing a language is not a quality claim.
@@ -190,6 +196,75 @@ pub fn admit_audio_model(
     Err(ModelError::NotAccepted(rec.id.as_str().to_owned()))
 }
 
+/// Metadata of one optional P1 Voice Studio model. No weight, no hash pin, no download (R4.7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct P1VoiceModelMeta {
+    pub model_id: &'static str,
+    pub family: &'static str,
+    /// Weights licence as currently claimed; `NOASSERTION` when the plan marks it NOT VERIFIED.
+    pub license_weights: &'static str,
+    /// `CC-BY-NC*` or unclear terms: warn and ask for one acceptance; never a hard block (U1 / D1).
+    pub license_warning: bool,
+    pub requires_one_time_acceptance: bool,
+    /// Clone / conversion models need an active `human_only` `voice_consent` (M6, AC-25).
+    pub requires_voice_consent: bool,
+    pub capabilities: &'static [&'static str],
+}
+
+const P1_QWEN_CAPS: &[&str] = &["tts", "voice_design"];
+const P1_F5_CAPS: &[&str] = &["tts", "voice_clone"];
+const P1_OMNI_CAPS: &[&str] = &["tts", "voice_clone"];
+
+/// In-memory P1 Voice Studio catalogue. Opening it never downloads and never bundles weights.
+pub fn p1_voice_models() -> &'static [P1VoiceModelMeta] {
+    &[
+        P1VoiceModelMeta {
+            model_id: P1_QWEN3_TTS_ID,
+            family: "Qwen3-TTS",
+            license_weights: "NOASSERTION",
+            license_warning: true,
+            requires_one_time_acceptance: true,
+            requires_voice_consent: false,
+            capabilities: P1_QWEN_CAPS,
+        },
+        P1VoiceModelMeta {
+            model_id: P1_F5_TTS_ID,
+            family: "F5-TTS",
+            license_weights: "CC-BY-NC",
+            license_warning: true,
+            requires_one_time_acceptance: true,
+            requires_voice_consent: true,
+            capabilities: P1_F5_CAPS,
+        },
+        P1VoiceModelMeta {
+            model_id: P1_OMNIVOICE_ID,
+            family: "OmniVoice",
+            license_weights: "CC-BY-NC-4.0",
+            license_warning: true,
+            requires_one_time_acceptance: true,
+            requires_voice_consent: true,
+            capabilities: P1_OMNI_CAPS,
+        },
+    ]
+}
+
+/// Looks up one P1 metadata row.
+pub fn p1_voice_model(model_id: &str) -> Option<&'static P1VoiceModelMeta> {
+    p1_voice_models().iter().find(|m| m.model_id == model_id)
+}
+
+/// U1 / MODEL-MANAGER-001 D1: non-commercial and `NOASSERTION` weights warn; they never hard-block.
+/// The caller must pass the user's one-time acceptance. This function never writes it (`human_only`).
+pub fn admit_p1_voice_model(model_id: &str, license_accepted: bool) -> Result<&'static P1VoiceModelMeta, ModelError> {
+    let Some(meta) = p1_voice_model(model_id) else {
+        return Err(ModelError::Invalid { field: "model_id", reason: "unknown P1 voice model" });
+    };
+    if meta.license_warning && !license_accepted {
+        return Err(ModelError::NotAccepted(meta.model_id.to_owned()));
+    }
+    Ok(meta)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -258,5 +333,28 @@ mod tests {
         let mut acc2 = Acceptances::new();
         assert!(acc2.accept(&rec, Scope::Everywhere, 1, "nc"));
         assert!(admit_audio_model(&rec, &path, &acc2, false, None).is_ok());
+    }
+
+    #[test]
+    fn p1_nc_and_noassertion_warn_and_need_one_acceptance() {
+        assert!(refuse_auto_download().is_err());
+        let models = p1_voice_models();
+        assert_eq!(models.len(), 3);
+        for m in models {
+            assert!(m.license_warning);
+            assert!(m.requires_one_time_acceptance);
+            assert!(matches!(admit_p1_voice_model(m.model_id, false), Err(ModelError::NotAccepted(_))));
+            assert!(admit_p1_voice_model(m.model_id, true).is_ok());
+        }
+        let qwen = p1_voice_model(P1_QWEN3_TTS_ID).unwrap();
+        assert_eq!(qwen.license_weights, "NOASSERTION");
+        assert!(!qwen.requires_voice_consent);
+        let f5 = p1_voice_model(P1_F5_TTS_ID).unwrap();
+        assert!(f5.license_weights.starts_with("CC-BY-NC"));
+        assert!(f5.requires_voice_consent);
+        let omni = p1_voice_model(P1_OMNIVOICE_ID).unwrap();
+        assert_eq!(omni.license_weights, "CC-BY-NC-4.0");
+        assert!(omni.requires_voice_consent);
+        assert!(p1_voice_model("missing").is_none());
     }
 }

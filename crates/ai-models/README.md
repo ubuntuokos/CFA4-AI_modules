@@ -19,4 +19,6 @@ MM-F5: `acceptance` (the user's one-time acceptance of a model's terms, everywhe
 
 AUDIO-LAYER F3: `audio` — P0 catalogue (Piper `hu_HU-imre`, Whisper ggml-base, Silero VAD, Kokoro-82M) with pinned SHA-256 and language coverage (`hu` TTS selects Piper; Kokoro-82M is not `hu`). `CC-BY-NC` and `NOASSERTION` weights warn and need one `license_accepted`; they never hard-block (U1). `refuse_auto_download` is the R4.7 gate. Missing or wrong SHA-256 is refused.
 
+AUDIO-LAYER M6: P1 Voice Studio metadata (`qwen3-tts-1.7b` `NOASSERTION` / NOT VERIFIED, `f5-tts-v1` and OmniVoice `CC-BY-NC`) with the same U1 warning + one-time acceptance. Clone-capable rows set `requires_voice_consent`. No weight is bundled and nothing is downloaded.
+
 Next: MM-F3 import, scan (modelscan, D11) and managed download; llmfit verdicts (D10, AC-27).
