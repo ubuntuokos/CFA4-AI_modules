@@ -419,8 +419,10 @@ mod tests {
     #[test]
     fn redaction_masks_secrets_and_keeps_the_rest() {
         let r = redact("login with password=hunter2 and token: abc123 then Bearer eyJhbGciOi.x.y, key sk-ABCDEF0123456789 mail kovacs.anna@example.hu path /home/anna/Videók/a.mp4").expect("redact");
-        for secret in ["hunter2", "abc123", "eyJhbGciOi", "sk-ABCDEF0123456789", "kovacs.anna", "/home/anna/"] {
-            assert!(!r.contains(secret), "{secret} survived: {r}");
+        let secrets = ["hunter2", "abc123", "eyJhbGciOi", "sk-ABCDEF0123456789", "kovacs.anna", "/home/anna/"];
+        // the failure message names the position, never the value
+        for (i, secret) in secrets.iter().enumerate() {
+            assert!(!r.contains(secret), "secret #{i} survived redaction");
         }
         assert!(r.contains("password=***") && r.contains("/home/~/Videók/a.mp4") && r.contains("***@***"), "{r}");
         assert!(r.contains("login with") && r.contains("then Bearer ***"), "{r}");
