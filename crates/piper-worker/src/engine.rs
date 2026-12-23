@@ -22,6 +22,7 @@ fn fail(code: ErrorCode, message: impl Into<String>) -> EngineError {
 fn language(espeak_voice: &str) -> Option<Lang> {
     match espeak_voice {
         "hu" => Some(Lang::Hu),
+        "de" => Some(Lang::De),
         "en-us" | "en" => Some(Lang::EnUs),
         "en-gb" => Some(Lang::EnGb),
         _ => None,
