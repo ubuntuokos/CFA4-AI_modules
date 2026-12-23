@@ -131,3 +131,44 @@ def test_real_install_remove_round_trip(tmp_path: Path) -> None:
     assert _run(script, tmp_path).returncode == 0  # idempotent
     assert _run(script, tmp_path, "--remove", "2.13.7").returncode == 0
     assert not (tmp_path / "tools/skillspector/2.13.7").exists()
+
+
+def _skillqa(prefix: Path, tmp_path: Path, *args: str) -> dict[str, object]:
+    env = {
+        "PATH": "/usr/bin:/bin", "HOME": str(tmp_path / "home"), "CFA4_SKILLS_HOME": str(tmp_path / "registry"),
+        "PYTHONPATH": str(prefix / "lib" / "cfa4" / "python"), "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    done = subprocess.run(
+        [sys.executable, "-s", "-P", "-m", "cfa4_devtools.skillqa", *args, "--json"],
+        cwd=tmp_path, env=env, capture_output=True, text=True, check=False,
+    )
+    return json.loads(done.stdout)  # type: ignore[no-any-return]
+
+
+def test_installed_package_runs_the_skill_flow_without_the_scanner(tmp_path: Path) -> None:
+    """Plan 15.8 (3): import, validate and the report run from the packaged tree; no scanner means REVIEW, not PASS."""
+    prefix = _stage(tmp_path)
+    inert = ROOT / "python" / "tests" / "skillqa_corpus" / "clean" / "clean-demo"
+    imported = _skillqa(prefix, tmp_path, "import", str(inert))
+    assert imported["ok"] is True, imported
+    skill_id = imported["data"]["input_sha256"]  # type: ignore[index]
+    assert _skillqa(prefix, tmp_path, "validate", skill_id, "--mode", "full")["ok"] is True
+    report = _skillqa(prefix, tmp_path, "report", skill_id)
+    assert report["ok"] is True and report["data"]["report"]["gate"] == "REVIEW"  # type: ignore[index]
+    scan = _skillqa(prefix, tmp_path, "scan", skill_id)
+    assert scan["ok"] is False and scan["code"] == "SCANNER_MISSING"
+    # the exposure-changing verbs fail closed without the audit database (D-Q2), they never pass silently
+    gate = _skillqa(prefix, tmp_path, "gate", skill_id)
+    assert gate["ok"] is False and gate["code"] == "AUDIT_UNAVAILABLE"
+
+
+def test_removing_the_scanner_keeps_the_registry(tmp_path: Path) -> None:
+    """Plan 15.8 (6): the installer never touches the registry (user data)."""
+    prefix = _stage(tmp_path)
+    inert = ROOT / "python" / "tests" / "skillqa_corpus" / "clean" / "clean-demo"
+    skill_id = _skillqa(prefix, tmp_path, "import", str(inert))["data"]["input_sha256"]  # type: ignore[index]
+    managed = tmp_path / "tools" / "skillspector" / "2.13.7"
+    managed.mkdir(parents=True)
+    (managed / ".cfa4-managed").write_text("2.13.7 x", encoding="utf-8")
+    assert _run(_installer(prefix), tmp_path, "--remove", "2.13.7").returncode == 0
+    assert (tmp_path / "registry" / str(skill_id) / "manifest.json").is_file()
