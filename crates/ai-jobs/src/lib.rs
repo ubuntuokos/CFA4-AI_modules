@@ -47,6 +47,7 @@ pub mod agent;
 pub mod approval;
 pub mod audio;
 pub mod audit;
+pub mod cache;
 pub mod chain;
 pub mod class;
 pub mod error;
