@@ -1722,6 +1722,8 @@ dependencies = [
 name = "cfa4-cli"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-provider-nvidia",
+ "cfa4-ai-store",
  "cfa4-audio-dsp",
  "cfa4-automation",
  "cfa4-codecs",
@@ -2732,6 +2734,17 @@ version = "0.10.0"
 dependencies = [
  "cfa4-ogg",
  "cfa4-testkit",
+]
+
+[[package]]
+name = "cfa4-piper"
+version = "0.10.0"
+dependencies = [
+ "ndarray",
+ "ort",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

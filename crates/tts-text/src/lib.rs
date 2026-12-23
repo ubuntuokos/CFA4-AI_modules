@@ -20,9 +20,14 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
+mod espeak;
 mod hu;
 mod normalize;
 pub mod phonemize;
+pub use espeak::{
+    DEFAULT_TIMEOUT as ESPEAK_DEFAULT_TIMEOUT, EspeakError, MAX_SENTENCE_BYTES as ESPEAK_MAX_SENTENCE_BYTES, phonemize_sentence as espeak_phonemize_sentence,
+    valid_voice as espeak_valid_voice,
+};
 
 pub use normalize::{Lang, NormalizeError, Token, normalize};
 pub use phonemize::{Chunk, LexError, Lexicon, MAX_CHUNK_CHARS, Overrides, SYMBOLS, phonemize};

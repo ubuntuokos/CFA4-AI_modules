@@ -2413,6 +2413,13 @@
    "class": "other",
    "crate": "cfa4-cli",
    "kind": "struct",
+   "module": "catalog_mirror.rs",
+   "name": "CatalogMirror"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-cli",
+   "kind": "struct",
    "module": "serve.rs",
    "name": "Reply"
   },
@@ -7185,6 +7192,11 @@
   }
  ],
  "use_edges": [
+  {
+   "from": "cfa4-cli/catalog_mirror.rs",
+   "item": "models_catalog",
+   "to": "cfa4-engine"
+  },
   {
    "from": "cfa4-cli/codecs_cmd.rs",
    "item": "Format",

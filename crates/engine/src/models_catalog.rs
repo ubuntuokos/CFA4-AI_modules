@@ -8,8 +8,7 @@
 //! The catalogue is metadata only: an entry has no file, no download address and no endpoint, and no
 //! command here installs, downloads, accepts or starts anything. A bad snapshot changes nothing (the
 //! previous one stays). The PostgreSQL store (`cfa4-ai-store`, L5) is wired in by the application as a
-//! write-behind [`CatalogJournal`]: it is handed the snapshot after a good import and the engine never
-//! waits for it; without a journal (no PostgreSQL) the catalogue lives in memory and the import says so.
+//! [`CatalogJournal`]: it is handed the snapshot after a good import (the import waits a few seconds for its answer, so the reply says truthfully whether it was stored); without a journal (no PostgreSQL) the catalogue lives in memory and the import says so.
 
 use std::path::Path;
 use std::sync::Arc;

@@ -113,6 +113,7 @@ graph LR
 
 | Modul | Hivatkozott crate | Elemek |
 |---|---|---|
+| `cfa4-cli/catalog_mirror.rs` | `cfa4-engine` | `models_catalog` |
 | `cfa4-cli/codecs_cmd.rs` | `cfa4-export` | `Format`, `available` |
 | `cfa4-cli/codecs_cmd.rs` | `cfa4-gstreamer` | `compiled_in`, `probe` |
 | `cfa4-cli/main.rs` | `cfa4-engine` | `Session`, `autosave`, `media_pool`, `render` |
@@ -854,7 +855,7 @@ graph LR
 
 ## 4. Nyilvános típusok osztályonként
 
-A többi 677 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
+A többi 678 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
 
 ### Képkocka, kép, pixel (33)
 

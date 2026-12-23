@@ -31,6 +31,7 @@ macro_rules! out {
 }
 
 mod args;
+mod catalog_mirror;
 mod codecs_cmd;
 mod probe;
 mod qc;
@@ -662,6 +663,14 @@ async fn cli() {
                 match cfa4_store::StoreConfig::load().and_then(|c| cfa4_store::mirror::SessionMirror::start(c, std::time::Duration::from_secs(5))) {
                     Ok(mirror) => s.tasks.set_journal(Box::new(mirror)),
                     Err(e) => diag(format_args!("cfa4-cli serve: the task record in PostgreSQL is off ({e}); tasks run as before")),
+                }
+                // the model catalogue the user imports (E1b); without it the catalogue lives in memory
+                match cfa4_store::StoreConfig::load()
+                    .map_err(|e| e.to_string())
+                    .and_then(|c| catalog_mirror::CatalogMirror::start(c, std::time::Duration::from_secs(5)))
+                {
+                    Ok(mirror) => s.model_catalog.journal = Some(std::sync::Arc::new(mirror)),
+                    Err(e) => diag(format_args!("cfa4-cli serve: the model catalogue in PostgreSQL is off ({e}); an imported catalogue stays in memory")),
                 }
             }
             serve::run(*s);

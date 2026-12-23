@@ -19,6 +19,7 @@ use std::sync::OnceLock;
 use sha2::{Digest, Sha256};
 
 use ort::environment::Environment;
+use ort::ep;
 use ort::session::Session;
 use ort::value::Tensor;
 
@@ -74,11 +75,34 @@ fn open_checked(path: &std::path::Path, want: &str) -> Result<File, String> {
 /// A loaded model on ONNX Runtime.
 pub struct OrtSession(Session);
 
+/// Why a load failed: the execution provider cannot be used here, or the library/model is at fault.
+pub enum LoadError {
+    /// The asked-for GPU provider is not available in this library or on this machine. No fallback is tried.
+    ProviderUnavailable(String),
+    Other(String),
+}
+
+/// An execution provider other than the CPU.
+#[derive(Clone, Copy)]
+pub enum Gpu {
+    Cuda,
+    Migraphx,
+}
+
 impl OrtSession {
-    /// Loads the already hash-checked model bytes.
-    pub fn load(bytes: &[u8]) -> Result<Self, String> {
-        let env = init()?;
-        Session::builder(env).map_err(|e| e.to_string())?.commit_from_memory(bytes).map(Self).map_err(|e| e.to_string())
+    /// Loads the already hash-checked model bytes; `gpu` registers that provider with `error_on_failure`,
+    /// so a missing driver or library is an error and never a silent run on the CPU.
+    pub fn load(bytes: &[u8], gpu: Option<Gpu>) -> Result<Self, LoadError> {
+        let env = init().map_err(LoadError::Other)?;
+        let mut builder = Session::builder(env).map_err(|e| LoadError::Other(e.to_string()))?;
+        if let Some(gpu) = gpu {
+            let provider = match gpu {
+                Gpu::Cuda => ep::CUDA::default().build().error_on_failure(),
+                Gpu::Migraphx => ep::MIGraphX::default().build().error_on_failure(),
+            };
+            builder = builder.with_execution_providers([provider]).map_err(|e| LoadError::ProviderUnavailable(e.to_string()))?;
+        }
+        builder.commit_from_memory(bytes).map(Self).map_err(|e| LoadError::Other(e.to_string()))
     }
 
     /// Runs one `f32` tensor through the model and returns the first output's shape and data.

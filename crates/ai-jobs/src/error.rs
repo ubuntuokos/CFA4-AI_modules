@@ -121,6 +121,9 @@ pub enum AiJobsError {
     /// the job is refused rather than silently converted.
     #[error("media declaration refused: {0}")]
     MediaDecl(&'static str),
+    /// The model port could not answer about a model (J11).
+    #[error("model check failed: {0}")]
+    ModelCheck(String),
     /// An audit event could not be put into the canonical form.
     #[error("audit event is not canonical: {0}")]
     Audit(String),
@@ -171,6 +174,7 @@ impl AiJobsError {
             Self::ApplyUndoSteps(_) => "AIJOB_APPLY_UNDO_STEPS",
             Self::CacheKey(_) => "AIJOB_CACHE_KEY",
             Self::MediaDecl(_) => "AIJOB_MEDIA_DECL",
+            Self::ModelCheck(_) => "AIJOB_MODEL_CHECK",
             Self::Audit(_) => "AIJOB_AUDIT",
             Self::HumanOnly(_) => "AIJOB_HUMAN_ONLY",
         }

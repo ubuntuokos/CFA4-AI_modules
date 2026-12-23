@@ -28,7 +28,7 @@ Design principles:
  L5  ui-egui · automation · store (cfa4-store) · tcsync-io · surface · surface-adapters · platform · gstreamer (cfa4-gstreamer, optional) · ffmpeg (cfa4-ffmpeg, optional) · obs (cfa4-obs)
  L4  engine · audio-runtime-worker
  L3  render · gpu · export · speech-worker · llm-worker · audiocpp-adapter · audio-pipeline · golden (test-only)
- L2  edit · objtrack · codecs · interchange · captions · credits · speech · tts · tts-text · conlang · workforce
+ L2  edit · objtrack · codecs · interchange · captions · credits · speech · tts · tts-text · piper · conlang · workforce
  L1  frame · media · project · audio-dsp · text · accel
  L0  foundation: time · geom · color · bitstream · testkit (dev-dependency only)
      codecs/containers: isobmff · matroska · mxf · cfb · mpegts · st2110 · ogg · h264 · h264enc · hevc · vp9 · av1 · mpeg2v · dv · lcevc · prores · dnx · apv · dng · aac · ac3 · dts · mpa · opus
@@ -156,6 +156,7 @@ Crates are named `cfa4-<dir>` (`crates/time` is `cfa4-time`); new CFA4 crates ar
 | `llm-worker` | L3 | LLM-F2b: `cfa4-llm-worker`, an SDK-protocol (v5) worker that supervises a `llama-server` child over a private Unix socket (random API key, no web UI, no network); maps `hello/caps, load, run, cancel, unload, shutdown`, streams `partial` messages, classifies errors (`oom`/`crash`/`model_error`, `reasoning_exhausted`); the model is never bundled, the user downloads it. Sandbox for the child is NOT done here (needs a sandbox `ProcessKind`) |
 | `tts` | L2 | text to speech: `Voice` trait, voice catalogue, pause markers, built-in formant voices; Kokoro-82M natural voices on candle and their pinned package catalogue (feature `kokoro`). Same-layer edge to `tts-text` |
 | `tts-text` | L2 | text front end for narration: normalizer (numbers, money, dates, acronyms, pauses) and English pronunciation (CMUdict + letter-to-sound) to Kokoro phonemes |
+| `piper` | L2 | Piper/VITS voices (NY-2b-2): voice config, phoneme-to-id mapping, ONNX Runtime inference (feature `ort`, library loaded at run time from `ORT_DYLIB_PATH`; no model or runtime is bundled) |
 | `conlang` | L2 | constructed-language generator (`AU-060`): seeded sound system, romanization and IPA, vocabulary with sound changes and a real-word filter, grammar sketch, eSpeak NG pronunciation files; serde stored form validated on load. No AI, no UI |
 | `codecs` | L2 | container + codec hub: MP4/MOV, MKV, MXF, Ogg and MPEG TS / PS / video elementary stream sources, GOP-aware seeking, decoder registry, audio decoding |
 | `interchange` | L2 | EDL, FCP7 XML, FCPXML, OTIO, AAF (on `cfb`) and OMF 2.0 import/export (no file I/O; the engine supplies rendered audio essence) ([README](../crates/interchange/README.md)) |
