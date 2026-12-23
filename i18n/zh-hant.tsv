@@ -5162,6 +5162,7 @@ export.summary	Low	低
 	{n}: {start} s, {dur} s long	{n}:{start} 秒,長度 {dur} 秒
 	Activate Skill	啟用技能
 	Deactivate Skill	停用技能
+	Delete Skill	刪除技能
 	Evaluate Skill Gate	評估技能品質關卡
 	Import Skill…	匯入技能…
 	List Skills	列出技能

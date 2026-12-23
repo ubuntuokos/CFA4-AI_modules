@@ -5163,6 +5163,7 @@ export.summary	Low	thấp
 	{n}: {start} s, {dur} s long	{n}: {start} giây, dài {dur} giây
 	Activate Skill	Kích hoạt skill
 	Deactivate Skill	Vô hiệu hóa skill
+	Delete Skill	Xóa skill
 	Evaluate Skill Gate	Đánh giá cổng chất lượng của skill
 	Import Skill…	Nhập skill…
 	List Skills	Liệt kê skill

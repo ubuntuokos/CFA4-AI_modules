@@ -5166,6 +5166,7 @@ export.summary	Low	დაბალი
 	{n}: {start} s, {dur} s long	{n}: {start} წმ, ხანგრძლივობა {dur} წმ
 	Activate Skill	სკილის გააქტიურება
 	Deactivate Skill	სკილის დეაქტივაცია
+	Delete Skill	სკილის წაშლა
 	Evaluate Skill Gate	სკილის ხარისხის კარიბჭის შეფასება
 	Import Skill…	სკილის იმპორტი…
 	List Skills	სკილების სია

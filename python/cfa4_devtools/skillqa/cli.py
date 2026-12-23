@@ -60,7 +60,7 @@ def _build_parser() -> _Parser:
     rev.add_argument("--note", required=True)
     rev.add_argument("--registry", default=None)
     rev.add_argument("--json", action="store_true")
-    for name in ("gate", "activate", "deactivate", "quarantine", "release"):
+    for name in ("gate", "activate", "deactivate", "quarantine", "release", "delete"):
         sub = verbs.add_parser(name, add_help=False)
         sub.add_argument("target")
         sub.add_argument("--actor", choices=lifecycle.ACTORS, default="os_user")
@@ -139,6 +139,9 @@ def _lifecycle(args: argparse.Namespace, root: Path) -> dict[str, Any]:
         data = lifecycle.deactivate(directory, sink, args.actor)
     elif verb == "quarantine":
         data = lifecycle.quarantine(directory, sink, args.actor, args.reason)
+    elif verb == "delete":
+        data = lifecycle.delete(root, directory, sink, args.actor, args.confirm, args.reason)
+        return _envelope(True, {**data, "input_sha256": directory.name})
     else:
         data = lifecycle.release(directory, sink, args.actor)
     return _envelope(True, {**data, "input_sha256": directory.name, "registry_path": str(directory)})
@@ -168,7 +171,7 @@ def run(argv: list[str]) -> dict[str, Any]:
             return _scan(args, root)
         if args.verb == "validate":
             return _validate(args, root)
-        if args.verb in ("gate", "activate", "deactivate", "quarantine", "release"):
+        if args.verb in ("gate", "activate", "deactivate", "quarantine", "release", "delete"):
             return _lifecycle(args, root)
         if args.verb == "review":
             directory = registry.resolve_id(root, args.target)

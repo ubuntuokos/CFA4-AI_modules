@@ -318,3 +318,28 @@ def manifest(directory: Path) -> dict[str, Any]:
     except (OSError, ValueError):
         return {}
     return value if isinstance(value, dict) else {}
+
+
+TOMBSTONES = ".deleted"
+
+
+def delete_skill(root: Path, directory: Path, actor_kind: str, previous_state: str, reason: str | None) -> Path:
+    """Remove a skill's whole registry entry and leave a content-free tombstone (GDPR erasure, plan 15.5).
+
+    The tombstone keeps only the hash, the time, the actor kind and the previous state: no name, no content, no report.
+    The directory must be a real (non-symlink) child of ``root``; the tombstone is written before the removal, so an
+    interrupted removal is finished by running the verb again.
+    """
+    if directory.is_symlink() or not directory.is_dir() or directory.resolve().parent != root.resolve():
+        raise SkillQaError(SKILL_IO_ERROR, "the registry entry is not a plain directory of the registry")
+    tomb_dir = root / TOMBSTONES
+    entry = {"actor_kind": actor_kind, "deleted_at": _now(), "input_sha256": directory.name, "previous_state": previous_state}
+    if reason:
+        entry["reason"] = reason
+    try:
+        tomb_dir.mkdir(mode=0o700, exist_ok=True)
+        _append_line(tomb_dir / "tombstones.jsonl", entry)
+        shutil.rmtree(directory)
+    except OSError as exc:
+        raise SkillQaError(SKILL_IO_ERROR, f"cannot delete the skill completely ({exc.strerror}); run the verb again") from exc
+    return directory

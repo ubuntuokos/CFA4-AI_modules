@@ -5171,6 +5171,7 @@
 	{n}: {start} s, {dur} s long	{n}: {start} dtk, panjang {dur} dtk
 	Activate Skill	Aktifkan skill
 	Deactivate Skill	Nonaktifkan skill
+	Delete Skill	Hapus skill
 	Evaluate Skill Gate	Evaluasi gerbang kualitas skill
 	Import Skill…	Impor skill…
 	List Skills	Daftar skill
