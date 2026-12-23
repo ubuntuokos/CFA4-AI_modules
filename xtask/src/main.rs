@@ -172,6 +172,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("llm-worker", 3),
     ("tts", 2),
     ("tts-text", 2),
+    ("piper", 2),
     ("conlang", 2),
     ("accel", 1),
     ("tasks", 2),

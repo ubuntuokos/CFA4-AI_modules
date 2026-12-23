@@ -1,0 +1,22 @@
+[package]
+name = "cfa4-piper"
+description = "CFA4 Piper/VITS voices (plan CFA4-AI-NYELVI-LEFEDETTSEG NY-2b-2): voice config parsing, phoneme-to-id mapping, and (feature ort) ONNX Runtime inference loaded from a user-installed library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# ONNX Runtime inference (the `ort` crate, library loaded at run time from ORT_DYLIB_PATH; nothing is bundled).
+ort = ["dep:ort", "dep:ndarray"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "ndarray", "std"], optional = true }
+ndarray = { version = "0.17", optional = true }
