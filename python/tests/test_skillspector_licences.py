@@ -70,3 +70,35 @@ def test_upstream_licence_files_are_the_pinned_ones() -> None:
     assert "Apache License" in (directory / "LICENSE").read_text(encoding="utf-8")
     assert "Copyright 2026 NVIDIA CORPORATION" in (directory / "LICENSE").read_text(encoding="utf-8")
     assert "efdf5e0fd2a66f462f5697faa20886ab3727b6f800e6abe721e1ef808dde3d7d" in (directory / "README.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("MIT", True),
+        ("Apache-2.0 OR MIT", True),
+        ("MPL-2.0 AND (Apache-2.0 OR MIT)", True),
+        ("BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0", True),
+        ("MIT License", False),
+        ("Apache Software License", False),
+        ("BSD License / Apache Software License", False),
+        ("Mozilla Public License 2.0 (MPL 2.0)", False),
+        ("MIT OR", False),
+        ("AND MIT", False),
+        ("(MIT", False),
+        ("MIT)", False),
+        ("MIT (Apache-2.0)", False),
+        ("", False),
+    ],
+)
+def test_spdx_expression_check(text: str, expected: bool) -> None:
+    assert sbom.is_spdx_expression(text) is expected
+
+
+def test_spdx_expression_check_is_linear_on_hostile_input() -> None:
+    import time
+
+    hostile = "+ OR (" + ") OR (" * 20000
+    start = time.perf_counter()
+    assert sbom.is_spdx_expression(hostile) is False
+    assert time.perf_counter() - start < 1.0

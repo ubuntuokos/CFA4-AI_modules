@@ -176,7 +176,36 @@ def build_sbom(
     }
 
 
-_SPDX = re.compile(r"^[A-Za-z0-9.+\-]+( (AND|OR) (\(.*\)|[A-Za-z0-9.+\-]+))*$")
+_SPDX_TERM = re.compile(r"[A-Za-z0-9.+\-]+")
+
+
+def is_spdx_expression(text: str) -> bool:
+    """A conservative check that ``text`` is an SPDX licence expression (terms joined by AND, OR or WITH).
+
+    Linear time (no regular expression over the whole text): parentheses are balanced, the tokens alternate
+    between terms and operators, and prose such as "MIT License" or "Apache Software License" is refused.
+    """
+    depth = 0
+    expect_term = True
+    for token in text.replace("(", " ( ").replace(")", " ) ").split():
+        if token == "(":
+            if not expect_term:
+                return False
+            depth += 1
+        elif token == ")":
+            depth -= 1
+            if depth < 0 or expect_term:
+                return False
+        elif token in ("AND", "OR", "WITH"):
+            if expect_term:
+                return False
+            expect_term = True
+        else:
+            if not expect_term or token == "License" or not _SPDX_TERM.fullmatch(token):
+                return False
+            expect_term = False
+    return depth == 0 and not expect_term
+
 
 
 def scanner_components(inventory: str) -> list[dict[str, Any]]:
@@ -204,8 +233,7 @@ def scanner_components(inventory: str) -> list[dict[str, Any]]:
             "properties": [{"name": "cfa4:installed-on-request", "value": "true"}],
         }
         if licence:
-            is_spdx = _SPDX.match(licence) and "License" not in licence
-            component["licenses"] = [{"expression": licence} if is_spdx else {"license": {"name": licence}}]
+            component["licenses"] = [{"expression": licence} if is_spdx_expression(licence) else {"license": {"name": licence}}]
         components.append(component)
     return components
 
