@@ -492,7 +492,10 @@ pub enum HardwareDiscoveryError {
 
 impl From<HardwareDiscoveryError> for crate::RuntimeError {
     fn from(value: HardwareDiscoveryError) -> Self {
-        crate::RuntimeError::DeviceUnavailable(value.to_string())
+        match value {
+            HardwareDiscoveryError::Cancelled => crate::RuntimeError::Cancelled,
+            other => crate::RuntimeError::DeviceUnavailable(other.to_string()),
+        }
     }
 }
 
