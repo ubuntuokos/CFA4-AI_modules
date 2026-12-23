@@ -73,9 +73,22 @@ fn sha(b: &[u8]) -> String {
     Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
 }
 
+fn library_sha() -> String {
+    let bytes = std::fs::read(std::env::var_os("ORT_DYLIB_PATH").unwrap()).unwrap();
+    sha(&bytes)
+}
+
+/// `with_library`: path and the right hash; `Some(hash)` overrides the hash (a wrong or malformed one).
 fn start(with_library: bool) -> Worker {
+    start_with(with_library, None)
+}
+
+fn start_with(with_library: bool, hash: Option<&str>) -> Worker {
     let env = match (with_library, std::env::var("ORT_DYLIB_PATH")) {
-        (true, Ok(p)) => vec![("ORT_DYLIB_PATH".to_owned(), p)],
+        (true, Ok(p)) => {
+            let h = hash.map_or_else(library_sha, str::to_owned);
+            vec![("ORT_DYLIB_PATH".to_owned(), p), ("ORT_DYLIB_SHA256".to_owned(), h)]
+        }
         _ => vec![],
     };
     let cmd = WorkerCommand { program: env!("CARGO_BIN_EXE_cfa4-ai-onnx-worker").into(), args: vec![], env };
@@ -145,6 +158,53 @@ fn a_missing_runtime_library_is_an_error_line_not_a_crash() {
     let mut w = start(false);
     let e = run(&mut w, job(&path, &sha, Some("cpu"))).unwrap_err();
     assert_eq!(e.kind, FailureKind::ModelIntegrity);
+    w.shutdown();
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
+#[test]
+fn a_library_that_does_not_match_its_pinned_hash_is_never_loaded() {
+    if !have_library() {
+        return;
+    }
+    let (path, sha) = model_file("badlib");
+    for bad in ["0".repeat(64), "not-a-hash".to_owned(), "A".repeat(64)] {
+        let mut w = start_with(true, Some(&bad));
+        let e = run(&mut w, job(&path, &sha, Some("cpu"))).unwrap_err();
+        assert_eq!(e.kind, FailureKind::ModelIntegrity, "{bad}");
+        w.shutdown();
+    }
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
+#[test]
+fn a_library_path_without_a_pinned_hash_is_refused() {
+    let Some(lib) = std::env::var_os("ORT_DYLIB_PATH") else {
+        eprintln!("ORT_DYLIB_PATH is not set: test skipped");
+        return;
+    };
+    let (path, sha) = model_file("nohash");
+    let cmd = WorkerCommand {
+        program: env!("CARGO_BIN_EXE_cfa4-ai-onnx-worker").into(),
+        args: vec![],
+        env: vec![("ORT_DYLIB_PATH".into(), lib.to_string_lossy().into_owned())],
+    };
+    let mut w = Worker::start(&cmd, Timeouts { ready: Duration::from_secs(20), grace: Duration::from_secs(2) }).unwrap();
+    assert_eq!(run(&mut w, job(&path, &sha, Some("cpu"))).unwrap_err().kind, FailureKind::ModelIntegrity);
+    w.shutdown();
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
+#[test]
+fn a_missing_library_file_is_an_error_line() {
+    let (path, sha) = model_file("nofile");
+    let cmd = WorkerCommand {
+        program: env!("CARGO_BIN_EXE_cfa4-ai-onnx-worker").into(),
+        args: vec![],
+        env: vec![("ORT_DYLIB_PATH".into(), "/nonexistent/libonnxruntime.so".into()), ("ORT_DYLIB_SHA256".into(), "0".repeat(64))],
+    };
+    let mut w = Worker::start(&cmd, Timeouts { ready: Duration::from_secs(20), grace: Duration::from_secs(2) }).unwrap();
+    assert_eq!(run(&mut w, job(&path, &sha, Some("cpu"))).unwrap_err().kind, FailureKind::ModelIntegrity);
     w.shutdown();
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }

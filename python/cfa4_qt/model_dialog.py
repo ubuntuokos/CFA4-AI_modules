@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QPushButton,
     QSpinBox,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -59,11 +60,18 @@ class ModelManagerDialog(QDialog):
         self.setObjectName("dialog.modelManager")
         self.setWindowTitle(tr("Model Manager"))
         self.setModal(False)
-        self.resize(560, 560)
+        self.resize(600, 560)
         self._suggested: str | None = None
         self._stores: list[dict[str, Any]] = []
 
         root = QVBoxLayout(self)
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("modelManager.tabs")
+        root.addWidget(self.tabs, 1)
+        catalog_tab = QWidget()
+        storage_tab = QWidget()
+        fit_tab = QWidget()
+        storage = QVBoxLayout(storage_tab)
         stores = QGroupBox(tr("Model stores"))
         sv = QVBoxLayout(stores)
         self.stores = QListWidget()
@@ -86,7 +94,7 @@ class ModelManagerDialog(QDialog):
         row.addWidget(self.browse)
         row.addWidget(self.add)
         sv.addLayout(row)
-        root.addWidget(stores)
+        storage.addWidget(stores)
 
         move = QGroupBox(tr("Move a model"))
         mf = QFormLayout(move)
@@ -104,8 +112,10 @@ class ModelManagerDialog(QDialog):
         self.move_button.setObjectName("modelManager.move")
         self.move_button.clicked.connect(self.run_move)
         mf.addRow("", self.move_button)
-        root.addWidget(move)
+        storage.addWidget(move)
+        storage.addStretch(1)
 
+        fit_layout = QVBoxLayout(fit_tab)
         fit = QGroupBox(tr("Language model fit"))
         ff = QFormLayout(fit)
         self.model = QLineEdit()
@@ -136,7 +146,13 @@ class ModelManagerDialog(QDialog):
         self.verdict.setObjectName("modelManager.verdict")
         self.verdict.setWordWrap(True)
         ff.addRow("", self.verdict)
-        root.addWidget(fit)
+        fit_layout.addWidget(fit)
+        fit_layout.addStretch(1)
+        self._build_catalog(catalog_tab)
+        # catalogue, installed and compatible stay three separate things (plan CFA4-NVIDIA-BUILD-MODEL-MANAGER-001 E2)
+        self.tabs.addTab(catalog_tab, tr("Catalog"))
+        self.tabs.addTab(fit_tab, tr("Compatibility"))
+        self.tabs.addTab(storage_tab, tr("Storage"))
 
         self.status = QLabel("")
         self.status.setObjectName("modelManager.status")
@@ -147,6 +163,82 @@ class ModelManagerDialog(QDialog):
         close.clicked.connect(self.close)
         root.addWidget(close)
         self.refresh()
+
+    def _build_catalog(self, tab: QWidget) -> None:
+        v = QVBoxLayout(tab)
+        row = QHBoxLayout()
+        self.catalog_path = QLineEdit()
+        self.catalog_path.setObjectName("modelManager.catalog.path")
+        self.catalog_browse = QPushButton(tr("Browse…"))
+        self.catalog_browse.setObjectName("modelManager.catalog.browse")
+        self.catalog_browse.clicked.connect(self._browse_catalog)
+        self.catalog_import = QPushButton(tr("Import snapshot"))
+        self.catalog_import.setObjectName("modelManager.catalog.import")
+        self.catalog_import.clicked.connect(self.run_catalog_import)
+        row.addWidget(self.catalog_path, 1)
+        row.addWidget(self.catalog_browse)
+        row.addWidget(self.catalog_import)
+        v.addLayout(row)
+        frow = QHBoxLayout()
+        self.catalog_text = QLineEdit()
+        self.catalog_text.setObjectName("modelManager.catalog.search")
+        self.catalog_text.returnPressed.connect(self.run_catalog_list)
+        self.catalog_find = QPushButton(tr("Search"))
+        self.catalog_find.setObjectName("modelManager.catalog.find")
+        self.catalog_find.clicked.connect(self.run_catalog_list)
+        frow.addWidget(self.catalog_text, 1)
+        frow.addWidget(self.catalog_find)
+        v.addLayout(frow)
+        self.catalog_list = QListWidget()
+        self.catalog_list.setObjectName("modelManager.catalog.entries")
+        v.addWidget(self.catalog_list, 1)
+        self.catalog_info = QLabel("")
+        self.catalog_info.setObjectName("modelManager.catalog.info")
+        self.catalog_info.setWordWrap(True)
+        v.addWidget(self.catalog_info)
+        self._catalog_rows: list[dict[str, Any]] = []
+
+    def _browse_catalog(self) -> None:
+        name, _ = QFileDialog.getOpenFileName(self, tr("Browse…"), "", "JSON (*.json)")
+        if name:
+            self.catalog_path.setText(name)
+
+    def run_catalog_import(self) -> None:
+        path = self.catalog_path.text().strip()
+        if not path:
+            return
+
+        def done(reply: Any, _b: bytes | None) -> None:
+            r = reply if isinstance(reply, dict) else {}
+            self.status.setText(
+                fmt("Catalog imported: {n} entries.", n=r.get("entries", 0))
+                + (" " + str(r["note"]) if r.get("note") else "")
+            )
+            self.run_catalog_list()
+
+        self.engine.execute("models.catalog.import", {"path": path}, on_reply=done, on_error=self._failed)
+
+    def run_catalog_list(self) -> None:
+        params: dict[str, Any] = {}
+        if self.catalog_text.text().strip():
+            params["text"] = self.catalog_text.text().strip()
+        self.engine.execute("models.catalog.list", params, on_reply=self._got_catalog, on_error=self._failed)
+
+    def _got_catalog(self, reply: Any, _blob: bytes | None) -> None:
+        r = reply if isinstance(reply, dict) else {}
+        self._catalog_rows = [e for e in r.get("entries", []) if isinstance(e, dict)]
+        self.catalog_list.clear()
+        if not r.get("imported"):
+            self.catalog_info.setText(tr("No catalog imported yet."))
+            return
+        for e in self._catalog_rows:
+            line = str(e.get("name", e.get("upstreamId", "")))
+            lic = e.get("license")
+            line += "  [" + (str(lic.get("id")) if isinstance(lic, dict) and lic.get("id") else "?") + "]"
+            if e.get("stale"):
+                line += "  \u26a0"
+            self.catalog_list.addItem(line)
+        self.catalog_info.setText(fmt("Catalog imported: {n} entries.", n=r.get("total", 0)))
 
     def _failed(self, message: str) -> None:
         self.status.setText(message)
@@ -245,12 +337,21 @@ class ModelManagerDialog(QDialog):
             "vramGb": self.vram.value(),
             "cpuCores": self.cores.value(),
             "verdict": self.verdict.text(),
+            "tab": self.tabs.currentIndex(),
+            "catalogPath": self.catalog_path.text(),
+            "catalogSearch": self.catalog_text.text(),
+            "catalog": [str(e.get("upstreamId", "")) for e in self._catalog_rows],
         }
 
     def set_ui_state(self, patch: dict[str, Any]) -> None:
         for key, widget in (("path", self.path), ("hash", self.model_hash), ("model", self.model)):
             if key in patch:
                 widget.setText(str(patch[key]))
+        for key, widget in (("catalogPath", self.catalog_path), ("catalogSearch", self.catalog_text)):
+            if key in patch:
+                widget.setText(str(patch[key]))
+        if "tab" in patch:
+            self.tabs.setCurrentIndex(int(patch["tab"]))
         for key, spin in (("ramGb", self.ram), ("vramGb", self.vram)):
             if key in patch:
                 spin.setValue(float(patch[key]))

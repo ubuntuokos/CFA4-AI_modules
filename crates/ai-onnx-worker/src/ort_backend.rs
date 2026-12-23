@@ -2,8 +2,21 @@
 //!
 //! The `ort` crate is pinned to one release candidate and loads `libonnxruntime` at run time from
 //! `ORT_DYLIB_PATH`: nothing is downloaded or linked at build time. The worker has no `unsafe` of its own.
+//!
+//! The library is checked before it is loaded (X2): its SHA-256 must equal `ORT_DYLIB_SHA256`
+//! (`packaging/onnxruntime-version.env`, `CFA4_ONNXRUNTIME_LIB_SHA256`). The file is opened once, hashed
+//! through that handle and loaded through `/proc/self/fd/N` of the same handle, so the checked file is
+//! the loaded file (no check-then-use gap on the path).
 
+/// Largest library accepted, in bytes.
+const MAX_LIB_BYTES: u64 = 512 * 1024 * 1024;
+
+use std::fs::File;
+use std::io::Read;
+use std::os::fd::AsRawFd;
 use std::sync::OnceLock;
+
+use sha2::{Digest, Sha256};
 
 use ort::environment::Environment;
 use ort::session::Session;
@@ -16,10 +29,46 @@ fn init() -> Result<&'static Environment, String> {
     ENVIRONMENT
         .get_or_init(|| {
             let path = std::env::var_os("ORT_DYLIB_PATH").ok_or("ORT_DYLIB_PATH is not set")?;
-            ort::init_from(path).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())
+            let want = std::env::var("ORT_DYLIB_SHA256").map_err(|_| "ORT_DYLIB_SHA256 is not set (the pinned hash of the library)".to_string())?;
+            let lib = open_checked(std::path::Path::new(&path), &want)?;
+            let handle = format!("/proc/self/fd/{}", lib.as_raw_fd());
+            let env = ort::init_from(handle).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string());
+            drop(lib);
+            env
         })
         .as_ref()
         .map_err(Clone::clone)
+}
+
+/// Opens the library and checks its size and SHA-256 through the same handle.
+fn open_checked(path: &std::path::Path, want: &str) -> Result<File, String> {
+    if want.len() != 64 || !want.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return Err("ORT_DYLIB_SHA256 must be 64 lowercase hex characters".into());
+    }
+    let mut file = File::open(path).map_err(|e| format!("the ONNX Runtime library cannot be opened: {e}"))?;
+    let meta = file.metadata().map_err(|e| format!("the ONNX Runtime library: {e}"))?;
+    if !meta.is_file() || meta.len() > MAX_LIB_BYTES {
+        return Err("the ONNX Runtime library is not a regular file or is too large".into());
+    }
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 1 << 16];
+    let mut total: u64 = 0;
+    loop {
+        let n = file.read(&mut buf).map_err(|e| format!("the ONNX Runtime library: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        total = total.saturating_add(n as u64);
+        if total > MAX_LIB_BYTES {
+            return Err("the ONNX Runtime library is too large".into());
+        }
+        hasher.update(&buf[..n]);
+    }
+    let got: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if got != want {
+        return Err("the ONNX Runtime library does not match its pinned SHA-256".into());
+    }
+    Ok(file)
 }
 
 /// A loaded model on ONNX Runtime.
