@@ -5165,6 +5165,7 @@ export.summary	Low	madal
 	{n}: {start} s, {dur} s long	{n}: {start} s, pikkus {dur} s
 	Activate Skill	Aktiveeri skill
 	Deactivate Skill	Deaktiveeri skill
+	Delete Skill	Kustuta skill
 	Evaluate Skill Gate	Hinda skilli kvaliteedivärav
 	Import Skill…	Impordi skill…
 	List Skills	Loetle skillid

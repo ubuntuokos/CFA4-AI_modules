@@ -5166,6 +5166,7 @@ export.summary	Low	žema
 	{n}: {start} s, {dur} s long	{n}: {start} s, trukmė {dur} s
 	Activate Skill	Aktyvuoti skill
 	Deactivate Skill	Išjungti skill
+	Delete Skill	Ištrinti skill
 	Evaluate Skill Gate	Įvertinti skill kokybės vartus
 	Import Skill…	Importuoti skill…
 	List Skills	Rodyti skill sąrašą

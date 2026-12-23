@@ -5163,6 +5163,7 @@ export.summary	Low	низак
 	{n}: {start} s, {dur} s long	{n}: {start} s, дужина {dur} s
 	Activate Skill	Активирај скил
 	Deactivate Skill	Деактивирај скил
+	Delete Skill	Избриши скил
 	Evaluate Skill Gate	Процени капију квалитета скила
 	Import Skill…	Увези скил…
 	List Skills	Прикажи скилове

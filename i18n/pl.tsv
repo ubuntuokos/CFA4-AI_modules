@@ -5163,6 +5163,7 @@ export.summary	Low	niska
 	{n}: {start} s, {dur} s long	{n}: {start} s, długość {dur} s
 	Activate Skill	Aktywuj skill
 	Deactivate Skill	Dezaktywuj skill
+	Delete Skill	Usuń skill
 	Evaluate Skill Gate	Oceń bramkę jakości skilla
 	Import Skill…	Importuj skill…
 	List Skills	Wyświetl skille

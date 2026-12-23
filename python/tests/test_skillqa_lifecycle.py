@@ -155,3 +155,47 @@ def test_scan_record_flag_appends(tmp_path: Path) -> None:
     assert registry.last_scan(directory) is None
     registry.record_scan(directory, {"coverage": "complete", "incomplete": False, "findings": []})
     assert registry.last_scan(directory) is not None
+
+
+def test_delete_needs_confirm_and_leaves_no_content_only_a_tombstone(tmp_path: Path, sink: Sink) -> None:
+    sha, reg, directory = make(tmp_path)
+    r = run("delete", sha, reg)
+    assert r["code"] == "SKILL_CONFIRM_REQUIRED" and directory.is_dir() and sink.events == []
+    r = run("delete", sha, reg, "--confirm", "--reason", "owner request")
+    assert r["ok"] and r["data"]["state"] == "deleted" and r["data"]["previous_state"] == "imported"
+    assert not directory.exists()
+    # the audit row carries the hash and the event, never the content
+    action, subject, _, change, _ = sink.events[-1]
+    assert (action, subject) == ("skill.deleted", sha) and change["to"] == "deleted"
+    tomb = (Path(reg) / ".deleted" / "tombstones.jsonl").read_text(encoding="utf-8")
+    assert sha in tomb and "demo" not in tomb and GOOD[:20] not in tomb
+    assert cli.run(["list", "--registry", reg, "--json"])["data"]["skills"] == []
+    assert run("report", sha, reg)["code"] == "SKILL_UNKNOWN_ID"
+
+
+def test_an_active_skill_cannot_be_deleted_until_it_is_deactivated(tmp_path: Path, sink: Sink) -> None:
+    sha, reg, directory = make(tmp_path)
+    evidence(directory)
+    run("gate", sha, reg)
+    assert run("activate", sha, reg, "--confirm")["ok"]
+    assert run("delete", sha, reg, "--confirm")["code"] == "SKILL_BAD_TRANSITION" and directory.is_dir()
+    assert run("deactivate", sha, reg)["ok"]
+    assert run("delete", sha, reg, "--confirm")["ok"] and not directory.exists()
+
+
+def test_dead_audit_deletes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sha, reg, directory = make(tmp_path)
+    monkeypatch.setattr(audit, "default_sink", lambda: DeadSink())
+    assert run("delete", sha, reg, "--confirm")["code"] == "AUDIT_UNAVAILABLE"
+    assert directory.is_dir() and not (Path(reg) / ".deleted").exists()
+
+
+def test_a_symlinked_registry_entry_is_never_followed(tmp_path: Path, sink: Sink) -> None:
+    sha, reg, directory = make(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("x")
+    moved = directory.rename(tmp_path / "real")
+    directory.symlink_to(moved)
+    r = run("delete", sha, reg, "--confirm")
+    assert r["ok"] is False and (outside / "keep.txt").is_file() and moved.is_dir()

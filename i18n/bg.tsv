@@ -5166,6 +5166,7 @@ export.summary	Low	ниско
 	{n}: {start} s, {dur} s long	{n}: {start} s, дължина {dur} s
 	Activate Skill	Активиране на скил
 	Deactivate Skill	Деактивиране на скил
+	Delete Skill	Изтриване на скил
 	Evaluate Skill Gate	Оценка на контролната точка на скила
 	Import Skill…	Импортиране на скил…
 	List Skills	Списък на скиловете

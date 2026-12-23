@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -34,6 +35,8 @@ from PySide6.QtWidgets import (
 from .i18n import fmt, tr
 
 GIB = 1024**3
+# the label the engine gives a ``models.download`` job
+DOWNLOAD_PREFIX = "Download model "
 
 
 def verdict_text(verdict: Any) -> str:
@@ -150,7 +153,10 @@ class ModelManagerDialog(QDialog):
         fit_layout.addStretch(1)
         self._build_catalog(catalog_tab)
         # catalogue, installed and compatible stay three separate things (plan CFA4-NVIDIA-BUILD-MODEL-MANAGER-001 E2)
+        downloads_tab = QWidget()
+        self._build_downloads(downloads_tab)
         self.tabs.addTab(catalog_tab, tr("Catalog"))
+        self.tabs.addTab(downloads_tab, tr("Download"))
         self.tabs.addTab(fit_tab, tr("Compatibility"))
         self.tabs.addTab(storage_tab, tr("Storage"))
 
@@ -163,6 +169,7 @@ class ModelManagerDialog(QDialog):
         close.clicked.connect(self.close)
         root.addWidget(close)
         self.refresh()
+        self.run_downloads_refresh()
 
     def _build_catalog(self, tab: QWidget) -> None:
         v = QVBoxLayout(tab)
@@ -197,6 +204,71 @@ class ModelManagerDialog(QDialog):
         self.catalog_info.setWordWrap(True)
         v.addWidget(self.catalog_info)
         self._catalog_rows: list[dict[str, Any]] = []
+
+    def _build_downloads(self, tab: QWidget) -> None:
+        """The download jobs of ``models.download`` (plan 6f, E2b): the lap only reads ``jobs.list`` and cancels with ``jobs.cancel``."""
+        v = QVBoxLayout(tab)
+        self.download_list = QListWidget()
+        self.download_list.setObjectName("modelManager.downloads.list")
+        v.addWidget(self.download_list, 1)
+        row = QHBoxLayout()
+        self.download_refresh = QPushButton(tr("Refresh"))
+        self.download_refresh.setObjectName("modelManager.downloads.refresh")
+        self.download_refresh.clicked.connect(self.run_downloads_refresh)
+        self.download_cancel = QPushButton(tr("Cancel"))
+        self.download_cancel.setObjectName("modelManager.downloads.cancel")
+        self.download_cancel.clicked.connect(self.run_download_cancel)
+        row.addWidget(self.download_refresh)
+        row.addWidget(self.download_cancel)
+        row.addStretch(1)
+        v.addLayout(row)
+        self._downloads: list[dict[str, Any]] = []
+        self._timer = QTimer(self)
+        self._timer.setInterval(2000)
+        self._timer.timeout.connect(self.run_downloads_refresh)
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802 (Qt override)
+        super().showEvent(event)
+        self._timer.start()
+
+    def hideEvent(self, event: Any) -> None:  # noqa: N802 (Qt override)
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def run_downloads_refresh(self) -> None:
+        self.engine.execute("jobs.list", {}, on_reply=self._got_downloads, on_error=self._failed)
+
+    def _got_downloads(self, reply: Any, _blob: bytes | None) -> None:
+        jobs = [j for j in (reply if isinstance(reply, list) else []) if isinstance(j, dict)]
+        self._downloads = [j for j in jobs if str(j.get("label", "")).startswith(DOWNLOAD_PREFIX)]
+        keep = self.download_list.currentRow()
+        self.download_list.clear()
+        for j in self._downloads:
+            result = j.get("result")
+            error = result.get("error") if isinstance(result, dict) else None
+            if error == "cancelled":
+                state = tr("Cancelled")
+            elif error:
+                state = tr("Failed")
+            elif j.get("finished"):
+                state = tr("Done")
+            else:
+                state = tr("Running")
+            pct = round(float(j.get("progress") or 0.0) * 100)
+            self.download_list.addItem(f"{str(j.get('label', ''))[len(DOWNLOAD_PREFIX) :]}  {state}  {pct}%")
+        if 0 <= keep < self.download_list.count():
+            self.download_list.setCurrentRow(keep)
+
+    def run_download_cancel(self) -> None:
+        row = self.download_list.currentRow()
+        if not 0 <= row < len(self._downloads):
+            return
+        job = self._downloads[row].get("id")
+        if job is None or self._downloads[row].get("finished"):
+            return
+        self.engine.execute(
+            "jobs.cancel", {"job": job}, on_reply=lambda _r, _b: self.run_downloads_refresh(), on_error=self._failed
+        )
 
     def _browse_catalog(self) -> None:
         name, _ = QFileDialog.getOpenFileName(self, tr("Browse…"), "", "JSON (*.json)")
@@ -245,6 +317,7 @@ class ModelManagerDialog(QDialog):
 
     def refresh(self) -> None:
         self.engine.execute("models.stores", {}, on_reply=self._got_stores, on_error=self._failed)
+        self.run_downloads_refresh()
 
     def _got_stores(self, reply: Any, _blob: bytes | None) -> None:
         reply = reply if isinstance(reply, dict) else {}
@@ -338,6 +411,7 @@ class ModelManagerDialog(QDialog):
             "cpuCores": self.cores.value(),
             "verdict": self.verdict.text(),
             "tab": self.tabs.currentIndex(),
+            "downloads": [str(j.get("label", ""))[len(DOWNLOAD_PREFIX) :] for j in self._downloads],
             "catalogPath": self.catalog_path.text(),
             "catalogSearch": self.catalog_text.text(),
             "catalog": [str(e.get("upstreamId", "")) for e in self._catalog_rows],

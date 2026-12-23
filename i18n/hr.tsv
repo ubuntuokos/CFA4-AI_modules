@@ -5165,6 +5165,7 @@ export.summary	Low	niska
 	{n}: {start} s, {dur} s long	{n}: {start} s, duljina {dur} s
 	Activate Skill	Aktiviraj skill
 	Deactivate Skill	Deaktiviraj skill
+	Delete Skill	Izbriši skill
 	Evaluate Skill Gate	Procijeni kontrolnu točku kvalitete skilla
 	Import Skill…	Uvezi skill…
 	List Skills	Prikaži skillove

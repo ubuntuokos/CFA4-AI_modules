@@ -5163,6 +5163,7 @@ export.summary	Low	nízká
 	{n}: {start} s, {dur} s long	{n}: {start} s, délka {dur} s
 	Activate Skill	Aktivovat skill
 	Deactivate Skill	Deaktivovat skill
+	Delete Skill	Smazat skill
 	Evaluate Skill Gate	Vyhodnotit bránu kvality skillu
 	Import Skill…	Importovat skill…
 	List Skills	Vypsat skilly

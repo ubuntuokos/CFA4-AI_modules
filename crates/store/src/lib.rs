@@ -408,6 +408,9 @@ pub mod testdb;
 mod pg2_gate;
 
 #[cfg(test)]
+mod ctx_schema_tests;
+
+#[cfg(test)]
 mod error_tests {
     use super::*;
 

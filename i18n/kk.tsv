@@ -5165,6 +5165,7 @@ export.summary	Low	төмен
 	{n}: {start} s, {dur} s long	{n}: {start} с, ұзақтығы {dur} с
 	Activate Skill	Skill-ді белсендіру
 	Deactivate Skill	Skill-ді өшіру
+	Delete Skill	Skill-ді жою
 	Evaluate Skill Gate	Skill сапа қақпасын бағалау
 	Import Skill…	Skill импорттау…
 	List Skills	Skill тізімі

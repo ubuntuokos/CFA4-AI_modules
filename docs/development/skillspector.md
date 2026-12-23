@@ -16,7 +16,7 @@ A skill nem telepíti és nem futtatja a célkódot, nem írja át a célkönyvt
 - SkillSpector 2.13.7, rögzített commit és hash-zárolt függőségek.
 - Claude Code projekt-skill útvonala: `.claude/skills/cfa4-skill-review/SKILL.md`.
 
-A SkillSpector nem CFA4 futásidejű vagy kiadási függőség. Nincs telepítve rendszer-Pythonba, nem kerül a CFA4 .deb/Flatpak/AppImage/tar csomagokba, és nem változtatja meg a CFA4 vagy az upstream szülőprojekt telepítéseit.
+A SkillSpector futtatókörnyezete (a venv) nincs telepítve rendszer-Pythonba, és **egyik CFA4-csomagba sem kerül bele**; nem változtatja meg a CFA4 vagy az upstream szülőprojekt telepítéseit. Ez a fejezet a fejlesztői használatot írja le. A termékben (SKILLEVALUATOR-001 FINAL 1.3, 15. fejezet) a csomagok csak a telepítőt (`install-scanner`), a hash-zárolt függőséglistákat és a licencfájlokat hordozzák; a SkillSpector a felhasználó kérésére települ (lásd „Csomagolt telepítés” alább).
 
 ## Kifejezett telepítés
 
@@ -85,4 +85,16 @@ A CLI a NVIDIA SkillSpector v2.13.7 kiadását rögzíti (tag commit: c323ad4c43
 
 A frissítés külön PR-ban történt (FINAL 1.2 D-Q5). Változások: hash-zárolt függőségek a telepítőben, rögzített commit `c323ad4c43e3c8f2de051572cc25b2711d11e648`, új verziót váró runner és teszt. A D0 mérése szerint (3.13 és 3.14) a 2.13.7 a `cfa4-elephant` skillre `SAFE`/`complete_with_caveats` eredményt ad, míg a 2.13.2 `CAUTION`/`partial`-t; a JSON-szerkezet eltérhet, az adapter (D3) ezért a lefedettségi mezőkre épül.
 
-**Még nincs lefuttatva:** a tényleges telepítés és a felhős validáció (a fenti 2026-10-30 táblához hasonló) a szerzői munkamenetből nem volt elvégezhető, mert az NVIDIA/SkillSpector tárolóhoz nincs hozzáférés. A beolvasztás előtt egy hozzáféréssel rendelkező munkamenetben kell futtatni: `bash scripts/dev/install-skillspector.sh`, majd a `scan` a két példa skillen.
+**Validálva (2026-12-20, PK-0):** a telepítés és a két példa skill vizsgálata nyilvános klónból lefutott (Ubuntu 24.04, Python 3.13): a `v2.13.7` címke a rögzített commitra mutat, a `pip check` tiszta, a `scan` eredménye `complete_with_caveats` (1, illetve 0 találat), egyezik a D0 méréssel. A célgép (Ubuntu 26.04) mérései a `docs/development/deferred-physical-tests.md` soraiban várnak.
+
+## Csomagolt telepítés (PK-2, PK-3, PK-5)
+
+A CFA4-csomagokban (deb, tar.gz, AppImage, Flatpak) a `lib/cfa4/skills/install-scanner` telepíti a SkillSpectort **a felhasználó kérésére**; a futtatókörnyezet sosem része a csomagnak.
+
+- **Online:** `install-scanner` (a rögzített commitot tölti le, a forrás SHA-256-ját ellenőrzi, `--require-hashes` mellett telepít).
+- **Offline:** előbb `install-scanner --prepare-wheelhouse DIR` egy hálózattal rendelkező gépen, majd `install-scanner --wheelhouse DIR`; a második nem használ hálózatot és nincs tartalék letöltés.
+- **Eltávolítás:** `install-scanner --remove 2.13.7` csak a telepítő által létrehozott (`.cfa4-managed` jelölésű) könyvtárat törli.
+- **Licenc:** a SkillSpector licence és értesítései, valamint a függőségleltár a `usr/share/doc/cfa4/skillspector/` alatt van (három függőség MPL-2.0: certifi, orjson, pathspec).
+- **A csomag eltávolítása** a rendszerfájlokat törli, a felhasználói adatot (registry, scanner) nem; a megőrzés a felhasználó döntése.
+- **Registry-tartalom törlése:** `skill.delete` (`confirm: true`, opcionális `reason`). Először auditsor készül (az elem hash-e és az esemény, tartalom nélkül; audit nélkül a törlés nem fut le), majd a skill teljes registry-bejegyzése (tartalom, jelentések, állapotnapló) törlődik; csak egy tartalom nélküli sírkő marad a `.deleted/tombstones.jsonl` fájlban (hash, idő, szereplő típusa, korábbi állapot). Aktív skill nem törölhető: előbb ki kell kapcsolni.
+- **Nyelv:** a parancscímkék és a hibaszövegek minden teljes nyelven fordítva vannak (`i18n/<nyelv>.tsv`).

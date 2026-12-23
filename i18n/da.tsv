@@ -5165,6 +5165,7 @@ export.summary	Low	lav
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lang
 	Activate Skill	Aktivér skill
 	Deactivate Skill	Deaktivér skill
+	Delete Skill	Slet skill
 	Evaluate Skill Gate	Evaluer skillens kvalitetsport
 	Import Skill…	Importér skill…
 	List Skills	Vis skills

@@ -22,10 +22,10 @@ pub const MAP_NAME: &str = "cfa4map";
 const SOCKET_DIR: &str = "/var/run/postgresql";
 
 /// Schemas from the plan's map (§4.2). PG-1 creates the roles only; other phases own the DDL.
-const SCHEMAS: &[&str] = &["backlot", "cfa4_audit", "cfa4_files", "tasks", "ai", "cache", "mi", "registry", "train", "cfa4_store"];
+const SCHEMAS: &[&str] = &["backlot", "cfa4_audit", "cfa4_files", "tasks", "ai", "cache", "mi", "registry", "train", "ctx", "cfa4_store"];
 
 /// Owners that create objects from this crate's migrations, so they need CREATE on the database.
-const MIGRATE_SCHEMAS: &[&str] = &["tasks", "ai", "cache", "mi", "train", "cfa4_store"];
+const MIGRATE_SCHEMAS: &[&str] = &["tasks", "ai", "cache", "mi", "train", "ctx", "cfa4_store"];
 
 pub struct SetupOptions {
     /// Config home. The file is `<config_dir>/cfa4/db.toml`.
@@ -110,6 +110,9 @@ pub fn run(options: &SetupOptions) -> Result<SetupReport, SetupError> {
     }
 
     if ensure_roles(cluster.port)? {
+        changed = true;
+    }
+    if ensure_extensions(cluster.port)? {
         changed = true;
     }
     let shown = psql(cluster.port, "SHOW listen_addresses")?;
@@ -294,14 +297,38 @@ fn ensure_roles(port: u16) -> Result<bool, SetupError> {
     Ok(changed)
 }
 
+/// Extensions the work history search uses (plan CFA4-APP-CONTEXT-MODE-001, D-L3). Neither is a
+/// numbered migration step and neither is created by the application role: the superuser does it
+/// here, in the `public` schema of the `cfa4` database, idempotently. A cluster whose server
+/// package lacks one of them is not an error: the search degrades to `ILIKE` (D-L4).
+const EXTENSIONS: &[&str] = &["pg_trgm", "unaccent"];
+
+fn ensure_extensions(port: u16) -> Result<bool, SetupError> {
+    let mut changed = false;
+    let have = psql_in(port, DATABASE, "SELECT extname FROM pg_extension")?;
+    let available = psql_in(port, DATABASE, "SELECT name FROM pg_available_extensions")?;
+    for name in EXTENSIONS {
+        if have.lines().any(|line| line == *name) || !available.lines().any(|line| line == *name) {
+            continue;
+        }
+        psql_in(port, DATABASE, &format!("CREATE EXTENSION IF NOT EXISTS {} SCHEMA public", checked_ident(name)?))?;
+        changed = true;
+    }
+    Ok(changed)
+}
+
 fn checked_ident(name: &str) -> Result<&str, SetupError> {
     if is_pg_ident(name) { Ok(name) } else { Err(SetupError::new(ErrorCode::DbSetupFailed, format!("refusing identifier {name}"))) }
 }
 
 fn psql(port: u16, sql: &str) -> Result<String, SetupError> {
+    psql_in(port, "postgres", sql)
+}
+
+fn psql_in(port: u16, database: &str, sql: &str) -> Result<String, SetupError> {
     let port = port.to_string();
     let mut cmd = Command::new("runuser");
-    cmd.args(["-u", "postgres", "--", "psql", "-X", "-v", "ON_ERROR_STOP=1", "-At", "-h", SOCKET_DIR, "-p", &port, "-d", "postgres", "-c", sql]);
+    cmd.args(["-u", "postgres", "--", "psql", "-X", "-v", "ON_ERROR_STOP=1", "-At", "-h", SOCKET_DIR, "-p", &port, "-d", database, "-c", sql]);
     cmd.env("LC_ALL", "C");
     let out = output(&mut cmd)?;
     if !out.status.success() {

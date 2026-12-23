@@ -5163,6 +5163,7 @@ export.summary	Low	laag
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lang
 	Activate Skill	Skill activeren
 	Deactivate Skill	Skill deactiveren
+	Delete Skill	Skill verwijderen
 	Evaluate Skill Gate	Kwaliteitspoort van skill evalueren
 	Import Skill…	Skill importeren…
 	List Skills	Skills weergeven

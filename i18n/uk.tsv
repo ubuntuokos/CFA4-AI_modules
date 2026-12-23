@@ -5146,6 +5146,7 @@
 	{n}: {start} s, {dur} s long	{n}: {start} с, тривалість {dur} с
 	Activate Skill	Активувати скіл
 	Deactivate Skill	Деактивувати скіл
+	Delete Skill	Видалити скіл
 	Evaluate Skill Gate	Оцінити шлюз якості скіла
 	Import Skill…	Імпортувати скіл…
 	List Skills	Список скілів
