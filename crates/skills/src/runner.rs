@@ -7,7 +7,7 @@
 
 use std::io::Read;
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
@@ -37,21 +37,44 @@ impl RunnerSpec {
         Self { python: python.into(), python_path: None, env: Vec::new(), timeout: Duration::from_secs(120), max_output: DEFAULT_MAX_OUTPUT }
     }
 
-    /// The spec from the environment: `CFA4_SKILLQA_PYTHON` (else `.venv/bin/python` under the
-    /// current directory), `CFA4_SKILLQA_PYTHONPATH`, and the registry location variables.
+    /// The spec from the environment: `CFA4_SKILLQA_PYTHON`, `CFA4_SKILLQA_PYTHONPATH`, and the registry
+    /// location variables. Without them: a checkout's `.venv/bin/python`, else an installed package's
+    /// system `/usr/bin/python3` with `cfa4_devtools` in `<exe dir>/../lib/cfa4/python` (deb, tar, AppImage
+    /// and Flatpak all keep `bin/` and `lib/cfa4/python/` side by side, PK-1).
     pub fn from_env() -> Result<Self, SkillsError> {
-        let python = match std::env::var_os("CFA4_SKILLQA_PYTHON") {
-            Some(p) if !p.is_empty() => PathBuf::from(p),
+        let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
+        Self::resolve(
+            std::env::var_os("CFA4_SKILLQA_PYTHON").filter(|p| !p.is_empty()).map(PathBuf::from),
+            std::env::var_os("CFA4_SKILLQA_PYTHONPATH").filter(|p| !p.is_empty()).map(PathBuf::from),
+            std::env::current_dir().ok(),
+            exe_dir,
+            Path::new("/usr/bin/python3"),
+        )
+    }
+
+    /// The choice behind [`Self::from_env`], with its inputs given (so it is testable).
+    fn resolve(
+        python: Option<PathBuf>,
+        python_path: Option<PathBuf>,
+        cwd: Option<PathBuf>,
+        exe_dir: Option<PathBuf>,
+        system_python: &Path,
+    ) -> Result<Self, SkillsError> {
+        let venv = cwd.map(|c| c.join(".venv/bin/python")).filter(|p| p.is_file());
+        let packaged = exe_dir.map(|d| d.join("../lib/cfa4/python")).filter(|p| p.join("cfa4_devtools").is_dir());
+        let python = match (python, venv, &packaged) {
+            (Some(p), _, _) => p,
+            (None, Some(v), _) => v,
+            (None, None, Some(_)) if system_python.is_file() => system_python.to_path_buf(),
             _ => {
-                let cwd = std::env::current_dir().map_err(|e| SkillsError::Crashed(format!("no current directory: {e}")))?;
-                cwd.join(".venv/bin/python")
+                return Err(SkillsError::Crashed("no Python for the skill entry point (set CFA4_SKILLQA_PYTHON; a checkout needs .venv/bin/python)".into()));
             }
         };
         if !python.is_file() {
             return Err(SkillsError::Crashed(format!("the project Python is not at {} (set CFA4_SKILLQA_PYTHON)", python.display())));
         }
         let mut spec = Self::new(python);
-        spec.python_path = std::env::var_os("CFA4_SKILLQA_PYTHONPATH").filter(|p| !p.is_empty()).map(PathBuf::from);
+        spec.python_path = python_path.or(packaged);
         for key in ["HOME", "XDG_DATA_HOME", "CFA4_SKILLS_HOME", "CFA4_SKILLQA_SCANNER"] {
             if let Ok(v) = std::env::var(key) {
                 spec.env.push((key.to_string(), v));
@@ -116,6 +139,47 @@ pub fn run(spec: &RunnerSpec, args: &[String]) -> Result<Envelope, SkillsError> 
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    fn touch(path: &Path) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "").unwrap();
+    }
+
+    #[test]
+    fn resolve_prefers_the_explicit_python_then_the_checkout_venv_then_the_package() {
+        let t = tempfile::tempdir().unwrap();
+        let (cwd, exe, sys) = (t.path().join("cwd"), t.path().join("usr/bin"), t.path().join("sys-python3"));
+        touch(&sys);
+        touch(&exe.join("../lib/cfa4/python/cfa4_devtools/__init__.py"));
+        let explicit = t.path().join("explicit-python");
+        touch(&explicit);
+        // 1. explicit
+        let s = RunnerSpec::resolve(Some(explicit.clone()), None, Some(cwd.clone()), Some(exe.clone()), &sys).unwrap();
+        assert_eq!(s.python, explicit);
+        // 2. no env, no venv, installed package: system python and the packaged library
+        let s = RunnerSpec::resolve(None, None, Some(cwd.clone()), Some(exe.clone()), &sys).unwrap();
+        assert_eq!(s.python, sys);
+        assert_eq!(s.python_path, Some(exe.join("../lib/cfa4/python")));
+        // 3. a checkout venv wins over the package
+        touch(&cwd.join(".venv/bin/python"));
+        let s = RunnerSpec::resolve(None, None, Some(cwd.clone()), Some(exe.clone()), &sys).unwrap();
+        assert_eq!(s.python, cwd.join(".venv/bin/python"));
+        // an explicit PYTHONPATH replaces the packaged one
+        let s = RunnerSpec::resolve(None, Some(PathBuf::from("/x")), Some(cwd), Some(exe), &sys).unwrap();
+        assert_eq!(s.python_path, Some(PathBuf::from("/x")));
+    }
+
+    #[test]
+    fn resolve_fails_closed_without_any_python_or_package() {
+        let t = tempfile::tempdir().unwrap();
+        let sys = t.path().join("sys-python3");
+        touch(&sys);
+        // a system python alone (no packaged cfa4_devtools next to the binary) is not enough
+        let r = RunnerSpec::resolve(None, None, Some(t.path().join("cwd")), Some(t.path().join("bin")), &sys);
+        assert!(matches!(r, Err(SkillsError::Crashed(_))));
+        let r = RunnerSpec::resolve(Some(t.path().join("missing")), None, None, None, &sys);
+        assert!(matches!(r, Err(SkillsError::Crashed(_))));
+    }
 
     /// A fake "python": a shell script that ignores the module arguments and runs `body`.
     fn fake(dir: &std::path::Path, body: &str) -> RunnerSpec {

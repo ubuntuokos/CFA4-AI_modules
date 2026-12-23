@@ -104,6 +104,7 @@ modules:
       - find /app/lib/cfa4/python -name __pycache__ -type d -prune -exec rm -rf {} +
       - mkdir -p /app/lib/cfa4/python/cfa4_qt/i18n && cp i18n/*.tsv i18n/*.tsv.attribution /app/lib/cfa4/python/cfa4_qt/i18n/
       - mkdir -p /app/lib/cfa4/python/cfa4_qt/credits && cp contributors/contributors.json contributors/people.toml /app/lib/cfa4/python/cfa4_qt/credits/
+      - bash packaging/linux/stage-skillqa.sh . /app
       - python3 packaging/linux/stage-pyside6.py --wheels pyside6-wheels --licences gnu-licences --dest /app/lib/cfa4/pyside6 --doc /app/share/doc/cfa4/pyside6
       - install -Dm644 packaging/linux/io.github.ubuntuokos.cfa4.mime.xml /app/share/mime/packages/io.github.ubuntuokos.cfa4.xml
       - mkdir -p /app/share/icons && cp -R assets/cfa4/hicolor /app/share/icons/
