@@ -295,7 +295,7 @@ fn fields(value: Value) -> Map<String, Value> {
     }
 }
 
-fn emit(chain: &mut AuditChain, journal: &mut dyn JobJournal, action: &str, value: Value) -> Result<(), AiJobsError> {
+pub(crate) fn emit(chain: &mut AuditChain, journal: &mut dyn JobJournal, action: &str, value: Value) -> Result<(), AiJobsError> {
     let event = chain.next(action, fields(value))?;
     journal.audit(&event);
     Ok(())

@@ -147,10 +147,21 @@ mod tests {
         std::fs::write(&script, "#!/bin/sh\nsleep 5\n").expect("write script");
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
         let started = Instant::now();
-        let r = phonemize_sentence(script.to_str().expect("utf-8 path"), "hu", "a", Duration::from_millis(200));
+        // A parallel test may fork while the script's write handle is still open, which makes the
+        // first exec fail with ETXTBSY ("Text file busy"); that is a test-setup race, so retry it.
+        let mut r = phonemize_sentence(script.to_str().expect("utf-8 path"), "hu", "a", Duration::from_millis(200));
+        for _ in 0..20 {
+            match &r {
+                Err(EspeakError::Spawn(m)) if m.contains("Text file busy") => {
+                    std::thread::sleep(Duration::from_millis(50));
+                    r = phonemize_sentence(script.to_str().expect("utf-8 path"), "hu", "a", Duration::from_millis(200));
+                }
+                _ => break,
+            }
+        }
         let _ = std::fs::remove_dir_all(&dir);
         assert!(matches!(r, Err(EspeakError::Timeout)), "{r:?}");
-        assert!(started.elapsed() < Duration::from_secs(3));
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     /// Golden file test against the real program; skipped when espeak-ng is not installed.

@@ -124,6 +124,12 @@ pub enum AiJobsError {
     /// The model port could not answer about a model (J11).
     #[error("model check failed: {0}")]
     ModelCheck(String),
+    /// Every step of the out-of-memory ladder was tried and the job still did not fit (J12).
+    #[error("out of memory: the ladder is exhausted")]
+    OomExhausted,
+    /// The resource settings are invalid: a device id, a ladder order or the CPU wait (J12).
+    #[error("resource setting refused: {0}")]
+    ResourceSetting(&'static str),
     /// An audit event could not be put into the canonical form.
     #[error("audit event is not canonical: {0}")]
     Audit(String),
@@ -175,6 +181,8 @@ impl AiJobsError {
             Self::CacheKey(_) => "AIJOB_CACHE_KEY",
             Self::MediaDecl(_) => "AIJOB_MEDIA_DECL",
             Self::ModelCheck(_) => "AIJOB_MODEL_CHECK",
+            Self::OomExhausted => "AIJOB_OOM_EXHAUSTED",
+            Self::ResourceSetting(_) => "AIJOB_RESOURCE_SETTING",
             Self::Audit(_) => "AIJOB_AUDIT",
             Self::HumanOnly(_) => "AIJOB_HUMAN_ONLY",
         }
