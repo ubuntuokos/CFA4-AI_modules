@@ -24,6 +24,7 @@ fn language(espeak_voice: &str) -> Option<Lang> {
         "hu" => Some(Lang::Hu),
         "de" => Some(Lang::De),
         "nl" => Some(Lang::Nl),
+        "pl" => Some(Lang::Pl),
         "en-us" | "en" => Some(Lang::EnUs),
         "en-gb" => Some(Lang::EnGb),
         _ => None,

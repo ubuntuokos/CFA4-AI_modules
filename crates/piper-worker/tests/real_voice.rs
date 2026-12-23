@@ -23,6 +23,11 @@ fn dutch_text_to_audio() {
     synthesize("nl-nl-mls-medium", r#"{"text":"Op 5 december om 14:30 uur kost het 3,5 euro."}"#, 2.0);
 }
 
+#[test]
+fn polish_text_to_audio() {
+    synthesize("pl-pl-gosia-medium", r#"{"text":"Pięciu 5 grudnia o 14:30 to kosztuje 3 zł."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
