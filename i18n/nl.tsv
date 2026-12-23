@@ -5161,6 +5161,16 @@ export.summary	Low	laag
 	{n} regions removed	{n} gebieden verwijderd
 	{n} silent regions, {s} s in all	{n} stille gebieden, {s} s in totaal
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lang
+	Activate Skill	Skill activeren
+	Deactivate Skill	Skill deactiveren
+	Evaluate Skill Gate	Kwaliteitspoort van skill evalueren
+	Import Skill…	Skill importeren…
+	List Skills	Skills weergeven
+	Quarantine Skill	Skill in quarantaine plaatsen
+	Release Skill from Quarantine	Skill uit quarantaine halen
+	Scan Skill for Security Issues	Skill scannen op beveiligingsproblemen
+	Skill Report	Skillrapport
+	Validate Skill	Skill valideren
 	Camera AI Intelligence	Camera-AI-intelligentie
 	Camera AI Intelligence…	Camera-AI-intelligentie…
 	Camera Motion Intelligence	Camerabewegingsintelligentie

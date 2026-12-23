@@ -5163,6 +5163,16 @@ export.summary	Low	χαμηλή
 	{n} regions removed	Αφαιρέθηκαν περιοχές: {n}
 	{n} silent regions, {s} s in all	Περιοχές σιωπής: {n}, συνολικά {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, διάρκεια {dur} s
+	Activate Skill	Ενεργοποίηση skill
+	Deactivate Skill	Απενεργοποίηση skill
+	Evaluate Skill Gate	Αξιολόγηση πύλης ποιότητας του skill
+	Import Skill…	Εισαγωγή skill…
+	List Skills	Λίστα skill
+	Quarantine Skill	Καραντίνα skill
+	Release Skill from Quarantine	Αποδέσμευση skill από την καραντίνα
+	Scan Skill for Security Issues	Έλεγχος ασφάλειας του skill
+	Skill Report	Αναφορά skill
+	Validate Skill	Επικύρωση skill
 	Camera AI Intelligence	Νοημοσύνη κάμερας AI
 	Camera AI Intelligence…	Νοημοσύνη κάμερας AI…
 	Camera Motion Intelligence	Νοημοσύνη κίνησης κάμερας

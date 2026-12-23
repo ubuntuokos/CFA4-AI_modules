@@ -5163,6 +5163,16 @@ export.summary	Low	niska
 	{n} regions removed	Uklonjeno područja: {n}
 	{n} silent regions, {s} s in all	Tihih područja: {n}, ukupno {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, duljina {dur} s
+	Activate Skill	Aktiviraj skill
+	Deactivate Skill	Deaktiviraj skill
+	Evaluate Skill Gate	Procijeni kontrolnu točku kvalitete skilla
+	Import Skill…	Uvezi skill…
+	List Skills	Prikaži skillove
+	Quarantine Skill	Stavi skill u karantenu
+	Release Skill from Quarantine	Izvadi skill iz karantene
+	Scan Skill for Security Issues	Skeniraj skill zbog sigurnosnih problema
+	Skill Report	Izvješće o skillu
+	Validate Skill	Provjeri skill
 	Camera AI Intelligence	AI inteligencija kamere
 	Camera AI Intelligence…	AI inteligencija kamere…
 	Camera Motion Intelligence	Inteligencija kretanja kamere

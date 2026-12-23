@@ -5164,6 +5164,16 @@ export.summary	Low	ниско
 	{n} regions removed	Премахнати области: {n}
 	{n} silent regions, {s} s in all	Тихи области: {n}, общо {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, дължина {dur} s
+	Activate Skill	Активиране на скил
+	Deactivate Skill	Деактивиране на скил
+	Evaluate Skill Gate	Оценка на контролната точка на скила
+	Import Skill…	Импортиране на скил…
+	List Skills	Списък на скиловете
+	Quarantine Skill	Поставяне на скила под карантина
+	Release Skill from Quarantine	Освобождаване на скила от карантина
+	Scan Skill for Security Issues	Сканиране на скила за проблеми със сигурността
+	Skill Report	Отчет за скила
+	Validate Skill	Проверка на скила
 	Camera AI Intelligence	ИИ интелигентност на камерата
 	Camera AI Intelligence…	ИИ интелигентност на камерата…
 	Camera Motion Intelligence	Интелигентност на движението на камерата
