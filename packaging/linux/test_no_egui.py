@@ -20,7 +20,8 @@ class NoEguiInPackagesTests(unittest.TestCase):
         builds = re.findall(r"cargo build [^\n]*", script)
         self.assertTrue(builds)
         for build in builds:
-            self.assertIn("-p cfa4-cli", build)
+            # the engine, or the headless ONNX worker (no GUI crate either way)
+            self.assertRegex(build, r"-p (cfa4-cli|cfa4-ai-onnx-worker)\b")
             self.assertNotRegex(build, r"-p cfa4(\s|$)", build)
             self.assertNotIn("cfa4/", build.replace("cfa4-cli/", ""), build)
         self.assertNotIn('"$BIN/cfa4"', script)
