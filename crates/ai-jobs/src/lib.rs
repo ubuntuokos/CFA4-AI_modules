@@ -55,6 +55,7 @@ pub mod handoff;
 pub mod job;
 pub mod plan;
 pub mod prepare;
+pub mod resource;
 pub mod run;
 pub mod step;
 pub mod store;
