@@ -6,7 +6,7 @@
 //! It handles numbers (cardinals, ordinals, negatives, decimals), money (`$`, `€`,
 //! `£`), percent, years, clock times, dates, phone-like digit groups, common
 //! abbreviations, acronyms and the `&`/`+`/`@`/`#`/`/` symbols — English
-//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`] has its own Hungarian pass (`hu.rs`; the
+//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`] and [`Lang::De`] have their own passes (`hu.rs`, `de.rs`; the
 //! Hungarian G2P is still to come, NY-2).
 //!
 //! This crate is the first stage of the text pipeline; the grapheme-to-phoneme step
@@ -20,6 +20,7 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
+mod de;
 mod espeak;
 mod hu;
 mod normalize;
