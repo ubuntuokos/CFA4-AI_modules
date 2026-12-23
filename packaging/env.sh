@@ -96,7 +96,9 @@ write_crate_notices() {
   PYTHONPATH="$ROOT/python" python3 -m cfa4_devtools.third_party_licenses "$meta" \
     -o "$dest/THIRD-PARTY-LICENSES.txt" || status=1
   if [ "$status" = 0 ]; then
+    # The optional SkillSpector runtime (installed on request, not in the package) is listed with scope "optional".
     PYTHONPATH="$ROOT/python" python3 -m cfa4_devtools.sbom "$meta" --lock "$ROOT/Cargo.lock" \
+      --scanner-inventory "$ROOT/docs/third-party/skillspector/dependencies.tsv" \
       --version "$VERSION" -o "$dest/cfa4.cdx.json" || status=1
   fi
   rm -f "$meta"

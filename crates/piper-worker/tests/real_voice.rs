@@ -10,23 +10,30 @@ use cfa4_piper_worker::{engine::load, serve};
 
 #[test]
 fn hungarian_text_to_audio() {
+    synthesize("hu-hu-anna-medium", r#"{"text":"Szia, vil\u00e1g! 2026. december 5-\u00e9n 14:30 van."}"#, 2.0);
+}
+
+#[test]
+fn german_text_to_audio() {
+    synthesize("de-de-thorsten-medium", r#"{"text":"Am 5. Dezember um 14:30 Uhr kostet es 3,5 Euro."}"#, 2.0);
+}
+
+fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
         return;
     };
     let dir = tempfile::tempdir().unwrap();
-    let text = br#"{"text":"Szia, vil\u00e1g! 2026. december 5-\u00e9n 14:30 van."}"#;
-    let mut padded = text.to_vec();
+    let mut padded = text.as_bytes().to_vec();
     let text_len = padded.len();
-    padded.resize(256, b' ');
     std::fs::write(dir.path().join("cfa4-ai-t"), &padded).unwrap();
     std::fs::write(dir.path().join("cfa4-ai-a"), vec![0u8; 8 << 20]).unwrap();
     std::fs::write(dir.path().join("cfa4-ai-i"), vec![0u8; 256]).unwrap();
     let lines = [
         r#"{"type":"hello","id":1,"protocol":{"min":1,"max":3},"host":"test"}"#.to_string(),
-        format!(r#"{{"type":"load","id":2,"impl":"piper-hu-hu-anna-medium","device":"cpu","weights_dir":"{}"}}"#, models.display()),
+        format!(r#"{{"type":"load","id":2,"impl":"piper-{voice}","device":"cpu","weights_dir":"{}"}}"#, models.display()),
         format!(
-            r#"{{"type":"run","id":3,"job":"j","impl":"piper-hu-hu-anna-medium","device":"cpu","tier":"standard","params":{{}},"inputs":{{"text":{{"shm":"/cfa4-ai-t","offset":0,"len":{text_len},"kind":"json"}}}},"outputs":{{"audio":{{"shm":"/cfa4-ai-a","offset":0,"len":{},"kind":"audio","format":"pcm-f32"}},"info":{{"shm":"/cfa4-ai-i","offset":0,"len":256,"kind":"json"}}}}}}"#,
+            r#"{{"type":"run","id":3,"job":"j","impl":"piper-{voice}","device":"cpu","tier":"standard","params":{{}},"inputs":{{"text":{{"shm":"/cfa4-ai-t","offset":0,"len":{text_len},"kind":"json"}}}},"outputs":{{"audio":{{"shm":"/cfa4-ai-a","offset":0,"len":{},"kind":"audio","format":"pcm-f32"}},"info":{{"shm":"/cfa4-ai-i","offset":0,"len":256,"kind":"json"}}}}}}"#,
             8 << 20
         ),
         r#"{"type":"shutdown","id":4}"#.to_string(),
@@ -44,7 +51,7 @@ fn hungarian_text_to_audio() {
     let samples = usize::try_from(res.outputs["audio"].len).unwrap() / 4;
     let secs = samples as f64 / 22_050.0;
     eprintln!("real voice: {secs:.2} s, {} ms", res.metrics.as_ref().and_then(|m| m.elapsed_ms).unwrap_or(0));
-    assert!(secs > 2.0 && secs < 30.0, "{secs}");
+    assert!(secs > min_secs && secs < 30.0, "{secs}");
     let audio = std::fs::read(dir.path().join("cfa4-ai-a")).unwrap();
     let peak = audio[..samples * 4].chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]).abs()).fold(0f32, f32::max);
     assert!(peak > 0.05 && peak <= 1.5, "{peak}");

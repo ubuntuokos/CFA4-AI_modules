@@ -80,6 +80,13 @@ def test_installer_and_pins_are_staged(tmp_path: Path) -> None:
         assert all("==" in x or x.lstrip().startswith("--hash=") for x in lines if not x.lstrip().startswith("#")), lock.name
 
 
+def test_scanner_licence_files_are_staged_under_share_doc(tmp_path: Path) -> None:
+    prefix = _stage(tmp_path)
+    doc = prefix / "share/doc/cfa4/skillspector"
+    assert sorted(p.name for p in doc.iterdir()) == ["LICENSE", "README.txt", "THIRD_PARTY_NOTICES.md", "dependencies.tsv"]
+    assert all((doc / p.name).stat().st_size > 0 for p in doc.iterdir())
+
+
 def test_installer_refuses_a_source_that_is_not_the_pinned_one(tmp_path: Path) -> None:
     prefix = _stage(tmp_path)
     junk = tmp_path / "junk.tar"

@@ -130,6 +130,9 @@ pub enum AiJobsError {
     /// The resource settings are invalid: a device id, a ladder order or the CPU wait (J12).
     #[error("resource setting refused: {0}")]
     ResourceSetting(&'static str),
+    /// A resume record or a result mark is invalid (J13).
+    #[error("report refused: {0}")]
+    Report(&'static str),
     /// An audit event could not be put into the canonical form.
     #[error("audit event is not canonical: {0}")]
     Audit(String),
@@ -183,6 +186,7 @@ impl AiJobsError {
             Self::ModelCheck(_) => "AIJOB_MODEL_CHECK",
             Self::OomExhausted => "AIJOB_OOM_EXHAUSTED",
             Self::ResourceSetting(_) => "AIJOB_RESOURCE_SETTING",
+            Self::Report(_) => "AIJOB_REPORT",
             Self::Audit(_) => "AIJOB_AUDIT",
             Self::HumanOnly(_) => "AIJOB_HUMAN_ONLY",
         }
