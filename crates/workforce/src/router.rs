@@ -624,10 +624,12 @@ fn platform_failure(candidate: &RoutingCandidate) -> Option<String> {
         Some(false) => return Some("local-first policy failed".to_owned()),
         _ => return Some("local-first status is uncertain (fail-closed)".to_owned()),
     }
+    // Only the code and dependency licence excludes (R3). The model licence is
+    // never a filter: `model_licence_needs_acceptance` is not read here (R4.7).
     match candidate.platform.licence_ok {
         Some(true) => {}
-        Some(false) => return Some("licence snapshot rejected the candidate".to_owned()),
-        None => return Some("licence status is uncertain (fail-closed)".to_owned()),
+        Some(false) => return Some("code/dependency licence snapshot rejected the candidate".to_owned()),
+        None => return Some("code/dependency licence status is uncertain (fail-closed)".to_owned()),
     }
     if candidate.manifest.resource_profile.gpu || candidate.compute_path == ComputePath::Gpu {
         match candidate.platform.gpu_vendor_neutral {

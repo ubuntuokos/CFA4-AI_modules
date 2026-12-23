@@ -15,7 +15,6 @@ pub enum WaitReason {
     ResourceLease,
     UserInput,
     ExternalEvent,
-    Dependency,
 }
 
 /// WorkPlan lifecycle states (plan §6.2.1).

@@ -30,10 +30,19 @@ pub struct PlatformSnapshot {
     pub gpu_vendor_neutral: Option<bool>,
     #[serde(default)]
     pub local_only: Option<bool>,
+    /// Code and dependency licence verdict (R3). `None` is uncertainty and
+    /// excludes the candidate. The licence of a *model* never goes here: it
+    /// never blocks, it only needs the user's one-time acceptance (R4.7).
     #[serde(default)]
     pub licence_ok: Option<bool>,
     #[serde(default)]
     pub licence_id: Option<String>,
+    /// The model (weights, training data) licence still needs the user's
+    /// one-time acceptance, or is unknown. Informational only: it never
+    /// excludes a candidate (R4.7; the acceptance runs through J11
+    /// `NeedsAcceptance`, `human_only`).
+    #[serde(default)]
+    pub model_licence_needs_acceptance: Option<bool>,
 }
 
 /// Sandbox and access snapshot. `None` means uncertainty.
