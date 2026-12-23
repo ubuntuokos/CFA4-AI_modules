@@ -1,6 +1,6 @@
 //! Migrations: one way in every mode, one step back (PG-001 §9).
 //!
-//! Each component (`tasks`, later `ai`, `cache`, `mi`, `train`) has an ordered list of steps; a step is
+//! Each component (`tasks`, `ai`, `cache`, `mi`, `train`, `ctx`) has an ordered list of steps; a step is
 //! an `up` and a `down` SQL text applied in one transaction together with its row in
 //! `cfa4_store.migration`. The steps are embedded in the binary, never read from disk.
 
@@ -17,7 +17,7 @@ pub struct Step {
 
 /// Every component and its steps, in the order they are applied.
 pub fn components() -> &'static [(&'static str, &'static [Step])] {
-    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE), ("mi", MI), ("train", TRAIN)]
+    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE), ("mi", MI), ("train", TRAIN), ("ctx", CTX)]
 }
 
 const TASKS: &[Step] = &[
@@ -666,6 +666,71 @@ CREATE TABLE train.provenance (
     down: "DROP SCHEMA train CASCADE;",
 }];
 
+/// The Context Mode work history (CFA4-APP-CONTEXT-MODE-001 C2-1). A durable, searchable record of
+/// events, jobs, exports, QC reports and tool outputs; opt-in (`ctx.enabled`), kept 30 days by
+/// default, never part of the daily backup. No foreign key leaves the schema (one migration owner
+/// per schema): `ref_id` names a task, job or audit event by value, as text. A body over 64 KiB
+/// lives in a file named by its SHA-256 (`ctx.blob` is the ledger of those files); no row is
+/// ever evicted by size, only by the retention rule or `ctx.purge`. Time is `timestamptz`; a
+/// timeline anchor is `cfa4_time::Tick` as `bigint`, half-open like `TimeAnchor`.
+///
+/// The trigram index and `ctx.fold` need `pg_trgm` and `unaccent`; they are created by
+/// [`ensure_ctx_search`], not by a numbered step, so a cluster without the extensions still migrates
+/// and search falls back to `ILIKE`.
+const CTX: &[Step] = &[Step {
+    version: 1,
+    up: r#"
+CREATE SCHEMA ctx;
+CREATE TABLE ctx.entry (
+    id uuid PRIMARY KEY,
+    project_ref text NOT NULL CHECK (length(project_ref) BETWEEN 1 AND 4096),
+    ts timestamptz NOT NULL DEFAULT now(),
+    source text NOT NULL CHECK (source IN ('event', 'job', 'task', 'export', 'qc', 'tool')),
+    level text NOT NULL CHECK (level IN ('info', 'warning', 'error')),
+    title text NOT NULL CHECK (length(title) BETWEEN 1 AND 512),
+    body text NOT NULL DEFAULT '' CHECK (length(body) <= 65536),
+    body_sha256 text CHECK (body_sha256 ~ '^[0-9a-f]{64}$'),
+    body_size bigint NOT NULL DEFAULT 0 CHECK (body_size >= 0),
+    ref_kind text CHECK (ref_kind IN ('job', 'task', 'export', 'qc', 'audit')),
+    ref_id text CHECK (length(ref_id) BETWEEN 1 AND 256),
+    anchor_start bigint,
+    anchor_end bigint,
+    tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', title || ' ' || body)) STORED,
+    CHECK ((ref_kind IS NULL) = (ref_id IS NULL)),
+    CHECK ((anchor_start IS NULL) = (anchor_end IS NULL) AND (anchor_start IS NULL OR anchor_start < anchor_end))
+);
+CREATE INDEX entry_project_ts ON ctx.entry (project_ref, ts DESC);
+CREATE INDEX entry_source ON ctx.entry (project_ref, source, ts DESC);
+CREATE INDEX entry_ref ON ctx.entry (ref_kind, ref_id) WHERE ref_kind IS NOT NULL;
+CREATE INDEX entry_tsv ON ctx.entry USING gin (tsv);
+-- the ledger of body files `<data dir>/ctx/<sha[0..2]>/<sha256>`; no eviction, only retention and purge
+CREATE TABLE ctx.blob (
+    sha256 text PRIMARY KEY CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    size bigint NOT NULL CHECK (size >= 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_read_at timestamptz
+);
+-- NULL days: nothing is deleted automatically, the person purges by hand
+CREATE TABLE ctx.retention (
+    project_ref text PRIMARY KEY CHECK (length(project_ref) BETWEEN 1 AND 4096),
+    days integer CHECK (days BETWEEN 1 AND 3650),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+"#,
+    down: "DROP SCHEMA ctx CASCADE;",
+}];
+
+/// Case- and accent-insensitive search needs a function an index may use. `unaccent` is not
+/// `IMMUTABLE`, so the migration wraps it with a named dictionary (the documented pattern) and the
+/// trigram index is built on the wrapper. Both extensions must be there, created by
+/// `cfa4-db-setup` (superuser); without them nothing here runs and the search degrades to `ILIKE`.
+const CTX_SEARCH: &str = r#"
+CREATE OR REPLACE FUNCTION ctx.fold(t text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+    AS $f$ SELECT lower(public.unaccent('public.unaccent'::regdictionary, t)) $f$;
+CREATE INDEX IF NOT EXISTS entry_trgm ON ctx.entry USING gin (ctx.fold(title || ' ' || body) public.gin_trgm_ops);
+"#;
+
 const LEDGER: &str = "CREATE SCHEMA IF NOT EXISTS cfa4_store;
 CREATE TABLE IF NOT EXISTS cfa4_store.migration (
     component text NOT NULL,
@@ -713,8 +778,36 @@ pub(crate) async fn up(store: &Store) -> Result<Vec<(String, u32)>, StoreError> 
             done.push(((*component).to_owned(), step.version));
         }
         ensure_app_privileges(&mut client, component).await?;
+        if *component == "ctx" {
+            ensure_ctx_search(&mut client).await?;
+        }
     }
     Ok(done)
+}
+
+/// `ctx.fold` and the trigram index, once the schema, `pg_trgm` and `unaccent` exist. Idempotent
+/// and not a migration version: a cluster without the extensions skips it and the search uses
+/// `ILIKE` (plan CFA4-APP-CONTEXT-MODE-001, D-L4). `ctx.stats` reports the degraded state.
+async fn ensure_ctx_search(client: &mut Object) -> Result<(), StoreError> {
+    let tx = client.transaction().await.map_err(StoreError::postgres)?;
+    let row = tx
+        .query_one(
+            "SELECT (SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'ctx')) \
+                AND (SELECT count(*) FROM pg_extension WHERE extname IN ('pg_trgm', 'unaccent') AND extnamespace = 'public'::regnamespace) = 2",
+            &[],
+        )
+        .await
+        .map_err(StoreError::postgres)?;
+    let ready: bool = row.try_get(0).map_err(StoreError::postgres)?;
+    if !ready {
+        tx.rollback().await.map_err(StoreError::postgres)?;
+        return Ok(());
+    }
+    role::assume(&tx, "cfa4_owner_ctx").await?;
+    let fail = |e: tokio_postgres::Error| StoreError::Migration { component: "ctx".into(), version: 1, detail: crate::postgres_detail(&e) };
+    tx.batch_execute(CTX_SEARCH).await.map_err(fail)?;
+    tx.commit().await.map_err(fail)?;
+    Ok(())
 }
 
 /// Table rights for `cfa4_app_<component>` once that role and the schema exist. Idempotent, and
