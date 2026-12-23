@@ -45,6 +45,7 @@ fn candidate(id: &str) -> RoutingCandidate {
             local_only: Some(true),
             licence_ok: Some(true),
             licence_id: Some("GPL-3.0-or-later".into()),
+            model_licence_needs_acceptance: None,
         },
         security: SecuritySnapshot {
             sandbox_available: Some(true),

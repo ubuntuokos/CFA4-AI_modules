@@ -8,7 +8,7 @@ The crate is pure: no database, no UI, no HTTP/LLM client, no sandbox, no cross-
 
 - `workplan`: `cfa4.work-plan/v1` parse, DAG (cycle / missing ref), F1–F4 base node types vs later-phase `parallel` / `aggregate` / `retry` / `timeout`, template pinning, SHA-256 `graph_digest` / `capability_digest` / `policy_digest` with fail-closed verification, immutable [`FrozenWorkPlan`].
 - `condition`: allowlisted AST (`eq`, `ne`, `in`, `contains`, `gt`, `gte`, `lt`, `lte`, `exists`, `and`, `or`, `not`). Unknown operators, shell/script/eval and template injection are refused.
-- `state`: `DRAFT` … `CANCELLED` including `WAITING(WaitReason)` (`approval`, `resource_lease`, `user_input`, `external_event`, `dependency`), guard table, idempotent completion by `event_id` + `correlation_id` + `causation_id`.
+- `state`: `DRAFT` … `CANCELLED` including `WAITING(WaitReason)` (`approval`, `resource_lease`, `user_input`, `external_event`; a subtask waiting for a dependency is `PENDING`, not `WAITING`), guard table, idempotent completion by `event_id` + `correlation_id` + `causation_id`.
 - `retry`: six-row operation-type retry matrix; timeout of external/irreversible work yields `REQUIRES_RECONCILIATION`.
 - `human`: R5.12 — only [`ActorKind::Human`] can satisfy a `human_gate`; a `boundary` cannot be skipped.
 - `event`: `WorkforceEventEnvelope` / `TraceRecord` aligned with the `tasks.outbox` Canonical Envelope, plus `workplan_id` / `workplan_version` / `subtask_id`. Secrets and media blobs are refused.

@@ -48,6 +48,7 @@ fn candidate(id: &str, latency_ms: u64, performance: u32) -> RoutingCandidate {
             local_only: Some(true),
             licence_ok: Some(true),
             licence_id: Some("GPL-3.0-or-later".into()),
+            model_licence_needs_acceptance: None,
         },
         security: SecuritySnapshot {
             sandbox_available: Some(true),
@@ -242,6 +243,20 @@ fn fallback_requires_declaration_contract_and_no_silent_downgrade() {
     cpu.compute_path = ComputePath::CpuAiFromMediaHeadroom;
     let blocked = route(&req, &[primary, cpu]);
     assert!(matches!(blocked.outcome, RoutingOutcome::Blocked { .. }));
+}
+
+/// Regression (R4.7, István 2026-11-07): an unknown or not yet accepted
+/// *model* licence never excludes a candidate; only the code/dependency
+/// licence does. Before the fix the router had no such distinction.
+#[test]
+fn model_licence_never_excludes_a_candidate() {
+    for state in [None, Some(true), Some(false)] {
+        let mut c = candidate("model-role", 10, 900);
+        c.platform.model_licence_needs_acceptance = state;
+        let decision = route(&request(), &[c]);
+        assert!(decision.excluded_candidates.is_empty(), "model licence state {state:?} must not exclude");
+        assert!(!matches!(decision.outcome, RoutingOutcome::Blocked { .. }));
+    }
 }
 
 #[test]
