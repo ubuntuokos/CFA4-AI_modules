@@ -140,6 +140,9 @@ cp "$ROOT"/i18n/*.tsv "$ROOT"/i18n/*.tsv.attribution "$QT_PY/cfa4_qt/i18n/"
 # the About window's credits, as egui bakes them in (crates/ui-egui/build.rs)
 mkdir -p "$QT_PY/cfa4_qt/credits"
 cp "$ROOT/contributors/contributors.json" "$ROOT/contributors/people.toml" "$QT_PY/cfa4_qt/credits/"
+# The skill-QA entry point the skill.* commands start (SKILLEVALUATOR-001 PK-1): the same closed set in
+# every format, from one script. The SkillSpector runtime itself is NOT packaged (installed on request).
+bash "$HERE/stage-skillqa.sh" "$ROOT" "$STAGE/usr"
 # CFA4's FFmpeg (ADR 0005 step 4). Relocatable formats: the libraries with the third-party ones they
 # load, beside the binaries ($ORIGIN RUNPATH). The .deb: /opt/cfa4/ffmpeg-VERSION, its dependencies
 # from Ubuntu's archive as Depends.

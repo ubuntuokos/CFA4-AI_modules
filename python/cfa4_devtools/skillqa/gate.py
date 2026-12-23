@@ -17,7 +17,25 @@ SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
 RANK = {s: i for i, s in enumerate(SEVERITIES)}
 MANDATORY = ("intake", "validation", "scan", "review", "compat")
 VERDICTS = ("APPROVE", "CAUTION", "REJECT")
-DEFAULT_POLICY = Path(__file__).resolve().parents[3] / "config" / "dev" / "skillqa-policy.toml"
+_POLICY_NAME = "skillqa-policy.toml"
+
+
+def _default_policy() -> Path:
+    """The policy shipped with the installed package, else the checkout's (PK-1, plan 15.2).
+
+    Installed: ``<prefix>/lib/cfa4/python/cfa4_devtools/skillqa/gate.py`` and the policy under
+    ``<prefix>/share/cfa4/skills/policy/`` (deb and tar ``/usr``, AppImage ``usr``, Flatpak ``/app``).
+    There is no user override: a new policy comes only with a new package (so ``policy_version`` is traceable).
+    """
+    here = Path(__file__).resolve()
+    if len(here.parents) > 5:
+        packaged = here.parents[5] / "share" / "cfa4" / "skills" / "policy" / _POLICY_NAME
+        if packaged.is_file():
+            return packaged
+    return here.parents[3] / "config" / "dev" / _POLICY_NAME
+
+
+DEFAULT_POLICY = _default_policy()
 
 _SCHEMA: dict[str, dict[str, type]] = {
     "blocking": {"min_severity": str, "id_contains": list},
