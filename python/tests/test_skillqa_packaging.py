@@ -56,3 +56,71 @@ def test_checkout_policy_still_resolves() -> None:
 
     assert gate.DEFAULT_POLICY == ROOT / "config" / "dev" / "skillqa-policy.toml"
     assert os.fspath(gate.DEFAULT_POLICY).endswith("skillqa-policy.toml")
+
+
+def _installer(prefix: Path) -> Path:
+    return prefix / "lib" / "cfa4" / "skills" / "install-scanner"
+
+
+def _run(script: Path, tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path / "home"), "CFA4_SKILLSPECTOR_HOME": str(tmp_path / "tools")}
+    return subprocess.run(["bash", str(script), *args], capture_output=True, text=True, check=False, env=env)
+
+
+def test_installer_and_pins_are_staged(tmp_path: Path) -> None:
+    prefix = _stage(tmp_path)
+    assert os.access(_installer(prefix), os.X_OK)
+    scanner = prefix / "share/cfa4/skills/scanner"
+    assert sorted(p.name for p in scanner.iterdir()) == [
+        "skillspector-2.13.7.build.lock", "skillspector-2.13.7.lock", "skillspector-version.env",
+    ]
+    for lock in scanner.glob("*.lock"):
+        lines = [x for x in lock.read_text(encoding="utf-8").splitlines() if x and not x.startswith("#")]
+        assert any("--hash=sha256:" in x for x in lines)
+        assert all("==" in x or x.lstrip().startswith("--hash=") for x in lines if not x.lstrip().startswith("#")), lock.name
+
+
+def test_installer_refuses_a_source_that_is_not_the_pinned_one(tmp_path: Path) -> None:
+    prefix = _stage(tmp_path)
+    junk = tmp_path / "junk.tar"
+    junk.write_text("not the pinned source", encoding="utf-8")
+    done = _run(_installer(prefix), tmp_path, "--source-archive", str(junk))
+    assert done.returncode != 0 and "pinned SHA-256" in done.stderr, done.stderr
+    assert not (tmp_path / "tools").exists(), "a refused install must not leave a venv or a directory behind"
+
+
+def test_installer_offline_never_downloads(tmp_path: Path) -> None:
+    prefix = _stage(tmp_path)
+    (tmp_path / "wh").mkdir()
+    done = _run(_installer(prefix), tmp_path, "--wheelhouse", str(tmp_path / "wh"))
+    assert done.returncode != 0 and "offline mode never downloads" in done.stderr, done.stderr
+    assert not (tmp_path / "tools").exists()
+
+
+def test_remove_only_touches_what_the_installer_created(tmp_path: Path) -> None:
+    script = _installer(_stage(tmp_path))
+    foreign = tmp_path / "tools" / "skillspector" / "2.13.7"
+    foreign.mkdir(parents=True)
+    (foreign / "keep.txt").write_text("user data", encoding="utf-8")
+    refused = _run(script, tmp_path, "--remove", "2.13.7")
+    assert refused.returncode != 0 and (foreign / "keep.txt").is_file()
+    (foreign / ".cfa4-managed").write_text("2.13.7 x", encoding="utf-8")
+    assert _run(script, tmp_path, "--remove", "2.13.7").returncode == 0
+    assert not foreign.exists() and (tmp_path / "tools" / "skillspector").is_dir()
+    for bad in ("../x", "2.13", "latest", "2.13.7/../.."):
+        assert _run(script, tmp_path, "--remove", bad).returncode != 0, bad
+
+
+def test_real_install_remove_round_trip(tmp_path: Path) -> None:
+    """Needs the network and git: set CFA4_SCANNER_E2E=1 (CI release gate, PK-4)."""
+    import pytest
+
+    if os.environ.get("CFA4_SCANNER_E2E") != "1":
+        pytest.skip("set CFA4_SCANNER_E2E=1 to install the real scanner")
+    script = _installer(_stage(tmp_path))
+    done = _run(script, tmp_path)
+    assert done.returncode == 0 and "SkillSpector v2.13.7" in done.stdout, done.stderr
+    assert (tmp_path / "tools/skillspector/2.13.7/.cfa4-managed").is_file()
+    assert _run(script, tmp_path).returncode == 0  # idempotent
+    assert _run(script, tmp_path, "--remove", "2.13.7").returncode == 0
+    assert not (tmp_path / "tools/skillspector/2.13.7").exists()
