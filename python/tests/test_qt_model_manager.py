@@ -138,7 +138,9 @@ def test_three_tabs_keep_catalog_compatibility_and_storage_apart(app: Any) -> No
     w = FakeWindow()
     d = ModelManagerDialog(w, w)
     assert d.tabs.count() == 3
-    assert d.tabs.widget(2).findChild(QtWidgets.QListWidget, "modelManager.stores") is d.stores
+    storage = d.tabs.widget(2)
+    assert storage is not None
+    assert storage.findChild(QtWidgets.QListWidget, "modelManager.stores") is d.stores
 
 
 def test_catalog_import_asks_the_engine_and_lists_without_installing(app: Any) -> None:
