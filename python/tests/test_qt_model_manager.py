@@ -134,11 +134,11 @@ def test_ui_state_round_trip(app: Any) -> None:
     assert Path("python/cfa4_qt/model_dialog.py").read_text().count('setObjectName("modelManager.') >= 10
 
 
-def test_three_tabs_keep_catalog_compatibility_and_storage_apart(app: Any) -> None:
+def test_four_tabs_keep_catalog_downloads_compatibility_and_storage_apart(app: Any) -> None:
     w = FakeWindow()
     d = ModelManagerDialog(w, w)
-    assert d.tabs.count() == 3
-    storage = d.tabs.widget(2)
+    assert d.tabs.count() == 4
+    storage = d.tabs.widget(3)
     assert storage is not None
     assert storage.findChild(QtWidgets.QListWidget, "modelManager.stores") is d.stores
 
@@ -190,3 +190,49 @@ def test_catalog_before_any_import_says_so(app: Any) -> None:
     d = ModelManagerDialog(w, w)
     d._got_catalog({"imported": False, "entries": []}, None)
     assert d.catalog_list.count() == 0 and "No catalog" in d.catalog_info.text()
+
+
+def test_downloads_tab_lists_download_jobs_and_cancels_only_a_running_one(app: Any) -> None:
+    w = FakeWindow()
+    jobs: list[dict[str, Any]] = [
+        {"id": 3, "label": "Download model a/one", "progress": 0.5, "finished": False, "result": None},
+        {"id": 4, "label": "Download model a/two", "progress": 1.0, "finished": True, "result": {"path": ""}},
+        {
+            "id": 5,
+            "label": "Download model a/three",
+            "progress": 0.2,
+            "finished": True,
+            "result": {"error": "cancelled"},
+        },
+        {
+            "id": 6,
+            "label": "Download model a/four",
+            "progress": 0.0,
+            "finished": True,
+            "result": {"error": "no source"},
+        },
+        {"id": 9, "label": "Export movie", "progress": 0.1, "finished": False, "result": None},
+    ]
+    sent: list[tuple[str, dict[str, Any]]] = []
+    real = w.engine.execute
+
+    def execute(command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None) -> int:
+        if command == "jobs.list":
+            on_reply(jobs, None)
+            return 0
+        if command == "jobs.cancel":
+            sent.append((command, params or {}))
+            on_reply({}, None)
+            return 0
+        return real(command, params, on_reply, on_error)
+
+    w.engine.execute = execute  # type: ignore[method-assign]
+    d = ModelManagerDialog(w, w)
+    assert d.ui_state()["downloads"] == ["a/one", "a/two", "a/three", "a/four"]  # the export job is not a download
+    assert d.download_list.count() == 4 and "50%" in d.download_list.item(0).text()
+    d.download_list.setCurrentRow(1)
+    d.run_download_cancel()  # finished: nothing is sent
+    assert not sent
+    d.download_list.setCurrentRow(0)
+    d.run_download_cancel()
+    assert sent == [("jobs.cancel", {"job": 3})]
