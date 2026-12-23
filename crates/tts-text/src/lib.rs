@@ -6,7 +6,7 @@
 //! It handles numbers (cardinals, ordinals, negatives, decimals), money (`$`, `€`,
 //! `£`), percent, years, clock times, dates, phone-like digit groups, common
 //! abbreviations, acronyms and the `&`/`+`/`@`/`#`/`/` symbols — English
-//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`] and [`Lang::De`] have their own passes (`hu.rs`, `de.rs`; the
+//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`], [`Lang::De`] and [`Lang::Nl`] have their own passes (`hu.rs`, `de.rs`, `nl.rs`; the
 //! Hungarian G2P is still to come, NY-2).
 //!
 //! This crate is the first stage of the text pipeline; the grapheme-to-phoneme step
@@ -23,6 +23,7 @@
 mod de;
 mod espeak;
 mod hu;
+mod nl;
 mod normalize;
 pub mod phonemize;
 pub use espeak::{
