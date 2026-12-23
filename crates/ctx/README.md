@@ -11,6 +11,10 @@ Context Mode core (layer L2), pure logic: no database, no I/O, no `unsafe`. Plan
   head and tail, and a digest is never empty: even when the store cannot keep the text it says so.
 - `MemoryCtxStore`: bounded by bytes and by entry count, least recently used out; `get` pages
   by byte offset on character boundaries (at most 1 MiB per page).
+- Work log contract (C2-2): `LogEntry` (text redacted and bounded in `LogEntry::new`, so a failing
+  redactor means nothing is stored), the typed `Query`, the `CtxBackend` trait and the
+  in-memory fallback `MemoryCtxLog` (bounded; a full log drops and counts). The PostgreSQL backend
+  is `cfa4-store`'s and must pass the same behaviour as `MemoryCtxLog`.
 
 The MCP server (`cfa4-automation`) turns it on with `cfa4-cli mcp --budget BYTES`; durable storage
 and search are the plan's C2. Hostile input (huge, deep or wide JSON, multibyte text, bad handles)
