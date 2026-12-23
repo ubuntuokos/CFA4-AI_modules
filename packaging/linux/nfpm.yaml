@@ -98,6 +98,10 @@ contents:
   - src: ${STAGE}/usr/lib/cfa4/python/
     dst: /usr/lib/cfa4/python/
     type: tree
+  # The scanner installer (SKILLEVALUATOR-001 PK-2); the scanner itself is installed on the user's request.
+  - src: ${STAGE}/usr/lib/cfa4/skills/install-scanner
+    dst: /usr/lib/cfa4/skills/install-scanner
+    file_info: { mode: 0755 }
   # CFA4's FFmpeg ${CFA4_FFMPEG_VERSION}, isolated from the system FFmpeg (ADR 0005, owner decision 2026-10-25),
   # with its licences and source information in share/doc/ffmpeg.
   - src: ${FFMPEG_DEB}/opt/cfa4/ffmpeg-${CFA4_FFMPEG_VERSION}/
