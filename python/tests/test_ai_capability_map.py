@@ -1,0 +1,80 @@
+"""The capability namespace: SDK capability ids and their dotted aliases (N1).
+
+``docs/ai/capability-map.toml`` is the single source: the SDK ``capability.id`` (``AU-nnn``, the row number of
+``docs/ai/hang-besorolas.csv``) is canonical, dotted names are aliases. A capability name used in
+``crates/ai-jobs`` must be listed here (drift guard).
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+import tomllib
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+MAP = ROOT / "docs" / "ai" / "capability-map.toml"
+CSV_FILE = ROOT / "docs" / "ai" / "hang-besorolas.csv"
+ID = re.compile(r"^AU-\d{3}$")
+ALIAS = re.compile(r"^[a-z][a-z0-9]*(\.[a-z0-9]+)+$")
+LITERAL = re.compile(r'capability: "([a-z0-9_.]+)"')
+
+
+def _map() -> dict[str, Any]:
+    return tomllib.loads(MAP.read_text(encoding="utf-8"))
+
+
+def _rows() -> dict[int, str]:
+    out: dict[int, str] = {}
+    with CSV_FILE.open(encoding="utf-8", newline="") as handle:
+        for row in csv.reader(handle):
+            if row and row[0].isdigit():
+                out[int(row[0])] = row[3].split()[0]
+    return out
+
+
+def _all_aliases() -> list[str]:
+    data = _map()
+    aliases = [alias for entry in data["capability"] for alias in entry["aliases"]]
+    return aliases + list(data["non_audio"]["aliases"])
+
+
+def test_ids_are_unique_and_match_the_csv_row_and_family() -> None:
+    rows = _rows()
+    ids = [entry["id"] for entry in _map()["capability"]]
+    assert len(ids) == len(set(ids)), "duplicate capability id"
+    for entry in _map()["capability"]:
+        assert ID.match(entry["id"]), f"bad id {entry['id']!r}"
+        number = int(entry["id"][3:])
+        assert number in rows, f"{entry['id']} is not a row of hang-besorolas.csv"
+        assert rows[number] == entry["family"], f"{entry['id']}: family {entry['family']} != CSV {rows[number]}"
+
+
+def test_aliases_are_well_formed_and_unique_across_the_map() -> None:
+    aliases = _all_aliases()
+    assert len(aliases) == len(set(aliases)), "an alias maps to two capabilities"
+    for alias in aliases:
+        assert ALIAS.match(alias), f"bad alias {alias!r}"
+
+
+def test_every_capability_has_an_alias_and_a_note() -> None:
+    for entry in _map()["capability"]:
+        assert entry["aliases"], f"{entry['id']} has no alias"
+        assert entry.get("note", "").strip(), f"{entry['id']} has no note"
+
+
+def _unmapped(source: str) -> list[str]:
+    known = set(_all_aliases())
+    return sorted(set(LITERAL.findall(source)) - known)
+
+
+def test_every_capability_name_used_in_ai_jobs_is_mapped() -> None:
+    text = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "crates" / "ai-jobs" / "src").glob("*.rs"))
+    assert LITERAL.findall(text), "the scan found no capability literal (the pattern is stale)"
+    assert _unmapped(text) == []
+
+
+def test_the_drift_guard_catches_an_unmapped_name() -> None:
+    assert _unmapped('capability: "audio.not.mapped"') == ["audio.not.mapped"]
+    assert _unmapped('capability: "audio.align.en"') == []

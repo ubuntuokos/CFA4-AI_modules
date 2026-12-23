@@ -1,0 +1,29 @@
+# CFA4 AI: képesség-névtér (N1, CFA4-AI-ORCHESTRATION-IGAZITAS-001, jóváhagyva: István, 2026-12-23).
+# Egyetlen kanonikus azonosító az SDK `capability.id` (hangfunkció: `AU-nnn`, ahol `nnn` a
+# docs/ai/hang-besorolas.csv sorszáma; D-A2). A pontozott nevek (`audio.align.en`, `audio.cleanup`) álnevek:
+# a `cfa4-ai-jobs` `AiJobSpec.capability` és az orchestrator-oldali nevek mind ide képeződnek.
+# Új álnév csak ide felvéve kerülhet a kódba; ezt python/tests/test_ai_capability_map.py ellenőrzi.
+schema_version = 1
+
+[[capability]]
+id = "AU-037"
+family = "M10"
+aliases = ["audio.align.en", "audio.align.hu", "align.english"]
+note = "Szavankénti időzítés és feliratigazítás; a nyelv külön dimenzió (nyelvi szűrő, N8), nem része az azonosítónak."
+
+[[capability]]
+id = "AU-024"
+family = "M15"
+aliases = ["audio.cleanup", "audio.clean"]
+note = "Beszédzaj-csökkentés; az `audio.cleanup` a Director részfeladat-neve, az `audio.clean` a szerepkör-képesség."
+
+[[capability]]
+id = "AU-010"
+family = "M13"
+aliases = ["audio.tts"]
+note = "Beszédgenerálás (Piper); a hangonkénti és nyelvenkénti változat a nyelvi lefedettségi táblából jön."
+
+# Nem hangfunkció: a médiaelemző és -szállító feladatok neve. Ezeknek nincs AU-azonosítójuk;
+# az SDK-azonosító hozzárendelése külön döntés, addig itt vannak nyilvántartva.
+[non_audio]
+aliases = ["media.summary", "media.delivery", "media.asset.analyze", "media.asset.inspect"]
