@@ -156,18 +156,46 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 #[tokio::test]
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
-    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 10);
+    let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    assert_eq!(count(&store, tables).await, 12);
+    assert_eq!(store.rollback("ai").await.expect("down to v4"), Some(5));
+    assert_eq!(count(&store, tables).await, 10);
     assert_eq!(store.rollback("ai").await.expect("down to v3"), Some(4));
-    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 8);
+    assert_eq!(count(&store, tables).await, 8);
     assert_eq!(store.rollback("ai").await.expect("down to v2"), Some(3));
-    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 7);
+    assert_eq!(count(&store, tables).await, 7);
     assert_eq!(store.rollback("ai").await.expect("down to v1"), Some(2));
-    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 4);
+    assert_eq!(count(&store, tables).await, 4);
     assert_eq!(store.rollback("ai").await.expect("down"), Some(1));
     assert_eq!(count(&store, "SELECT count(*) FROM pg_namespace WHERE nspname = 'ai'").await, 0);
     assert_eq!(store.rollback("ai").await.expect("nothing left"), None);
-    assert_eq!(store.migrate().await.expect("up"), vec![("ai".to_owned(), 1), ("ai".to_owned(), 2), ("ai".to_owned(), 3), ("ai".to_owned(), 4)]);
-    assert_eq!(count(&store, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'").await, 10);
+    assert_eq!(
+        store.migrate().await.expect("up"),
+        vec![("ai".to_owned(), 1), ("ai".to_owned(), 2), ("ai".to_owned(), 3), ("ai".to_owned(), 4), ("ai".to_owned(), 5)]
+    );
+    assert_eq!(count(&store, tables).await, 12);
+}
+
+#[tokio::test]
+async fn a_step_and_an_audit_event_are_kept_once_and_a_bad_one_is_refused() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let task = job(&ai, 1).await;
+    let step = json!({"number": 1, "observation": "o"});
+    assert!(ai.put_job_step(&task, 1, &step).await.expect("first"));
+    assert!(!ai.put_job_step(&task, 1, &json!({"number": 1, "observation": "other"})).await.expect("again"), "the first row stays");
+    assert_eq!(ai.job_steps(&task).await.expect("steps"), vec![step]);
+    assert!(ai.put_job_step(&task, 0, &json!({})).await.is_err(), "steps start at 1");
+    assert!(ai.put_job_step("no-such-job", 1, &json!({})).await.is_err(), "a step needs its job");
+    let first = json!({"seq": 0, "prev_hash": "", "action": "a", "hash": SHA_A});
+    let second = json!({"seq": 1, "prev_hash": SHA_A, "action": "b", "hash": SHA_B});
+    assert!(ai.put_job_audit(&task, &second).await.expect("second first"));
+    assert!(ai.put_job_audit(&task, &first).await.expect("first second"));
+    assert!(!ai.put_job_audit(&task, &first).await.expect("again"));
+    assert_eq!(ai.job_audit(&task).await.expect("audit"), vec![first, second], "in seq order, whatever order they came in");
+    assert!(ai.put_job_audit(&task, &json!({"seq": 2})).await.is_err(), "an event needs its hashes");
+    assert!(ai.put_job_audit(&task, &json!({"seq": 2, "hash": "X", "prev_hash": ""})).await.is_err(), "the hash must be hex");
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.job_audit").await, 2);
 }
 
 async fn job(ai: &AiStore, n: u32) -> String {
