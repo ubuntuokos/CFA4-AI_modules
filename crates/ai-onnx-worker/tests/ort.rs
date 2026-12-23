@@ -141,10 +141,10 @@ fn onnx_runtime_cpu_gives_the_same_output_as_tract() {
 }
 
 #[test]
-fn a_gpu_provider_or_an_unknown_one_is_refused_without_a_cpu_fallback() {
+fn an_unknown_provider_is_refused() {
     let (path, sha) = model_file("refuse");
     // an error ends the worker's job, so each provider gets a fresh worker
-    for provider in ["cuda", "migraphx", "rocm", "tensorrt"] {
+    for provider in ["rocm", "tensorrt", "openvino", "gpu"] {
         let mut w = start(false);
         assert_eq!(run(&mut w, job(&path, &sha, Some(provider))).unwrap_err().kind, FailureKind::InvalidRequest, "{provider}");
         w.shutdown();
@@ -206,5 +206,20 @@ fn a_missing_library_file_is_an_error_line() {
     let mut w = Worker::start(&cmd, Timeouts { ready: Duration::from_secs(20), grace: Duration::from_secs(2) }).unwrap();
     assert_eq!(run(&mut w, job(&path, &sha, Some("cpu"))).unwrap_err().kind, FailureKind::ModelIntegrity);
     w.shutdown();
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
+#[test]
+fn a_gpu_provider_the_library_cannot_offer_is_an_error_and_never_a_cpu_run() {
+    if !have_library() {
+        return;
+    }
+    let (path, sha) = model_file("gpu");
+    for provider in ["cuda", "migraphx"] {
+        let mut w = start(true);
+        let e = run(&mut w, job(&path, &sha, Some(provider))).unwrap_err();
+        assert_eq!(e.kind, FailureKind::InvalidRequest, "{provider}");
+        w.shutdown();
+    }
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }

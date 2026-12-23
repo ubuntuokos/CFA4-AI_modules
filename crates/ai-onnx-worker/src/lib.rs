@@ -18,8 +18,9 @@
 //!   size are bounded, unknown fields are refused (`invalid_request`);
 //! - without a `provider` the model runs on the CPU with tract; the loaded plan stays resident for the next run on the same hash;
 //! - with the `onnxruntime` feature a `provider` of `"cpu"` runs the same model on ONNX Runtime (ADR-0021,
-//!   `ORT_DYLIB_PATH`, loaded at run time, never downloaded). `"cuda"` and `"migraphx"` are refused until the
-//!   GPU steps (X3, X4) land; there is no silent fallback to the CPU;
+//!   `ORT_DYLIB_PATH`, loaded at run time, never downloaded). `"cuda"` and `"migraphx"` register that
+//!   execution provider with `error_on_failure`: where the library or the machine cannot offer it the answer is
+//!   `invalid_request`, never a silent run on the CPU (the provider is the ACS `plan()` decision, the worker only executes it);
 //! - the worker never opens a socket and never downloads a model.
 //!
 //! A `cancel` line that arrives while a run is in progress is read after the result and ignored:
@@ -164,9 +165,9 @@ impl OnnxWorker {
 fn check_provider(provider: Option<Provider>) -> Result<(), RunError> {
     match provider {
         None => Ok(()),
-        Some(Provider::Cpu) if cfg!(feature = "onnxruntime") => Ok(()),
+        Some(_) if cfg!(feature = "onnxruntime") => Ok(()),
         Some(Provider::Cpu) => Err(err(FailureKind::InvalidRequest, "provider cpu needs the `onnxruntime` build of the worker")),
-        Some(Provider::Cuda | Provider::Migraphx) => Err(err(FailureKind::InvalidRequest, "this GPU provider is not available in this build")),
+        Some(Provider::Cuda | Provider::Migraphx) => Err(err(FailureKind::InvalidRequest, "GPU providers need the `onnxruntime` build of the worker")),
     }
 }
 
@@ -198,10 +199,18 @@ fn read_model(input: &OnnxInput) -> Result<Vec<u8>, RunError> {
 fn load(input: &OnnxInput) -> Result<Engine, RunError> {
     let bytes = read_model(input)?;
     #[cfg(feature = "onnxruntime")]
-    if input.provider == Some(Provider::Cpu) {
-        return ort_backend::OrtSession::load(&bytes)
-            .map(Engine::Ort)
-            .map_err(|e| err(FailureKind::ModelIntegrity, format!("the model cannot be loaded: {e}")));
+    if let Some(provider) = input.provider {
+        let gpu = match provider {
+            Provider::Cpu => None,
+            Provider::Cuda => Some(ort_backend::Gpu::Cuda),
+            Provider::Migraphx => Some(ort_backend::Gpu::Migraphx),
+        };
+        return ort_backend::OrtSession::load(&bytes, gpu).map(Engine::Ort).map_err(|e| match e {
+            ort_backend::LoadError::ProviderUnavailable(m) => {
+                err(FailureKind::InvalidRequest, format!("provider {provider:?} is not available (no CPU fallback): {m}"))
+            }
+            ort_backend::LoadError::Other(m) => err(FailureKind::ModelIntegrity, format!("the model cannot be loaded: {m}")),
+        });
     }
     let build = || -> TractResult<Plan> {
         tract_onnx::onnx()
