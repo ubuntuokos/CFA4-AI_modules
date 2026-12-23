@@ -258,6 +258,7 @@ const NOT_CODECS: &[&str] = &[
     "workforce",
     "ai-runner",
     "ai-workers",
+    "piper",
     "ai-comfy",
     "ai-provider-nvidia",
     "ai-train",
