@@ -1,0 +1,22 @@
+[package]
+name = "cfa4-agent-host"
+description = "CFA4 AgentHost (CFA4-AI-JOBS-001 WP8, D5): the sandboxed process that runs the queries of an AI job's tool calls, and the client that talks to it; a writing command comes back as a proposal, never runs here"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-ai-jobs = { workspace = true }
+cfa4-engine = { workspace = true }
+cfa4-sandbox = { workspace = true }
+async-trait = "0.1.92"
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { version = "1.54.1", features = ["rt", "macros"] }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["rt", "macros"] }
