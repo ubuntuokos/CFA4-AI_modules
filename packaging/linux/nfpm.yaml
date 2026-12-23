@@ -56,6 +56,8 @@ overrides:
       - python3-pyside6.qtnetwork (>= 6.10)
       - python3-pyside6.qttest (>= 6.10)
     recommends:
+      # the optional ONNX worker (built by stage-onnx-worker.sh as its own package; CFA4 starts without it)
+      - cfa4-onnx-worker
       # cfa4-qt plays and records sound through QtMultimedia; without it playback is silent.
       - python3-pyside6.qtmultimedia (>= 6.10)
       - libwayland-client0
