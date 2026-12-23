@@ -5165,6 +5165,7 @@ export.summary	Low	låg
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lång
 	Activate Skill	Aktivera skill
 	Deactivate Skill	Inaktivera skill
+	Delete Skill	Ta bort skill
 	Evaluate Skill Gate	Utvärdera skillens kvalitetsgrind
 	Import Skill…	Importera skill…
 	List Skills	Lista skills

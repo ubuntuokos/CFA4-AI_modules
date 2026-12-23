@@ -144,3 +144,20 @@ def release(directory: Path, sink: AuditSink, actor: str) -> dict[str, Any]:
     _audit(sink, "skill.released", directory, actor, frm, "released")
     registry.append_lifecycle(directory, "released", actor_kind=actor)
     return {"state": "released", "previous_state": frm, "requires": "gate"}
+
+
+def delete(root: Path, directory: Path, sink: AuditSink, actor: str, confirm: bool, reason: str | None) -> dict[str, Any]:
+    """Erase a skill's registry entry (content, reports, state log). An active skill must be deactivated first.
+
+    The audit row is written first (fail closed) and carries the content hash and the event, never the skill's content;
+    only a content-free tombstone stays in the registry.
+    """
+    if not confirm:
+        raise SkillQaError(SKILL_CONFIRM_REQUIRED, "deletion needs --confirm")
+    frm = current_state(directory)
+    if frm == "active":
+        raise _bad(frm, "delete")
+    why = _reason(reason, False)
+    _audit(sink, "skill.deleted", directory, actor, frm, "deleted", extra={"reason": why} if why else None)
+    registry.delete_skill(root, directory, actor, frm, why)
+    return {"state": "deleted", "previous_state": frm}

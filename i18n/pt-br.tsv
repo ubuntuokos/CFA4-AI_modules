@@ -5173,6 +5173,7 @@
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s de duração
 	Activate Skill	Ativar skill
 	Deactivate Skill	Desativar skill
+	Delete Skill	Excluir skill
 	Evaluate Skill Gate	Avaliar o portão de qualidade da skill
 	Import Skill…	Importar skill…
 	List Skills	Listar skills

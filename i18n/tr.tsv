@@ -5164,6 +5164,7 @@ export.summary	Low	düşük
 	{n}: {start} s, {dur} s long	{n}: {start} sn, {dur} sn uzunluğunda
 	Activate Skill	Skill'i etkinleştir
 	Deactivate Skill	Skill'i devre dışı bırak
+	Delete Skill	Skill'i sil
 	Evaluate Skill Gate	Skill kalite geçidini değerlendir
 	Import Skill…	Skill'i içe aktar…
 	List Skills	Skill'leri listele
