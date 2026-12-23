@@ -2748,6 +2748,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-piper-worker"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-protocol",
+ "cfa4-piper",
+ "cfa4-tts-text",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cfa4-platform"
 version = "0.10.0"
 dependencies = [

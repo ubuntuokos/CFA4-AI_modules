@@ -158,6 +158,7 @@ cfa4-live = { path = "crates/live" }
 cfa4-speech = { path = "crates/speech" }
 cfa4-tts = { path = "crates/tts" }
 cfa4-tts-text = { path = "crates/tts-text" }
+cfa4-piper = { path = "crates/piper" }
 cfa4-render = { path = "crates/render" }
 cfa4-gpu = { path = "crates/gpu" }
 cfa4-scopes = { path = "crates/scopes" }
