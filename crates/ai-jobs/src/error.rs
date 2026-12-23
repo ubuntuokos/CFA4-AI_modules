@@ -114,6 +114,13 @@ pub enum AiJobsError {
     /// The engine's Apply made a number of undo steps other than 1 (J9, AC-19).
     #[error("the Apply made {0} undo steps, not one")]
     ApplyUndoSteps(u32),
+    /// The cache key could not be made: the job spec or the analysis scope is invalid (J10).
+    #[error("cache key refused: {0}")]
+    CacheKey(String),
+    /// The media declaration (colour space, pixel/sample format) is missing or malformed (J10);
+    /// the job is refused rather than silently converted.
+    #[error("media declaration refused: {0}")]
+    MediaDecl(&'static str),
     /// An audit event could not be put into the canonical form.
     #[error("audit event is not canonical: {0}")]
     Audit(String),
@@ -162,6 +169,8 @@ impl AiJobsError {
             Self::PlanCycle => "AIJOB_PLAN_CYCLE",
             Self::AssetRef => "AIJOB_ASSET_REF",
             Self::ApplyUndoSteps(_) => "AIJOB_APPLY_UNDO_STEPS",
+            Self::CacheKey(_) => "AIJOB_CACHE_KEY",
+            Self::MediaDecl(_) => "AIJOB_MEDIA_DECL",
             Self::Audit(_) => "AIJOB_AUDIT",
             Self::HumanOnly(_) => "AIJOB_HUMAN_ONLY",
         }

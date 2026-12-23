@@ -1270,6 +1270,7 @@ dependencies = [
  "cfa4-audit",
  "cfa4-route",
  "cfa4-tasks",
+ "cfa4-time",
  "serde",
  "serde_json",
  "sha2",

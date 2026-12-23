@@ -17,9 +17,10 @@ The crate touches no database, no model file, no sandbox and no inference engine
 - `audit`: `AuditChain` builds the `cfa4-audit` hash chain (`seq`, `prev_hash`, `hash`); one `ai.job.step` event per finished step (its `approval` field carries the person's decision when the step needed one; a refused review writes one `ai.job.approval` event), no clock in it (AC-12).
 - `audio` (AUDIO-LAYER F3): `AudioCapability` (`tts`/`vad`/`align`/`voice_design`/`sfx_gen`) walks the existing `JobPhase` (`preparing_model → loading → running → finishing`). `AudioJobProvenance` (AC-17) is stored through `ProvenanceStore`; F3 ships `InMemoryProvenanceStore` (PostgreSQL waits for #334, ADR 0025). `accept_license` and `start_model_download` succeed only for `Caller::GuiGesture` (R5.12).
 - `chain` (J9, AC-17…AC-19): `AiPlan`/`PlanNode`/`ChainStage` (Analysis → Proposal → Preview → Apply, `depends_on`, `Chunk`), `validate()` (cycle, unknown/self/duplicate/later-stage dependency, Preview needs a Proposal, Apply needs a Preview and is unique and not chunked, bounded sizes), `order()` and `run_plan`: one `ai.job.node` audit event per node, the `NodeExecutor` port returns the asset reference, the `ApplyPort` is the engine's project side. Apply reads the project version first: a changed project without an approval port ends as `PlanOutcome::Stale` (nothing written), with one a person decides (`ai.apply` review); the Apply must be exactly one undo step.
+- `cache` (J10, AC-20, AC-21): `CacheKey::compute` extends `JobProfile::cache_key` with the model revision, worker and protocol version, precision, `AnalysisScope` (`frame|window|clip|generative`, range in `Tick`) and the `MediaDecl` (colour space, format); no timestamp or path is a component. `CachePort` is the `cache` schema (the WP7 adapter binds it), `CachingExecutor` wraps a `NodeExecutor`: a hit does not run the worker; a failing or unusable cache is a miss. A missing media declaration is refused (`AIJOB_MEDIA_DECL`), never converted silently; the conversion is the media bridge's job.
 - `error`: `AiJobsError` and `code()`, the stable code callers match on.
 
-## Stable codes (WP1–WP6, J9)
+## Stable codes (WP1–WP6, J9, J10)
 
 | Code | Refusal |
 |---|---|
@@ -53,6 +54,8 @@ The crate touches no database, no model file, no sandbox and no inference engine
 | `AIJOB_PLAN_INVALID` | an invalid name, duplicate id, bad dependency, bad stage order, bad chunk, or the Apply rules broken |
 | `AIJOB_PLAN_CYCLE` | the plan's dependencies form a cycle |
 | `AIJOB_ASSET_REF` | a node returned (or a resume carried) an empty, too long or control-character asset reference |
+| `AIJOB_CACHE_KEY` | the job spec, scope or a key text is invalid, so no cache key can be made |
+| `AIJOB_MEDIA_DECL` | the colour/format declaration is empty, too long or not printable |
 | `AIJOB_APPLY_UNDO_STEPS` | the Apply made a number of undo steps other than 1 |
 | `AIJOB_APPROVAL` | the approval ledger refused the request or the decision |
 | `AIJOB_HANDOFF_FIELD` | a handoff field is empty, not a valid name or too long |

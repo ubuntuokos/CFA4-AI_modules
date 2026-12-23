@@ -284,7 +284,7 @@ pub enum PlanOutcome {
     },
 }
 
-fn asset_ref_ok(text: &str) -> bool {
+pub(crate) fn asset_ref_ok(text: &str) -> bool {
     !text.is_empty() && text.len() <= MAX_ASSET_REF && text.chars().all(|c| !c.is_control())
 }
 
