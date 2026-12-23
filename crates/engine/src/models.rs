@@ -17,7 +17,7 @@ use std::path::Path;
 
 use cfa4_ai_llmfit::{Engine, Hardware, ModelKind};
 use cfa4_ai_models::{
-    ImportOutcome, ModelRecord, ModelscanRunner, Scanner, Scope, Sha256Hex, StoreLocation, finish_download, location, move_model, plan_download,
+    DownloadPlan, ImportOutcome, ModelRecord, ModelscanRunner, Scanner, Scope, Sha256Hex, StoreLocation, finish_download, location, move_model, plan_download,
 };
 use serde_json::{Value, json};
 
@@ -110,10 +110,74 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
     if plan.files.is_empty() {
         return Ok(json!({"model": rec.id.as_str(), "downloaded": 0, "results": []}));
     }
-    let files = plan.files.iter().map(|f| (f.name.clone(), f.url.clone(), f.sha256.as_str().to_owned(), f.size));
-    crate::security::download(&plan.dir, files, &mut |_, _, _| true).map_err(|e| bad(C, e))?;
+    let files: Vec<(String, String, String, u64)> = plan.files.iter().map(|f| (f.name.clone(), f.url.clone(), f.sha256.as_str().to_owned(), f.size)).collect();
+    if p.get("wait").and_then(Value::as_bool) == Some(true) || cfg!(target_arch = "wasm32") {
+        return fetch_and_finish(&store, &rec, &plan, files, None).map_err(|e| bad(C, e));
+    }
+    // E4 (plan 6f): the download is a background job in the task queue, so the engine is not blocked
+    // while it runs; `jobs.list` shows it and `jobs.cancel` stops it. The files are still checked
+    // against the recorded SHA-256 and scanned before they are installed.
+    let id = s.jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;
+    let job = crate::Job { id, label: format!("Download model {}", rec.id.as_str()), progress: Default::default(), result: Default::default() };
+    let (progress, result) = (job.progress.clone(), job.result.clone());
+    let model = rec.id.as_str().to_owned();
+    let count = plan.files.len();
+    let (prog, res) = (progress.clone(), result.clone());
+    let run = crate::export_tools::guard_job(progress, result, move || {
+        use std::sync::atomic::Ordering;
+        let t0 = web_time::Instant::now();
+        let outcome = fetch_and_finish(&store, &rec, &plan, files, Some(&prog));
+        let report = |status: String| {
+            *prog.status.lock().unwrap_or_else(|x| x.into_inner()) = status;
+            cfa4_export::Report {
+                path: String::new(),
+                frames: 0,
+                seconds: t0.elapsed().as_secs_f64(),
+                bytes: prog.done.load(Ordering::Relaxed),
+                render_fps: 0.0,
+                extra_files: Vec::new(),
+            }
+        };
+        let r = match outcome {
+            Ok(v) => Ok(report(v.to_string())),
+            Err(e) => {
+                *prog.status.lock().unwrap_or_else(|x| x.into_inner()) = e.clone();
+                *prog.error.lock().unwrap_or_else(|x| x.into_inner()) = Some(e.clone());
+                Err(e)
+            }
+        };
+        prog.finished.store(true, Ordering::Relaxed);
+        *res.lock().unwrap_or_else(|x| x.into_inner()) = Some(r);
+    });
+    s.jobs.push(job);
+    crate::background::start(s, id, crate::background::Need::background(512, 1), "cfa4-model-download", run)?;
+    Ok(json!({"model": model, "job": id, "files": count, "poll": "jobs.list", "cancel": "jobs.cancel"}))
+}
+
+/// Fetch the planned files through the confined downloader, then verify, scan and install them.
+/// The result lists one status per file. `progress` (a background job) gets the byte count and can
+/// cancel; without it the call blocks and cannot be cancelled.
+fn fetch_and_finish(
+    store: &StoreLocation,
+    rec: &ModelRecord,
+    plan: &DownloadPlan,
+    files: Vec<(String, String, String, u64)>,
+    progress: Option<&cfa4_export::Progress>,
+) -> std::result::Result<Value, String> {
+    use std::sync::atomic::Ordering;
+    if let Some(p) = progress {
+        p.total.store(files.iter().map(|f| f.3).fold(0_u64, u64::saturating_add), Ordering::Relaxed);
+    }
+    crate::security::download(&plan.dir, files, &mut |done, _total, file| {
+        if let Some(p) = progress {
+            p.done.store(done, Ordering::Relaxed);
+            *p.status.lock().unwrap_or_else(|e| e.into_inner()) = file.to_owned();
+            return !p.cancel.load(Ordering::Relaxed);
+        }
+        true
+    })?;
     let runner = scanner();
-    let outcomes = finish_download(&store, &rec, &plan, runner.as_ref().map(|r| r as &dyn Scanner), &[]).map_err(|e| model_err(C, e))?;
+    let outcomes = finish_download(store, rec, plan, runner.as_ref().map(|r| r as &dyn Scanner), &[]).map_err(|e| e.to_string())?;
     let results: Vec<Value> = outcomes
         .iter()
         .zip(&plan.files)
@@ -156,7 +220,7 @@ pub fn commands() -> Vec<CommandSpec> {
         q("models.stores", "Model Stores", "{}", list),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),
         q("models.moveModel", "Move Model Between Stores", r#"{"hash":sha256,"from":int,"to":int}"#, move_cmd),
-        q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"acceptTerms":bool?}"#, download),
+        q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"acceptTerms":bool?,"wait":bool=false}"#, download),
         q(
             "models.fit",
             "Language Model Fit (llmfit)",

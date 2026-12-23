@@ -10083,6 +10083,16 @@
    "to": "cfa4-time"
   },
   {
+   "from": "cfa4-engine/models.rs",
+   "item": "Progress",
+   "to": "cfa4-export"
+  },
+  {
+   "from": "cfa4-engine/models.rs",
+   "item": "Report",
+   "to": "cfa4-export"
+  },
+  {
    "from": "cfa4-engine/multicam.rs",
    "item": "BinId",
    "to": "cfa4-project"

@@ -136,3 +136,36 @@ fn download_refuses_a_bad_record_without_panicking() {
         assert!(s.execute("models.download", p).is_err());
     }
 }
+
+#[test]
+fn a_download_is_a_background_job_that_does_not_block_and_installs_nothing_on_failure() {
+    let mut s = Session::default();
+    let a = tmp("dljob");
+    let i = s.execute("models.chooseStore", json!({"path": a})).unwrap()["index"].as_u64().unwrap();
+    let sha = "d".repeat(64);
+    let started = s.execute("models.download", json!({"record": record("MIT", &sha), "store": i})).unwrap();
+    let job = started["job"].as_u64().expect("a job id, not a finished download");
+    assert_eq!((started["poll"].as_str(), started["cancel"].as_str()), (Some("jobs.list"), Some("jobs.cancel")), "{started}");
+    let listed = s.execute("jobs.list", json!({})).unwrap();
+    let mine = listed.as_array().unwrap().iter().find(|j| j["id"] == job).expect("the job is listed").clone();
+    assert_eq!(mine["label"], json!("Download model test/model"));
+    // The test machine has no reachable file source: the job ends with an error, not a panic.
+    let mut done = None;
+    for _ in 0..600 {
+        s.poll_persistence();
+        let now = s.execute("jobs.list", json!({})).unwrap();
+        let j = now.as_array().unwrap().iter().find(|j| j["id"] == job).unwrap().clone();
+        if j["finished"] == json!(true) {
+            done = Some(j);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let done = done.expect("the job finishes");
+    assert!(done["result"]["error"].is_string(), "{done}");
+    // Nothing was installed: the store holds no file of that hash.
+    let installed = a.canonicalize().unwrap().join("cfa4-models").join(&sha[..2]).join(&sha);
+    assert!(!installed.exists());
+    // `wait: true` keeps the blocking behaviour and reports the same failure as the call's error.
+    assert!(s.execute("models.download", json!({"record": record("MIT", &sha), "store": i, "wait": true})).is_err());
+}
