@@ -6,47 +6,52 @@
 # library) and "cfa4-onnxruntime" (the pinned CPU library, MIT, only with --runtime). CUDA, TensorRT and MIGraphX
 # libraries are never packaged: they come from the user's system. The build downloads nothing: --runtime takes an
 # archive that was fetched beforehand, and its size and SHA-256 are checked against packaging/onnxruntime-version.env.
-# Nothing in cargo, test or release steps calls it (as stage-usd.sh). AppImage and Flatpak need flatpak-builder and an
-# image build and are NOT done here; the Flatpak stays CPU only (plan Q4).
+# With --into DIR it only adds the worker (and the library) to a package tree that package.sh stages (usr/lib/cfa4/ai,
+# usr/lib/cfa4/onnxruntime-VERSION), which the tarball, the AppImage and the Flatpak bundle then carry; the Flatpak
+# stays CPU only (plan Q4). Without it, it writes the standalone tar.gz and .debs described above.
 #
-#   packaging/linux/stage-onnx-worker.sh [--worker FILE] [--runtime ARCHIVE] [--out DIR] [--env FILE]
+#   packaging/linux/stage-onnx-worker.sh [--worker FILE] [--runtime ARCHIVE] [--out DIR | --into DIR] [--env FILE]
 #
 #   --worker FILE    the worker built with `cargo build --release --locked -p cfa4-ai-onnx-worker --features onnxruntime`
 #                    (default: target/release/cfa4-ai-onnx-worker)
 #   --runtime FILE   the onnxruntime-linux-x64-VERSION.tgz archive (optional; without it only the worker is staged)
 #   --out DIR        where stage/, the tar.gz and the .debs go (default: target/onnx-worker-package); must not exist
+#   --into DIR       add the files to the package tree DIR (usr/lib/cfa4/...) and stop: no tar.gz, no .deb
 #   --env FILE       read the pins from FILE instead of packaging/onnxruntime-version.env (tests)
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 envfile="$root/packaging/onnxruntime-version.env"
-worker="$root/target/release/cfa4-ai-onnx-worker" runtime="" out="$root/target/onnx-worker-package"
+worker="$root/target/release/cfa4-ai-onnx-worker" runtime="" out="$root/target/onnx-worker-package" into=""
 fail() { echo "error: $*" >&2; exit 1; }
-usage() { sed -n '3,17p' "$0"; }
+usage() { sed -n '3,19p' "$0"; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --worker) worker="${2:?--worker needs a file}"; shift 2 ;;
     --runtime) runtime="${2:?--runtime needs a file}"; shift 2 ;;
     --out) out="${2:?--out needs a directory}"; shift 2 ;;
+    --into) into="${2:?--into needs a directory}"; shift 2 ;;
     --env) envfile="${2:?--env needs a file}"; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
 worker="$(realpath -m -- "$worker")" out="$(realpath -m -- "$out")"
+[[ -z "$into" ]] || into="$(realpath -m -- "$into")"
 [[ -z "$runtime" ]] || runtime="$(realpath -m -- "$runtime")"
 for tool in tar gzip sha256sum find; do command -v "$tool" >/dev/null || fail "$tool is required"; done
 [[ -r "$envfile" ]] || fail "cannot read $envfile"
 pin() { local line; line="$(grep -E "^$1=" "$envfile" | tail -n 1 || true)"; [[ -n "$line" ]] || fail "$envfile has no $1"; printf '%s' "${line#*=}"; }
 ort_ver="$(pin CFA4_ONNXRUNTIME_VERSION)" epoch="$(pin CFA4_ONNXRUNTIME_SOURCE_DATE_EPOCH)"
 [[ -f "$worker" && -x "$worker" ]] || fail "$worker is not an executable file (build the worker first)"
-[[ ! -e "$out" ]] || fail "$out exists; remove it first"
+[[ -n "$into" || ! -e "$out" ]] || fail "$out exists; remove it first"
+[[ -z "$into" || -d "$into" ]] || fail "$into is not a directory"
 
 worker_ver="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$root/crates/ai-onnx-worker/Cargo.toml" | head -n 1)"
 [[ -n "$worker_ver" ]] || worker_ver="$(grep -m1 '^version' "$root/Cargo.toml" | sed 's/.*"\(.*\)".*/\1/')"
 [[ -n "$worker_ver" ]] || fail "cannot find the worker version"
 wname="cfa4-onnx-worker" rname="cfa4-onnxruntime"
-stage="$out/stage"
+if [[ -n "$into" ]]; then stage="$into"; else stage="$out/stage"; fi
 ai="usr/lib/cfa4/ai" rt="usr/lib/cfa4/onnxruntime-$ort_ver"
 mkdir -p "$stage/$ai" "$stage/usr/share/doc/$wname"
 export LC_ALL=C TZ=UTC SOURCE_DATE_EPOCH="$epoch"
@@ -88,9 +93,10 @@ if [[ -n "$runtime" ]]; then
   chmod 755 "$stage/$rt/lib/$(basename "$lib_path")"
   tar -xzOf "$runtime" "$top/LICENSE" > "$stage/$rt/LICENSES/onnxruntime-LICENSE.txt" || fail "no LICENSE in the archive"
   tar -xzOf "$runtime" "$top/ThirdPartyNotices.txt" > "$stage/$rt/LICENSES/onnxruntime-ThirdPartyNotices.txt" || fail "no ThirdPartyNotices.txt in the archive"
-  # What the launcher gives the worker (the pinned library and its hash).
+  # What the launcher gives the worker: the pinned library (the path is relative to this file's directory, so it holds
+  # under /usr, /app (Flatpak) and an AppImage mount alike) and its hash.
   cat > "$stage/$rt/RUNTIME.env" <<ENV
-ORT_DYLIB_PATH=/$rt/lib/$(basename "$lib_path")
+ORT_DYLIB_PATH=lib/$(basename "$lib_path")
 ORT_DYLIB_SHA256=$lib_sha
 ENV
   cat > "$stage/$rt/BUILDINFO.json" <<JSON
@@ -111,6 +117,11 @@ COPY
 fi
 
 # A hash list of the staged files, then everything gets the pinned time.
+if [[ -n "$into" ]]; then
+  (cd "$stage" && find "$ai" -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$ai/SHA256SUMS")
+  echo "added the worker$([[ -z "$runtime" ]] || echo " and ONNX Runtime $ort_ver") to $stage"
+  exit 0
+fi
 (cd "$stage" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$ai/SHA256SUMS")
 find "$stage" -print0 | xargs -0 touch -h -d "@$epoch"
 

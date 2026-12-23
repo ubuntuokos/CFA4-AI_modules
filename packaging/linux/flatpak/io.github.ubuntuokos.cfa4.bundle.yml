@@ -90,6 +90,11 @@ modules:
       # refuses a tarball with any other or with more than one). No patent-restricted encoder: x264/x265 exist only in the
       # cfa4-restricted-extras .deb.
       - mkdir -p /app/lib/cfa4 && cp -R lib/cfa4/ffmpeg-* /app/lib/cfa4/
+      # The optional ONNX worker and, when the tarball has it, the CPU ONNX Runtime (CFA4-AI-ONNX-WORKER-001, X6).
+      # The sandbox grants no network and only --device=dri, so the worker runs on the CPU here; GPU libraries are
+      # never packaged and a CUDA/MIGraphX request is an error line, not a CPU run.
+      - test ! -d lib/cfa4/ai || cp -R lib/cfa4/ai /app/lib/cfa4/
+      - for d in lib/cfa4/onnxruntime-*; do test ! -d "$d" || cp -R "$d" /app/lib/cfa4/; done
       # The Qt 6 GUI (docs/qt-parity.md 1.10), the bundle's command: `flatpak run io.github.ubuntuokos.cfa4`.
       # Its Python package, and the PySide6 / Qt 6 that flatpak-bundle.sh staged from the pinned
       # wheels (the runtime's python3 runs it; the licences went to share/doc/cfa4/pyside6 above).

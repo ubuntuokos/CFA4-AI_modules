@@ -112,7 +112,7 @@ class StageOnnxWorkerTests(unittest.TestCase):
         self.assertTrue((rt / "LICENSES/onnxruntime-LICENSE.txt").is_file())
         self.assertTrue((rt / "LICENSES/onnxruntime-ThirdPartyNotices.txt").is_file())
         env = (rt / "RUNTIME.env").read_text(encoding="utf-8")
-        self.assertIn(f"ORT_DYLIB_PATH=/usr/lib/cfa4/onnxruntime-{VERSION}/lib/libonnxruntime.so.{VERSION}", env)
+        self.assertIn(f"ORT_DYLIB_PATH=lib/libonnxruntime.so.{VERSION}", env)
         self.assertIn(f"ORT_DYLIB_SHA256={sha(self.lib)}", env)
         self.assertIn("MIT", (rt / "BUILDINFO.json").read_text(encoding="utf-8"))
 
@@ -146,6 +146,23 @@ class StageOnnxWorkerTests(unittest.TestCase):
             names = tar.getnames()
         self.assertFalse([n for n in names if any(w in n.lower() for w in ("cuda", "tensorrt", "migraphx", "providers"))])
         self.assertTrue(any(n.endswith("cfa4-ai-onnx-worker") for n in names))
+
+    def test_into_adds_the_worker_and_the_runtime_to_a_package_tree_only(self) -> None:
+        tree = self.dir / "tree"
+        (tree / "usr/bin").mkdir(parents=True)
+        (tree / "usr/bin/cfa4-cli").write_text("cli", encoding="utf-8")
+        r = subprocess.run(
+            ["bash", str(STAGE), "--worker", str(self.worker), "--runtime", str(self.runtime), "--into", str(tree), "--env", str(self.env)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((tree / "usr/lib/cfa4/ai/cfa4-ai-onnx-worker").is_file())
+        self.assertTrue((tree / f"usr/lib/cfa4/onnxruntime-{VERSION}/lib/libonnxruntime.so.{VERSION}").is_file())
+        self.assertEqual((tree / "usr/bin/cfa4-cli").read_text(encoding="utf-8"), "cli")
+        self.assertFalse(list(tree.glob("*.tar.gz")) or list(tree.glob("*.deb")))
+        sums = (tree / "usr/lib/cfa4/ai/SHA256SUMS").read_text(encoding="utf-8")
+        self.assertIn("cfa4-ai-onnx-worker", sums)
+        self.assertNotIn("cli", sums.replace("cfa4-ai-onnx-worker", ""))
 
     def test_an_existing_output_directory_is_refused(self) -> None:
         (self.dir / "exists").mkdir()
