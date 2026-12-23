@@ -5169,6 +5169,12 @@ export.summary	Low	alacsony
 	Model Manager	Modellkezelő
 	Model Manager…	Modellkezelő…
 	Model stores	Modelltárak
+	Catalog	Katalógus
+	Compatibility	Kompatibilitás
+	Storage	Tárhely
+	Import snapshot	Pillanatkép importálása
+	Catalog imported: {n} entries.	Katalógus importálva: {n} elem.
+	No catalog imported yet.	Még nincs importált katalógus.
 	Use this folder	Ez a mappa legyen
 	Move a model	Modell áthelyezése
 	SHA-256 of the model file	A modellfájl SHA-256 értéke
