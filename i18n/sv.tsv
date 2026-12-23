@@ -5163,6 +5163,16 @@ export.summary	Low	låg
 	{n} regions removed	{n} regioner borttagna
 	{n} silent regions, {s} s in all	{n} tysta regioner, totalt {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lång
+	Activate Skill	Aktivera skill
+	Deactivate Skill	Inaktivera skill
+	Evaluate Skill Gate	Utvärdera skillens kvalitetsgrind
+	Import Skill…	Importera skill…
+	List Skills	Lista skills
+	Quarantine Skill	Sätt skill i karantän
+	Release Skill from Quarantine	Släpp skill från karantän
+	Scan Skill for Security Issues	Skanna skill efter säkerhetsproblem
+	Skill Report	Skillrapport
+	Validate Skill	Validera skill
 	Camera AI Intelligence	Kamera-AI-intelligens
 	Camera AI Intelligence…	Kamera-AI-intelligens…
 	Camera Motion Intelligence	Kamerarörelseintelligens

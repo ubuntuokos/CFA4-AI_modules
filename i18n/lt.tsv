@@ -5164,6 +5164,16 @@ export.summary	Low	žema
 	{n} regions removed	Pašalinta sričių: {n}
 	{n} silent regions, {s} s in all	Tylos sričių: {n}, iš viso {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, trukmė {dur} s
+	Activate Skill	Aktyvuoti skill
+	Deactivate Skill	Išjungti skill
+	Evaluate Skill Gate	Įvertinti skill kokybės vartus
+	Import Skill…	Importuoti skill…
+	List Skills	Rodyti skill sąrašą
+	Quarantine Skill	Pateikti skill į karantiną
+	Release Skill from Quarantine	Išimti skill iš karantino
+	Scan Skill for Security Issues	Tikrinti skill saugumą
+	Skill Report	Skill ataskaita
+	Validate Skill	Patikrinti skill
 	Camera AI Intelligence	Kameros DI intelektas
 	Camera AI Intelligence…	Kameros DI intelektas…
 	Camera Motion Intelligence	Kameros judesio intelektas

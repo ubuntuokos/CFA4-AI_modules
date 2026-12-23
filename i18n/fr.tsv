@@ -5166,6 +5166,16 @@
 	{n} regions removed	{n} régions supprimées
 	{n} silent regions, {s} s in all	{n} régions silencieuses, {s} s au total
 	{n}: {start} s, {dur} s long	{n} : {start} s, {dur} s de long
+	Activate Skill	Activer le skill
+	Deactivate Skill	Désactiver le skill
+	Evaluate Skill Gate	Évaluer la porte qualité du skill
+	Import Skill…	Importer un skill…
+	List Skills	Lister les skills
+	Quarantine Skill	Mettre le skill en quarantaine
+	Release Skill from Quarantine	Sortir le skill de la quarantaine
+	Scan Skill for Security Issues	Analyser la sécurité du skill
+	Skill Report	Rapport du skill
+	Validate Skill	Valider le skill
 	Camera AI Intelligence	Intelligence caméra IA
 	Camera AI Intelligence…	Intelligence caméra IA…
 	Camera Motion Intelligence	Intelligence du mouvement caméra

@@ -5163,6 +5163,16 @@ export.summary	Low	madal
 	{n} regions removed	{n} piirkonda eemaldatud
 	{n} silent regions, {s} s in all	{n} vaikset piirkonda, kokku {s} s
 	{n}: {start} s, {dur} s long	{n}: {start} s, pikkus {dur} s
+	Activate Skill	Aktiveeri skill
+	Deactivate Skill	Deaktiveeri skill
+	Evaluate Skill Gate	Hinda skilli kvaliteedivärav
+	Import Skill…	Impordi skill…
+	List Skills	Loetle skillid
+	Quarantine Skill	Pane skill karantiini
+	Release Skill from Quarantine	Vabasta skill karantiinist
+	Scan Skill for Security Issues	Skaneeri skilli turvaprobleemide suhtes
+	Skill Report	Skilli aruanne
+	Validate Skill	Valideeri skill
 	Camera AI Intelligence	Kaamera TI intelligentsus
 	Camera AI Intelligence…	Kaamera TI intelligentsus…
 	Camera Motion Intelligence	Kaamera liikumise intelligentsus
