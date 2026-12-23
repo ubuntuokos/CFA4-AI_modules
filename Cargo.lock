@@ -2735,6 +2735,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-piper"
+version = "0.10.0"
+dependencies = [
+ "ndarray",
+ "ort",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cfa4-platform"
 version = "0.10.0"
 dependencies = [
