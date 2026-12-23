@@ -1,0 +1,29 @@
+[package]
+name = "cfa4-piper-worker"
+description = "CFA4 Piper worker (plan CFA4-AI-NYELVI-LEFEDETTSEG NY-2b-2c): text to speech with Piper/VITS voices over the CFA4 AI worker protocol; the user's own model files, no network, no download"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Real synthesis: cfa4-piper with ONNX Runtime (loaded from ORT_DYLIB_PATH) + espeak-ng as a separate process.
+ort = ["cfa4-piper/ort"]
+
+[dependencies]
+cfa4-piper = { workspace = true }
+cfa4-tts-text = { workspace = true }
+# MIT OR Apache-2.0 worker protocol of CFA4-sdk, vendored snapshot with a hash manifest.
+cfa4-ai-protocol = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "cfa4-piper-worker"
+path = "src/main.rs"
+
+[dev-dependencies]
+tempfile = "3.27"
