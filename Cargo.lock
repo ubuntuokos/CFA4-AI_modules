@@ -6078,9 +6078,9 @@ checksum = "11d3d7f243d5c5a8b9bb5d6dd2b1602c0cb0b9db1621bafc7ed66e35ff9fe092"
 
 [[package]]
 name = "llmfit-core"
-version = "1.1.23"
+version = "1.1.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b9eb702b22e51e71d819d9f6388617afdb1646c16bc7b0407dd50218c90b21a4"
+checksum = "4b1033f3bb06f191435932983c8c494419a849d2106bb2b85aa7b4a3ea1fdfdc"
 dependencies = [
  "base64 0.23.1",
  "dirs",

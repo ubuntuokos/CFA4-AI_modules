@@ -10,5 +10,5 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-llmfit-core = "=1.1.23"
+llmfit-core = "=1.1.26"
 serde = { workspace = true }
