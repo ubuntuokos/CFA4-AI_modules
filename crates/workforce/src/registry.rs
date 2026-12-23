@@ -69,6 +69,10 @@ pub struct WorkforceRoleManifest {
     pub version: String,
     pub domains: Vec<String>,
     pub capabilities: Vec<String>,
+    /// Languages the candidate serves (supported codes, N8). Empty means the candidate is language-independent:
+    /// it is excluded for a request that names a language (fail-closed, never a silent fallback to English).
+    #[serde(default)]
+    pub languages: Vec<String>,
     #[serde(default)]
     pub anti_capabilities: Vec<String>,
     pub authority_scope: Vec<String>,
@@ -124,6 +128,13 @@ impl WorkforceRoleManifest {
         check_list("domains", &self.domains, true)?;
         check_list("capabilities", &self.capabilities, true)?;
         check_list("anti_capabilities", &self.anti_capabilities, false)?;
+        check_list("languages", &self.languages, false)?;
+        let mut seen_languages = HashSet::new();
+        for language in &self.languages {
+            if !crate::language::is_supported_language(language) || !seen_languages.insert(language.as_str()) {
+                return Err(WorkforceError::Field("languages"));
+            }
+        }
         check_list("authority_scope", &self.authority_scope, true)?;
         check_list("forbidden_authority", &self.forbidden_authority, true)?;
         check_list("inputs", &self.inputs, true)?;

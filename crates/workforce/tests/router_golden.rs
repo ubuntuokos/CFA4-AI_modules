@@ -14,6 +14,7 @@ fn manifest(provider_id: &str, domain: &str, capability: &str) -> WorkforceRoleM
         version: "1.0.0".into(),
         domains: vec![domain.into()],
         capabilities: vec![capability.into()],
+        languages: vec![],
         anti_capabilities: vec!["model.select".into()],
         authority_scope: vec!["editorial.recommend".into()],
         forbidden_authority: vec!["approve".into(), "human_only".into(), "model_select".into(), "resource_allocate".into(), "media_backend_select".into()],
@@ -73,6 +74,7 @@ fn request() -> RoutingRequest {
         subtask_id: "edit-plan".into(),
         domain: "editorial".into(),
         required_capabilities: vec!["editorial.plan".into()],
+        languages: vec![],
         task_tags: Vec::new(),
         requested_authorities: vec!["editorial.recommend".into()],
         output_contract: OutputContract { kind: "editorial.plan".into(), schema_id: None },
@@ -257,6 +259,44 @@ fn model_licence_never_excludes_a_candidate() {
         assert!(decision.excluded_candidates.is_empty(), "model licence state {state:?} must not exclude");
         assert!(!matches!(decision.outcome, RoutingOutcome::Blocked { .. }));
     }
+}
+
+fn language_candidate(id: &str, languages: &[&str]) -> RoutingCandidate {
+    let mut c = candidate(id, 10, 900);
+    c.manifest.languages = languages.iter().map(|l| (*l).to_owned()).collect();
+    c
+}
+
+#[test]
+fn language_filter_keeps_only_candidates_that_cover_every_requested_language() {
+    let mut req = request();
+    req.languages = vec!["hu".into(), "en".into()];
+    let decision = route(&req, &[language_candidate("hu-en", &["hu", "en", "de"]), language_candidate("en-only", &["en"])]);
+    assert!(matches!(decision.outcome, RoutingOutcome::Selected { .. }));
+    assert_eq!(decision.excluded_candidates.len(), 1);
+    assert_eq!(decision.excluded_candidates[0].candidate_id, "en-only");
+    assert_eq!(decision.excluded_candidates[0].reason_code, "WF_ROUTE_LANGUAGE");
+    assert_eq!(decision.excluded_candidates[0].stage, HardFilterStage::CapabilityMatch);
+}
+
+#[test]
+fn missing_language_is_a_card_never_a_silent_switch_to_english() {
+    let mut req = request();
+    req.languages = vec!["hu".into()];
+    // An English-only candidate and a language-independent one (no declared languages): both are excluded.
+    let decision = route(&req, &[language_candidate("en-only", &["en"]), language_candidate("undeclared", &[])]);
+    match decision.outcome {
+        RoutingOutcome::Blocked { reason_code, .. } => assert_eq!(reason_code, "WF_ROUTE_LANGUAGE"),
+        other => panic!("expected the language-not-covered block, got {other:?}"),
+    }
+    assert_eq!(decision.excluded_candidates.len(), 2);
+}
+
+#[test]
+fn a_task_without_a_language_is_unaffected_by_candidate_languages() {
+    let decision = route(&request(), &[language_candidate("hu-only", &["hu"]), language_candidate("none", &[])]);
+    assert!(matches!(decision.outcome, RoutingOutcome::Selected { .. }));
+    assert!(decision.excluded_candidates.is_empty());
 }
 
 #[test]

@@ -15,6 +15,7 @@ fn manifest(provider_id: &str, domain: &str, capability: &str, output: &str) -> 
         version: "1.0.0".into(),
         domains: vec![domain.into()],
         capabilities: vec![capability.into(), "policy.check".into()],
+        languages: vec![],
         anti_capabilities: vec!["model.select".into()],
         authority_scope: vec!["editorial.recommend".into()],
         forbidden_authority: vec!["approve".into(), "human_only".into(), "model_select".into(), "resource_allocate".into(), "media_backend_select".into()],
