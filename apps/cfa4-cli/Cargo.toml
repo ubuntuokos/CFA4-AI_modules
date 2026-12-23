@@ -28,6 +28,8 @@ whisper = ["cfa4-engine/whisper", "cfa4-engine/speech-download"]
 cfa4-route = { workspace = true }
 cfa4-engine = { workspace = true }
 cfa4-store = { workspace = true }
+cfa4-ai-store = { workspace = true }
+cfa4-ai-provider-nvidia = { workspace = true }
 cfa4-export = { workspace = true }
 cfa4-project = { workspace = true }
 cfa4-render = { workspace = true }
@@ -63,4 +65,5 @@ wgpu = { version = "30", default-features = false, features = ["wgsl", "vulkan",
 
 [dev-dependencies]
 cfa4-testkit = { workspace = true }
+cfa4-store = { workspace = true, features = ["test-support"] }
 cfa4-tts = { workspace = true }
