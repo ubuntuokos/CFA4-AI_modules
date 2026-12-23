@@ -403,6 +403,36 @@ DROP TABLE ai.provider_entry;
 DROP TABLE ai.provider_catalog;
 "#,
     },
+    Step {
+        version: 5,
+        // CFA4-AI-JOBS-001 WP7: what an AI job run leaves behind, one row per finished step and one per
+        // audit event (AC-03, AC-06, AC-13). Both are keyed by the task and the step number or the
+        // event `seq`, and written with `ON CONFLICT DO NOTHING`, so a step that is journalled twice
+        // after a restart leaves exactly one row. The audit chain is stored as it was made (`hash`,
+        // `prev_hash`), so it can be replayed and checked from the database alone.
+        up: r#"
+CREATE TABLE ai.job_step (
+    task_id text NOT NULL REFERENCES ai.job (task_id) ON DELETE CASCADE,
+    number bigint NOT NULL CHECK (number >= 1),
+    doc jsonb NOT NULL,
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (task_id, number)
+);
+CREATE TABLE ai.job_audit (
+    task_id text NOT NULL REFERENCES ai.job (task_id) ON DELETE CASCADE,
+    seq bigint NOT NULL CHECK (seq >= 0),
+    hash text NOT NULL CHECK (hash ~ '^[0-9a-f]{64}$'),
+    prev_hash text NOT NULL CHECK (length(prev_hash) <= 64),
+    doc jsonb NOT NULL,
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (task_id, seq)
+);
+"#,
+        down: r#"
+DROP TABLE ai.job_audit;
+DROP TABLE ai.job_step;
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

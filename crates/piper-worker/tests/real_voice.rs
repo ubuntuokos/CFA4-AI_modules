@@ -18,13 +18,18 @@ fn german_text_to_audio() {
     synthesize("de-de-thorsten-medium", r#"{"text":"Am 5. Dezember um 14:30 Uhr kostet es 3,5 Euro."}"#, 2.0);
 }
 
+#[test]
+fn dutch_text_to_audio() {
+    synthesize("nl-nl-mls-medium", r#"{"text":"Op 5 december om 14:30 uur kost het 3,5 euro."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
         return;
     };
     let dir = tempfile::tempdir().unwrap();
-    let mut padded = text.as_bytes().to_vec();
+    let padded = text.as_bytes().to_vec();
     let text_len = padded.len();
     std::fs::write(dir.path().join("cfa4-ai-t"), &padded).unwrap();
     std::fs::write(dir.path().join("cfa4-ai-a"), vec![0u8; 8 << 20]).unwrap();

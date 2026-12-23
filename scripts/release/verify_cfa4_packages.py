@@ -55,6 +55,31 @@ def package_docs(root: Path = ROOT) -> tuple[str, ...]:
             "LICENSE-logo.txt", "copyright", "THIRD-PARTY-LICENSES.txt", "cfa4.cdx.json", *fonts)
 
 
+# The skill-QA entry point and what it needs (SKILLEVALUATOR-001 PK-1..PK-3, plan 15.2 and 15.8), relative to the
+# package root (`""` in the tarball, `usr/` in the .deb and the AppImage).
+SKILL_PY = "lib/cfa4/python"
+SKILL_FILES = (
+    f"{SKILL_PY}/cfa4_devtools/__init__.py",
+    f"{SKILL_PY}/cfa4_devtools/skillqa/__init__.py",
+    f"{SKILL_PY}/cfa4_devtools/skillqa/__main__.py",
+    f"{SKILL_PY}/cfa4_devtools/skillqa/cli.py",
+    f"{SKILL_PY}/cfa4_devtools/skillqa/gate.py",
+    f"{SKILL_PY}/cfa4_audit/__init__.py",
+    "lib/cfa4/skills/install-scanner",
+    "share/cfa4/skills/policy/skillqa-policy.toml",
+    "share/cfa4/skills/schemas/cfa4.skillqa.report.v1.schema.json",
+    "share/cfa4/skills/scanner/skillspector-version.env",
+    "share/cfa4/skills/scanner/skillspector-2.13.7.lock",
+    "share/cfa4/skills/scanner/skillspector-2.13.7.build.lock",
+    "share/doc/cfa4/skillspector/LICENSE",
+    "share/doc/cfa4/skillspector/THIRD_PARTY_NOTICES.md",
+    "share/doc/cfa4/skillspector/README.txt",
+    "share/doc/cfa4/skillspector/dependencies.tsv",
+)
+# No model weights and no third-party skill in a package; the scanner runtime is installed on request (L-6, R4.7).
+MODEL_SUFFIXES = (".gguf", ".safetensors", ".onnx", ".ckpt", ".pt", ".pth")
+
+
 class AuditError(ValueError):
     pass
 
@@ -127,6 +152,30 @@ def verify_docs(sizes: dict[str, int], base: str, package: str) -> None:
         raise AuditError(f"{package} lacks licence/attribution files in {base}: {missing}")
 
 
+def verify_skills(sizes: dict[str, int], base: str, package: str) -> None:
+    """The skill-QA files are present and the set is closed: only `skillqa` of `cfa4_devtools`, no scanner runtime,
+    no model and no skill content (a SKILL.md) in the package. `base` is "" or "usr"."""
+    root = f"{base}/" if base else ""
+    missing = [name for name in SKILL_FILES if sizes.get(f"{root}{name}", 0) <= 0]
+    if missing:
+        raise AuditError(f"{package} lacks the skill-QA files: {missing}")
+    devtools = f"{root}{SKILL_PY}/cfa4_devtools/"
+    stray = sorted(
+        name for name in sizes
+        if name.startswith(devtools) and name != f"{devtools}__init__.py" and not name.startswith(f"{devtools}skillqa/")
+    )
+    if stray:
+        raise AuditError(f"{package} carries developer tools beyond skillqa: {stray[:3]}")
+    for name in sizes:
+        parts = Path(name).parts
+        if name.endswith(MODEL_SUFFIXES):
+            raise AuditError(f"{package} contains a model file: {name}")
+        if parts and parts[-1] == "SKILL.md":
+            raise AuditError(f"{package} contains skill content: {name}")
+        if "skillspector" in parts and ("venv" in parts or "site-packages" in parts):
+            raise AuditError(f"{package} contains the scanner runtime, which is installed on request: {name}")
+
+
 def verify_launcher_is_qt(sizes: dict[str, int], bindir: str, package: str) -> None:
     """Q4.3 (owner 2026-11-12, 2026-11-14): `cfa4` is a copy of the Qt GUI's launcher, never the
     egui editor. A listing gives sizes only: the launcher is a small script of the same size as
@@ -191,6 +240,7 @@ def verify_tarball(path: Path, version: str) -> None:
             raise AuditError(f"tarball missing required entries: {sorted(missing)}")
         verify_ffmpeg(set(files), FFMPEG_DIR, "tarball")
         verify_docs({name: member.size for name, member in files.items()}, "share/doc/cfa4", "tarball")
+        verify_skills({name: member.size for name, member in files.items()}, "", "tarball")
         for name in ("install.sh", "bin/cfa4", "bin/cfa4-cli", "bin/cfa4-qt"):
             if not files[name].mode & 0o111 or files[name].size == 0:
                 raise AuditError(f"tarball executable invalid: {name}")
@@ -253,6 +303,7 @@ def verify_deb(path: Path, version: str) -> None:
     names = set(sizes)
     verify_ffmpeg(names, FFMPEG_DEB_DIR, ".deb")
     verify_docs(sizes, "usr/share/doc/cfa4", ".deb")
+    verify_skills(sizes, "usr", ".deb")
     # the Ubuntu archive provides PySide6 to the .deb; it never carries its own
     if any(name.startswith(PYSIDE6_DIR + "/") for name in names):
         raise AuditError(".deb bundles PySide6; it depends on python3-pyside6.* instead")
@@ -303,6 +354,7 @@ def verify_appimage(path: Path) -> None:
     verify_launcher_is_qt(sizes, "usr/bin", "AppImage")
     verify_ffmpeg(set(sizes), f"usr/{FFMPEG_DIR}", "AppImage")
     verify_docs(sizes, "usr/share/doc/cfa4", "AppImage")
+    verify_skills(sizes, "usr", "AppImage")
     missing = [doc for doc in PYSIDE6_DOCS if sizes.get(f"usr/share/doc/cfa4/pyside6/{doc}", 0) <= 0]
     if missing:
         raise AuditError(f"AppImage lacks the bundled PySide6 / Qt licences: {missing}")

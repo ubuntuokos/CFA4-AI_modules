@@ -82,6 +82,7 @@ class FourFormatArtifactTests(unittest.TestCase):
             f"{audit.FFMPEG_DIR}/share/doc/ffmpeg/LICENSE.md": b"licence",
             f"{audit.FFMPEG_DIR}/share/doc/ffmpeg/AMF-LICENSE.txt": b"MIT",
             **doc_entries(DOC),
+            **{name: b"skill fixture" for name in audit.SKILL_FILES},
             **{name: b"fixture" for name in extra},
         }
         with tarfile.open(path, "w:gz") as archive:
@@ -123,6 +124,7 @@ class FourFormatArtifactTests(unittest.TestCase):
             f"{ffmpeg}/lib/libavutil.so.60": b"ELF",
             **{f"{ffmpeg}/{doc}": b"text" for doc in audit.FFMPEG_DOCS},
             **doc_entries(f"usr/{DOC}"),
+            **{f"usr/{name}": b"skill fixture" for name in audit.SKILL_FILES},
             **{f"usr/{DOC}/pyside6/{doc}": b"LGPL" for doc in audit.PYSIDE6_DOCS},
             **{name: b"fixture" for name in extra},
         }
@@ -174,6 +176,7 @@ class FourFormatArtifactTests(unittest.TestCase):
                 f"{audit.FFMPEG_DEB_DIR}/lib/libavutil.so.60": 9,
                 **{f"{audit.FFMPEG_DEB_DIR}/{doc}": 9 for doc in audit.FFMPEG_DOCS},
                 **{f"usr/{DOC}/{doc}": 9 for doc in audit.package_docs()},
+                **{f"usr/{name}": 9 for name in audit.SKILL_FILES},
             }
             lines = ["drwxr-xr-x root/root 0 2026-11-10 12:00 ./usr/"]
             lines += [f"-rw-r--r-- root/root {size} 2026-11-10 12:00 ./{name}"
@@ -262,6 +265,27 @@ class FourFormatArtifactTests(unittest.TestCase):
         self.make_tar(path, remove={"bin/cfa4-cli"})
         with self.assertRaisesRegex(audit.AuditError, "missing required entries"):
             audit.verify_tarball(path, VERSION)
+
+    def test_tarball_skill_files_are_required_and_the_set_is_closed(self):
+        path = self.dist / self.names[3]
+        for missing in ("share/cfa4/skills/policy/skillqa-policy.toml", "lib/cfa4/skills/install-scanner",
+                        "share/doc/cfa4/skillspector/LICENSE"):
+            with self.subTest(missing=missing):
+                self.make_tar(path, remove={missing})
+                with self.assertRaisesRegex(audit.AuditError, "lacks the skill-QA files"):
+                    audit.verify_tarball(path, VERSION)
+        for extra, message in (
+            (f"{audit.SKILL_PY}/cfa4_devtools/sbom.py", "developer tools beyond skillqa"),
+            ("share/cfa4/skills/some/SKILL.md", "skill content"),
+            ("share/cfa4/models/weights.gguf", "model file"),
+            ("share/cfa4/tools/skillspector/2.13.7/venv/bin/skillspector", "scanner runtime"),
+        ):
+            with self.subTest(extra=extra):
+                self.make_tar(path, extra={extra})
+                with self.assertRaisesRegex(audit.AuditError, message):
+                    audit.verify_tarball(path, VERSION)
+        self.make_tar(path)
+        audit.verify_tarball(path, VERSION)
 
     def test_reject_tarball_carrying_the_egui_editor(self):
         """Q4.3 (owner 2026-11-12, 2026-11-14): bin/cfa4 must be the Qt GUI's launcher."""

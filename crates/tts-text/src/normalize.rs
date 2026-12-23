@@ -11,6 +11,8 @@ pub enum Lang {
     Hu,
     /// German: its own pass (`de.rs`); the English rules below are never used for it.
     De,
+    /// Dutch (`nl.rs`).
+    Nl,
 }
 
 /// A piece of a normalized script.
@@ -62,6 +64,9 @@ pub fn normalize(text: &str, lang: Lang) -> Result<Vec<Token>, NormalizeError> {
     }
     if lang == Lang::Hu {
         return crate::hu::normalize(text);
+    }
+    if lang == Lang::Nl {
+        return crate::nl::normalize(text);
     }
     if lang == Lang::De {
         return crate::de::normalize(text);
@@ -498,7 +503,7 @@ fn parse_date(rest: &str, lang: Lang) -> Option<(Vec<Token>, usize)> {
     }
     let (month, day) = match lang {
         Lang::EnUs => (a, b),
-        Lang::EnGb | Lang::Hu | Lang::De => (b, a),
+        Lang::EnGb | Lang::Hu | Lang::De | Lang::Nl => (b, a),
     };
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
@@ -528,7 +533,7 @@ fn date_words(month: u64, day: u64, lang: Lang) -> Vec<Token> {
             out.push(Token::Word(month_name.into()));
             out.push(Token::Word(english_ordinal(day)));
         }
-        Lang::EnGb | Lang::Hu | Lang::De => {
+        Lang::EnGb | Lang::Hu | Lang::De | Lang::Nl => {
             out.push(Token::Word("the".into()));
             out.push(Token::Word(english_ordinal(day)));
             out.push(Token::Word("of".into()));

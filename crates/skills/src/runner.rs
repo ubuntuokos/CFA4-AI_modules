@@ -140,6 +140,22 @@ mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
+    /// `super::run`, retried while the freshly written fake script is still "busy": a parallel test
+    /// may fork while the script's write handle is open, so the first exec can fail with ETXTBSY.
+    fn run(spec: &RunnerSpec, args: &[String]) -> Result<Envelope, SkillsError> {
+        let mut r = super::run(spec, args);
+        for _ in 0..40 {
+            match &r {
+                Err(SkillsError::Crashed(m)) if m.contains("Text file busy") => {
+                    std::thread::sleep(Duration::from_millis(50));
+                    r = super::run(spec, args);
+                }
+                _ => break,
+            }
+        }
+        r
+    }
+
     fn touch(path: &Path) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, "").unwrap();

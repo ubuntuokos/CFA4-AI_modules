@@ -105,6 +105,8 @@ if [ "$SKIP_BUILD" = 0 ]; then
   else
     (cd "$ROOT" && cargo build --release --locked -p cfa4-cli --features "$features")
   fi
+  # The optional ONNX worker (CFA4-AI-ONNX-WORKER-001, X6): a separate process, built with the ONNX Runtime backend.
+  (cd "$ROOT" && cargo build --release --locked -p cfa4-ai-onnx-worker --features onnxruntime)
 fi
 BIN="$CARGO_TARGET_DIR/release"
 WORK="$CARGO_TARGET_DIR/linux-package"
@@ -121,6 +123,15 @@ fi
 # ---- stage an FHS tree (shared by every format) -------------------------------------------------
 install -Dm755 "$BIN/cfa4-cli" "$STAGE/usr/bin/cfa4-cli"
 strip "$STAGE/usr/bin/cfa4-cli" 2>/dev/null || true
+# The optional ONNX worker, and the CPU ONNX Runtime when CFA4_ONNXRUNTIME_ARCHIVE names the pinned archive (fetched
+# beforehand; nothing is downloaded here). The tarball, the AppImage and the Flatpak bundle carry both; the .deb
+# recommends the separate cfa4-onnx-worker package (stage-onnx-worker.sh). GPU libraries are never packaged.
+if [[ -x "$BIN/cfa4-ai-onnx-worker" ]]; then
+  bash "$HERE/stage-onnx-worker.sh" --worker "$BIN/cfa4-ai-onnx-worker" --into "$STAGE" \
+    ${CFA4_ONNXRUNTIME_ARCHIVE:+--runtime "$CFA4_ONNXRUNTIME_ARCHIVE"}
+else
+  warn "no $BIN/cfa4-ai-onnx-worker: this package has no ONNX worker (build it, or do not pass --skip-build)"
+fi
 # The Qt 6 GUI (ADR F8 phase 7): its Python package and the cfa4-qt launcher. In the .deb and the
 # tarball PySide6 comes from Ubuntu's archive (python3-pyside6.*, LGPL-3.0); the AppImage (below) and
 # the Flatpak (flatpak-bundle.sh) carry their own (stage-pyside6.py). The top-level i18n/

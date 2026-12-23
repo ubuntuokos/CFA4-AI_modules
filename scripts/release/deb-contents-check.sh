@@ -50,6 +50,7 @@ install -Dm755 "$HERE/cfa4-qt" "$STAGE/usr/bin/cfa4"
 install -d "$STAGE/usr/lib/cfa4/python"
 cp -R "$ROOT/python/cfa4_qt" "$STAGE/usr/lib/cfa4/python/"
 find "$STAGE/usr/lib/cfa4/python" -name __pycache__ -type d -prune -exec rm -rf {} +
+bash "$HERE/stage-skillqa.sh" "$ROOT" "$STAGE/usr"
 install -Dm644 "$HERE/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.desktop"
 install -Dm644 "$HERE/$APP_ID.mime.xml" "$STAGE/usr/share/mime/packages/$APP_ID.xml"
 install -d "$STAGE/usr/share/metainfo" "$STAGE/usr/share/icons" "$STAGE/usr/share/doc/cfa4"

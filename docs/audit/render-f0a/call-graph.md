@@ -325,6 +325,7 @@ graph LR
 | `cfa4-engine/mixer.rs` | `cfa4-project` | `AudioChannels`, `ClipId`, `EffectInstance`, `EffectKind`, `Interpolation`, `Param`, `effect_defs`, `mixer`, `vtransition` |
 | `cfa4-engine/mixer.rs` | `cfa4-render` | `SourceProvider`, `audio`, `mixer` |
 | `cfa4-engine/mixer.rs` | `cfa4-time` | `TICKS_PER_SECOND` |
+| `cfa4-engine/models.rs` | `cfa4-export` | `Progress`, `Report` |
 | `cfa4-engine/multicam.rs` | `cfa4-project` | `BinId` |
 | `cfa4-engine/multicam.rs` | `cfa4-render` | `multicam` |
 | `cfa4-engine/multicam.rs` | `cfa4-time` | `FrameRate` |

@@ -21,6 +21,16 @@ const MAX_ROUTE_BYTES: usize = 64 * 1024;
 const MAX_ROWS: i64 = 1_000;
 /// A model has at most this many files.
 const MAX_ARTIFACTS: usize = 64;
+/// A journalled step or audit event is at most this large (hostile input).
+const MAX_DOC_BYTES: usize = 1024 * 1024;
+
+fn check_doc(what: &str, doc: &Value) -> Result<(), StoreError> {
+    let len = serde_json::to_vec(doc).map_err(cfa4_store::ext::query_error)?.len();
+    if len > MAX_DOC_BYTES {
+        return Err(StoreError::Query { detail: format!("{what} is larger than {MAX_DOC_BYTES} bytes") });
+    }
+    Ok(())
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -432,6 +442,69 @@ impl AiStore {
         let client = cfa4_store::ext::client(&self.store).await?;
         let row = client.query_opt(&format!("SELECT {JOB_COLS} FROM ai.job WHERE task_id = $1"), &[&task_id]).await.map_err(cfa4_store::ext::postgres_error)?;
         row.as_ref().map(job_from).transpose()
+    }
+
+    /// Keep one finished step of a job run (`ai.job_step`). A step with this number that is already
+    /// there stays as it is (`false`), so a step journalled twice after a restart is one row (AC-06).
+    /// An error when the job has no row yet.
+    pub async fn put_job_step(&self, task_id: &str, number: u64, doc: &Value) -> Result<bool, StoreError> {
+        check_text("task id", task_id, 1, 256)?;
+        let number = i64::try_from(number).map_err(|_| StoreError::Query { detail: "step number out of range".into() })?;
+        if number < 1 {
+            return Err(StoreError::Query { detail: "step number must be at least 1".into() });
+        }
+        check_doc("job step", doc)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let n = client
+            .execute("INSERT INTO ai.job_step (task_id, number, doc) VALUES ($1, $2, $3) ON CONFLICT (task_id, number) DO NOTHING", &[&task_id, &number, doc])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(n == 1)
+    }
+
+    /// The steps of a job, in order.
+    pub async fn job_steps(&self, task_id: &str) -> Result<Vec<Value>, StoreError> {
+        check_text("task id", task_id, 1, 256)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query("SELECT doc FROM ai.job_step WHERE task_id = $1 ORDER BY number LIMIT $2", &[&task_id, &MAX_ROWS])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(rows.iter().map(|r| r.get::<_, Value>(0)).collect())
+    }
+
+    /// Keep one audit event of a job run (`ai.job_audit`), as the chain made it: `seq`, `hash` and
+    /// `prev_hash` are read from the event itself. An event with this `seq` that is already there
+    /// stays as it is (`false`). An event without those fields is refused.
+    pub async fn put_job_audit(&self, task_id: &str, event: &Value) -> Result<bool, StoreError> {
+        check_text("task id", task_id, 1, 256)?;
+        check_doc("audit event", event)?;
+        let bad = || StoreError::Query { detail: "an audit event needs seq, hash and prev_hash".into() };
+        let seq = event.get("seq").and_then(Value::as_i64).filter(|n| *n >= 0).ok_or_else(bad)?;
+        let hash = event.get("hash").and_then(Value::as_str).ok_or_else(bad)?;
+        let prev = event.get("prev_hash").and_then(Value::as_str).ok_or_else(bad)?;
+        check_sha256("audit hash", hash)?;
+        check_text("audit prev_hash", prev, 0, 64)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let n = client
+            .execute(
+                "INSERT INTO ai.job_audit (task_id, seq, hash, prev_hash, doc) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (task_id, seq) DO NOTHING",
+                &[&task_id, &seq, &hash, &prev, event],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(n == 1)
+    }
+
+    /// The audit events of a job, in `seq` order.
+    pub async fn job_audit(&self, task_id: &str) -> Result<Vec<Value>, StoreError> {
+        check_text("task id", task_id, 1, 256)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query("SELECT doc FROM ai.job_audit WHERE task_id = $1 ORDER BY seq LIMIT $2", &[&task_id, &MAX_ROWS])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(rows.iter().map(|r| r.get::<_, Value>(0)).collect())
     }
 
     /// Record the class and the result key of a job (once the spec is known). `false`: no job.
