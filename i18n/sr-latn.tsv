@@ -5165,6 +5165,7 @@ export.summary	Low	nizak
 	{n}: {start} s, {dur} s long	{n}: {start} s, dužina {dur} s
 	Activate Skill	Aktiviraj skill
 	Deactivate Skill	Deaktiviraj skill
+	Delete Skill	Izbriši skill
 	Evaluate Skill Gate	Proceni kapiju kvaliteta skilla
 	Import Skill…	Uvezi skill…
 	List Skills	Prikaži skillove

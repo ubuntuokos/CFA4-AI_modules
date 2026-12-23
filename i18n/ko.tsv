@@ -5157,6 +5157,7 @@
 	{n}: {start} s, {dur} s long	{n}: {start}초, 길이 {dur}초
 	Activate Skill	스킬 활성화
 	Deactivate Skill	스킬 비활성화
+	Delete Skill	스킬 삭제
 	Evaluate Skill Gate	스킬 품질 게이트 평가
 	Import Skill…	스킬 가져오기…
 	List Skills	스킬 목록

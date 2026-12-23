@@ -5172,6 +5172,7 @@
 	{n}: {start} s, {dur} s long	{n}: {start} 秒、長さ {dur} 秒
 	Activate Skill	スキルを有効化
 	Deactivate Skill	スキルを無効化
+	Delete Skill	スキルを削除
 	Evaluate Skill Gate	スキルの品質ゲートを評価
 	Import Skill…	スキルをインポート…
 	List Skills	スキルを一覧表示

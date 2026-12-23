@@ -5170,6 +5170,7 @@
 	{n}: {start} s, {dur} s long	{n}: {start} s, {dur} s lang
 	Activate Skill	Skill aktivieren
 	Deactivate Skill	Skill deaktivieren
+	Delete Skill	Skill löschen
 	Evaluate Skill Gate	Qualitätstor des Skills auswerten
 	Import Skill…	Skill importieren…
 	List Skills	Skills auflisten

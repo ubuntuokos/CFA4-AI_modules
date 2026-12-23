@@ -5165,6 +5165,7 @@ export.summary	Low	matala
 	{n}: {start} s, {dur} s long	{n}: {start} s, pituus {dur} s
 	Activate Skill	Aktivoi skill
 	Deactivate Skill	Poista skill käytöstä
+	Delete Skill	Poista skill
 	Evaluate Skill Gate	Arvioi skillin laatuportti
 	Import Skill…	Tuo skill…
 	List Skills	Luettele skillit

@@ -54,6 +54,15 @@ fn setup_twice_leaves_the_same_state() {
 
     let who = psql(state.port, &os_user, "cfa4_login", "cfa4", "SELECT current_user");
     assert_eq!(who.trim(), "cfa4_login", "peer map did not log {os_user} in as cfa4_login: {who}");
+    // the work history search extensions come from the setup (superuser), in the cfa4 database
+    let extensions = psql(
+        state.port,
+        &os_user,
+        "cfa4_login",
+        "cfa4",
+        "SELECT string_agg(extname, ',' ORDER BY extname) FROM pg_extension WHERE extname IN ('pg_trgm', 'unaccent')",
+    );
+    assert_eq!(extensions.trim(), "pg_trgm,unaccent", "cfa4-db-setup did not create the ctx search extensions");
     let version = psql(state.port, "postgres", "postgres", "postgres", "SELECT current_setting('server_version_num')");
     let version_num: i64 = version.trim().parse().expect("server version");
     assert!((180000..190000).contains(&version_num), "PostgreSQL 18 required, got {version}");

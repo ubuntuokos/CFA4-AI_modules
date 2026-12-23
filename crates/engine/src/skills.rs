@@ -1,6 +1,6 @@
 //! Agent skills as engine commands (SKILLEVALUATOR P1; P-terv 4. pont, P-Q1/P-Q3).
 //!
-//! Ten `skill.*` commands. `skill.list` and `skill.report` read the file registry directly
+//! Eleven `skill.*` commands. `skill.list` and `skill.report` read the file registry directly
 //! (`cfa4-skills`), so they work without Python; the rest call the `cfa4_devtools.skillqa` entry
 //! point through the bounded runner. The policy and the gate logic live in the Python entry point
 //! only; the audit event of every changing verb is written there and fails closed
@@ -126,6 +126,18 @@ fn release(_: &mut Session, p: &Value) -> Result<Value> {
     call(vec!["release".into(), id, "--actor".into(), actor(CMD, p)?, "--confirm".into()])
 }
 
+/// Erases a skill's registry entry (content, reports, state log); only a content-free tombstone stays. Plan 15.5, PK-5.
+fn delete(_: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "skill.delete";
+    confirmed(CMD, p)?;
+    let id = skill_id(CMD, p)?;
+    let mut args = vec!["delete".into(), id, "--actor".into(), actor(CMD, p)?, "--confirm".into()];
+    if let Some(r) = text(CMD, p, "reason", false)? {
+        args.extend(a(&["--reason", r]));
+    }
+    call(args)
+}
+
 /// The newest stored report, read from the registry; built by the entry point only when none exists yet.
 fn report(_: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "skill.report";
@@ -186,6 +198,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         query("skill.deactivate", "Deactivate Skill", r#"{"id":str,"actor":str?}"#, deactivate),
         query("skill.quarantine", "Quarantine Skill", r#"{"id":str,"reason":str,"actor":str?}"#, quarantine),
         query("skill.release", "Release Skill from Quarantine", r#"{"id":str,"confirm":true,"actor":str?}"#, release),
+        query("skill.delete", "Delete Skill", r#"{"id":str,"confirm":true,"reason":str?,"actor":str?}"#, delete),
         query("skill.report", "Skill Report", r#"{"id":str,"format":"json|md"?}"#, report),
         query("skill.list", "List Skills", r#"{"state":str?,"gate":"PASS|WARN|REVIEW|BLOCK"?,"text":str?}"#, list),
     ]
@@ -200,19 +213,19 @@ mod tests {
     }
 
     #[test]
-    fn ten_commands_with_unique_ids() {
+    fn eleven_commands_with_unique_ids() {
         let c = commands();
-        assert_eq!(c.len(), 10);
+        assert_eq!(c.len(), 11);
         let mut ids: Vec<_> = c.iter().map(|s| s.id).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 10);
+        assert_eq!(ids.len(), 11);
         assert!(c.iter().all(|s| s.id.starts_with("skill.") && !s.journal && s.menu.is_empty()));
     }
 
     #[test]
     fn registered_in_the_engine() {
-        for id in ["skill.import", "skill.activate", "skill.release", "skill.list"] {
+        for id in ["skill.import", "skill.activate", "skill.release", "skill.delete", "skill.list"] {
             assert!(crate::commands::find(id).is_some(), "{id}");
         }
     }
@@ -226,6 +239,8 @@ mod tests {
         assert!(code_of(&activate(&mut s, &json!({"id": "deadbeef"})).unwrap_err()).contains("confirm"));
         assert!(code_of(&activate(&mut s, &json!({"id": "deadbeef", "confirm": "yes"})).unwrap_err()).contains("confirm"));
         assert!(code_of(&release(&mut s, &json!({"id": "deadbeef"})).unwrap_err()).contains("confirm"));
+        assert!(code_of(&delete(&mut s, &json!({"id": "deadbeef"})).unwrap_err()).contains("confirm"));
+        assert!(code_of(&delete(&mut s, &json!({"id": "../x", "confirm": true})).unwrap_err()).contains("SKILL_INVALID_ID"));
         assert!(code_of(&quarantine(&mut s, &json!({"id": "../x", "reason": "r"})).unwrap_err()).contains("SKILL_INVALID_ID"));
         assert!(report(&mut s, &json!({"id": "x"})).is_err());
         assert!(validate(&mut s, &json!({"id": "deadbeef", "mode": "weird"})).is_err());
