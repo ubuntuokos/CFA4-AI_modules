@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tomllib
 import uuid
@@ -110,6 +111,7 @@ def build_sbom(
     checksums: dict[tuple[str, str], str],
     version: str,
     timestamp: datetime | None = None,
+    optional_components: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     packages = {p["id"]: p for p in metadata.get("packages", []) if isinstance(p, dict) and "id" in p}
     ids, graph = reachable(metadata, ROOTS)
@@ -140,6 +142,7 @@ def build_sbom(
         if package_id not in workspace and (repository := package.get("repository")):
             component["externalReferences"] = [{"type": "vcs", "url": repository}]
         components.append(component)
+    components.extend(optional_components or [])
     components.sort(key=lambda c: c["bom-ref"])
 
     product_ref = f"pkg:generic/cfa4@{version}"
@@ -173,6 +176,40 @@ def build_sbom(
     }
 
 
+_SPDX = re.compile(r"^[A-Za-z0-9.+\-]+( (AND|OR) (\(.*\)|[A-Za-z0-9.+\-]+))*$")
+
+
+def scanner_components(inventory: str) -> list[dict[str, Any]]:
+    """Components of the optional SkillSpector runtime (docs/third-party/skillspector/dependencies.tsv).
+
+    They are not in the package: the user installs them on request, so they carry ``scope: optional``.
+    """
+    components: list[dict[str, Any]] = []
+    lines = inventory.splitlines()
+    if not lines or lines[0] != "name\tversion\tlicence":
+        raise SbomError("the scanner inventory header is wrong")
+    for line in lines[1:]:
+        parts = line.split("\t")
+        if len(parts) != 3 or not all(parts[:2]):
+            raise SbomError(f"the scanner inventory has a bad row: {line!r}")
+        name, version, licence = parts
+        ref = f"pkg:pypi/{quote(name)}@{quote(version)}"
+        component: dict[str, Any] = {
+            "type": "library",
+            "bom-ref": ref,
+            "name": name,
+            "version": version,
+            "purl": ref,
+            "scope": "optional",
+            "properties": [{"name": "cfa4:installed-on-request", "value": "true"}],
+        }
+        if licence:
+            is_spdx = _SPDX.match(licence) and "License" not in licence
+            component["licenses"] = [{"expression": licence} if is_spdx else {"license": {"name": licence}}]
+        components.append(component)
+    return components
+
+
 def source_date_epoch() -> datetime | None:
     """SOURCE_DATE_EPOCH as a UTC time, or None when unset or not a sane number."""
     raw = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
@@ -189,14 +226,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("metadata", type=Path, help="cargo metadata JSON (see module docstring)")
     parser.add_argument("--lock", type=Path, default=Path("Cargo.lock"), help="Cargo.lock for checksums")
     parser.add_argument("--version", required=True, help="the release version the SBOM describes")
+    parser.add_argument("--scanner-inventory", type=Path, help="dependencies.tsv of the optional scanner runtime")
     parser.add_argument("-o", "--output", type=Path, help="write the SBOM here instead of stdout")
     args = parser.parse_args(argv)
     try:
         metadata = json.loads(args.metadata.read_text(encoding="utf-8"))
         if not isinstance(metadata, dict):
             raise SbomError("metadata is not a JSON object")
+        extra = scanner_components(args.scanner_inventory.read_text(encoding="utf-8")) if args.scanner_inventory else None
         sbom = build_sbom(
-            metadata, lock_checksums(args.lock.read_text(encoding="utf-8")), args.version, source_date_epoch()
+            metadata, lock_checksums(args.lock.read_text(encoding="utf-8")), args.version, source_date_epoch(), extra
         )
     except (OSError, ValueError, SbomError) as exc:
         print(f"sbom: {exc}", file=sys.stderr)
