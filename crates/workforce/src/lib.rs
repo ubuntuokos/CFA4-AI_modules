@@ -24,6 +24,7 @@ pub mod director;
 pub mod error;
 pub mod event;
 pub mod human;
+pub mod language;
 pub mod limits;
 pub mod mock;
 pub mod ports;
@@ -49,6 +50,7 @@ pub use director::{
 pub use error::WorkforceError;
 pub use event::{EVENT_SCHEMA_ID, EVENT_VERSION, TraceRecord, WorkforceEventEnvelope};
 pub use human::{ActorKind, FailurePolicy, HumanDecision, HumanDecisionKind, enforce_boundary, reject_non_human_approval, satisfy_human_gate};
+pub use language::{SUPPORTED_LANGUAGES, is_supported_language};
 pub use mock::{MockAiJobDelegationPort, MockHumanApprovalPort, MockTaskDelegationPort};
 pub use ports::{
     AiJobDelegationPort, DelegatedAiJobRequest, DelegatedTaskRequest, DelegationAck, DelegationStatus, DirectorPorts, HumanApprovalPort, HumanGateRequest,

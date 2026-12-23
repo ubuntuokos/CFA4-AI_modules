@@ -14,6 +14,7 @@ fn manifest(id: &str) -> WorkforceRoleManifest {
         version: "1.0.0".into(),
         domains: vec!["editorial".into()],
         capabilities: vec!["editorial.plan".into()],
+        languages: vec![],
         anti_capabilities: vec!["model.select".into()],
         authority_scope: vec!["editorial.recommend".into()],
         forbidden_authority: vec!["approve".into(), "human_only".into(), "model_select".into(), "resource_allocate".into(), "media_backend_select".into()],
@@ -69,6 +70,7 @@ fn request() -> RoutingRequest {
         subtask_id: "edit-plan".into(),
         domain: "editorial".into(),
         required_capabilities: vec!["editorial.plan".into()],
+        languages: vec![],
         task_tags: Vec::new(),
         requested_authorities: vec!["editorial.recommend".into()],
         output_contract: OutputContract { kind: "editorial.plan".into(), schema_id: None },
@@ -134,4 +136,16 @@ fn wait_is_not_rewritten_as_failed() {
     let record = CompetencyRouter::new().route(&request(), &[waiting]).expect("route");
     assert!(matches!(record.outcome, RoutingOutcome::WaitForResourceAdmission { .. }));
     assert!(!matches!(record.outcome, RoutingOutcome::Blocked { .. }));
+}
+
+#[test]
+fn manifest_rejects_unsupported_and_duplicate_languages() {
+    for bad in [vec!["xx".to_owned()], vec!["hu".to_owned(), "hu".to_owned()], vec!["HU".to_owned()], vec![String::new()]] {
+        let mut m = manifest("lang-role");
+        m.languages = bad.clone();
+        assert!(m.validate().is_err(), "{bad:?} must be rejected");
+    }
+    let mut ok = manifest("lang-role");
+    ok.languages = vec!["hu".into(), "en".into(), "zh-hant".into()];
+    assert!(ok.validate().is_ok());
 }

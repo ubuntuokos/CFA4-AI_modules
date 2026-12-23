@@ -79,6 +79,9 @@ pub struct RoutingRequest {
     pub subtask_id: String,
     pub domain: String,
     pub required_capabilities: Vec<String>,
+    /// Languages the task needs (the user's and every mixed-in language, N8). Empty = language-independent task.
+    #[serde(default)]
+    pub languages: Vec<String>,
     #[serde(default)]
     pub task_tags: Vec<String>,
     #[serde(default)]
@@ -107,6 +110,9 @@ pub struct RoutingRequest {
     pub primary_candidate_id: Option<String>,
 }
 
+/// Reason code of a language exclusion; a block caused only by it becomes the language-not-covered card.
+pub const LANGUAGE_REASON: &str = "WF_ROUTE_LANGUAGE";
+
 fn default_recommend() -> RoutingMode {
     RoutingMode::Recommend
 }
@@ -128,6 +134,7 @@ impl RoutingRequest {
             subtask_id: subtask.id.clone(),
             domain: subtask.domain.clone(),
             required_capabilities,
+            languages: Vec::new(),
             task_tags: Vec::new(),
             requested_authorities: Vec::new(),
             output_contract: subtask.outputs.clone(),
@@ -377,8 +384,11 @@ impl CompetencyRouter {
                     override_out,
                 );
             }
+            let language_only = !excluded.is_empty() && excluded.iter().all(|item| item.reason_code == LANGUAGE_REASON);
             let explanation = if excluded.is_empty() {
                 "no candidate was supplied".to_owned()
+            } else if language_only {
+                "no candidate covers the required language; the host shows a language-not-covered card and never switches language silently".to_owned()
             } else {
                 "no candidate passed every hard filter and no valid predeclared fallback remained".to_owned()
             };
@@ -387,7 +397,7 @@ impl CompetencyRouter {
                 mode,
                 auto_refused,
                 &self.policy,
-                RoutingOutcome::Blocked { reason_code: "WF_ROUTE_BLOCKED".to_owned(), explanation },
+                RoutingOutcome::Blocked { reason_code: if language_only { LANGUAGE_REASON } else { "WF_ROUTE_BLOCKED" }.to_owned(), explanation },
                 None,
                 excluded,
                 ranked,
@@ -523,6 +533,16 @@ fn evaluate_hard_filters(request: &RoutingRequest, candidate: &RoutingCandidate)
     for cap in &request.required_capabilities {
         if !candidate.manifest.capabilities.iter().any(|item| item == cap) {
             return HardResult::Exclude(exclusion(candidate, HardFilterStage::CapabilityMatch, "WF_ROUTE_CAPABILITY", "a required capability is missing"));
+        }
+    }
+    for language in &request.languages {
+        if !candidate.manifest.languages.iter().any(|item| item == language) {
+            return HardResult::Exclude(exclusion(
+                candidate,
+                HardFilterStage::CapabilityMatch,
+                LANGUAGE_REASON,
+                "a required language is not declared by the candidate (no silent fallback to another language)",
+            ));
         }
     }
     for anti in &candidate.manifest.anti_capabilities {

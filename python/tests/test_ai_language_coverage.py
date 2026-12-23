@@ -50,3 +50,11 @@ def test_missing_coverage_is_explained() -> None:
 def test_known_hard_gap_is_recorded() -> None:
     # Croatian has no TTS voice (NY-0 report, 2026-12-12); this must not silently turn into "full".
     assert _languages()["hr"]["tts_voice"] == "none"
+
+
+def test_router_language_list_matches_the_supported_languages() -> None:
+    # crates/workforce/src/language.rs (the router's language filter, N8) must list the same 35 codes.
+    source = (Path(__file__).resolve().parents[2] / "crates" / "workforce" / "src" / "language.rs").read_text(encoding="utf-8")
+    block = source.split("SUPPORTED_LANGUAGES: [&str; ", 1)[1].split("];", 1)[0]
+    codes = [item.strip().strip('"') for item in block.split("=", 1)[1].replace("[", "").split(",") if item.strip()]
+    assert sorted(codes) == sorted(SUPPORTED)
