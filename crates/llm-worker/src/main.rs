@@ -1,0 +1,61 @@
+//! The worker process: the host starts it and passes the socket path in `CFA4_AI_SOCKET`.
+//!
+//! Settings come from the environment the host sets (nothing is searched or guessed):
+//! `CFA4_LLAMA_SERVER` (absolute path of the engine binary, required to load a model),
+//! `CFA4_LLM_THREADS` (CPU threads from the host's reservation, default 4),
+//! `CFA4_LLM_CONTEXT` (tokens, default 8192), `CFA4_LLM_LOAD_TIMEOUT_S` (default 600) and
+//! `XDG_RUNTIME_DIR` (where the engine's private socket directory goes).
+
+use std::io::{BufReader, BufWriter};
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::Duration;
+
+use cfa4_ai_protocol::SOCKET_ENV;
+use cfa4_llm_worker::{LlamaServerBackend, LlamaServerConfig, SHM_DIR, serve};
+
+fn env_number(name: &str, default: u32, range: std::ops::RangeInclusive<u32>) -> u32 {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).filter(|n| range.contains(n)).unwrap_or(default)
+}
+
+fn main() -> ExitCode {
+    let Some(path) = std::env::var_os(SOCKET_ENV).map(PathBuf::from) else {
+        eprintln!("cfa4-llm-worker: {SOCKET_ENV} is not set; the CFA4 host starts this program");
+        return ExitCode::from(2);
+    };
+    let stream = match UnixStream::connect(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("cfa4-llm-worker: cannot connect to {}: {e}", path.display());
+            return ExitCode::from(2);
+        }
+    };
+    let reader = match stream.try_clone() {
+        Ok(r) => BufReader::new(r),
+        Err(e) => {
+            eprintln!("cfa4-llm-worker: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let config = LlamaServerConfig {
+        binary: std::env::var_os("CFA4_LLAMA_SERVER").map(PathBuf::from).unwrap_or_default(),
+        runtime_dir: std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from),
+        threads: env_number("CFA4_LLM_THREADS", 4, 1..=512),
+        context: env_number("CFA4_LLM_CONTEXT", 8192, 256..=1 << 20),
+        load_timeout: Duration::from_secs(u64::from(env_number("CFA4_LLM_LOAD_TIMEOUT_S", 600, 1..=86_400))),
+    };
+    let backend = Box::new(LlamaServerBackend::new(config));
+    let result = std::panic::catch_unwind(|| serve(reader, BufWriter::new(stream), backend, std::path::Path::new(SHM_DIR)));
+    match result {
+        Ok(Ok(())) => ExitCode::SUCCESS,
+        Ok(Err(e)) => {
+            eprintln!("cfa4-llm-worker: {e}");
+            ExitCode::from(1)
+        }
+        Err(_) => {
+            eprintln!("cfa4-llm-worker: internal error");
+            ExitCode::from(70)
+        }
+    }
+}

@@ -96,6 +96,24 @@ pub enum AiJobsError {
     /// The inference runtime failed the request (not a cancellation).
     #[error("inference runtime failed: {0}")]
     Runtime(String),
+    /// The plan document is not valid JSON, or has a field this version does not know (J9).
+    #[error("plan is not valid: {0}")]
+    PlanParse(String),
+    /// The plan has too many nodes, or its document is over [`crate::MAX_PLAN_BYTES`] (J9).
+    #[error("plan is too large")]
+    PlanTooLarge,
+    /// The plan breaks a rule of the chain (J9).
+    #[error("plan is not valid: {0}")]
+    PlanInvalid(&'static str),
+    /// The plan's dependencies form a cycle (J9).
+    #[error("the plan has a dependency cycle")]
+    PlanCycle,
+    /// A node returned an asset reference that is empty, too long or has control characters (J9).
+    #[error("asset reference is empty, too long or not printable")]
+    AssetRef,
+    /// The engine's Apply made a number of undo steps other than 1 (J9, AC-19).
+    #[error("the Apply made {0} undo steps, not one")]
+    ApplyUndoSteps(u32),
     /// An audit event could not be put into the canonical form.
     #[error("audit event is not canonical: {0}")]
     Audit(String),
@@ -138,6 +156,12 @@ impl AiJobsError {
             Self::RunRecordField(_) => "AIJOB_RUN_RECORD",
             Self::History(_) => "AIJOB_HISTORY",
             Self::Runtime(_) => "AIJOB_RUNTIME",
+            Self::PlanParse(_) => "AIJOB_PLAN_PARSE",
+            Self::PlanTooLarge => "AIJOB_PLAN_TOO_LARGE",
+            Self::PlanInvalid(_) => "AIJOB_PLAN_INVALID",
+            Self::PlanCycle => "AIJOB_PLAN_CYCLE",
+            Self::AssetRef => "AIJOB_ASSET_REF",
+            Self::ApplyUndoSteps(_) => "AIJOB_APPLY_UNDO_STEPS",
             Self::Audit(_) => "AIJOB_AUDIT",
             Self::HumanOnly(_) => "AIJOB_HUMAN_ONLY",
         }

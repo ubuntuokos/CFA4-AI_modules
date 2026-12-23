@@ -34,6 +34,10 @@
 //!   `ai.job.handoff` event, then runs the second job from the handoff state and records that
 //!   run too (AC-07). The WP7 adapter maps [`RunRecord`] to `TaskStore::record_run`.
 //!
+//! - **J9: the AI task plan.** [`AiPlan`] is the chain Analysis → Proposal → Preview → Apply with
+//!   chunking and dependencies; [`run_plan`] walks it, one audit event per node, and the Apply
+//!   checks the project version first and is one undoable step ([`ApplyPort`], AC-17…AC-19).
+//!
 //! The crate depends only on AI-repository crates (`cfa4-ai-runtime-api`, `cfa4-tasks`,
 //! `cfa4-audit`): no `CFA4-editor` crate, no `cfa4-ai-store` (D-I).
 
@@ -43,6 +47,7 @@ pub mod agent;
 pub mod approval;
 pub mod audio;
 pub mod audit;
+pub mod chain;
 pub mod class;
 pub mod error;
 pub mod handoff;
@@ -59,6 +64,10 @@ pub use audio::{
     AudioCapability, AudioJobProvenance, AudioJobRun, Caller, InMemoryProvenanceStore, ProvenanceStore, accept_license, run_audio_job, start_model_download,
 };
 pub use audit::AuditChain;
+pub use chain::{
+    AiPlan, ApplyOutcome, ApplyPort, ChainStage, Chunk, MAX_ASSET_REF, MAX_CHUNKS, MAX_DEPENDENCIES, MAX_NODE_ID, MAX_PLAN_BYTES, MAX_PLAN_NODES, NodeExecutor,
+    PlanNode, PlanOutcome, PlanRunInput, run_plan,
+};
 pub use class::{FailureKind, JobClass, JobPhase, JobProfile, PhaseLog};
 pub use error::AiJobsError;
 pub use handoff::{Handoff, HandoffOutcome, HandoffRuns, MAX_HANDOFF_STATE_BYTES, RunHistory, RunRecord, handoff_run};
