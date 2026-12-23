@@ -132,3 +132,59 @@ def test_ui_state_round_trip(app: Any) -> None:
     s = d.ui_state()
     assert s["ramGb"] == 64.0 and s["cpuCores"] == 24 and s["model"] == "x"
     assert Path("python/cfa4_qt/model_dialog.py").read_text().count('setObjectName("modelManager.') >= 10
+
+
+def test_three_tabs_keep_catalog_compatibility_and_storage_apart(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    assert d.tabs.count() == 3
+    assert d.tabs.widget(2).findChild(QtWidgets.QListWidget, "modelManager.stores") is d.stores
+
+
+def test_catalog_import_asks_the_engine_and_lists_without_installing(app: Any) -> None:
+    w = FakeWindow()
+    seen: list[tuple[str, dict[str, Any]]] = []
+    real = w.engine.execute
+
+    def execute(command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None) -> int:
+        if command == "models.catalog.import":
+            seen.append((command, params or {}))
+            on_reply({"entries": 2, "persisted": False, "note": "kept in memory"}, None)
+            return 0
+        if command == "models.catalog.list":
+            seen.append((command, params or {}))
+            on_reply(
+                {
+                    "imported": True,
+                    "total": 2,
+                    "entries": [
+                        {"upstreamId": "a/one", "name": "One", "license": {"id": "apache-2.0"}, "stale": False},
+                        {"upstreamId": "a/two", "name": "Two", "license": None, "stale": True},
+                    ],
+                },
+                None,
+            )
+            return 0
+        return real(command, params, on_reply, on_error)
+
+    w.engine.execute = execute  # type: ignore[method-assign]
+    d = ModelManagerDialog(w, w)
+    d.run_catalog_import()  # empty path: nothing is sent
+    assert not seen
+    d.set_ui_state({"catalogPath": "/tmp/s.json", "catalogSearch": "o"})
+    d.run_catalog_import()
+    assert seen[0] == ("models.catalog.import", {"path": "/tmp/s.json"})
+    assert seen[1] == ("models.catalog.list", {"text": "o"})
+    assert d.catalog_list.count() == 2
+    assert "apache-2.0" in d.catalog_list.item(0).text()
+    assert "[?]" in d.catalog_list.item(1).text() and "\u26a0" in d.catalog_list.item(1).text()
+    assert d.ui_state()["catalog"] == ["a/one", "a/two"]
+    assert "kept in memory" in d.status.text()
+    assert not any(c[0] in ("models.download", "models.install") for c in w.engine.calls)
+
+
+def test_catalog_before_any_import_says_so(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    d._got_catalog({"imported": False, "entries": []}, None)
+    assert d.catalog_list.count() == 0 and "No catalog" in d.catalog_info.text()
