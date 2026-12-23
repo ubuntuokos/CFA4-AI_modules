@@ -4,6 +4,7 @@
 //! Magnitude adapter (a later crate) implements the traits; applications and the
 //! Job Manager see only these types.
 
+mod ahto;
 mod error;
 mod state;
 mod stream;
@@ -14,6 +15,7 @@ mod validate;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
 
+pub use ahto::*;
 pub use error::{RetryClass, RuntimeError};
 pub use state::{JobState, ModelStateKind, RuntimeStateKind};
 pub use stream::collect_stream;

@@ -1,0 +1,1032 @@
+//! AHTO capability-based compatibility evaluator and execution planner
+//! (CFA4-AMPERITE-INTEGRATION-001 FINAL 3.3, §2.5, §6.1, §6.3, §13.2, §14.7, F1).
+//!
+//! Decisions are based on capabilities, device roles, memory, dependencies and
+//! concrete validation evidence — never on a GPU model-name allowlist. A model
+//! name is display data only. Missing data is a warning (the result becomes
+//! `Experimental` and needs explicit user approval); a missing driver/runtime is
+//! `MissingDependency`; a known capacity shortage is `InsufficientResources`; a
+//! known capability mismatch is `Unsupported`.
+//!
+//! Validation evidence is bound to technology version/build, device, driver,
+//! runtime and model; a build success or evidence for another combination never
+//! validates this one.
+
+use async_trait::async_trait;
+use cfa4_ai_runtime_api::{
+    BackendKind, CompatibilityEvaluator, CompatibilityGate, CompatibilityReport, CompatibilityResult, DeviceKind, DeviceProfile, DeviceRoleAssignment,
+    DriverAccessMode, EstimateConfidence, ExecutionMode, ExecutionPlan, ExecutionPlanner, FallbackPlan, GateEvaluation, GateStatus, GpuRole, IoStorageStrategy,
+    KernelSelection, RoleSource, RuntimeError, SelectedDeviceRole, TaskRequirements, TechnologyDescriptor, TechnologyStatus, UserDeviceSelection,
+    ValidationContext, ValidationEvidence, ValidationLevel, resolve_gpu_role,
+};
+
+/// Dotted decimal version comparison (`"620.73.04"` vs `"615.71"`).
+/// Missing parts count as zero; `None` when either version is not numeric.
+fn version_at_least(actual: &str, minimum: &str) -> Option<bool> {
+    let parse = |text: &str| -> Option<Vec<u64>> { text.trim().split('.').map(|p| p.parse().ok()).collect() };
+    let (mut actual, mut minimum) = (parse(actual)?, parse(minimum)?);
+    if actual.is_empty() || minimum.is_empty() {
+        return None;
+    }
+    let len = actual.len().max(minimum.len());
+    actual.resize(len, 0);
+    minimum.resize(len, 0);
+    Some(actual >= minimum)
+}
+
+fn effective_role(device: &DeviceProfile, assignments: &[DeviceRoleAssignment]) -> (GpuRole, RoleSource) {
+    let (role, source) =
+        assignments.iter().find(|a| a.device_id == device.id).map(|a| (a.role, RoleSource::UserSetting)).unwrap_or((device.role, device.role_source));
+    let resolved = resolve_gpu_role(device.kind, device.topology.display_attached, device.topology.display_attached_known, role);
+    (resolved, source)
+}
+
+fn same_optional(a: &Option<String>, b: &Option<String>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => a == b,
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+fn evidence_matches_context(evidence: &ValidationEvidence, context: &ValidationContext) -> bool {
+    evidence.technology_id == context.technology_id
+        && evidence.technology_version == context.technology_version
+        && same_optional(&evidence.build_id, &context.build_id)
+        && same_optional(&evidence.device_id, &context.device_id)
+        && same_optional(&evidence.driver_version, &context.driver_version)
+        && same_optional(&evidence.runtime_version, &context.runtime_version)
+        && same_optional(&evidence.model_id, &context.model_id)
+}
+
+/// Capability, role, dependency, memory and validation-evidence evaluator.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CapabilityCompatibilityEvaluator;
+
+struct ReportBuilder {
+    technology_id: String,
+    device_id: Option<String>,
+    gates: Vec<GateEvaluation>,
+    reasons: Vec<String>,
+    wants_approval: bool,
+    display_protected: bool,
+    role: Option<GpuRole>,
+    validation_level: Option<ValidationLevel>,
+    validation_evidence: Option<ValidationEvidence>,
+}
+
+impl ReportBuilder {
+    fn new(technology_id: String, device_id: Option<String>) -> Self {
+        Self {
+            technology_id,
+            device_id,
+            gates: Vec::new(),
+            reasons: Vec::new(),
+            wants_approval: false,
+            display_protected: false,
+            role: None,
+            validation_level: None,
+            validation_evidence: None,
+        }
+    }
+
+    fn gate(&mut self, gate: CompatibilityGate, status: GateStatus, reason: impl Into<String>) {
+        let reason = reason.into();
+        if status != GateStatus::Passed {
+            self.reasons.push(reason.clone());
+        }
+        self.gates.push(GateEvaluation { gate, status, reason });
+    }
+
+    fn block(&mut self, result: CompatibilityResult, gate: CompatibilityGate, reason: impl Into<String>) -> CompatibilityReport {
+        self.gate(gate, GateStatus::Blocked, reason);
+        self.finish(result)
+    }
+
+    fn finish(&self, result: CompatibilityResult) -> CompatibilityReport {
+        CompatibilityReport {
+            technology_id: self.technology_id.clone(),
+            device_id: self.device_id.clone(),
+            result,
+            validation_level: self.validation_level,
+            validation_evidence: self.validation_evidence.clone(),
+            gates: self.gates.clone(),
+            reasons: self.reasons.clone(),
+            requires_user_approval: self.wants_approval,
+            display_protected: self.display_protected,
+            role: self.role,
+        }
+    }
+
+    /// Warnings that leave the combination unresolved (unknown capability/memory).
+    /// User-selection preference and explicit display approval are policy flags,
+    /// not missing validation facts.
+    fn has_unresolved_warning(&self) -> bool {
+        self.gates.iter().any(|g| g.status == GateStatus::Warning && !matches!(g.gate, CompatibilityGate::UserSelection | CompatibilityGate::DisplayProtection))
+    }
+
+    fn has_blocked(&self) -> bool {
+        self.gates.iter().any(|g| g.status == GateStatus::Blocked)
+    }
+}
+
+#[async_trait]
+impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
+    async fn evaluate(
+        &self,
+        technology: &TechnologyDescriptor,
+        device: Option<&DeviceProfile>,
+        requirements: &TaskRequirements,
+    ) -> Result<CompatibilityReport, RuntimeError> {
+        let mut report = ReportBuilder::new(technology.id.clone(), device.map(|d| d.id.clone()));
+
+        // Mandatory gate: license and explicit blocker (plan §2.6).
+        if let Some(reason) = technology.blocked_reason.as_deref().filter(|r| !r.trim().is_empty()) {
+            let lower = reason.to_lowercase();
+            let result =
+                if lower.contains("license") || lower.contains("licence") { CompatibilityResult::BlockedLicense } else { CompatibilityResult::BlockedSecurity };
+            return Ok(report.block(result, CompatibilityGate::License, format!("technology is blocked: {reason}")));
+        }
+        match technology.license.as_deref().map(str::trim) {
+            Some(license) if !license.is_empty() => report.gate(CompatibilityGate::License, GateStatus::Passed, format!("license reviewed: {license}")),
+            _ => {
+                return Ok(report.block(CompatibilityResult::BlockedLicense, CompatibilityGate::License, "license has not been reviewed"));
+            }
+        }
+
+        let Some(device) = device else {
+            return Ok(report.block(CompatibilityResult::Unsupported, CompatibilityGate::DeviceKind, "no device selected"));
+        };
+
+        if !device.is_available {
+            return Ok(report.block(
+                CompatibilityResult::DeviceUnavailable,
+                CompatibilityGate::DeviceAvailability,
+                format!("device {} is not available", device.id),
+            ));
+        }
+
+        // User selection (plan §2.3, §14.7): Excluded and Fixed restrict; Preferred outside the
+        // list needs explicit user approval.
+        let mut preferred_outside = false;
+        let selection_gate = match &requirements.user_device_selection {
+            UserDeviceSelection::Auto => None,
+            UserDeviceSelection::Fixed(ids) => {
+                if ids.contains(&device.id) {
+                    None
+                } else {
+                    return Ok(report.block(
+                        CompatibilityResult::ExcludedByUser,
+                        CompatibilityGate::UserSelection,
+                        format!("device {} is not in the user's fixed selection", device.id),
+                    ));
+                }
+            }
+            UserDeviceSelection::Preferred(ids) => {
+                if ids.contains(&device.id) {
+                    None
+                } else {
+                    preferred_outside = true;
+                    report.wants_approval = true;
+                    Some(format!("device {} is not in the user's preferred list; explicit approval required", device.id))
+                }
+            }
+            UserDeviceSelection::Excluded(ids) => {
+                if ids.contains(&device.id) {
+                    return Ok(report.block(
+                        CompatibilityResult::ExcludedByUser,
+                        CompatibilityGate::UserSelection,
+                        format!("device {} is excluded by the user", device.id),
+                    ));
+                }
+                None
+            }
+        };
+        match selection_gate {
+            Some(reason) => report.gate(CompatibilityGate::UserSelection, GateStatus::Warning, reason),
+            None => report.gate(CompatibilityGate::UserSelection, GateStatus::Passed, "device selection allows this device"),
+        }
+
+        // GPU role (D13, §14.7). Role is capability/display-based; the model name is never used.
+        let (role, _source) = effective_role(device, &requirements.role_assignments);
+        report.role = Some(role);
+        let display_protected = device.topology.display_attached || matches!(role, GpuRole::Display);
+        report.display_protected = display_protected;
+
+        if matches!(role, GpuRole::Excluded) {
+            return Ok(report.block(
+                CompatibilityResult::ExcludedByUser,
+                CompatibilityGate::GpuRole,
+                format!("device {} is assigned the Excluded role", device.id),
+            ));
+        }
+        if requirements.requires_gpu && device.kind != DeviceKind::Gpu {
+            return Ok(report.block(CompatibilityResult::Unsupported, CompatibilityGate::DeviceKind, format!("device {} is not a GPU", device.id)));
+        }
+        if device.kind == DeviceKind::Gpu && role == GpuRole::Auto {
+            report.gate(CompatibilityGate::GpuRole, GateStatus::Warning, format!("device {} has unknown display attachment and no explicit role", device.id));
+        } else {
+            report.gate(CompatibilityGate::GpuRole, GateStatus::Passed, format!("effective role: {role:?}"));
+        }
+
+        if display_protected && requirements.requires_gpu {
+            if requirements.allow_display_gpu_compute {
+                report.gate(
+                    CompatibilityGate::DisplayProtection,
+                    GateStatus::Warning,
+                    format!("device {} is display-protected; compute use is explicitly approved by the user", device.id),
+                );
+            } else {
+                return Ok(report.block(
+                    CompatibilityResult::Unsupported,
+                    CompatibilityGate::DisplayProtection,
+                    format!("device {} is display-protected; compute requires explicit user approval (allow_display_gpu_compute)", device.id),
+                ));
+            }
+        } else if display_protected {
+            report.gate(CompatibilityGate::DisplayProtection, GateStatus::Passed, format!("device {} keeps its display protection", device.id));
+        } else {
+            report.gate(CompatibilityGate::DisplayProtection, GateStatus::Passed, "no display protection needed");
+        }
+
+        // Backend capability: empty list means unknown, not "unsupported".
+        if device.supported_backends.is_empty() {
+            report.gate(CompatibilityGate::BackendCapability, GateStatus::Warning, format!("device {} declares no backends", device.id));
+        } else if device.supported_backends.contains(&technology.backend) {
+            report.gate(CompatibilityGate::BackendCapability, GateStatus::Passed, format!("backend {:?} supported", technology.backend));
+        } else {
+            return Ok(report.block(
+                CompatibilityResult::Unsupported,
+                CompatibilityGate::BackendCapability,
+                format!("device {} does not offer backend {:?}", device.id, technology.backend),
+            ));
+        }
+
+        // Architecture gate: the descriptor lists validated/supported architecture families.
+        if technology.supported_architectures.is_empty() {
+            report.gate(CompatibilityGate::Architecture, GateStatus::Passed, "technology declares no architecture restriction");
+        } else if device.compute.architecture == cfa4_ai_runtime_api::GpuArchitecture::Unknown {
+            report.gate(CompatibilityGate::Architecture, GateStatus::Warning, format!("device {} architecture is unknown", device.id));
+        } else if technology.supported_architectures.contains(&device.compute.architecture) {
+            report.gate(CompatibilityGate::Architecture, GateStatus::Passed, format!("architecture {:?} is supported", device.compute.architecture));
+        } else {
+            return Ok(report.block(
+                CompatibilityResult::Unsupported,
+                CompatibilityGate::Architecture,
+                format!(
+                    "architecture {:?} is not supported by {} (supported: {:?})",
+                    device.compute.architecture, technology.id, technology.supported_architectures
+                ),
+            ));
+        }
+
+        // Driver and runtime: unknown or older than the minimum is a missing dependency.
+        for (gate, label, actual, minimum) in [
+            (CompatibilityGate::Driver, "driver", device.driver_version.as_deref(), technology.min_driver_version.as_deref()),
+            (CompatibilityGate::Runtime, "runtime", device.runtime_version.as_deref(), technology.min_runtime_version.as_deref()),
+        ] {
+            let Some(min) = minimum else {
+                report.gate(gate, GateStatus::Passed, format!("{label} version is not restricted"));
+                continue;
+            };
+            match actual {
+                None => {
+                    return Ok(report.block(CompatibilityResult::MissingDependency, gate, format!("{label} version is unknown; {min} or newer is required")));
+                }
+                Some(actual) => match version_at_least(actual, min) {
+                    Some(true) => report.gate(gate, GateStatus::Passed, format!("{label} {actual} meets {min}")),
+                    Some(false) => {
+                        return Ok(report.block(CompatibilityResult::MissingDependency, gate, format!("{label} {actual} is older than required {min}")));
+                    }
+                    None => report.gate(gate, GateStatus::Warning, format!("cannot compare {label} version {actual} with minimum {min}")),
+                },
+            }
+        }
+
+        // Driver access mode: native vs virtual (D4); only evaluated if declared.
+        if technology.supported_driver_access_modes.is_empty() {
+            if device.kind == DeviceKind::Gpu && device.driver_access_mode == DriverAccessMode::Unknown {
+                report.gate(
+                    CompatibilityGate::DriverAccessMode,
+                    GateStatus::Warning,
+                    format!("device {} driver access mode (native/virtual) is unknown", device.id),
+                );
+            } else {
+                report.gate(CompatibilityGate::DriverAccessMode, GateStatus::Passed, "technology does not restrict driver access mode");
+            }
+        } else if device.driver_access_mode == DriverAccessMode::Unknown {
+            report.gate(CompatibilityGate::DriverAccessMode, GateStatus::Warning, format!("device {} driver access mode is unknown", device.id));
+        } else if technology.supported_driver_access_modes.contains(&device.driver_access_mode) {
+            report.gate(CompatibilityGate::DriverAccessMode, GateStatus::Passed, format!("driver access mode {:?} is supported", device.driver_access_mode));
+        } else {
+            return Ok(report.block(
+                CompatibilityResult::Unsupported,
+                CompatibilityGate::DriverAccessMode,
+                format!("driver access mode {:?} is not supported by {}", device.driver_access_mode, technology.id),
+            ));
+        }
+
+        // Model format gate.
+        match requirements.model_format.as_deref() {
+            None => report.gate(CompatibilityGate::ModelFormat, GateStatus::Passed, "no model format constraint"),
+            Some(format) => {
+                if technology.supported_model_formats.is_empty() {
+                    report.gate(
+                        CompatibilityGate::ModelFormat,
+                        GateStatus::Warning,
+                        format!("{} declares no supported model formats: {format} cannot be proven", technology.id),
+                    );
+                } else if technology.supported_model_formats.iter().any(|f| f.eq_ignore_ascii_case(format)) {
+                    report.gate(CompatibilityGate::ModelFormat, GateStatus::Passed, format!("model format {format} supported"));
+                } else {
+                    return Ok(report.block(
+                        CompatibilityResult::Unsupported,
+                        CompatibilityGate::ModelFormat,
+                        format!("model format {format} is not supported by {}", technology.id),
+                    ));
+                }
+            }
+        }
+
+        // Task capability: the backend must declare the task capability it claims to run.
+        let capability = requirements.task.capability_id();
+        if technology.supported_tasks.is_empty() {
+            report.gate(
+                CompatibilityGate::RequiredFeature,
+                GateStatus::Warning,
+                format!("{} declares no task capabilities: {capability} cannot be proven", technology.id),
+            );
+        } else if technology.supported_tasks.iter().any(|t| t == capability) {
+            report.gate(CompatibilityGate::RequiredFeature, GateStatus::Passed, format!("task capability {capability} supported"));
+        } else {
+            return Ok(report.block(
+                CompatibilityResult::Unsupported,
+                CompatibilityGate::RequiredFeature,
+                format!("task capability {capability} is not supported by {}", technology.id),
+            ));
+        }
+
+        // Required functions gate.
+        for (needed, tag) in [(requirements.needs_streaming, "streaming"), (requirements.needs_cancel, "cancel")] {
+            if needed && !technology.supported_features.iter().any(|f| f.eq_ignore_ascii_case(tag)) {
+                return Ok(report.block(
+                    CompatibilityResult::Unsupported,
+                    CompatibilityGate::RequiredFeature,
+                    format!("required function {tag} is not supported by {}", technology.id),
+                ));
+            }
+        }
+        if !requirements.needs_streaming && !requirements.needs_cancel {
+            report.gate(CompatibilityGate::RequiredFeature, GateStatus::Passed, "no additional feature constraint");
+        } else {
+            report.gate(CompatibilityGate::RequiredFeature, GateStatus::Passed, "required functions declared supported");
+        }
+
+        // Precision gate: check both backend declaration and hardware capability.
+        match requirements.required_precision.as_deref() {
+            None => report.gate(CompatibilityGate::Precision, GateStatus::Passed, "no precision constraint"),
+            Some(precision) => {
+                let eq = |value: &str| value.eq_ignore_ascii_case(precision);
+                let backend_ok = if technology.supported_precisions.is_empty() { None } else { Some(technology.supported_precisions.iter().any(|p| eq(p))) };
+                let device_ok =
+                    if device.compute.supported_precisions.is_empty() { None } else { Some(device.compute.supported_precisions.iter().any(|p| eq(p))) };
+                if backend_ok == Some(false) || device_ok == Some(false) {
+                    return Ok(report.block(
+                        CompatibilityResult::Unsupported,
+                        CompatibilityGate::Precision,
+                        format!("precision {precision} is not supported by technology/device"),
+                    ));
+                }
+                if backend_ok.is_none() || device_ok.is_none() {
+                    report.gate(CompatibilityGate::Precision, GateStatus::Warning, format!("precision {precision} support is not declared by every layer"));
+                } else {
+                    report.gate(CompatibilityGate::Precision, GateStatus::Passed, format!("precision {precision} supported"));
+                }
+            }
+        }
+
+        // Memory gates. Shared system memory is never counted as dedicated VRAM (§14.7).
+        if let Some(need) = requirements.min_vram_bytes {
+            match (device.memory.memory_model, device.memory.dedicated_vram_total_bytes) {
+                (cfa4_ai_runtime_api::MemoryModel::SharedSystem, _) => {
+                    return Ok(report.block(
+                        CompatibilityResult::InsufficientResources,
+                        CompatibilityGate::Memory,
+                        format!("device {} has no dedicated VRAM; shared system memory does not satisfy {need} bytes of VRAM", device.id),
+                    ));
+                }
+                (_, Some(total)) if total < need => {
+                    return Ok(report.block(
+                        CompatibilityResult::InsufficientResources,
+                        CompatibilityGate::Memory,
+                        format!("needs {need} bytes of VRAM, the device has {total}"),
+                    ));
+                }
+                (_, Some(total)) => {
+                    if let Some(available) = device.memory.dedicated_vram_available_bytes
+                        && available < need
+                    {
+                        return Ok(report.block(
+                            CompatibilityResult::InsufficientResources,
+                            CompatibilityGate::Memory,
+                            format!("needs {need} bytes of VRAM, the device currently has {available} available"),
+                        ));
+                    }
+                    report.gate(CompatibilityGate::Memory, GateStatus::Passed, format!("VRAM requirement {need} fits in {total} bytes"));
+                }
+                (_, None) => report.gate(CompatibilityGate::Memory, GateStatus::Warning, format!("VRAM total is unknown: {need} bytes cannot be proven")),
+            }
+        }
+        if let Some(need) = requirements.min_ram_bytes {
+            match device.memory.total_ram_bytes {
+                Some(total) if total < need => {
+                    return Ok(report.block(
+                        CompatibilityResult::InsufficientResources,
+                        CompatibilityGate::Memory,
+                        format!("needs {need} bytes of RAM, the system has {total}"),
+                    ));
+                }
+                Some(total) => report.gate(CompatibilityGate::Memory, GateStatus::Passed, format!("RAM requirement {need} fits in {total} bytes")),
+                None => report.gate(CompatibilityGate::Memory, GateStatus::Warning, format!("RAM total is unknown: {need} bytes cannot be proven")),
+            }
+        }
+        if let Some(need) = requirements.min_shared_memory_bytes {
+            let shared = device.memory.shared_system_memory_total_bytes.or(device.memory.total_ram_bytes);
+            match shared {
+                Some(total) if total < need => {
+                    return Ok(report.block(
+                        CompatibilityResult::InsufficientResources,
+                        CompatibilityGate::Memory,
+                        format!("needs {need} bytes of shared system memory, the system has {total}"),
+                    ));
+                }
+                Some(total) => report.gate(CompatibilityGate::Memory, GateStatus::Passed, format!("shared memory requirement {need} fits in {total} bytes")),
+                None => {
+                    report.gate(CompatibilityGate::Memory, GateStatus::Warning, format!("shared system memory total is unknown: {need} bytes cannot be proven"))
+                }
+            }
+        }
+        if requirements.min_vram_bytes.is_none() && requirements.min_ram_bytes.is_none() && requirements.min_shared_memory_bytes.is_none() {
+            report.gate(CompatibilityGate::Memory, GateStatus::Passed, "no explicit memory requirement");
+        }
+
+        // Validation evidence: matched strictly to version/build/device/driver/runtime/model.
+        let context = ValidationContext {
+            technology_id: technology.id.clone(),
+            technology_version: technology.version.clone(),
+            build_id: technology.build_id.clone(),
+            device_id: Some(device.id.clone()),
+            driver_version: device.driver_version.clone(),
+            runtime_version: device.runtime_version.clone(),
+            model_id: requirements.model_id.clone(),
+        };
+        let required_level = requirements.required_validation_level.unwrap_or(ValidationLevel::L3Functional);
+        let evidence_pool = technology.validation_evidence.iter().chain(device.validation_evidence.iter());
+        let mut matching_evidence: Option<&ValidationEvidence> = None;
+        let mut matched_but_insufficient = false;
+        for evidence in evidence_pool {
+            if evidence_matches_context(evidence, &context) {
+                if evidence.status.proves_device_validation() && evidence.level.at_least(required_level) {
+                    matching_evidence = Some(evidence);
+                    break;
+                }
+                matched_but_insufficient = true;
+            }
+        }
+        if let Some(evidence) = matching_evidence {
+            report.validation_level = Some(evidence.level);
+            report.validation_evidence = Some(evidence.clone());
+            report.gate(
+                CompatibilityGate::ValidationEvidence,
+                GateStatus::Passed,
+                format!("matching validation evidence at {:?} ({:?})", evidence.level, evidence.status),
+            );
+        } else {
+            let reason = if matched_but_insufficient {
+                format!("matching evidence exists but is below required level {:?} or lacks device validation status", required_level)
+            } else if technology.validation_evidence.is_empty() && device.validation_evidence.is_empty() {
+                format!("no validation evidence is linked for {} on {}", technology.id, device.id)
+            } else {
+                format!(
+                    "no validation evidence matches {} {} / device {} / driver {:?} / runtime {:?} / model {:?}",
+                    technology.id, technology.version, device.id, device.driver_version, device.runtime_version, requirements.model_id
+                )
+            };
+            report.gate(CompatibilityGate::ValidationEvidence, GateStatus::Warning, reason);
+        }
+
+        if report.has_blocked() {
+            return Ok(report.finish(CompatibilityResult::Unsupported));
+        }
+
+        let validated = matching_evidence.is_some() && !report.has_unresolved_warning();
+        let result = if validated { CompatibilityResult::Validated } else { CompatibilityResult::Experimental };
+        if result == CompatibilityResult::Experimental || preferred_outside {
+            report.wants_approval = true;
+        }
+        Ok(report.finish(result))
+    }
+}
+
+/// Default execution planner (plan §6.1, §6.3). It evaluates candidates against
+/// devices with [`CapabilityCompatibilityEvaluator`], prefers an auto-selectable
+/// validated combination, and falls back to an explicitly approvable
+/// `Experimental` combination. It never silently selects an unvalidated path.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DefaultExecutionPlanner;
+
+#[async_trait]
+impl ExecutionPlanner for DefaultExecutionPlanner {
+    async fn plan(
+        &self,
+        requirements: &TaskRequirements,
+        candidates: &[TechnologyDescriptor],
+        devices: &[DeviceProfile],
+    ) -> Result<ExecutionPlan, RuntimeError> {
+        let evaluator = CapabilityCompatibilityEvaluator;
+        let mut best: Option<(&TechnologyDescriptor, &DeviceProfile, CompatibilityReport)> = None;
+        let mut rejected: Vec<String> = Vec::new();
+
+        for technology in candidates {
+            for device in devices {
+                let report = evaluator.evaluate(technology, Some(device), requirements).await?;
+                if !matches!(report.result, CompatibilityResult::Validated | CompatibilityResult::Experimental) {
+                    rejected.push(format!("{} on {}: {:?}", technology.id, device.id, report.result));
+                    continue;
+                }
+                let better = match &best {
+                    None => true,
+                    Some((_, _, current)) => report.is_auto_selectable() && !current.is_auto_selectable(),
+                };
+                if better {
+                    best = Some((technology, device, report));
+                }
+            }
+        }
+
+        let Some((technology, device, report)) = best else {
+            return Err(RuntimeError::ResourceRejected(format!(
+                "no compatible execution plan; rejected: {}",
+                if rejected.is_empty() { "none".to_string() } else { rejected.join("; ") }
+            )));
+        };
+
+        let role = report.role.unwrap_or_else(|| device.effective_role());
+        let precision =
+            requirements.required_precision.clone().or_else(|| technology.supported_precisions.first().cloned()).unwrap_or_else(|| "unknown".to_string());
+        let quality_status = report.validation_evidence.as_ref().map(|e| e.status).unwrap_or(TechnologyStatus::Discovered);
+        let fallback = devices
+            .iter()
+            .filter(|d| d.id != device.id && d.kind == DeviceKind::Cpu)
+            .map(|cpu| FallbackPlan {
+                backend_id: Some("cpu".into()),
+                device_ids: vec![cpu.id.clone()],
+                execution_mode: Some(ExecutionMode::GpuComputePlusCpuOffload),
+                reason: "CPU fallback device discovered; requires separate capability evaluation".into(),
+                requires_user_notice: true,
+            })
+            .next();
+
+        let rationale = format!(
+            "{} on {}: {:?}; gates: {}",
+            technology.id,
+            device.id,
+            report.result,
+            report.gates.iter().filter(|g| g.status != GateStatus::Passed).map(|g| format!("{:?}={:?}", g.gate, g.status)).collect::<Vec<_>>().join(", ")
+        );
+
+        Ok(ExecutionPlan {
+            schema_version: 1,
+            plan_id: format!("plan-{}-{}", technology.id, device.id),
+            plan_version: 1,
+            task_id: requirements.job_type.clone().unwrap_or_else(|| "unknown".to_string()),
+            task_type: requirements.task.capability_id().to_string(),
+            model_id: requirements.model_id.clone(),
+            media_asset_ids: Vec::new(),
+            backend_id: technology.id.clone(),
+            backend_version: technology.version.clone(),
+            backend_build_id: technology.build_id.clone(),
+            selected_devices: vec![device.id.clone()],
+            selected_device_roles: vec![SelectedDeviceRole { device_id: device.id.clone(), role, display_protected: report.display_protected }],
+            display_protection_applied: report.display_protected,
+            execution_mode: ExecutionMode::SingleDevice,
+            kernel_selection: KernelSelection { kernel: format!("{}-{}", technology.backend_name(), precision), precision, quantization: None },
+            vram_budget_bytes: requirements.min_vram_bytes,
+            ram_budget_bytes: requirements.min_ram_bytes,
+            pinned_ram_budget_bytes: device.memory.pinned_ram_limit_bytes,
+            cache_policy: None,
+            kv_cache_policy: None,
+            cpu_threads: device.cpu.as_ref().and_then(|c| c.logical_threads),
+            io_storage_strategy: IoStorageStrategy::default(),
+            estimated_ttft_ms: None,
+            estimated_throughput: Some(cfa4_ai_runtime_api::ThroughputEstimate {
+                tokens_per_second: None,
+                frames_per_second: None,
+                bytes_per_second: None,
+                confidence: EstimateConfidence::Unknown,
+            }),
+            estimated_total_ms: None,
+            quality_status,
+            fallback_plan: fallback,
+            rationale,
+            requires_user_approval: report.requires_user_approval,
+        })
+    }
+}
+
+trait BackendName {
+    fn backend_name(&self) -> &str;
+}
+
+impl BackendName for TechnologyDescriptor {
+    fn backend_name(&self) -> &str {
+        match &self.backend {
+            BackendKind::Cpu => "cpu",
+            BackendKind::Cuda => "cuda",
+            BackendKind::Vulkan => "vulkan",
+            BackendKind::Rocm => "rocm",
+            BackendKind::Metal => "metal",
+            BackendKind::Other { name } => name.as_str(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cfa4_ai_runtime_api::{ComputeCapability, GpuArchitecture, InferenceTask, MemoryModel, MemoryProfile, TopologyProfile, Vendor};
+
+    fn gpu(model: &str, vendor: Vendor, major: u8, minor: u8) -> DeviceProfile {
+        let mut profile = DeviceProfile::empty(format!("gpu:uuid:{model}"), DeviceKind::Gpu, vendor, model.to_string());
+        profile.compute = ComputeCapability {
+            architecture: GpuArchitecture::NvidiaSm { major, minor },
+            supported_precisions: vec!["fp32".into(), "fp16".into(), "bf16".into(), "int8".into()],
+            tensor_cores: true,
+            ray_tracing: true,
+        };
+        profile.memory = MemoryProfile {
+            memory_model: MemoryModel::Dedicated,
+            dedicated_vram_total_bytes: Some(16 << 30),
+            dedicated_vram_available_bytes: Some(12 << 30),
+            shared_system_memory_total_bytes: None,
+            shared_system_memory_available_bytes: None,
+            total_ram_bytes: Some(64 << 30),
+            available_ram_bytes: Some(48 << 30),
+            swap_total_bytes: None,
+            swap_free_bytes: None,
+            pinned_ram_limit_bytes: Some(8 << 30),
+            storage_read_bytes_per_sec: None,
+        };
+        profile.topology = TopologyProfile {
+            pci_bus_id: Some("0000:07:00.0".into()),
+            numa_node: Some(0),
+            peer_to_peer_supported: Some(false),
+            nvlink: false,
+            display_attached: false,
+            display_attached_known: true,
+        };
+        profile.driver_version = Some("620.73.04".into());
+        profile.runtime_version = Some("13.4".into());
+        profile.driver_access_mode = DriverAccessMode::Native;
+        profile.supported_backends = vec![BackendKind::Cuda, BackendKind::Vulkan];
+        profile
+    }
+
+    fn descriptor(architectures: Vec<GpuArchitecture>) -> TechnologyDescriptor {
+        TechnologyDescriptor {
+            id: "amperite".into(),
+            name: "Amperite".into(),
+            version: "0.1".into(),
+            build_id: Some("build-1".into()),
+            backend: BackendKind::Cuda,
+            supported_architectures: architectures,
+            supported_model_formats: vec!["basalt".into()],
+            supported_tasks: vec!["text_generation".into()],
+            supported_features: vec!["streaming".into(), "cancel".into()],
+            supported_precisions: vec!["fp32".into(), "fp16".into(), "bf16".into(), "int8".into()],
+            min_driver_version: Some("615.71".into()),
+            min_runtime_version: Some("13.0".into()),
+            supported_driver_access_modes: vec![DriverAccessMode::Native],
+            license: Some("MIT".into()),
+            blocked_reason: None,
+            known_limitations: Vec::new(),
+            validation_evidence: Vec::new(),
+        }
+    }
+
+    fn requirements(min_vram_bytes: Option<u64>) -> TaskRequirements {
+        TaskRequirements {
+            task: InferenceTask::TextGeneration,
+            job_type: Some("llm".into()),
+            requires_gpu: true,
+            min_vram_bytes,
+            min_ram_bytes: None,
+            min_shared_memory_bytes: None,
+            model_format: Some("basalt".into()),
+            model_id: Some("model-a".into()),
+            required_precision: None,
+            needs_streaming: true,
+            needs_cancel: false,
+            user_device_selection: UserDeviceSelection::Auto,
+            role_assignments: Vec::new(),
+            required_validation_level: Some(ValidationLevel::L3Functional),
+            allow_display_gpu_compute: false,
+            priority: 0,
+        }
+    }
+
+    fn sm86() -> Vec<GpuArchitecture> {
+        vec![GpuArchitecture::NvidiaSm { major: 8, minor: 6 }]
+    }
+
+    fn evidence(device: &DeviceProfile) -> ValidationEvidence {
+        ValidationEvidence {
+            technology_id: "amperite".into(),
+            technology_version: "0.1".into(),
+            build_id: Some("build-1".into()),
+            device_id: Some(device.id.clone()),
+            driver_version: Some("620.73.04".into()),
+            runtime_version: Some("13.4".into()),
+            model_id: Some("model-a".into()),
+            quantization: Some("Q4".into()),
+            level: ValidationLevel::L3Functional,
+            status: TechnologyStatus::FunctionValidated,
+            verified_at_ms: Some(1),
+            notes: Vec::new(),
+        }
+    }
+
+    async fn evaluate(tech: &TechnologyDescriptor, device: Option<&DeviceProfile>, req: &TaskRequirements) -> CompatibilityReport {
+        CapabilityCompatibilityEvaluator.evaluate(tech, device, req).await.unwrap()
+    }
+
+    #[test]
+    fn version_comparison_handles_short_and_bad_input() {
+        assert_eq!(version_at_least("620.73.04", "615.71"), Some(true));
+        assert_eq!(version_at_least("615.71", "615.71.0"), Some(true));
+        assert_eq!(version_at_least("610.9", "615.71"), Some(false));
+        assert_eq!(version_at_least("12", "12.1"), Some(false));
+        assert_eq!(version_at_least("unknown", "12.1"), None);
+        assert_eq!(version_at_least("12.x", "12.1"), None);
+    }
+
+    #[tokio::test]
+    async fn no_model_name_allowlist_a1000_and_non_reference_nvidia_are_evaluated_by_capability() {
+        let a1000 = gpu("NVIDIA RTX A1000", Vendor::Nvidia, 8, 6);
+        let mut small = a1000.clone();
+        small.memory.dedicated_vram_total_bytes = Some(8 << 30);
+        small.memory.dedicated_vram_available_bytes = Some(6 << 30);
+        let report = evaluate(&descriptor(sm86()), Some(&small), &requirements(Some(4 << 30))).await;
+        assert_eq!(report.result, CompatibilityResult::Experimental, "no evidence: Experimental, not model-name blocked");
+        assert!(report.requires_user_approval);
+
+        let rtx_4080 = gpu("NVIDIA GeForce RTX 4080", Vendor::Nvidia, 8, 9);
+        let mut tech = descriptor(vec![GpuArchitecture::NvidiaSm { major: 8, minor: 9 }]);
+        tech.validation_evidence.push(evidence(&rtx_4080));
+        let report = evaluate(&tech, Some(&rtx_4080), &requirements(Some(8 << 30))).await;
+        assert_eq!(report.result, CompatibilityResult::Validated, "validated capability combination is auto-selectable");
+        assert!(report.is_auto_selectable());
+    }
+
+    #[tokio::test]
+    async fn non_sm86_ampere_is_unsupported_without_model_name_logic() {
+        let sm80 = gpu("NVIDIA A100", Vendor::Nvidia, 8, 0);
+        let report = evaluate(&descriptor(sm86()), Some(&sm80), &requirements(None)).await;
+        assert_eq!(report.result, CompatibilityResult::Unsupported);
+        assert!(report.reasons.iter().any(|r| r.contains("not supported by amperite")));
+    }
+
+    #[tokio::test]
+    async fn validation_evidence_validates_only_the_exact_combination() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let mut tech = descriptor(sm86());
+        tech.validation_evidence.push(evidence(&a4000));
+        let report = evaluate(&tech, Some(&a4000), &requirements(Some(8 << 30))).await;
+        assert_eq!(report.result, CompatibilityResult::Validated);
+        assert_eq!(report.validation_level, Some(ValidationLevel::L3Functional));
+        assert!(report.validation_evidence.is_some());
+        assert!(report.is_auto_selectable());
+
+        // Different model cannot borrow evidence.
+        let mut req = requirements(Some(8 << 30));
+        req.model_id = Some("model-b".into());
+        let report = evaluate(&tech, Some(&a4000), &req).await;
+        assert_eq!(report.result, CompatibilityResult::Experimental);
+        assert!(report.requires_user_approval);
+
+        // Different driver cannot borrow evidence.
+        let mut other_driver = a4000.clone();
+        other_driver.driver_version = Some("620.80.00".into());
+        let report = evaluate(&tech, Some(&other_driver), &requirements(Some(8 << 30))).await;
+        assert_eq!(report.result, CompatibilityResult::Experimental);
+
+        // BuildValidated status is not device validation.
+        let mut build_only = evidence(&a4000);
+        build_only.status = TechnologyStatus::BuildValidated;
+        build_only.level = ValidationLevel::L1Build;
+        let mut tech = descriptor(sm86());
+        tech.validation_evidence.push(build_only);
+        let report = evaluate(&tech, Some(&a4000), &requirements(Some(8 << 30))).await;
+        assert_eq!(report.result, CompatibilityResult::Experimental);
+    }
+
+    #[tokio::test]
+    async fn driver_runtime_and_access_mode_classification() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let tech = descriptor(sm86());
+
+        let mut old = a4000.clone();
+        old.driver_version = Some("610.9".into());
+        assert_eq!(evaluate(&tech, Some(&old), &requirements(None)).await.result, CompatibilityResult::MissingDependency);
+
+        let mut no_driver = a4000.clone();
+        no_driver.driver_version = None;
+        assert_eq!(evaluate(&tech, Some(&no_driver), &requirements(None)).await.result, CompatibilityResult::MissingDependency);
+
+        let mut no_runtime = a4000.clone();
+        no_runtime.runtime_version = None;
+        assert_eq!(evaluate(&tech, Some(&no_runtime), &requirements(None)).await.result, CompatibilityResult::MissingDependency);
+
+        let mut odd = a4000.clone();
+        odd.driver_version = Some("unknown".into());
+        assert_eq!(evaluate(&tech, Some(&odd), &requirements(None)).await.result, CompatibilityResult::Experimental);
+
+        let mut virtual_gpu = a4000.clone();
+        virtual_gpu.driver_access_mode = DriverAccessMode::Virtual;
+        let report = evaluate(&tech, Some(&virtual_gpu), &requirements(None)).await;
+        assert_eq!(report.result, CompatibilityResult::Unsupported);
+        assert!(report.reasons.iter().any(|r| r.contains("driver access mode")));
+
+        let mut unknown_access = a4000.clone();
+        unknown_access.driver_access_mode = DriverAccessMode::Unknown;
+        assert_eq!(evaluate(&tech, Some(&unknown_access), &requirements(None)).await.result, CompatibilityResult::Experimental);
+    }
+
+    #[tokio::test]
+    async fn display_gpu_is_protected_and_needs_explicit_approval() {
+        let mut a1000 = gpu("NVIDIA RTX A1000", Vendor::Nvidia, 8, 6);
+        a1000.topology.display_attached = true;
+        a1000.topology.display_attached_known = true;
+        let tech = descriptor(sm86());
+
+        let report = evaluate(&tech, Some(&a1000), &requirements(None)).await;
+        assert_eq!(report.result, CompatibilityResult::Unsupported);
+        assert!(report.display_protected);
+        assert!(report.reasons.iter().any(|r| r.contains("display-protected")));
+
+        let mut approved = requirements(None);
+        approved.allow_display_gpu_compute = true;
+        let report = evaluate(&tech, Some(&a1000), &approved).await;
+        assert_eq!(report.result, CompatibilityResult::Experimental, "approved display compute is explicit but unvalidated");
+
+        let mut compute_role = a1000.clone();
+        compute_role.topology.display_attached = false;
+        let mut role_req = requirements(None);
+        role_req.role_assignments = vec![DeviceRoleAssignment { device_id: compute_role.id.clone(), role: GpuRole::Display }];
+        let report = evaluate(&tech, Some(&compute_role), &role_req).await;
+        assert_eq!(report.result, CompatibilityResult::Unsupported, "explicit Display role protects the GPU");
+    }
+
+    #[tokio::test]
+    async fn user_selection_honours_excluded_fixed_and_preferred() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let id = a4000.id.clone();
+        let mut tech = descriptor(sm86());
+        tech.validation_evidence.push(evidence(&a4000));
+
+        let mut excluded = requirements(None);
+        excluded.user_device_selection = UserDeviceSelection::Excluded(vec![id.clone()]);
+        assert_eq!(evaluate(&tech, Some(&a4000), &excluded).await.result, CompatibilityResult::ExcludedByUser);
+
+        let mut fixed_other = requirements(None);
+        fixed_other.user_device_selection = UserDeviceSelection::Fixed(vec!["gpu:other".into()]);
+        assert_eq!(evaluate(&tech, Some(&a4000), &fixed_other).await.result, CompatibilityResult::ExcludedByUser);
+
+        let mut fixed_this = requirements(None);
+        fixed_this.user_device_selection = UserDeviceSelection::Fixed(vec![id.clone()]);
+        assert_eq!(evaluate(&tech, Some(&a4000), &fixed_this).await.result, CompatibilityResult::Validated);
+
+        let mut preferred_other = requirements(None);
+        preferred_other.user_device_selection = UserDeviceSelection::Preferred(vec!["gpu:other".into()]);
+        let report = evaluate(&tech, Some(&a4000), &preferred_other).await;
+        assert_eq!(report.result, CompatibilityResult::Validated);
+        assert!(report.requires_user_approval);
+        assert!(!report.is_auto_selectable());
+
+        let mut excluded_role = requirements(None);
+        excluded_role.role_assignments = vec![DeviceRoleAssignment { device_id: id, role: GpuRole::Excluded }];
+        assert_eq!(evaluate(&tech, Some(&a4000), &excluded_role).await.result, CompatibilityResult::ExcludedByUser);
+    }
+
+    #[tokio::test]
+    async fn memory_rules_keep_shared_memory_out_of_vram_and_classify_shortage() {
+        let tech = descriptor(sm86());
+        let mut intel = gpu("Intel Graphics", Vendor::Intel, 0, 0);
+        intel.supported_backends = vec![BackendKind::Vulkan, BackendKind::Other { name: "level_zero".into() }];
+        intel.compute.architecture = GpuArchitecture::IntelXe { generation: "Xe".into() };
+        intel.memory.memory_model = MemoryModel::SharedSystem;
+        intel.memory.dedicated_vram_total_bytes = None;
+        intel.memory.dedicated_vram_available_bytes = None;
+        intel.memory.shared_system_memory_total_bytes = Some(32 << 30);
+        intel.memory.shared_system_memory_available_bytes = Some(24 << 30);
+
+        let mut intel_tech = descriptor(vec![GpuArchitecture::IntelXe { generation: "Xe".into() }]);
+        intel_tech.backend = BackendKind::Other { name: "level_zero".into() };
+        intel_tech.supported_architectures = vec![GpuArchitecture::IntelXe { generation: "Xe".into() }];
+        intel_tech.min_driver_version = None;
+        intel_tech.min_runtime_version = None;
+        intel_tech.supported_driver_access_modes.clear();
+        intel_tech.supported_tasks.push("text_generation".into());
+
+        let report = evaluate(&intel_tech, Some(&intel), &requirements(Some(4 << 30))).await;
+        assert_eq!(report.result, CompatibilityResult::InsufficientResources, "shared memory never counts as dedicated VRAM");
+
+        let mut req = requirements(None);
+        req.min_shared_memory_bytes = Some(8 << 30);
+        let report = evaluate(&intel_tech, Some(&intel), &req).await;
+        assert_eq!(report.result, CompatibilityResult::Experimental);
+
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        assert_eq!(evaluate(&tech, Some(&a4000), &requirements(Some(32 << 30))).await.result, CompatibilityResult::InsufficientResources);
+        let mut small_ram = requirements(None);
+        small_ram.min_ram_bytes = Some(256 << 30);
+        assert_eq!(evaluate(&tech, Some(&a4000), &small_ram).await.result, CompatibilityResult::InsufficientResources);
+
+        let mut unknown_vram = a4000.clone();
+        unknown_vram.memory.memory_model = MemoryModel::Unknown;
+        unknown_vram.memory.dedicated_vram_total_bytes = None;
+        assert_eq!(evaluate(&tech, Some(&unknown_vram), &requirements(Some(8 << 30))).await.result, CompatibilityResult::Experimental);
+    }
+
+    #[tokio::test]
+    async fn license_blocked_and_unavailable_devices_are_classified() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let tech = descriptor(sm86());
+
+        let mut no_license = descriptor(sm86());
+        no_license.license = None;
+        assert_eq!(evaluate(&no_license, Some(&a4000), &requirements(None)).await.result, CompatibilityResult::BlockedLicense);
+
+        let mut blocked = descriptor(sm86());
+        blocked.blocked_reason = Some("security policy blocks this binary".into());
+        assert_eq!(evaluate(&blocked, Some(&a4000), &requirements(None)).await.result, CompatibilityResult::BlockedSecurity);
+
+        let mut unavailable = a4000.clone();
+        unavailable.is_available = false;
+        assert_eq!(evaluate(&tech, Some(&unavailable), &requirements(None)).await.result, CompatibilityResult::DeviceUnavailable);
+
+        assert_eq!(evaluate(&tech, None, &requirements(None)).await.result, CompatibilityResult::Unsupported);
+    }
+
+    #[tokio::test]
+    async fn format_feature_precision_and_architecture_gates() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let tech = descriptor(sm86());
+
+        let mut wrong_format = requirements(None);
+        wrong_format.model_format = Some("safetensors".into());
+        assert_eq!(evaluate(&tech, Some(&a4000), &wrong_format).await.result, CompatibilityResult::Unsupported);
+
+        let mut upper = requirements(None);
+        upper.model_format = Some("BASALT".into());
+        assert_eq!(evaluate(&tech, Some(&a4000), &upper).await.result, CompatibilityResult::Experimental);
+
+        let mut no_features = descriptor(sm86());
+        no_features.supported_features = vec!["streaming".into()];
+        let mut needs_cancel = requirements(None);
+        needs_cancel.needs_cancel = true;
+        assert_eq!(evaluate(&no_features, Some(&a4000), &needs_cancel).await.result, CompatibilityResult::Unsupported);
+
+        let mut needs_fp8 = requirements(None);
+        needs_fp8.required_precision = Some("fp8".into());
+        assert_eq!(evaluate(&tech, Some(&a4000), &needs_fp8).await.result, CompatibilityResult::Unsupported);
+
+        let other_arch = descriptor(vec![GpuArchitecture::NvidiaSm { major: 9, minor: 0 }]);
+        assert_eq!(evaluate(&other_arch, Some(&a4000), &requirements(None)).await.result, CompatibilityResult::Unsupported);
+    }
+
+    #[tokio::test]
+    async fn planner_prefers_validated_and_retains_approval_for_experimental() {
+        let mut a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        a4000.kind = DeviceKind::Gpu;
+        let cpu = DeviceProfile::empty("cpu:0".into(), DeviceKind::Cpu, Vendor::Intel, "CPU".into());
+        let mut tech = descriptor(sm86());
+        tech.validation_evidence.push(evidence(&a4000));
+        let req = requirements(Some(8 << 30));
+
+        let plan = DefaultExecutionPlanner.plan(&req, std::slice::from_ref(&tech), std::slice::from_ref(&a4000)).await.unwrap();
+        assert_eq!(plan.backend_id, "amperite");
+        assert_eq!(plan.selected_devices, vec![a4000.id.clone()]);
+        assert_eq!(plan.execution_mode, ExecutionMode::SingleDevice);
+        assert!(!plan.requires_user_approval);
+        assert_eq!(plan.quality_status, TechnologyStatus::FunctionValidated);
+        assert_eq!(plan.selected_device_roles[0].role, GpuRole::Compute);
+
+        let mut unvalidated = tech;
+        unvalidated.validation_evidence.clear();
+        let plan = DefaultExecutionPlanner.plan(&req, std::slice::from_ref(&unvalidated), &[a4000.clone(), cpu.clone()]).await.unwrap();
+        assert!(plan.requires_user_approval);
+        assert!(plan.fallback_plan.is_some(), "CPU fallback is offered with a user notice");
+        assert!(plan.fallback_plan.as_ref().is_some_and(|f| f.requires_user_notice));
+    }
+}

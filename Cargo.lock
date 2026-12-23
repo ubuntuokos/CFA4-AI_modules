@@ -2763,6 +2763,7 @@ dependencies = [
 name = "cfa4-platform"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-runtime-api",
  "cfa4-bitstream",
  "cfa4-codecs",
  "cfa4-color",
@@ -3164,11 +3165,14 @@ dependencies = [
 name = "cfa4-tasks"
 version = "0.10.0"
 dependencies = [
+ "async-trait",
+ "cfa4-ai-runtime-api",
  "cfa4-route",
  "jiff",
  "log",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
