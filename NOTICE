@@ -76,3 +76,9 @@ modules linux-v4l2, linux-pipewire and linux-pulseaudio, all GPL-2.0-or-later, l
 it include its COPYING, BUILDINFO (source URL and SHA-256) and SHA256SUMS in share/doc/libobs. The
 C declarations in crates/obs/src/libobs/ffi.rs are transcribed from its headers. CFA4 is not made,
 sponsored or endorsed by the OBS Project and uses none of its trademarks or logos.
+
+NVIDIA SkillSpector (optional, not distributed)
+Copyright 2026 NVIDIA CORPORATION & AFFILIATES. Licensed under the Apache License, Version 2.0.
+CFA4's skill gate can start SkillSpector as a separate process; it is downloaded by the user on request and is
+not part of any CFA4 package. Its licence and notices, and the licences of its dependencies, are in
+usr/share/doc/cfa4/skillspector/.

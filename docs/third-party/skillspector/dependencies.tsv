@@ -1,0 +1,82 @@
+name	version	licence
+annotated-doc	0.0.7	MIT
+annotated-types	0.8.0	MIT
+anthropic	2.14.0	Apache Software License
+anyio	4.16.0	MIT
+boto3	1.44.13	Apache-2.0
+botocore	1.44.13	Apache-2.0
+certifi	2026.11.20	Mozilla Public License 2.0 (MPL 2.0)
+cffi	2.1.1	MIT-0
+charset-normalizer	3.5.3	MIT
+click	8.5.1	BSD-3-Clause
+cryptography	50.0.2	Apache-2.0 OR BSD-3-Clause
+distro	1.9.0	Apache Software License
+docstring-parser	0.18.0	MIT License
+google-auth	2.63.1	Apache Software License
+h11	0.16.0	MIT License
+hatchling	1.33.0	MIT
+httpcore	1.0.9	BSD-3-Clause
+httpcore2	2.16.2	BSD-3-Clause
+httpx	0.29.0	BSD-3-Clause
+httpx2	2.16.2	BSD-3-Clause
+idna	3.20	BSD-3-Clause
+jiter	0.19.0	MIT
+jmespath	1.1.0	MIT License
+jsonpatch	1.48	BSD-3-Clause
+jsonpointer	3.12	BSD-3-Clause
+langchain-anthropic	1.7.13	MIT License
+langchain-aws	1.10.0	MIT
+langchain-core	1.8.5	MIT License
+langchain-openai	1.8.5	MIT License
+langchain-protocol	0.0.22	MIT License
+langgraph	1.2.24	MIT
+langgraph-checkpoint	4.3.2	MIT
+langgraph-prebuilt	1.1.3	MIT
+langgraph-sdk	0.4.14	MIT
+langsmith	0.16.2	MIT
+markdown-it-py	4.3.0	MIT License
+mdurl	0.1.2	MIT License
+numpy	2.5.5	BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
+openai	3.60.0	Apache-2.0
+opentelemetry-api	1.45.2	Apache-2.0
+orjson	3.13.0	MPL-2.0 AND (Apache-2.0 OR MIT)
+ormsgpack	1.13.1	Apache-2.0 OR MIT
+packaging	26.4	Apache-2.0 OR BSD-2-Clause
+pathspec	1.1.1	Mozilla Public License 2.0 (MPL 2.0)
+pluggy	1.7.0	MIT License
+pyasn1	0.6.5	BSD-2-Clause
+pyasn1-modules	0.4.2	BSD License
+pycparser	3.12	BSD-3-Clause
+pydantic	2.14.4	MIT
+pydantic-core	2.50.5	MIT
+pygments	2.21.0	BSD-2-Clause
+python-dateutil	2.9.0.post0	BSD License / Apache Software License
+pywhatwgurl	0.1.1	MIT License
+pyyaml	6.0.4	MIT License
+regex	2026.5.9	Apache-2.0 AND CNRI-Python
+requests	2.34.2	Apache Software License
+requests-toolbelt	1.0.0	Apache Software License
+rich	15.0.0	MIT License
+s3transfer	0.19.3	Apache Software License
+shellingham	1.5.4	ISC License (ISCL)
+six	1.17.0	MIT License
+skillspector	2.13.7	Apache-2.0
+sniffio	1.3.1	MIT License / Apache Software License
+tenacity	9.2.1	Apache-2.0
+tiktoken	0.14.0	MIT
+tomlkit	0.15.3	MIT
+tree-sitter	0.25.2	MIT License
+tree-sitter-bash	0.25.1	MIT License
+tree-sitter-javascript	0.25.0	MIT
+tree-sitter-typescript	0.23.2	MIT License
+trove-classifiers	2026.9.21.13	Apache Software License
+truststore	0.10.5	MIT
+typer	0.23.2	MIT
+typing-extensions	4.16.0	PSF-2.0
+typing-inspection	0.4.5	MIT
+urllib3	2.8.0	MIT
+uuid-utils	0.20.0	BSD-3-Clause
+websockets	17.4	BSD-3-Clause
+xxhash	4.1.0	BSD-2-Clause
+yara-python	4.5.4	Apache Software License
+zstandard	0.25.0	BSD-3-Clause

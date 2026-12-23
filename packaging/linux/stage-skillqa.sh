@@ -22,6 +22,10 @@ install -Dm755 "$src/packaging/linux/install-scanner.sh" "$dest/lib/cfa4/skills/
 for f in skillspector-version.env skillspector-2.13.7.lock skillspector-2.13.7.build.lock; do
   install -Dm644 "$src/docs/development/skillevaluator/$f" "$sh/scanner/$f"
 done
+# Licence and notices of the scanner (PK-3): ships even though the runtime itself is installed on request.
+for f in LICENSE THIRD_PARTY_NOTICES.md README.txt dependencies.tsv; do
+  install -Dm644 "$src/docs/third-party/skillspector/$f" "$dest/share/doc/cfa4/skillspector/$f"
+done
 # -P: the staged package, never a checkout's python/ that the caller's directory would put first
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$py" python3 -P -c '
 import cfa4_devtools.skillqa as q
