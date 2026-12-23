@@ -19,9 +19,10 @@ The crate touches no database, no model file, no sandbox and no inference engine
 - `chain` (J9, AC-17…AC-19): `AiPlan`/`PlanNode`/`ChainStage` (Analysis → Proposal → Preview → Apply, `depends_on`, `Chunk`), `validate()` (cycle, unknown/self/duplicate/later-stage dependency, Preview needs a Proposal, Apply needs a Preview and is unique and not chunked, bounded sizes), `order()` and `run_plan`: one `ai.job.node` audit event per node, the `NodeExecutor` port returns the asset reference, the `ApplyPort` is the engine's project side. Apply reads the project version first: a changed project without an approval port ends as `PlanOutcome::Stale` (nothing written), with one a person decides (`ai.apply` review); the Apply must be exactly one undo step.
 - `cache` (J10, AC-20, AC-21): `CacheKey::compute` extends `JobProfile::cache_key` with the model revision, worker and protocol version, precision, `AnalysisScope` (`frame|window|clip|generative`, range in `Tick`) and the `MediaDecl` (colour space, format); no timestamp or path is a component. `CachePort` is the `cache` schema (the WP7 adapter binds it), `CachingExecutor` wraps a `NodeExecutor`: a hit does not run the worker; a failing or unusable cache is a miss. A missing media declaration is refused (`AIJOB_MEDIA_DECL`), never converted silently; the conversion is the media bridge's job.
 - `prepare` (J11, AC-22): `ModelCheckPort` (what the model manager knows: present file hash, format, `modelscan` verdict, licence state, one-time acceptance; no download and no acceptance method), `prepare_model` (absent/discontinued → `Suggest` card only; hash mismatch, wrong format, quarantine or never scanned → `Blocked`; a missing or unknown licence → `NeedsAcceptance` with a warning, never a block; accepted → `Ready`), `prepare_job` (moves the `PhaseLog`: `Ready` → `Loading`, `Blocked` → `Failed`/`ModelIntegrity`, the rest keeps `PreparingModel`), and `RoutePort`/`route_capability` (what would run and why, nothing executed, no silent substitute). The acceptance is written elsewhere (human-only, R5.12).
+- `resource` (J12, AC-23, AC-24): `OomLadder`/`LadderStep`/`run_with_ladder` (on out-of-memory the next step is tried; the result-preserving steps — smaller batch, tiling with overlap, chunk, offload to RAM — are automatic, the result-changing ones — lower precision, lower resolution, other runner, other model — are applied only after a person approves them through the approval port; every step is an `ai.job.ladder*` audit event; an exhausted ladder is `AIJOB_OOM_EXHAUSTED`), `DeviceId`/`gpu_request` (names the device in the `cfa4-tasks` `GpuRequest`; the VRAM ledger stays the `Manager`'s), and `CpuPolicy`/`decide_cpu_path`/`record_cpu_decision` (busy GPU + manifest-proven CPU path: silent wait up to the configurable threshold, default 2 minutes, then a card or, if the person allowed it for the capability, a switch **with a notice**; there is no silent switch).
 - `error`: `AiJobsError` and `code()`, the stable code callers match on.
 
-## Stable codes (WP1–WP6, J9–J11)
+## Stable codes (WP1–WP6, J9–J12)
 
 | Code | Refusal |
 |---|---|
@@ -58,6 +59,8 @@ The crate touches no database, no model file, no sandbox and no inference engine
 | `AIJOB_CACHE_KEY` | the job spec, scope or a key text is invalid, so no cache key can be made |
 | `AIJOB_MEDIA_DECL` | the colour/format declaration is empty, too long or not printable |
 | `AIJOB_MODEL_CHECK` | the model port failed, the job is not in `PreparingModel`, or a route choice has no reason |
+| `AIJOB_OOM_EXHAUSTED` | every ladder step was tried and the job still did not fit |
+| `AIJOB_RESOURCE_SETTING` | an invalid device id, ladder order or GPU wait |
 | `AIJOB_APPLY_UNDO_STEPS` | the Apply made a number of undo steps other than 1 |
 | `AIJOB_APPROVAL` | the approval ledger refused the request or the decision |
 | `AIJOB_HANDOFF_FIELD` | a handoff field is empty, not a valid name or too long |
