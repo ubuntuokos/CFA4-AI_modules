@@ -5162,6 +5162,16 @@ export.summary	Low	düşük
 	{n} regions removed	{n} bölge kaldırıldı
 	{n} silent regions, {s} s in all	{n} sessiz bölge, toplam {s} sn
 	{n}: {start} s, {dur} s long	{n}: {start} sn, {dur} sn uzunluğunda
+	Activate Skill	Skill'i etkinleştir
+	Deactivate Skill	Skill'i devre dışı bırak
+	Evaluate Skill Gate	Skill kalite geçidini değerlendir
+	Import Skill…	Skill'i içe aktar…
+	List Skills	Skill'leri listele
+	Quarantine Skill	Skill'i karantinaya al
+	Release Skill from Quarantine	Skill'i karantinadan çıkar
+	Scan Skill for Security Issues	Skill'i güvenlik sorunları için tara
+	Skill Report	Skill raporu
+	Validate Skill	Skill'i doğrula
 	Camera AI Intelligence	Kamera YZ zekâsı
 	Camera AI Intelligence…	Kamera YZ zekâsı…
 	Camera Motion Intelligence	Kamera hareket zekâsı

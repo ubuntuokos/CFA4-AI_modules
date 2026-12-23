@@ -11,6 +11,7 @@
 	AAC	AAC
 	AAF…	AAF…
 	About CFA4	A CFA4 névjegye
+	Activate Skill	Skill aktiválása
 	Add Audio Submix Track	Hang-alkeverő sáv hozzáadása
 	Add Caption at Playhead	Felirat a lejátszófejnél
 	Add Chapter Marker…	Fejezetjelölő hozzáadása…
@@ -23,8 +24,15 @@
 	Add Range Marker	Tartományjelölő hozzáadása
 	Add Range Marker to In and Out	Tartományjelölő a kezdő- és végpont közé
 	Add Tracks…	Sávok hozzáadása…
+	Deactivate Skill	Skill kikapcsolása
+	Evaluate Skill Gate	Skill minőségkapu kiértékelése
 	Full screen	Teljes képernyő
+	Import Skill…	Skill importálása…
+	List Skills	Skillek listázása
 	Master volume: use the Audio Track Mixer	Fő hangerő: az Audio Track Mixerben állítható
+	Quarantine Skill	Skill karanténba helyezése
+	Release Skill from Quarantine	Skill kivétele a karanténból
+	Scan Skill for Security Issues	Skill biztonsági vizsgálata
 	Send to Queue	Küldés a sorba
 	Add/Remove Keyframe	Kulcskocka hozzáadása/eltávolítása
 	Adjust	Beállítás
@@ -191,6 +199,7 @@
 	Queue ({n})	Sor ({n})
 	Send exports here with Send to Queue, then start the queue.	A Küldés a sorba gombbal ide küldheti az exportokat, majd indítsa el a sort.
 	Open a sequence to export	Nyisson meg egy szekvenciát az exportáláshoz
+	Skill Report	Skill jelentés
 	The sequence has no caption track.	A szekvenciának nincs feliratsávja.
 	Export Audio	Hang exportálása
 	Export failed: {path}	Az exportálás nem sikerült: {path}
@@ -537,6 +546,7 @@
 	Upgrade to Source Graphic	Átalakítás forrásgrafikává
 	Use hardware encoding when available	Hardveres kódolás, ha elérhető
 	Utility	Segédeszközök
+	Validate Skill	Skill ellenőrzése
 	VBR, 1 pass	VBR, 1 menet
 	VBR, 2 pass	VBR, 2 menet
 	Vertical Text	Függőleges szöveg
@@ -5198,6 +5208,24 @@ export.summary	Low	alacsony
 	Choose two stores first.	Előbb válassz két tárat.
 	Model moved.	A modell áthelyezve.
 	Enter a model name first.	Előbb adj meg egy modellnevet.
+skills.error	SKILL_NOT_FOUND	A skill nem található.
+skills.error	SKILL_INVALID_ARCHIVE	A skill-csomag érvénytelen vagy nem olvasható.
+skills.error	SKILL_LIMIT_EXCEEDED	A skill túllépi a megengedett méret- vagy fájlszámkorlátot.
+skills.error	SKILL_PATH_ESCAPE	A skill kilépne a saját könyvtárából (tiltott útvonal vagy szimbolikus link).
+skills.error	SKILL_IO_ERROR	Fájlművelet sikertelen a skill kezelése közben.
+skills.error	SKILL_UNKNOWN_ID	Nincs ilyen azonosítójú skill a nyilvántartásban.
+skills.error	SKILL_AMBIGUOUS_ID	Az azonosító több skillre is illik; adjon meg többet belőle.
+skills.error	SCANNER_MISSING	A biztonsági szkenner nincs telepítve; a vizsgálat nem futott le.
+skills.error	SKILLQA_INTERNAL	Belső hiba a skill-vizsgálatban.
+skills.error	SKILLQA_BAD_ARGUMENTS	Érvénytelen paraméterek.
+skills.error	SKILLQA_TIMEOUT	A skill-vizsgálat túllépte az időkorlátot.
+skills.error	SKILLQA_OUTPUT_INVALID	A skill-vizsgálat kimenete érvénytelen, ezért nem fogadható el.
+skills.error	SKILLQA_POLICY_INVALID	A minőségkapu szabályfájlja érvénytelen.
+skills.error	SKILLQA_REVIEW_INVALID	Az áttekintési tanúsítvány érvénytelen.
+skills.error	SKILL_BAD_TRANSITION	Ebből az állapotból ez a művelet nem engedélyezett.
+skills.error	SKILL_BLOCKED	A minőségkapu letiltotta a skillt; aktiválni nem lehet.
+skills.error	SKILL_CONFIRM_REQUIRED	A művelethez kifejezett megerősítés kell.
+skills.error	AUDIT_UNAVAILABLE	Az audit-napló nem írható, ezért a művelet nem hajtható végre.
 	Camera AI Intelligence	Kamera-MI intelligencia
 	Camera AI Intelligence…	Kamera-MI intelligencia…
 	Camera Motion Intelligence	Kameramozgás-intelligencia

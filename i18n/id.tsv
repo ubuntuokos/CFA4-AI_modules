@@ -5169,6 +5169,16 @@
 	{n} regions removed	{n} wilayah dihapus
 	{n} silent regions, {s} s in all	{n} wilayah hening, total {s} dtk
 	{n}: {start} s, {dur} s long	{n}: {start} dtk, panjang {dur} dtk
+	Activate Skill	Aktifkan skill
+	Deactivate Skill	Nonaktifkan skill
+	Evaluate Skill Gate	Evaluasi gerbang kualitas skill
+	Import Skill…	Impor skill…
+	List Skills	Daftar skill
+	Quarantine Skill	Karantina skill
+	Release Skill from Quarantine	Keluarkan skill dari karantina
+	Scan Skill for Security Issues	Pindai skill untuk masalah keamanan
+	Skill Report	Laporan skill
+	Validate Skill	Validasi skill
 	Camera AI Intelligence	Kecerdasan AI kamera
 	Camera AI Intelligence…	Kecerdasan AI kamera…
 	Camera Motion Intelligence	Kecerdasan gerak kamera

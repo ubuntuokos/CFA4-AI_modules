@@ -5164,6 +5164,16 @@ export.summary	Low	დაბალი
 	{n} regions removed	წაიშალა უბანი: {n}
 	{n} silent regions, {s} s in all	მდუმარე უბანი: {n}, სულ {s} წმ
 	{n}: {start} s, {dur} s long	{n}: {start} წმ, ხანგრძლივობა {dur} წმ
+	Activate Skill	სკილის გააქტიურება
+	Deactivate Skill	სკილის დეაქტივაცია
+	Evaluate Skill Gate	სკილის ხარისხის კარიბჭის შეფასება
+	Import Skill…	სკილის იმპორტი…
+	List Skills	სკილების სია
+	Quarantine Skill	სკილის კარანტინში მოთავსება
+	Release Skill from Quarantine	სკილის კარანტინიდან გამოყვანა
+	Scan Skill for Security Issues	სკილის უსაფრთხოების სკანირება
+	Skill Report	სკილის ანგარიში
+	Validate Skill	სკილის შემოწმება
 	Camera AI Intelligence	კამერის AI ინტელექტი
 	Camera AI Intelligence…	კამერის AI ინტელექტი…
 	Camera Motion Intelligence	კამერის მოძრაობის ინტელექტი

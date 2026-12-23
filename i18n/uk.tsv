@@ -5144,6 +5144,16 @@
 	{n} regions removed	Видалено областей: {n}
 	{n} silent regions, {s} s in all	Областей тиші: {n}, усього {s} с
 	{n}: {start} s, {dur} s long	{n}: {start} с, тривалість {dur} с
+	Activate Skill	Активувати скіл
+	Deactivate Skill	Деактивувати скіл
+	Evaluate Skill Gate	Оцінити шлюз якості скіла
+	Import Skill…	Імпортувати скіл…
+	List Skills	Список скілів
+	Quarantine Skill	Помістити скіл у карантин
+	Release Skill from Quarantine	Вивести скіл із карантину
+	Scan Skill for Security Issues	Перевірити скіл на проблеми безпеки
+	Skill Report	Звіт про скіл
+	Validate Skill	Валідувати скіл
 	Camera AI Intelligence	ШІ-аналіз камери
 	Camera AI Intelligence…	ШІ-аналіз камери…
 	Camera Motion Intelligence	Аналіз руху камери
