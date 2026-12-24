@@ -5168,6 +5168,8 @@ export.summary	Low	төмен
 	Delete Skill	Skill-ді жою
 	Evaluate Skill Gate	Skill сапа қақпасын бағалау
 	Import Skill…	Skill импорттау…
+	Install Skill into Harness	Skill-ді harness-ке орнату
+	Uninstall Skill from Harness	Skill-ді harness-тен жою
 	List Skills	Skill тізімі
 	Quarantine Skill	Skill-ді карантинге қою
 	Release Skill from Quarantine	Skill-ді карантиннен шығару

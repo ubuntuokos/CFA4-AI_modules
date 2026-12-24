@@ -5167,6 +5167,8 @@ export.summary	Low	düşük
 	Delete Skill	Skill'i sil
 	Evaluate Skill Gate	Skill kalite geçidini değerlendir
 	Import Skill…	Skill'i içe aktar…
+	Install Skill into Harness	Skill'i harness'e yükle
+	Uninstall Skill from Harness	Skill'i harness'ten kaldır
 	List Skills	Skill'leri listele
 	Quarantine Skill	Skill'i karantinaya al
 	Release Skill from Quarantine	Skill'i karantinadan çıkar

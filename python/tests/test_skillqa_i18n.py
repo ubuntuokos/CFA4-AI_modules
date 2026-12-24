@@ -45,12 +45,12 @@ def test_every_skill_error_code_has_a_translated_text(code: str) -> None:
 
 @pytest.mark.parametrize("code", REQUIRED)
 def test_the_install_texts_are_translated_with_the_same_placeholders(code: str) -> None:
-    """P4b (plan 14.7): the `skills.install` frames exist in hu and es and keep their {placeholders}."""
+    """P4b (plan 14.7): the `skills.install` frames (English source text as key) exist in hu and es and keep their {placeholders}."""
     from cfa4_devtools.skillqa.harness_install import INSTALL_TEXTS
 
     _, contextual = _catalog(code)
     holders = re.compile(r"\{\w+\}")
     for key, english in INSTALL_TEXTS.items():
-        translated = contextual.get(("skills.install", key))
+        translated = contextual.get(("skills.install", english))
         assert translated, key
         assert sorted(holders.findall(translated)) == sorted(holders.findall(english)), key

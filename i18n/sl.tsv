@@ -5169,6 +5169,8 @@ export.summary	Low	nizka
 	Delete Skill	Izbriši skill
 	Evaluate Skill Gate	Oceni kakovostna vrata skilla
 	Import Skill…	Uvozi skill…
+	Install Skill into Harness	Namesti skill v harness
+	Uninstall Skill from Harness	Odstrani skill iz harnessa
 	List Skills	Prikaži skille
 	Quarantine Skill	Daj skill v karanteno
 	Release Skill from Quarantine	Sprosti skill iz karantene

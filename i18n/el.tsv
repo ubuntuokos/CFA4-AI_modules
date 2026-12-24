@@ -5168,6 +5168,8 @@ export.summary	Low	χαμηλή
 	Delete Skill	Διαγραφή skill
 	Evaluate Skill Gate	Αξιολόγηση πύλης ποιότητας του skill
 	Import Skill…	Εισαγωγή skill…
+	Install Skill into Harness	Εγκατάσταση skill στο harness
+	Uninstall Skill from Harness	Κατάργηση skill από το harness
 	List Skills	Λίστα skill
 	Quarantine Skill	Καραντίνα skill
 	Release Skill from Quarantine	Αποδέσμευση skill από την καραντίνα
