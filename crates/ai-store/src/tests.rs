@@ -158,6 +158,7 @@ async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
     assert_eq!(count(&store, tables).await, 12);
+    assert_eq!(store.rollback("ai").await.expect("down to v5"), Some(6));
     assert_eq!(store.rollback("ai").await.expect("down to v4"), Some(5));
     assert_eq!(count(&store, tables).await, 10);
     assert_eq!(store.rollback("ai").await.expect("down to v3"), Some(4));
@@ -171,7 +172,7 @@ async fn the_ai_schema_migrates_back_and_forth() {
     assert_eq!(store.rollback("ai").await.expect("nothing left"), None);
     assert_eq!(
         store.migrate().await.expect("up"),
-        vec![("ai".to_owned(), 1), ("ai".to_owned(), 2), ("ai".to_owned(), 3), ("ai".to_owned(), 4), ("ai".to_owned(), 5)]
+        vec![("ai".to_owned(), 1), ("ai".to_owned(), 2), ("ai".to_owned(), 3), ("ai".to_owned(), 4), ("ai".to_owned(), 5), ("ai".to_owned(), 6)]
     );
     assert_eq!(count(&store, tables).await, 12);
 }

@@ -33,6 +33,7 @@ macro_rules! out {
 mod args;
 mod catalog_mirror;
 mod codecs_cmd;
+mod model_mirror;
 mod probe;
 mod qc;
 mod serve;
@@ -671,6 +672,18 @@ async fn cli() {
                 {
                     Ok(mirror) => s.model_catalog.journal = Some(std::sync::Arc::new(mirror)),
                     Err(e) => diag(format_args!("cfa4-cli serve: the model catalogue in PostgreSQL is off ({e}); an imported catalogue stays in memory")),
+                }
+                // the model stores, licence acceptances and installed models (MODEL-MANAGER §12.3)
+                let mirror = cfa4_store::StoreConfig::load()
+                    .map_err(|e| e.to_string())
+                    .and_then(|c| model_mirror::ModelMirror::start(c, std::time::Duration::from_secs(5)));
+                match mirror {
+                    Ok((mirror, saved)) => {
+                        if let Err(e) = cfa4_engine::models::attach_journal(&mut s, std::sync::Arc::new(mirror), saved) {
+                            diag(format_args!("cfa4-cli serve: the saved model stores could not be loaded ({e})"));
+                        }
+                    }
+                    Err(e) => diag(format_args!("cfa4-cli serve: the model manager's record in PostgreSQL is off ({e}); the preferences keep it")),
                 }
             }
             serve::run(*s);

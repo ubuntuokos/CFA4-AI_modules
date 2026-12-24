@@ -134,7 +134,7 @@ pub enum PhaseResult {
 
 const SOURCE_TRUSTS: [&str; 5] = ["canonical", "validated", "attributed", "unverified", "blocked"];
 const SOURCE_STATUSES: [&str; 6] = ["ok", "temporarily_unreachable", "permanently_unreachable", "discontinued", "archived", "withdrawn"];
-const FORMATS: [&str; 6] = ["onnx", "safetensors", "gguf", "pickle", "hdf5", "unknown"];
+const FORMATS: [&str; 7] = ["onnx", "safetensors", "gguf", "ggml", "pickle", "hdf5", "unknown"];
 
 fn one_of(field: &str, value: &str, allowed: &[&str]) -> Result<(), StoreError> {
     if allowed.contains(&value) { Ok(()) } else { Err(StoreError::Query { detail: format!("{field} `{value}` is not one of {allowed:?}") }) }
@@ -158,7 +158,7 @@ pub struct Artifact {
     /// SHA-256 of the file, 64 lowercase hex characters.
     pub sha256: String,
     pub file_name: String,
-    /// `onnx`, `safetensors`, `gguf`, `pickle`, `hdf5` or `unknown`.
+    /// `onnx`, `safetensors`, `gguf`, `ggml`, `pickle`, `hdf5` or `unknown`.
     pub format: String,
     pub size_bytes: i64,
     pub precision: Option<String>,
@@ -1057,6 +1057,16 @@ impl AiStore {
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
         acceptance_from(&row)
+    }
+
+    /// Every acceptance the user gave, oldest first (at most 1000).
+    pub async fn acceptances(&self) -> Result<Vec<LicenseAcceptance>, StoreError> {
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(&format!("SELECT {ACCEPT_COLS} FROM ai.license_acceptance ORDER BY accepted_at, id LIMIT $1"), &[&MAX_ROWS])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter().map(acceptance_from).collect()
     }
 
     /// Has the user accepted this model's terms, for everywhere or for this project?

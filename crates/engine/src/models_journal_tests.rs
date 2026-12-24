@@ -1,0 +1,75 @@
+//! The database copy of the model manager's state, through a fake journal (plan §12.3).
+
+use std::sync::{Arc, Mutex};
+
+use cfa4_ai_models::{Acceptance, ModelRecord, Scope};
+use serde_json::json;
+
+use crate::Session;
+use crate::models::{ModelJournal, SavedAcceptance, SavedModels, attach_journal};
+
+#[derive(Default)]
+struct Fake(Mutex<Vec<String>>);
+
+impl Fake {
+    fn push(&self, line: String) {
+        self.0.lock().unwrap().push(line);
+    }
+    fn take(&self) -> Vec<String> {
+        std::mem::take(&mut self.0.lock().unwrap())
+    }
+}
+
+impl ModelJournal for Fake {
+    fn store_chosen(&self, root: &str) {
+        self.push(format!("store {root}"));
+    }
+    fn accepted(&self, a: &SavedAcceptance) {
+        self.push(format!("accepted {}", a.model));
+    }
+    fn imported(&self, record: &ModelRecord, root: &str) {
+        self.push(format!("imported {} {root}", record.id.as_str()));
+    }
+    fn moved(&self, sha256: &str, from_root: &str, to_root: &str) {
+        self.push(format!("moved {sha256} {from_root} {to_root}"));
+    }
+}
+
+fn saved(model: &str) -> SavedAcceptance {
+    SavedAcceptance {
+        model: model.to_owned(),
+        weight_sha256: "a".repeat(64),
+        scope: Scope::Everywhere,
+        acceptance: Acceptance { accepted_at: 1, warning: "shown".into() },
+    }
+}
+
+#[test]
+fn attaching_merges_both_ways_and_keeps_the_users_store_order() {
+    let mut s = Session::default();
+    let mut prefs = s.prefs.clone();
+    prefs.model_stores = vec!["/only/here".into(), "/both".into()];
+    assert!(prefs.model_acceptances.restore("a/local", &"a".repeat(64), Scope::Everywhere, saved("a/local").acceptance));
+    s.set_prefs(prefs).unwrap();
+    let journal = Arc::new(Fake::default());
+    let db = SavedModels { stores: vec!["/both".into(), "/only/db".into()], acceptances: vec![saved("b/db")] };
+    attach_journal(&mut s, journal.clone(), db).unwrap();
+    assert_eq!(s.prefs.model_stores, ["/only/here", "/both", "/only/db"]);
+    assert_eq!(s.prefs.model_acceptances.iter().count(), 2);
+    assert_eq!(journal.take(), ["store /only/here", "accepted a/local"]);
+}
+
+#[test]
+fn choosing_a_store_is_written_once() {
+    let dir = std::env::temp_dir().join(format!("cfa4-mm-journal-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let root = dir.canonicalize().unwrap().to_string_lossy().to_string();
+    let mut s = Session::default();
+    let journal = Arc::new(Fake::default());
+    attach_journal(&mut s, journal.clone(), SavedModels::default()).unwrap();
+    // needs free space beyond the margin; a full disk would refuse the store
+    s.execute("models.chooseStore", json!({"path": root})).unwrap();
+    s.execute("models.chooseStore", json!({"path": root})).unwrap();
+    assert_eq!(journal.take(), [format!("store {root}")]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

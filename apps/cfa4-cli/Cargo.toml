@@ -28,6 +28,7 @@ whisper = ["cfa4-engine/whisper", "cfa4-engine/speech-download"]
 cfa4-route = { workspace = true }
 cfa4-engine = { workspace = true }
 cfa4-store = { workspace = true }
+cfa4-ai-models = { workspace = true }
 cfa4-ai-store = { workspace = true }
 cfa4-ai-provider-nvidia = { workspace = true }
 cfa4-export = { workspace = true }
@@ -57,6 +58,7 @@ cfa4-tcsync-io = { workspace = true }
 cfa4-surface = { workspace = true }
 cfa4-surface-model = { workspace = true }
 cfa4-surface-adapters = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 # the GPU compositor's backends, so `frame.render` composites on the GPU when this binary is built

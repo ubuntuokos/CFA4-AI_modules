@@ -433,6 +433,21 @@ DROP TABLE ai.job_audit;
 DROP TABLE ai.job_step;
 "#,
     },
+    Step {
+        version: 6,
+        // MM (plan §12.3): the model manager knows `ggml` weights (whisper.cpp), the v2 check did not.
+        up: r#"
+ALTER TABLE ai.model_artifact DROP CONSTRAINT model_artifact_format_check;
+ALTER TABLE ai.model_artifact ADD CONSTRAINT model_artifact_format_check
+    CHECK (format IN ('onnx', 'safetensors', 'gguf', 'ggml', 'pickle', 'hdf5', 'unknown'));
+"#,
+        down: r#"
+UPDATE ai.model_artifact SET format = 'unknown' WHERE format = 'ggml';
+ALTER TABLE ai.model_artifact DROP CONSTRAINT model_artifact_format_check;
+ALTER TABLE ai.model_artifact ADD CONSTRAINT model_artifact_format_check
+    CHECK (format IN ('onnx', 'safetensors', 'gguf', 'pickle', 'hdf5', 'unknown'));
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {
