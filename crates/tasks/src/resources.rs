@@ -31,6 +31,20 @@ pub struct GpuNominal {
     pub vram_total_bytes: Option<u64>,
     /// A GPU that drives a display is left out of AI and other heavy work by default (ADR-0008).
     pub drives_display: Option<bool>,
+    /// PCI address (`0000:07:00.0`); `None` when unreadable.
+    #[serde(default)]
+    pub pci: Option<String>,
+    /// PCI vendor and device id (`10de:24b0`); `None` when unreadable.
+    #[serde(default)]
+    pub pci_id: Option<String>,
+}
+
+impl GpuNominal {
+    /// The key the user's per-card AI setting is saved under: PCI address and device id together,
+    /// never the render node, so another card in the slot starts as "not set".
+    pub fn ai_key(&self) -> Option<String> {
+        Some(format!("{}/{}", self.pci.as_deref()?, self.pci_id.as_deref()?))
+    }
 }
 
 /// One GPU, current part.
@@ -194,6 +208,24 @@ fn gpu_nodes(root: &Path, inventory: &Inventory) -> Vec<String> {
         .collect()
 }
 
+/// `vvvv:dddd` (vendor and device id) of the card behind `node`. A card without a render node
+/// (`nvidia:<address>`) has no drm entry: both ids are read from its PCI device directory.
+fn pci_card_id(root: &Path, node: &str, device_id: Option<u16>) -> Option<String> {
+    let read = |file: std::path::PathBuf| {
+        let text = system::read_text(&file)?;
+        u16::from_str_radix(text.trim().strip_prefix("0x")?, 16).ok()
+    };
+    let (dir, device) = if node.starts_with("nvidia:") {
+        let address = crate::gpumem::node_pci_address_root(root, node)?;
+        let dir = root.join("sys/bus/pci/devices").join(address.to_string());
+        let device = read(dir.join("device"));
+        (dir, device)
+    } else {
+        (root.join("sys/class/drm").join(node).join("device"), device_id)
+    };
+    Some(format!("{:04x}:{:04x}", read(dir.join("vendor"))?, device?))
+}
+
 fn sample_from(root: &Path, inventory: &Inventory, nodes: &[String], gpu_memory: &[GpuMemory], gpu_notes: Vec<String>) -> Snapshot {
     let mut notes = inventory.notes().to_vec();
     notes.extend(gpu_notes);
@@ -221,6 +253,8 @@ fn sample_from(root: &Path, inventory: &Inventory, nodes: &[String], gpu_memory:
             driver: device.driver.clone().unwrap_or_default(),
             vram_total_bytes: mem.and_then(|m| m.vram_total_bytes),
             drives_display: mem.and_then(|m| m.drives_display),
+            pci: crate::gpumem::node_pci_address_root(root, node).map(|a| a.to_string()),
+            pci_id: pci_card_id(root, node, device.pci_device),
         });
         gpus_current.push(GpuCurrent {
             node: node.clone(),
@@ -403,6 +437,8 @@ mod tests {
                     driver: "nvidia".into(),
                     vram_total_bytes: None,
                     drives_display: None,
+                    pci: None,
+                    pci_id: None,
                 }],
                 ..Nominal::default()
             },
@@ -432,5 +468,24 @@ mod tests {
         if let (Some(p), Some(e)) = (snap.nominal.ram_physical_bytes, snap.nominal.ram_effective_bytes()) {
             assert!(e <= p);
         }
+    }
+}
+
+#[cfg(test)]
+mod proc_card_tests {
+    use super::*;
+
+    #[test]
+    fn a_card_without_a_render_node_still_has_an_address_and_an_id() {
+        let root = std::env::temp_dir().join(format!("cfa4-proc-card-{}", std::process::id()));
+        let dir = root.join("sys/bus/pci/devices/0000:07:00.0");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("vendor"), "0x10de\n").unwrap();
+        std::fs::write(dir.join("device"), "0x24b0\n").unwrap();
+        let node = "nvidia:0000:07:00.0";
+        assert_eq!(crate::gpumem::node_pci_address_root(&root, node).map(|a| a.to_string()).as_deref(), Some("0000:07:00.0"));
+        assert_eq!(pci_card_id(&root, node, None).as_deref(), Some("10de:24b0"));
+        assert_eq!(pci_card_id(&root, "nvidia:nonsense", None), None);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

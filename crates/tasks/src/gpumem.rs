@@ -88,6 +88,12 @@ impl PciAddress {
     }
 }
 
+impl std::fmt::Display for PciAddress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:04x}:{:02x}:{:02x}.{:x}", self.domain, self.bus, self.device, self.function)
+    }
+}
+
 /// A VRAM reading keyed by PCI address (what NVML reports), before it is tied to a render node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -97,10 +103,14 @@ pub struct PciMemoryReading {
     pub vram_used_bytes: Option<u64>,
 }
 
-/// The PCI address behind a render node (`/sys/class/drm/<node>/device`).
+/// The PCI address behind a render node (`/sys/class/drm/<node>/device`). An NVIDIA GPU without a
+/// render node is named `nvidia:<address>` (the `/proc/driver/nvidia` listing), which says it itself.
 pub fn node_pci_address_root(root: &Path, node: &str) -> Option<PciAddress> {
     if node.is_empty() || node.contains('/') || node.contains("..") {
         return None;
+    }
+    if let Some(address) = node.strip_prefix("nvidia:") {
+        return PciAddress::parse(address);
     }
     let target = fs::canonicalize(root.join("sys/class/drm").join(node).join("device")).ok()?;
     PciAddress::parse(target.file_name()?.to_str()?)

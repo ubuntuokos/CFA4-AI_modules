@@ -20,6 +20,8 @@ fn snap() -> Snapshot {
                 driver: "nvidia".into(),
                 vram_total_bytes: Some(12 * GIB),
                 drives_display: Some(false),
+                pci: None,
+                pci_id: None,
             }],
             ..Nominal::default()
         },
