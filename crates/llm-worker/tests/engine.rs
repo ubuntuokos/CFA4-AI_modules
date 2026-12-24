@@ -104,7 +104,19 @@ fn model_dir(e: &Env, mode: &str) -> PathBuf {
 }
 
 fn load(e: &Env, mode: &str) -> Result<Box<dyn cfa4_llm_worker::Model>, LoadError> {
-    backend(e, Duration::from_secs(20)).load(&model_dir(e, mode), Device::Cpu, &|| false)
+    // A freshly written mock engine script can lose the ETXTBSY race ("Text file busy") against a parallel fork;
+    // only that spawn error is retried (at most 40 x 50 ms).
+    let mut r = backend(e, Duration::from_secs(20)).load(&model_dir(e, mode), Device::Cpu, &|| false);
+    for _ in 0..40 {
+        match &r {
+            Err(LoadError::Failed(m)) if m.contains("Text file busy") => {
+                std::thread::sleep(Duration::from_millis(50));
+                r = backend(e, Duration::from_secs(20)).load(&model_dir(e, mode), Device::Cpu, &|| false);
+            }
+            _ => break,
+        }
+    }
+    r
 }
 
 fn collect(m: &mut dyn cfa4_llm_worker::Model, secs: u64) -> (Result<cfa4_llm_worker::Finish, GenError>, String, String) {
