@@ -257,6 +257,7 @@ const NOT_CODECS: &[&str] = &[
     "audio-pipeline",
     "voice-consent",
     "workforce",
+    "ai-admission",
     "ai-runner",
     "ai-workers",
     "piper",

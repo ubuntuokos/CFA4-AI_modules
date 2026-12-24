@@ -2420,6 +2420,13 @@
    "class": "other",
    "crate": "cfa4-cli",
    "kind": "struct",
+   "module": "model_mirror.rs",
+   "name": "ModelMirror"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-cli",
+   "kind": "struct",
    "module": "serve.rs",
    "name": "Reply"
   },
@@ -3101,6 +3108,27 @@
    "kind": "struct",
    "module": "mixer.rs",
    "name": "Recorder"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "trait",
+   "module": "models.rs",
+   "name": "ModelJournal"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models.rs",
+   "name": "SavedAcceptance"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models.rs",
+   "name": "SavedModels"
   },
   {
    "class": "other",
@@ -7234,6 +7262,11 @@
   },
   {
    "from": "cfa4-cli/main.rs",
+   "item": "models",
+   "to": "cfa4-engine"
+  },
+  {
+   "from": "cfa4-cli/main.rs",
    "item": "render",
    "to": "cfa4-engine"
   },
@@ -7306,6 +7339,11 @@
    "from": "cfa4-cli/main.rs",
    "item": "Tick",
    "to": "cfa4-time"
+  },
+  {
+   "from": "cfa4-cli/model_mirror.rs",
+   "item": "models",
+   "to": "cfa4-engine"
   },
   {
    "from": "cfa4-cli/probe.rs",
