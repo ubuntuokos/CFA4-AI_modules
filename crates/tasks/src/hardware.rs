@@ -728,7 +728,7 @@ fn merge_nvml(base: &mut DeviceProfile, nvml: &DeviceProfile) {
     base.driver_name = nvml.driver_name.clone().or_else(|| base.driver_name.clone());
     base.driver_version = nvml.driver_version.clone().or_else(|| base.driver_version.clone());
     base.runtime_version = nvml.runtime_version.clone().or_else(|| base.runtime_version.clone());
-    if base.driver_access_mode == DriverAccessMode::Unknown {
+    if nvml.driver_access_mode == DriverAccessMode::Virtual || base.driver_access_mode == DriverAccessMode::Unknown {
         base.driver_access_mode = nvml.driver_access_mode;
     }
     base.mig_enabled = nvml.mig_enabled;
@@ -933,6 +933,18 @@ pub struct DeviceChangeEvent {
     pub removed: Vec<String>,
 }
 
+/// Result of a [`CachedDeviceInventory`] refresh: the current snapshot, the
+/// optional change event, and whether the probe was partial with its typed errors.
+/// A partial probe never removes a previously known device; only a complete probe
+/// can prove that a device disappeared.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InventoryRefresh {
+    pub devices: Vec<DeviceProfile>,
+    pub event: Option<DeviceChangeEvent>,
+    pub partial: bool,
+    pub errors: Vec<HardwareDiscoveryError>,
+}
+
 /// Compares the previous and the new device id sets. `None` when they are equal.
 fn device_change(previous: &[DeviceProfile], current: &[DeviceProfile]) -> Option<DeviceChangeEvent> {
     let old = sorted_ids(previous);
@@ -973,10 +985,12 @@ impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
         }
     }
 
-    /// Re-probes the provider and stores the snapshot. Returns the devices and the
-    /// change event when the device id set differs from the previous snapshot. An
-    /// error keeps the previous snapshot and sends no event.
-    pub async fn refresh(&self) -> Result<(Vec<DeviceProfile>, Option<DeviceChangeEvent>), HardwareDiscoveryError> {
+    /// Re-probes the provider and stores the snapshot. Returns the devices, the
+    /// change event when the device id set differs from the previous snapshot, and
+    /// the partial flag with typed errors. A partial probe keeps previously known
+    /// devices that are missing from that probe. An error keeps the previous
+    /// snapshot and sends no event.
+    pub async fn refresh(&self) -> Result<InventoryRefresh, HardwareDiscoveryError> {
         let _gate = self.refresh_gate.lock().await;
         self.transition(HardwareDiscoveryState::Probing);
         let result = match self.provider.probe().await {
@@ -986,14 +1000,22 @@ impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
                 return Err(error);
             }
         };
-        let devices = result.devices;
-        let event = {
+        let HardwareProbeResult { devices: probed, partial, errors } = result;
+        let (devices, event) = {
             let mut slot = self.devices.lock().unwrap_or_else(PoisonError::into_inner);
-            let event = slot.as_deref().and_then(|prev| device_change(prev, &devices));
-            *slot = Some(devices.clone());
-            event
+            let mut next = probed;
+            if partial && let Some(previous) = slot.as_deref() {
+                for old in previous {
+                    if !next.iter().any(|device| device.id == old.id) {
+                        next.push(old.clone());
+                    }
+                }
+            }
+            let event = slot.as_deref().and_then(|prev| device_change(prev, &next));
+            *slot = Some(next.clone());
+            (next, event)
         };
-        if result.partial {
+        if partial {
             self.transition(HardwareDiscoveryState::PartialResult);
         }
         self.transition(HardwareDiscoveryState::Normalizing);
@@ -1002,7 +1024,7 @@ impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
         if event.is_some() {
             self.transition(HardwareDiscoveryState::Probing);
         }
-        Ok((devices, event))
+        Ok(InventoryRefresh { devices, event, partial, errors })
     }
 
     /// Dynamic device monitoring (plan §2.2, §7.1).
@@ -1012,13 +1034,17 @@ impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
         loop {
             ticker.tick().await;
             match self.refresh().await {
-                Ok((_, Some(event))) => {
-                    log::info!("{DEVICE_CHANGE_EVENT}: added {:?}, removed {:?}", event.added, event.removed);
-                    if events.send(event).is_err() {
-                        return;
+                Ok(refresh) => {
+                    if refresh.partial {
+                        log::warn!("device monitor partial probe: {:?}", refresh.errors);
+                    }
+                    if let Some(event) = refresh.event {
+                        log::info!("{DEVICE_CHANGE_EVENT}: added {:?}, removed {:?}", event.added, event.removed);
+                        if events.send(event).is_err() {
+                            return;
+                        }
                     }
                 }
-                Ok((_, None)) => {}
                 Err(error) => log::warn!("device monitor probe failed: {error}"),
             }
         }
@@ -1031,7 +1057,7 @@ impl<P: HardwareProvider + Send + Sync> DeviceInventory for CachedDeviceInventor
         let cached = self.devices.lock().unwrap_or_else(PoisonError::into_inner).clone();
         match cached {
             Some(devices) => Ok(devices),
-            None => self.refresh().await.map(|(devices, _)| devices),
+            None => self.refresh().await.map(|refresh| refresh.devices),
         }
     }
 }
@@ -1414,15 +1440,25 @@ mod tests {
         ids: Mutex<Option<Vec<String>>>,
         probes: AtomicUsize,
         partial: Mutex<bool>,
+        errors: Mutex<Vec<HardwareDiscoveryError>>,
     }
 
     impl FakeProvider {
         fn new(ids: &[&str]) -> Self {
-            Self { ids: Mutex::new(Some(ids.iter().map(|s| s.to_string()).collect())), probes: 0.into(), partial: Mutex::new(false) }
+            Self {
+                ids: Mutex::new(Some(ids.iter().map(|s| s.to_string()).collect())),
+                probes: 0.into(),
+                partial: Mutex::new(false),
+                errors: Mutex::new(Vec::new()),
+            }
         }
 
         fn set_partial(&self, partial: bool) {
             *self.partial.lock().unwrap_or_else(PoisonError::into_inner) = partial;
+        }
+
+        fn set_errors(&self, errors: Vec<HardwareDiscoveryError>) {
+            *self.errors.lock().unwrap_or_else(PoisonError::into_inner) = errors;
         }
 
         fn set(&self, ids: Option<&[&str]>) {
@@ -1441,11 +1477,12 @@ mod tests {
             self.probes.fetch_add(1, Ordering::SeqCst);
             let slot = self.ids.lock().unwrap_or_else(PoisonError::into_inner);
             let partial = *self.partial.lock().unwrap_or_else(PoisonError::into_inner);
+            let errors = self.errors.lock().unwrap_or_else(PoisonError::into_inner).clone();
             match slot.as_ref() {
                 Some(ids) => Ok(HardwareProbeResult {
                     devices: ids.iter().map(|id| DeviceProfile::empty(id.clone(), DeviceKind::Gpu, Vendor::Unknown, "fake".to_string())).collect(),
                     partial,
-                    errors: Vec::new(),
+                    errors,
                 }),
                 None => Err(HardwareDiscoveryError::ProviderUnavailable { provider: "fake".into(), reason: "fake failure".into() }),
             }
@@ -1465,13 +1502,15 @@ mod tests {
         assert_eq!(devices.len(), 1);
         assert_eq!(inventory.provider.probes(), 1, "second list uses the cached snapshot");
 
-        let (_, event) = inventory.refresh().await.unwrap();
-        assert!(event.is_none());
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(refresh.event.is_none());
+        assert!(!refresh.partial);
+        assert!(refresh.errors.is_empty());
 
         inventory.provider.set(Some(&["gpu:0", "gpu:1"]));
-        let (devices, event) = inventory.refresh().await.unwrap();
-        assert_eq!(event, Some(DeviceChangeEvent { added: vec!["gpu:1".into()], removed: vec![] }));
-        assert_eq!(devices.len(), 2);
+        let refresh = inventory.refresh().await.unwrap();
+        assert_eq!(refresh.event, Some(DeviceChangeEvent { added: vec!["gpu:1".into()], removed: vec![] }));
+        assert_eq!(refresh.devices.len(), 2);
     }
 
     #[tokio::test]
@@ -1489,23 +1528,37 @@ mod tests {
         assert_eq!(inventory.discovery_state(), DiscoveryFailed);
 
         inventory.provider.set(Some(&["gpu:0", "gpu:1"]));
-        let (_, event) = inventory.refresh().await.unwrap();
-        assert!(event.is_some());
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(refresh.event.is_some());
         assert_eq!(inventory.discovery_state(), Probing, "DEVICE_CHANGE_EVENT requires a new probe");
 
-        let (_, event) = inventory.refresh().await.unwrap();
-        assert!(event.is_none());
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(refresh.event.is_none());
         assert_eq!(inventory.discovery_state(), Ready);
     }
 
     #[tokio::test]
-    async fn partial_probe_is_kept_and_normalized() {
-        let provider = FakeProvider::new(&["gpu:0"]);
+    async fn partial_probe_keeps_missing_devices_exposes_errors_and_is_normalized() {
+        let provider = FakeProvider::new(&["gpu:0", "gpu:1"]);
         let inventory = CachedDeviceInventory::new(provider);
+        assert_eq!(inventory.refresh().await.unwrap().devices.len(), 2);
+
+        inventory.provider.set(Some(&["gpu:0"]));
         inventory.provider.set_partial(true);
-        let (devices, _) = inventory.refresh().await.unwrap();
-        assert_eq!(devices.len(), 1);
+        let error = HardwareDiscoveryError::ProviderUnavailable { provider: "nvml".into(), reason: "init failed".into() };
+        inventory.provider.set_errors(vec![error.clone()]);
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(refresh.partial);
+        assert_eq!(refresh.errors, vec![error]);
+        assert_eq!(refresh.devices.len(), 2, "missing older device is kept during a partial probe");
+        assert!(refresh.event.is_none(), "a partial probe cannot prove removal");
         assert_eq!(inventory.discovery_state(), HardwareDiscoveryState::Ready);
+
+        inventory.provider.set_partial(false);
+        inventory.provider.set_errors(Vec::new());
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(!refresh.partial);
+        assert_eq!(refresh.event, Some(DeviceChangeEvent { added: vec![], removed: vec!["gpu:1".into()] }), "full probe confirms removal");
     }
 
     #[tokio::test]
@@ -1553,6 +1606,16 @@ mod tests {
         nvml.driver_access_mode = DriverAccessMode::Native;
         merge_nvml(&mut unknown, &nvml);
         assert_eq!(unknown.driver_access_mode, DriverAccessMode::Native);
+
+        let mut native_base = DeviceProfile::empty("gpu:pci:0000:07:00.0".into(), DeviceKind::Gpu, Vendor::Nvidia, "base".into());
+        native_base.driver_access_mode = DriverAccessMode::Native;
+        nvml.driver_access_mode = DriverAccessMode::Virtual;
+        merge_nvml(&mut native_base, &nvml);
+        assert_eq!(native_base.driver_access_mode, DriverAccessMode::Virtual, "NVML virtual mode wins over sysfs native inference");
+
+        nvml.driver_access_mode = DriverAccessMode::Native;
+        merge_nvml(&mut native_base, &nvml);
+        assert_eq!(native_base.driver_access_mode, DriverAccessMode::Virtual, "known virtual mode is never downgraded by another source");
     }
 
     #[tokio::test]
@@ -1620,10 +1683,17 @@ mod tests {
             println!("{device:#?}");
         }
         let merged = CompositeHardwareProvider::new().probe().await.unwrap();
-        let amd: Vec<&DeviceProfile> = merged.devices.iter().filter(|d| d.kind == DeviceKind::Gpu && d.vendor == Vendor::Amd).collect();
-        assert_eq!(amd.len(), result.devices.len(), "composite must merge AMD provider profiles one-to-one by PCI");
-        for device in amd {
-            println!("merged AMD profile:\n{device:#?}");
+        for device in &result.devices {
+            let pci = device.topology.pci_bus_id.as_deref();
+            let matches: Vec<&DeviceProfile> = merged
+                .devices
+                .iter()
+                .filter(|candidate| {
+                    candidate.kind == DeviceKind::Gpu && candidate.vendor == Vendor::Amd && same_pci(candidate.topology.pci_bus_id.as_deref(), pci)
+                })
+                .collect();
+            assert_eq!(matches.len(), 1, "composite must contain exactly one profile per ROCm PCI id {pci:?}");
+            println!("merged AMD profile for {pci:?}:\n{:#?}", matches[0]);
         }
     }
 
