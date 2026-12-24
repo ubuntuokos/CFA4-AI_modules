@@ -1,6 +1,6 @@
 # CFA4-CODERABBIT-001 – a Claude és a CodeRabbit összehangolása
 
-**Állapot:** 1.2. A tulajdonos 2026-11-12-én a D1–D4 döntési pontokat a javasolt alapértékkel elfogadta,
+**Állapot:** 1.3 (2026-12-24: 6. fejezet, a kivezetés jóváhagyva; a K0–K3 az 1.2 szerint lezárt). 1.2: A tulajdonos 2026-11-12-én a D1–D4 döntési pontokat a javasolt alapértékkel elfogadta,
 2026-11-13-án a próba után a D5-öt, 2026-11-20-án a D6-ot (4. fejezet). A K0–K2 lépések és a próba első része ebben a PR-ban
 vannak; a K3 többi része a beolvasztás után következik.
 
@@ -84,3 +84,26 @@ bővítése egy CodeRabbit-oszloppal, hogy a gazdának ne kelljen PR-onként lek
 - **A magyar nyelv nem hivatalosan támogatott:** a `tone_instructions` kérés; a próbán betartotta.
 - **Ugyanaz a GitHub-fiók:** a munkamenetek a tulajdonos fiókjával írnak, így a `@coderabbitai`
   kérések is az ő nevében jelennek meg. Ez megegyezik a többi munkamenet-tevékenységgel.
+
+## 6. Kivezetés a fejlesztésből (tulajdonosi döntés, István, 2026-12-24; jóváhagyva)
+
+**Döntés:** a CodeRabbit kikerül a fejlesztési folyamatból, mert István gyorsabb alternatívát talált. Ez a fejezet felülírja a 4. fejezet D1, D2, D5 és D6 pontját és az 5. fejezet próbaüzemi megállapításait; a korábbi mondatok történetiek, nem szabályok.
+
+**Változások (minden tárolóban, a saját gazdájuk olvasztja be):**
+
+- Az `AGENTS.md` R1.13 megszűnik: a mag új R-sort kap (R0.6), „Ez NEM jelenti” sorral, és a `docs/rules/agents-core.sha256` hash-e minden tárolóban frissül. A tárolók magja egyszerre olvad be, hogy az `agents-core` kapu ne térjen el.
+- `docs/coordination.md` §2.9, §3.4 (a gazdai CodeRabbit-feltétel), a `docs/agents.md` ide vonatkozó mondata, a `gazda` és a `cfa4-pr-atadas` skill: a CodeRabbit-lépések kikerülnek (`@coderabbitai review`, „CodeRabbit: kell/nem kell” sor, `CodeRabbit` check-run, CodeRabbit-szálak ellenőrzése).
+- `docs/development/ai-orchestration/rules.toml` CFA4-RULE-025: kivezetve.
+- `.coderabbit.yaml` törlődik (editor, AI_modules), a CodeRabbit GitHub-alkalmazás leválasztása István lépése.
+- Az SDK `docs/cfa4/` másolata a maggal és a szabályfájlokkal együtt szinkronba kerül (az SDK gazdája).
+- Nem változik: a régi tervek, naplók (`coordination-log.md`, `upstream-sync.md`) és kódmegjegyzések CodeRabbit-említése történeti nyilvántartás; R1.7 (csak a gazda olvaszt) és a zöld kapuk.
+
+**Helyettesítő kapu: nyitott.** István alternatívájának neve és kapuja még nincs megadva. Addig a kockázatos PR-ra nincs külön, CodeRabbit-szerű kötelező ellenőrzés; a meglévő kapuk (`cfa4-gate`, `cargo-check`, `full-validation-gate`, CodeQL) és a gazda zöld-ellenőrzése érvényesek. A helyettesítő szabály külön tervmódosítással (új fejezet, tulajdonosi jóváhagyás) kerül be, a K2–K3 PR-ok nem írnak helyette semmit.
+
+**Végrehajtás:** K1 ez a fejezet; K2 mag (R1.13) és hash mind a 8 tárolóban; K3 editor és AI_modules szabályfájlok, skillek, `.coderabbit.yaml`; K4 a GitHub-alkalmazás leválasztása (István).
+
+## Változásnapló
+
+| Dátum | Változás | Jóváhagyta |
+|---|---|---|
+| 2026-12-24 | 6. fejezet: a CodeRabbit kivezetése (R1.13 megszűnik, `.coderabbit.yaml` törlése, helyettesítő kapu nyitott) | István, 2026-12-24 06:40Z |

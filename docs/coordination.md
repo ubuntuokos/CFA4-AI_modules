@@ -49,55 +49,13 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
    vagy ütközést találsz egy másik projekttel, jelezd a PR-od leírásában vagy megjegyzésében, és
    az érintett részen ne dolgozz tovább. A tulajdonos és a gazda együtt dönt; **a döntés
    kötelező**, a munkamenetek nem nyitják újra.
-9. **CodeRabbit-ellenőrzés** (tulajdonosi döntés, 2026-11-12; terv:
-   [`plans/CFA4-CODERABBIT-001.md`](plans/CFA4-CODERABBIT-001.md); beállítás:
-   [`.coderabbit.yaml`](../.coderabbit.yaml)). **Csak kockázatos PR-on kell** (tulajdonosi
-   döntés D5, 2026-11-13: az ingyenes keret nagyjából óránként egy review). Kockázatos a PR,
-   ha a `git diff --name-only --no-renames origin/main...HEAD` bármelyik fájlja ide tartozik
-   (átnevezésnél így a régi és az új útvonal is látszik):
-   - **biztonság:** a CFA4-SECURITY-001 projekt PR-jai, `crates/platform/`, `deny.toml`,
-     `.semgrep/`;
-   - **kodek és konténer:** `crates/codecs/`, `crates/ffmpeg/`, `crates/gstreamer/`, valamint
-     minden olyan crate, amelyet a [`architecture.md`](architecture.md) §1 kodek- vagy
-     konténer-crate-ként sorol fel;
-   - **CI** (tulajdonosi döntés D6, 2026-11-20): a PR akkor kockázatos, ha
-     - a beolvasztás kötelező vagy biztonsági kapuit adó workflowt módosítja: `pr-check.yml`
-       (`cargo-check`), `ci-linux.yml` (`full-validation-gate`), `cfa4-gate.yml`,
-       `cfa4-security.yml`, `codeql.yml`;
-     - kiadást vagy közzétételt végző workflowt módosít: `release` eseményre induló vagy bármilyen
-       `write` jogosultságú workflow (2026-11-20-án csak a `cfa4-ffmpeg-prebuilt.yml`, amely
-       `contents: write` jogosultsággal GitHub-kiadást tölt fel);
-     - bármelyik workflowban jogosultságot (`permissions:`), titkot (`secrets.`),
-       `pull_request_target` vagy `workflow_run` indítót, illetve külső actiont vagy annak rögzített
-       verzióját (`uses:`) vesz fel vagy módosít;
-     - a `.github/dependabot.yml`-t vagy a `.github/actionlint.yaml`-t módosítja.
-
-     A többi `.github/` változás (például egy kézzel indítható vagy csak tesztet futtató workflow
-     lépései) nem kockázatos. Ellenőrzés: a fenti fájllista, és a workflow-diffben
-     (`git diff origin/main...HEAD -- .github/workflows/`) keresés a `permissions:`, `secrets.`,
-     `pull_request_target`, `workflow_run` és `uses:` szövegekre; a keresés a kontextus miatt nem
-     mindig mutatja a `permissions:` szót egy többsoros blokk módosított kulcsa mellett, ezért minden
-     módosított workflow-fájl teljes `permissions:` blokkját (a felső szintűt és a jobokét is)
-     vesd össze a közös ős (`git merge-base origin/main HEAD`) változatával, így csak a PR saját
-     változása számít, a `main` közbeni változása nem;
-   - **szabályfájlok:** `AGENTS.md`, `docs/rules/`, `CLAUDE.md`, `docs/coordination.md`, `.coderabbit.yaml`,
-     `.claude/`.
-
-   Kockázatos PR-on, amikor „Ready for review”-nak jelölöd, írd a PR-ba megjegyzésként:
-   `@coderabbitai review`, és a PR leírásába: „CodeRabbit: kell”. Más PR-on ne kérj
-   ellenőrzést (a keretet a kockázatos PR-ok elől venné el), a leírásba pedig ezt írd:
-   „CodeRabbit: nem kell”. Ha a CodeRabbit „Review limit reached” választ ad, várd meg
-   a jelzett időt, és kérd újra; addig a PR nem adható át. Minden megállapítását vagy javítsd ki
-   a saját ágadon, vagy válaszolj rá a szálban, és indokold, miért nem javítod. A review
-   törzsében, szál nélkül közölt megállapításokra (például a diffen kívüliekre) egy
-   PR-megjegyzésben válaszolj, pontonként (például mert
-   az `AGENTS.md` mást ír elő: ütközésnél mindig a CFA4 szabályai nyernek). Javítás után kérd
-   újra (`@coderabbitai review`). A PR-t csak akkor add át a gazdának, ha a legutóbbi kérésedre
-   a PR mostani fején a `CodeRabbit` check-run `success` lett (§3.4 b), és nem maradt megválaszolatlan
-   CodeRabbit-szál (§3.4). A CodeRabbit javító funkcióit (Autofix, „Fix comments”,
-   CI-javítás, ütközésfeloldás) nem indítod: a PR-ba csak te commitolsz (gazda-átvétel után a
-   gazda, §2.13). Dependabot-PR-on és köteg-PR-on nem kérsz CodeRabbit-ellenőrzést. A gazdához
-   csak hibátlan PR mehet: ha a CodeRabbit hibát talál, javítsd ki, és kérd újra.
+9. **CodeRabbit (megszűnt)** (tulajdonosi döntés, István, 2026-12-24; terv:
+   [`plans/CFA4-CODERABBIT-001.md`](plans/CFA4-CODERABBIT-001.md) 6. fejezet). A CodeRabbit nem része
+   a fejlesztési folyamatnak: nem kérsz CodeRabbit-ellenőrzést (`@coderabbitai review`), a PR leírásába
+   nem kell „CodeRabbit: kell/nem kell” sor, és a gazda nem vár rá. A többi kapu (`cfa4-gate`,
+   `cargo-check`, `full-validation-gate`, CodeQL) és az R1.7 változatlan. Kockázatos PR-ra külön
+   helyettesítő kapu egyelőre nincs; azt a CFA4-CODERABBIT-001 tervmódosítása adja, tulajdonosi
+   jóváhagyással.
 
 10. **Fejlesztés csak jóváhagyott terv alapján** (tulajdonosi döntés, 2026-11-14).
     - Fejlesztés (kód, teszt, CI, csomagolás) csak akkor indulhat, ha a terve egyeztetve van
@@ -151,12 +109,10 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
     - Átvétel után a PR ágára a gazda pushol, te nem. Ha javítást látsz szükségesnek,
       PR-megjegyzésben jelzed.
     - Hibát a gazda nem javít: visszaadja a PR-t (`Gazda visszaadta: session_<fejlesztő>,
-      ÉÉÉÉ-HH-NN`), és onnantól megint te pusholsz, javítasz, kockázatos PR-on újra kéred a
-      CodeRabbitet, és a hibátlan PR-t újra átadod.
+      ÉÉÉÉ-HH-NN`), és onnantól megint te pusholsz, javítasz, és a hibátlan PR-t újra átadod.
     - **Kivétel:** a tulajdonos kérésére a gazda maga javíthat, ha a fejlesztő túlterhelt, és a
       PR-ra máshol szükség van. Ilyenkor a javítás előtt beírja: `Gazda javítja tulajdonosi
-      kérésre: <ok>, ÉÉÉÉ-HH-NN`; kockázatos PR-on a javítás után ő kéri a CodeRabbitet, és ő
-      kezeli a megállapításait. A PR így is csak hibátlanul olvasztható be.
+      kérésre: <ok>, ÉÉÉÉ-HH-NN`. A PR így is csak hibátlanul olvasztható be.
 14. **Kihagyott fizikai teszt feljegyzése** (tulajdonosi döntés, 2026-11-22). Ha egy fizikai tesztet
     (referenciagépes mérés, valódi hardveres, kamerás, kijelzős vagy hálózati próba) a tulajdonos
     döntése alapján kihagysz, ugyanabban a munkamenetben vegyél fel róla egy sort a
@@ -181,31 +137,10 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
    Ezt a kötelező `full-validation-gate` ellenőrzés technikailag is kikényszeríti (tulajdonosi
    döntés, 2026-10-31): csak akkor zöld, ha minden blokkoló teljes job azon a fejen ténylegesen
    lefutott és zöld. A Qt6 GUI-tesztek a GUI elkészültéig futnak, de nem blokkolnak.
-   **CodeRabbit** (tulajdonosi döntés, 2026-11-12; D5, 2026-11-13): a gazda a fájllistából (és
-   a workflow-diffből) maga is megnézi, kockázatos-e a PR (§2.9), a leírásban álló jelzéstől függetlenül. Kockázatos
-   PR-t csak akkor olvaszt be, ha mindhárom feltétel teljesül; ha a keret elfogyott, a PR vár,
-   CodeRabbit nélkül nem engedi tovább:
-   (a) a fejlesztő kért ellenőrzést, vagyis a PR megjegyzései között
-   (`GET /repos/{owner}/{repo}/issues/{n}/comments`, minden oldal) van `@coderabbitai review`;
-   (b) a kért review be is fejeződött: a PR mostani fején a `CodeRabbit` nevű check-run
-   (`GET /repos/{owner}/{repo}/commits/{sha}/check-runs?check_name=CodeRabbit`, minden oldal;
-   több találatnál a legkésőbb indult számít) `success` eredménnyel („Finished”)
-   zárult, és a `completed_at`-je később van, mint az utolsó `@coderabbitai review` kérés.
-   (Megállapítás nélküli review-nál a CodeRabbit nem készít review-t, csak ezt a check-runt;
-   kimerült keretnél a check-run `neutral`, „Review rate limited”, ez nem elég.) Ha a fej a
-   review után változott, újra kell kérni: átvétel előtt a fejlesztőnek, átvétel után a gazdának
-   (§2.13). Nem kell új review, ha a változás csak a `main` ütközés nélküli behúzása, és a PR saját
-   változtatása (a diff a `main`-hez képest) nem változott; ilyenkor az előző fejen kapott sikeres
-   review elég. Ütközésfeloldás után kell (tulajdonosi döntés D8, 2026-11-14);
-   (c) nincs megválaszolatlan CodeRabbit-megállapítás: sem szál
-   (`GET /repos/{owner}/{repo}/pulls/{n}/ccr/review_threads` a Claude Code munkamenetekben;
-   máshol a GitHub GraphQL `pullRequest.reviewThreads { isResolved }`), sem a PR bármelyik
-   (korábbi vagy legutóbbi) CodeRabbit-review törzsében szál nélkül közölt megállapítás, amelyre a fejlesztő nem válaszolt
-   PR-megjegyzésben. Egy megállapítás akkor lezárt, ha meg van oldva, vagy a fejlesztő
-   indokolva válaszolt rá.
-   Ha valamelyik hiányzik, a PR a „(c) frissíteni kell” kategóriába kerül, és a gazda a PR-ban
-   jelzi a fejlesztőnek; átvett PR-t visszaad (§2.13). Ez nem technikai CI-kapu. Dependabot-PR-ra és magára a köteg-PR-ra
-   nem vonatkozik; a kötegbe kerülő kockázatos eredeti PR-okra igen (§3a.1).
+   **CodeRabbit** (megszűnt, tulajdonosi döntés, 2026-12-24): a gazda nem ellenőriz CodeRabbit-kérést,
+   check-runt vagy CodeRabbit-szálat (CFA4-CODERABBIT-001 6. fejezet). A PR, amely nem olvasztható be
+   (piros kapu, ütközés, megválaszolatlan hiba), a „(c) frissíteni kell” kategóriába kerül, a gazda a
+   PR-ban jelzi a fejlesztőnek; átvett PR-t visszaad (§2.13).
 4a. **Ág-tulajdon:** a gazda a `cfa4-branch-ownership` checket is nézi. Idegen commitnál a PR a
    (c) kategóriába kerül, és a tulajdonosnak jelzi (§2.4). Fejlesztői PR ágára csak átvétel után
    ír (§2.13).
@@ -227,8 +162,6 @@ személyes fiók alatti tárolóban nem érhető el, ezért a kötegelést a gaz
 
 1. **Indítás:** `/gazda köteg #12 #15 #18` – a tulajdonos által ebben a hívásban jóváhagyott
    PR-ok, alapból 3–8 darab (a tulajdonos kisebbet is kérhet). Aktív PR (§3.2) nem kerül bele.
-   Olyan kockázatos eredeti PR sem, amely nem teljesíti a §3.4 CodeRabbit-feltételeit (a Dependabot-PR-ok
-   kivételek); a gazda ezt a köteg összerakása előtt PR-onként ellenőrzi.
 2. **Összerakás:** `scripts/dev/gazda-koteg.sh #12 #15 #18`. A mostani `main`-ből nyit egy
    `koteg/ÉÉÉÉHHNN-N` ágat, a PR-okat a megadott sorrendben, egyenként, merge committal rárakja,
    az ütközőket kihagyja és kiírja, majd köteg-PR-t nyit a `main`-re a `cfa4-full-validation`
