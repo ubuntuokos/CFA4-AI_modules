@@ -15,7 +15,7 @@ Verbs ``skill.harness.install`` / ``skill.harness.uninstall`` (plan 23.2). Rules
 7. every install, uninstall and dry run is audited first and a copy is logged in ``installs.jsonl``; only a
    logged, unchanged install is removed.
 
-The copy is made from the bytes of the registry copy (never from the original path), as plain files without the
+The copy is made from the bytes of the registry copy (never from the original path), as private plain files (0600, folders 0700) without the
 executable bit. Nothing of the skill is run. ``human_only`` (R5.12) is attached when the editor-side mechanism
 (ADR 0017) exists; until then the engine command is the only caller and also needs ``confirm``.
 """
@@ -157,8 +157,8 @@ def _write_tree(dest_dir: Path, contents: dict[str, bytes]) -> None:
         if Path(rel).is_absolute() or ".." in parts or not parts:
             raise _fail(INSTALL_PATH_ESCAPE, "a file path of the skill leaves its folder")
         target = dest_dir.joinpath(*parts)
-        target.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
-        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
 
@@ -205,7 +205,7 @@ def install(
         return {**plan, "dry_run": True, "written": False}
     sink.record("skill.harness.installed", directory.name, actor, "success", {**extra, "overwrite": plan["would_overwrite"]}, None)
     try:
-        root.mkdir(parents=True, exist_ok=True, mode=0o755)
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
         if root.is_symlink():
             raise _fail(INSTALL_PATH_ESCAPE, "the skill folder is a symbolic link")
         tmp = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX, dir=root))
