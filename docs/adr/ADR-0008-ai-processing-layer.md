@@ -195,8 +195,9 @@ K18), jóváhagyással. A modellkezelő szabályai:
   `caps.devices`), és a VRAM-könyvelés **GPU-nként** vezet keretet. Egy kártyás gépen ez egyetlen
   elem. A több GPU támogatása ettől kezdve csak ütemezési szabály (melyik feladat melyik
   kártyára), nem áttérés; maga a több GPU lehetőség, nem alapkövetelmény, és későbbi kapuban jön.
-- **A kijelzőt hajtó GPU** alapból nem kap AI-feladatot, ha van másik alkalmas kártya. Egykártyás
-  gépen a felhasználó engedélyezheti.
+- **A kijelzőt hajtó GPU** alapból nem kap AI-feladatot. A felhasználó kártyánként engedélyezheti;
+  az engedély akkor is érvényes, ha van másik alkalmas kártya, de a feladatkezelő a kijelző nélküli
+  kártyát választja előbb (CFA4-ADAPTIVE-CAPABILITY-001 8. fejezet, István, 2026-12-23).
 - **Atomi foglalás:** egy feladat az összes szükséges erőforrást egyszerre kapja meg, vagy semmit.
   Részleges foglalással nem várakozhat („tartok és várok”), így nem alakulhat ki holtpont.
 - **Modellmegtartás és kötegelés** (az ACS-ből átvéve): a betöltött modellt a worker megtartja, az
