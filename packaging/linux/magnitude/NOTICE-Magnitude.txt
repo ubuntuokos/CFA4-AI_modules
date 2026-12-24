@@ -1,0 +1,19 @@
+Magnitude inference engine (optional, separate process)
+
+Copyright 2026 Magnitude AI Inc.
+Licensed under the Apache License, Version 2.0 (LICENSE-Magnitude.txt, the unmodified upstream licence text).
+Source: https://github.com/magnitudedev/magnitude, pinned in packaging/magnitude-version.env
+(commit 4df9fb680431bff13e954a5ccfa5dddc2f5b8a7c).
+
+The upstream repository at that commit has no NOTICE file, so there is no upstream NOTICE text to carry
+over; this file is CFA4's notice for it. CFA4 builds the pinned source unmodified (scripts/dev/build-magnitude.sh)
+and runs the binary as a separate supervised process; it never links or vendors it. The only change is the
+build (the lockfile is not changed while the pin is unchanged).
+
+The engine contains, under their own licences (Cargo metadata, F0 report):
+- native code derived from llama.cpp, MIT, Copyright The ggml authors;
+- 530 crates.io dependencies, permissive or weak copyleft (3 MPL-2.0 packages, used unmodified).
+The per-crate licence list of the shipped binary is the CycloneDX SBOM that ships with the package (AC-17 c).
+
+CFA4 is not made, sponsored or endorsed by Magnitude AI Inc. and uses none of its trademarks or logos.
+No model weights ship with the engine (AGENTS.md R4.7).

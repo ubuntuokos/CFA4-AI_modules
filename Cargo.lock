@@ -1254,6 +1254,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-ai-admission"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-llmfit",
+ "cfa4-ai-runtime-api",
+ "rustix 1.1.6",
+]
+
+[[package]]
 name = "cfa4-ai-align"
 version = "0.10.0"
 dependencies = [
@@ -1738,6 +1747,7 @@ dependencies = [
 name = "cfa4-cli"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-models",
  "cfa4-ai-provider-nvidia",
  "cfa4-ai-store",
  "cfa4-audio-dsp",
@@ -1772,6 +1782,7 @@ dependencies = [
  "cfa4-time",
  "cfa4-tts",
  "log",
+ "serde",
  "serde_json",
  "tokio",
  "wgpu",

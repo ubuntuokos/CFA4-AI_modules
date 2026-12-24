@@ -10,19 +10,121 @@
 //!
 //! Nothing here downloads. There is no default store: until the user chooses one, import and download
 //! are refused (AC-25). The chosen store roots are saved in the user preferences (`modelStores`), so
-//! they survive a restart. A root that is not mounted stays in the list as unavailable: it is never
+//! they survive a restart; with PostgreSQL the stores, the acceptances and the imported models are also
+//! kept in the `ai` schema (plan §12.3, [`ModelJournal`]).
+//!
+//! A root that is not mounted stays in the list as unavailable: it is never
 //! dropped and never indexed (plan §3); its slot (index) is kept.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use cfa4_ai_llmfit::{Engine, Hardware, ModelKind};
 use cfa4_ai_models::{
-    DownloadPlan, ImportOutcome, ModelRecord, ModelscanRunner, Scanner, Scope, Sha256Hex, StoreLocation, finish_download, location, move_model, plan_download,
+    Acceptance, DownloadPlan, ImportOutcome, ModelRecord, ModelState, ModelscanRunner, Scanner, Scope, Sha256Hex, StoreLocation, finish_download, location,
+    move_model, plan_download,
 };
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, f64_p, str_p, u64_p};
 use crate::{EngineError, Result, Session};
+
+/// One saved acceptance of a model's terms.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SavedAcceptance {
+    pub model: String,
+    pub weight_sha256: String,
+    pub scope: Scope,
+    pub acceptance: Acceptance,
+}
+
+/// What the database already knows when the session starts.
+#[derive(Clone, Debug, Default)]
+pub struct SavedModels {
+    /// Store roots, oldest first.
+    pub stores: Vec<String>,
+    pub acceptances: Vec<SavedAcceptance>,
+}
+
+/// The persistent copy of the model manager's state (plan §12.3). The application wires in
+/// PostgreSQL (`cfa4-ai-store`, L5). The preferences stay the fallback: a failed write is reported
+/// by the implementation and never fails the user's command.
+pub trait ModelJournal: Send + Sync {
+    /// The user added a store.
+    fn store_chosen(&self, root: &str);
+    /// The user accepted a model's terms.
+    fn accepted(&self, acceptance: &SavedAcceptance);
+    /// A model's files were checked and are installed (or quarantined) in the store at `root`.
+    fn imported(&self, record: &ModelRecord, root: &str);
+    /// One file moved between two stores.
+    fn moved(&self, sha256: &str, from_root: &str, to_root: &str);
+}
+
+/// Attaches the database: what it knows is added to the preferences (nothing is removed, the
+/// user's store order stays), and what only the preferences know is written to it.
+pub fn attach_journal(s: &mut Session, journal: Arc<dyn ModelJournal>, saved: SavedModels) -> Result<()> {
+    let mut prefs = s.prefs.clone();
+    for root in &prefs.model_stores {
+        if !saved.stores.contains(root) {
+            journal.store_chosen(root);
+        }
+    }
+    for (model, hash, scope, acceptance) in prefs.model_acceptances.iter() {
+        if !saved.acceptances.iter().any(|a| a.model == model && a.weight_sha256 == hash && &a.scope == scope) {
+            journal.accepted(&SavedAcceptance {
+                model: model.to_owned(),
+                weight_sha256: hash.to_owned(),
+                scope: scope.clone(),
+                acceptance: acceptance.clone(),
+            });
+        }
+    }
+    let mut changed = false;
+    for root in saved.stores {
+        if !prefs.model_stores.contains(&root) {
+            prefs.model_stores.push(root);
+            changed = true;
+        }
+    }
+    for a in saved.acceptances {
+        changed |= prefs.model_acceptances.restore(&a.model, &a.weight_sha256, a.scope, a.acceptance);
+    }
+    s.model_journal = Some(journal);
+    if changed {
+        s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
+    }
+    Ok(())
+}
+
+/// Records the user's acceptance in the preferences and in the database. `false`: a record without
+/// files cannot be accepted.
+pub(crate) fn accept_terms(s: &mut Session, rec: &ModelRecord, scope: Scope, warning: &str) -> Result<bool> {
+    let mut prefs = s.prefs.clone();
+    if !prefs.model_acceptances.accept(rec, scope.clone(), unix_now(), warning) {
+        return Ok(false);
+    }
+    let saved = prefs
+        .model_acceptances
+        .iter()
+        .find(|(m, h, sc, _)| *m == rec.id.as_str() && Some(*h) == cfa4_ai_models::acceptance::weight_hash(rec).map(Sha256Hex::as_str) && **sc == scope)
+        .map(|(m, h, sc, a)| SavedAcceptance { model: m.to_owned(), weight_sha256: h.to_owned(), scope: sc.clone(), acceptance: a.clone() });
+    s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
+    if let (Some(j), Some(a)) = (&s.model_journal, saved) {
+        j.accepted(&a);
+    }
+    Ok(true)
+}
+
+/// Tells the database what an import left in a store. Nothing is recorded for a refused file.
+fn journal_import(journal: Option<&Arc<dyn ModelJournal>>, rec: &ModelRecord, outcomes: &[ImportOutcome], root: &str) {
+    let Some(j) = journal else { return };
+    if outcomes.is_empty() || outcomes.iter().any(|o| matches!(o, ImportOutcome::Refused { .. })) {
+        return;
+    }
+    let mut rec = rec.clone();
+    rec.state = if outcomes.iter().any(|o| matches!(o, ImportOutcome::Quarantined { .. })) { ModelState::Quarantined } else { ModelState::Installed };
+    j.imported(&rec, root);
+}
 
 fn model_err(cmd: &str, e: impl std::fmt::Display) -> EngineError {
     bad(cmd, e.to_string())
@@ -54,6 +156,9 @@ fn choose(s: &mut Session, p: &Value) -> Result<Value> {
             let mut prefs = s.prefs.clone();
             prefs.model_stores.push(root.clone());
             s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
+            if let Some(j) = &s.model_journal {
+                j.store_chosen(&root);
+            }
             s.prefs.model_stores.len().saturating_sub(1)
         }
     };
@@ -77,6 +182,9 @@ fn move_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let (a, b) = (open_store(s, from, C)?, open_store(s, to, C)?);
     // No model use is tracked in the engine yet; the caller must not move a model that a job runs.
     let moved = move_model(&a, &b, &hash, &|_| false).map_err(|e| model_err(C, e))?;
+    if let Some(j) = &s.model_journal {
+        j.moved(hash.as_str(), &a.root().to_string_lossy(), &b.root().to_string_lossy());
+    }
     Ok(json!({"hash": hash.as_str(), "result": format!("{moved:?}")}))
 }
 
@@ -100,19 +208,23 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
     let store = open_store(s, index_p(p, "store", C)?, C)?;
     let project = str_p(p, "project");
     if p.get("acceptTerms").and_then(Value::as_bool) == Some(true) && s.prefs.model_acceptances.needs_acceptance(&rec, project) {
-        let mut prefs = s.prefs.clone();
         let scope = project.map_or(Scope::Everywhere, |r| Scope::Project(r.to_owned()));
         let warning = rec.license.warnings().iter().map(|w| format!("{w:?}")).collect::<Vec<_>>().join(", ");
-        prefs.model_acceptances.accept(&rec, scope, unix_now(), &format!("unclear terms accepted by the user: {warning}"));
-        s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
+        accept_terms(s, &rec, scope, &format!("unclear terms accepted by the user: {warning}"))?;
     }
     let plan = plan_download(&rec, &store, &s.prefs.model_acceptances, project).map_err(|e| model_err(C, e))?;
     if plan.files.is_empty() {
+        // already in this store: make sure the database knows it too
+        if let Some(j) = &s.model_journal {
+            let mut installed = rec.clone();
+            installed.state = ModelState::Installed;
+            j.imported(&installed, &store.root().to_string_lossy());
+        }
         return Ok(json!({"model": rec.id.as_str(), "downloaded": 0, "results": []}));
     }
     let files: Vec<(String, String, String, u64)> = plan.files.iter().map(|f| (f.name.clone(), f.url.clone(), f.sha256.as_str().to_owned(), f.size)).collect();
     if p.get("wait").and_then(Value::as_bool) == Some(true) || cfg!(target_arch = "wasm32") {
-        return fetch_and_finish(&store, &rec, &plan, files, None).map_err(|e| bad(C, e));
+        return fetch_and_finish(&store, &rec, &plan, files, None, s.model_journal.as_ref()).map_err(|e| bad(C, e));
     }
     // E4 (plan 6f): the download is a background job in the task queue, so the engine is not blocked
     // while it runs; `jobs.list` shows it and `jobs.cancel` stops it. The files are still checked
@@ -123,10 +235,11 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
     let model = rec.id.as_str().to_owned();
     let count = plan.files.len();
     let (prog, res) = (progress.clone(), result.clone());
+    let journal = s.model_journal.clone();
     let run = crate::export_tools::guard_job(progress, result, move || {
         use std::sync::atomic::Ordering;
         let t0 = web_time::Instant::now();
-        let outcome = fetch_and_finish(&store, &rec, &plan, files, Some(&prog));
+        let outcome = fetch_and_finish(&store, &rec, &plan, files, Some(&prog), journal.as_ref());
         let report = |status: String| {
             *prog.status.lock().unwrap_or_else(|x| x.into_inner()) = status;
             cfa4_export::Report {
@@ -163,6 +276,7 @@ fn fetch_and_finish(
     plan: &DownloadPlan,
     files: Vec<(String, String, String, u64)>,
     progress: Option<&cfa4_export::Progress>,
+    journal: Option<&Arc<dyn ModelJournal>>,
 ) -> std::result::Result<Value, String> {
     use std::sync::atomic::Ordering;
     if let Some(p) = progress {
@@ -178,6 +292,7 @@ fn fetch_and_finish(
     })?;
     let runner = scanner();
     let outcomes = finish_download(store, rec, plan, runner.as_ref().map(|r| r as &dyn Scanner), &[]).map_err(|e| e.to_string())?;
+    journal_import(journal, rec, &outcomes, &store.root().to_string_lossy());
     let results: Vec<Value> = outcomes
         .iter()
         .zip(&plan.files)

@@ -2,6 +2,8 @@
 
 Status: **In Progress, not Verified** (project CFA4-MAGNITUDE-RUNTIME-ADOPTION-001, F8 documentation). Nothing here is production-ready; no acceptance criterion is claimed beyond the evidence in `docs/plans/CFA4-MAGNITUDE-AC-EVIDENCE-2026-12-12.md`.
 
+Hungarian user guide: [`magnitude-runtime.hu.md`](magnitude-runtime.hu.md).
+
 ## What it is
 
 A separate, optional local process. The editor never links the engine: it starts `cfa4-ai-service` (this repo, `crates/ai-service`), which supervises the pinned Magnitude inference binary (`packaging/magnitude-version.env`, upstream commit `4df9fb68`, Apache-2.0). It listens on `127.0.0.1` only, needs a random bearer token that only the editor engine holds, and has no downloader, telemetry or cloud path. The GUI reaches it only through the `aiRuntime.*` engine commands (CFA4-editor `docs/ai-runtime.md`).
@@ -19,11 +21,16 @@ A separate, optional local process. The editor never links the engine: it starts
 - Remove the two environment variables: the editor returns to `notInstalled`. No project data, database or setting depends on the runtime, so nothing needs migrating.
 - Delete the build output directory and the `cfa4-ai-service` binary to uninstall. The editor works unchanged without them.
 
+## Distribution notices (AC-17 preparation)
+
+The first release does not ship the engine. The notices are prepared so that any later package carries them:
+`NOTICE`, `ATTRIBUTION.md` and `packaging/linux/copyright` have the Magnitude (Apache-2.0, Copyright 2026 Magnitude AI Inc.) entry, and `packaging/linux/magnitude/` holds the unmodified upstream licence text and CFA4's notice (the pinned commit has no upstream NOTICE file). `deny.toml` records the decision on the 7 open RustSec advisories of the upstream lockfile. Still open before any package ships the engine: the binary SHA-256 pin, the CycloneDX SBOM of the shipped binary, and copying these files into the package.
+
 ## Known limitations
 
 - No real-model inference has been run (no local GGUF in the test environment); only fake/contract tests and the real service's lifecycle, health and device list are Verified.
 - No GPU/Vulkan path (no hardware); only the CPU device is listed. No CUDA in the first release.
-- Egress is observed in a test (all sockets of the real process are loopback), not enforced by a network namespace or firewall.
+- Egress is observed, not enforced: a test lists the real process's sockets (all loopback), and `scripts/dev/check-egress.sh -- <command>` runs a command in an empty network namespace under `strace -f` and fails on any non-loopback socket call. The script is verified on stand-in commands only; the run against the real service and a real model is still open (`deferred-physical-tests.md`). Nothing applies a namespace or firewall to the editor's real runs.
 - The upstream lockfile has 7 open RustSec advisories after `cargo update`; the pin is unchanged and this is recorded in the F7 report.
 - Synchronous commands only; the queue, priority, retry and resource admission belong to the editor's task system (ACS-6, another project).
 - No SSE streaming in the service yet; no crash auto-restart.

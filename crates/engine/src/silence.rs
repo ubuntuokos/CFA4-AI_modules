@@ -638,10 +638,6 @@ pub(crate) fn vad_record() -> Result<ModelRecord> {
     })
 }
 
-fn unix_now() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-}
-
 /// `speech.vadModel`: the Silero VAD model's record (source, licence, size) and whether it is in
 /// the model store and whether the user has accepted its terms (kept in the preferences, one time
 /// per model and weights hash). Hosts show this, ask for the acceptance if `accepted` is false,
@@ -675,12 +671,10 @@ fn download_vad_model(s: &mut Session, p: &Value) -> Result<Value> {
                 "the model's licence must be shown and accepted first: pass `licenseAccepted: true` after the user accepted it (see `speech.vadModel`)",
             ));
         }
-        let mut prefs = s.prefs.clone();
         let warning = format!("licence shown and accepted by the user: {}", cfa4_speech::vad::silero::MODEL.license);
-        if !prefs.model_acceptances.accept(&rec, Scope::Everywhere, unix_now(), &warning) {
+        if !crate::models::accept_terms(s, &rec, Scope::Everywhere, &warning)? {
             return Err(bad(C, "the acceptance could not be recorded"));
         }
-        s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
     }
     let m = &cfa4_speech::vad::silero::MODEL;
     let dir = crate::transcript::models_dir().ok_or_else(|| EngineError::Other("no data directory for speech models".into()))?;

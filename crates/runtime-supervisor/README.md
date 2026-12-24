@@ -16,3 +16,5 @@ Test: `cargo test -p cfa4-runtime-supervisor`.
 ## Egress observation (plan F7, measured on the real service)
 
 `tests/real_binary.rs` (run with `CFA4_MAGNITUDE_INSTALLATION`) lists the sockets the real service process holds, from `/proc/<pid>/fd` and the kernel's TCP/UDP tables, and fails on any that is not loopback. It passed on the pinned build. This is an **observation of one process at one moment**, not an enforcement: nothing here stops a later outbound connection (no network namespace or firewall is applied), so the network-egress rule stays a manual/observed property until an enforced sandbox exists. Skipped without an installation.
+
+`scripts/dev/check-egress.sh -- COMMAND…` (tests: `tests/egress_check.rs`) runs a command in an empty user+network namespace under `strace -f` and fails (exit 1) if it or a child attempts a connect/send/bind towards a non-loopback address; exit 3 means the check cannot run here and is never a pass. It is an observation of one run, not an enforcement in the editor's launch path; the run against the real service is open in `docs/development/deferred-physical-tests.md`.

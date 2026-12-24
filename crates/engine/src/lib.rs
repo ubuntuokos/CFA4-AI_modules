@@ -548,6 +548,9 @@ pub struct Session {
     pub tts_cache: narration::SynthCache,
     /// The imported model catalogue snapshot (metadata only) and its optional write-behind journal.
     pub model_catalog: models_catalog::ModelCatalog,
+    /// The database copy of the model stores, acceptances and installed models (plan §12.3); `None`
+    /// without PostgreSQL, then only the preferences keep them.
+    pub model_journal: Option<std::sync::Arc<dyn models::ModelJournal>>,
     /// Dynamic (J/K/L) trimming and trim-mode loop playback in progress.
     pub trim_play: trim::TrimPlayback,
     /// Live graphics: cues, preview, program, the live page and the OBS link (`live.*`).
@@ -679,6 +682,7 @@ impl Session {
             tts_preview: None,
             tts_cache: Default::default(),
             model_catalog: Default::default(),
+            model_journal: None,
             trim_play: Default::default(),
             live: Default::default(),
             shortcuts: shortcuts::Shortcuts::new(),
@@ -1532,6 +1536,8 @@ mod mixer_tests;
 mod mlt_import_tests;
 #[cfg(test)]
 mod models_catalog_tests;
+#[cfg(test)]
+mod models_journal_tests;
 #[cfg(test)]
 mod models_tests;
 #[cfg(test)]

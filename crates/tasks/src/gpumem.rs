@@ -206,7 +206,11 @@ fn connectors(drm: &Path, notes: &mut Vec<String>) -> Vec<(PathBuf, Option<bool>
         let Ok(pci) = fs::canonicalize(drm.join(card).join("device")) else {
             continue;
         };
-        let connected = read_text(&drm.join(&name).join("status")).map(|s| s.trim() == "connected");
+        let connected = read_text(&drm.join(&name).join("status")).and_then(|s| match s.trim() {
+            "connected" => Some(true),
+            "disconnected" => Some(false),
+            _ => None,
+        });
         match out.iter_mut().find(|(p, _)| *p == pci) {
             Some((_, any)) => {
                 *any = match (*any, connected) {
@@ -339,10 +343,10 @@ mod tests {
         let sys = FakeSys::new("connector-unknown").unwrap();
         sys.gpu("0000:03:00.0", "renderD128", "card0", &[]).unwrap();
         sys.connector("card0-DP-1", "disconnected\n").unwrap();
-        std::fs::create_dir_all(sys.root.join("sys/class/drm/card0-HDMI-A-1")).unwrap();
+        sys.connector("card0-HDMI-A-1", "unknown\n").unwrap();
         let inv = vec!["renderD128".to_string()];
         let (mem, _) = gpu_memory_root(&sys.root, &inv);
-        assert_eq!(mem[0].drives_display, None, "an unreadable connector keeps the display state unknown");
+        assert_eq!(mem[0].drives_display, None, "a DRM `unknown` connector status keeps the display state unknown");
     }
 
     #[test]
