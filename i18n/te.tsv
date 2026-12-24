@@ -5190,3 +5190,10 @@ export.summary	Low	తక్కువ
 	Approve	ఆమోదించు
 	Suggestion pending approval ({path}).	సూచన ఆమోదం కోసం వేచి ఉంది ({path}).
 	Decision recorded: {status}	నిర్ణయం నమోదైంది: {status}
+	Installed	ఇన్‌స్టాల్ చేసినవి
+	The list of installed models needs the PostgreSQL database.	ఇన్‌స్టాల్ చేసిన మోడళ్ల జాబితాకు PostgreSQL డేటాబేస్ అవసరం.
+	No models recorded yet.	ఇంకా ఏ మోడళ్లూ నమోదు కాలేదు.
+	Quarantined	క్వారంటైన్‌లో ఉంది
+	Update available	నవీకరణ అందుబాటులో ఉంది
+	Incompatible	అనుకూలం కాదు
+	Retired	ఉపసంహరించబడింది

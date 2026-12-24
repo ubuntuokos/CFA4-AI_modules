@@ -3112,6 +3112,20 @@
   {
    "class": "other",
    "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models.rs",
+   "name": "InstalledFile"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models.rs",
+   "name": "InstalledModel"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
    "kind": "trait",
    "module": "models.rs",
    "name": "ModelJournal"

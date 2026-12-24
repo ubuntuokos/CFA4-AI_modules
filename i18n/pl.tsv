@@ -5186,3 +5186,10 @@ export.summary	Low	niska
 	Approve	Zatwierdź
 	Suggestion pending approval ({path}).	Sugestia oczekuje na zatwierdzenie ({path}).
 	Decision recorded: {status}	Decyzja zapisana: {status}
+	Installed	Zainstalowane
+	The list of installed models needs the PostgreSQL database.	Lista zainstalowanych modeli wymaga bazy danych PostgreSQL.
+	No models recorded yet.	Nie zapisano jeszcze żadnych modeli.
+	Quarantined	W kwarantannie
+	Update available	Dostępna aktualizacja
+	Incompatible	Niezgodny
+	Retired	Wycofany

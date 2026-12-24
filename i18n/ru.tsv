@@ -5169,3 +5169,10 @@
 	Approve	Утвердить
 	Suggestion pending approval ({path}).	Предложение ожидает утверждения ({path}).
 	Decision recorded: {status}	Решение записано: {status}
+	Installed	Установленные
+	The list of installed models needs the PostgreSQL database.	Для списка установленных моделей нужна база данных PostgreSQL.
+	No models recorded yet.	Пока нет записанных моделей.
+	Quarantined	В карантине
+	Update available	Доступно обновление
+	Incompatible	Несовместима
+	Retired	Выведена из употребления

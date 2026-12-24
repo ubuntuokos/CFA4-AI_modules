@@ -5186,3 +5186,10 @@ export.summary	Low	nízká
 	Approve	Schválit
 	Suggestion pending approval ({path}).	Návrh čeká na schválení ({path}).
 	Decision recorded: {status}	Rozhodnutí zaznamenáno: {status}
+	Installed	Nainstalované
+	The list of installed models needs the PostgreSQL database.	Seznam nainstalovaných modelů vyžaduje databázi PostgreSQL.
+	No models recorded yet.	Zatím nejsou zaznamenány žádné modely.
+	Quarantined	V karanténě
+	Update available	Je dostupná aktualizace
+	Incompatible	Nekompatibilní
+	Retired	Vyřazený

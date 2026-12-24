@@ -5185,3 +5185,10 @@ export.summary	Low	低
 	Approve	核准
 	Suggestion pending approval ({path}).	建議等待核准（{path}）。
 	Decision recorded: {status}	已記錄決定：{status}
+	Installed	已安裝
+	The list of installed models needs the PostgreSQL database.	已安裝模型清單需要 PostgreSQL 資料庫。
+	No models recorded yet.	尚未記錄任何模型。
+	Quarantined	已隔離
+	Update available	有可用的更新
+	Incompatible	不相容
+	Retired	已停用

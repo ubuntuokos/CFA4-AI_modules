@@ -5186,3 +5186,10 @@ export.summary	Low	thấp
 	Approve	Phê duyệt
 	Suggestion pending approval ({path}).	Đề xuất đang chờ phê duyệt ({path}).
 	Decision recorded: {status}	Đã ghi quyết định: {status}
+	Installed	Đã cài đặt
+	The list of installed models needs the PostgreSQL database.	Danh sách mô hình đã cài đặt cần cơ sở dữ liệu PostgreSQL.
+	No models recorded yet.	Chưa ghi nhận mô hình nào.
+	Quarantined	Đang cách ly
+	Update available	Có bản cập nhật
+	Incompatible	Không tương thích
+	Retired	Đã ngừng dùng

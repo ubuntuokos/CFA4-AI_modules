@@ -5241,3 +5241,10 @@ skills.error	AUDIT_UNAVAILABLE	Az audit-napló nem írható, ezért a művelet n
 	Approve	Jóváhagyás
 	Suggestion pending approval ({path}).	A javaslat jóváhagyásra vár ({path}).
 	Decision recorded: {status}	A döntés rögzítve: {status}
+	Installed	Telepített
+	The list of installed models needs the PostgreSQL database.	A telepített modellek listájához PostgreSQL adatbázis kell.
+	No models recorded yet.	Még nincs nyilvántartott modell.
+	Quarantined	Karanténban
+	Update available	Frissítés érhető el
+	Incompatible	Nem kompatibilis
+	Retired	Kivezetve

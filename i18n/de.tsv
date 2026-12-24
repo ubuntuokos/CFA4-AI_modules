@@ -5193,3 +5193,10 @@
 	Approve	Genehmigen
 	Suggestion pending approval ({path}).	Vorschlag wartet auf Genehmigung ({path}).
 	Decision recorded: {status}	Entscheidung gespeichert: {status}
+	Installed	Installiert
+	The list of installed models needs the PostgreSQL database.	Die Liste der installierten Modelle benötigt die PostgreSQL-Datenbank.
+	No models recorded yet.	Noch keine Modelle erfasst.
+	Quarantined	In Quarantäne
+	Update available	Update verfügbar
+	Incompatible	Inkompatibel
+	Retired	Ausgemustert

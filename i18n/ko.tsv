@@ -5180,3 +5180,10 @@
 	Approve	승인
 	Suggestion pending approval ({path}).	제안이 승인 대기 중입니다({path}).
 	Decision recorded: {status}	결정이 기록됨: {status}
+	Installed	설치됨
+	The list of installed models needs the PostgreSQL database.	설치된 모델 목록에는 PostgreSQL 데이터베이스가 필요합니다.
+	No models recorded yet.	아직 기록된 모델이 없습니다.
+	Quarantined	격리됨
+	Update available	업데이트 있음
+	Incompatible	호환되지 않음
+	Retired	지원 종료

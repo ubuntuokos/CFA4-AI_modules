@@ -5189,3 +5189,10 @@ export.summary	Low	nizka
 	Approve	Odobri
 	Suggestion pending approval ({path}).	Predlog čaka na odobritev ({path}).
 	Decision recorded: {status}	Odločitev zabeležena: {status}
+	Installed	Nameščeni
+	The list of installed models needs the PostgreSQL database.	Za seznam nameščenih modelov je potrebna podatkovna zbirka PostgreSQL.
+	No models recorded yet.	Zabeležen še ni noben model.
+	Quarantined	V karanteni
+	Update available	Na voljo je posodobitev
+	Incompatible	Nezdružljiv
+	Retired	Umaknjen
