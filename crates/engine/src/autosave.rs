@@ -190,6 +190,8 @@ pub struct Preferences {
     pub model_stores: Vec<String>,
     /// Model Manager: the terms the user accepted (one time per model and weights hash).
     pub model_acceptances: cfa4_ai_models::Acceptances,
+    /// Model route: the pinned and excluded implementations, per capability id (`ai.route.prefer`).
+    pub model_routes: std::collections::BTreeMap<String, crate::models_route::RoutePref>,
 }
 
 impl Default for Preferences {
@@ -222,6 +224,7 @@ impl Default for Preferences {
             media_browser: Default::default(),
             model_stores: Vec::new(),
             model_acceptances: Default::default(),
+            model_routes: Default::default(),
         }
     }
 }

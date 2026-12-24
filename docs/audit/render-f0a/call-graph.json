@@ -3162,6 +3162,13 @@
    "class": "other",
    "crate": "cfa4-engine",
    "kind": "struct",
+   "module": "models_route.rs",
+   "name": "RoutePref"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
    "module": "multicam.rs",
    "name": "MulticamView"
   },

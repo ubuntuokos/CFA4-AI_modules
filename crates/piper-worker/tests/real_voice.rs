@@ -43,6 +43,11 @@ fn turkish_text_to_audio() {
     synthesize("tr-tr-dfki-medium", r#"{"text":"5 Aralık saat 14:30, fiyatı yüzde 50 indirimle 3 TL."}"#, 2.0);
 }
 
+#[test]
+fn czech_text_to_audio() {
+    synthesize("cs-cz-jirka-medium", r#"{"text":"Pátého prosince 5. v 14:30 to stojí 3 Kč."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");

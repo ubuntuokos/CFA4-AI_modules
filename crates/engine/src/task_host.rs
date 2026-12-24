@@ -259,6 +259,13 @@ impl TaskHost {
         self.get(id).map(|t| t.state).ok_or_else(|| format!("task `{id}` was dropped"))
     }
 
+    /// The resource manager, the last sample and its history, for a dry-run plan
+    /// (`ai.route.explain`): nothing is submitted or reserved.
+    pub(crate) fn machine(&mut self) -> (&Manager, &Snapshot, &Monitor) {
+        self.refresh(false);
+        (&self.manager, &self.snap, &self.monitor)
+    }
+
     /// Name task `id` for the user (shown by `tasks.list`).
     pub fn set_label(&mut self, id: &str, label: &str) {
         let label: String = label.chars().take(MAX_LABEL).collect();
