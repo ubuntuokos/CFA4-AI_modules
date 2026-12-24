@@ -10,12 +10,6 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
-mod log;
-pub use log::{
-    CtxBackend, DEFAULT_RETENTION_DAYS, Level, LogEntry, LogError, MAX_BODY, MAX_HITS, MAX_REDACT_INPUT, MAX_RETENTION_DAYS, MAX_TITLE, MEMORY_CAPACITY,
-    MemoryCtxLog, Query, RefKind, Reference, Source, Stats, fold, redact,
-};
-
 use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
