@@ -353,11 +353,21 @@ fn fit(_: &mut Session, p: &Value) -> Result<Value> {
         "other" => ModelKind::Other,
         k => return Err(bad(C, format!("unknown kind `{k}` (language, embedding, other)"))),
     };
-    let ram = f64_p(p, "ramGb").filter(|v| v.is_finite() && *v > 0.0).ok_or_else(|| bad(C, "`ramGb` must be a positive number"))?;
-    let cores =
-        u64_p(p, "cpuCores").and_then(|v| usize::try_from(v).ok()).filter(|c| (1..=4096).contains(c)).ok_or_else(|| bad(C, "`cpuCores` must be 1 to 4096"))?;
+    // `detect: true` (E5b): what is not given comes from this machine (`models.resources`); a given value always wins.
+    let detected = (p.get("detect").and_then(Value::as_bool) == Some(true)).then(|| crate::models_resources::derive(&crate::models_resources::probe_now().0));
+    let ram = match (p.get("ramGb"), detected.as_ref().and_then(|d| d.ram_gb)) {
+        (None | Some(Value::Null), Some(v)) => v,
+        _ => f64_p(p, "ramGb").filter(|v| v.is_finite() && *v > 0.0).ok_or_else(|| bad(C, "`ramGb` must be a positive number"))?,
+    };
+    let cores = match (p.get("cpuCores"), detected.as_ref().and_then(|d| d.cpu_cores)) {
+        (None | Some(Value::Null), Some(n)) => n,
+        _ => u64_p(p, "cpuCores")
+            .and_then(|v| usize::try_from(v).ok())
+            .filter(|c| (1..=4096).contains(c))
+            .ok_or_else(|| bad(C, "`cpuCores` must be 1 to 4096"))?,
+    };
     let vram = match p.get("vramGb") {
-        None | Some(Value::Null) => None,
+        None | Some(Value::Null) => detected.as_ref().and_then(|d| d.vram_gb),
         Some(v) => Some(v.as_f64().filter(|x| x.is_finite() && *x > 0.0).ok_or_else(|| bad(C, "`vramGb` must be a positive number"))?),
     };
     let (verdict, mismatch) = Engine::new().verdict(model, kind, &Hardware { ram_gb: ram, cpu_cores: cores, vram_gb: vram });
@@ -375,7 +385,7 @@ pub fn commands() -> Vec<CommandSpec> {
         q(
             "models.fit",
             "Language Model Fit (llmfit)",
-            r#"{"model":string,"kind":"language"|"embedding"|"other"="language","ramGb":f,"cpuCores":int,"vramGb":f?}"#,
+            r#"{"model":string,"kind":"language"|"embedding"|"other"="language","ramGb":f?,"cpuCores":int?,"vramGb":f?,"detect":bool=false}"#,
             fit,
         ),
     ]
