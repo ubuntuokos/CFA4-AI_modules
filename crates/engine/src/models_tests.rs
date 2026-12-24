@@ -208,3 +208,24 @@ fn the_licence_commands_read_for_anyone_and_decide_only_for_a_human() {
     assert_eq!(s.execute_human("models.license.revoke", json!({"record": unclear, "project": "/p/a.fcproj"})).unwrap()["revoked"], false);
     assert_eq!(s.execute("models.license.status", json!({"record": unclear})).unwrap()["acceptances"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn resources_are_read_only_measured_apart_from_derived_and_fit_can_use_them() {
+    let mut s = Session::default();
+    let a = tmp("res");
+    let i = s.execute("models.chooseStore", json!({"path": a})).unwrap()["index"].as_u64().unwrap();
+    let before = s.prefs.model_stores.clone();
+    let r = s.execute("models.resources", json!({})).unwrap();
+    assert_eq!(s.prefs.model_stores, before, "reading changes nothing");
+    assert!(r["measured"]["devices"].is_array() && r["derived"]["fit"].is_object() && r["errors"].is_array());
+    let store = &r["measured"]["stores"][usize::try_from(i).unwrap()];
+    assert_eq!(store["available"], true);
+    assert!(store["freeBytes"].is_u64());
+    // without `detect` the old rule stands: the caller must give RAM and cores
+    assert!(s.execute("models.fit", json!({"model": "x"})).is_err());
+    // with `detect` a given value wins, and an unknown model still answers
+    let f = s.execute("models.fit", json!({"model": "no-such-model-zzzz-9999", "detect": true, "ramGb": 16, "cpuCores": 8})).unwrap();
+    assert_eq!(f["verdict"], json!("Unknown"));
+    // a hostile value is an error even with `detect`
+    assert!(s.execute("models.fit", json!({"model": "x", "detect": true, "ramGb": -1})).is_err());
+}
