@@ -466,6 +466,11 @@ struct Win {
     max_cols: usize,
 }
 
+/// Total cue text one CEA-708 import may retain. Every packet can change the visible text and
+/// so retain another full snapshot of up to eight windows; without a cap a file can expand by a
+/// few hundred times into retained strings.
+const MAX_708_TEXT_BYTES: usize = 16 << 20;
+
 struct Dec708 {
     /// The caption service decoded (1–63).
     service: u8,
@@ -475,11 +480,25 @@ struct Dec708 {
     want: usize,
     open: Option<(i64, String)>,
     cues: Vec<(i64, i64, String)>,
+    /// Cue text bytes that may still be retained (see [`MAX_708_TEXT_BYTES`]).
+    budget: usize,
+    /// Set once the budget ran out; later packets are ignored.
+    truncated: bool,
 }
 
 impl Dec708 {
     fn for_service(service: u8) -> Self {
-        Dec708 { service, win: Default::default(), cur: 0, packet: Vec::new(), want: 0, open: None, cues: Vec::new() }
+        Dec708 {
+            service,
+            win: Default::default(),
+            cur: 0,
+            packet: Vec::new(),
+            want: 0,
+            open: None,
+            cues: Vec::new(),
+            budget: MAX_708_TEXT_BYTES,
+            truncated: false,
+        }
     }
     fn visible_text(&self) -> String {
         let mut lines = Vec::new();
@@ -490,19 +509,38 @@ impl Dec708 {
     }
     fn sync(&mut self, f: i64) {
         let now = self.visible_text();
+        // Check the open cue before the unchanged-text return, so an unchanged oversized cue still stops later packets.
+        if let Some((s, t)) = &self.open
+            && f > *s
+            && t.len() > self.budget
+        {
+            self.truncated = true;
+        }
         if self.open.as_ref().map(|o| o.1.as_str()) == Some(now.as_str()) || (self.open.is_none() && now.is_empty()) {
             return;
         }
         if let Some((s, t)) = self.open.take()
             && f > s
         {
-            self.cues.push((s, f, t));
+            self.retain(s, f, t);
         }
-        if !now.is_empty() {
+        if !now.is_empty() && !self.truncated {
             self.open = Some((f, now));
         }
     }
+    /// Keep a finished cue unless that would exceed the text budget.
+    fn retain(&mut self, s: i64, e: i64, t: String) {
+        if self.truncated || t.len() > self.budget {
+            self.truncated = true;
+            return;
+        }
+        self.budget -= t.len();
+        self.cues.push((s, e, t));
+    }
     fn pair(&mut self, f: i64, start: bool, a: u8, b: u8) {
+        if self.truncated {
+            return;
+        }
         if start {
             self.packet.clear();
             let size = (a & 0x3f) as usize;
@@ -799,7 +837,11 @@ pub fn decode_cdps(packets: impl IntoIterator<Item = (i64, Vec<u8>)>, rate: Fram
     if any608 {
         doc.cues = scc::decode_pairs(f1, rate);
     } else {
-        doc.cues = decode_708(&dtv, 1, rate);
+        let (cues, truncated) = decode_708(&dtv, 1, rate);
+        doc.cues = cues;
+        if truncated {
+            doc.warnings.push(truncation_warning());
+        }
     }
     doc
 }
@@ -857,7 +899,10 @@ pub fn decode_cdp_channels(packets: impl IntoIterator<Item = (i64, Vec<u8>)>, ra
     }
     if !dtv.is_empty() {
         for service in 1..=6u8 {
-            let cues = decode_708(&dtv, service, rate);
+            let (cues, truncated) = decode_708(&dtv, service, rate);
+            if truncated {
+                warnings.push(truncation_warning());
+            }
             if !cues.is_empty() {
                 out.push(CdpChannel { name: format!("SERVICE{service}"), cea708: true, cues });
             }
@@ -867,7 +912,7 @@ pub fn decode_cdp_channels(packets: impl IntoIterator<Item = (i64, Vec<u8>)>, ra
 }
 
 /// The cues of CEA-708 caption service `service` in DTVCC pairs `(frame, start, b1, b2)`.
-fn decode_708(dtv: &[(i64, bool, u8, u8)], service: u8, rate: FrameRate) -> Vec<Cue> {
+fn decode_708(dtv: &[(i64, bool, u8, u8)], service: u8, rate: FrameRate) -> (Vec<Cue>, bool) {
     let mut d = Dec708::for_service(service);
     let mut last = 0;
     for &(f, start, a, b) in dtv {
@@ -875,9 +920,14 @@ fn decode_708(dtv: &[(i64, bool, u8, u8)], service: u8, rate: FrameRate) -> Vec<
         last = f + 1;
     }
     if let Some((s, t)) = d.open.take() {
-        d.cues.push((s, last.max(s + 1), t));
+        d.retain(s, last.max(s + 1), t);
     }
-    d.cues.into_iter().map(|(s, e, text)| Cue { start: rate.tick_of(s), end: rate.tick_of(e), text, ..Default::default() }).collect()
+    let cues = d.cues.into_iter().map(|(s, e, text)| Cue { start: rate.tick_of(s), end: rate.tick_of(e), text, ..Default::default() }).collect();
+    (cues, d.truncated)
+}
+
+fn truncation_warning() -> String {
+    format!("CEA-708 captions exceed {} MiB of text; the rest were not imported", MAX_708_TEXT_BYTES >> 20)
 }
 
 #[cfg(test)]
@@ -1137,5 +1187,35 @@ mod tests {
         let (none, warnings) = decode_cdp_channels([(0, vec![0x61, 0x01, 1]), (1, build_cdp(1, &FrameData::default()))], RATE);
         assert!(none.is_empty());
         assert_eq!(warnings.len(), 1);
+    }
+
+    /// Bound the text a 708 import retains when every packet changes a large visible display.
+    #[test]
+    fn decoder_retains_a_bounded_amount_of_708_text() {
+        let mut decoder = Dec708::for_service(1);
+        // Eight visible windows of 16 rows x 64 columns, filled with text.
+        for n in 0..8u8 {
+            decoder.service_data(&[0x98 + n, 0x20, 0, 0, 0x0f, 0x3f, 0]);
+            for row in 0..16 {
+                decoder.service_data(&[b'x'; 64]);
+                if row < 15 {
+                    decoder.service_data(&[0x0d]);
+                }
+            }
+        }
+        let snapshot = decoder.visible_text().len();
+        assert!(snapshot > 8000, "{snapshot}");
+        // Toggle every window off and on: each "on" retains another full snapshot.
+        let mut frame = 0;
+        for _ in 0..(2 * MAX_708_TEXT_BYTES / snapshot) {
+            for cmd in [0x8a, 0x89] {
+                decoder.service_data(&[cmd, 0xff]);
+                frame += 1;
+                decoder.sync(frame);
+            }
+        }
+        assert!(decoder.truncated);
+        assert!(decoder.cues.iter().map(|c| c.2.len()).sum::<usize>() <= MAX_708_TEXT_BYTES);
+        assert!(decoder.open.is_none());
     }
 }
