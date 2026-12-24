@@ -77,6 +77,9 @@ pub trait ModelJournal: Send + Sync {
     fn store_chosen(&self, root: &str);
     /// The user accepted a model's terms.
     fn accepted(&self, acceptance: &SavedAcceptance);
+    /// The user took an acceptance back (model id, weights hash, scope). Without this the database
+    /// copy would bring the acceptance back at the next start.
+    fn revoked(&self, _model: &str, _weight_sha256: &str, _scope: &Scope) {}
     /// A model's files were checked and are installed (or quarantined) in the store at `root`.
     fn imported(&self, record: &ModelRecord, root: &str);
     /// One file moved between two stores.
@@ -234,18 +237,17 @@ fn unix_now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-/// Downloads one model into a store the user chose, on the user's explicit command only. With
-/// `acceptTerms: true` the user's acceptance of unclear weights or dataset terms is saved first
-/// (one time per model and weights hash); without it, a model whose terms are unclear is refused.
+/// Downloads one model into a store the user chose, on the user's explicit command only. A model
+/// whose weights or dataset terms are unclear is refused until the user accepted them with the
+/// `human_only` command `models.license.accept` (one time per model and weights hash).
 fn download(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "models.download";
     let rec: ModelRecord = serde_json::from_value(p.get("record").cloned().ok_or_else(|| bad(C, "`record` is required"))?).map_err(|e| model_err(C, e))?;
     let store = open_store(s, index_p(p, "store", C)?, C)?;
     let project = str_p(p, "project");
-    if p.get("acceptTerms").and_then(Value::as_bool) == Some(true) && s.prefs.model_acceptances.needs_acceptance(&rec, project) {
-        let scope = project.map_or(Scope::Everywhere, |r| Scope::Project(r.to_owned()));
-        let warning = rec.license.warnings().iter().map(|w| format!("{w:?}")).collect::<Vec<_>>().join(", ");
-        accept_terms(s, &rec, scope, &format!("unclear terms accepted by the user: {warning}"))?;
+    if p.get("acceptTerms").is_some() {
+        // E5a (plan 1.7, R5.12): accepting terms is a human decision, not a flag any caller can pass.
+        return Err(bad(C, "`acceptTerms` was removed: the user accepts with the human_only command `models.license.accept`"));
     }
     let plan = plan_download(&rec, &store, &s.prefs.model_acceptances, project).map_err(|e| model_err(C, e))?;
     if plan.files.is_empty() {
@@ -371,7 +373,7 @@ pub fn commands() -> Vec<CommandSpec> {
         q("models.installed", "Installed Models", "{}", installed),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),
         q("models.moveModel", "Move Model Between Stores", r#"{"hash":sha256,"from":int,"to":int}"#, move_cmd),
-        q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"acceptTerms":bool?,"wait":bool=false}"#, download),
+        q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"wait":bool=false}"#, download),
         q(
             "models.fit",
             "Language Model Fit (llmfit)",
