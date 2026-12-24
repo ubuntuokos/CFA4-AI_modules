@@ -47,3 +47,10 @@ Files: code derived from the upstream work (see NOTICE)
 Copyright: Upstream contributors
 License: MIT or Apache-2.0
  See /usr/share/doc/cfa4/LICENSE-MIT and LICENSE-APACHE.
+
+Files: usr/lib/cfa4/ai-runtime/* (only if the optional Magnitude engine package is built; none in the first release)
+Copyright: 2026 Magnitude AI Inc.; native code derived from llama.cpp: The ggml authors
+License: Apache-2.0
+ The pinned Magnitude inference engine, run as a separate process. Its licence text and CFA4's notice
+ are in /usr/share/doc/cfa4/magnitude/LICENSE-Magnitude.txt and NOTICE-Magnitude.txt, and the CycloneDX
+ SBOM of the shipped binary beside them; the llama.cpp-derived part is MIT. See NOTICE.

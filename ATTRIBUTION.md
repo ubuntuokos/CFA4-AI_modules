@@ -180,6 +180,12 @@ the original copyright and permission notice in its header.
 |---|---|---|---|
 | `crates/platform/src/nvenc/ffi.rs` | NVIDIA Corporation (`nvEncodeAPI.h`); upstream contributors (Rust transcription) | Structures (including `NV_ENC_CONFIG_HEVC` and its bit-field masks, `NV_ENC_PIC_PARAMS_HEVC`, `NV_ENC_SEI_PAYLOAD`, `NV_ENC_TIME_CODE`), function table, codec / profile GUIDs (H.264, HEVC Main, HEVC Main 10) and constants (`NV_ENC_LEVEL_HEVC_*`, tier, CU size, `NV_ENC_BUFFER_FORMAT_YUV420_10BIT`, `NV_ENC_CAPS_SUPPORT_10BIT_ENCODE`, BT.2020 / PQ / HLG VUI codes) transcribed from `nvEncodeAPI.h`, NVIDIA Video Codec SDK, API 12.1 (https://developer.nvidia.com/video-codec-sdk) | MIT (Copyright (c) 2010-2023 NVIDIA Corporation; notice kept in the file header) |
 
+## Optional component built from source (not in the repository)
+
+| Component | Author | Source | Licence |
+|---|---|---|---|
+| Magnitude inference engine (`magnitude-inference`, separate process; pin in `packaging/magnitude-version.env`) | Magnitude AI Inc. | `https://github.com/magnitudedev/magnitude` @ `4df9fb680431bff13e954a5ccfa5dddc2f5b8a7c`, built unmodified by `scripts/dev/build-magnitude.sh`; not vendored, not yet in any package | Apache-2.0 (`packaging/linux/magnitude/LICENSE-Magnitude.txt`, `NOTICE-Magnitude.txt`); contains llama.cpp-derived code, MIT (The ggml authors) |
+
 ## Downloaded at runtime
 
 These files are never in the repository or the app bundle. CFA4 downloads them into the
