@@ -6,14 +6,15 @@
 //! - a plan exists only on the user's explicit command and only when the terms are accepted
 //!   (`Acceptances::needs_acceptance`); there is no automatic download;
 //! - a model whose source is gone is refused (the manager suggests a substitute instead);
-//! - the staged file is named by its SHA-256, never by the source's name;
+//! - the staged file is named by its SHA-256, never by the source's name; only the extension is kept
+//!   (ASCII letters and digits), because ONNX detection and modelscan need it;
 //! - a file already in the store is not downloaded again (one copy per hash, D4);
 //! - finishing runs the normal import steps (hash, format, structure, modelscan, quarantine);
 //!   a wrong hash leaves the store untouched.
 //!
 //! Resume: the downloader keeps its `.part` file and continues it on the next run of the same plan.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::acceptance::Acceptances;
 use crate::error::ModelError;
@@ -25,7 +26,7 @@ use crate::record::ModelRecord;
 /// One file the downloader must fetch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedFile {
-    /// Staging name: the SHA-256 of the file.
+    /// Staging name: the SHA-256 of the file, with the artifact's extension if it is a plain one.
     pub name: String,
     pub url: String,
     pub sha256: Sha256Hex,
@@ -44,6 +45,22 @@ pub struct DownloadPlan {
 /// A source file name that is safe to append to a base URL (unreserved characters only).
 fn url_safe(name: &str) -> bool {
     !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+/// The staging name of an artifact. ONNX has no magic number and modelscan picks its scanner by
+/// extension, so a bare hash would refuse every downloaded ONNX and unscanned pickle or HDF5 file.
+/// `.part` is left out: the downloader reserves it.
+fn staged_name(hash: &Sha256Hex, source_name: &str) -> String {
+    let ext = Path::new(source_name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .filter(|e| e.len() <= 16 && e.chars().all(|c| c.is_ascii_alphanumeric()))
+        .map(str::to_ascii_lowercase)
+        .filter(|e| e != "part");
+    match ext {
+        Some(ext) => format!("{}.{ext}", hash.as_str()),
+        None => hash.as_str().to_owned(),
+    }
 }
 
 /// Plans the download of `rec` into `store`, on the user's explicit command.
@@ -75,7 +92,7 @@ pub fn plan_download(rec: &ModelRecord, store: &StoreLocation, acceptances: &Acc
             }
             format!("{}{}", rec.source.url, a.file_name)
         };
-        files.push(PlannedFile { name: a.sha256.as_str().to_owned(), url, sha256: a.sha256.clone(), size: a.size_bytes });
+        files.push(PlannedFile { name: staged_name(&a.sha256, &a.file_name), url, sha256: a.sha256.clone(), size: a.size_bytes });
     }
     Ok(DownloadPlan { dir: store.staging_dir(), files })
 }
@@ -108,6 +125,8 @@ pub fn finish_download(
 mod tests {
     use super::*;
     use crate::acceptance::Scope;
+    use crate::format::ModelFormat;
+    use crate::import::ScanOutcome;
     use crate::license::LicenseText;
     use crate::record::tests::sample;
     use crate::state::SourceStatus;
@@ -126,7 +145,7 @@ mod tests {
         let plan = plan_download(&rec, &st, &Acceptances::new(), None).unwrap();
         assert_eq!(plan.dir, st.staging_dir());
         assert_eq!(plan.files.len(), 1);
-        assert_eq!(plan.files[0].name, "a".repeat(64));
+        assert_eq!(plan.files[0].name, format!("{}.onnx", "a".repeat(64)));
         assert_eq!(plan.files[0].url, "https://example.org/m");
     }
 
@@ -170,17 +189,58 @@ mod tests {
         let mut rec = sample("a/b");
         rec.artifacts[0].sha256 = h.clone();
         rec.artifacts[0].size_bytes = data.len() as u64;
-        rec.artifacts[0].format = crate::format::ModelFormat::Safetensors;
+        rec.artifacts[0].format = ModelFormat::Safetensors;
         let plan = plan_download(&rec, &st, &Acceptances::new(), None).unwrap();
         // The downloader wrote the wrong bytes: refused, store untouched.
-        std::fs::write(st.staging_dir().join(h.as_str()), b"other").unwrap();
+        let staged = st.staging_dir().join(&plan.files[0].name);
+        std::fs::write(&staged, b"other").unwrap();
         let out = finish_download(&st, &rec, &plan, None, &[]).unwrap();
         assert!(matches!(out[0], ImportOutcome::Refused { .. }));
         assert!(!st.store_path(&h).exists());
-        std::fs::write(st.staging_dir().join(h.as_str()), &data).unwrap();
+        std::fs::write(&staged, &data).unwrap();
         let out = finish_download(&st, &rec, &plan, None, &[]).unwrap();
         assert!(matches!(out[0], ImportOutcome::Installed { .. }), "{:?}", out[0]);
         // Now present: nothing left to download.
         assert!(plan_download(&rec, &st, &Acceptances::new(), None).unwrap().files.is_empty());
+    }
+
+    /// Plans `data` as the only artifact of a model called `file_name` and finishes the download.
+    fn download_one(tag: &str, file_name: &str, format: ModelFormat, data: &[u8], scanner: Option<&dyn Scanner>) -> ImportOutcome {
+        let st = store(tag);
+        let mut rec = sample("a/b");
+        rec.artifacts[0].file_name = file_name.into();
+        rec.artifacts[0].format = format;
+        rec.artifacts[0].sha256 = crate::hash::sha256_reader(data).unwrap().0;
+        rec.artifacts[0].size_bytes = data.len() as u64;
+        let plan = plan_download(&rec, &st, &Acceptances::new(), None).unwrap();
+        std::fs::write(st.staging_dir().join(&plan.files[0].name), data).unwrap();
+        finish_download(&st, &rec, &plan, scanner, &[]).unwrap().remove(0)
+    }
+
+    #[test]
+    fn a_downloaded_onnx_model_installs() {
+        let out = download_one("onnx", "model.ONNX", ModelFormat::Onnx, &[0x08, 0x07, 0x12, 0x00], None);
+        assert!(matches!(out, ImportOutcome::Installed { .. }), "{out:?}");
+    }
+
+    #[test]
+    fn a_downloaded_pickle_keeps_the_extension_the_scanner_selects_by() {
+        struct NeedsExtension;
+        impl Scanner for NeedsExtension {
+            fn scan(&self, path: &Path) -> ScanOutcome {
+                if path.extension().is_some_and(|e| e == "pt") { ScanOutcome::Clean } else { ScanOutcome::Unsupported }
+            }
+        }
+        let out = download_one("pickle", "weights.pt", ModelFormat::Pickle, &[0x80, 0x04, 0x95, 0x2e], Some(&NeedsExtension));
+        assert!(matches!(out, ImportOutcome::Installed { .. }), "{out:?}");
+    }
+
+    #[test]
+    fn only_a_plain_extension_reaches_the_staging_name() {
+        let h = Sha256Hex::parse(&"c".repeat(64)).unwrap();
+        for name in ["model", "model.part", "model.o-x", "model.\u{fc}x", "model.abcdefghijklmnopq", ".onnx"] {
+            assert_eq!(staged_name(&h, name), h.as_str(), "{name}");
+        }
+        assert_eq!(staged_name(&h, "a.b.Onnx"), format!("{}.onnx", h.as_str()));
     }
 }
