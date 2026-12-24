@@ -5191,3 +5191,10 @@ export.summary	Low	žema
 	Approve	Patvirtinti
 	Suggestion pending approval ({path}).	Pasiūlymas laukia patvirtinimo ({path}).
 	Decision recorded: {status}	Sprendimas įrašytas: {status}
+	Installed	Įdiegta
+	The list of installed models needs the PostgreSQL database.	Įdiegtų modelių sąrašui reikia PostgreSQL duomenų bazės.
+	No models recorded yet.	Kol kas neįregistruota nė vieno modelio.
+	Quarantined	Karantine
+	Update available	Yra naujinys
+	Incompatible	Nesuderinamas
+	Retired	Nebenaudojamas

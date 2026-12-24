@@ -5190,3 +5190,10 @@ export.summary	Low	matala
 	Approve	Hyväksy
 	Suggestion pending approval ({path}).	Ehdotus odottaa hyväksyntää ({path}).
 	Decision recorded: {status}	Päätös kirjattu: {status}
+	Installed	Asennetut
+	The list of installed models needs the PostgreSQL database.	Asennettujen mallien luettelo vaatii PostgreSQL-tietokannan.
+	No models recorded yet.	Malleja ei ole vielä kirjattu.
+	Quarantined	Karanteenissa
+	Update available	Päivitys saatavilla
+	Incompatible	Yhteensopimaton
+	Retired	Poistettu käytöstä

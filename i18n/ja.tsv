@@ -5197,3 +5197,10 @@
 	Approve	承認
 	Suggestion pending approval ({path}).	提案は承認待ちです（{path}）。
 	Decision recorded: {status}	判断を記録しました: {status}
+	Installed	インストール済み
+	The list of installed models needs the PostgreSQL database.	インストール済みモデルの一覧には PostgreSQL データベースが必要です。
+	No models recorded yet.	記録されたモデルはまだありません。
+	Quarantined	隔離中
+	Update available	更新があります
+	Incompatible	非互換
+	Retired	提供終了

@@ -3,6 +3,7 @@
 //! | command | what it does |
 //! |---|---|
 //! | `models.stores` | the model stores the user chose (root, free space) and the XDG path offered only as a suggestion |
+//! | `models.installed` | the models PostgreSQL records, with their files and the stores that hold them |
 //! | `models.chooseStore` | adds a store the user chose (must exist, be writable and have room); creates only the three areas under it |
 //! | `models.moveModel` | moves one stored model from one store to another, on the user's explicit command only |
 //! | `models.download` | downloads one model on the user's explicit command: plan (terms accepted, source alive, files not yet stored), `cfa4-fetch`, then the normal import steps (hash, format, modelscan, quarantine) |
@@ -46,6 +47,28 @@ pub struct SavedModels {
     pub acceptances: Vec<SavedAcceptance>,
 }
 
+/// One file of a recorded model, with the store roots that hold it.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledFile {
+    pub sha256: String,
+    pub file_name: String,
+    pub size_bytes: u64,
+    pub stores: Vec<String>,
+}
+
+/// One recorded model, as the database knows it.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledModel {
+    pub id: String,
+    pub family: String,
+    pub revision: String,
+    /// The model state's snake_case name (`installed`, `quarantined`, ...).
+    pub state: String,
+    pub files: Vec<InstalledFile>,
+}
+
 /// The persistent copy of the model manager's state (plan §12.3). The application wires in
 /// PostgreSQL (`cfa4-ai-store`, L5). The preferences stay the fallback: a failed write is reported
 /// by the implementation and never fails the user's command.
@@ -58,6 +81,8 @@ pub trait ModelJournal: Send + Sync {
     fn imported(&self, record: &ModelRecord, root: &str);
     /// One file moved between two stores.
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str);
+    /// The models the database records (not the removed ones).
+    fn list(&self) -> std::result::Result<Vec<InstalledModel>, String>;
 }
 
 /// Attaches the database: what it knows is added to the preferences (nothing is removed, the
@@ -144,6 +169,16 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
         .collect();
     let suggested = location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref());
     Ok(json!({"stores": rows, "chosen": !rows.is_empty(), "suggested": suggested.map(|p| p.to_string_lossy().to_string())}))
+}
+
+/// The recorded models (plan §12.3). Only the database keeps the records, so without it the list is
+/// empty and says so; nothing is guessed from the hash-named files of a store.
+fn installed(s: &mut Session, _: &Value) -> Result<Value> {
+    let Some(j) = &s.model_journal else {
+        return Ok(json!({"database": false, "models": []}));
+    };
+    let models = j.list().map_err(|e| bad("models.installed", e))?;
+    Ok(json!({"database": true, "models": models}))
 }
 
 fn choose(s: &mut Session, p: &Value) -> Result<Value> {
@@ -333,6 +368,7 @@ pub fn commands() -> Vec<CommandSpec> {
     let q = |id, label, params, run| CommandSpec { id, label, menu: &[], shortcut: None, params, enabled: always, run, journal: false };
     vec![
         q("models.stores", "Model Stores", "{}", list),
+        q("models.installed", "Installed Models", "{}", installed),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),
         q("models.moveModel", "Move Model Between Stores", r#"{"hash":sha256,"from":int,"to":int}"#, move_cmd),
         q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"acceptTerms":bool?,"wait":bool=false}"#, download),

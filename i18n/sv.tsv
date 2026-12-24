@@ -5190,3 +5190,10 @@ export.summary	Low	låg
 	Approve	Godkänn
 	Suggestion pending approval ({path}).	Förslaget väntar på godkännande ({path}).
 	Decision recorded: {status}	Beslut registrerat: {status}
+	Installed	Installerade
+	The list of installed models needs the PostgreSQL database.	Listan över installerade modeller kräver PostgreSQL-databasen.
+	No models recorded yet.	Inga modeller har registrerats än.
+	Quarantined	I karantän
+	Update available	Uppdatering tillgänglig
+	Incompatible	Inkompatibel
+	Retired	Utfasad

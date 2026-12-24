@@ -5226,3 +5226,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eliminado de
 	Approve	Aprobar
 	Suggestion pending approval ({path}).	Sugerencia pendiente de aprobación ({path}).
 	Decision recorded: {status}	Decisión registrada: {status}
+	Installed	Instalados
+	The list of installed models needs the PostgreSQL database.	La lista de modelos instalados necesita la base de datos PostgreSQL.
+	No models recorded yet.	Todavía no hay modelos registrados.
+	Quarantined	En cuarentena
+	Update available	Actualización disponible
+	Incompatible	Incompatible
+	Retired	Retirado

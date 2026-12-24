@@ -5190,3 +5190,10 @@ export.summary	Low	төмен
 	Approve	Бекіту
 	Suggestion pending approval ({path}).	Ұсыныс бекітуді күтуде ({path}).
 	Decision recorded: {status}	Шешім жазылды: {status}
+	Installed	Орнатылған
+	The list of installed models needs the PostgreSQL database.	Орнатылған модельдер тізімі үшін PostgreSQL дерекқоры қажет.
+	No models recorded yet.	Әзірге тіркелген модель жоқ.
+	Quarantined	Карантинде
+	Update available	Жаңарту қолжетімді
+	Incompatible	Үйлесімсіз
+	Retired	Пайдаланудан шығарылған

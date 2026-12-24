@@ -5188,3 +5188,10 @@ export.summary	Low	laag
 	Approve	Goedkeuren
 	Suggestion pending approval ({path}).	Suggestie wacht op goedkeuring ({path}).
 	Decision recorded: {status}	Beslissing vastgelegd: {status}
+	Installed	Geïnstalleerd
+	The list of installed models needs the PostgreSQL database.	Voor de lijst met geïnstalleerde modellen is de PostgreSQL-database nodig.
+	No models recorded yet.	Nog geen modellen geregistreerd.
+	Quarantined	In quarantaine
+	Update available	Update beschikbaar
+	Incompatible	Niet compatibel
+	Retired	Uitgefaseerd

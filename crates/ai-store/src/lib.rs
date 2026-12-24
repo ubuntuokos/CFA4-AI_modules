@@ -793,6 +793,14 @@ impl AiStore {
         Ok(self.with_artifacts(&rows).await?.pop())
     }
 
+    /// Every model that is not removed, by key (at most 1000), with its files.
+    pub async fn models(&self) -> Result<Vec<Model>, StoreError> {
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let sql = format!("SELECT {MODEL_COLS} FROM ai.model WHERE state <> 'removed' ORDER BY model_key LIMIT $1");
+        let rows = client.query(&sql, &[&MAX_ROWS]).await.map_err(cfa4_store::ext::postgres_error)?;
+        self.with_artifacts(&rows).await
+    }
+
     /// Change the state of a known model. `false`: unknown model.
     pub async fn set_model_state(&self, key: &str, state: &str) -> Result<bool, StoreError> {
         check_text("model key", key, 1, 128)?;

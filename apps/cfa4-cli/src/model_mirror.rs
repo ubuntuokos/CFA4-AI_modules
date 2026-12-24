@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use cfa4_ai_models::{Acceptance, ModelRecord, ModelState, Scope};
 use cfa4_ai_store::{AiStore, Artifact, ModelLicense, NewModel};
-use cfa4_engine::models::{ModelJournal, SavedAcceptance, SavedModels};
+use cfa4_engine::models::{InstalledFile, InstalledModel, ModelJournal, SavedAcceptance, SavedModels};
 use cfa4_store::{Store, StoreConfig};
 
 /// Longest a user's command waits for the database.
@@ -21,6 +21,7 @@ enum Change {
     Accepted(SavedAcceptance),
     Imported(Box<ModelRecord>, String),
     Moved(String, String, String),
+    List(Sender<Result<Vec<InstalledModel>, String>>),
 }
 
 type Job = (Change, Sender<Result<(), String>>);
@@ -119,8 +120,27 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
             let from = store_id(ai, &from).await?;
             ai.clear_placement(&sha256, &from).await.map_err(db)?;
         }
+        Change::List(answer) => {
+            let _ = answer.send(list_models(ai).await);
+        }
     }
     Ok(())
+}
+
+async fn list_models(ai: &AiStore) -> Result<Vec<InstalledModel>, String> {
+    let db = |e: cfa4_store::StoreError| e.to_string();
+    let roots: std::collections::HashMap<String, String> = ai.stores().await.map_err(db)?.into_iter().map(|s| (s.id, s.root)).collect();
+    let mut out = Vec::new();
+    for m in ai.models().await.map_err(db)? {
+        let m = m.model;
+        let mut files = Vec::with_capacity(m.artifacts.len());
+        for a in m.artifacts {
+            let stores = ai.placements(&a.sha256).await.map_err(db)?.iter().filter_map(|id| roots.get(id).cloned()).collect();
+            files.push(InstalledFile { sha256: a.sha256, file_name: a.file_name, size_bytes: u64::try_from(a.size_bytes).unwrap_or(0), stores });
+        }
+        out.push(InstalledModel { id: m.key, family: m.family, revision: m.revision, state: m.state, files });
+    }
+    Ok(out)
 }
 
 async fn load(ai: &AiStore) -> Result<SavedModels, String> {
@@ -185,6 +205,12 @@ impl ModelJournal for ModelMirror {
     }
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str) {
         self.write(Change::Moved(sha256.to_owned(), from_root.to_owned(), to_root.to_owned()));
+    }
+    fn list(&self) -> Result<Vec<InstalledModel>, String> {
+        let (answer_tx, answer_rx) = channel();
+        let (reply_tx, _reply_rx) = channel();
+        self.tx.send((Change::List(answer_tx), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
+        answer_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
     }
 }
 
@@ -280,6 +306,10 @@ mod tests {
         assert_eq!(stores.iter().map(|s| s.root.as_str()).collect::<Vec<_>>(), ["/srv/a", "/srv/b"]);
         let placed = rt.block_on(ai.placements(&"a".repeat(64))).expect("placements");
         assert_eq!(placed, [stores[1].id.clone()]);
+        let listed = mirror.list().expect("list");
+        assert_eq!(listed.len(), 1);
+        assert_eq!((listed[0].id.as_str(), listed[0].state.as_str()), ("openai/whisper-tiny", "installed"));
+        assert_eq!(listed[0].files[0].stores, ["/srv/b"]);
         drop(mirror);
         let (_again, saved) = ModelMirror::start(db.config(), Duration::from_secs(20)).expect("a second session");
         assert_eq!(saved.stores, ["/srv/a", "/srv/b"]);

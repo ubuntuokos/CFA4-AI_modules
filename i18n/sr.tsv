@@ -5188,3 +5188,10 @@ export.summary	Low	низак
 	Approve	Одобри
 	Suggestion pending approval ({path}).	Предлог чека одобрење ({path}).
 	Decision recorded: {status}	Одлука забележена: {status}
+	Installed	Инсталирано
+	The list of installed models needs the PostgreSQL database.	За списак инсталираних модела потребна је база података PostgreSQL.
+	No models recorded yet.	Још нема забележених модела.
+	Quarantined	У карантину
+	Update available	Доступно ажурирање
+	Incompatible	Некомпатибилно
+	Retired	Повучено из употребе

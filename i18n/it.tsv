@@ -5188,3 +5188,10 @@
 	Approve	Approva
 	Suggestion pending approval ({path}).	Suggerimento in attesa di approvazione ({path}).
 	Decision recorded: {status}	Decisione registrata: {status}
+	Installed	Installati
+	The list of installed models needs the PostgreSQL database.	L’elenco dei modelli installati richiede il database PostgreSQL.
+	No models recorded yet.	Nessun modello ancora registrato.
+	Quarantined	In quarantena
+	Update available	Aggiornamento disponibile
+	Incompatible	Incompatibile
+	Retired	Ritirato

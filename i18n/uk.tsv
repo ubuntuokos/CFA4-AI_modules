@@ -5171,3 +5171,10 @@
 	Approve	Затвердити
 	Suggestion pending approval ({path}).	Пропозиція очікує затвердження ({path}).
 	Decision recorded: {status}	Рішення записано: {status}
+	Installed	Встановлені
+	The list of installed models needs the PostgreSQL database.	Для списку встановлених моделей потрібна база даних PostgreSQL.
+	No models recorded yet.	Ще немає записаних моделей.
+	Quarantined	У карантині
+	Update available	Доступне оновлення
+	Incompatible	Несумісна
+	Retired	Виведена з ужитку

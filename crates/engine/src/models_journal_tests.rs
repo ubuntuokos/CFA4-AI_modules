@@ -6,7 +6,7 @@ use cfa4_ai_models::{Acceptance, ModelRecord, Scope};
 use serde_json::json;
 
 use crate::Session;
-use crate::models::{ModelJournal, SavedAcceptance, SavedModels, attach_journal};
+use crate::models::{InstalledModel, ModelJournal, SavedAcceptance, SavedModels, attach_journal};
 
 #[derive(Default)]
 struct Fake(Mutex<Vec<String>>);
@@ -32,6 +32,9 @@ impl ModelJournal for Fake {
     }
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str) {
         self.push(format!("moved {sha256} {from_root} {to_root}"));
+    }
+    fn list(&self) -> Result<Vec<InstalledModel>, String> {
+        Ok(vec![InstalledModel { id: "a/b".into(), family: "f".into(), revision: "v1".into(), state: "installed".into(), files: Vec::new() }])
     }
 }
 
@@ -72,4 +75,14 @@ fn choosing_a_store_is_written_once() {
     s.execute("models.chooseStore", json!({"path": root})).unwrap();
     assert_eq!(journal.take(), [format!("store {root}")]);
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn installed_says_when_there_is_no_database() {
+    let mut s = Session::default();
+    let none = s.execute("models.installed", json!({})).unwrap();
+    assert_eq!(none, json!({"database": false, "models": []}));
+    attach_journal(&mut s, Arc::new(Fake::default()), SavedModels::default()).unwrap();
+    let some = s.execute("models.installed", json!({})).unwrap();
+    assert_eq!((&some["database"], &some["models"][0]["id"]), (&json!(true), &json!("a/b")));
 }

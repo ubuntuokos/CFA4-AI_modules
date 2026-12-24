@@ -5190,3 +5190,10 @@ export.summary	Low	χαμηλή
 	Approve	Έγκριση
 	Suggestion pending approval ({path}).	Η πρόταση εκκρεμεί για έγκριση ({path}).
 	Decision recorded: {status}	Η απόφαση καταγράφηκε: {status}
+	Installed	Εγκατεστημένα
+	The list of installed models needs the PostgreSQL database.	Η λίστα των εγκατεστημένων μοντέλων χρειάζεται τη βάση δεδομένων PostgreSQL.
+	No models recorded yet.	Δεν έχουν καταγραφεί ακόμη μοντέλα.
+	Quarantined	Σε καραντίνα
+	Update available	Υπάρχει διαθέσιμη ενημέρωση
+	Incompatible	Μη συμβατό
+	Retired	Αποσυρμένο

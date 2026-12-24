@@ -5191,3 +5191,10 @@ export.summary	Low	ниско
 	Approve	Одобри
 	Suggestion pending approval ({path}).	Предложението чака одобрение ({path}).
 	Decision recorded: {status}	Решението е записано: {status}
+	Installed	Инсталирани
+	The list of installed models needs the PostgreSQL database.	За списъка с инсталирани модели е нужна базата данни PostgreSQL.
+	No models recorded yet.	Все още няма записани модели.
+	Quarantined	Под карантина
+	Update available	Налична актуализация
+	Incompatible	Несъвместим
+	Retired	Изведен от употреба

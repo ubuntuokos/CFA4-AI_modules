@@ -5186,3 +5186,10 @@
 	Approve	批准
 	Suggestion pending approval ({path}).	建议等待批准（{path}）。
 	Decision recorded: {status}	已记录决定：{status}
+	Installed	已安装
+	The list of installed models needs the PostgreSQL database.	已安装模型列表需要 PostgreSQL 数据库。
+	No models recorded yet.	尚未记录任何模型。
+	Quarantined	已隔离
+	Update available	有可用更新
+	Incompatible	不兼容
+	Retired	已停用

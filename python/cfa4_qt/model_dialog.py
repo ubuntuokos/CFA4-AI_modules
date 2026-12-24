@@ -55,6 +55,19 @@ def verdict_text(verdict: Any) -> str:
     return tr("Unknown model: no verdict.")
 
 
+def state_text(state: Any) -> str:
+    """A recorded model state as a word; an unknown one is shown as it is."""
+    words = {
+        "installed": tr("Installed"),
+        "quarantined": tr("Quarantined"),
+        "update_available": tr("Update available"),
+        "incompatible": tr("Incompatible"),
+        "retired": tr("Retired"),
+        "blocked": tr("Blocked"),
+    }
+    return words.get(str(state), str(state))
+
+
 class ModelManagerDialog(QDialog):
     def __init__(self, win: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -157,6 +170,9 @@ class ModelManagerDialog(QDialog):
         self._build_downloads(downloads_tab)
         self.tabs.addTab(catalog_tab, tr("Catalog"))
         self.tabs.addTab(downloads_tab, tr("Download"))
+        installed_tab = QWidget()
+        self._build_installed(installed_tab)
+        self.tabs.addTab(installed_tab, tr("Installed"))
         self.tabs.addTab(fit_tab, tr("Compatibility"))
         self.tabs.addTab(storage_tab, tr("Storage"))
 
@@ -204,6 +220,60 @@ class ModelManagerDialog(QDialog):
         self.catalog_info.setWordWrap(True)
         v.addWidget(self.catalog_info)
         self._catalog_rows: list[dict[str, Any]] = []
+
+    def _build_installed(self, tab: QWidget) -> None:
+        """The models the database records (``models.installed``). Choosing one fills the move form."""
+        v = QVBoxLayout(tab)
+        self.installed_list = QListWidget()
+        self.installed_list.setObjectName("modelManager.installed.list")
+        self.installed_list.currentRowChanged.connect(self._pick_installed)
+        v.addWidget(self.installed_list, 1)
+        self.installed_info = QLabel("")
+        self.installed_info.setObjectName("modelManager.installed.info")
+        self.installed_info.setWordWrap(True)
+        v.addWidget(self.installed_info)
+        self.installed_refresh = QPushButton(tr("Refresh"))
+        self.installed_refresh.setObjectName("modelManager.installed.refresh")
+        self.installed_refresh.clicked.connect(self.run_installed)
+        v.addWidget(self.installed_refresh)
+        self._installed: list[dict[str, Any]] = []
+
+    def run_installed(self) -> None:
+        self.engine.execute("models.installed", {}, on_reply=self._got_installed, on_error=self._failed)
+
+    def _got_installed(self, reply: Any, _blob: bytes | None) -> None:
+        r = reply if isinstance(reply, dict) else {}
+        # one row per file: a file is what can be moved
+        self._installed = [
+            {"model": m, "file": f}
+            for m in r.get("models", [])
+            if isinstance(m, dict)
+            for f in m.get("files", [])
+            if isinstance(f, dict)
+        ]
+        self.installed_list.clear()
+        for row in self._installed:
+            m, f = row["model"], row["file"]
+            stores = ", ".join(str(s) for s in f.get("stores", []))
+            size = round(int(f.get("sizeBytes") or 0) / GIB, 2)
+            line = f"{m.get('id', '')}  {f.get('fileName', '')}  {size} GB  {state_text(m.get('state'))}"
+            self.installed_list.addItem(f"{line}  {stores}" if stores else line)
+        if not r.get("database"):
+            self.installed_info.setText(tr("The list of installed models needs the PostgreSQL database."))
+        elif not self._installed:
+            self.installed_info.setText(tr("No models recorded yet."))
+        else:
+            self.installed_info.setText("")
+
+    def _pick_installed(self, row: int) -> None:
+        if not 0 <= row < len(self._installed):
+            return
+        f = self._installed[row]["file"]
+        self.model_hash.setText(str(f.get("sha256", "")))
+        roots = f.get("stores") or []
+        for s in self._stores:
+            if roots and s.get("root") == roots[0]:
+                self.source.setCurrentIndex(self.source.findData(s.get("index")))
 
     def _build_downloads(self, tab: QWidget) -> None:
         """The download jobs of ``models.download`` (plan 6f, E2b): the lap only reads ``jobs.list`` and cancels with ``jobs.cancel``."""
@@ -318,6 +388,7 @@ class ModelManagerDialog(QDialog):
     def refresh(self) -> None:
         self.engine.execute("models.stores", {}, on_reply=self._got_stores, on_error=self._failed)
         self.run_downloads_refresh()
+        self.run_installed()
 
     def _got_stores(self, reply: Any, _blob: bytes | None) -> None:
         reply = reply if isinstance(reply, dict) else {}
@@ -415,6 +486,7 @@ class ModelManagerDialog(QDialog):
             "catalogPath": self.catalog_path.text(),
             "catalogSearch": self.catalog_text.text(),
             "catalog": [str(e.get("upstreamId", "")) for e in self._catalog_rows],
+            "installed": [str(r["model"].get("id", "")) for r in self._installed],
         }
 
     def set_ui_state(self, patch: dict[str, Any]) -> None:
