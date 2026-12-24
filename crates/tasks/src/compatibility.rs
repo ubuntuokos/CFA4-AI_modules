@@ -229,7 +229,7 @@ impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
             report.gate(CompatibilityGate::GpuRole, GateStatus::Passed, format!("effective role: {role:?}"));
         }
 
-        if display_protected && requirements.requires_gpu {
+        if display_protected {
             if requirements.allow_display_gpu_compute {
                 report.gate(
                     CompatibilityGate::DisplayProtection,
@@ -243,8 +243,6 @@ impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
                     format!("device {} is display-protected; compute requires explicit user approval (allow_display_gpu_compute)", device.id),
                 ));
             }
-        } else if display_protected {
-            report.gate(CompatibilityGate::DisplayProtection, GateStatus::Passed, format!("device {} keeps its display protection", device.id));
         } else {
             report.gate(CompatibilityGate::DisplayProtection, GateStatus::Passed, "no display protection needed");
         }
@@ -286,7 +284,11 @@ impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
             (CompatibilityGate::Runtime, "runtime", device.runtime_version.as_deref(), technology.min_runtime_version.as_deref()),
         ] {
             let Some(min) = minimum else {
-                report.gate(gate, GateStatus::Passed, format!("{label} version is not restricted"));
+                if actual.is_none() {
+                    report.gate(gate, GateStatus::Warning, format!("{label} version is unknown"));
+                } else {
+                    report.gate(gate, GateStatus::Passed, format!("{label} version is not restricted"));
+                }
                 continue;
             };
             match actual {
@@ -528,6 +530,41 @@ impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
     }
 }
 
+fn preferred_device(requirements: &TaskRequirements, device_id: &str) -> bool {
+    matches!(&requirements.user_device_selection, UserDeviceSelection::Preferred(ids) if ids.iter().any(|id| id == device_id))
+}
+
+fn report_suitability(report: &CompatibilityReport) -> u8 {
+    if report.is_auto_selectable() {
+        2
+    } else if report.result == CompatibilityResult::Validated {
+        1
+    } else {
+        0
+    }
+}
+
+/// Precision for the plan: an explicit requirement is evaluated as-is; otherwise
+/// pick a value declared by both technology and device. `None` means both
+/// declared non-empty but disjoint precision sets.
+fn select_precision(requirements: &TaskRequirements, technology: &TechnologyDescriptor, device: &DeviceProfile) -> Option<String> {
+    if let Some(precision) = &requirements.required_precision {
+        return Some(precision.clone());
+    }
+    let tech = &technology.supported_precisions;
+    let dev = &device.compute.supported_precisions;
+    if tech.is_empty() && dev.is_empty() {
+        return Some("unknown".to_string());
+    }
+    if tech.is_empty() {
+        return dev.first().cloned();
+    }
+    if dev.is_empty() {
+        return tech.first().cloned();
+    }
+    tech.iter().find(|p| dev.iter().any(|d| d.eq_ignore_ascii_case(p))).cloned()
+}
+
 /// Default execution planner (plan §6.1, §6.3). It evaluates candidates against
 /// devices with [`CapabilityCompatibilityEvaluator`], prefers an auto-selectable
 /// validated combination, and falls back to an explicitly approvable
@@ -544,27 +581,41 @@ impl ExecutionPlanner for DefaultExecutionPlanner {
         devices: &[DeviceProfile],
     ) -> Result<ExecutionPlan, RuntimeError> {
         let evaluator = CapabilityCompatibilityEvaluator;
-        let mut best: Option<(&TechnologyDescriptor, &DeviceProfile, CompatibilityReport)> = None;
+        let mut best: Option<(&TechnologyDescriptor, &DeviceProfile, CompatibilityReport, String)> = None;
         let mut rejected: Vec<String> = Vec::new();
 
         for technology in candidates {
             for device in devices {
-                let report = evaluator.evaluate(technology, Some(device), requirements).await?;
+                let Some(precision) = select_precision(requirements, technology, device) else {
+                    rejected.push(format!("{} on {}: no precision supported by both technology and device", technology.id, device.id));
+                    continue;
+                };
+                let mut candidate_requirements = requirements.clone();
+                candidate_requirements.required_precision = Some(precision.clone());
+                let report = evaluator.evaluate(technology, Some(device), &candidate_requirements).await?;
                 if !matches!(report.result, CompatibilityResult::Validated | CompatibilityResult::Experimental) {
                     rejected.push(format!("{} on {}: {:?}", technology.id, device.id, report.result));
                     continue;
                 }
                 let better = match &best {
                     None => true,
-                    Some((_, _, current)) => report.is_auto_selectable() && !current.is_auto_selectable(),
+                    Some((_, current_device, current, _)) => {
+                        let rank = report_suitability(&report);
+                        let current_rank = report_suitability(current);
+                        if rank != current_rank {
+                            rank > current_rank
+                        } else {
+                            preferred_device(requirements, &device.id) && !preferred_device(requirements, &current_device.id)
+                        }
+                    }
                 };
                 if better {
-                    best = Some((technology, device, report));
+                    best = Some((technology, device, report, precision));
                 }
             }
         }
 
-        let Some((technology, device, report)) = best else {
+        let Some((technology, device, report, precision)) = best else {
             return Err(RuntimeError::ResourceRejected(format!(
                 "no compatible execution plan; rejected: {}",
                 if rejected.is_empty() { "none".to_string() } else { rejected.join("; ") }
@@ -572,8 +623,6 @@ impl ExecutionPlanner for DefaultExecutionPlanner {
         };
 
         let role = report.role.unwrap_or_else(|| device.effective_role());
-        let precision =
-            requirements.required_precision.clone().or_else(|| technology.supported_precisions.first().cloned()).unwrap_or_else(|| "unknown".to_string());
         let quality_status = report.validation_evidence.as_ref().map(|e| e.status).unwrap_or(TechnologyStatus::Discovered);
         let fallback = devices
             .iter()
@@ -860,6 +909,26 @@ mod tests {
         let mut unknown_access = a4000.clone();
         unknown_access.driver_access_mode = DriverAccessMode::Unknown;
         assert_eq!(evaluate(&tech, Some(&unknown_access), &requirements(None)).await.result, CompatibilityResult::Experimental);
+
+        let mut no_min_tech = descriptor(sm86());
+        no_min_tech.min_driver_version = None;
+        no_min_tech.min_runtime_version = None;
+        no_min_tech.validation_evidence.push(evidence(&a4000));
+        let report = evaluate(&no_min_tech, Some(&a4000), &requirements(None)).await;
+        assert_eq!(report.result, CompatibilityResult::Validated, "known versions need no minimum");
+
+        let mut unknown_versions = a4000.clone();
+        unknown_versions.driver_version = None;
+        unknown_versions.runtime_version = None;
+        let mut unknown_evidence = evidence(&unknown_versions);
+        unknown_evidence.driver_version = None;
+        unknown_evidence.runtime_version = None;
+        let mut no_min_unknown = no_min_tech.clone();
+        no_min_unknown.validation_evidence = vec![unknown_evidence];
+        let report = evaluate(&no_min_unknown, Some(&unknown_versions), &requirements(None)).await;
+        assert_eq!(report.result, CompatibilityResult::Experimental, "unknown version without minimum stays unvalidated");
+        assert!(report.gates.iter().any(|g| g.gate == CompatibilityGate::Driver && g.status == GateStatus::Warning));
+        assert!(report.gates.iter().any(|g| g.gate == CompatibilityGate::Runtime && g.status == GateStatus::Warning));
     }
 
     #[tokio::test]
@@ -885,6 +954,15 @@ mod tests {
         role_req.role_assignments = vec![DeviceRoleAssignment { device_id: compute_role.id.clone(), role: GpuRole::Display }];
         let report = evaluate(&tech, Some(&compute_role), &role_req).await;
         assert_eq!(report.result, CompatibilityResult::Unsupported, "explicit Display role protects the GPU");
+
+        let mut no_gpu_requirement = requirements(None);
+        no_gpu_requirement.requires_gpu = false;
+        let report = evaluate(&tech, Some(&a1000), &no_gpu_requirement).await;
+        assert_eq!(report.result, CompatibilityResult::Unsupported, "display protection does not depend on requires_gpu");
+        assert!(report.reasons.iter().any(|r| r.contains("display-protected")));
+        no_gpu_requirement.allow_display_gpu_compute = true;
+        let report = evaluate(&tech, Some(&a1000), &no_gpu_requirement).await;
+        assert_eq!(report.result, CompatibilityResult::Experimental);
     }
 
     #[tokio::test]
@@ -1028,5 +1106,36 @@ mod tests {
         assert!(plan.requires_user_approval);
         assert!(plan.fallback_plan.is_some(), "CPU fallback is offered with a user notice");
         assert!(plan.fallback_plan.as_ref().is_some_and(|f| f.requires_user_notice));
+    }
+
+    #[tokio::test]
+    async fn planner_selects_shared_precision_and_rejects_disjoint_declarations() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let mut tech = descriptor(sm86());
+        tech.supported_precisions = vec!["fp8".into(), "fp16".into()];
+        let req = requirements(None);
+
+        let plan = DefaultExecutionPlanner.plan(&req, std::slice::from_ref(&tech), std::slice::from_ref(&a4000)).await.unwrap();
+        assert_eq!(plan.kernel_selection.precision, "fp16", "sm_86 profile supports fp16, not fp8");
+
+        let mut disjoint = tech;
+        disjoint.supported_precisions = vec!["fp8".into()];
+        let error = DefaultExecutionPlanner.plan(&req, std::slice::from_ref(&disjoint), std::slice::from_ref(&a4000)).await.unwrap_err();
+        assert!(matches!(error, RuntimeError::ResourceRejected(_)), "no shared precision yields no plan");
+    }
+
+    #[tokio::test]
+    async fn planner_prefers_listed_device_on_equal_suitability() {
+        let a = gpu("GPU-A", Vendor::Nvidia, 8, 6);
+        let b = gpu("GPU-B", Vendor::Nvidia, 8, 6);
+        let tech = descriptor(sm86());
+        let mut req = requirements(None);
+        req.user_device_selection = UserDeviceSelection::Preferred(vec![a.id.clone()]);
+
+        for order in [vec![b.clone(), a.clone()], vec![a.clone(), b.clone()]] {
+            let plan = DefaultExecutionPlanner.plan(&req, std::slice::from_ref(&tech), &order).await.unwrap();
+            assert_eq!(plan.selected_devices, vec![a.id.clone()], "preferred device wins independent of evaluation order");
+            assert!(plan.requires_user_approval, "Experimental result keeps its approval flag");
+        }
     }
 }

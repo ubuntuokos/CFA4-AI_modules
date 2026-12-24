@@ -160,7 +160,7 @@ pub fn gpu_memory_root(root: &Path, nodes: &[String]) -> (Vec<GpuMemory>, Vec<St
     for node in nodes {
         let device_dir = drm.join(node).join("device");
         let pci = fs::canonicalize(&device_dir).ok();
-        let drives_display = pci.as_ref().and_then(|pci| displays.iter().find(|(p, _)| p == pci).map(|(_, connected)| *connected));
+        let drives_display = pci.as_ref().and_then(|pci| displays.iter().find(|(p, _)| p == pci).and_then(|(_, connected)| *connected));
         out.push(GpuMemory {
             node: node.clone(),
             vram_total_bytes: read_u64(&device_dir.join("mem_info_vram_total")),
@@ -173,8 +173,9 @@ pub fn gpu_memory_root(root: &Path, nodes: &[String]) -> (Vec<GpuMemory>, Vec<St
 }
 
 /// Per PCI device (canonical path): whether any of its connectors is connected. Only devices
-/// with at least one connector entry appear.
-fn connectors(drm: &Path, notes: &mut Vec<String>) -> Vec<(PathBuf, bool)> {
+/// with at least one connector entry appear. A connector whose status cannot be read makes
+/// the device unknown unless another connector is known to be connected.
+fn connectors(drm: &Path, notes: &mut Vec<String>) -> Vec<(PathBuf, Option<bool>)> {
     let entries = match fs::read_dir(drm) {
         Ok(entries) => entries,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
@@ -183,7 +184,7 @@ fn connectors(drm: &Path, notes: &mut Vec<String>) -> Vec<(PathBuf, bool)> {
             return Vec::new();
         }
     };
-    let mut out: Vec<(PathBuf, bool)> = Vec::new();
+    let mut out: Vec<(PathBuf, Option<bool>)> = Vec::new();
     for (seen, entry) in entries.flatten().enumerate() {
         if seen >= MAX_DRM_ENTRIES {
             notes.push(format!("{}: more than {MAX_DRM_ENTRIES} entries, the rest are left out", drm.display()));
@@ -205,9 +206,15 @@ fn connectors(drm: &Path, notes: &mut Vec<String>) -> Vec<(PathBuf, bool)> {
         let Ok(pci) = fs::canonicalize(drm.join(card).join("device")) else {
             continue;
         };
-        let connected = read_text(&drm.join(&name).join("status")).is_some_and(|s| s.trim() == "connected");
+        let connected = read_text(&drm.join(&name).join("status")).map(|s| s.trim() == "connected");
         match out.iter_mut().find(|(p, _)| *p == pci) {
-            Some((_, any)) => *any |= connected,
+            Some((_, any)) => {
+                *any = match (*any, connected) {
+                    (Some(true), _) | (_, Some(true)) => Some(true),
+                    (Some(false), Some(false)) => Some(false),
+                    _ => None,
+                };
+            }
             None => out.push((pci, connected)),
         }
     }
@@ -325,6 +332,17 @@ mod tests {
         let nv = mem.get(1).unwrap();
         assert_eq!((nv.vram_total_bytes, nv.vram_used_bytes, nv.drives_display), (None, None, None), "unknown, not zero");
         assert_eq!(nv.vram_free_bytes(), None);
+    }
+
+    #[test]
+    fn unreadable_connector_status_keeps_display_unknown() {
+        let sys = FakeSys::new("connector-unknown").unwrap();
+        sys.gpu("0000:03:00.0", "renderD128", "card0", &[]).unwrap();
+        sys.connector("card0-DP-1", "disconnected\n").unwrap();
+        std::fs::create_dir_all(sys.root.join("sys/class/drm/card0-HDMI-A-1")).unwrap();
+        let inv = vec!["renderD128".to_string()];
+        let (mem, _) = gpu_memory_root(&sys.root, &inv);
+        assert_eq!(mem[0].drives_display, None, "an unreadable connector keeps the display state unknown");
     }
 
     #[test]

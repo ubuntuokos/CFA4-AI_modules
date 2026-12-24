@@ -3,7 +3,7 @@
 //! Loads `libnvidia-ml.so.1` at run time through `libloading` (no NVML headers or
 //! SDK at build time, no `unsafe` outside this module) and reads what the driver
 //! publishes: name, UUID, PCI bus id, VRAM total/free, temperature, power use, GPU
-//! utilization, CUDA compute capability, display activity, virtualization mode, MIG
+//! utilization, CUDA compute capability, physical display connection, virtualization mode, MIG
 //! mode, the system driver version and the CUDA driver API version.
 //!
 //! Every field is optional: a failed NVML call leaves that field `None` ("unknown"),
@@ -72,7 +72,7 @@ type GetUtilization = unsafe extern "C" fn(*mut c_void, *mut NvmlUtilization) ->
 type GetCompute = unsafe extern "C" fn(*mut c_void, *mut i32, *mut i32) -> i32;
 type GetPci = unsafe extern "C" fn(*mut c_void, *mut NvmlPciInfo) -> i32;
 type GetDriver = unsafe extern "C" fn(*mut c_char, u32) -> i32;
-type GetDisplayActive = unsafe extern "C" fn(*mut c_void, *mut u32) -> i32;
+type GetDisplayMode = unsafe extern "C" fn(*mut c_void, *mut u32) -> i32;
 type GetVirtualizationMode = unsafe extern "C" fn(*mut c_void, *mut u32) -> i32;
 type GetMigMode = unsafe extern "C" fn(*mut c_void, *mut u32, *mut u32) -> i32;
 type GetCudaDriverVersion = unsafe extern "C" fn(*mut i32) -> i32;
@@ -146,7 +146,7 @@ pub fn probe() -> Result<NvmlProbe, HardwareDiscoveryError> {
         let get_compute: GetCompute = sym!(library, "nvmlDeviceGetCudaComputeCapability", GetCompute);
         let get_pci: GetPci = sym!(library, "nvmlDeviceGetPciInfo_v2", GetPci);
         let get_driver: GetDriver = sym!(library, "nvmlSystemGetDriverVersion", GetDriver);
-        let get_display: GetDisplayActive = sym!(library, "nvmlDeviceGetDisplayActive", GetDisplayActive);
+        let get_display_mode: GetDisplayMode = sym!(library, "nvmlDeviceGetDisplayMode", GetDisplayMode);
         let get_virtualization: GetVirtualizationMode = sym!(library, "nvmlDeviceGetVirtualizationMode", GetVirtualizationMode);
         let get_mig_mode: GetMigMode = sym!(library, "nvmlDeviceGetMigMode", GetMigMode);
         let get_cuda_version: GetCudaDriverVersion = sym!(library, "nvmlSystemGetCudaDriverVersion_v2", GetCudaDriverVersion);
@@ -202,7 +202,7 @@ pub fn probe() -> Result<NvmlProbe, HardwareDiscoveryError> {
             let pci_bus_id = ok(get_pci(handle, &mut pci), ()).and_then(|()| format_pci_bus_id(&pci));
 
             let mut display = 0u32;
-            let display_attached = ok(get_display(handle, &mut display), display != 0);
+            let display_attached = ok(get_display_mode(handle, &mut display), display != 0);
 
             let mut virtual_mode = 0u32;
             let virtualization_mode = ok(get_virtualization(handle, &mut virtual_mode), virtualization_mode(virtual_mode));
