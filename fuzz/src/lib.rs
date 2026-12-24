@@ -231,6 +231,55 @@ pub fn ai_provider_nvidia(data: &[u8]) {
     let _ = cfa4_ai_provider_nvidia::Snapshot::parse(data, 0);
 }
 
+/// `cfa4-ai-service` request handling (AC-10): the HTTP reader on the raw bytes, then, with the
+/// first byte choosing method and route, the JSON routes on the rest as an authorised request
+/// against the scripted mock runtime (no inference engine, no network).
+pub fn ai_service_request(data: &[u8]) {
+    use cfa4_ai_model_registry::LocalModelRegistry;
+    use cfa4_ai_runtime_api::mock::{MockRuntime, StreamScript};
+    use cfa4_ai_service::{
+        api::Service,
+        server::{Request, read_request},
+    };
+    use std::sync::OnceLock;
+    const ROUTES: [(&str, &str); 13] = [
+        ("GET", "/health"),
+        ("GET", "/v1/status"),
+        ("POST", "/v1/runtime/start"),
+        ("POST", "/v1/runtime/stop"),
+        ("GET", "/v1/devices"),
+        ("GET", "/v1/models"),
+        ("POST", "/v1/models/register"),
+        ("POST", "/v1/models/load"),
+        ("POST", "/v1/models/unload"),
+        ("POST", "/v1/models/accept-license"),
+        ("POST", "/v1/infer"),
+        ("POST", "/v1/cancel"),
+        ("PUT", "/v1/nothing"),
+    ];
+    static SERVICE: OnceLock<Option<(tokio::runtime::Runtime, Service)>> = OnceLock::new();
+    let _ = read_request(data, "fuzz-token");
+    let Some((sel, body)) = data.split_first() else { return };
+    let Some((_, svc)) = SERVICE
+        .get_or_init(|| {
+            let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().ok()?;
+            let svc = Service {
+                runtime: Arc::new(MockRuntime::new(StreamScript::Complete)),
+                registry: Arc::new(LocalModelRegistry::new()),
+                accept_license: Arc::new(|_: &str| Ok(())),
+                rt: rt.handle().clone(),
+            };
+            Some((rt, svc))
+        })
+        .as_ref()
+    else {
+        return;
+    };
+    let (method, path) = ROUTES[usize::from(*sel) % ROUTES.len()];
+    let body = body.get(..body.len().min(64 * 1024)).unwrap_or_default().to_vec();
+    let _ = svc.handle(&Request { method: method.to_owned(), path: path.to_owned(), body, authorised: true });
+}
+
 pub fn heif(data: &[u8]) {
     let _ = cfa4_heif::parse(data);
 }
@@ -1104,6 +1153,7 @@ pub const TARGETS: &[(&str, &str, Target)] = &[
     ("speex", "cfa4-speex", speex),
     ("cfb", "cfa4-cfb", cfb),
     ("ai_provider_nvidia", "cfa4-ai-provider-nvidia", ai_provider_nvidia),
+    ("ai_service_request", "cfa4-ai-service", ai_service_request),
     ("heif", "cfa4-heif", heif),
     ("dcp", "cfa4-dcp", dcp),
     ("iab", "cfa4-iab", iab),

@@ -6,7 +6,7 @@
 //! It handles numbers (cardinals, ordinals, negatives, decimals), money (`$`, `€`,
 //! `£`), percent, years, clock times, dates, phone-like digit groups, common
 //! abbreviations, acronyms and the `&`/`+`/`@`/`#`/`/` symbols — English
-//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`], [`Lang::De`], [`Lang::Nl`], [`Lang::Pl`], [`Lang::Ru`] and [`Lang::Uk`] have their own passes (`hu.rs`, `de.rs`, `nl.rs`, `pl.rs`, `ru.rs`, `uk.rs`; the
+//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`], [`Lang::De`], [`Lang::Nl`], [`Lang::Pl`], [`Lang::Ru`], [`Lang::Uk`] and [`Lang::Tr`] have their own passes (`hu.rs`, `de.rs`, `nl.rs`, `pl.rs`, `ru.rs`, `uk.rs`, `tr.rs`; the
 //! Hungarian G2P is still to come, NY-2).
 //!
 //! This crate is the first stage of the text pipeline; the grapheme-to-phoneme step
@@ -28,6 +28,7 @@ mod normalize;
 pub mod phonemize;
 mod pl;
 mod ru;
+mod tr;
 mod uk;
 pub use espeak::{
     DEFAULT_TIMEOUT as ESPEAK_DEFAULT_TIMEOUT, EspeakError, MAX_SENTENCE_BYTES as ESPEAK_MAX_SENTENCE_BYTES, phonemize_sentence as espeak_phonemize_sentence,
