@@ -5198,3 +5198,82 @@ export.summary	Low	დაბალი
 	Update available	ხელმისაწვდომია განახლება
 	Incompatible	შეუთავსებელი
 	Retired	ხმარებიდან ამოღებული
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB თავისუფალია)
+	Add to selection	არჩევანში დამატება
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	პირველ რიგში ამ პაკეტის ზუსტი ასლი ინახება საქაღალდეში {snapshot} ჰეშების მანიფესტითა და შეკეთების ჟურნალით. 
+	Apply Effect	ეფექტის გამოყენება
+	Area selection	არეალის არჩევა
+	CPU cores:	CPU-ს ბირთვები:
+	Catalog	კატალოგი
+	Catalog imported: {n} entries.	კატალოგი იმპორტირებულია: {n} ჩანაწერი.
+	Check fit	შესაბამისობის შემოწმება
+	Choose the model store	აირჩიეთ მოდელების საცავი
+	Choose two stores first.	ჯერ აირჩიეთ ორი საცავი.
+	Combination	კომბინაცია
+	Compatibility	თავსებადობა
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	დააკავშირეთ MIDI კონტროლერი ან ShuttlePRO, რომ მის ღილაკებს ბრძანებები მიანიჭოთ.
+	Ctrl	Ctrl
+	Deselect	არჩევის მოხსნა
+	Enter a model name first.	ჯერ შეიყვანეთ მოდელის სახელი.
+	Enter or browse for a folder first.	ჯერ შეიყვანეთ საქაღალდე ან მოძებნეთ.
+	From store:	საცავიდან:
+	GPU memory (0 = no GPU):	GPU-ს მეხსიერება (0 = GPU-ს გარეშე):
+	Import snapshot	სნეპშოტის იმპორტი
+	Language model fit	ენობრივი მოდელის შესაბამისობა
+	Meta	Meta
+	Model Manager	მოდელების მმართველი
+	Model Manager…	მოდელების მმართველი…
+	Model moved.	მოდელი გადატანილია.
+	Model store added.	მოდელების საცავი დაემატა.
+	Model stores	მოდელების საცავები
+	Model:	მოდელი:
+	Move a model	მოდელის გადატანა
+	Multi-button gesture	მრავალღილაკიანი ჟესტი
+	No assignments yet.	მინიჭებები ჯერ არ არის.
+	No catalog imported yet.	კატალოგი ჯერ არ არის იმპორტირებული.
+	No model store chosen yet: imports and downloads are refused until you choose one.	მოდელების საცავი არჩეული არ არის: იმპორტი და ჩამოტვირთვები უარყოფილია, სანამ არ აირჩევთ.
+	Not applicable (not a language model).	არ გამოიყენება (არ არის ენობრივი მოდელი).
+	On release	აშვებისას
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	აირჩიეთ ბრძანება (ან მიქსერის არხი ფეიდერისთვის ან ღილისთვის), დააჭირეთ „სწავლას“, შემდეგ დააჭირეთ ღილაკს ან გადაწიეთ კონტროლი ნახევარზე მეტად. „OK“ ინახავს მინიჭებებს.
+	Press or move a control on the controller…	დააჭირეთ ან გადაადგილეთ კონტროლერის ელემენტი…
+	RAM:	RAM:
+	Rocker	საქანელა გადამრთველი
+	SHA-256 of the model file	მოდელის ფაილის SHA-256
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	აჩვენებს კონტროლერების ყველა MIDI შეტყობინებას მისვლისთანავე, რათა შემოწმდეს, აგზავნის თუ არა კონტროლერი და რას აგზავნის. MIDI Clock და Active Sensing გამოტოვებულია.
+	Storage	საცავი
+	Suggested: {path}	შემოთავაზებული: {path}
+	To store:	საცავში:
+	Unknown model: no verdict.	უცნობი მოდელი: დასკვნა არ არის.
+	Use this folder	ამ საქაღალდის გამოყენება
+	Wheel	ბორბალი
+	Wheel down	ბორბალი ქვემოთ
+	Wheel left	ბორბალი მარცხნივ
+	Wheel right	ბორბალი მარჯვნივ
+	Wheel up	ბორბალი ზემოთ
+	after	შემდეგ
+	area	არეალი
+	gesture	ჟესტი
+	rocker	საქანელა გადამრთველი
+	selection	არჩევანი
+	wheel	ბორბალი
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, მუშაობს რეჟიმში {mode}, დაახლოებით {tps} ტოკენი/წმ, საჭიროა {mem} GB
+skills.error	AUDIT_UNAVAILABLE	აუდიტის ჟურნალში ჩაწერა შეუძლებელია, ამიტომ მოქმედება ვერ სრულდება.
+skills.error	SCANNER_MISSING	უსაფრთხოების სკანერი დაყენებული არ არის; სკანირება არ შესრულებულა.
+skills.error	SKILLQA_BAD_ARGUMENTS	არასწორი პარამეტრები.
+skills.error	SKILLQA_INTERNAL	სკილის შემოწმების შიდა შეცდომა.
+skills.error	SKILLQA_OUTPUT_INVALID	სკილის შემოწმების გამოსავალი არასწორია და არ მიიღება.
+skills.error	SKILLQA_POLICY_INVALID	ხარისხის კარიბჭის წესების ფაილი არასწორია.
+skills.error	SKILLQA_REVIEW_INVALID	განხილვის სერტიფიკატი არასწორია.
+skills.error	SKILLQA_TIMEOUT	სკილის შემოწმებამ დროის ლიმიტი გადააჭარბა.
+skills.error	SKILL_AMBIGUOUS_ID	იდენტიფიკატორი რამდენიმე სკილს ემთხვევა; მიუთითეთ მეტი.
+skills.error	SKILL_BAD_TRANSITION	ეს მოქმედება მიმდინარე მდგომარეობიდან დაუშვებელია.
+skills.error	SKILL_BLOCKED	ხარისხის კარიბჭემ სკილი დაბლოკა; მისი გააქტიურება შეუძლებელია.
+skills.error	SKILL_CONFIRM_REQUIRED	მოქმედებას აშკარა დადასტურება სჭირდება.
+skills.error	SKILL_INVALID_ARCHIVE	სკილის პაკეტი არასწორია ან წაუკითხავია.
+skills.error	SKILL_IO_ERROR	ფაილური ოპერაცია ვერ შესრულდა სკილის მართვისას.
+skills.error	SKILL_LIMIT_EXCEEDED	სკილი აჭარბებს დაშვებულ ზომას ან ფაილების რაოდენობას.
+skills.error	SKILL_NOT_FOUND	სკილი ვერ მოიძებნა.
+skills.error	SKILL_PATH_ESCAPE	სკილი თავისი დირექტორიიდან გავიდოდა (აკრძალული გზა ან სიმბოლური ბმული).
+skills.error	SKILL_UNKNOWN_ID	რეესტრში ამ იდენტიფიკატორით სკილი არ არის.

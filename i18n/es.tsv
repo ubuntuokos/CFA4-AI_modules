@@ -5233,3 +5233,67 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eliminado de
 	Update available	Actualización disponible
 	Incompatible	Incompatible
 	Retired	Retirado
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB libres)
+	Add to selection	Añadir a la selección
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Primero se guarda una copia exacta de este paquete en {snapshot}, con un manifiesto de hashes y un registro de reparación. 
+	Apply Effect	Aplicar efecto
+	Area selection	Selección de área
+	CPU cores:	Núcleos de CPU:
+	Catalog	Catálogo
+	Catalog imported: {n} entries.	Catálogo importado: {n} entradas.
+	Check fit	Comprobar ajuste
+	Choose the model store	Elegir el almacén de modelos
+	Choose two stores first.	Elige primero dos almacenes.
+	Combination	Combinación
+	Compatibility	Compatibilidad
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Conecta un controlador MIDI o un ShuttlePRO para asignar comandos a sus botones.
+	Ctrl	Ctrl
+	Deselect	Deseleccionar
+	Enter a model name first.	Introduce primero un nombre de modelo.
+	Enter or browse for a folder first.	Introduce o busca primero una carpeta.
+	From store:	Desde el almacén:
+	GPU memory (0 = no GPU):	Memoria de GPU (0 = sin GPU):
+	Import snapshot	Importar instantánea
+	Language model fit	Ajuste del modelo de lenguaje
+	Meta	Meta
+	Model Manager	Gestor de modelos
+	Model Manager…	Gestor de modelos…
+	Model moved.	Modelo movido.
+	Model store added.	Almacén de modelos añadido.
+	Model stores	Almacenes de modelos
+	Model:	Modelo:
+	Move a model	Mover un modelo
+	Multi-button gesture	Gesto de varios botones
+	No assignments yet.	Aún no hay asignaciones.
+	No catalog imported yet.	Aún no se ha importado ningún catálogo.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Aún no se ha elegido ningún almacén de modelos: las importaciones y descargas se rechazan hasta que elijas uno.
+	Not applicable (not a language model).	No aplicable (no es un modelo de lenguaje).
+	On release	Al soltar
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Elige un comando (o una tira del mezclador para un fader o un potenciómetro), pulsa Aprender y luego pulsa el botón o mueve el control más allá de la mitad. Aceptar guarda las asignaciones.
+	Press or move a control on the controller…	Pulsa o mueve un control del controlador…
+	RAM:	RAM:
+	Rocker	Basculante
+	SHA-256 of the model file	SHA-256 del archivo del modelo
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Muestra cada mensaje MIDI de los controladores al llegar, para comprobar si un controlador envía y qué envía. MIDI Clock y Active Sensing se omiten.
+	Storage	Almacenamiento
+	Suggested: {path}	Sugerido: {path}
+	To store:	Al almacén:
+	Unknown model: no verdict.	Modelo desconocido: sin veredicto.
+	Use this folder	Usar esta carpeta
+	Wheel	Rueda
+	Wheel down	Rueda hacia abajo
+	Wheel left	Rueda hacia la izquierda
+	Wheel right	Rueda hacia la derecha
+	Wheel up	Rueda hacia arriba
+	after	después
+	area	área
+	gesture	gesto
+	rocker	basculante
+	selection	selección
+	wheel	rueda
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, se ejecuta en {mode}, unos {tps} tokens/s, necesita {mem} GB
+export.summary	High	Alta
+export.summary	Low	Baja
+export.summary	Medium	Media
