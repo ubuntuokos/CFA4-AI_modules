@@ -173,3 +173,32 @@ fn the_binary_needs_a_strong_token_listens_on_loopback_and_stops_with_stdin() {
     drop(child.stdin.take());
     assert!(child.wait().is_ok());
 }
+
+/// AC-10: the request reader answers every hostile byte string with `Ok` or `Err`, never a panic,
+/// and the limits hold (the same function the `ai_service_request` fuzz target drives).
+#[test]
+fn the_request_reader_survives_hostile_bytes_and_keeps_its_limits() {
+    let read = |bytes: &[u8]| server::read_request(bytes, TOKEN);
+    let ok = read(format!("GET /v1/status HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\nContent-Length: 2\r\n\r\n{{}}").as_bytes()).unwrap();
+    assert!(ok.authorised && ok.body == b"{}");
+    assert!(!read(b"GET /v1/status HTTP/1.1\r\nAuthorization: Bearer wrong\r\n\r\n").unwrap().authorised);
+    for bad in [
+        &b""[..],
+        b"\r\n\r\n",
+        b"GET\r\n\r\n",
+        b"GET x HTTP/1.1\r\n\r\n",
+        b"GET /x FTP/1.0\r\n\r\n",
+        b"GET /x HTTP/1.1\r\nno-colon\r\n\r\n",
+        b"GET /x HTTP/1.1\r\nContent-Length: -1\r\n\r\n",
+        b"GET /x HTTP/1.1\r\nContent-Length: 99999999999999999999\r\n\r\n",
+        b"POST /x HTTP/1.1\r\nContent-Length: 10\r\n\r\nshort",
+        b"POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n",
+        b"\xff\xfe\x00\x80 /x HTTP/1.1\r\n\r\n",
+    ] {
+        assert!(read(bad).is_err(), "{bad:?}");
+    }
+    let too_big = format!("POST /x HTTP/1.1\r\nContent-Length: {}\r\n\r\n", server::MAX_BODY_BYTES + 1);
+    assert_eq!(read(too_big.as_bytes()).unwrap_err().0, 413);
+    let long_header = format!("GET /x HTTP/1.1\r\nX: {}\r\n\r\n", "a".repeat(server::MAX_HEADER_BYTES));
+    assert_eq!(read(long_header.as_bytes()).unwrap_err().0, 431);
+}
