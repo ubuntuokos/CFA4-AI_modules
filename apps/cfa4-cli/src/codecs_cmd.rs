@@ -252,6 +252,7 @@ const NOT_CODECS: &[&str] = &[
     "metrics",
     "mi",
     "ai-align",
+    "workforce-ai",
     "ai-onnx-worker",
     "llm-worker",
     "audio-pipeline",

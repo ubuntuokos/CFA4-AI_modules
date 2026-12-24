@@ -23,6 +23,7 @@
 
 pub mod backend;
 pub mod cache;
+pub mod ctx;
 pub mod dbtoml;
 pub mod ext;
 pub mod listen;
@@ -407,6 +408,8 @@ pub mod testdb;
 #[cfg(test)]
 mod pg2_gate;
 
+#[cfg(test)]
+mod ctx_log_tests;
 #[cfg(test)]
 mod ctx_schema_tests;
 

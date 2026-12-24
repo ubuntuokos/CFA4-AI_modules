@@ -190,6 +190,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("ai-runtime-api", 2),
     ("ai-jobs", 2),
     ("workforce", 2),
+    ("workforce-ai", 4),
     ("camera-ai", 2),
     ("ai-workers", 3),
     ("ai-onnx-worker", 4),

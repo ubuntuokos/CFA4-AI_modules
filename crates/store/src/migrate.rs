@@ -448,6 +448,69 @@ ALTER TABLE ai.model_artifact ADD CONSTRAINT model_artifact_format_check
     CHECK (format IN ('onnx', 'safetensors', 'gguf', 'pickle', 'hdf5', 'unknown'));
 "#,
     },
+    Step {
+        version: 7,
+        // CFA4-NVIDIA-BUILD-MODEL-MANAGER-001 F2-a (plan 1.6, 6g): (1) several revisions of a model are
+        // several rows: `model_key` becomes `<ModelId>@<revision>` (the id never holds `@`; a row with
+        // an empty revision keeps its key), so a new revision no longer overwrites the old one;
+        // (2) `ai.verification`: what a check found, with what the source claimed kept apart from what
+        // CFA4 measured; (3) `ai.model_event`: the state history, append-only (no UPDATE or DELETE,
+        // and it has no foreign key, so the history outlives a removed model); (4) the link of a
+        // catalogue entry to a model: set only by a user action, it carries no URL and no hash, and it
+        // has no foreign key to the catalogue, so a catalogue refresh does not drop it.
+        up: r#"
+ALTER TABLE ai.model DROP CONSTRAINT model_model_key_check;
+ALTER TABLE ai.model ADD CONSTRAINT model_model_key_check CHECK (length(model_key) BETWEEN 1 AND 257);
+UPDATE ai.model SET model_key = model_key || '@' || revision WHERE revision <> '' AND position('@' IN model_key) = 0;
+CREATE TABLE ai.verification (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    model_id uuid NOT NULL REFERENCES ai.model (id) ON DELETE CASCADE,
+    sha256 text CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    kind text NOT NULL CHECK (kind IN ('hash', 'format', 'manifest', 'license', 'compatibility')),
+    result text NOT NULL CHECK (result IN ('pass', 'fail', 'unknown')),
+    -- what the source states (NULL = it states nothing) and what CFA4 measured (NULL = not measured)
+    claimed text CHECK (length(claimed) <= 1024),
+    measured text CHECK (length(measured) <= 1024),
+    detail text NOT NULL DEFAULT '' CHECK (length(detail) <= 1024),
+    checked_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX verification_model ON ai.verification (model_id);
+CREATE TABLE ai.model_event (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    model_key text NOT NULL CHECK (length(model_key) BETWEEN 1 AND 257),
+    from_state text CHECK (from_state IN ('discovered', 'installable', 'approved', 'acquiring', 'paused', 'verifying', 'installed',
+        'update_available', 'incompatible', 'blocked', 'quarantined', 'retired', 'removing', 'removed')),
+    to_state text NOT NULL CHECK (to_state IN ('discovered', 'installable', 'approved', 'acquiring', 'paused', 'verifying', 'installed',
+        'update_available', 'incompatible', 'blocked', 'quarantined', 'retired', 'removing', 'removed')),
+    reason text NOT NULL DEFAULT '' CHECK (length(reason) <= 256),
+    at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX model_event_key ON ai.model_event (model_key, id);
+CREATE FUNCTION ai.model_event_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.model_event is append-only'; END $$;
+CREATE TRIGGER model_event_append_only BEFORE UPDATE OR DELETE ON ai.model_event
+    FOR EACH ROW EXECUTE FUNCTION ai.model_event_append_only();
+CREATE TABLE ai.provider_entry_model (
+    provider text NOT NULL CHECK (provider ~ '^[a-z][a-z0-9_]{0,63}$'),
+    upstream_id text NOT NULL CHECK (length(upstream_id) BETWEEN 1 AND 128),
+    version text NOT NULL DEFAULT '' CHECK (length(version) <= 128),
+    model_id uuid NOT NULL REFERENCES ai.model (id) ON DELETE CASCADE,
+    linked_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (provider, upstream_id, version)
+);
+CREATE INDEX provider_entry_model_model ON ai.provider_entry_model (model_id);
+"#,
+        // Fails (and so rolls back) when two revisions of one model exist: the old key shape cannot hold both.
+        down: r#"
+DROP TABLE ai.provider_entry_model;
+DROP TABLE ai.model_event;
+DROP FUNCTION ai.model_event_append_only();
+DROP TABLE ai.verification;
+UPDATE ai.model SET model_key = split_part(model_key, '@', 1) WHERE revision <> '' AND position('@' IN model_key) > 0;
+ALTER TABLE ai.model DROP CONSTRAINT model_model_key_check;
+ALTER TABLE ai.model ADD CONSTRAINT model_model_key_check CHECK (length(model_key) BETWEEN 1 AND 128);
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

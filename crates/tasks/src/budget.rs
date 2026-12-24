@@ -9,10 +9,12 @@
 //!
 //! GPUs (ADR-0008 §3):
 //! - a GPU whose VRAM is unknown gets no budget (unknown is never enough);
-//! - a GPU that drives a display, or whose display use is unknown, gets no budget when a usable
-//!   GPU known to drive no display exists; otherwise only if the user allows it
-//!   ([`BudgetSettings::allow_display_gpu`]);
-//! - the user may restrict heavy work to some GPUs ([`BudgetSettings::gpus`]).
+//! - a GPU that drives a display, or whose display use is unknown, gets no budget unless the user
+//!   turned it on; a GPU known to drive no display gets one unless the user turned it off
+//!   ([`BudgetSettings::ai_gpus`], CFA4-ADAPTIVE-CAPABILITY-001 §8.3). The manager still prefers
+//!   the GPUs that drive no display.
+
+use std::collections::BTreeMap;
 
 use cfa4_route::Vendor;
 use serde::{Deserialize, Serialize};
@@ -35,22 +37,14 @@ pub struct BudgetSettings {
     pub cpu_reserve_milli: u64,
     /// VRAM kept free on every GPU (driver, compositor, other programs).
     pub vram_reserve_bytes: u64,
-    /// Let heavy work use a GPU that drives a display when it is the only usable one.
-    pub allow_display_gpu: bool,
-    /// Only these render nodes take heavy work. `None`: every usable GPU.
-    pub gpus: Option<Vec<String>>,
+    /// The user's per-card switch, keyed by [`GpuNominal::ai_key`] (PCI address and device id):
+    /// `true` on, `false` off, no entry: not set.
+    pub ai_gpus: BTreeMap<String, bool>,
 }
 
 impl Default for BudgetSettings {
     fn default() -> Self {
-        BudgetSettings {
-            ram_reserve_bytes: None,
-            ram_limit_bytes: None,
-            cpu_reserve_milli: 1000,
-            vram_reserve_bytes: 512 * MIB,
-            allow_display_gpu: false,
-            gpus: None,
-        }
+        BudgetSettings { ram_reserve_bytes: None, ram_limit_bytes: None, cpu_reserve_milli: 1000, vram_reserve_bytes: 512 * MIB, ai_gpus: BTreeMap::new() }
     }
 }
 
@@ -65,6 +59,9 @@ pub struct GpuBudget {
     pub vram_bytes: u64,
     /// Kept free on the card, also against other programs' current use.
     pub vram_reserve_bytes: u64,
+    /// It drives a display, or its display use is unknown: taken only when no other card can.
+    #[serde(default)]
+    pub display: bool,
 }
 
 /// Why a GPU got no budget.
@@ -81,7 +78,8 @@ pub enum GpuExcluded {
     DisplayUnknown {
         node: String,
     },
-    NotSelected {
+    /// The user turned it off.
+    TurnedOff {
         node: String,
     },
     TooSmall {
@@ -114,32 +112,33 @@ impl Budget {
         let cpu_milli = nominal.cpus_effective_milli().map(|c| c.saturating_sub(settings.cpu_reserve_milli));
 
         let mut excluded = Vec::new();
-        let mut usable = Vec::new();
+        let mut gpus = Vec::new();
         for gpu in &nominal.gpus {
-            if settings.gpus.as_ref().is_some_and(|only| !only.contains(&gpu.node)) {
-                excluded.push(GpuExcluded::NotSelected { node: gpu.node.clone() });
+            let node = || gpu.node.clone();
+            let set = gpu.ai_key().and_then(|k| settings.ai_gpus.get(&k).copied());
+            if set == Some(false) {
+                excluded.push(GpuExcluded::TurnedOff { node: node() });
                 continue;
             }
             let Some(total) = gpu.vram_total_bytes else {
-                excluded.push(GpuExcluded::VramUnknown { node: gpu.node.clone() });
+                excluded.push(GpuExcluded::VramUnknown { node: node() });
                 continue;
             };
             let vram = total.saturating_sub(settings.vram_reserve_bytes);
             if vram == 0 {
-                excluded.push(GpuExcluded::TooSmall { node: gpu.node.clone(), vram_bytes: total });
+                excluded.push(GpuExcluded::TooSmall { node: node(), vram_bytes: total });
                 continue;
             }
-            usable.push((gpu, vram));
-        }
-        let has_headless = usable.iter().any(|(g, _)| g.drives_display == Some(false));
-        let mut gpus = Vec::new();
-        for (gpu, vram) in usable {
-            if gpu.drives_display != Some(false) && (has_headless || !settings.allow_display_gpu) {
-                let node = gpu.node.clone();
-                excluded.push(if gpu.drives_display.is_none() { GpuExcluded::DisplayUnknown { node } } else { GpuExcluded::DrivesDisplay { node } });
+            let display = gpu.drives_display != Some(false);
+            if display && set != Some(true) {
+                excluded.push(if gpu.drives_display.is_none() {
+                    GpuExcluded::DisplayUnknown { node: node() }
+                } else {
+                    GpuExcluded::DrivesDisplay { node: node() }
+                });
                 continue;
             }
-            gpus.push(GpuBudget { node: gpu.node.clone(), vendor: Some(gpu.vendor), vram_bytes: vram, vram_reserve_bytes: settings.vram_reserve_bytes });
+            gpus.push(GpuBudget { node: node(), vendor: Some(gpu.vendor), vram_bytes: vram, vram_reserve_bytes: settings.vram_reserve_bytes, display });
         }
         Budget { ram_bytes, ram_reserve_bytes: ram_reserve, cpu_milli, gpus, excluded }
     }
@@ -155,7 +154,15 @@ mod tests {
     use crate::resources::GpuNominal;
 
     fn gpu(node: &str, vram_gib: Option<u64>, display: Option<bool>) -> GpuNominal {
-        GpuNominal { node: node.into(), vendor: Vendor::Nvidia, driver: "nvidia".into(), vram_total_bytes: vram_gib.map(|g| g * GIB), drives_display: display }
+        GpuNominal {
+            node: node.into(),
+            vendor: Vendor::Nvidia,
+            driver: "nvidia".into(),
+            vram_total_bytes: vram_gib.map(|g| g * GIB),
+            drives_display: display,
+            pci: None,
+            pci_id: None,
+        }
     }
 
     #[test]
@@ -175,42 +182,72 @@ mod tests {
         assert_eq!(b.cpu_milli, Some(7000));
         assert_eq!(
             b.gpus,
-            vec![GpuBudget { node: "renderD129".into(), vendor: Some(Vendor::Nvidia), vram_bytes: 16 * GIB - 512 * MIB, vram_reserve_bytes: 512 * MIB }]
+            vec![GpuBudget {
+                node: "renderD129".into(),
+                vendor: Some(Vendor::Nvidia),
+                vram_bytes: 16 * GIB - 512 * MIB,
+                vram_reserve_bytes: 512 * MIB,
+                display: false
+            }]
         );
         assert_eq!(b.excluded, vec![GpuExcluded::DrivesDisplay { node: "renderD128".into() }]);
     }
 
-    #[test]
-    fn a_single_display_gpu_needs_the_users_permission() {
-        let n = Nominal { ram_physical_bytes: Some(32 * GIB), gpus: vec![gpu("renderD128", Some(12), Some(true))], ..Nominal::default() };
-        assert!(Budget::new(&n, &BudgetSettings::default()).gpus.is_empty());
-        let allowed = Budget::new(&n, &BudgetSettings { allow_display_gpu: true, ..BudgetSettings::default() });
-        assert_eq!(allowed.gpus.first().map(|g| g.node.as_str()), Some("renderD128"));
-        assert_eq!(allowed.ram_reserve_bytes, 32 * GIB / 10);
+    fn card(node: &str, vram_gib: Option<u64>, display: Option<bool>, bus: u8) -> GpuNominal {
+        GpuNominal { pci: Some(format!("0000:{bus:02x}:00.0")), pci_id: Some("10de:24b0".into()), ..gpu(node, vram_gib, display) }
+    }
+
+    fn switched(entries: &[(&GpuNominal, bool)]) -> BudgetSettings {
+        BudgetSettings { ai_gpus: entries.iter().filter_map(|(g, on)| Some((g.ai_key()?, *on))).collect(), ..BudgetSettings::default() }
+    }
+
+    fn nodes(b: &Budget) -> Vec<&str> {
+        b.gpus.iter().map(|g| g.node.as_str()).collect()
     }
 
     #[test]
-    fn unknown_vram_and_user_selection_exclude_with_reasons() {
-        let n = Nominal {
-            gpus: vec![gpu("renderD128", None, None), gpu("renderD129", Some(12), Some(false)), gpu("renderD130", Some(24), Some(false))],
-            ..Nominal::default()
-        };
-        let b = Budget::new(&n, &BudgetSettings { gpus: Some(vec!["renderD128".into(), "renderD129".into()]), ..BudgetSettings::default() });
-        assert_eq!(b.gpus.iter().map(|g| g.node.as_str()).collect::<Vec<_>>(), vec!["renderD129"]);
-        assert_eq!(b.excluded, vec![GpuExcluded::VramUnknown { node: "renderD128".into() }, GpuExcluded::NotSelected { node: "renderD130".into() }]);
+    fn every_cell_of_the_switch_table() {
+        let headless = card("renderD128", Some(16), Some(false), 1);
+        for display in [Some(true), None] {
+            let shown = card("renderD129", Some(12), display, 2);
+            let n = Nominal { gpus: vec![headless.clone(), shown.clone()], ..Nominal::default() };
+            let why = if display.is_none() {
+                GpuExcluded::DisplayUnknown { node: "renderD129".into() }
+            } else {
+                GpuExcluded::DrivesDisplay { node: "renderD129".into() }
+            };
+            // not set
+            let b = Budget::new(&n, &BudgetSettings::default());
+            assert_eq!((nodes(&b), &b.excluded), (vec!["renderD128"], &vec![why]));
+            // on: the display card too, although there is a headless one
+            let b = Budget::new(&n, &switched(&[(&headless, true), (&shown, true)]));
+            assert_eq!(nodes(&b), vec!["renderD128", "renderD129"]);
+            assert_eq!(b.gpus.iter().map(|g| g.display).collect::<Vec<_>>(), vec![false, true]);
+            // off
+            let b = Budget::new(&n, &switched(&[(&headless, false), (&shown, false)]));
+            assert!(b.gpus.is_empty());
+            assert_eq!(b.excluded, vec![GpuExcluded::TurnedOff { node: "renderD128".into() }, GpuExcluded::TurnedOff { node: "renderD129".into() }]);
+        }
+    }
+
+    #[test]
+    fn the_setting_stays_with_the_card_not_the_slot_or_the_node() {
+        let old = card("renderD128", Some(12), Some(true), 7);
+        let s = switched(&[(&old, true)]);
+        let renamed = GpuNominal { node: "renderD130".into(), ..old.clone() };
+        assert_eq!(nodes(&Budget::new(&Nominal { gpus: vec![renamed], ..Nominal::default() }, &s)), vec!["renderD130"]);
+        let swapped = GpuNominal { pci_id: Some("10de:2204".into()), ..old.clone() };
+        assert!(Budget::new(&Nominal { gpus: vec![swapped], ..Nominal::default() }, &s).gpus.is_empty());
+        let unreadable = GpuNominal { pci: None, ..old };
+        assert!(Budget::new(&Nominal { gpus: vec![unreadable], ..Nominal::default() }, &s).gpus.is_empty());
+    }
+
+    #[test]
+    fn unknown_vram_excludes_even_when_turned_on() {
+        let c = card("renderD128", None, Some(false), 1);
+        let b = Budget::new(&Nominal { gpus: vec![c.clone()], ..Nominal::default() }, &switched(&[(&c, true)]));
+        assert_eq!(b.excluded, vec![GpuExcluded::VramUnknown { node: "renderD128".into() }]);
         assert_eq!((b.ram_bytes, b.cpu_milli), (None, None), "unknown RAM and CPUs promise nothing");
-    }
-
-    #[test]
-    fn unknown_display_use_counts_as_a_display() {
-        let n = Nominal { gpus: vec![gpu("renderD128", Some(12), None), gpu("renderD129", Some(12), Some(false))], ..Nominal::default() };
-        let b = Budget::new(&n, &BudgetSettings::default());
-        assert_eq!(b.gpus.iter().map(|g| g.node.as_str()).collect::<Vec<_>>(), vec!["renderD129"]);
-        assert_eq!(b.excluded, vec![GpuExcluded::DisplayUnknown { node: "renderD128".into() }]);
-        // alone, it needs the user's permission like a display card
-        let alone = Nominal { gpus: vec![gpu("renderD128", Some(12), None)], ..Nominal::default() };
-        assert!(Budget::new(&alone, &BudgetSettings::default()).gpus.is_empty());
-        assert_eq!(Budget::new(&alone, &BudgetSettings { allow_display_gpu: true, ..BudgetSettings::default() }).gpus.len(), 1);
     }
 
     #[test]
@@ -226,8 +263,8 @@ mod tests {
 
     #[test]
     fn settings_are_serde_with_defaults() {
-        let s: BudgetSettings = serde_json::from_str(r#"{"allowDisplayGpu":true}"#).unwrap();
-        assert!(s.allow_display_gpu);
+        let s: BudgetSettings = serde_json::from_str(r#"{"aiGpus":{"0000:01:00.0/10de:24b0":true}}"#).unwrap();
+        assert_eq!(s.ai_gpus.get("0000:01:00.0/10de:24b0"), Some(&true));
         assert_eq!(s.cpu_reserve_milli, 1000);
     }
 }
