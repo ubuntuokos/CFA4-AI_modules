@@ -11,4 +11,6 @@
 
 `manifest` (CFA4-MODEL-MANAGER-001 13.3): reads the installed workers' TOML manifests from `<prefix>/share/cfa4/workers` and `$XDG_DATA_HOME/cfa4/workers` (the packaged one wins a repeated `capability.id` + `impl`), at most 256 files of 1 MiB; a bad one is skipped with its reason; nothing is run or downloaded. `models.catalog.list` shows them under `installed`.
 
+`route` (13.3): the `RoutePort` of `cfa4-ai-jobs`. Every installed implementation of a capability gets a reason code (language, model via `prepare_model`, a dry run of the ACS planner over its validated paths), in a fixed order without a score; a pinned one that cannot run gets no substitute; `Selection::record` is the job's `route_decision` (at most 64 KiB). A manifest without validated `paths` is never assumed to fit. It runs, reserves and downloads nothing.
+
 Not in F3: persistence, the `cfa4-ai-models` catalogue and download, real load/unload (needs a local GGUF and the engine; Blocked until a model is supplied).

@@ -13,6 +13,7 @@
 //! Every `inspect` re-hashes the file so a same-size overwrite cannot hide behind a cached digest.
 
 pub mod manifest;
+pub mod route;
 
 use std::collections::BTreeMap;
 use std::path::Path;
