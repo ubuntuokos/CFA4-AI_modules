@@ -319,3 +319,12 @@ Sorrend: kiadás (legújabb elöl), azon belül kategória, majd PR-szám. A „
 | 0.11.0 | #2368 | docs: add SonarCloud and CodeRabbit badges to README | F | kihagy: csak SonarCloud-refaktor | kézi port | – | – | lezárva |
 | 0.11.0 | #2594 | Skip CodeRabbit reviews on Dependabot PRs | F | kihagy: upstream CI és kiadási folyamat | tisztán | – | – | lezárva |
 | 0.11.0 | #2763 | README: the app icon above the title | F | kihagy: upstream dokumentáció / közösség | kézi port | – | – | lezárva |
+
+## U1 biztonsági javítások az editorból (2026-12-24)
+
+István jóváhagyásával (2026-12-24) a CFA4-editor #1671 19 biztonsági javítása (U1-A1, U1-A2) átvéve. A teljes
+`v0.15.0..v0.21.1` osztályozás a CFA4-editor `docs/upstream/upstream-sync.md` fájljában van.
+
+| Upstream PR | Állapot |
+| --- | --- |
+| #1716, #2954, #3680, #4047, #4048, #4049, #4101, #4110, #4121, #4140, #4186, #4191, #4199, #4200, #4203, #4211, #4214, #4263, #4264 | átvéve |

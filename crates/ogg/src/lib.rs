@@ -207,8 +207,32 @@ struct Partial {
     prefix: Vec<u8>,
 }
 
+/// Memory budget for the packet lists `open` builds, in bytes (256 MiB; about 4.8 million packets).
+/// Zero-length packets cost one lacing byte each in the file but a whole [`Packet`] in memory, so
+/// without a bound a small hostile file could make `open` allocate about fifty times its own size.
+///
+/// The budget is global: it is shared by all logical bitstreams of the file. It counts each audio
+/// [`Packet`] struct plus its `parts` entries (at their final count, so a packet spanning pages is
+/// charged once). It does not count allocator overhead or `Vec` capacity, so the real memory use
+/// for many small packets can be roughly twice the budget. Header packets and the per-stream
+/// structures are not charged either.
+pub const PACKET_BUDGET_BYTES: usize = 256 << 20;
+
+/// What one packet costs against the budget: the struct plus its byte ranges.
+fn packet_cost(p: &Packet) -> usize {
+    std::mem::size_of::<Packet>().saturating_add(p.parts.len().saturating_mul(std::mem::size_of::<(u64, u32)>()))
+}
+
 /// Read every page and assemble the packets of every logical bitstream.
+///
+/// Stops with a warning, keeping what it has, once the packet lists would exceed
+/// [`PACKET_BUDGET_BYTES`].
 pub fn open(src: &(impl ByteSource + ?Sized)) -> Result<OggFile> {
+    open_with_packet_budget(src, PACKET_BUDGET_BYTES)
+}
+
+/// [`open`] with an explicit packet memory budget in bytes (a test hook for small budgets).
+fn open_with_packet_budget(src: &(impl ByteSource + ?Sized), packet_budget: usize) -> Result<OggFile> {
     let len = src.len();
     let mut streams: Vec<Stream> = Vec::new();
     let mut by_serial: HashMap<u32, usize> = HashMap::new();
@@ -216,9 +240,11 @@ pub fn open(src: &(impl ByteSource + ?Sized)) -> Result<OggFile> {
     let mut warnings = Vec::new();
     let mut pos = 0u64;
     let mut found_any = false;
-    let mut recovery_budget = 64 << 20;
+    let mut recovery_budget: usize = 64 << 20;
+    let mut packet_bytes: usize = 0;
+    let mut budget_hit = false;
     let mut hdr = [0u8; 27 + 255];
-    while pos + 27 <= len {
+    'pages: while pos + 27 <= len {
         src.read_at(pos, &mut hdr[..27])?;
         if &hdr[..4] != b"OggS" || hdr[4] != 0 {
             match find_capture(src, pos + 1, len, &mut recovery_budget)? {
@@ -229,7 +255,12 @@ pub fn open(src: &(impl ByteSource + ?Sized)) -> Result<OggFile> {
                     pos = p;
                     continue;
                 }
-                None => break,
+                None => {
+                    if recovery_budget == 0 {
+                        warnings.push(format!("gave up resynchronising after byte {pos}"));
+                    }
+                    break;
+                }
             }
         }
         let nseg = hdr[26] as usize;
@@ -320,6 +351,15 @@ pub fn open(src: &(impl ByteSource + ?Sized)) -> Result<OggFile> {
             if st.headers.len() < st.codec.header_count() && st.packets.is_empty() {
                 st.headers.push(read_parts(src, &pk.parts)?);
             } else {
+                let cost = packet_cost(&pk);
+                match packet_bytes.checked_add(cost) {
+                    Some(total) if total <= packet_budget => packet_bytes = total,
+                    _ => {
+                        warnings.push(format!("stopped reading at byte {pos}: packet list exceeds {} MiB", packet_budget >> 20));
+                        budget_hit = true;
+                        break 'pages;
+                    }
+                }
                 st.packets.push(pk);
             }
         }
@@ -328,7 +368,8 @@ pub fn open(src: &(impl ByteSource + ?Sized)) -> Result<OggFile> {
     if !found_any {
         return Err(Error::NotOgg);
     }
-    if !partial.is_empty() {
+    // after a budget stop the cut page may end inside a packet; the budget warning already explains it
+    if !partial.is_empty() && !budget_hit {
         warnings.push("file ends inside a packet".into());
     }
     Ok(OggFile { streams, warnings })
@@ -336,9 +377,13 @@ pub fn open(src: &(impl ByteSource + ?Sized)) -> Result<OggFile> {
 
 fn find_capture(src: &(impl ByteSource + ?Sized), from: u64, len: u64, budget: &mut usize) -> Result<Option<u64>> {
     let mut at = from;
+    // the next page is usually close: start with a small window and grow it, so one resync reads (and
+    // is charged) about the distance to the next capture pattern instead of a fixed 1 MiB
+    let mut window = 4096usize;
+    let mut buf = Vec::new();
     while at + 4 <= len && *budget > 0 {
-        let n = ((len - at) as usize).min(1 << 20).min(*budget);
-        let mut buf = vec![0u8; n];
+        let n = ((len - at) as usize).min(window).min(*budget);
+        buf.resize(n, 0);
         src.read_at(at, &mut buf)?;
         *budget = budget.saturating_sub(n);
         if let Some(i) = buf.windows(4).position(|w| w == b"OggS") {
@@ -348,6 +393,7 @@ fn find_capture(src: &(impl ByteSource + ?Sized), from: u64, len: u64, budget: &
             break;
         }
         at += (n - 3) as u64;
+        window = (window * 2).min(1 << 20);
     }
     Ok(None)
 }
@@ -413,8 +459,16 @@ pub struct OpusTiming {
     pub total: i64,
 }
 
+/// Largest granule position [`OpusTiming::of`] trusts: 2^62 samples at 48 kHz is about 3 million years.
+pub const MAX_OPUS_GRANULE: i64 = 1 << 62;
+
 impl OpusTiming {
     /// Timing of the Opus stream `s` (`pre_skip` from its `OpusHead`).
+    ///
+    /// A granule position outside `0..=MAX_OPUS_GRANULE` (a negative value other than -1, or an
+    /// absurdly large one) is treated like a missing granule: the page's packets continue from the
+    /// previous position instead of jumping to a nonsense one. All arithmetic saturates, so no
+    /// file can overflow it. Files with sane granules get the same timing as before.
     pub fn of(stream: &Stream, pre_skip: u32) -> OpusTiming {
         let durations: Vec<u32> = stream.packets.iter().map(|p| opus_packet_samples(p.prefix, p.size).unwrap_or(0)).collect();
         let n = durations.len();
@@ -422,24 +476,25 @@ impl OpusTiming {
         let mut i = 0;
         let mut cursor: Option<i64> = None;
         let mut trimmed_end: Option<i64> = None;
+        let granule_of = |k: usize| stream.packets.get(k).and_then(|p| p.granule).filter(|g| (0..=MAX_OPUS_GRANULE).contains(g));
         while i < n {
             // packets completing on the same page: i..j, the last carries the page granule
             let mut j = i;
-            while j < n && stream.packets[j].granule.is_none() {
+            while j < n && granule_of(j).is_none() {
                 j += 1;
             }
             if j == n {
                 // trailing packets without a granule (truncated file): continue from the cursor
                 let mut c = cursor.unwrap_or(0);
                 for k in i..n {
-                    c += durations[k] as i64;
+                    c = c.saturating_add(durations[k] as i64);
                     ends[k] = Some(c);
                 }
                 break;
             }
-            let Some(g) = stream.packets[j].granule else { break };
-            let sum: i64 = durations[i..=j].iter().map(|&d| d as i64).sum();
-            let forward = cursor.map(|c| c + sum);
+            let Some(g) = granule_of(j) else { break };
+            let sum: i64 = durations[i..=j].iter().fold(0i64, |a, &d| a.saturating_add(d as i64));
+            let forward = cursor.map(|c| c.saturating_add(sum));
             let end = match forward {
                 // end trimming on the last page (RFC 7845 §4.5): keep the forward positions
                 Some(f) if stream.packets[j].eos && g < f => {
@@ -453,17 +508,17 @@ impl OpusTiming {
             let mut e = end;
             for k in (i..=j).rev() {
                 ends[k] = Some(e);
-                e -= durations[k] as i64;
+                e = e.saturating_sub(durations[k] as i64);
             }
             cursor = Some(end);
             i = j + 1;
         }
-        let raw_starts: Vec<i64> = ends.iter().zip(&durations).map(|(e, &d)| e.unwrap_or(0) - d as i64).collect();
+        let raw_starts: Vec<i64> = ends.iter().zip(&durations).map(|(e, &d)| e.unwrap_or(0).saturating_sub(d as i64)).collect();
         let base = raw_starts.first().copied().unwrap_or(0).max(0);
-        let shift = base + pre_skip as i64;
-        let starts: Vec<i64> = raw_starts.iter().map(|s| s - shift).collect();
+        let shift = base.saturating_add(pre_skip as i64);
+        let starts: Vec<i64> = raw_starts.iter().map(|s| s.saturating_sub(shift)).collect();
         let end_all = trimmed_end.or(cursor).unwrap_or(0);
-        let total = (end_all - shift).max(0);
+        let total = end_all.saturating_sub(shift).max(0);
         OpusTiming { pre_skip, starts, durations, total }
     }
 }
