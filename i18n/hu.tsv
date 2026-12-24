@@ -5263,5 +5263,3 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Update available	Frissítés érhető el
 	Incompatible	Nem kompatibilis
 	Retired	Kivezetve
-# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
-	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Először ennek a csomagnak egy pontos másolata kerül a {snapshot} mappába, hash-jegyzékkel és javítási naplóval. 
