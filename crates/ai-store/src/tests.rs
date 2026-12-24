@@ -157,6 +157,8 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    assert_eq!(count(&store, tables).await, 15);
+    assert_eq!(store.rollback("ai").await.expect("down to v6"), Some(7));
     assert_eq!(count(&store, tables).await, 12);
     assert_eq!(store.rollback("ai").await.expect("down to v5"), Some(6));
     assert_eq!(store.rollback("ai").await.expect("down to v4"), Some(5));
@@ -172,9 +174,54 @@ async fn the_ai_schema_migrates_back_and_forth() {
     assert_eq!(store.rollback("ai").await.expect("nothing left"), None);
     assert_eq!(
         store.migrate().await.expect("up"),
-        vec![("ai".to_owned(), 1), ("ai".to_owned(), 2), ("ai".to_owned(), 3), ("ai".to_owned(), 4), ("ai".to_owned(), 5), ("ai".to_owned(), 6)]
+        vec![
+            ("ai".to_owned(), 1),
+            ("ai".to_owned(), 2),
+            ("ai".to_owned(), 3),
+            ("ai".to_owned(), 4),
+            ("ai".to_owned(), 5),
+            ("ai".to_owned(), 6),
+            ("ai".to_owned(), 7)
+        ]
     );
-    assert_eq!(count(&store, tables).await, 12);
+    assert_eq!(count(&store, tables).await, 15);
+}
+
+#[tokio::test]
+async fn revisions_are_separate_rows_the_event_log_is_append_only_and_a_link_survives_a_refresh() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    // F2-a: the key is `<id>@<revision>`; the column holds 128 + '@' + 128 (the Rust-side limit follows in F2-b)
+    ai.put_model(&model(3, "m@r1", vec![artifact(SHA_B, "b.onnx")])).await.expect("revision one");
+    let sha_c = "c".repeat(64);
+    ai.put_model(&model(4, "m@r2", vec![artifact(&sha_c, "c.onnx")])).await.expect("revision two is a second row");
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.model WHERE model_key IN ('m@r1', 'm@r2')").await, 2);
+    let c = cfa4_store::ext::client(&store).await.expect("client");
+    c.batch_execute("UPDATE ai.model SET model_key = repeat('a', 257) WHERE model_key = 'm@r2'").await.expect("257 characters fit");
+    assert!(c.batch_execute("UPDATE ai.model SET model_key = repeat('a', 258) WHERE model_key = repeat('a', 257)").await.is_err(), "258 do not");
+    c.batch_execute("UPDATE ai.model SET model_key = 'm@r2' WHERE model_key = repeat('a', 257)").await.expect("back");
+    // the event log has no UPDATE and no DELETE
+    c.batch_execute("INSERT INTO ai.model_event (model_key, from_state, to_state, reason) VALUES ('m@r1', NULL, 'discovered', 't')").await.expect("append");
+    assert!(c.batch_execute("UPDATE ai.model_event SET reason = 'x'").await.is_err());
+    assert!(c.batch_execute("DELETE FROM ai.model_event").await.is_err());
+    assert!(c.batch_execute("INSERT INTO ai.model_event (model_key, to_state) VALUES ('m@r1', 'running')").await.is_err(), "unknown state");
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.model_event").await, 1);
+    // a link has no URL or hash and does not depend on the catalogue rows
+    c.batch_execute(
+        "INSERT INTO ai.provider_entry_model (provider, upstream_id, version, model_id) SELECT 'nvidia', 'x/y', '', id FROM ai.model WHERE model_key = 'm@r1'",
+    )
+    .await
+    .expect("link");
+    assert!(
+        c.batch_execute(
+            "INSERT INTO ai.provider_entry_model (provider, upstream_id, version, model_id) SELECT 'BAD', 'x', '', id FROM ai.model WHERE model_key = 'm@r1'"
+        )
+        .await
+        .is_err()
+    );
+    // a verification keeps the claim and the measurement apart
+    c.batch_execute("INSERT INTO ai.verification (model_id, sha256, kind, result, claimed, measured) SELECT model_id, sha256, 'hash', 'fail', NULL, 'bb' FROM ai.model_artifact WHERE file_name = 'b.onnx'").await.expect("verification");
+    assert!(c.batch_execute("INSERT INTO ai.verification (model_id, kind, result) SELECT id, 'hash', 'maybe' FROM ai.model LIMIT 1").await.is_err());
 }
 
 #[tokio::test]
