@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import audit, lifecycle, registry, report
+from . import audit, harness_install, lifecycle, registry, report
 from .errors import SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
 from .gate import load_policy
 from .intake import read_skill
@@ -70,6 +70,18 @@ def _build_parser() -> _Parser:
         sub.add_argument("--override-reason", default=None)
         sub.add_argument("--reason", default=None)
         sub.add_argument("--json", action="store_true")
+    for name in ("harness-install", "harness-uninstall"):
+        hin = verbs.add_parser(name, add_help=False)
+        hin.add_argument("target")
+        hin.add_argument("--actor", choices=lifecycle.ACTORS, default="os_user")
+        hin.add_argument("--registry", default=None)
+        hin.add_argument("--harness", default="claude-code")
+        hin.add_argument("--scope", default="user")
+        hin.add_argument("--project-dir", default=None)
+        hin.add_argument("--no-dry-run", action="store_true")
+        hin.add_argument("--confirm", action="store_true")
+        hin.add_argument("--overwrite", action="store_true")
+        hin.add_argument("--json", action="store_true")
     rep = verbs.add_parser("report", add_help=False)
     rep.add_argument("target")
     rep.add_argument("--format", choices=("json", "md"), default="json")
@@ -147,6 +159,21 @@ def _lifecycle(args: argparse.Namespace, root: Path) -> dict[str, Any]:
     return _envelope(True, {**data, "input_sha256": directory.name, "registry_path": str(directory)})
 
 
+def _harness(args: argparse.Namespace, root: Path) -> dict[str, Any]:
+    directory = registry.resolve_id(root, args.target)
+    sink = audit.default_sink()  # fail closed, a dry run is audited too
+    common: dict[str, Any] = {
+        "harness": args.harness,
+        "scope": args.scope,
+        "project_dir": args.project_dir,
+        "dry_run": not args.no_dry_run,
+        "confirm": args.confirm,
+    }
+    if args.verb == "harness-install":
+        return _envelope(True, harness_install.install(directory, sink, args.actor, overwrite=args.overwrite, **common))
+    return _envelope(True, harness_install.uninstall(directory, sink, args.actor, **common))
+
+
 def run(argv: list[str]) -> dict[str, Any]:
     try:
         args = _build_parser().parse_args(argv)
@@ -173,6 +200,8 @@ def run(argv: list[str]) -> dict[str, Any]:
             return _validate(args, root)
         if args.verb in ("gate", "activate", "deactivate", "quarantine", "release", "delete"):
             return _lifecycle(args, root)
+        if args.verb in ("harness-install", "harness-uninstall"):
+            return _harness(args, root)
         if args.verb == "review":
             directory = registry.resolve_id(root, args.target)
             entry = registry.record_review(directory, args.reviewer, args.verdict, args.note)
