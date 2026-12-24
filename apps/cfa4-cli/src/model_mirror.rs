@@ -1,0 +1,289 @@
+//! The PostgreSQL side of the model manager (CFA4-MODEL-MANAGER-001 §12.3).
+//!
+//! `cfa4-engine` hands the user's model stores, licence acceptances and imported models to a
+//! [`ModelJournal`]; this one writes them into the `ai` schema through `cfa4-ai-store`. Each call is
+//! a user action, so it waits (at most [`WAIT`]) for the database; a failure is one diagnostic line
+//! and never fails the command, because the preferences keep the same data. Nothing here downloads.
+
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::Duration;
+
+use cfa4_ai_models::{Acceptance, ModelRecord, ModelState, Scope};
+use cfa4_ai_store::{AiStore, Artifact, ModelLicense, NewModel};
+use cfa4_engine::models::{ModelJournal, SavedAcceptance, SavedModels};
+use cfa4_store::{Store, StoreConfig};
+
+/// Longest a user's command waits for the database.
+const WAIT: Duration = Duration::from_secs(10);
+
+enum Change {
+    Store(String),
+    Accepted(SavedAcceptance),
+    Imported(Box<ModelRecord>, String),
+    Moved(String, String, String),
+}
+
+type Job = (Change, Sender<Result<(), String>>);
+
+pub struct ModelMirror {
+    tx: Sender<Job>,
+}
+
+/// A UUID derived from `what`, so that writing the same thing twice names the same row.
+fn id_for(what: &str) -> Result<String, String> {
+    let (hash, _) = cfa4_ai_models::sha256_reader(what.as_bytes()).map_err(|e| e.to_string())?;
+    let h = hash.as_str();
+    let part = |r: std::ops::Range<usize>| h.get(r).ok_or_else(|| "short hash".to_owned());
+    Ok(format!("{}-{}-{}-{}-{}", part(0..8)?, part(8..12)?, part(12..16)?, part(16..20)?, part(20..32)?))
+}
+
+/// The snake_case name a model enum serialises to.
+fn name(v: impl serde::Serialize) -> Result<String, String> {
+    match serde_json::to_value(v) {
+        Ok(serde_json::Value::String(s)) => Ok(s),
+        Ok(other) => Err(format!("not a name: {other}")),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// The database row of a record (pure).
+fn to_new_model(rec: &ModelRecord) -> Result<NewModel, String> {
+    let mib = |v: Option<u64>| v.map(|v| i64::try_from(v).unwrap_or(i64::MAX));
+    let artifacts = rec
+        .artifacts
+        .iter()
+        .map(|a| {
+            Ok(Artifact {
+                sha256: a.sha256.as_str().to_owned(),
+                file_name: a.file_name.clone(),
+                format: name(a.format)?,
+                size_bytes: i64::try_from(a.size_bytes).map_err(|e| e.to_string())?,
+                precision: a.precision.clone(),
+                quantization: a.quantization.clone(),
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(NewModel {
+        id: id_for(&format!("model\n{}", rec.id.as_str()))?,
+        key: rec.id.as_str().to_owned(),
+        family: rec.family.clone(),
+        revision: rec.revision.as_str().to_owned(),
+        source_url: rec.source.url.clone(),
+        source_trust: name(rec.source.trust)?,
+        source_status: name(rec.source.status)?,
+        license: ModelLicense {
+            weights: name(&rec.license.weights)?,
+            dataset: name(&rec.license.dataset)?,
+            code: name(&rec.license.code)?,
+            dependencies: name(&rec.license.dependencies)?,
+        },
+        vram_mib: mib(rec.vram_mib),
+        ram_mib: mib(rec.ram_mib),
+        state: rec.state.name().to_owned(),
+        artifacts,
+    })
+}
+
+async fn store_id(ai: &AiStore, root: &str) -> Result<String, String> {
+    let id = id_for(&format!("store\n{root}"))?;
+    Ok(ai.put_store(&id, root, "").await.map_err(|e| e.to_string())?.id)
+}
+
+async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
+    let db = |e: cfa4_store::StoreError| e.to_string();
+    match change {
+        Change::Store(root) => {
+            store_id(ai, &root).await?;
+        }
+        Change::Accepted(a) => {
+            let project = match &a.scope {
+                Scope::Everywhere => "",
+                Scope::Project(p) => p,
+            };
+            let id = id_for(&format!("acceptance\n{}\n{}\n{project}", a.model, a.weight_sha256))?;
+            ai.accept_license(&id, &a.model, &a.weight_sha256, project, &a.acceptance.warning).await.map_err(db)?;
+        }
+        Change::Imported(rec, root) => {
+            let store = store_id(ai, &root).await?;
+            ai.put_model(&to_new_model(&rec)?).await.map_err(db)?;
+            // a quarantined file is not in the store
+            if rec.state == ModelState::Installed {
+                for a in &rec.artifacts {
+                    ai.set_placement(a.sha256.as_str(), &store).await.map_err(db)?;
+                }
+            }
+        }
+        Change::Moved(sha256, from, to) => {
+            let to = store_id(ai, &to).await?;
+            ai.set_placement(&sha256, &to).await.map_err(db)?;
+            let from = store_id(ai, &from).await?;
+            ai.clear_placement(&sha256, &from).await.map_err(db)?;
+        }
+    }
+    Ok(())
+}
+
+async fn load(ai: &AiStore) -> Result<SavedModels, String> {
+    let db = |e: cfa4_store::StoreError| e.to_string();
+    let stores = ai.stores().await.map_err(db)?.into_iter().map(|s| s.root).collect();
+    let acceptances = ai
+        .acceptances()
+        .await
+        .map_err(db)?
+        .into_iter()
+        .map(|a| SavedAcceptance {
+            model: a.implementation,
+            weight_sha256: a.weight_sha256,
+            scope: if a.project_ref.is_empty() { Scope::Everywhere } else { Scope::Project(a.project_ref) },
+            acceptance: Acceptance { accepted_at: u64::try_from(a.accepted_at / 1000).unwrap_or(0), warning: a.commercial_warning },
+        })
+        .collect();
+    Ok(SavedModels { stores, acceptances })
+}
+
+impl ModelMirror {
+    /// Connect, bring the schema up to date, read what is stored and start the writer thread; waits
+    /// at most `startup`. An error means there is no mirror and only the preferences keep the data.
+    pub fn start(config: StoreConfig, startup: Duration) -> Result<(ModelMirror, SavedModels), String> {
+        let (tx, rx) = channel::<Job>();
+        let (ready_tx, ready_rx) = channel::<Result<SavedModels, String>>();
+        std::thread::Builder::new()
+            .name("cfa4-model-mirror".into())
+            .spawn(move || {
+                // the writer must never take the process down
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(config, rx, ready_tx)));
+            })
+            .map_err(|e| e.to_string())?;
+        match ready_rx.recv_timeout(startup) {
+            Ok(Ok(saved)) => Ok((ModelMirror { tx }, saved)),
+            Ok(Err(e)) => Err(e),
+            Err(_) => Err("the model mirror did not start in time".to_owned()),
+        }
+    }
+
+    fn write(&self, change: Change) {
+        let (reply_tx, reply_rx) = channel();
+        let result = match self.tx.send((change, reply_tx)) {
+            Ok(()) => reply_rx.recv_timeout(WAIT).unwrap_or_else(|_| Err("the database did not answer in time".to_owned())),
+            Err(_) => Err("the database writer is gone".to_owned()),
+        };
+        if let Err(e) = result {
+            crate::diag(format_args!("cfa4-cli serve: the model manager's record in PostgreSQL was not written ({e}); the preferences keep it"));
+        }
+    }
+}
+
+impl ModelJournal for ModelMirror {
+    fn store_chosen(&self, root: &str) {
+        self.write(Change::Store(root.to_owned()));
+    }
+    fn accepted(&self, acceptance: &SavedAcceptance) {
+        self.write(Change::Accepted(acceptance.clone()));
+    }
+    fn imported(&self, record: &ModelRecord, root: &str) {
+        self.write(Change::Imported(Box::new(record.clone()), root.to_owned()));
+    }
+    fn moved(&self, sha256: &str, from_root: &str, to_root: &str) {
+        self.write(Change::Moved(sha256.to_owned(), from_root.to_owned(), to_root.to_owned()));
+    }
+}
+
+fn run(config: StoreConfig, rx: Receiver<Job>, ready: Sender<Result<SavedModels, String>>) {
+    let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        Ok(rt) => rt,
+        Err(e) => {
+            let _ = ready.send(Err(e.to_string()));
+            return;
+        }
+    };
+    let opened: Result<(AiStore, SavedModels), String> = rt.block_on(async {
+        let store = Store::connect(&config).await.map_err(|e| e.to_string())?;
+        store.migrate().await.map_err(|e| e.to_string())?;
+        let ai = AiStore::new(store);
+        let saved = load(&ai).await?;
+        Ok((ai, saved))
+    });
+    let ai = match opened {
+        Ok((ai, saved)) => {
+            let _ = ready.send(Ok(saved));
+            ai
+        }
+        Err(e) => {
+            let _ = ready.send(Err(e));
+            return;
+        }
+    };
+    while let Ok((change, reply)) = rx.recv() {
+        let _ = reply.send(rt.block_on(apply(&ai, change)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cfa4_ai_models::{Artifact as File, LicenseInfo, LicenseText, ModelFormat, ModelId, Revision, Sha256Hex, Source, SourceStatus, SourceTrust};
+
+    fn record() -> ModelRecord {
+        let lic = |s| LicenseText::new(s).expect("licence");
+        ModelRecord {
+            id: ModelId::new("openai/whisper-tiny").expect("id"),
+            family: "whisper".into(),
+            revision: Revision::new("v1").expect("revision"),
+            source: Source { url: "https://example.org/m".into(), trust: SourceTrust::Canonical, status: SourceStatus::Ok },
+            license: LicenseInfo { weights: lic("unknown"), dataset: lic("unknown"), code: lic("MIT"), dependencies: lic("MIT") },
+            artifacts: vec![File {
+                file_name: "ggml-tiny.bin".into(),
+                format: ModelFormat::Ggml,
+                sha256: Sha256Hex::parse(&"a".repeat(64)).expect("hash"),
+                size_bytes: 10,
+                precision: None,
+                quantization: None,
+            }],
+            capabilities: vec!["asr".into()],
+            state: ModelState::Installed,
+            vram_mib: None,
+            ram_mib: Some(512),
+        }
+    }
+
+    #[test]
+    fn a_record_becomes_a_row_and_the_ids_are_stable() {
+        let row = to_new_model(&record()).expect("row");
+        assert_eq!((row.key.as_str(), row.state.as_str(), row.source_trust.as_str()), ("openai/whisper-tiny", "installed", "canonical"));
+        assert_eq!((row.artifacts[0].format.as_str(), row.license.weights.as_str(), row.ram_mib), ("ggml", "unknown", Some(512)));
+        assert_eq!(row.id, to_new_model(&record()).expect("row").id);
+        assert_eq!(row.id.len(), 36);
+    }
+
+    /// The whole path against a throw-away PostgreSQL cluster. Skipped without PostgreSQL.
+    #[test]
+    fn what_the_journal_writes_is_there_for_the_next_session() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime");
+        let Some((db, store)) = rt.block_on(cfa4_store::testdb::setup()) else { return };
+        let (mirror, saved) = ModelMirror::start(db.config(), Duration::from_secs(20)).expect("the mirror starts");
+        assert!(saved.stores.is_empty() && saved.acceptances.is_empty());
+        let acceptance = SavedAcceptance {
+            model: "openai/whisper-tiny".into(),
+            weight_sha256: "a".repeat(64),
+            scope: Scope::Project("p1".into()),
+            acceptance: Acceptance { accepted_at: 1, warning: "shown".into() },
+        };
+        mirror.store_chosen("/srv/a");
+        mirror.accepted(&acceptance);
+        mirror.accepted(&acceptance);
+        mirror.imported(&record(), "/srv/a");
+        mirror.moved(&"a".repeat(64), "/srv/a", "/srv/b");
+        let ai = AiStore::new(store);
+        let model = rt.block_on(ai.model_by_key("openai/whisper-tiny")).expect("query").expect("the model is stored");
+        assert_eq!(model.model.state, "installed");
+        let stores = rt.block_on(ai.stores()).expect("stores");
+        assert_eq!(stores.iter().map(|s| s.root.as_str()).collect::<Vec<_>>(), ["/srv/a", "/srv/b"]);
+        let placed = rt.block_on(ai.placements(&"a".repeat(64))).expect("placements");
+        assert_eq!(placed, [stores[1].id.clone()]);
+        drop(mirror);
+        let (_again, saved) = ModelMirror::start(db.config(), Duration::from_secs(20)).expect("a second session");
+        assert_eq!(saved.stores, ["/srv/a", "/srv/b"]);
+        assert_eq!(saved.acceptances.len(), 1);
+        assert_eq!((saved.acceptances[0].scope.clone(), saved.acceptances[0].acceptance.warning.as_str()), (acceptance.scope, "shown"));
+    }
+}

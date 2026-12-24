@@ -74,6 +74,25 @@ impl Acceptances {
         !rec.license.warnings().is_empty() && !self.is_accepted(rec, project)
     }
 
+    /// Every acceptance as (model id, weight hash, scope, acceptance), for a persistent copy.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str, &Scope, &Acceptance)> {
+        self.entries.iter().map(|((m, h, s), a)| (m.as_str(), h.as_str(), s, a))
+    }
+
+    /// Takes back an acceptance saved elsewhere. Returns `false` if one is already on record (it is
+    /// kept) or if the model id or the hash is not valid.
+    pub fn restore(&mut self, model: &str, weight_hash: &str, scope: Scope, acceptance: Acceptance) -> bool {
+        if ModelId::new(model).is_err() || Sha256Hex::parse(weight_hash).is_err() {
+            return false;
+        }
+        let key = (model.to_owned(), weight_hash.to_owned(), scope);
+        if self.entries.contains_key(&key) {
+            return false;
+        }
+        self.entries.insert(key, Acceptance { warning: acceptance.warning.chars().take(4096).collect(), ..acceptance });
+        true
+    }
+
     /// The model ids with an acceptance (for the model list).
     pub fn models(&self) -> Vec<ModelId> {
         let mut v: Vec<_> = self.entries.keys().filter_map(|(m, _, _)| ModelId::new(m).ok()).collect();
@@ -136,6 +155,21 @@ mod tests {
         assert!(j.contains("\"accepted_at\":5"));
         assert!(a.revoke(&r, Scope::Everywhere));
         assert!(!a.revoke(&r, Scope::Everywhere) && a.needs_acceptance(&r, None));
+    }
+
+    #[test]
+    fn a_saved_copy_restores_the_same_acceptances() {
+        let r = unclear("a/b");
+        let mut a = Acceptances::new();
+        a.accept(&r, Scope::Project("p1".into()), 7, "w");
+        let mut b = Acceptances::new();
+        for (m, h, s, acc) in a.iter() {
+            assert!(b.restore(m, h, s.clone(), acc.clone()));
+            assert!(!b.restore(m, h, s.clone(), acc.clone()), "the one on record is kept");
+        }
+        assert_eq!(a, b);
+        assert!(!b.restore("../x", &"a".repeat(64), Scope::Everywhere, Acceptance { accepted_at: 1, warning: String::new() }));
+        assert!(!b.restore("a/b", "nothex", Scope::Everywhere, Acceptance { accepted_at: 1, warning: String::new() }));
     }
 
     #[test]
