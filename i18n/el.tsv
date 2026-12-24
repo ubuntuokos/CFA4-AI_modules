@@ -5197,3 +5197,82 @@ export.summary	Low	χαμηλή
 	Update available	Υπάρχει διαθέσιμη ενημέρωση
 	Incompatible	Μη συμβατό
 	Retired	Αποσυρμένο
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB ελεύθερα)
+	Add to selection	Προσθήκη στην επιλογή
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Πρώτα αποθηκεύεται ακριβές αντίγραφο αυτού του πακέτου στο {snapshot}, με μανιφέστο κατακερματισμού και αρχείο καταγραφής επισκευών. 
+	Apply Effect	Εφαρμογή εφέ
+	Area selection	Επιλογή περιοχής
+	CPU cores:	Πυρήνες CPU:
+	Catalog	Κατάλογος
+	Catalog imported: {n} entries.	Ο κατάλογος εισήχθη: {n} εγγραφές.
+	Check fit	Έλεγχος καταλληλότητας
+	Choose the model store	Επιλέξτε αποθήκη μοντέλων
+	Choose two stores first.	Επιλέξτε πρώτα δύο αποθήκες.
+	Combination	Συνδυασμός
+	Compatibility	Συμβατότητα
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Συνδέστε έναν MIDI controller ή ένα ShuttlePRO για να αντιστοιχίσετε εντολές στα κουμπιά του.
+	Ctrl	Ctrl
+	Deselect	Αποεπιλογή
+	Enter a model name first.	Εισαγάγετε πρώτα όνομα μοντέλου.
+	Enter or browse for a folder first.	Εισαγάγετε ή επιλέξτε πρώτα έναν φάκελο.
+	From store:	Από αποθήκη:
+	GPU memory (0 = no GPU):	Μνήμη GPU (0 = χωρίς GPU):
+	Import snapshot	Εισαγωγή στιγμιότυπου
+	Language model fit	Καταλληλότητα γλωσσικού μοντέλου
+	Meta	Meta
+	Model Manager	Διαχείριση μοντέλων
+	Model Manager…	Διαχείριση μοντέλων…
+	Model moved.	Το μοντέλο μετακινήθηκε.
+	Model store added.	Η αποθήκη μοντέλων προστέθηκε.
+	Model stores	Αποθήκες μοντέλων
+	Model:	Μοντέλο:
+	Move a model	Μετακίνηση μοντέλου
+	Multi-button gesture	Χειρονομία πολλών κουμπιών
+	No assignments yet.	Δεν υπάρχουν ακόμη αντιστοιχίσεις.
+	No catalog imported yet.	Δεν έχει εισαχθεί ακόμη κατάλογος.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Δεν έχει επιλεγεί αποθήκη μοντέλων: οι εισαγωγές και οι λήψεις απορρίπτονται μέχρι να επιλέξετε μία.
+	Not applicable (not a language model).	Δεν εφαρμόζεται (δεν είναι γλωσσικό μοντέλο).
+	On release	Κατά την αποδέσμευση
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Επιλέξτε μια εντολή (ή ένα κανάλι μίκτη για fader ή κουμπί), πατήστε Εκμάθηση και μετά πατήστε το κουμπί ή μετακινήστε το χειριστήριο πέρα από το μισό. Το OK αποθηκεύει τις αντιστοιχίσεις.
+	Press or move a control on the controller…	Πατήστε ή μετακινήστε ένα χειριστήριο στον controller…
+	RAM:	RAM:
+	Rocker	Διακόπτης τύπου λίκνου
+	SHA-256 of the model file	SHA-256 του αρχείου μοντέλου
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Εμφανίζει κάθε μήνυμα MIDI των controller μόλις φτάσει, για να ελεγχθεί αν και τι στέλνει ένας controller. Τα MIDI Clock και Active Sensing παραλείπονται.
+	Storage	Αποθήκευση
+	Suggested: {path}	Προτεινόμενο: {path}
+	To store:	Σε αποθήκη:
+	Unknown model: no verdict.	Άγνωστο μοντέλο: καμία κρίση.
+	Use this folder	Χρήση αυτού του φακέλου
+	Wheel	Τροχός
+	Wheel down	Τροχός κάτω
+	Wheel left	Τροχός αριστερά
+	Wheel right	Τροχός δεξιά
+	Wheel up	Τροχός πάνω
+	after	μετά
+	area	περιοχή
+	gesture	χειρονομία
+	rocker	διακόπτης λίκνου
+	selection	επιλογή
+	wheel	τροχός
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, εκτελείται σε {mode}, περίπου {tps} tokens/s, απαιτεί {mem} GB
+skills.error	AUDIT_UNAVAILABLE	Το αρχείο καταγραφής ελέγχου δεν είναι εγγράψιμο, οπότε η ενέργεια δεν μπορεί να εκτελεστεί.
+skills.error	SCANNER_MISSING	Ο σαρωτής ασφαλείας δεν είναι εγκατεστημένος· η σάρωση δεν εκτελέστηκε.
+skills.error	SKILLQA_BAD_ARGUMENTS	Μη έγκυρες παράμετροι.
+skills.error	SKILLQA_INTERNAL	Εσωτερικό σφάλμα στον έλεγχο του skill.
+skills.error	SKILLQA_OUTPUT_INVALID	Η έξοδος του ελέγχου του skill δεν είναι έγκυρη και δεν γίνεται δεκτή.
+skills.error	SKILLQA_POLICY_INVALID	Το αρχείο κανόνων της πύλης ποιότητας δεν είναι έγκυρο.
+skills.error	SKILLQA_REVIEW_INVALID	Το πιστοποιητικό ανασκόπησης δεν είναι έγκυρο.
+skills.error	SKILLQA_TIMEOUT	Ο έλεγχος του skill υπερέβη το χρονικό όριο.
+skills.error	SKILL_AMBIGUOUS_ID	Το αναγνωριστικό ταιριάζει σε πολλά skill· δώστε περισσότερα από αυτό.
+skills.error	SKILL_BAD_TRANSITION	Αυτή η ενέργεια δεν επιτρέπεται από την τρέχουσα κατάσταση.
+skills.error	SKILL_BLOCKED	Η πύλη ποιότητας απέκλεισε το skill· δεν μπορεί να ενεργοποιηθεί.
+skills.error	SKILL_CONFIRM_REQUIRED	Η ενέργεια απαιτεί ρητή επιβεβαίωση.
+skills.error	SKILL_INVALID_ARCHIVE	Το πακέτο του skill δεν είναι έγκυρο ή δεν είναι αναγνώσιμο.
+skills.error	SKILL_IO_ERROR	Η λειτουργία αρχείου απέτυχε κατά τη διαχείριση του skill.
+skills.error	SKILL_LIMIT_EXCEEDED	Το skill υπερβαίνει το επιτρεπόμενο μέγεθος ή αριθμό αρχείων.
+skills.error	SKILL_NOT_FOUND	Το skill δεν βρέθηκε.
+skills.error	SKILL_PATH_ESCAPE	Το skill θα έβγαινε από τον δικό του κατάλογο (απαγορευμένη διαδρομή ή συμβολικός σύνδεσμος).
+skills.error	SKILL_UNKNOWN_ID	Δεν υπάρχει skill με αυτό το αναγνωριστικό στο μητρώο.
