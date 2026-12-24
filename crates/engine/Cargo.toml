@@ -37,6 +37,7 @@ cfa4-audio-dsp = { workspace = true }
 cfa4-export = { workspace = true }
 cfa4-atracenc = { workspace = true }
 cfa4-ai-models = { workspace = true }
+cfa4-ai-model-registry = { workspace = true }
 cfa4-ai-provider-nvidia = { workspace = true }
 cfa4-ai-llmfit = { workspace = true }
 cfa4-mpegts = { workspace = true }

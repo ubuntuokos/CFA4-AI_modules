@@ -110,3 +110,22 @@ fn the_catalogue_commands_cannot_download_or_install() {
         }
     }
 }
+
+// AC-29: the installed worker manifests are a catalogue source, without any imported snapshot.
+#[test]
+fn installed_worker_manifests_are_listed_and_bad_ones_reported() {
+    let d = std::env::temp_dir().join(format!("cfa4-installed-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let good = "manifest_version = 2\n[capability]\nid = \"AU-010\"\nimpl = \"tts-piper\"\nversion = \"0.1.0\"\n\
+                [runtime]\nkind = \"onnx\"\n[io]\ninputs = []\noutputs = []\n[resources]\n[license]\n";
+    std::fs::write(d.join("good.toml"), good).unwrap();
+    std::fs::write(d.join("bad.toml"), "nonsense").unwrap();
+    let mut s = Session::default();
+    s.model_catalog.manifest_dirs = Some(vec![d.clone()]);
+    let l = s.execute("models.catalog.list", json!({})).unwrap();
+    assert_eq!(l["installed"][0]["implementation"], "tts-piper");
+    assert_eq!(l["skippedManifests"].as_array().unwrap().len(), 1);
+    let none = s.execute("models.catalog.list", json!({"task": "AI-091"})).unwrap();
+    assert_eq!(none["installed"].as_array().unwrap().len(), 0);
+    let _ = std::fs::remove_dir_all(&d);
+}

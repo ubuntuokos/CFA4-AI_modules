@@ -1308,7 +1308,9 @@ dependencies = [
  "async-trait",
  "cfa4-ai-models",
  "cfa4-ai-runtime-api",
+ "serde",
  "tokio",
+ "toml",
 ]
 
 [[package]]
@@ -2056,6 +2058,7 @@ dependencies = [
  "base64 0.23.1",
  "cfa4-ai-jobs",
  "cfa4-ai-llmfit",
+ "cfa4-ai-model-registry",
  "cfa4-ai-models",
  "cfa4-ai-provider-nvidia",
  "cfa4-atracenc",

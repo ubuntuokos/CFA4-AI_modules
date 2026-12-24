@@ -3,16 +3,17 @@
 //! | command | what it does |
 //! |---|---|
 //! | `models.catalog.import` | reads a catalogue snapshot file the user names (`path`, absolute) with the `cfa4-ai-provider-nvidia` parser and keeps it for the session; nothing is downloaded, no connection is opened |
-//! | `models.catalog.list` | lists the imported entries (filter by text or task), each with its provenance and a stale marker; what the source does not say stays `null` ("unknown") |
+//! | `models.catalog.list` | lists the imported entries (filter by text or task), each with its provenance and a stale marker; what the source does not say stays `null` ("unknown"). `installed` lists the installed worker manifests (`task` matches the capability id), `skippedManifests` the files left out and why |
 //!
 //! The catalogue is metadata only: an entry has no file, no download address and no endpoint, and no
 //! command here installs, downloads, accepts or starts anything. A bad snapshot changes nothing (the
 //! previous one stays). The PostgreSQL store (`cfa4-ai-store`, L5) is wired in by the application as a
 //! [`CatalogJournal`]: it is handed the snapshot after a good import (the import waits a few seconds for its answer, so the reply says truthfully whether it was stored); without a journal (no PostgreSQL) the catalogue lives in memory and the import says so.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cfa4_ai_model_registry::manifest;
 use cfa4_ai_provider_nvidia::Snapshot;
 use serde_json::{Value, json};
 
@@ -34,6 +35,37 @@ pub trait CatalogJournal: Send + Sync {
 pub struct ModelCatalog {
     pub snapshot: Option<Snapshot>,
     pub journal: Option<Arc<dyn CatalogJournal>>,
+    /// Where the installed worker manifests are looked for; `None` is the standard place.
+    pub manifest_dirs: Option<Vec<PathBuf>>,
+}
+
+/// The installed workers (catalogue source 1, CFA4-MODEL-MANAGER-001 §4) and the files left out.
+fn installed(s: &Session, text: Option<&str>, task: Option<&str>) -> (Vec<Value>, Vec<Value>) {
+    let dirs = s.model_catalog.manifest_dirs.clone().unwrap_or_else(|| {
+        let exe = std::env::current_exe().ok();
+        manifest::default_dirs(exe.as_deref(), std::env::var_os("XDG_DATA_HOME"), std::env::var_os("HOME"))
+    });
+    let set = manifest::scan(&dirs);
+    let rows = set
+        .installed
+        .iter()
+        .map(|i| (&i.file, &i.manifest.capability, i.manifest.manifest_version))
+        .filter(|(_, c, _)| text.is_none_or(|t| c.implementation.contains(t) || c.name.as_ref().is_some_and(|n| n.to_lowercase().contains(t))))
+        .filter(|(_, c, _)| task.is_none_or(|t| c.id == t))
+        .map(|(file, c, version)| {
+            json!({
+                "capability": c.id,
+                "implementation": c.implementation,
+                "version": c.version,
+                "name": c.name,
+                "languages": c.languages,
+                "manifestVersion": version,
+                "file": file.to_string_lossy(),
+            })
+        })
+        .collect();
+    let skipped = set.skipped.iter().map(|k| json!({"file": k.file.to_string_lossy(), "reason": k.reason})).collect();
+    (rows, skipped)
 }
 
 fn unix_now() -> i64 {
@@ -76,11 +108,12 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
     if days == 0 || days > 36_500 {
         return Err(bad(C, "`staleDays` must be 1 to 36500"));
     }
-    let Some(snap) = &s.model_catalog.snapshot else {
-        return Ok(json!({"imported": false, "entries": []}));
-    };
     let text = str_p(p, "text").map(str::to_lowercase);
     let task = str_p(p, "task");
+    let (workers, skipped) = installed(s, text.as_deref(), task);
+    let Some(snap) = &s.model_catalog.snapshot else {
+        return Ok(json!({"imported": false, "entries": [], "installed": workers, "skippedManifests": skipped}));
+    };
     let max_age = days.saturating_mul(86_400);
     let now = unix_now();
     let rows: Vec<Value> = snap
@@ -109,7 +142,9 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
             })
         })
         .collect();
-    Ok(json!({"imported": true, "sha256": snap.provenance.sha256.as_str(), "total": snap.entries.len(), "entries": rows}))
+    Ok(
+        json!({"imported": true, "sha256": snap.provenance.sha256.as_str(), "total": snap.entries.len(), "entries": rows, "installed": workers, "skippedManifests": skipped}),
+    )
 }
 
 pub fn commands() -> Vec<CommandSpec> {
