@@ -1,0 +1,15 @@
+[package]
+name = "cfa4-ai-admission"
+description = "CFA4 AI resource admission (MAGNITUDE-RUNTIME-ADOPTION-001 AC-07): RAM/VRAM/disk reservation before a model is loaded, so insufficient resources give a controlled queue/warn/schedule decision instead of an OOM; uses the llmfit verdict where it applies; no network, no engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-ai-runtime-api = { path = "../ai-runtime-api" }
+cfa4-ai-llmfit = { path = "../ai-llmfit" }
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
