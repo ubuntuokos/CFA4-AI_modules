@@ -449,3 +449,38 @@ async fn catalogue_inputs_are_checked_before_the_database() {
     assert!(ai.put_catalog(&c).await.is_err());
     assert!(ai.catalog_info("nvidia_build").await.expect("info").is_none(), "nothing was written");
 }
+
+#[tokio::test]
+async fn revisions_are_rows_of_their_own_and_a_state_change_follows_the_machine_and_leaves_an_event() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    assert_eq!((store_key("m", "r1"), store_key("m", "")), ("m@r1".to_owned(), "m".to_owned()));
+    assert_eq!((split_store_key("m@r1"), split_store_key("m")), (("m", Some("r1")), ("m", None)));
+    let rev = |n: u32, id: &str, revision: &str, sha: &str| NewModel { revision: revision.into(), ..model(n, id, vec![artifact(sha, "w.onnx")]) };
+    let sha = |c: char| c.to_string().repeat(64);
+    ai.put_model_revision(&rev(1, "m", "r1", &sha('a'))).await.expect("r1");
+    ai.put_model_revision(&rev(2, "m", "r2", &sha('b'))).await.expect("r2 is a second row");
+    ai.put_model_revision(&rev(3, "m-b", "r1", &sha('c'))).await.expect("another id that starts with the same letters");
+    let all = ai.models_by_id("m").await.expect("by id");
+    assert_eq!(all.iter().map(|m| m.model.key.as_str()).collect::<Vec<_>>(), ["m@r1", "m@r2"], "no other id, no overwrite");
+    assert!(ai.models_by_id("zzz").await.expect("none").is_empty());
+    // the longest key fits through the Rust side too
+    let (id, r) = ("a".repeat(128), "r".repeat(128));
+    ai.put_model_revision(&rev(4, &id, &r, &sha('d'))).await.expect("128 + @ + 128");
+    assert!(ai.put_model_revision(&rev(5, "x@y", "r1", &sha('e'))).await.is_err(), "an id never holds `@`");
+    // D4: discovered -> installable is allowed, discovered -> installed is not
+    assert!(ai.transition_model("m@r1", "installable", "user looked").await.expect("allowed"));
+    assert!(ai.transition_model("m@r1", "installed", "skip").await.is_err(), "not along the machine");
+    assert!(ai.transition_model("m@r1", "running", "x").await.is_err(), "unknown state");
+    assert!(!ai.transition_model("nope@r1", "installable", "").await.expect("unknown model"));
+    assert_eq!(ai.model_by_key("m@r1").await.expect("by key").expect("there").model.state, "installable");
+    assert_eq!(ai.model_by_key("m@r2").await.expect("by key").expect("there").model.state, "discovered", "the other revision is untouched");
+    ai.transition_model("m@r1", "approved", "").await.expect("next");
+    let ev = ai.model_events("m@r1").await.expect("events");
+    assert_eq!(
+        ev.iter().map(|e| (e.from_state.as_deref(), e.to_state.as_str())).collect::<Vec<_>>(),
+        [(Some("discovered"), "installable"), (Some("installable"), "approved")]
+    );
+    assert_eq!(ev[0].reason, "user looked");
+    assert!(ai.model_events("m@r2").await.expect("events").is_empty(), "a refused change leaves no event");
+}

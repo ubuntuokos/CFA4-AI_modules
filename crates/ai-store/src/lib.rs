@@ -194,6 +194,38 @@ pub struct Model {
     pub updated_at: i64,
 }
 
+/// One change of a model's state (`ai.model_event`, append-only).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelEvent {
+    pub key: String,
+    pub from_state: Option<String>,
+    pub to_state: String,
+    pub reason: String,
+    pub at: i64,
+}
+
+/// The longest stored model key: a 128-character id, `@`, a 128-character revision.
+pub const MAX_MODEL_KEY: usize = 257;
+
+/// The stored key of a model revision: `<id>@<revision>`; an empty revision leaves the id as it is.
+/// A model id never holds `@` (`cfa4_ai_models::ModelId`), so the first `@` splits the key again.
+pub fn store_key(id: &str, revision: &str) -> String {
+    if revision.is_empty() { id.to_owned() } else { format!("{id}@{revision}") }
+}
+
+/// The id and the revision of a stored key (`None`: no revision part).
+pub fn split_store_key(key: &str) -> (&str, Option<&str>) {
+    match key.split_once('@') {
+        Some((id, rev)) => (id, Some(rev)),
+        None => (key, None),
+    }
+}
+
+fn parse_state(name: &str) -> Result<cfa4_ai_models::ModelState, StoreError> {
+    serde_json::from_value(serde_json::Value::String(name.to_owned())).map_err(|e| StoreError::Query { detail: format!("unknown state `{name}`: {e}") })
+}
+
 /// A store the user chose.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -673,7 +705,7 @@ impl AiStore {
     /// key (the id of the first record stays; its files are replaced in the same transaction).
     pub async fn put_model(&self, new: &NewModel) -> Result<Model, StoreError> {
         check_uuid("model id", &new.id)?;
-        check_text("model key", &new.key, 1, 128)?;
+        check_text("model key", &new.key, 1, MAX_MODEL_KEY)?;
         check_text("family", &new.family, 1, 128)?;
         check_text("revision", &new.revision, 0, 128)?;
         check_text("source url", &new.source_url, 0, 2048)?;
@@ -771,7 +803,7 @@ impl AiStore {
     }
 
     pub async fn model_by_key(&self, key: &str) -> Result<Option<Model>, StoreError> {
-        check_text("model key", key, 1, 128)?;
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
         let client = cfa4_store::ext::client(&self.store).await?;
         let rows = client.query(&format!("SELECT {MODEL_COLS} FROM ai.model WHERE model_key = $1"), &[&key]).await.map_err(cfa4_store::ext::postgres_error)?;
         Ok(self.with_artifacts(&rows).await?.pop())
@@ -801,9 +833,80 @@ impl AiStore {
         self.with_artifacts(&rows).await
     }
 
+    /// Adds a model **revision** as its own row: the key becomes `<id>@<revision>` ([`store_key`]),
+    /// so a new revision does not overwrite the older one (plan 1.6, 6g.2). `new.key` is the model
+    /// id and must not hold `@`.
+    pub async fn put_model_revision(&self, new: &NewModel) -> Result<Model, StoreError> {
+        if new.key.contains('@') {
+            return Err(StoreError::Query { detail: "a model id must not contain `@`".into() });
+        }
+        self.put_model(&NewModel { key: store_key(&new.key, &new.revision), ..new.clone() }).await
+    }
+
+    /// Every revision of a model id (at most 1000), oldest first, with its files.
+    pub async fn models_by_id(&self, id: &str) -> Result<Vec<Model>, StoreError> {
+        check_text("model id", id, 1, 128)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let sql = format!(
+            "SELECT {MODEL_COLS} FROM ai.model WHERE model_key = $1::text OR left(model_key, length($1::text) + 1) = $1::text || '@' \
+             ORDER BY created_at, model_key LIMIT $2"
+        );
+        let rows = client.query(&sql, &[&id, &MAX_ROWS]).await.map_err(cfa4_store::ext::postgres_error)?;
+        self.with_artifacts(&rows).await
+    }
+
+    /// Moves a model to `to` along the allowed transitions of `cfa4_ai_models::ModelState` (D4) and
+    /// appends the change to `ai.model_event`, both in one transaction. `Ok(false)`: unknown model.
+    /// A transition the state machine does not allow is an error and writes nothing.
+    pub async fn transition_model(&self, key: &str, to: &str, reason: &str) -> Result<bool, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        one_of("state", to, &MODEL_STATES)?;
+        check_text("reason", reason, 0, 256)?;
+        let to_state = parse_state(to)?;
+        let mut client = cfa4_store::ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(cfa4_store::ext::postgres_error)?;
+        let Some(row) = tx.query_opt("SELECT state FROM ai.model WHERE model_key = $1 FOR UPDATE", &[&key]).await.map_err(cfa4_store::ext::postgres_error)?
+        else {
+            return Ok(false);
+        };
+        let from: String = row.try_get(0).map_err(|e| StoreError::Query { detail: e.to_string() })?;
+        parse_state(&from)?.transition(to_state).map_err(|e| StoreError::Query { detail: e.to_string() })?;
+        tx.execute("UPDATE ai.model SET state = $2, updated_at = now() WHERE model_key = $1", &[&key, &to]).await.map_err(cfa4_store::ext::postgres_error)?;
+        tx.execute("INSERT INTO ai.model_event (model_key, from_state, to_state, reason) VALUES ($1, $2, $3, $4)", &[&key, &from, &to, &reason])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        tx.commit().await.map_err(cfa4_store::ext::postgres_error)?;
+        Ok(true)
+    }
+
+    /// The state history of a model key, oldest first (at most 1000).
+    pub async fn model_events(&self, key: &str) -> Result<Vec<ModelEvent>, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT model_key, from_state, to_state, reason, extract(epoch FROM at)::bigint AS at FROM ai.model_event WHERE model_key = $1 ORDER BY id LIMIT $2",
+                &[&key, &MAX_ROWS],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        let get = |e: tokio_postgres::Error| StoreError::Query { detail: e.to_string() };
+        rows.iter()
+            .map(|r| {
+                Ok(ModelEvent {
+                    key: r.try_get("model_key").map_err(get)?,
+                    from_state: r.try_get("from_state").map_err(get)?,
+                    to_state: r.try_get("to_state").map_err(get)?,
+                    reason: r.try_get("reason").map_err(get)?,
+                    at: r.try_get("at").map_err(get)?,
+                })
+            })
+            .collect()
+    }
+
     /// Change the state of a known model. `false`: unknown model.
     pub async fn set_model_state(&self, key: &str, state: &str) -> Result<bool, StoreError> {
-        check_text("model key", key, 1, 128)?;
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
         one_of("state", state, &MODEL_STATES)?;
         let client = cfa4_store::ext::client(&self.store).await?;
         let n = client
@@ -815,7 +918,7 @@ impl AiStore {
 
     /// Say that a capability uses a model. Idempotent; `false`: unknown model.
     pub async fn link_model_use(&self, key: &str, capability: &str) -> Result<bool, StoreError> {
-        check_text("model key", key, 1, 128)?;
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
         check_text("capability", capability, 1, 128)?;
         let client = cfa4_store::ext::client(&self.store).await?;
         let n = client
