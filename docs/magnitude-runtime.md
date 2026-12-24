@@ -23,7 +23,7 @@ A separate, optional local process. The editor never links the engine: it starts
 
 - No real-model inference has been run (no local GGUF in the test environment); only fake/contract tests and the real service's lifecycle, health and device list are Verified.
 - No GPU/Vulkan path (no hardware); only the CPU device is listed. No CUDA in the first release.
-- Egress is observed in a test (all sockets of the real process are loopback), not enforced by a network namespace or firewall.
+- Egress is observed, not enforced: a test lists the real process's sockets (all loopback), and `scripts/dev/check-egress.sh -- <command>` runs a command in an empty network namespace under `strace -f` and fails on any non-loopback socket call. The script is verified on stand-in commands only; the run against the real service and a real model is still open (`deferred-physical-tests.md`). Nothing applies a namespace or firewall to the editor's real runs.
 - The upstream lockfile has 7 open RustSec advisories after `cargo update`; the pin is unchanged and this is recorded in the F7 report.
 - Synchronous commands only; the queue, priority, retry and resource admission belong to the editor's task system (ACS-6, another project).
 - No SSE streaming in the service yet; no crash auto-restart.
