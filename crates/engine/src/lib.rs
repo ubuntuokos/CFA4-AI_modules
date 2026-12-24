@@ -63,6 +63,7 @@ pub mod media_watch;
 pub mod mixer;
 pub mod models;
 pub mod models_catalog;
+pub mod models_license;
 pub mod multicam;
 pub mod narration;
 pub mod objects_track;

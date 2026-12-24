@@ -119,9 +119,15 @@ fn download_needs_a_chosen_store_and_accepted_terms_and_saves_the_acceptance() {
     let err = s.execute("models.download", json!({"record": unclear, "store": i})).unwrap_err().to_string();
     assert!(err.contains("not accepted"), "{err}");
     assert!(s.prefs.model_acceptances.models().is_empty());
-    let ok = s.execute("models.download", json!({"record": unclear, "store": i, "acceptTerms": true})).unwrap();
-    assert_eq!(ok["downloaded"], json!(0));
+    // The flag is gone, and the acceptance is a human_only command (E5a).
+    assert!(s.execute("models.download", json!({"record": unclear, "store": i, "acceptTerms": true})).unwrap_err().to_string().contains("acceptTerms"));
+    assert!(s.prefs.model_acceptances.models().is_empty());
+    assert!(matches!(s.execute("models.license.accept", json!({"record": unclear})), Err(crate::EngineError::HumanOnly(_))));
+    assert!(s.prefs.model_acceptances.models().is_empty());
+    assert_eq!(s.execute_human("models.license.accept", json!({"record": unclear})).unwrap()["accepted"], true);
     assert_eq!(s.prefs.model_acceptances.models().len(), 1);
+    let ok = s.execute("models.download", json!({"record": unclear, "store": i})).unwrap();
+    assert_eq!(ok["downloaded"], json!(0));
     // Accepted: no flag needed the next time.
     assert!(s.execute("models.download", json!({"record": unclear, "store": i})).is_ok());
 }
@@ -168,4 +174,37 @@ fn a_download_is_a_background_job_that_does_not_block_and_installs_nothing_on_fa
     assert!(!installed.exists());
     // `wait: true` keeps the blocking behaviour and reports the same failure as the call's error.
     assert!(s.execute("models.download", json!({"record": record("MIT", &sha), "store": i, "wait": true})).is_err());
+}
+
+#[test]
+fn the_licence_commands_read_for_anyone_and_decide_only_for_a_human() {
+    let mut s = Session::default();
+    let sha = "d".repeat(64);
+    let unclear = record("unknown", &sha);
+    let st = s.execute("models.license.status", json!({"record": unclear})).unwrap();
+    assert_eq!(st["needsAcceptance"], true);
+    assert_eq!(st["accepted"], false);
+    assert!(!st["warnings"].as_array().unwrap().is_empty());
+    assert_eq!(st["weightSha256"], json!(sha));
+    // CLI, MCP and control channel (`execute`) refuse the decisions, and nothing is recorded
+    for id in ["models.license.accept", "models.license.revoke"] {
+        assert!(matches!(s.execute(id, json!({"record": unclear})), Err(crate::EngineError::HumanOnly(_))), "{id}");
+    }
+    assert!(s.prefs.model_acceptances.models().is_empty());
+    // a clear licence has nothing to accept; a bad record is an error, not a panic
+    assert!(s.execute_human("models.license.accept", json!({"record": record("MIT", &sha)})).is_err());
+    for bad in [json!({}), json!({"record": 5}), json!({"record": record("unknown", "nothex")})] {
+        assert!(s.execute_human("models.license.accept", bad).is_err());
+    }
+    // accept for everywhere and for one project; the status lists both
+    s.execute_human("models.license.accept", json!({"record": unclear})).unwrap();
+    s.execute_human("models.license.accept", json!({"record": unclear, "project": "/p/a.fcproj"})).unwrap();
+    let st = s.execute("models.license.status", json!({"record": unclear, "project": "/p/a.fcproj"})).unwrap();
+    assert_eq!((st["needsAcceptance"].clone(), st["accepted"].clone()), (json!(false), json!(true)));
+    assert_eq!(st["acceptances"].as_array().unwrap().len(), 2);
+    // revoke the project one only
+    let r = s.execute_human("models.license.revoke", json!({"record": unclear, "project": "/p/a.fcproj"})).unwrap();
+    assert_eq!(r["revoked"], true);
+    assert_eq!(s.execute_human("models.license.revoke", json!({"record": unclear, "project": "/p/a.fcproj"})).unwrap()["revoked"], false);
+    assert_eq!(s.execute("models.license.status", json!({"record": unclear})).unwrap()["acceptances"].as_array().unwrap().len(), 1);
 }

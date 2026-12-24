@@ -28,7 +28,7 @@ use crate::security;
 pub const TOOL_DENIED: &str = "AIJOB_TOOL_DENIED";
 
 /// Commands only a person may call (ADR-0017, R5.12): an agent never calls them.
-pub const HUMAN_ONLY: &[&str] = &["expr.approve", "expr.revoke", "cameraAi.approve", "cameraAi.reject"];
+pub const HUMAN_ONLY: &[&str] = &["expr.approve", "expr.revoke", "cameraAi.approve", "cameraAi.reject", "models.license.accept", "models.license.revoke"];
 
 /// Whether `tool` is a `human_only` command.
 pub fn is_human_only(tool: &str) -> bool {
@@ -136,13 +136,21 @@ mod tests {
     #[test]
     fn unknown_and_human_only_tools_are_refused() {
         let mut s = Session::default();
-        for tool in ["no.such.command", "expr.approve", "expr.revoke", "cameraAi.approve", "cameraAi.reject"] {
+        for tool in ["no.such.command", "expr.approve", "expr.revoke", "cameraAi.approve", "cameraAi.reject", "models.license.accept", "models.license.revoke"]
+        {
             let r = run(&mut s, tool, &json!({}), true);
             assert!(!r.ok, "{tool}");
             assert!(r.error.as_deref().is_some_and(|e| e.starts_with(TOOL_DENIED)), "{tool}: {r:?}");
         }
         assert!(s.journal.is_empty());
-        assert!(is_human_only("expr.approve") && is_human_only("expr.revoke") && is_human_only("cameraAi.approve") && !is_human_only("security.status"));
+        assert!(
+            is_human_only("expr.approve")
+                && is_human_only("expr.revoke")
+                && is_human_only("cameraAi.approve")
+                && is_human_only("models.license.accept")
+                && is_human_only("models.license.revoke")
+                && !is_human_only("models.license.status")
+        );
     }
 
     #[test]
