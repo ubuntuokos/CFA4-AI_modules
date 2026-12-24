@@ -5184,3 +5184,85 @@
 	Approve	批准
 	Suggestion pending approval ({path}).	建议等待批准（{path}）。
 	Decision recorded: {status}	已记录决定：{status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	（可用 {free} GB）
+	Add to selection	添加到选择
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	首先会将此软件包的完整副本连同哈希清单和修复日志保存到 {snapshot}。 
+	Apply Effect	应用效果
+	Area selection	区域选择
+	CPU cores:	CPU 核心数：
+	Catalog	目录
+	Catalog imported: {n} entries.	已导入目录：{n} 项。
+	Check fit	检查适配性
+	Choose the model store	选择模型存储
+	Choose two stores first.	请先选择两个存储。
+	Combination	组合
+	Compatibility	兼容性
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	连接 MIDI 控制器或 ShuttlePRO，为其按钮分配命令。
+	Ctrl	Ctrl
+	Deselect	取消选择
+	Enter a model name first.	请先输入模型名称。
+	Enter or browse for a folder first.	请先输入或浏览文件夹。
+	From store:	来源存储：
+	GPU memory (0 = no GPU):	GPU 内存（0 = 无 GPU）：
+	Import snapshot	导入快照
+	Language model fit	语言模型适配性
+	Meta	Meta
+	Model Manager	模型管理器
+	Model Manager…	模型管理器…
+	Model moved.	模型已移动。
+	Model store added.	已添加模型存储。
+	Model stores	模型存储
+	Model:	模型：
+	Move a model	移动模型
+	Multi-button gesture	多按钮手势
+	No assignments yet.	尚无分配。
+	No catalog imported yet.	尚未导入目录。
+	No model store chosen yet: imports and downloads are refused until you choose one.	尚未选择模型存储：在选择之前，导入和下载将被拒绝。
+	Not applicable (not a language model).	不适用（不是语言模型）。
+	On release	释放时
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	选择一个命令（推子或旋钮则选择调音台通道条），点击“学习”，然后按下按钮或将控件移过一半。“确定”保存分配。
+	Press or move a control on the controller…	请在控制器上按下或移动一个控件…
+	RAM:	内存：
+	Rocker	摇臂开关
+	SHA-256 of the model file	模型文件的 SHA-256
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	在控制器的每条 MIDI 消息到达时显示它，以检查控制器是否发送以及发送了什么。MIDI Clock 和 Active Sensing 不显示。
+	Storage	存储
+	Suggested: {path}	建议：{path}
+	To store:	目标存储：
+	Unknown model: no verdict.	未知模型：无结论。
+	Use this folder	使用此文件夹
+	Wheel	滚轮
+	Wheel down	滚轮向下
+	Wheel left	滚轮向左
+	Wheel right	滚轮向右
+	Wheel up	滚轮向上
+	after	之后
+	area	区域
+	gesture	手势
+	rocker	摇臂开关
+	selection	选择
+	wheel	滚轮
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}，在 {mode} 上运行，约 {tps} 词元/秒，需要 {mem} GB
+export.summary	High	高
+export.summary	Low	低
+export.summary	Medium	中
+skills.error	AUDIT_UNAVAILABLE	审计日志不可写，因此无法执行该操作。
+skills.error	SCANNER_MISSING	未安装安全扫描器；未运行扫描。
+skills.error	SKILLQA_BAD_ARGUMENTS	参数无效。
+skills.error	SKILLQA_INTERNAL	技能检查发生内部错误。
+skills.error	SKILLQA_OUTPUT_INVALID	技能检查的输出无效，不予接受。
+skills.error	SKILLQA_POLICY_INVALID	质量关卡的规则文件无效。
+skills.error	SKILLQA_REVIEW_INVALID	审查证书无效。
+skills.error	SKILLQA_TIMEOUT	技能检查超时。
+skills.error	SKILL_AMBIGUOUS_ID	该标识符匹配多个技能；请提供更多字符。
+skills.error	SKILL_BAD_TRANSITION	当前状态下不允许此操作。
+skills.error	SKILL_BLOCKED	质量关卡已阻止该技能；无法激活。
+skills.error	SKILL_CONFIRM_REQUIRED	此操作需要明确确认。
+skills.error	SKILL_INVALID_ARCHIVE	技能包无效或无法读取。
+skills.error	SKILL_IO_ERROR	管理技能时文件操作失败。
+skills.error	SKILL_LIMIT_EXCEEDED	技能超出允许的大小或文件数量限制。
+skills.error	SKILL_NOT_FOUND	未找到技能。
+skills.error	SKILL_PATH_ESCAPE	技能将离开其自身目录（禁止的路径或符号链接）。
+skills.error	SKILL_UNKNOWN_ID	注册表中没有此标识符的技能。

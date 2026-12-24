@@ -5194,3 +5194,85 @@
 	Approve	Setujui
 	Suggestion pending approval ({path}).	Saran menunggu persetujuan ({path}).
 	Decision recorded: {status}	Keputusan dicatat: {status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB kosong)
+	Add to selection	Tambahkan ke pilihan
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Salinan persis paket ini disimpan lebih dulu di {snapshot}, dengan manifes hash dan log perbaikan. 
+	Apply Effect	Terapkan efek
+	Area selection	Pilihan area
+	CPU cores:	Inti CPU:
+	Catalog	Katalog
+	Catalog imported: {n} entries.	Katalog diimpor: {n} entri.
+	Check fit	Periksa kecocokan
+	Choose the model store	Pilih penyimpanan model
+	Choose two stores first.	Pilih dua penyimpanan terlebih dahulu.
+	Combination	Kombinasi
+	Compatibility	Kompatibilitas
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Sambungkan pengontrol MIDI atau ShuttlePRO untuk menetapkan perintah ke tombolnya.
+	Ctrl	Ctrl
+	Deselect	Batalkan pilihan
+	Enter a model name first.	Masukkan nama model terlebih dahulu.
+	Enter or browse for a folder first.	Masukkan atau pilih folder terlebih dahulu.
+	From store:	Dari penyimpanan:
+	GPU memory (0 = no GPU):	Memori GPU (0 = tanpa GPU):
+	Import snapshot	Impor snapshot
+	Language model fit	Kecocokan model bahasa
+	Meta	Meta
+	Model Manager	Pengelola Model
+	Model Manager…	Pengelola Model…
+	Model moved.	Model dipindahkan.
+	Model store added.	Penyimpanan model ditambahkan.
+	Model stores	Penyimpanan model
+	Model:	Model:
+	Move a model	Pindahkan model
+	Multi-button gesture	Gestur multi-tombol
+	No assignments yet.	Belum ada penetapan.
+	No catalog imported yet.	Belum ada katalog yang diimpor.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Belum ada penyimpanan model yang dipilih: impor dan unduhan ditolak sampai Anda memilih satu.
+	Not applicable (not a language model).	Tidak berlaku (bukan model bahasa).
+	On release	Saat dilepas
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Pilih perintah (atau strip mixer untuk fader atau knob), tekan Pelajari, lalu tekan tombol atau gerakkan kontrol melewati setengah. OK menyimpan penetapan.
+	Press or move a control on the controller…	Tekan atau gerakkan kontrol pada pengontrol…
+	RAM:	RAM:
+	Rocker	Rocker
+	SHA-256 of the model file	SHA-256 file model
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Menampilkan setiap pesan MIDI dari pengontrol saat tiba, untuk memeriksa apakah dan apa yang dikirim pengontrol. MIDI Clock dan Active Sensing dikecualikan.
+	Storage	Penyimpanan
+	Suggested: {path}	Disarankan: {path}
+	To store:	Ke penyimpanan:
+	Unknown model: no verdict.	Model tidak dikenal: tidak ada putusan.
+	Use this folder	Gunakan folder ini
+	Wheel	Roda
+	Wheel down	Roda ke bawah
+	Wheel left	Roda ke kiri
+	Wheel right	Roda ke kanan
+	Wheel up	Roda ke atas
+	after	sesudah
+	area	area
+	gesture	gestur
+	rocker	rocker
+	selection	pilihan
+	wheel	roda
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, berjalan di {mode}, sekitar {tps} token/dtk, butuh {mem} GB
+export.summary	High	Tinggi
+export.summary	Low	Rendah
+export.summary	Medium	Sedang
+skills.error	AUDIT_UNAVAILABLE	Log audit tidak dapat ditulis, sehingga tindakan tidak dapat dijalankan.
+skills.error	SCANNER_MISSING	Pemindai keamanan belum terpasang; pemindaian tidak dijalankan.
+skills.error	SKILLQA_BAD_ARGUMENTS	Parameter tidak valid.
+skills.error	SKILLQA_INTERNAL	Kesalahan internal pada pemeriksaan skill.
+skills.error	SKILLQA_OUTPUT_INVALID	Keluaran pemeriksaan skill tidak valid dan tidak diterima.
+skills.error	SKILLQA_POLICY_INVALID	Berkas aturan gerbang kualitas tidak valid.
+skills.error	SKILLQA_REVIEW_INVALID	Sertifikat tinjauan tidak valid.
+skills.error	SKILLQA_TIMEOUT	Pemeriksaan skill melampaui batas waktu.
+skills.error	SKILL_AMBIGUOUS_ID	ID cocok dengan beberapa skill; berikan lebih banyak.
+skills.error	SKILL_BAD_TRANSITION	Tindakan ini tidak diizinkan dari status saat ini.
+skills.error	SKILL_BLOCKED	Gerbang kualitas memblokir skill; tidak dapat diaktifkan.
+skills.error	SKILL_CONFIRM_REQUIRED	Tindakan ini memerlukan konfirmasi eksplisit.
+skills.error	SKILL_INVALID_ARCHIVE	Paket skill tidak valid atau tidak terbaca.
+skills.error	SKILL_IO_ERROR	Operasi berkas gagal saat mengelola skill.
+skills.error	SKILL_LIMIT_EXCEEDED	Skill melampaui batas ukuran atau jumlah berkas yang diizinkan.
+skills.error	SKILL_NOT_FOUND	Skill tidak ditemukan.
+skills.error	SKILL_PATH_ESCAPE	Skill akan keluar dari direktorinya sendiri (jalur terlarang atau tautan simbolis).
+skills.error	SKILL_UNKNOWN_ID	Tidak ada skill dengan ID itu di registri.

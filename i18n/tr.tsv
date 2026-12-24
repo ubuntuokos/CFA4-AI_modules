@@ -5187,3 +5187,82 @@ export.summary	Low	düşük
 	Approve	Onayla
 	Suggestion pending approval ({path}).	Öneri onay bekliyor ({path}).
 	Decision recorded: {status}	Karar kaydedildi: {status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB boş)
+	Add to selection	Seçime ekle
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Önce bu paketin tam bir kopyası, karma bildirimi ve onarım günlüğüyle birlikte {snapshot} içinde saklanır. 
+	Apply Effect	Efekti uygula
+	Area selection	Alan seçimi
+	CPU cores:	CPU çekirdekleri:
+	Catalog	Katalog
+	Catalog imported: {n} entries.	Katalog içe aktarıldı: {n} girdi.
+	Check fit	Uygunluğu denetle
+	Choose the model store	Model deposunu seç
+	Choose two stores first.	Önce iki depo seçin.
+	Combination	Kombinasyon
+	Compatibility	Uyumluluk
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Düğmelerine komut atamak için bir MIDI denetleyicisi veya ShuttlePRO bağlayın.
+	Ctrl	Ctrl
+	Deselect	Seçimi kaldır
+	Enter a model name first.	Önce bir model adı girin.
+	Enter or browse for a folder first.	Önce bir klasör girin veya seçin.
+	From store:	Depodan:
+	GPU memory (0 = no GPU):	GPU belleği (0 = GPU yok):
+	Import snapshot	Anlık görüntüyü içe aktar
+	Language model fit	Dil modeli uygunluğu
+	Meta	Meta
+	Model Manager	Model Yöneticisi
+	Model Manager…	Model Yöneticisi…
+	Model moved.	Model taşındı.
+	Model store added.	Model deposu eklendi.
+	Model stores	Model depoları
+	Model:	Model:
+	Move a model	Bir modeli taşı
+	Multi-button gesture	Çok düğmeli hareket
+	No assignments yet.	Henüz atama yok.
+	No catalog imported yet.	Henüz katalog içe aktarılmadı.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Henüz model deposu seçilmedi: siz bir tane seçene kadar içe aktarmalar ve indirmeler reddedilir.
+	Not applicable (not a language model).	Uygulanamaz (dil modeli değil).
+	On release	Bırakınca
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Bir komut seçin (veya fader ya da düğme için bir mikser şeridi), Öğren'e basın, ardından düğmeye basın veya kontrolü yarının ötesine getirin. Tamam atamaları kaydeder.
+	Press or move a control on the controller…	Denetleyicide bir kontrole basın veya onu hareket ettirin…
+	RAM:	RAM:
+	Rocker	Kumpanya düğmesi
+	SHA-256 of the model file	Model dosyasının SHA-256 değeri
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Denetleyicilerden gelen her MIDI iletisini geldiği anda gösterir; bir denetleyicinin gönderip göndermediğini ve ne gönderdiğini denetlemek içindir. MIDI Clock ve Active Sensing hariç tutulur.
+	Storage	Depolama
+	Suggested: {path}	Önerilen: {path}
+	To store:	Depoya:
+	Unknown model: no verdict.	Bilinmeyen model: karar yok.
+	Use this folder	Bu klasörü kullan
+	Wheel	Tekerlek
+	Wheel down	Tekerlek aşağı
+	Wheel left	Tekerlek sola
+	Wheel right	Tekerlek sağa
+	Wheel up	Tekerlek yukarı
+	after	sonra
+	area	alan
+	gesture	hareket
+	rocker	kumpanya düğmesi
+	selection	seçim
+	wheel	tekerlek
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, {mode} üzerinde çalışır, yaklaşık {tps} jeton/sn, {mem} GB gerekir
+skills.error	AUDIT_UNAVAILABLE	Denetim günlüğüne yazılamıyor, bu yüzden eylem gerçekleştirilemez.
+skills.error	SCANNER_MISSING	Güvenlik tarayıcısı kurulu değil; tarama çalıştırılmadı.
+skills.error	SKILLQA_BAD_ARGUMENTS	Geçersiz parametreler.
+skills.error	SKILLQA_INTERNAL	Skill denetiminde iç hata.
+skills.error	SKILLQA_OUTPUT_INVALID	Skill denetiminin çıktısı geçersiz ve kabul edilmez.
+skills.error	SKILLQA_POLICY_INVALID	Kalite kapısı kural dosyası geçersiz.
+skills.error	SKILLQA_REVIEW_INVALID	İnceleme sertifikası geçersiz.
+skills.error	SKILLQA_TIMEOUT	Skill denetimi zaman sınırını aştı.
+skills.error	SKILL_AMBIGUOUS_ID	Kimlik birden çok skill ile eşleşiyor; daha fazlasını belirtin.
+skills.error	SKILL_BAD_TRANSITION	Bu eyleme mevcut durumdan izin verilmiyor.
+skills.error	SKILL_BLOCKED	Kalite kapısı skill'i engelledi; etkinleştirilemez.
+skills.error	SKILL_CONFIRM_REQUIRED	Eylem açık onay gerektirir.
+skills.error	SKILL_INVALID_ARCHIVE	Skill paketi geçersiz veya okunamıyor.
+skills.error	SKILL_IO_ERROR	Skill yönetilirken dosya işlemi başarısız oldu.
+skills.error	SKILL_LIMIT_EXCEEDED	Skill, izin verilen boyut veya dosya sayısı sınırını aşıyor.
+skills.error	SKILL_NOT_FOUND	Skill bulunamadı.
+skills.error	SKILL_PATH_ESCAPE	Skill kendi dizininden çıkacaktı (yasak yol veya sembolik bağlantı).
+skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.

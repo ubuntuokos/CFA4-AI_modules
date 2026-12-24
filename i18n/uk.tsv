@@ -5169,3 +5169,85 @@
 	Approve	Затвердити
 	Suggestion pending approval ({path}).	Пропозиція очікує затвердження ({path}).
 	Decision recorded: {status}	Рішення записано: {status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	(вільно {free} ГБ)
+	Add to selection	Додати до виділення
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Спочатку в {snapshot} зберігається точна копія цього пакета з маніфестом хешів і журналом відновлення. 
+	Apply Effect	Застосувати ефект
+	Area selection	Виділення області
+	CPU cores:	Ядра ЦП:
+	Catalog	Каталог
+	Catalog imported: {n} entries.	Каталог імпортовано: записів — {n}.
+	Check fit	Перевірити придатність
+	Choose the model store	Виберіть сховище моделей
+	Choose two stores first.	Спочатку виберіть два сховища.
+	Combination	Комбінація
+	Compatibility	Сумісність
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Підключіть MIDI-контролер або ShuttlePRO, щоб призначити команди його кнопкам.
+	Ctrl	Ctrl
+	Deselect	Зняти виділення
+	Enter a model name first.	Спочатку введіть назву моделі.
+	Enter or browse for a folder first.	Спочатку введіть шлях до теки або виберіть її.
+	From store:	Зі сховища:
+	GPU memory (0 = no GPU):	Пам'ять ГП (0 = немає ГП):
+	Import snapshot	Імпортувати знімок
+	Language model fit	Придатність мовної моделі
+	Meta	Meta
+	Model Manager	Менеджер моделей
+	Model Manager…	Менеджер моделей…
+	Model moved.	Модель переміщено.
+	Model store added.	Сховище моделей додано.
+	Model stores	Сховища моделей
+	Model:	Модель:
+	Move a model	Перемістити модель
+	Multi-button gesture	Жест із кількома кнопками
+	No assignments yet.	Призначень поки немає.
+	No catalog imported yet.	Каталог ще не імпортовано.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Сховище моделей не вибрано: імпорт і завантаження відхиляються, доки ви його не виберете.
+	Not applicable (not a language model).	Не застосовується (це не мовна модель).
+	On release	Під час відпускання
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Виберіть команду (або канал мікшера для фейдера чи регулятора), натисніть «Навчити», потім натисніть кнопку або посуньте регулятор далі за середину. «Гаразд» зберігає призначення.
+	Press or move a control on the controller…	Натисніть кнопку або посуньте регулятор на контролері…
+	RAM:	ОЗП:
+	Rocker	Гойдалка
+	SHA-256 of the model file	SHA-256 файлу моделі
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Показує кожне MIDI-повідомлення від контролерів у міру надходження, щоб перевірити, чи надсилає контролер дані і які саме. MIDI Clock та Active Sensing не показуються.
+	Storage	Сховище
+	Suggested: {path}	Рекомендовано: {path}
+	To store:	До сховища:
+	Unknown model: no verdict.	Невідома модель: оцінки немає.
+	Use this folder	Використати цю теку
+	Wheel	Колесо
+	Wheel down	Колесо вниз
+	Wheel left	Колесо вліво
+	Wheel right	Колесо вправо
+	Wheel up	Колесо вгору
+	after	після
+	area	область
+	gesture	жест
+	rocker	гойдалка
+	selection	виділення
+	wheel	колесо
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, працює на {mode}, приблизно {tps} токенів/с, потрібно {mem} ГБ
+export.summary	High	Високий
+export.summary	Low	Низький
+export.summary	Medium	Середній
+skills.error	AUDIT_UNAVAILABLE	Журнал аудиту недоступний для запису, тому дію виконати не можна.
+skills.error	SCANNER_MISSING	Сканер безпеки не встановлено; перевірку не виконано.
+skills.error	SKILLQA_BAD_ARGUMENTS	Недійсні параметри.
+skills.error	SKILLQA_INTERNAL	Внутрішня помилка перевірки навички.
+skills.error	SKILLQA_OUTPUT_INVALID	Результат перевірки навички недійсний і не приймається.
+skills.error	SKILLQA_POLICY_INVALID	Файл правил контролю якості недійсний.
+skills.error	SKILLQA_REVIEW_INVALID	Сертифікат перевірки недійсний.
+skills.error	SKILLQA_TIMEOUT	Перевірка навички перевищила ліміт часу.
+skills.error	SKILL_AMBIGUOUS_ID	Ідентифікатор підходить кільком навичкам; вкажіть більше символів.
+skills.error	SKILL_BAD_TRANSITION	Ця дія недопустима з поточного стану.
+skills.error	SKILL_BLOCKED	Контроль якості заблокував навичку; активувати її не можна.
+skills.error	SKILL_CONFIRM_REQUIRED	Для дії потрібне явне підтвердження.
+skills.error	SKILL_INVALID_ARCHIVE	Пакет навички недійсний або нечитний.
+skills.error	SKILL_IO_ERROR	Збій файлової операції під час роботи з навичкою.
+skills.error	SKILL_LIMIT_EXCEEDED	Навичка перевищує допустимий розмір або кількість файлів.
+skills.error	SKILL_NOT_FOUND	Навичку не знайдено.
+skills.error	SKILL_PATH_ESCAPE	Навичка вийшла б за межі власного каталогу (заборонений шлях або символічне посилання).
+skills.error	SKILL_UNKNOWN_ID	У реєстрі немає навички з таким ідентифікатором.

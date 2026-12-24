@@ -5196,3 +5196,85 @@
 	Approve	Aprovar
 	Suggestion pending approval ({path}).	Sugestão aguardando aprovação ({path}).
 	Decision recorded: {status}	Decisão registrada: {status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB livres)
+	Add to selection	Adicionar à seleção
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Uma cópia exata deste pacote é guardada primeiro em {snapshot}, com um manifesto de hashes e um registro de reparo. 
+	Apply Effect	Aplicar efeito
+	Area selection	Seleção de área
+	CPU cores:	Núcleos da CPU:
+	Catalog	Catálogo
+	Catalog imported: {n} entries.	Catálogo importado: {n} entradas.
+	Check fit	Verificar compatibilidade
+	Choose the model store	Escolher o repositório de modelos
+	Choose two stores first.	Escolha primeiro dois repositórios.
+	Combination	Combinação
+	Compatibility	Compatibilidade
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Conecte um controlador MIDI ou um ShuttlePRO para atribuir comandos aos seus botões.
+	Ctrl	Ctrl
+	Deselect	Desmarcar
+	Enter a model name first.	Digite primeiro um nome de modelo.
+	Enter or browse for a folder first.	Digite ou procure primeiro uma pasta.
+	From store:	Do repositório:
+	GPU memory (0 = no GPU):	Memória da GPU (0 = sem GPU):
+	Import snapshot	Importar snapshot
+	Language model fit	Adequação do modelo de linguagem
+	Meta	Meta
+	Model Manager	Gerenciador de modelos
+	Model Manager…	Gerenciador de modelos…
+	Model moved.	Modelo movido.
+	Model store added.	Repositório de modelos adicionado.
+	Model stores	Repositórios de modelos
+	Model:	Modelo:
+	Move a model	Mover um modelo
+	Multi-button gesture	Gesto de vários botões
+	No assignments yet.	Nenhuma atribuição ainda.
+	No catalog imported yet.	Nenhum catálogo importado ainda.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Nenhum repositório de modelos escolhido: importações e downloads são recusados até você escolher um.
+	Not applicable (not a language model).	Não se aplica (não é um modelo de linguagem).
+	On release	Ao soltar
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Escolha um comando (ou uma faixa do mixer para um fader ou botão), clique em Aprender e depois pressione o botão ou mova o controle além da metade. OK salva as atribuições.
+	Press or move a control on the controller…	Pressione ou mova um controle no controlador…
+	RAM:	RAM:
+	Rocker	Gangorra
+	SHA-256 of the model file	SHA-256 do arquivo do modelo
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Mostra cada mensagem MIDI dos controladores ao chegar, para verificar se um controlador envia e o que envia. MIDI Clock e Active Sensing ficam de fora.
+	Storage	Armazenamento
+	Suggested: {path}	Sugerido: {path}
+	To store:	Para o repositório:
+	Unknown model: no verdict.	Modelo desconhecido: sem veredito.
+	Use this folder	Usar esta pasta
+	Wheel	Roda
+	Wheel down	Roda para baixo
+	Wheel left	Roda para a esquerda
+	Wheel right	Roda para a direita
+	Wheel up	Roda para cima
+	after	depois
+	area	área
+	gesture	gesto
+	rocker	gangorra
+	selection	seleção
+	wheel	roda
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, roda em {mode}, cerca de {tps} tokens/s, precisa de {mem} GB
+export.summary	High	Alta
+export.summary	Low	Baixa
+export.summary	Medium	Média
+skills.error	AUDIT_UNAVAILABLE	O registro de auditoria não pode ser gravado, portanto a ação não pode ser executada.
+skills.error	SCANNER_MISSING	O scanner de segurança não está instalado; a verificação não foi executada.
+skills.error	SKILLQA_BAD_ARGUMENTS	Parâmetros inválidos.
+skills.error	SKILLQA_INTERNAL	Erro interno na verificação do skill.
+skills.error	SKILLQA_OUTPUT_INVALID	A saída da verificação do skill é inválida e não é aceita.
+skills.error	SKILLQA_POLICY_INVALID	O arquivo de regras do portão de qualidade é inválido.
+skills.error	SKILLQA_REVIEW_INVALID	O certificado de revisão é inválido.
+skills.error	SKILLQA_TIMEOUT	A verificação do skill excedeu o tempo limite.
+skills.error	SKILL_AMBIGUOUS_ID	O identificador corresponde a vários skills; informe mais dele.
+skills.error	SKILL_BAD_TRANSITION	Esta ação não é permitida a partir do estado atual.
+skills.error	SKILL_BLOCKED	O portão de qualidade bloqueou o skill; ele não pode ser ativado.
+skills.error	SKILL_CONFIRM_REQUIRED	A ação exige confirmação explícita.
+skills.error	SKILL_INVALID_ARCHIVE	O pacote do skill é inválido ou ilegível.
+skills.error	SKILL_IO_ERROR	Falha em uma operação de arquivo ao gerenciar o skill.
+skills.error	SKILL_LIMIT_EXCEEDED	O skill excede o limite permitido de tamanho ou de número de arquivos.
+skills.error	SKILL_NOT_FOUND	Skill não encontrado.
+skills.error	SKILL_PATH_ESCAPE	O skill sairia do próprio diretório (caminho proibido ou link simbólico).
+skills.error	SKILL_UNKNOWN_ID	Não há skill com esse identificador no registro.

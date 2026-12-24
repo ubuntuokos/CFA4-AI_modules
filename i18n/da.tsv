@@ -5188,3 +5188,82 @@ export.summary	Low	lav
 	Approve	Godkend
 	Suggestion pending approval ({path}).	Forslaget afventer godkendelse ({path}).
 	Decision recorded: {status}	Beslutning registreret: {status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB ledig)
+	Add to selection	Føj til markering
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Først gemmes en nøjagtig kopi af denne pakke i {snapshot} med et hashmanifest og en reparationslog. 
+	Apply Effect	Anvend effekt
+	Area selection	Områdemarkering
+	CPU cores:	CPU-kerner:
+	Catalog	Katalog
+	Catalog imported: {n} entries.	Katalog importeret: {n} poster.
+	Check fit	Kontroller egnethed
+	Choose the model store	Vælg modellager
+	Choose two stores first.	Vælg først to lagre.
+	Combination	Kombination
+	Compatibility	Kompatibilitet
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Tilslut en MIDI-controller eller en ShuttlePRO for at tildele kommandoer til dens knapper.
+	Ctrl	Ctrl
+	Deselect	Fravælg
+	Enter a model name first.	Angiv først et modelnavn.
+	Enter or browse for a folder first.	Angiv eller find først en mappe.
+	From store:	Fra lager:
+	GPU memory (0 = no GPU):	GPU-hukommelse (0 = ingen GPU):
+	Import snapshot	Importér øjebliksbillede
+	Language model fit	Sprogmodellens egnethed
+	Meta	Meta
+	Model Manager	Modelstyring
+	Model Manager…	Modelstyring…
+	Model moved.	Model flyttet.
+	Model store added.	Modellager tilføjet.
+	Model stores	Modellagre
+	Model:	Model:
+	Move a model	Flyt en model
+	Multi-button gesture	Bevægelse med flere knapper
+	No assignments yet.	Ingen tildelinger endnu.
+	No catalog imported yet.	Intet katalog importeret endnu.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Intet modellager valgt: import og downloads afvises, indtil du vælger et.
+	Not applicable (not a language model).	Ikke relevant (ikke en sprogmodel).
+	On release	Ved slip
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Vælg en kommando (eller en mixerkanal til en fader eller knap), tryk på Lær, og tryk derefter på knappen eller flyt kontrollen forbi midten. OK gemmer tildelingerne.
+	Press or move a control on the controller…	Tryk på eller flyt en kontrol på controlleren…
+	RAM:	RAM:
+	Rocker	Vippe
+	SHA-256 of the model file	SHA-256 for modelfilen
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Viser hver MIDI-meddelelse fra controllerne, når den ankommer, så du kan se, om og hvad en controller sender. MIDI Clock og Active Sensing udelades.
+	Storage	Lager
+	Suggested: {path}	Foreslået: {path}
+	To store:	Til lager:
+	Unknown model: no verdict.	Ukendt model: ingen vurdering.
+	Use this folder	Brug denne mappe
+	Wheel	Hjul
+	Wheel down	Hjul ned
+	Wheel left	Hjul til venstre
+	Wheel right	Hjul til højre
+	Wheel up	Hjul op
+	after	efter
+	area	område
+	gesture	bevægelse
+	rocker	vippe
+	selection	markering
+	wheel	hjul
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, kører på {mode}, cirka {tps} tokens/s, kræver {mem} GB
+skills.error	AUDIT_UNAVAILABLE	Revisionsloggen kan ikke skrives til, så handlingen kan ikke udføres.
+skills.error	SCANNER_MISSING	Sikkerhedsscanneren er ikke installeret; kontrollen blev ikke kørt.
+skills.error	SKILLQA_BAD_ARGUMENTS	Ugyldige parametre.
+skills.error	SKILLQA_INTERNAL	Intern fejl i skillkontrollen.
+skills.error	SKILLQA_OUTPUT_INVALID	Skillkontrollens output er ugyldigt og accepteres ikke.
+skills.error	SKILLQA_POLICY_INVALID	Kvalitetsportens regelfil er ugyldig.
+skills.error	SKILLQA_REVIEW_INVALID	Gennemgangscertifikatet er ugyldigt.
+skills.error	SKILLQA_TIMEOUT	Skillkontrollen overskred tidsgrænsen.
+skills.error	SKILL_AMBIGUOUS_ID	Id'et passer til flere skills; angiv mere af det.
+skills.error	SKILL_BAD_TRANSITION	Handlingen er ikke tilladt fra den aktuelle tilstand.
+skills.error	SKILL_BLOCKED	Kvalitetsporten har blokeret skillen; den kan ikke aktiveres.
+skills.error	SKILL_CONFIRM_REQUIRED	Handlingen kræver udtrykkelig bekræftelse.
+skills.error	SKILL_INVALID_ARCHIVE	Skillpakken er ugyldig eller ulæselig.
+skills.error	SKILL_IO_ERROR	Filhandling mislykkedes under håndtering af skillen.
+skills.error	SKILL_LIMIT_EXCEEDED	Skillen overskrider den tilladte størrelse eller det tilladte antal filer.
+skills.error	SKILL_NOT_FOUND	Skillen blev ikke fundet.
+skills.error	SKILL_PATH_ESCAPE	Skillen ville forlade sin egen mappe (forbudt sti eller symbolsk link).
+skills.error	SKILL_UNKNOWN_ID	Der er ingen skill med det id i registret.

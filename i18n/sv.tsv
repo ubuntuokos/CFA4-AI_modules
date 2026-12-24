@@ -5188,3 +5188,82 @@ export.summary	Low	låg
 	Approve	Godkänn
 	Suggestion pending approval ({path}).	Förslaget väntar på godkännande ({path}).
 	Decision recorded: {status}	Beslut registrerat: {status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB ledigt)
+	Add to selection	Lägg till i markeringen
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	En exakt kopia av paketet sparas först i {snapshot}, med ett hashmanifest och en reparationslogg. 
+	Apply Effect	Tillämpa effekt
+	Area selection	Områdesmarkering
+	CPU cores:	CPU-kärnor:
+	Catalog	Katalog
+	Catalog imported: {n} entries.	Katalog importerad: {n} poster.
+	Check fit	Kontrollera lämplighet
+	Choose the model store	Välj modellagring
+	Choose two stores first.	Välj två lagringsplatser först.
+	Combination	Kombination
+	Compatibility	Kompatibilitet
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Anslut en MIDI-kontroller eller en ShuttlePRO för att tilldela kommandon till dess knappar.
+	Ctrl	Ctrl
+	Deselect	Avmarkera
+	Enter a model name first.	Ange ett modellnamn först.
+	Enter or browse for a folder first.	Ange eller bläddra till en mapp först.
+	From store:	Från lagring:
+	GPU memory (0 = no GPU):	GPU-minne (0 = ingen GPU):
+	Import snapshot	Importera ögonblicksbild
+	Language model fit	Språkmodellens lämplighet
+	Meta	Meta
+	Model Manager	Modellhanterare
+	Model Manager…	Modellhanterare…
+	Model moved.	Modellen flyttad.
+	Model store added.	Modellagring tillagd.
+	Model stores	Modellagringar
+	Model:	Modell:
+	Move a model	Flytta en modell
+	Multi-button gesture	Gest med flera knappar
+	No assignments yet.	Inga tilldelningar ännu.
+	No catalog imported yet.	Ingen katalog importerad ännu.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Ingen modellagring vald: importer och nedladdningar nekas tills du väljer en.
+	Not applicable (not a language model).	Gäller inte (inte en språkmodell).
+	On release	Vid släpp
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Välj ett kommando (eller en mixerkanal för en fader eller ratt), klicka på Lär in och tryck sedan på knappen eller för kontrollen förbi halvvägs. OK sparar tilldelningarna.
+	Press or move a control on the controller…	Tryck på eller flytta en kontroll på kontrollern…
+	RAM:	RAM:
+	Rocker	Vippa
+	SHA-256 of the model file	SHA-256 för modellfilen
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Visar varje MIDI-meddelande från kontrollerna när det kommer, för att kontrollera om och vad en kontroller skickar. MIDI Clock och Active Sensing utelämnas.
+	Storage	Lagring
+	Suggested: {path}	Förslag: {path}
+	To store:	Till lagring:
+	Unknown model: no verdict.	Okänd modell: inget utlåtande.
+	Use this folder	Använd den här mappen
+	Wheel	Hjul
+	Wheel down	Hjul ned
+	Wheel left	Hjul vänster
+	Wheel right	Hjul höger
+	Wheel up	Hjul upp
+	after	efter
+	area	område
+	gesture	gest
+	rocker	vippa
+	selection	markering
+	wheel	hjul
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, körs på {mode}, cirka {tps} token/s, behöver {mem} GB
+skills.error	AUDIT_UNAVAILABLE	Granskningsloggen går inte att skriva till, så åtgärden kan inte utföras.
+skills.error	SCANNER_MISSING	Säkerhetsskannern är inte installerad; kontrollen kördes inte.
+skills.error	SKILLQA_BAD_ARGUMENTS	Ogiltiga parametrar.
+skills.error	SKILLQA_INTERNAL	Internt fel i skillkontrollen.
+skills.error	SKILLQA_OUTPUT_INVALID	Skillkontrollens utdata är ogiltiga och accepteras inte.
+skills.error	SKILLQA_POLICY_INVALID	Kvalitetsportens regelfil är ogiltig.
+skills.error	SKILLQA_REVIEW_INVALID	Granskningsintyget är ogiltigt.
+skills.error	SKILLQA_TIMEOUT	Skillkontrollen överskred tidsgränsen.
+skills.error	SKILL_AMBIGUOUS_ID	Id:t matchar flera skills; ange mer av det.
+skills.error	SKILL_BAD_TRANSITION	Åtgärden är inte tillåten från det nuvarande tillståndet.
+skills.error	SKILL_BLOCKED	Kvalitetsporten har blockerat skillen; den kan inte aktiveras.
+skills.error	SKILL_CONFIRM_REQUIRED	Åtgärden kräver uttryckligt godkännande.
+skills.error	SKILL_INVALID_ARCHIVE	Skillpaketet är ogiltigt eller oläsligt.
+skills.error	SKILL_IO_ERROR	Filåtgärd misslyckades vid hantering av skillen.
+skills.error	SKILL_LIMIT_EXCEEDED	Skillen överskrider tillåten storlek eller antal filer.
+skills.error	SKILL_NOT_FOUND	Skillen hittades inte.
+skills.error	SKILL_PATH_ESCAPE	Skillen skulle lämna sin egen katalog (förbjuden sökväg eller symbolisk länk).
+skills.error	SKILL_UNKNOWN_ID	Det finns ingen skill med det id:t i registret.

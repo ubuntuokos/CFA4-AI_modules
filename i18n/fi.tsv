@@ -5188,3 +5188,82 @@ export.summary	Low	matala
 	Approve	Hyväksy
 	Suggestion pending approval ({path}).	Ehdotus odottaa hyväksyntää ({path}).
 	Decision recorded: {status}	Päätös kirjattu: {status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} Gt vapaana)
+	Add to selection	Lisää valintaan
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Ensin tämän paketin tarkka kopio tallennetaan kohteeseen {snapshot} hajautusluettelon ja korjauslokin kanssa. 
+	Apply Effect	Käytä tehostetta
+	Area selection	Aluevalinta
+	CPU cores:	Suorittimen ytimet:
+	Catalog	Luettelo
+	Catalog imported: {n} entries.	Luettelo tuotu: {n} merkintää.
+	Check fit	Tarkista sopivuus
+	Choose the model store	Valitse mallivarasto
+	Choose two stores first.	Valitse ensin kaksi varastoa.
+	Combination	Yhdistelmä
+	Compatibility	Yhteensopivuus
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Yhdistä MIDI-ohjain tai ShuttlePRO määrittääksesi komentoja sen painikkeille.
+	Ctrl	Ctrl
+	Deselect	Poista valinta
+	Enter a model name first.	Anna ensin mallin nimi.
+	Enter or browse for a folder first.	Anna tai valitse ensin kansio.
+	From store:	Varastosta:
+	GPU memory (0 = no GPU):	GPU-muisti (0 = ei GPU:ta):
+	Import snapshot	Tuo tilannekuva
+	Language model fit	Kielimallin sopivuus
+	Meta	Meta
+	Model Manager	Mallienhallinta
+	Model Manager…	Mallienhallinta…
+	Model moved.	Malli siirretty.
+	Model store added.	Mallivarasto lisätty.
+	Model stores	Mallivarastot
+	Model:	Malli:
+	Move a model	Siirrä malli
+	Multi-button gesture	Usean painikkeen ele
+	No assignments yet.	Ei vielä määrityksiä.
+	No catalog imported yet.	Luetteloa ei ole vielä tuotu.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Mallivarastoa ei ole valittu: tuonnit ja lataukset estetään, kunnes valitset sellaisen.
+	Not applicable (not a language model).	Ei sovellu (ei ole kielimalli).
+	On release	Vapautettaessa
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Valitse komento (tai mikserikaista liukusäätimelle tai nupille), paina Opeta ja paina sitten painiketta tai liikuta säädintä yli puolivälin. OK tallentaa määritykset.
+	Press or move a control on the controller…	Paina tai liikuta ohjaimen säädintä…
+	RAM:	RAM:
+	Rocker	Keinukytkin
+	SHA-256 of the model file	Mallitiedoston SHA-256
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Näyttää jokaisen ohjaimen MIDI-viestin saapuessaan, jotta nähdään lähettääkö ohjain ja mitä. MIDI Clock ja Active Sensing jätetään pois.
+	Storage	Tallennustila
+	Suggested: {path}	Ehdotus: {path}
+	To store:	Varastoon:
+	Unknown model: no verdict.	Tuntematon malli: ei arviota.
+	Use this folder	Käytä tätä kansiota
+	Wheel	Rulla
+	Wheel down	Rulla alas
+	Wheel left	Rulla vasemmalle
+	Wheel right	Rulla oikealle
+	Wheel up	Rulla ylös
+	after	jälkeen
+	area	alue
+	gesture	ele
+	rocker	keinukytkin
+	selection	valinta
+	wheel	rulla
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, toimii {mode}-tilassa, noin {tps} tokenia/s, tarvitsee {mem} Gt
+skills.error	AUDIT_UNAVAILABLE	Auditointilokiin ei voi kirjoittaa, joten toimintoa ei voida suorittaa.
+skills.error	SCANNER_MISSING	Tietoturvaskanneria ei ole asennettu; tarkistusta ei suoritettu.
+skills.error	SKILLQA_BAD_ARGUMENTS	Virheelliset parametrit.
+skills.error	SKILLQA_INTERNAL	Skill-tarkistuksen sisäinen virhe.
+skills.error	SKILLQA_OUTPUT_INVALID	Skill-tarkistuksen tuloste on virheellinen eikä sitä hyväksytä.
+skills.error	SKILLQA_POLICY_INVALID	Laatuportin sääntötiedosto on virheellinen.
+skills.error	SKILLQA_REVIEW_INVALID	Tarkastustodistus on virheellinen.
+skills.error	SKILLQA_TIMEOUT	Skill-tarkistus ylitti aikarajan.
+skills.error	SKILL_AMBIGUOUS_ID	Tunniste vastaa useaa skilliä; anna siitä enemmän.
+skills.error	SKILL_BAD_TRANSITION	Toiminto ei ole sallittu nykyisestä tilasta.
+skills.error	SKILL_BLOCKED	Laatuportti esti skillin; sitä ei voi ottaa käyttöön.
+skills.error	SKILL_CONFIRM_REQUIRED	Toiminto vaatii nimenomaisen vahvistuksen.
+skills.error	SKILL_INVALID_ARCHIVE	Skill-paketti on virheellinen tai lukukelvoton.
+skills.error	SKILL_IO_ERROR	Tiedostotoiminto epäonnistui skilliä hallittaessa.
+skills.error	SKILL_LIMIT_EXCEEDED	Skill ylittää sallitun koon tai tiedostomäärän.
+skills.error	SKILL_NOT_FOUND	Skilliä ei löytynyt.
+skills.error	SKILL_PATH_ESCAPE	Skill poistuisi omasta hakemistostaan (kielletty polku tai symbolinen linkki).
+skills.error	SKILL_UNKNOWN_ID	Rekisterissä ei ole skilliä tällä tunnisteella.

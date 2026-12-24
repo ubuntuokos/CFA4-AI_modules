@@ -5188,3 +5188,82 @@ export.summary	Low	niska
 	Approve	Odobri
 	Suggestion pending approval ({path}).	Prijedlog čeka odobrenje ({path}).
 	Decision recorded: {status}	Odluka zabilježena: {status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB slobodno)
+	Add to selection	Dodaj u odabir
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Prvo se u {snapshot} sprema točna kopija ovog paketa, s manifestom sažetaka i zapisnikom popravaka. 
+	Apply Effect	Primijeni efekt
+	Area selection	Odabir područja
+	CPU cores:	CPU jezgre:
+	Catalog	Katalog
+	Catalog imported: {n} entries.	Katalog uvezen: {n} unosa.
+	Check fit	Provjeri prikladnost
+	Choose the model store	Odaberi pohranu modela
+	Choose two stores first.	Prvo odaberi dvije pohrane.
+	Combination	Kombinacija
+	Compatibility	Kompatibilnost
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Spoji MIDI kontroler ili ShuttlePRO kako bi njegovim tipkama dodijelio naredbe.
+	Ctrl	Ctrl
+	Deselect	Poništi odabir
+	Enter a model name first.	Prvo unesi naziv modela.
+	Enter or browse for a folder first.	Prvo unesi mapu ili je odaberi.
+	From store:	Iz pohrane:
+	GPU memory (0 = no GPU):	GPU memorija (0 = nema GPU-a):
+	Import snapshot	Uvezi snimku
+	Language model fit	Prikladnost jezičnog modela
+	Meta	Meta
+	Model Manager	Upravitelj modela
+	Model Manager…	Upravitelj modela…
+	Model moved.	Model premješten.
+	Model store added.	Pohrana modela dodana.
+	Model stores	Pohrane modela
+	Model:	Model:
+	Move a model	Premjesti model
+	Multi-button gesture	Gesta s više tipki
+	No assignments yet.	Još nema dodjela.
+	No catalog imported yet.	Katalog još nije uvezen.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Pohrana modela nije odabrana: uvozi i preuzimanja odbijaju se dok ne odabereš jednu.
+	Not applicable (not a language model).	Nije primjenjivo (nije jezični model).
+	On release	Pri otpuštanju
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Odaberi naredbu (ili kanal miksera za fader ili gumb), klikni Nauči, zatim pritisni tipku ili pomakni kontrolu preko pola. U redu sprema dodjele.
+	Press or move a control on the controller…	Pritisni ili pomakni kontrolu na kontroleru…
+	RAM:	RAM:
+	Rocker	Preklopka
+	SHA-256 of the model file	SHA-256 datoteke modela
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Prikazuje svaku MIDI poruku kontrolera čim stigne, kako bi se provjerilo šalje li kontroler i što šalje. MIDI Clock i Active Sensing izostavljeni su.
+	Storage	Pohrana
+	Suggested: {path}	Predloženo: {path}
+	To store:	U pohranu:
+	Unknown model: no verdict.	Nepoznat model: nema ocjene.
+	Use this folder	Koristi ovu mapu
+	Wheel	Kotačić
+	Wheel down	Kotačić dolje
+	Wheel left	Kotačić ulijevo
+	Wheel right	Kotačić udesno
+	Wheel up	Kotačić gore
+	after	nakon
+	area	područje
+	gesture	gesta
+	rocker	preklopka
+	selection	odabir
+	wheel	kotačić
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, radi na {mode}, oko {tps} tokena/s, treba {mem} GB
+skills.error	AUDIT_UNAVAILABLE	Dnevnik revizije nije moguće zapisivati, pa se radnja ne može izvesti.
+skills.error	SCANNER_MISSING	Sigurnosni skener nije instaliran; provjera nije pokrenuta.
+skills.error	SKILLQA_BAD_ARGUMENTS	Neispravni parametri.
+skills.error	SKILLQA_INTERNAL	Interna pogreška provjere skilla.
+skills.error	SKILLQA_OUTPUT_INVALID	Izlaz provjere skilla je neispravan i ne prihvaća se.
+skills.error	SKILLQA_POLICY_INVALID	Datoteka pravila kontrole kvalitete je neispravna.
+skills.error	SKILLQA_REVIEW_INVALID	Potvrda pregleda je neispravna.
+skills.error	SKILLQA_TIMEOUT	Provjera skilla premašila je vremensko ograničenje.
+skills.error	SKILL_AMBIGUOUS_ID	Identifikator odgovara većem broju skillova; navedi ga potpunije.
+skills.error	SKILL_BAD_TRANSITION	Ova radnja nije dopuštena iz trenutnog stanja.
+skills.error	SKILL_BLOCKED	Kontrola kvalitete blokirala je skill; ne može se aktivirati.
+skills.error	SKILL_CONFIRM_REQUIRED	Radnja zahtijeva izričitu potvrdu.
+skills.error	SKILL_INVALID_ARCHIVE	Paket skilla je neispravan ili nečitljiv.
+skills.error	SKILL_IO_ERROR	Radnja nad datotekom nije uspjela pri upravljanju skillom.
+skills.error	SKILL_LIMIT_EXCEEDED	Skill premašuje dopuštenu veličinu ili broj datoteka.
+skills.error	SKILL_NOT_FOUND	Skill nije pronađen.
+skills.error	SKILL_PATH_ESCAPE	Skill bi izašao iz vlastitog direktorija (zabranjena putanja ili simbolička veza).
+skills.error	SKILL_UNKNOWN_ID	U registru nema skilla s tim identifikatorom.

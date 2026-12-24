@@ -5169,3 +5169,85 @@
 	Approve	Утвердить
 	Suggestion pending approval ({path}).	Предложение ожидает утверждения ({path}).
 	Decision recorded: {status}	Решение записано: {status}
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	(свободно {free} ГБ)
+	Add to selection	Добавить к выделению
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Сначала в {snapshot} сохраняется точная копия этого пакета с манифестом хэшей и журналом восстановления. 
+	Apply Effect	Применить эффект
+	Area selection	Выделение области
+	CPU cores:	Ядра ЦП:
+	Catalog	Каталог
+	Catalog imported: {n} entries.	Каталог импортирован: записей — {n}.
+	Check fit	Проверить пригодность
+	Choose the model store	Выберите хранилище моделей
+	Choose two stores first.	Сначала выберите два хранилища.
+	Combination	Комбинация
+	Compatibility	Совместимость
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Подключите MIDI-контроллер или ShuttlePRO, чтобы назначить команды его кнопкам.
+	Ctrl	Ctrl
+	Deselect	Снять выделение
+	Enter a model name first.	Сначала введите имя модели.
+	Enter or browse for a folder first.	Сначала введите путь к папке или выберите её.
+	From store:	Из хранилища:
+	GPU memory (0 = no GPU):	Память ГП (0 = нет ГП):
+	Import snapshot	Импортировать снимок
+	Language model fit	Пригодность языковой модели
+	Meta	Meta
+	Model Manager	Менеджер моделей
+	Model Manager…	Менеджер моделей…
+	Model moved.	Модель перемещена.
+	Model store added.	Хранилище моделей добавлено.
+	Model stores	Хранилища моделей
+	Model:	Модель:
+	Move a model	Переместить модель
+	Multi-button gesture	Жест с несколькими кнопками
+	No assignments yet.	Назначений пока нет.
+	No catalog imported yet.	Каталог ещё не импортирован.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Хранилище моделей не выбрано: импорт и загрузки отклоняются, пока вы его не выберете.
+	Not applicable (not a language model).	Неприменимо (это не языковая модель).
+	On release	При отпускании
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Выберите команду (или канал микшера для фейдера или регулятора), нажмите «Обучить», затем нажмите кнопку или сдвиньте регулятор дальше середины. «ОК» сохраняет назначения.
+	Press or move a control on the controller…	Нажмите кнопку или сдвиньте регулятор на контроллере…
+	RAM:	ОЗУ:
+	Rocker	Качалка
+	SHA-256 of the model file	SHA-256 файла модели
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Показывает каждое MIDI-сообщение от контроллеров по мере поступления, чтобы проверить, отправляет ли контроллер данные и какие. MIDI Clock и Active Sensing не показываются.
+	Storage	Хранилище
+	Suggested: {path}	Рекомендуется: {path}
+	To store:	В хранилище:
+	Unknown model: no verdict.	Неизвестная модель: оценки нет.
+	Use this folder	Использовать эту папку
+	Wheel	Колесо
+	Wheel down	Колесо вниз
+	Wheel left	Колесо влево
+	Wheel right	Колесо вправо
+	Wheel up	Колесо вверх
+	after	после
+	area	область
+	gesture	жест
+	rocker	качалка
+	selection	выделение
+	wheel	колесо
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, работает на {mode}, около {tps} токенов/с, требуется {mem} ГБ
+export.summary	High	Высокий
+export.summary	Low	Низкий
+export.summary	Medium	Средний
+skills.error	AUDIT_UNAVAILABLE	Журнал аудита недоступен для записи, поэтому действие выполнить нельзя.
+skills.error	SCANNER_MISSING	Сканер безопасности не установлен; проверка не выполнялась.
+skills.error	SKILLQA_BAD_ARGUMENTS	Недопустимые параметры.
+skills.error	SKILLQA_INTERNAL	Внутренняя ошибка проверки навыка.
+skills.error	SKILLQA_OUTPUT_INVALID	Результат проверки навыка недопустим и не принимается.
+skills.error	SKILLQA_POLICY_INVALID	Файл правил контроля качества недопустим.
+skills.error	SKILLQA_REVIEW_INVALID	Сертификат проверки недопустим.
+skills.error	SKILLQA_TIMEOUT	Проверка навыка превысила лимит времени.
+skills.error	SKILL_AMBIGUOUS_ID	Идентификатор подходит нескольким навыкам; укажите больше символов.
+skills.error	SKILL_BAD_TRANSITION	Это действие недопустимо из текущего состояния.
+skills.error	SKILL_BLOCKED	Контроль качества заблокировал навык; активировать его нельзя.
+skills.error	SKILL_CONFIRM_REQUIRED	Для действия требуется явное подтверждение.
+skills.error	SKILL_INVALID_ARCHIVE	Пакет навыка недопустим или нечитаем.
+skills.error	SKILL_IO_ERROR	Сбой файловой операции при работе с навыком.
+skills.error	SKILL_LIMIT_EXCEEDED	Навык превышает допустимый размер или число файлов.
+skills.error	SKILL_NOT_FOUND	Навык не найден.
+skills.error	SKILL_PATH_ESCAPE	Навык вышел бы за пределы собственного каталога (запрещённый путь или символическая ссылка).
+skills.error	SKILL_UNKNOWN_ID	В реестре нет навыка с таким идентификатором.
