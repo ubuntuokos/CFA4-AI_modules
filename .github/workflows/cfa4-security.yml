@@ -7,9 +7,8 @@ name: CFA4 security scanning (Semgrep, OSV)
 #   report (the Rust advisory check is also cargo-deny).
 # Results go to GitHub code scanning (Security tab and PR annotations) as SARIF.
 
+# PR runs removed (queue relief, 2026-12-24): runs on main, in the merge queue (merge_group) and weekly.
 on:
-  pull_request:
-    branches: [main]
   merge_group:
   push:
     branches: [main]

@@ -13,7 +13,7 @@
 | Elemző | Hatás PR-on |
 |---|---|
 | rustfmt, cargo-deny, Ruff, mypy, actionlint, zizmor, Semgrep, suppressions | blokkol |
-| OSV-Scanner (`cfa4-security`, PR) | blokkol, csak a PR által hozott új sérülékenységre |
+| OSV-Scanner (`cfa4-security`, merge queue és `main`; PR-on 2026-12-24 óta nem fut) | blokkol, csak az új sérülékenységre |
 | Bandit, Cppcheck, pip-audit, Python licencek | report-only: REVIEW REQUIRED |
 | Lizard (komplexitás, duplikáció) | csak jelentés, soha nem jelez |
 

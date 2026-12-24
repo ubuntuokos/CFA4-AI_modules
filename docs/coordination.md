@@ -53,7 +53,7 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
    [`plans/CFA4-CODERABBIT-001.md`](plans/CFA4-CODERABBIT-001.md) 6. fejezet). A CodeRabbit nem része
    a fejlesztési folyamatnak: nem kérsz CodeRabbit-ellenőrzést (`@coderabbitai review`), a PR leírásába
    nem kell „CodeRabbit: kell/nem kell” sor, és a gazda nem vár rá. A többi kapu (`cfa4-gate`,
-   `cargo-check`, `full-validation-gate`, CodeQL) és az R1.7 változatlan. Kockázatos PR-ra külön
+   `cargo-check`, `full-validation-gate`; a CodeQL 2026-12-24 óta csak `main`-en és hetente fut) és az R1.7 változatlan. Kockázatos PR-ra külön
    helyettesítő kapu egyelőre nincs; azt a CFA4-CODERABBIT-001 tervmódosítása adja, tulajdonosi
    jóváhagyással.
 
