@@ -38,21 +38,9 @@ $ARGUMENTS
 - Csak olyan PR-t, amit a tulajdonos **ebben a hívásban** kifejezetten jóváhagyott. Egy
   hívásban több PR is jóváhagyható; ilyenkor a megadott sorrendben, egymás után dolgozol.
 - Egyenként: ág frissítése a `main`-hez, zöld `full-validation-gate` azon a fejen, utána merge.
-- **CodeRabbit** (`docs/coordination.md` §2.9 és §3.4): csak **kockázatos** PR-ra vonatkozik.
-  Hogy egy PR kockázatos-e, azt a fájllistájából (`gh api --paginate $R/pulls/<n>/files`;
-  átnevezésnél a `previous_filename` is számít) magad döntöd el a §2.9 listája szerint, nem a leírásban álló jelzésből. Kockázatos PR-on
-  beolvasztás előtt (köteg esetén minden kötegbe szánt eredeti PR-on) ellenőrizd mindhárom
-  feltételt (`R=repos/ubuntuokos/CFA4-editor`). Ha a keret elfogyott, a PR vár:
-  (a) kérés: `gh api --paginate $R/issues/<n>/comments` – van `@coderabbitai review`;
-  (b) befejezett review: `gh api --paginate "$R/commits/<fej-sha>/check-runs?check_name=CodeRabbit"` – a
-  legkésőbb indult `CodeRabbit` check-run
-  `success` („Finished”, nem `neutral` „Review rate limited”), és `completed_at`-je az utolsó
-  kérésnél későbbi;
-  (c) nincs megválaszolatlan megállapítás: `gh api $R/pulls/<n>/ccr/review_threads` (a
-  Claude Code proxy végpontja; máshol GraphQL `reviewThreads { isResolved }`), és a PR minden
-  (korábbi és legutóbbi) CodeRabbit-review törzsében szál nélkül közölt megállapításokra is van válasz a PR-megjegyzések között.
-  Ha bármelyik hiányzik, ne olvaszd be és ne tedd kötegbe: a PR a (c) kategóriába kerül, és
-  a PR-ban jelzed a fejlesztőnek. Dependabot-PR-ra és magára a köteg-PR-ra nem vonatkozik.
+- **CodeRabbit** (megszűnt, tulajdonosi döntés, 2026-12-24; `docs/coordination.md` §2.9 és §3.4): nem kérsz és nem
+  ellenőrzöl CodeRabbit-kérést, check-runt vagy -szálat. Ha a PR nem olvasztható be (piros kapu, ütközés,
+  megválaszolatlan hiba), ne olvaszd be és ne tedd kötegbe: a PR a (c) kategóriába kerül, és a PR-ban jelzed a fejlesztőnek.
 - **Merge queue** (`docs/coordination.md` §3b, csak ha a `main` rulesetében a `merge_queue` szabály
   aktív és a tulajdonos jóváhagyta): a jóváhagyott PR-t nem frissíted és nem címkézed, hanem **sorba
   állítod** (enqueue: GitHub UI „Merge when ready", vagy GraphQL `enqueuePullRequest`). A validációt a
@@ -76,14 +64,11 @@ $ARGUMENTS
   nem commit a fejlesztő munkájába, ahhoz sor nem kell. Köteg-ágat és a köteg-PR-t te birtokolod.
 - **Beolvasztás előtt** nézd a `branch-ownership` checket a PR mostani fején. Idegen commit (piros) esetén a PR
   a (c) kategóriába kerül, és jelzed a tulajdonosnak; nem olvasztod be.
-- **Csak hibátlan PR kerül hozzád.** Hiba (CodeRabbit-megállapítás, piros kapu, ütközés, amit a fejlesztő
+- **Csak hibátlan PR kerül hozzád.** Hiba (piros kapu, ütközés, amit a fejlesztő
   tud javítani) esetén alapesetben **nem javítasz**: beírod `Gazda visszaadta: <fejlesztő session>, ÉÉÉÉ-HH-NN`
-  (leírás + megjegyzés), és jelzed a PR-ban. A fejlesztő javít, kéri a CodeRabbitet, és a hibátlan PR újra hozzád jön.
+  (leírás + megjegyzés), és jelzed a PR-ban. A fejlesztő javít, és a hibátlan PR újra hozzád jön.
 - **Kivétel, csak a tulajdonos kérésére** (a hívásban kimondva): ha a fejlesztő túlterhelt és a PR-ra máshol
-  szükség van, előbb beírod `Gazda javítja tulajdonosi kérésre: <ok>, ÉÉÉÉ-HH-NN`, aztán javítasz. Kockázatos PR-on
-  te kéred a CodeRabbitet és te kezeled a megállapításait; a PR csak hibátlanul olvasztható be.
-- **CodeRabbit átvétel után** (D8): ha csak ütközésmentes main-merge került a fejre, nem kérsz új review-t;
-  más commit után a (a)–(c) feltételek az új fejre érvényesek, és te kéred újra (`@coderabbitai review`).
+  szükség van, előbb beírod `Gazda javítja tulajdonosi kérésre: <ok>, ÉÉÉÉ-HH-NN`, aztán javítasz. A PR csak hibátlanul olvasztható be.
 - Köteg esetén a `scripts/dev/gazda-koteg.sh` a köteg-PR leírásába beírja a felhasznált PR-okat és fejeiket;
   ezt használja a `branch-ownership` ellenőrzés a köteg-ágon (D3). Ne szerkeszd ki a listát.
 

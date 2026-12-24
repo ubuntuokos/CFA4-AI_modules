@@ -330,7 +330,7 @@ everything you need to contribute is in the public docs above. Ask a maintainer 
    - **Requirements with ids** (R1, R2, …), each with a checkable acceptance test, and a short
      requirement → test → task table. Every requirement maps to at least one test.
    - **The PR split:** one topic per PR ([coordination.md](coordination.md) §2.2), the files each PR
-     touches, and which PRs need a CodeRabbit review (§2.9).
+     touches.
    - **Open owner decisions, listed, not assumed.** If the plan depends on a choice that §6 leaves to
      a human or that your approved plan leaves to the owner (scope, sources, thresholds, licences),
      write it down with your recommendation and stop before building the part that depends on it.

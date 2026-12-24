@@ -136,7 +136,7 @@ Ezek ma működési szokások, nem állapotgépbe kötött jelzők; a gépi kik�
 ## 6. Ütközések, hiányok és nyitott kérdések
 
 A profil **semmilyen szabályfájlt nem módosít** (`AGENTS.md`, `CLAUDE.md`, `docs/coordination.md`, `docs/agents.md`, `.claude/`). Amit talált, az a
-tulajdonos döntésére vár, külön, kis PR-ban és CodeRabbit-tel menne (`coordination.md` §2.9).
+tulajdonos döntésére vár, külön, kis PR-ban menne.
 
 | # | Megállapítás | Pont | Javaslat |
 |---|---|---|---|

@@ -317,19 +317,6 @@ pi = []
 status = "active"
 
 [[rule]]
-id = "CFA4-RULE-025"
-title = "CodeRabbit review only on risky PRs; every finding answered"
-source = "docs/coordination.md"
-anchor = "**CodeRabbit-ellenőrzés**"
-level = "ci"
-coverage = "partial"
-enforced_by = [".coderabbit.yaml"]
-scope = ["claude-code"]
-pi = []
-status = "active"
-note = "The CodeRabbit check-run exists; whether a PR needed it, and whether every thread was answered, is the merge host's check."
-
-[[rule]]
 id = "CFA4-RULE-026"
 title = "Development only on an owner-approved plan; a plan change stops the work"
 source = "docs/coordination.md"
