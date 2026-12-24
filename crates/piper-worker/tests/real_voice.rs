@@ -33,6 +33,11 @@ fn russian_text_to_audio() {
     synthesize("ru-ru-irina-medium", r#"{"text":"Пятого декабря в 14:30 это стоит 3 руб."}"#, 2.0);
 }
 
+#[test]
+fn ukrainian_text_to_audio() {
+    synthesize("uk-ua-lada-medium", r#"{"text":"П'ятого грудня о 14:30 це коштує 3 грн."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");

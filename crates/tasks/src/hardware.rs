@@ -23,7 +23,7 @@
 //! default constructors use `/`. A missing or hostile value becomes `None`/`Unknown`,
 //! never a panic or a fabricated default (plan §2.2).
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -77,9 +77,16 @@ fn memlock_limit_bytes(root: &Path) -> Option<u64> {
         let rest = l.strip_prefix("Max locked memory")?;
         let mut parts = rest.split_whitespace();
         let soft = parts.next()?.replace(',', "");
-        let kb = parts.next()?;
+        let _hard = parts.next()?;
+        let unit = parts.next()?;
         let value = soft.parse::<u64>().ok()?;
-        if kb == "bytes" { Some(value) } else { value.checked_mul(1024) }
+        match unit {
+            "bytes" => Some(value),
+            "kilobytes" | "kb" => value.checked_mul(1024),
+            "megabytes" | "mb" => value.checked_mul(1024 * 1024),
+            "gigabytes" | "gb" => value.checked_mul(1024 * 1024 * 1024),
+            _ => None,
+        }
     })
 }
 
@@ -242,19 +249,29 @@ fn display_gpu_nodes(root: &Path) -> Vec<String> {
     let Ok(entries) = fs::read_dir(&drm) else {
         return Vec::new();
     };
-    let mut render: BTreeSet<String> = BTreeSet::new();
-    let mut cards: BTreeSet<String> = BTreeSet::new();
+    // Per physical device prefer the render node, but keep a card-only GPU.
+    let mut groups: BTreeMap<PathBuf, (Option<String>, Option<String>)> = BTreeMap::new();
     for entry in entries.flatten() {
         let Ok(name) = entry.file_name().into_string() else {
             continue;
         };
-        if name.strip_prefix("renderD").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
-            render.insert(name);
-        } else if name.strip_prefix("card").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
-            cards.insert(name);
+        let render = name.strip_prefix("renderD").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        let card = !render && name.strip_prefix("card").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        if !render && !card {
+            continue;
+        }
+        let device = drm.join(&name).join("device");
+        let key = fs::canonicalize(&device).unwrap_or(device);
+        let slot = groups.entry(key).or_default();
+        if render {
+            slot.0.get_or_insert(name);
+        } else {
+            slot.1.get_or_insert(name);
         }
     }
-    if render.is_empty() { cards.into_iter().collect() } else { render.into_iter().collect() }
+    let mut nodes: Vec<String> = groups.into_values().filter_map(|(render, card)| render.or(card)).collect();
+    nodes.sort();
+    nodes
 }
 
 fn driver_name(root: &Path, node: &str) -> Option<String> {
@@ -322,18 +339,14 @@ fn scan_sysfs_gpus(root: &Path) -> Vec<DeviceProfile> {
         profile.topology.display_attached = known_display.unwrap_or(false);
         profile.topology.display_attached_known = known_display.is_some();
 
-        match (mem.vram_total_bytes, vendor) {
-            (Some(total), _) => {
+        match mem.vram_total_bytes {
+            Some(total) => {
                 profile.memory.memory_model = MemoryModel::Dedicated;
                 profile.memory.dedicated_vram_total_bytes = Some(total);
                 profile.memory.dedicated_vram_available_bytes = mem.vram_used_bytes.map(|used| total.saturating_sub(used));
             }
-            (None, Vendor::Intel) => {
-                // Intel iGPU (xe/i915) publishes no dedicated VRAM counter:
-                // system memory is shared and never counted as dedicated VRAM.
-                profile.memory.memory_model = MemoryModel::SharedSystem;
-            }
-            (None, _) => {
+            None => {
+                // A missing VRAM counter is not positive evidence of a shared-memory model.
                 profile.memory.memory_model = MemoryModel::Unknown;
             }
         }
@@ -380,6 +393,16 @@ impl HardwareProvider for SysfsGpuHardwareProvider {
 /// Injected NVML probe function. The production implementation is
 /// `cfa4_platform::nvml::probe`; tests pass a fake.
 pub type NvmlProbeFn = Arc<dyn Fn() -> Result<NvmlProbe, HardwareDiscoveryError> + Send + Sync>;
+
+const NVML_UNCONFIGURED_REASON: &str = "NVML probe source is not wired";
+
+fn is_unconfigured_nvml_note(error: &HardwareDiscoveryError) -> bool {
+    matches!(
+        error,
+        HardwareDiscoveryError::ProviderUnavailable { provider, reason }
+            if provider.as_str() == "nvml" && reason.as_str() == NVML_UNCONFIGURED_REASON
+    )
+}
 
 /// NVIDIA primary adapter through an injected NVML probe.
 #[derive(Clone)]
@@ -450,15 +473,20 @@ fn access_mode_from_nvml(mode: Option<NvmlVirtualizationMode>) -> DriverAccessMo
 }
 
 fn convert_nvml_device(driver_version: Option<&str>, cuda_version: Option<&str>, device: &NvmlDevice) -> DeviceProfile {
-    let id = match (&device.uuid, &device.pci_bus_id) {
-        (Some(uuid), _) => format!("gpu:uuid:{uuid}"),
-        (None, Some(pci)) => format!("gpu:pci:{pci}"),
+    let canonical_pci = device
+        .pci_bus_id
+        .as_deref()
+        .and_then(crate::gpumem::PciAddress::parse)
+        .map(|pci| format!("{:04x}:{:02x}:{:02x}.{}", pci.domain, pci.bus, pci.device, pci.function));
+    let id = match (&canonical_pci, &device.uuid) {
+        (Some(pci), _) => format!("gpu:pci:{pci}"),
+        (None, Some(uuid)) => format!("gpu:uuid:{uuid}"),
         (None, None) => format!("gpu:nvml:{}", device.index),
     };
     let model = if device.name.is_empty() { "NVIDIA GPU".to_string() } else { device.name.clone() };
     let mut profile = DeviceProfile::empty(id, DeviceKind::Gpu, Vendor::Nvidia, model);
     profile.uuid = device.uuid.clone();
-    profile.topology.pci_bus_id = device.pci_bus_id.clone();
+    profile.topology.pci_bus_id = canonical_pci.or_else(|| device.pci_bus_id.clone());
     profile.topology.display_attached = device.display_attached.unwrap_or(false);
     profile.topology.display_attached_known = device.display_attached.is_some();
     profile.driver_name = Some("NVIDIA".to_string());
@@ -489,7 +517,7 @@ impl HardwareProvider for NvmlGpuHardwareProvider {
             return Ok(HardwareProbeResult {
                 devices: Vec::new(),
                 partial: false,
-                errors: vec![HardwareDiscoveryError::ProviderUnavailable { provider: "nvml".into(), reason: "NVML probe source is not wired".into() }],
+                errors: vec![HardwareDiscoveryError::ProviderUnavailable { provider: "nvml".into(), reason: NVML_UNCONFIGURED_REASON.into() }],
             });
         };
         match source() {
@@ -499,7 +527,7 @@ impl HardwareProvider for NvmlGpuHardwareProvider {
                 let devices = report.devices.iter().map(|device| convert_nvml_device(driver, cuda, device)).collect();
                 Ok(HardwareProbeResult { devices, partial: false, errors: Vec::new() })
             }
-            Err(error) => Ok(HardwareProbeResult { devices: Vec::new(), partial: false, errors: vec![error] }),
+            Err(error) => Ok(HardwareProbeResult { devices: Vec::new(), partial: true, errors: vec![error] }),
         }
     }
 }
@@ -532,13 +560,12 @@ impl RocmGpuHardwareProvider {
         })
     }
 
-    /// KFD `location_id`: domain in bits 32+, bus in bits 8–15, device in bits 3–7,
-    /// function in bits 0–2.
-    fn pci_from_location(loc: u64) -> Option<String> {
+    /// KFD `location_id`: bus in bits 8–15, device in bits 3–7, function in
+    /// bits 0–2; the PCI domain comes from the separate `domain` property.
+    fn pci_from_location(domain: u32, loc: u64) -> Option<String> {
         if loc == 0 {
             return None;
         }
-        let domain = (loc >> 32) as u32;
         let bus = ((loc >> 8) & 0xff) as u8;
         let device = ((loc >> 3) & 0x1f) as u8;
         let function = (loc & 0x7) as u8;
@@ -567,7 +594,8 @@ impl RocmGpuHardwareProvider {
             let Some(gfx) = Self::kfd_prop(&props, "gfx_target_version").and_then(|s| s.parse::<u32>().ok()).filter(|v| *v > 0) else {
                 continue;
             };
-            let pci = Self::kfd_prop(&props, "location_id").and_then(|s| s.parse::<u64>().ok()).and_then(Self::pci_from_location);
+            let domain = Self::kfd_prop(&props, "domain").and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+            let pci = Self::kfd_prop(&props, "location_id").and_then(|s| s.parse::<u64>().ok()).and_then(|loc| Self::pci_from_location(domain, loc));
             let id = match &pci {
                 Some(pci) => format!("gpu:pci:{pci}"),
                 None => format!("gpu:kfd:{node}"),
@@ -700,7 +728,9 @@ fn merge_nvml(base: &mut DeviceProfile, nvml: &DeviceProfile) {
     base.driver_name = nvml.driver_name.clone().or_else(|| base.driver_name.clone());
     base.driver_version = nvml.driver_version.clone().or_else(|| base.driver_version.clone());
     base.runtime_version = nvml.runtime_version.clone().or_else(|| base.runtime_version.clone());
-    base.driver_access_mode = nvml.driver_access_mode;
+    if nvml.driver_access_mode == DriverAccessMode::Virtual || base.driver_access_mode == DriverAccessMode::Unknown {
+        base.driver_access_mode = nvml.driver_access_mode;
+    }
     base.mig_enabled = nvml.mig_enabled;
     base.temperature_celsius = nvml.temperature_celsius.or(base.temperature_celsius);
     base.power_watts = nvml.power_watts.or(base.power_watts);
@@ -811,9 +841,13 @@ fn collect_part(
     match result {
         Ok(probe) => {
             *partial |= probe.partial;
-            errors.extend(
-                probe.errors.iter().filter(|e| !matches!(e, HardwareDiscoveryError::ProviderUnavailable { provider, .. } if provider == "nvml")).cloned(),
-            );
+            for error in probe.errors {
+                if is_unconfigured_nvml_note(&error) {
+                    continue;
+                }
+                *partial = true;
+                errors.push(error);
+            }
             probe.devices
         }
         Err(error) => {
@@ -899,6 +933,18 @@ pub struct DeviceChangeEvent {
     pub removed: Vec<String>,
 }
 
+/// Result of a [`CachedDeviceInventory`] refresh: the current snapshot, the
+/// optional change event, and whether the probe was partial with its typed errors.
+/// A partial probe never removes a previously known device; only a complete probe
+/// can prove that a device disappeared.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InventoryRefresh {
+    pub devices: Vec<DeviceProfile>,
+    pub event: Option<DeviceChangeEvent>,
+    pub partial: bool,
+    pub errors: Vec<HardwareDiscoveryError>,
+}
+
 /// Compares the previous and the new device id sets. `None` when they are equal.
 fn device_change(previous: &[DeviceProfile], current: &[DeviceProfile]) -> Option<DeviceChangeEvent> {
     let old = sorted_ids(previous);
@@ -917,11 +963,12 @@ pub struct CachedDeviceInventory<P> {
     provider: P,
     devices: Mutex<Option<Vec<DeviceProfile>>>,
     discovery: Mutex<HardwareDiscoveryState>,
+    refresh_gate: tokio::sync::Mutex<()>,
 }
 
 impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
     pub fn new(provider: P) -> Self {
-        Self { provider, devices: Mutex::new(None), discovery: Mutex::new(HardwareDiscoveryState::Uninitialized) }
+        Self { provider, devices: Mutex::new(None), discovery: Mutex::new(HardwareDiscoveryState::Uninitialized), refresh_gate: tokio::sync::Mutex::new(()) }
     }
 
     /// Current state of the hardware discovery state machine (plan §7.1).
@@ -938,10 +985,13 @@ impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
         }
     }
 
-    /// Re-probes the provider and stores the snapshot. Returns the devices and the
-    /// change event when the device id set differs from the previous snapshot. An
-    /// error keeps the previous snapshot and sends no event.
-    pub async fn refresh(&self) -> Result<(Vec<DeviceProfile>, Option<DeviceChangeEvent>), HardwareDiscoveryError> {
+    /// Re-probes the provider and stores the snapshot. Returns the devices, the
+    /// change event when the device id set differs from the previous snapshot, and
+    /// the partial flag with typed errors. A partial probe keeps previously known
+    /// devices that are missing from that probe. An error keeps the previous
+    /// snapshot and sends no event.
+    pub async fn refresh(&self) -> Result<InventoryRefresh, HardwareDiscoveryError> {
+        let _gate = self.refresh_gate.lock().await;
         self.transition(HardwareDiscoveryState::Probing);
         let result = match self.provider.probe().await {
             Ok(result) => result,
@@ -950,14 +1000,22 @@ impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
                 return Err(error);
             }
         };
-        let devices = result.devices;
-        let event = {
+        let HardwareProbeResult { devices: probed, partial, errors } = result;
+        let (devices, event) = {
             let mut slot = self.devices.lock().unwrap_or_else(PoisonError::into_inner);
-            let event = slot.as_deref().and_then(|prev| device_change(prev, &devices));
-            *slot = Some(devices.clone());
-            event
+            let mut next = probed;
+            if partial && let Some(previous) = slot.as_deref() {
+                for old in previous {
+                    if !next.iter().any(|device| device.id == old.id) {
+                        next.push(old.clone());
+                    }
+                }
+            }
+            let event = slot.as_deref().and_then(|prev| device_change(prev, &next));
+            *slot = Some(next.clone());
+            (next, event)
         };
-        if result.partial {
+        if partial {
             self.transition(HardwareDiscoveryState::PartialResult);
         }
         self.transition(HardwareDiscoveryState::Normalizing);
@@ -966,7 +1024,7 @@ impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
         if event.is_some() {
             self.transition(HardwareDiscoveryState::Probing);
         }
-        Ok((devices, event))
+        Ok(InventoryRefresh { devices, event, partial, errors })
     }
 
     /// Dynamic device monitoring (plan §2.2, §7.1).
@@ -976,13 +1034,17 @@ impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
         loop {
             ticker.tick().await;
             match self.refresh().await {
-                Ok((_, Some(event))) => {
-                    log::info!("{DEVICE_CHANGE_EVENT}: added {:?}, removed {:?}", event.added, event.removed);
-                    if events.send(event).is_err() {
-                        return;
+                Ok(refresh) => {
+                    if refresh.partial {
+                        log::warn!("device monitor partial probe: {:?}", refresh.errors);
+                    }
+                    if let Some(event) = refresh.event {
+                        log::info!("{DEVICE_CHANGE_EVENT}: added {:?}, removed {:?}", event.added, event.removed);
+                        if events.send(event).is_err() {
+                            return;
+                        }
                     }
                 }
-                Ok((_, None)) => {}
                 Err(error) => log::warn!("device monitor probe failed: {error}"),
             }
         }
@@ -995,7 +1057,7 @@ impl<P: HardwareProvider + Send + Sync> DeviceInventory for CachedDeviceInventor
         let cached = self.devices.lock().unwrap_or_else(PoisonError::into_inner).clone();
         match cached {
             Some(devices) => Ok(devices),
-            None => self.refresh().await.map(|(devices, _)| devices),
+            None => self.refresh().await.map(|refresh| refresh.devices),
         }
     }
 }
@@ -1085,7 +1147,7 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn sysfs_provider_keeps_amd_dedicated_vram_and_intel_shared_memory_apart() {
+    async fn sysfs_provider_keeps_amd_dedicated_vram_and_intel_unknown_memory_apart() {
         let root = fake_root("sysfs-mem");
         make_gpu(&root, "0000:03:00.0", "0x1002", "1002:7550", Some(16_000_000_000), Some("amdgpu"));
         let intel_pci = root.join("sys/devices/pci0000:00/0000:00:02.0");
@@ -1103,9 +1165,42 @@ mod tests {
         assert_eq!(amd.memory.dedicated_vram_available_bytes, None, "no used counter: available stays unknown");
 
         let intel = result.devices.iter().find(|d| d.vendor == Vendor::Intel).unwrap();
-        assert_eq!(intel.memory.memory_model, MemoryModel::SharedSystem);
+        assert_eq!(intel.memory.memory_model, MemoryModel::Unknown, "missing VRAM counter and Intel vendor do not prove a shared model");
         assert_eq!(intel.memory.dedicated_vram_total_bytes, None);
         assert_eq!(intel.memory.shared_system_memory_total_bytes, None, "filled from RAM by the composite");
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn sysfs_provider_keeps_card_only_gpu_beside_render_gpu() {
+        use std::os::unix::fs::symlink;
+        let root = fake_root("sysfs-card-only");
+        let nvidia_pci = root.join("sys/devices/pci0000:00/0000:07:00.0");
+        fs::create_dir_all(&nvidia_pci).unwrap();
+        fs::write(nvidia_pci.join("vendor"), "0x10de\n").unwrap();
+        fs::write(nvidia_pci.join("uevent"), "PCI_ID=10DE:24B0\n").unwrap();
+        let card = root.join("sys/class/drm/card0");
+        fs::create_dir_all(&card).unwrap();
+        symlink(&nvidia_pci, card.join("device")).unwrap();
+
+        let amd_pci = root.join("sys/devices/pci0000:00/0000:03:00.0");
+        fs::create_dir_all(&amd_pci).unwrap();
+        fs::write(amd_pci.join("vendor"), "0x1002\n").unwrap();
+        fs::write(amd_pci.join("uevent"), "PCI_ID=1002:7550\n").unwrap();
+        let render = root.join("sys/class/drm/renderD128");
+        fs::create_dir_all(&render).unwrap();
+        symlink(&amd_pci, render.join("device")).unwrap();
+        let amd_card = root.join("sys/class/drm/card1");
+        fs::create_dir_all(&amd_card).unwrap();
+        symlink(&amd_pci, amd_card.join("device")).unwrap();
+
+        let result = SysfsGpuHardwareProvider::with_root(root.clone()).probe().await.unwrap();
+        let ids: Vec<&str> = result.devices.iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(ids.len(), 2, "card-only NVIDIA GPU is kept and AMD is represented once by its render node");
+        assert!(ids.contains(&"gpu:pci:0000:07:00.0"));
+        assert!(ids.contains(&"gpu:pci:0000:03:00.0"));
 
         let _ = fs::remove_dir_all(&root);
     }
@@ -1128,7 +1223,10 @@ mod tests {
         device.temperature_celsius = Some(40);
         let profile = convert_nvml_device(Some("620.73.04"), Some("13.4"), &device);
         assert_eq!(profile.vendor, Vendor::Nvidia);
-        assert_eq!(profile.id, "gpu:uuid:GPU-123");
+        assert_eq!(profile.id, "gpu:pci:0000:a1:00.0");
+        let mut no_pci = device.clone();
+        no_pci.pci_bus_id = None;
+        assert_eq!(convert_nvml_device(None, None, &no_pci).id, "gpu:uuid:GPU-123");
         assert_eq!(profile.compute.architecture, GpuArchitecture::NvidiaSm { major: 8, minor: 6 });
         assert!(profile.compute.supported_precisions.contains(&"bf16".into()));
         assert!(!profile.compute.supported_precisions.contains(&"fp8".into()));
@@ -1153,6 +1251,7 @@ mod tests {
         let provider = NvmlGpuHardwareProvider::new(|| Err(HardwareDiscoveryError::ProviderUnavailable { provider: "nvml".into(), reason: "no lib".into() }));
         let result = provider.probe().await.unwrap();
         assert!(result.devices.is_empty());
+        assert!(result.partial, "configured NVML failure makes the provider result partial");
         assert!(matches!(result.errors[0], HardwareDiscoveryError::ProviderUnavailable { .. }));
 
         let provider = NvmlGpuHardwareProvider::new(|| {
@@ -1181,7 +1280,8 @@ mod tests {
         let root = fake_root("rocm");
         let node = root.join("sys/class/kfd/kfd/topology/nodes/1");
         fs::create_dir_all(&node).unwrap();
-        fs::write(node.join("properties"), "cpu_cores_count 0\nvendor_id 4098\ndevice_id 30032\ngfx_target_version 110000\nlocation_id 768\n").unwrap();
+        fs::write(node.join("properties"), "cpu_cores_count 0\nvendor_id 4098\ndevice_id 30032\ngfx_target_version 110000\ndomain 1\nlocation_id 768\n")
+            .unwrap();
         fs::create_dir_all(root.join("sys/module/amdgpu")).unwrap();
         fs::write(root.join("sys/module/amdgpu/version"), "6.16.0\n").unwrap();
         fs::create_dir_all(root.join("opt/rocm/.info")).unwrap();
@@ -1190,10 +1290,10 @@ mod tests {
         let result = RocmGpuHardwareProvider::with_root(root.clone()).probe().await.unwrap();
         assert_eq!(result.devices.len(), 1);
         let d = &result.devices[0];
-        assert_eq!(d.id, "gpu:pci:0000:03:00.0");
+        assert_eq!(d.id, "gpu:pci:0001:03:00.0");
         assert_eq!(d.vendor, Vendor::Amd);
         assert!(d.model.contains("0x7550"));
-        assert_eq!(d.topology.pci_bus_id.as_deref(), Some("0000:03:00.0"));
+        assert_eq!(d.topology.pci_bus_id.as_deref(), Some("0001:03:00.0"));
         assert_eq!(d.compute.architecture, GpuArchitecture::AmdGcn { family: "gfx_target_version:110000".to_string() });
         assert_eq!(d.driver_version.as_deref(), Some("6.16.0"));
         assert_eq!(d.runtime_version.as_deref(), Some("6.4.1"));
@@ -1217,7 +1317,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn intel_provider_declares_backends_and_shared_memory() {
+    async fn intel_provider_declares_backends_without_inferring_shared_memory() {
         #[cfg(unix)]
         {
             let root = fake_root("intel");
@@ -1227,8 +1327,9 @@ mod tests {
             assert_eq!(result.devices.len(), 1);
             let d = &result.devices[0];
             assert_eq!(d.vendor, Vendor::Intel);
-            assert_eq!(d.memory.memory_model, MemoryModel::SharedSystem);
+            assert_eq!(d.memory.memory_model, MemoryModel::Unknown, "no positive memory-model evidence");
             assert_eq!(d.memory.dedicated_vram_total_bytes, None);
+            assert_eq!(d.memory.shared_system_memory_total_bytes, None);
             assert!(matches!(d.compute.architecture, GpuArchitecture::IntelXe { .. }));
             assert!(d.supported_backends.iter().any(|b| matches!(b, BackendKind::Other { name } if name == "level_zero")));
             assert!(d.supported_backends.contains(&BackendKind::Vulkan));
@@ -1238,7 +1339,7 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn composite_merges_vendors_and_fills_shared_ram() {
+    async fn composite_merges_vendors_and_fills_system_ram() {
         use std::os::unix::fs::symlink;
         let root = fake_root("composite-mixed");
         fs::create_dir_all(root.join("proc")).unwrap();
@@ -1277,9 +1378,10 @@ mod tests {
         assert_eq!(amd_gpus[0].compute.architecture, GpuArchitecture::AmdGcn { family: "gfx_target_version:110000".to_string() });
 
         let intel = result.devices.iter().find(|d| d.kind == DeviceKind::Gpu && d.vendor == Vendor::Intel).unwrap();
+        assert_eq!(intel.memory.memory_model, MemoryModel::Unknown, "missing counter does not prove shared model");
         assert_eq!(intel.memory.dedicated_vram_total_bytes, None);
-        assert_eq!(intel.memory.shared_system_memory_total_bytes, Some(32000000 * 1024));
-        assert_eq!(intel.memory.shared_system_memory_available_bytes, Some(20000000 * 1024));
+        assert_eq!(intel.memory.shared_system_memory_total_bytes, None);
+        assert_eq!(intel.memory.total_ram_bytes, Some(32_000_000 * 1024), "system RAM is reported separately");
 
         let _ = fs::remove_dir_all(&root);
     }
@@ -1338,15 +1440,25 @@ mod tests {
         ids: Mutex<Option<Vec<String>>>,
         probes: AtomicUsize,
         partial: Mutex<bool>,
+        errors: Mutex<Vec<HardwareDiscoveryError>>,
     }
 
     impl FakeProvider {
         fn new(ids: &[&str]) -> Self {
-            Self { ids: Mutex::new(Some(ids.iter().map(|s| s.to_string()).collect())), probes: 0.into(), partial: Mutex::new(false) }
+            Self {
+                ids: Mutex::new(Some(ids.iter().map(|s| s.to_string()).collect())),
+                probes: 0.into(),
+                partial: Mutex::new(false),
+                errors: Mutex::new(Vec::new()),
+            }
         }
 
         fn set_partial(&self, partial: bool) {
             *self.partial.lock().unwrap_or_else(PoisonError::into_inner) = partial;
+        }
+
+        fn set_errors(&self, errors: Vec<HardwareDiscoveryError>) {
+            *self.errors.lock().unwrap_or_else(PoisonError::into_inner) = errors;
         }
 
         fn set(&self, ids: Option<&[&str]>) {
@@ -1365,11 +1477,12 @@ mod tests {
             self.probes.fetch_add(1, Ordering::SeqCst);
             let slot = self.ids.lock().unwrap_or_else(PoisonError::into_inner);
             let partial = *self.partial.lock().unwrap_or_else(PoisonError::into_inner);
+            let errors = self.errors.lock().unwrap_or_else(PoisonError::into_inner).clone();
             match slot.as_ref() {
                 Some(ids) => Ok(HardwareProbeResult {
                     devices: ids.iter().map(|id| DeviceProfile::empty(id.clone(), DeviceKind::Gpu, Vendor::Unknown, "fake".to_string())).collect(),
                     partial,
-                    errors: Vec::new(),
+                    errors,
                 }),
                 None => Err(HardwareDiscoveryError::ProviderUnavailable { provider: "fake".into(), reason: "fake failure".into() }),
             }
@@ -1389,13 +1502,15 @@ mod tests {
         assert_eq!(devices.len(), 1);
         assert_eq!(inventory.provider.probes(), 1, "second list uses the cached snapshot");
 
-        let (_, event) = inventory.refresh().await.unwrap();
-        assert!(event.is_none());
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(refresh.event.is_none());
+        assert!(!refresh.partial);
+        assert!(refresh.errors.is_empty());
 
         inventory.provider.set(Some(&["gpu:0", "gpu:1"]));
-        let (devices, event) = inventory.refresh().await.unwrap();
-        assert_eq!(event, Some(DeviceChangeEvent { added: vec!["gpu:1".into()], removed: vec![] }));
-        assert_eq!(devices.len(), 2);
+        let refresh = inventory.refresh().await.unwrap();
+        assert_eq!(refresh.event, Some(DeviceChangeEvent { added: vec!["gpu:1".into()], removed: vec![] }));
+        assert_eq!(refresh.devices.len(), 2);
     }
 
     #[tokio::test]
@@ -1413,23 +1528,37 @@ mod tests {
         assert_eq!(inventory.discovery_state(), DiscoveryFailed);
 
         inventory.provider.set(Some(&["gpu:0", "gpu:1"]));
-        let (_, event) = inventory.refresh().await.unwrap();
-        assert!(event.is_some());
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(refresh.event.is_some());
         assert_eq!(inventory.discovery_state(), Probing, "DEVICE_CHANGE_EVENT requires a new probe");
 
-        let (_, event) = inventory.refresh().await.unwrap();
-        assert!(event.is_none());
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(refresh.event.is_none());
         assert_eq!(inventory.discovery_state(), Ready);
     }
 
     #[tokio::test]
-    async fn partial_probe_is_kept_and_normalized() {
-        let provider = FakeProvider::new(&["gpu:0"]);
+    async fn partial_probe_keeps_missing_devices_exposes_errors_and_is_normalized() {
+        let provider = FakeProvider::new(&["gpu:0", "gpu:1"]);
         let inventory = CachedDeviceInventory::new(provider);
+        assert_eq!(inventory.refresh().await.unwrap().devices.len(), 2);
+
+        inventory.provider.set(Some(&["gpu:0"]));
         inventory.provider.set_partial(true);
-        let (devices, _) = inventory.refresh().await.unwrap();
-        assert_eq!(devices.len(), 1);
+        let error = HardwareDiscoveryError::ProviderUnavailable { provider: "nvml".into(), reason: "init failed".into() };
+        inventory.provider.set_errors(vec![error.clone()]);
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(refresh.partial);
+        assert_eq!(refresh.errors, vec![error]);
+        assert_eq!(refresh.devices.len(), 2, "missing older device is kept during a partial probe");
+        assert!(refresh.event.is_none(), "a partial probe cannot prove removal");
         assert_eq!(inventory.discovery_state(), HardwareDiscoveryState::Ready);
+
+        inventory.provider.set_partial(false);
+        inventory.provider.set_errors(Vec::new());
+        let refresh = inventory.refresh().await.unwrap();
+        assert!(!refresh.partial);
+        assert_eq!(refresh.event, Some(DeviceChangeEvent { added: vec![], removed: vec!["gpu:1".into()] }), "full probe confirms removal");
     }
 
     #[tokio::test]
@@ -1448,5 +1577,142 @@ mod tests {
         assert_eq!(parse_node("0000:07:00.0").as_deref(), Some("0000:07:00.0"));
         assert!(same_pci(Some("00000000:07:00.0"), Some("0000:07:00.0")));
         assert!(!same_pci(Some("0000:07:00.0"), Some("0000:a1:00.0")));
+    }
+
+    #[test]
+    fn memlock_uses_soft_limit_and_actual_unit() {
+        let root = fake_root("limits");
+        fs::create_dir_all(root.join("proc/self")).unwrap();
+        fs::write(root.join("proc/self/limits"), "Max locked memory        65536                65536                bytes\n").unwrap();
+        assert_eq!(memlock_limit_bytes(&root), Some(65536));
+        fs::write(root.join("proc/self/limits"), "Max locked memory        64                   128                  kilobytes\n").unwrap();
+        assert_eq!(memlock_limit_bytes(&root), Some(65536));
+        fs::write(root.join("proc/self/limits"), "Max locked memory        unlimited            unlimited            bytes\n").unwrap();
+        assert_eq!(memlock_limit_bytes(&root), None);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn merge_nvml_keeps_known_driver_access_mode() {
+        let mut base = DeviceProfile::empty("gpu:pci:0000:07:00.0".into(), DeviceKind::Gpu, Vendor::Nvidia, "base".into());
+        base.driver_access_mode = DriverAccessMode::Virtual;
+        let mut nvml = DeviceProfile::empty("gpu:pci:0000:07:00.0".into(), DeviceKind::Gpu, Vendor::Nvidia, "nvml".into());
+        nvml.driver_access_mode = DriverAccessMode::Unknown;
+        merge_nvml(&mut base, &nvml);
+        assert_eq!(base.driver_access_mode, DriverAccessMode::Virtual);
+
+        let mut unknown = DeviceProfile::empty("gpu:pci:0000:07:00.0".into(), DeviceKind::Gpu, Vendor::Nvidia, "base".into());
+        unknown.driver_access_mode = DriverAccessMode::Unknown;
+        nvml.driver_access_mode = DriverAccessMode::Native;
+        merge_nvml(&mut unknown, &nvml);
+        assert_eq!(unknown.driver_access_mode, DriverAccessMode::Native);
+
+        let mut native_base = DeviceProfile::empty("gpu:pci:0000:07:00.0".into(), DeviceKind::Gpu, Vendor::Nvidia, "base".into());
+        native_base.driver_access_mode = DriverAccessMode::Native;
+        nvml.driver_access_mode = DriverAccessMode::Virtual;
+        merge_nvml(&mut native_base, &nvml);
+        assert_eq!(native_base.driver_access_mode, DriverAccessMode::Virtual, "NVML virtual mode wins over sysfs native inference");
+
+        nvml.driver_access_mode = DriverAccessMode::Native;
+        merge_nvml(&mut native_base, &nvml);
+        assert_eq!(native_base.driver_access_mode, DriverAccessMode::Virtual, "known virtual mode is never downgraded by another source");
+    }
+
+    #[tokio::test]
+    async fn composite_keeps_configured_nvml_failure_and_marks_partial() {
+        let root = fake_root("composite-nvml-fail");
+        fs::create_dir_all(root.join("proc")).unwrap();
+        let provider = CompositeHardwareProvider::with_nvml_probe(root.clone(), || {
+            Err(HardwareDiscoveryError::ProviderUnavailable { provider: "nvml".into(), reason: "nvmlInit failed".into() })
+        });
+        let result = provider.probe().await.unwrap();
+        assert!(result.partial);
+        assert!(result.errors.iter().any(|error| matches!(
+            error,
+            HardwareDiscoveryError::ProviderUnavailable { provider, reason }
+                if provider == "nvml" && reason == "nvmlInit failed"
+        )));
+        assert!(result.devices.iter().any(|d| d.kind == DeviceKind::Cpu), "other providers still return devices");
+        let _ = fs::remove_dir_all(&root);
+
+        let root = fake_root("composite-nvml-unconfigured");
+        fs::create_dir_all(root.join("proc")).unwrap();
+        let result = CompositeHardwareProvider::with_root(root.clone()).probe().await.unwrap();
+        assert!(!result.partial);
+        assert!(result.errors.is_empty(), "the intentional unconfigured-source note is not a probe failure");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    struct SlowProbeProvider {
+        in_flight: AtomicUsize,
+        max_in_flight: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl HardwareProvider for SlowProbeProvider {
+        async fn probe(&self) -> Result<HardwareProbeResult, HardwareDiscoveryError> {
+            let now = self.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+            self.max_in_flight.fetch_max(now, Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(25)).await;
+            self.in_flight.fetch_sub(1, Ordering::SeqCst);
+            Ok(HardwareProbeResult {
+                devices: vec![DeviceProfile::empty("gpu:0".into(), DeviceKind::Gpu, Vendor::Unknown, "fake".into())],
+                partial: false,
+                errors: Vec::new(),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn concurrent_refresh_is_serialized() {
+        let inventory = CachedDeviceInventory::new(SlowProbeProvider { in_flight: AtomicUsize::new(0), max_in_flight: AtomicUsize::new(0) });
+        let (first, second) = tokio::join!(inventory.refresh(), inventory.refresh());
+        assert!(first.is_ok() && second.is_ok());
+        assert_eq!(inventory.provider.max_in_flight.load(Ordering::SeqCst), 1);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore = "physical test: requires an AMD GPU with amdgpu/ROCm"]
+    async fn live_rocm_provider_profile_matches_system() {
+        let result = RocmGpuHardwareProvider::new().probe().await.unwrap();
+        assert!(!result.devices.is_empty(), "no AMD GPU profile discovered through KFD/sysfs");
+        for device in &result.devices {
+            assert_eq!(device.vendor, Vendor::Amd);
+            assert!(device.topology.pci_bus_id.is_some(), "AMD profile has no PCI bus id");
+            println!("{device:#?}");
+        }
+        let merged = CompositeHardwareProvider::new().probe().await.unwrap();
+        for device in &result.devices {
+            let pci = device.topology.pci_bus_id.as_deref();
+            let matches: Vec<&DeviceProfile> = merged
+                .devices
+                .iter()
+                .filter(|candidate| {
+                    candidate.kind == DeviceKind::Gpu && candidate.vendor == Vendor::Amd && same_pci(candidate.topology.pci_bus_id.as_deref(), pci)
+                })
+                .collect();
+            assert_eq!(matches.len(), 1, "composite must contain exactly one profile per ROCm PCI id {pci:?}");
+            println!("merged AMD profile for {pci:?}:\n{:#?}", matches[0]);
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore = "physical test: requires an Intel GPU with xe/i915"]
+    async fn live_intel_provider_profile_matches_system() {
+        let result = IntelGpuHardwareProvider::new().probe().await.unwrap();
+        assert!(!result.devices.is_empty(), "no Intel GPU profile discovered through sysfs");
+        for device in &result.devices {
+            assert_eq!(device.vendor, Vendor::Intel);
+            assert!(device.topology.pci_bus_id.is_some(), "Intel profile has no PCI bus id");
+            println!("{device:#?}");
+        }
+        let merged = CompositeHardwareProvider::new().probe().await.unwrap();
+        let intel: Vec<&DeviceProfile> = merged.devices.iter().filter(|d| d.kind == DeviceKind::Gpu && d.vendor == Vendor::Intel).collect();
+        assert_eq!(intel.len(), result.devices.len(), "composite must merge Intel provider profiles one-to-one by PCI");
+        for device in intel {
+            println!("merged Intel profile:\n{device:#?}");
+        }
     }
 }
