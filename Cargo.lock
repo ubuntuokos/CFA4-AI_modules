@@ -1241,6 +1241,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-agent-host"
+version = "0.10.0"
+dependencies = [
+ "async-trait",
+ "cfa4-ai-jobs",
+ "cfa4-engine",
+ "cfa4-sandbox",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "cfa4-ai-align"
 version = "0.10.0"
 dependencies = [
