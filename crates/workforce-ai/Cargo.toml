@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 cfa4-workforce = { workspace = true }
 cfa4-ai-model-registry = { workspace = true }
+cfa4-ai-admission = { path = "../ai-admission" }
 serde = { workspace = true }
 thiserror = { workspace = true }
 toml = "1"
