@@ -3446,6 +3446,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-workforce-ai"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-model-registry",
+ "cfa4-workforce",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
 name = "cfa4-yamaha-oki"
 version = "0.10.0"
 dependencies = [

@@ -1,0 +1,17 @@
+[package]
+name = "cfa4-workforce-ai"
+description = "CFA4 workforce AI adapters (layer L4): projects installed SDK worker manifests plus a CFA4-owned supplement into `cfa4.workforce-role/v1` role manifests (N2); no database, no UI, no network, no process spawn"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-workforce = { workspace = true }
+cfa4-ai-model-registry = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+toml = "1"
