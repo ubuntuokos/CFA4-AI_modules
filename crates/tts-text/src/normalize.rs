@@ -17,6 +17,8 @@ pub enum Lang {
     Pl,
     /// Russian (`ru.rs`).
     Ru,
+    /// Ukrainian (`uk.rs`).
+    Uk,
 }
 
 /// A piece of a normalized script.
@@ -68,6 +70,9 @@ pub fn normalize(text: &str, lang: Lang) -> Result<Vec<Token>, NormalizeError> {
     }
     if lang == Lang::Hu {
         return crate::hu::normalize(text);
+    }
+    if lang == Lang::Uk {
+        return crate::uk::normalize(text);
     }
     if lang == Lang::Ru {
         return crate::ru::normalize(text);
@@ -513,7 +518,7 @@ fn parse_date(rest: &str, lang: Lang) -> Option<(Vec<Token>, usize)> {
     }
     let (month, day) = match lang {
         Lang::EnUs => (a, b),
-        Lang::EnGb | Lang::Hu | Lang::De | Lang::Nl | Lang::Pl | Lang::Ru => (b, a),
+        Lang::EnGb | Lang::Hu | Lang::De | Lang::Nl | Lang::Pl | Lang::Ru | Lang::Uk => (b, a),
     };
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
@@ -543,7 +548,7 @@ fn date_words(month: u64, day: u64, lang: Lang) -> Vec<Token> {
             out.push(Token::Word(month_name.into()));
             out.push(Token::Word(english_ordinal(day)));
         }
-        Lang::EnGb | Lang::Hu | Lang::De | Lang::Nl | Lang::Pl | Lang::Ru => {
+        Lang::EnGb | Lang::Hu | Lang::De | Lang::Nl | Lang::Pl | Lang::Ru | Lang::Uk => {
             out.push(Token::Word("the".into()));
             out.push(Token::Word(english_ordinal(day)));
             out.push(Token::Word("of".into()));
