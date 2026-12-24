@@ -291,6 +291,8 @@ mod tests {
                     driver: "amdgpu".into(),
                     vram_total_bytes: Some(12 * GIB),
                     drives_display: Some(false),
+                    pci: None,
+                    pci_id: None,
                 }],
                 ..Nominal::default()
             },
@@ -363,6 +365,8 @@ mod tests {
             driver: "nvidia".into(),
             vram_total_bytes: None,
             drives_display: None,
+            pci: None,
+            pci_id: None,
         });
         let e = m.observe(&limited);
         assert_eq!(

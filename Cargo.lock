@@ -3100,6 +3100,7 @@ dependencies = [
 name = "cfa4-store"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ctx",
  "cfa4-mi",
  "cfa4-route",
  "cfa4-tasks",
@@ -3441,6 +3442,17 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "cfa4-workforce-ai"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-model-registry",
+ "cfa4-workforce",
+ "serde",
  "thiserror 2.0.21",
  "toml",
 ]

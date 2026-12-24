@@ -118,7 +118,15 @@ mod tests {
     use cfa4_route::Vendor;
 
     fn gpu(node: &str, vram_gib: Option<u64>, display: Option<bool>) -> GpuNominal {
-        GpuNominal { node: node.into(), vendor: Vendor::Nvidia, driver: "nvidia".into(), vram_total_bytes: vram_gib.map(|g| g * GIB), drives_display: display }
+        GpuNominal {
+            node: node.into(),
+            vendor: Vendor::Nvidia,
+            driver: "nvidia".into(),
+            vram_total_bytes: vram_gib.map(|g| g * GIB),
+            drives_display: display,
+            pci: None,
+            pci_id: None,
+        }
     }
 
     fn machine(ram_gib: Option<u64>, limit_gib: Option<u64>, gpus: Vec<GpuNominal>) -> Nominal {

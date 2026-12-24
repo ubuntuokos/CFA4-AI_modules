@@ -285,7 +285,8 @@ impl Manager {
                 let largest = candidates.iter().map(|g| g.vram_bytes).max();
                 return Err(Denied::NeverFits { resource: Resource::Vram { node: gpu.node.clone() }, needed: gpu.vram_bytes, budget: largest });
             }
-            let mut best: Option<(u64, &str)> = None;
+            // cards that drive no display first; a display card only when none of them can take it
+            let mut best: Option<(bool, u64, &str)> = None;
             let mut gpu_waits = Vec::new();
             for g in fitting {
                 let signal = Signal::Vram(g.node.clone());
@@ -312,14 +313,16 @@ impl Manager {
                 let room = free_in_budget.min(free_now);
                 let better = match best {
                     None => true,
-                    Some((best_room, node)) => room > best_room || (room == best_room && g.node.as_str() < node),
+                    Some((display, best_room, node)) => {
+                        (!g.display && display) || (g.display == display && (room > best_room || (room == best_room && g.node.as_str() < node)))
+                    }
                 };
                 if better {
-                    best = Some((room, g.node.as_str()));
+                    best = Some((g.display, room, g.node.as_str()));
                 }
             }
             match best {
-                Some((_, node)) => gpu_node = Some(node.to_owned()),
+                Some((_, _, node)) => gpu_node = Some(node.to_owned()),
                 None => waits.extend(gpu_waits),
             }
         }
@@ -367,8 +370,42 @@ mod tests {
 
     const GIB: u64 = 1 << 30;
 
+    #[test]
+    fn a_display_card_turned_on_takes_work_only_when_the_others_cannot() {
+        let card = |node: &str, vram: u64, display: bool, bus: u8| GpuNominal {
+            pci: Some(format!("0000:{bus:02x}:00.0")),
+            pci_id: Some("10de:24b0".into()),
+            ..gpu(node, vram, display)
+        };
+        // the display card has more room, the headless one is still chosen first
+        let gpus = vec![card("renderD128", 24, true, 1), card("renderD129", 16, false, 2)];
+        let s = Snapshot {
+            nominal: Nominal { gpus: gpus.clone(), ..Nominal::default() },
+            current: Current {
+                gpus: gpus.iter().map(|g| GpuCurrent { node: g.node.clone(), vram_used_bytes: Some(0), busy_percent: None }).collect(),
+                ..Current::default()
+            },
+            notes: vec![],
+        };
+        let on = |g: &GpuNominal| (g.ai_key().unwrap(), true);
+        let settings = BudgetSettings { ai_gpus: gpus.iter().map(on).collect(), ..BudgetSettings::default() };
+        let mut m = Manager::new(Budget::new(&s.nominal, &settings));
+        let monitor = Monitor::default();
+        let ask = Request { class: Class::Interactive, ram_bytes: 0, cpu_milli: 0, gpu: Some(GpuRequest { vram_bytes: 10 * GIB, node: None, vendor: None }) };
+        assert_eq!(m.try_reserve(&ask, &s, &monitor).unwrap().gpu_node.as_deref(), Some("renderD129"));
+        assert_eq!(m.try_reserve(&ask, &s, &monitor).unwrap().gpu_node.as_deref(), Some("renderD128"), "the headless card is full");
+    }
+
     fn gpu(node: &str, vram_gib: u64, display: bool) -> GpuNominal {
-        GpuNominal { node: node.into(), vendor: Vendor::Nvidia, driver: "nvidia".into(), vram_total_bytes: Some(vram_gib * GIB), drives_display: Some(display) }
+        GpuNominal {
+            node: node.into(),
+            vendor: Vendor::Nvidia,
+            driver: "nvidia".into(),
+            vram_total_bytes: Some(vram_gib * GIB),
+            drives_display: Some(display),
+            pci: None,
+            pci_id: None,
+        }
     }
 
     /// 32 GiB, 16 CPUs, two 12 GiB compute cards and an 8 GiB display card; `free_gib` RAM free now,
