@@ -6,7 +6,7 @@
 //! It handles numbers (cardinals, ordinals, negatives, decimals), money (`$`, `€`,
 //! `£`), percent, years, clock times, dates, phone-like digit groups, common
 //! abbreviations, acronyms and the `&`/`+`/`@`/`#`/`/` symbols — English
-//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`], [`Lang::De`], [`Lang::Nl`], [`Lang::Pl`], [`Lang::Ru`], [`Lang::Uk`], [`Lang::Tr`] and [`Lang::Cs`] have their own passes (`hu.rs`, `de.rs`, `nl.rs`, `pl.rs`, `ru.rs`, `uk.rs`, `tr.rs`, `cs.rs`; the
+//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`], [`Lang::De`], [`Lang::Nl`], [`Lang::Pl`], [`Lang::Ru`], [`Lang::Uk`], [`Lang::Tr`], [`Lang::Cs`] and [`Lang::Sv`] have their own passes (`hu.rs`, `de.rs`, `nl.rs`, `pl.rs`, `ru.rs`, `uk.rs`, `tr.rs`, `cs.rs`, `sv.rs`; the
 //! Hungarian G2P is still to come, NY-2).
 //!
 //! This crate is the first stage of the text pipeline; the grapheme-to-phoneme step
@@ -29,6 +29,7 @@ mod normalize;
 pub mod phonemize;
 mod pl;
 mod ru;
+mod sv;
 mod tr;
 mod uk;
 pub use espeak::{
