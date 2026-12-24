@@ -2,6 +2,8 @@
 
 Status: **In Progress, not Verified** (project CFA4-MAGNITUDE-RUNTIME-ADOPTION-001, F8 documentation). Nothing here is production-ready; no acceptance criterion is claimed beyond the evidence in `docs/plans/CFA4-MAGNITUDE-AC-EVIDENCE-2026-12-12.md`.
 
+Hungarian user guide: [`magnitude-runtime.hu.md`](magnitude-runtime.hu.md).
+
 ## What it is
 
 A separate, optional local process. The editor never links the engine: it starts `cfa4-ai-service` (this repo, `crates/ai-service`), which supervises the pinned Magnitude inference binary (`packaging/magnitude-version.env`, upstream commit `4df9fb68`, Apache-2.0). It listens on `127.0.0.1` only, needs a random bearer token that only the editor engine holds, and has no downloader, telemetry or cloud path. The GUI reaches it only through the `aiRuntime.*` engine commands (CFA4-editor `docs/ai-runtime.md`).
