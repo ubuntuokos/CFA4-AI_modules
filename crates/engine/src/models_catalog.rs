@@ -40,12 +40,16 @@ pub struct ModelCatalog {
 }
 
 /// The installed workers (catalogue source 1, CFA4-MODEL-MANAGER-001 §4) and the files left out.
-fn installed(s: &Session, text: Option<&str>, task: Option<&str>) -> (Vec<Value>, Vec<Value>) {
+pub(crate) fn manifests(s: &Session) -> manifest::ManifestSet {
     let dirs = s.model_catalog.manifest_dirs.clone().unwrap_or_else(|| {
         let exe = std::env::current_exe().ok();
         manifest::default_dirs(exe.as_deref(), std::env::var_os("XDG_DATA_HOME"), std::env::var_os("HOME"))
     });
-    let set = manifest::scan(&dirs);
+    manifest::scan(&dirs)
+}
+
+fn installed(s: &Session, text: Option<&str>, task: Option<&str>) -> (Vec<Value>, Vec<Value>) {
+    let set = manifests(s);
     let rows = set
         .installed
         .iter()
