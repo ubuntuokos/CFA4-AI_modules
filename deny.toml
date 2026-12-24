@@ -82,6 +82,21 @@ ignore = [
     # time goes through chrono"). Unmaintained only, no known vulnerability, no patched version.
     # Way out: a move to jiff/time needs a new owner decision (owner kept chrono, 2026-11-20).
     { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; workspace dependency by owner decision, no vulnerability" },
+    # Magnitude engine (AC-17 c, CFA4-MAGNITUDE-RUNTIME-ADOPTION-001 §6): the pinned upstream lockfile
+    # (4df9fb68, built outside this repository, never part of this workspace's Cargo.lock) still has these
+    # 7 advisories after `cargo update` of the TLS crates. This workspace resolves newer, unaffected
+    # versions, so cargo-deny may report them as "not detected" here; the entries record the decision
+    # for the shipped binary and are checked again against its SBOM before any package carries it.
+    # The service listens on 127.0.0.1 only behind a bearer token, has no downloader and no cloud path
+    # (docs/magnitude-runtime.md). Way out: a pin whose lockfile has the fixed versions (new measurement
+    # of build and hash needed); remove the entries then.
+    { id = "RUSTSEC-2026-0592", reason = "url Url::origin() stack overflow; engine only; hostile input needs the loopback token; fixed in url 2.5.9, upstream lockfile pins 2.5.8" },
+    { id = "RUSTSEC-2026-0649", reason = "serde_json RawValue; engine only; JSON comes from the token-holding editor engine, not from the network" },
+    { id = "RUSTSEC-2026-0650", reason = "serde_json stack overflow; engine only; same loopback-only input as RUSTSEC-2026-0649" },
+    { id = "RUSTSEC-2026-0659", reason = "serde_json bool map key; engine only; same loopback-only input as RUSTSEC-2026-0649" },
+    { id = "RUSTSEC-2026-0386", reason = "tokio AsyncFd I/O safety; engine only; no fixed version available to the upstream lockfile (2026-12-12); no network egress is intended (D1)" },
+    { id = "RUSTSEC-2026-0176", reason = "pyo3; engine only; the Python binding is not on the service path" },
+    { id = "RUSTSEC-2026-0177", reason = "pyo3; engine only; the Python binding is not on the service path" },
 ]
 
 [sources]

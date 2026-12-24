@@ -19,6 +19,11 @@ A separate, optional local process. The editor never links the engine: it starts
 - Remove the two environment variables: the editor returns to `notInstalled`. No project data, database or setting depends on the runtime, so nothing needs migrating.
 - Delete the build output directory and the `cfa4-ai-service` binary to uninstall. The editor works unchanged without them.
 
+## Distribution notices (AC-17 preparation)
+
+The first release does not ship the engine. The notices are prepared so that any later package carries them:
+`NOTICE`, `ATTRIBUTION.md` and `packaging/linux/copyright` have the Magnitude (Apache-2.0, Copyright 2026 Magnitude AI Inc.) entry, and `packaging/linux/magnitude/` holds the unmodified upstream licence text and CFA4's notice (the pinned commit has no upstream NOTICE file). `deny.toml` records the decision on the 7 open RustSec advisories of the upstream lockfile. Still open before any package ships the engine: the binary SHA-256 pin, the CycloneDX SBOM of the shipped binary, and copying these files into the package.
+
 ## Known limitations
 
 - No real-model inference has been run (no local GGUF in the test environment); only fake/contract tests and the real service's lifecycle, health and device list are Verified.
