@@ -196,6 +196,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("agent-host", 5),
     ("audio-runtime-worker", 4),
     ("ai-model-registry", 3),
+    ("ai-admission", 3),
     ("ai-service", 4),
     ("interchange", 2),
     ("rawadapter", 2),
