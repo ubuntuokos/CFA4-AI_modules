@@ -5187,3 +5187,10 @@ export.summary	Low	düşük
 	Approve	Onayla
 	Suggestion pending approval ({path}).	Öneri onay bekliyor ({path}).
 	Decision recorded: {status}	Karar kaydedildi: {status}
+	Installed	Kurulu
+	The list of installed models needs the PostgreSQL database.	Kurulu modellerin listesi için PostgreSQL veritabanı gerekir.
+	No models recorded yet.	Henüz kayıtlı model yok.
+	Quarantined	Karantinada
+	Update available	Güncelleme var
+	Incompatible	Uyumsuz
+	Retired	Kullanımdan kaldırıldı

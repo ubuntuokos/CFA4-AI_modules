@@ -5194,3 +5194,10 @@
 	Approve	Setujui
 	Suggestion pending approval ({path}).	Saran menunggu persetujuan ({path}).
 	Decision recorded: {status}	Keputusan dicatat: {status}
+	Installed	Terpasang
+	The list of installed models needs the PostgreSQL database.	Daftar model terpasang memerlukan basis data PostgreSQL.
+	No models recorded yet.	Belum ada model yang tercatat.
+	Quarantined	Dikarantina
+	Update available	Pembaruan tersedia
+	Incompatible	Tidak kompatibel
+	Retired	Dipensiunkan

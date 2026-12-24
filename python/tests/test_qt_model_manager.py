@@ -27,6 +27,7 @@ class FakeEngine:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.stores: list[dict[str, Any]] = []
+        self.installed: dict[str, Any] = {"database": False, "models": []}
 
     def execute(
         self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
@@ -37,6 +38,8 @@ class FakeEngine:
             reply = {"stores": self.stores, "chosen": bool(self.stores), "suggested": "/home/u/.local/share/cfa4"}
         elif command == "models.chooseStore":
             self.stores.append({"index": len(self.stores), "root": (params or {})["path"], "freeBytes": 5 * 1024**3})
+        elif command == "models.installed":
+            reply = self.installed
         elif command == "models.fit":
             if (params or {}).get("model") == "bad":
                 if on_error:
@@ -134,11 +137,11 @@ def test_ui_state_round_trip(app: Any) -> None:
     assert Path("python/cfa4_qt/model_dialog.py").read_text().count('setObjectName("modelManager.') >= 10
 
 
-def test_four_tabs_keep_catalog_downloads_compatibility_and_storage_apart(app: Any) -> None:
+def test_the_tabs_keep_catalog_downloads_installed_compatibility_and_storage_apart(app: Any) -> None:
     w = FakeWindow()
     d = ModelManagerDialog(w, w)
-    assert d.tabs.count() == 4
-    storage = d.tabs.widget(3)
+    assert d.tabs.count() == 5
+    storage = d.tabs.widget(4)
     assert storage is not None
     assert storage.findChild(QtWidgets.QListWidget, "modelManager.stores") is d.stores
 
@@ -236,3 +239,32 @@ def test_downloads_tab_lists_download_jobs_and_cancels_only_a_running_one(app: A
     d.download_list.setCurrentRow(0)
     d.run_download_cancel()
     assert sent == [("jobs.cancel", {"job": 3})]
+
+
+def test_installed_models_are_listed_and_fill_the_move_form(app: Any) -> None:
+    w = FakeWindow()
+    w.engine.stores = [{"index": 0, "root": "/a"}, {"index": 1, "root": "/b"}]
+    w.engine.installed = {
+        "database": True,
+        "models": [
+            {
+                "id": "openai/whisper-tiny",
+                "state": "quarantined",
+                "files": [{"sha256": "c" * 64, "fileName": "w.bin", "sizeBytes": 1024**3, "stores": ["/b"]}],
+            }
+        ],
+    }
+    d = ModelManagerDialog(w, w)
+    assert d.installed_list.count() == 1
+    line = d.installed_list.item(0).text()
+    assert "openai/whisper-tiny" in line and "1.0 GB" in line and "Quarantined" in line and "/b" in line
+    d.installed_list.setCurrentRow(0)
+    assert d.model_hash.text() == "c" * 64 and d.source.currentData() == 1
+    assert d.ui_state()["installed"] == ["openai/whisper-tiny"]
+    assert not any(c[0] == "models.moveModel" for c in w.engine.calls)
+
+
+def test_installed_without_database_says_so(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    assert d.installed_list.count() == 0 and "PostgreSQL" in d.installed_info.text()

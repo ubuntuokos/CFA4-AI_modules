@@ -5188,3 +5188,10 @@ export.summary	Low	madal
 	Approve	Kinnita
 	Suggestion pending approval ({path}).	Ettepanek ootab kinnitamist ({path}).
 	Decision recorded: {status}	Otsus salvestatud: {status}
+	Installed	Paigaldatud
+	The list of installed models needs the PostgreSQL database.	Paigaldatud mudelite loend vajab PostgreSQL-andmebaasi.
+	No models recorded yet.	Ühtegi mudelit pole veel kirja pandud.
+	Quarantined	Karantiinis
+	Update available	Uuendus on saadaval
+	Incompatible	Ühildumatu
+	Retired	Kasutusest eemaldatud

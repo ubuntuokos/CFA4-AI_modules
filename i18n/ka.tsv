@@ -5189,3 +5189,10 @@ export.summary	Low	დაბალი
 	Approve	დამტკიცება
 	Suggestion pending approval ({path}).	წინადადება ელოდება დამტკიცებას ({path}).
 	Decision recorded: {status}	გადაწყვეტილება ჩაიწერა: {status}
+	Installed	დაყენებული
+	The list of installed models needs the PostgreSQL database.	დაყენებული მოდელების სიას PostgreSQL მონაცემთა ბაზა სჭირდება.
+	No models recorded yet.	ჯერ არცერთი მოდელი არ არის აღრიცხული.
+	Quarantined	კარანტინშია
+	Update available	ხელმისაწვდომია განახლება
+	Incompatible	შეუთავსებელი
+	Retired	ხმარებიდან ამოღებული

@@ -5188,3 +5188,10 @@ export.summary	Low	lav
 	Approve	Godkend
 	Suggestion pending approval ({path}).	Forslaget afventer godkendelse ({path}).
 	Decision recorded: {status}	Beslutning registreret: {status}
+	Installed	Installeret
+	The list of installed models needs the PostgreSQL database.	Listen over installerede modeller kræver PostgreSQL-databasen.
+	No models recorded yet.	Ingen modeller er registreret endnu.
+	Quarantined	I karantæne
+	Update available	Opdatering tilgængelig
+	Incompatible	Inkompatibel
+	Retired	Udfaset
