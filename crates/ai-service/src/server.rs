@@ -19,6 +19,7 @@ pub const MAX_CONNECTIONS: usize = 16;
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// What a route handler sees.
+#[derive(Debug)]
 pub struct Request {
     pub method: String,
     pub path: String,
@@ -72,8 +73,10 @@ fn json_str(s: &str) -> String {
     serde_json::Value::String(s.to_owned()).to_string()
 }
 
-fn read_request(stream: TcpStream, token: &str) -> Result<Request, (u16, &'static str)> {
-    let mut r = BufReader::new(stream.take(MAX_HEADER_BYTES as u64 + MAX_BODY_BYTES as u64));
+/// Reads and checks one request from `input`. Public for the fuzz target (AC-10): it must return
+/// `Ok` or `Err` for any bytes, never panic, and never allocate more than the body limit.
+pub fn read_request(input: impl Read, token: &str) -> Result<Request, (u16, &'static str)> {
+    let mut r = BufReader::new(input.take(MAX_HEADER_BYTES as u64 + MAX_BODY_BYTES as u64));
     let mut head_used = 0usize;
     let mut line = String::new();
     let mut next = |r: &mut BufReader<_>, line: &mut String| -> Result<(), (u16, &'static str)> {

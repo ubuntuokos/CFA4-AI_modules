@@ -27,3 +27,7 @@ A separate, optional local process. The editor never links the engine: it starts
 - The upstream lockfile has 7 open RustSec advisories after `cargo update`; the pin is unchanged and this is recorded in the F7 report.
 - Synchronous commands only; the queue, priority, retry and resource admission belong to the editor's task system (ACS-6, another project).
 - No SSE streaming in the service yet; no crash auto-restart.
+
+## Fuzzing the service's request handling (AC-10)
+
+The `ai_service_request` target in `fuzz/` drives `cfa4-ai-service`'s HTTP reader on raw bytes and, with the first byte choosing method and route, the JSON routes on the rest as an authorised request against the scripted mock runtime (no inference engine, no network). `cd fuzz && CFA4_FUZZ_SMOKE_ONLY=ai_service_request cargo test --lib --release` is the stable smoke run; `cargo +nightly fuzz run ai_service_request` the coverage-guided one (the nightly workflow picks it up with the other targets). `server::read_request` is public for this; `tests/service.rs` holds the regression test for the limits (header 16 KiB, body 1 MiB). What is still open for AC-10: outbound-traffic enforcement and the S0–S7 sign-off (physical, deferred).
