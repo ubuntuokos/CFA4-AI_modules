@@ -16,6 +16,8 @@
 //! - Languages come from the worker manifest only, lower-cased and limited to the supported codes; a tag outside
 //!   the supported list is dropped, never widened.
 
+pub mod snapshots;
+
 use std::collections::BTreeSet;
 
 use cfa4_ai_model_registry::manifest::{WorkerManifest, parse};
