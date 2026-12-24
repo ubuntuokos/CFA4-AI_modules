@@ -9,4 +9,6 @@
 - `assess` is a size-based heuristic (`Heuristic` confidence, +20 % overhead, no VRAM without a device). The engine's own assessment replaces it in F4.
 - `unregister` removes only the entry, never the file. At most 1024 models.
 
+`manifest` (CFA4-MODEL-MANAGER-001 13.3): reads the installed workers' TOML manifests from `<prefix>/share/cfa4/workers` and `$XDG_DATA_HOME/cfa4/workers` (the packaged one wins a repeated `capability.id` + `impl`), at most 256 files of 1 MiB; a bad one is skipped with its reason; nothing is run or downloaded. `models.catalog.list` shows them under `installed`.
+
 Not in F3: persistence, the `cfa4-ai-models` catalogue and download, real load/unload (needs a local GGUF and the engine; Blocked until a model is supplied).

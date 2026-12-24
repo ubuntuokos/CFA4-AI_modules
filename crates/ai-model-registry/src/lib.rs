@@ -12,6 +12,8 @@
 //! a changed size or hash and a pending licence are reported, in that order of severity.
 //! Every `inspect` re-hashes the file so a same-size overwrite cannot hide behind a cached digest.
 
+pub mod manifest;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
