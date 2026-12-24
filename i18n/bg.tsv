@@ -5169,6 +5169,8 @@ export.summary	Low	ниско
 	Delete Skill	Изтриване на скил
 	Evaluate Skill Gate	Оценка на контролната точка на скила
 	Import Skill…	Импортиране на скил…
+	Install Skill into Harness	Инсталиране на скил в harness
+	Uninstall Skill from Harness	Премахване на скил от harness
 	List Skills	Списък на скиловете
 	Quarantine Skill	Поставяне на скила под карантина
 	Release Skill from Quarantine	Освобождаване на скила от карантина

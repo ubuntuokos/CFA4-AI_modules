@@ -5169,6 +5169,8 @@ export.summary	Low	დაბალი
 	Delete Skill	სკილის წაშლა
 	Evaluate Skill Gate	სკილის ხარისხის კარიბჭის შეფასება
 	Import Skill…	სკილის იმპორტი…
+	Install Skill into Harness	სკილის ინსტალაცია harness-ში
+	Uninstall Skill from Harness	სკილის წაშლა harness-იდან
 	List Skills	სკილების სია
 	Quarantine Skill	სკილის კარანტინში მოთავსება
 	Release Skill from Quarantine	სკილის კარანტინიდან გამოყვანა

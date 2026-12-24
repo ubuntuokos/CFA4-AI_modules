@@ -5168,6 +5168,8 @@ export.summary	Low	matala
 	Delete Skill	Poista skill
 	Evaluate Skill Gate	Arvioi skillin laatuportti
 	Import Skill…	Tuo skill…
+	Install Skill into Harness	Asenna skill harnessiin
+	Uninstall Skill from Harness	Poista skill harnessista
 	List Skills	Luettele skillit
 	Quarantine Skill	Aseta skill karanteeniin
 	Release Skill from Quarantine	Vapauta skill karanteenista

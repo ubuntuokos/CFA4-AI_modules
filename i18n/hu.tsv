@@ -29,6 +29,8 @@
 	Evaluate Skill Gate	Skill minőségkapu kiértékelése
 	Full screen	Teljes képernyő
 	Import Skill…	Skill importálása…
+	Install Skill into Harness	Skill telepítése a harnessbe
+	Uninstall Skill from Harness	Skill eltávolítása a harnessből
 	List Skills	Skillek listázása
 	Master volume: use the Audio Track Mixer	Fő hangerő: az Audio Track Mixerben állítható
 	Quarantine Skill	Skill karanténba helyezése
@@ -5227,6 +5229,19 @@ skills.error	SKILL_BAD_TRANSITION	Ebből az állapotból ez a művelet nem enged
 skills.error	SKILL_BLOCKED	A minőségkapu letiltotta a skillt; aktiválni nem lehet.
 skills.error	SKILL_CONFIRM_REQUIRED	A művelethez kifejezett megerősítés kell.
 skills.error	AUDIT_UNAVAILABLE	Az audit-napló nem írható, ezért a művelet nem hajtható végre.
+skills.error	INSTALL_NOT_APPROVED	A skill nem ment át a minőségkapun (vagy karanténban van, vagy felülbírálással lett aktiválva), ezért nem telepíthető.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Ehhez a harnesshez nincs tesztelt telepítési útvonal; csak a Claude Code skill-mappája támogatott.
+skills.error	INSTALL_EXISTS	Ilyen nevű skill már telepítve van; felülírás csak kifejezett kéréssel lehetséges.
+skills.error	INSTALL_PATH_ESCAPE	A telepítési cél kilépne a megengedett skill-mappából (tiltott útvonal vagy szimbolikus link).
+skills.error	INSTALL_HASH_MISMATCH	A skill tartalma eltér a vizsgált állapottól, ezért a művelet leállt.
+skills.error	UNINSTALL_NOT_OURS	Ezt a skillt nem a CFA4 telepítette (vagy már nincs telepítve), ezért nem törölhető.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Szárazfutás: a(z) {name} skillt telepíteném ide: {target} ({count} fájl, {bytes} bájt). Semmi nem íródott.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Szárazfutás: a(z) {target} helyén már van skill; felülírás csak kifejezett kéréssel történik.
+skills.install	Install the skill {name} into {target}?	Telepíti a(z) {name} skillt ide: {target}?
+skills.install	Installed the skill {name} into {target}.	A(z) {name} skill telepítve: {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Szárazfutás: a(z) {name} skillt törölném innen: {target}. Semmi nem íródott.
+skills.install	Remove the skill {name} from {target}?	Eltávolítja a(z) {name} skillt innen: {target}?
+skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávolítva innen: {target}.
 	Camera AI Intelligence	Kamera-MI intelligencia
 	Camera AI Intelligence…	Kamera-MI intelligencia…
 	Camera Motion Intelligence	Kameramozgás-intelligencia
