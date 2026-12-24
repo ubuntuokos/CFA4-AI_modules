@@ -10,9 +10,8 @@ name: CFA4 CodeQL (security code scanning)
 #   full-validation-gate. Results appear in the Security tab and as PR annotations.
 #   Making it blocking is a separate owner decision.
 
+# PR runs removed (queue relief, 2026-12-24): code scanning runs on main and weekly only.
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
   schedule:
