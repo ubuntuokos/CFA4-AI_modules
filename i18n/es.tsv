@@ -176,8 +176,6 @@
 	Import Image Sequence…	Importar secuencia de imágenes…
 	Import from Media Browser	Importar desde el navegador de medios
 	Import Skill…	Importar skill…
-	Install Skill into Harness	Instalar skill en el harness
-	Uninstall Skill from Harness	Desinstalar skill del harness
 	Import…	Importar…
 	Info	Información
 	Ingest Settings…	Ajustes de ingesta…
@@ -5199,19 +5197,6 @@ skills.error	SKILL_BAD_TRANSITION	Esta operación no está permitida desde el es
 skills.error	SKILL_BLOCKED	La puerta de calidad ha bloqueado el skill; no se puede activar.
 skills.error	SKILL_CONFIRM_REQUIRED	La operación requiere una confirmación explícita.
 skills.error	AUDIT_UNAVAILABLE	No se puede escribir el registro de auditoría; la operación no se ejecuta.
-skills.error	INSTALL_NOT_APPROVED	El skill no ha superado la puerta de calidad (está en cuarentena o se activó con anulación), por lo que no se puede instalar.
-skills.error	INSTALL_TARGET_UNSUPPORTED	Este harness no tiene una ruta de instalación probada; solo se admite la carpeta de skills de Claude Code.
-skills.error	INSTALL_EXISTS	Ya hay instalado un skill con ese nombre; solo se sobrescribe si se pide expresamente.
-skills.error	INSTALL_PATH_ESCAPE	El destino de instalación saldría de la carpeta de skills permitida (ruta no válida o enlace simbólico).
-skills.error	INSTALL_HASH_MISMATCH	El contenido del skill difiere del estado verificado, por lo que la operación se detuvo.
-skills.error	UNINSTALL_NOT_OURS	CFA4 no instaló este skill (o ya no está instalado), por lo que no se elimina.
-skills.install	install.dry_run	Simulación: instalaría el skill {name} en {target} ({count} archivos, {bytes} bytes). No se escribió nada.
-skills.install	install.dry_run_replace	Simulación: ya hay un skill en {target}; solo se sobrescribe si se pide expresamente.
-skills.install	install.confirm	¿Instalar el skill {name} en {target}?
-skills.install	install.done	Skill {name} instalado en {target}.
-skills.install	uninstall.dry_run	Simulación: eliminaría el skill {name} de {target}. No se escribió nada.
-skills.install	uninstall.confirm	¿Eliminar el skill {name} de {target}?
-skills.install	uninstall.done	Skill {name} eliminado de {target}.
 	Camera AI Intelligence	Inteligencia de cámara con IA
 	Camera AI Intelligence…	Inteligencia de cámara con IA…
 	Camera Motion Intelligence	Inteligencia de movimiento de cámara

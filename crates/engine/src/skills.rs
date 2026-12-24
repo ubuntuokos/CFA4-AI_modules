@@ -1,6 +1,6 @@
 //! Agent skills as engine commands (SKILLEVALUATOR P1; P-terv 4. pont, P-Q1/P-Q3).
 //!
-//! Thirteen `skill.*` commands (the two `skill.harness.*` ones are P4b). `skill.list` and `skill.report` read the file registry directly
+//! Eleven `skill.*` commands. `skill.list` and `skill.report` read the file registry directly
 //! (`cfa4-skills`), so they work without Python; the rest call the `cfa4_devtools.skillqa` entry
 //! point through the bounded runner. The policy and the gate logic live in the Python entry point
 //! only; the audit event of every changing verb is written there and fails closed
@@ -138,57 +138,6 @@ fn delete(_: &mut Session, p: &Value) -> Result<Value> {
     call(args)
 }
 
-const HARNESS_SCOPES: [&str; 2] = ["user", "project"];
-
-/// Arguments shared by `skill.harness.install` and `…uninstall`. Dry run is the default: the entry point writes
-/// only when `dry_run` is `false` *and* `confirm` is `true`; `human_only` (R5.12, ADR 0017) is attached when the
-/// editor-side mechanism exists (plan 23.2), until then `confirm` is the guard.
-fn harness_args(cmd: &str, verb: &str, p: &Value) -> Result<Vec<String>> {
-    let flag = |key: &str| -> Result<Option<bool>> {
-        match p.get(key) {
-            None | Some(Value::Null) => Ok(None),
-            Some(Value::Bool(b)) => Ok(Some(*b)),
-            _ => Err(bad(cmd, format!("{key}: true or false"))),
-        }
-    };
-    let real = flag("dry_run")? == Some(false);
-    if real {
-        confirmed(cmd, p)?;
-    }
-    let scope = text(cmd, p, "scope", false)?.unwrap_or("user");
-    if !HARNESS_SCOPES.contains(&scope) {
-        return Err(bad(cmd, format!("scope: one of {}", HARNESS_SCOPES.join(", "))));
-    }
-    let id = skill_id(cmd, p)?;
-    let mut args = vec![verb.into(), id, "--actor".into(), actor(cmd, p)?, "--scope".into(), scope.into()];
-    if let Some(h) = text(cmd, p, "harness", false)? {
-        args.extend(a(&["--harness", h]));
-    }
-    if let Some(d) = text(cmd, p, "project_dir", false)? {
-        args.extend(a(&["--project-dir", d]));
-    }
-    if real {
-        args.push("--no-dry-run".into());
-    }
-    if flag("confirm")? == Some(true) {
-        args.push("--confirm".into());
-    }
-    Ok(args)
-}
-
-fn harness_install(_: &mut Session, p: &Value) -> Result<Value> {
-    const CMD: &str = "skill.harness.install";
-    let mut args = harness_args(CMD, "harness-install", p)?;
-    if p.get("overwrite").and_then(Value::as_bool) == Some(true) {
-        args.push("--overwrite".into());
-    }
-    call(args)
-}
-
-fn harness_uninstall(_: &mut Session, p: &Value) -> Result<Value> {
-    call(harness_args("skill.harness.uninstall", "harness-uninstall", p)?)
-}
-
 /// The newest stored report, read from the registry; built by the entry point only when none exists yet.
 fn report(_: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "skill.report";
@@ -250,18 +199,6 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         query("skill.quarantine", "Quarantine Skill", r#"{"id":str,"reason":str,"actor":str?}"#, quarantine),
         query("skill.release", "Release Skill from Quarantine", r#"{"id":str,"confirm":true,"actor":str?}"#, release),
         query("skill.delete", "Delete Skill", r#"{"id":str,"confirm":true,"reason":str?,"actor":str?}"#, delete),
-        query(
-            "skill.harness.install",
-            "Install Skill into Harness",
-            r#"{"id":str,"harness":"claude-code"?,"scope":"user|project"?,"project_dir":str?,"dry_run":bool?,"confirm":bool?,"overwrite":bool?,"actor":str?}"#,
-            harness_install,
-        ),
-        query(
-            "skill.harness.uninstall",
-            "Uninstall Skill from Harness",
-            r#"{"id":str,"harness":"claude-code"?,"scope":"user|project"?,"project_dir":str?,"dry_run":bool?,"confirm":bool?,"actor":str?}"#,
-            harness_uninstall,
-        ),
         query("skill.report", "Skill Report", r#"{"id":str,"format":"json|md"?}"#, report),
         query("skill.list", "List Skills", r#"{"state":str?,"gate":"PASS|WARN|REVIEW|BLOCK"?,"text":str?}"#, list),
     ]
@@ -276,13 +213,13 @@ mod tests {
     }
 
     #[test]
-    fn thirteen_commands_with_unique_ids() {
+    fn eleven_commands_with_unique_ids() {
         let c = commands();
-        assert_eq!(c.len(), 13);
+        assert_eq!(c.len(), 11);
         let mut ids: Vec<_> = c.iter().map(|s| s.id).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 13);
+        assert_eq!(ids.len(), 11);
         assert!(c.iter().all(|s| s.id.starts_with("skill.") && !s.journal && s.menu.is_empty()));
     }
 
@@ -307,22 +244,6 @@ mod tests {
         assert!(code_of(&quarantine(&mut s, &json!({"id": "../x", "reason": "r"})).unwrap_err()).contains("SKILL_INVALID_ID"));
         assert!(report(&mut s, &json!({"id": "x"})).is_err());
         assert!(validate(&mut s, &json!({"id": "deadbeef", "mode": "weird"})).is_err());
-    }
-
-    #[test]
-    fn harness_commands_check_their_parameters_first() {
-        let mut s = Session::default();
-        assert!(crate::commands::find("skill.harness.install").is_some());
-        assert!(crate::commands::find("skill.harness.uninstall").is_some());
-        // a real run (dry_run:false) is refused without confirm, before any registry or process is touched
-        for run in [harness_install, harness_uninstall] {
-            let e = run(&mut s, &json!({"id": "deadbeef", "dry_run": false}));
-            assert!(code_of(&e.unwrap_err()).contains("confirm"));
-        }
-        assert!(code_of(&harness_install(&mut s, &json!({"id": "../x"})).unwrap_err()).contains("SKILL_INVALID_ID"));
-        assert!(harness_args("c", "harness-install", &json!({"id": 3})).is_err());
-        assert!(harness_install(&mut s, &json!({"id": "deadbeef", "scope": "world"})).is_err());
-        assert!(harness_install(&mut s, &json!({"id": "deadbeef", "dry_run": "no"})).is_err());
     }
 
     #[test]
