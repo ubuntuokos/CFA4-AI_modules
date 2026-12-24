@@ -36,7 +36,9 @@
 pub mod backend;
 pub mod budget;
 pub mod class;
+pub mod compatibility;
 pub mod gpumem;
+pub mod hardware;
 pub mod index;
 pub mod journal;
 pub mod manager;
@@ -51,6 +53,11 @@ mod system;
 pub use backend::QueueBackend;
 pub use budget::{Budget, BudgetSettings, GpuBudget, GpuExcluded};
 pub use class::{AiFloor, FloorReason, RamProfile, ai_floor, ram_profile};
+pub use compatibility::{CapabilityCompatibilityEvaluator, DefaultExecutionPlanner};
+pub use hardware::{
+    CachedDeviceInventory, CompositeHardwareProvider, CpuHardwareProvider, DEVICE_CHANGE_EVENT, DeviceChangeEvent, IntelGpuHardwareProvider,
+    NvmlGpuHardwareProvider, NvmlProbeFn, RocmGpuHardwareProvider, SysfsGpuHardwareProvider, apply_role_assignments,
+};
 pub use index::{IndexJob, IndexStage};
 pub use journal::TaskJournal;
 pub use manager::{Class, Denied, GpuRequest, Grant, Manager, Request, ReservationId, Resource, WaitReason};

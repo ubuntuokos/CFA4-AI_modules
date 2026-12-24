@@ -2,7 +2,22 @@
 
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, time::Duration};
 
-use cfa4_runtime_supervisor::{AudioWorkerConfig, HardwareFloor, restart_audio_worker, start_audio_worker};
+use cfa4_runtime_supervisor::{AudioWorkerConfig, HardwareFloor, RunningAudioWorker, SupervisorError, restart_audio_worker, start_audio_worker as start_once};
+
+/// Retries a spawn that lost the ETXTBSY race ("Text file busy") against a freshly written mock script.
+fn start_audio_worker(cfg: &AudioWorkerConfig) -> Result<RunningAudioWorker, SupervisorError> {
+    let mut r = start_once(cfg);
+    for _ in 0..40 {
+        match &r {
+            Err(SupervisorError::Spawn(m)) if m.contains("Text file busy") => {
+                std::thread::sleep(Duration::from_millis(50));
+                r = start_once(cfg);
+            }
+            _ => break,
+        }
+    }
+    r
+}
 
 fn dir(name: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("cfa4-audiosup-{}-{name}", std::process::id()));
