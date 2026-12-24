@@ -1007,7 +1007,9 @@ impl<P: HardwareProvider + Send + Sync> CachedDeviceInventory<P> {
             if partial && let Some(previous) = slot.as_deref() {
                 for old in previous {
                     if !next.iter().any(|device| device.id == old.id) {
-                        next.push(old.clone());
+                        let mut kept = old.clone();
+                        kept.is_available = false;
+                        next.push(kept);
                     }
                 }
             }
@@ -1551,6 +1553,8 @@ mod tests {
         assert!(refresh.partial);
         assert_eq!(refresh.errors, vec![error]);
         assert_eq!(refresh.devices.len(), 2, "missing older device is kept during a partial probe");
+        let kept = refresh.devices.iter().find(|device| device.id == "gpu:1").unwrap();
+        assert!(!kept.is_available, "a device only carried forward from a partial probe is unavailable");
         assert!(refresh.event.is_none(), "a partial probe cannot prove removal");
         assert_eq!(inventory.discovery_state(), HardwareDiscoveryState::Ready);
 
@@ -1559,6 +1563,11 @@ mod tests {
         let refresh = inventory.refresh().await.unwrap();
         assert!(!refresh.partial);
         assert_eq!(refresh.event, Some(DeviceChangeEvent { added: vec![], removed: vec!["gpu:1".into()] }), "full probe confirms removal");
+
+        inventory.provider.set(Some(&["gpu:0", "gpu:1"]));
+        let refresh = inventory.refresh().await.unwrap();
+        let available = refresh.devices.iter().find(|device| device.id == "gpu:1").unwrap();
+        assert!(available.is_available, "a later successful probe makes the device available again");
     }
 
     #[tokio::test]
