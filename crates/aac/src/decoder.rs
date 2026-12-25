@@ -23,6 +23,9 @@ const ID_END: u32 = 7;
 const EXT_SBR_DATA: u32 = 13;
 const EXT_SBR_DATA_CRC: u32 = 14;
 
+/// The noise generator's state at the start of a stream and after [`Decoder::reset`].
+const NOISE_SEED: u32 = 0x2545_F491;
+
 /// One decoded `individual_channel_stream` before stereo processing and synthesis.
 struct Ics {
     info: IcsInfo,
@@ -69,11 +72,14 @@ impl Decoder {
         if asc.object_type != 2 {
             return Err(Error::Unsupported("audio object type other than AAC LC"));
         }
+        if usize::from(asc.sf_index) >= crate::tables::SAMPLE_RATES.len() || asc.sample_rate == 0 {
+            return Err(Error::InvalidConfig("a sampling frequency index with no rate"));
+        }
         let layout = asc.layout();
         if layout.is_empty() && asc.channel_config != 0 {
             return Err(Error::InvalidConfig("unsupported channel configuration"));
         }
-        let mut d = Decoder { asc, layout: Vec::new(), offsets: Vec::new(), channels: Vec::new(), noise_state: 0x2545_F491, sbr_seen: false };
+        let mut d = Decoder { asc, layout: Vec::new(), offsets: Vec::new(), channels: Vec::new(), noise_state: NOISE_SEED, sbr_seen: false };
         d.set_layout(layout);
         Ok(d)
     }
@@ -110,8 +116,10 @@ impl Decoder {
         &self.layout
     }
 
-    /// Clear the overlap state (e.g. after a seek).
+    /// Clear the overlap and noise state (e.g. after a seek), so a seek to the same place always
+    /// gives the same samples.
     pub fn reset(&mut self) {
+        self.noise_state = NOISE_SEED;
         for c in &mut self.channels {
             c.overlap.fill(0.0);
             c.prev_shape = WindowShape::Sine;
@@ -122,9 +130,14 @@ impl Decoder {
         self.asc.sf_index
     }
 
-    /// Decode one access unit (one `raw_data_block`) into 1024 samples per channel.
+    /// Decode one access unit (one `raw_data_block`) into 1024 samples per channel. An access unit
+    /// that fails leaves the decoder as it was (but for [`Self::sbr`]): its damage, including a
+    /// damaged program config element, does not reach the access units after it.
     pub fn decode(&mut self, au: &[u8]) -> Result<Vec<Vec<f32>>> {
-        self.decode_block(au, true)
+        let before = (self.asc.pce.clone(), self.layout.clone(), self.offsets.clone(), self.channels.clone(), self.noise_state);
+        self.decode_block(au, true).inspect_err(|_| {
+            (self.asc.pce, self.layout, self.offsets, self.channels, self.noise_state) = before;
+        })
     }
 
     fn decode_block(&mut self, au: &[u8], allow_reconfig: bool) -> Result<Vec<Vec<f32>>> {
@@ -209,18 +222,16 @@ impl Decoder {
     }
 
     fn find_slot(&self, ty: ElementType, tag: u8, used: &[bool]) -> Result<usize> {
-        let compatible = |t: ElementType| t == ty || (ty != ElementType::Cpe && t != ElementType::Cpe);
-        if let Some(i) = self.layout.iter().enumerate().position(|(i, &(t, g))| t == ty && g == tag && !used[i]) {
-            return Ok(i);
-        }
-        if let Some(i) = self.layout.iter().enumerate().position(|(i, &(t, _))| t == ty && !used[i]) {
-            return Ok(i);
-        }
-        self.layout
-            .iter()
-            .enumerate()
-            .position(|(i, &(t, _))| compatible(t) && !used[i])
-            .ok_or(Error::Bitstream("unexpected channel element for the channel configuration"))
+        let free = |want: &dyn Fn(ElementType, u8) -> bool| self.layout.iter().zip(used).position(|(&(t, g), &used)| !used && want(t, g));
+        let slot = if self.asc.channel_config == 0 {
+            // A program config element names its elements' tags.
+            free(&|t, g| t == ty && g == tag)
+        } else {
+            // An indexed configuration does not: its elements are placed by the order they arrive
+            // in, whatever their tags. Some encoders code an LFE as an SCE.
+            free(&|t, _| t == ty).or_else(|| free(&|t, _| ty == ElementType::Sce && t == ElementType::Lfe))
+        };
+        slot.ok_or(Error::Bitstream("unexpected channel element for the channel configuration"))
     }
 
     fn decode_cpe(&mut self, br: &mut BitReader<'_>, ch: usize) -> Result<[Vec<f32>; 2]> {
@@ -553,6 +564,11 @@ fn synth(state: &mut ChannelState, info: &IcsInfo, spec: &[f32]) -> Vec<f32> {
             }
         }
     }
+    // a damaged spectrum (an unstable TNS filter) can overflow: NaN or infinity must not reach the
+    // output or, through the overlap, the next frame
+    for s in buf.iter_mut().filter(|s| !s.is_finite()) {
+        *s = 0.0;
+    }
     let out: Vec<f32> = (0..1024).map(|n| state.overlap[n] + buf[n]).collect();
     state.overlap.copy_from_slice(&buf[1024..]);
     state.prev_shape = cur;
@@ -580,5 +596,82 @@ mod tests {
         let dec = Decoder::new(&[0x2B, 0x92, 0x08, 0x00]).unwrap();
         assert!(dec.sbr());
         assert_eq!(dec.sample_rate(), 22_050);
+    }
+
+    #[test]
+    fn non_finite_samples_are_silenced() {
+        let mut state = ChannelState { overlap: vec![0.0; 1024], prev_shape: WindowShape::Sine };
+        let info = IcsInfo {
+            window_sequence: WindowSequence::OnlyLong,
+            window_shape: WindowShape::Sine,
+            max_sfb: 0,
+            num_groups: 1,
+            group_len: [1, 0, 0, 0, 0, 0, 0, 0],
+        };
+        let out = synth(&mut state, &info, &vec![f32::INFINITY; 1024]);
+        assert!(out.iter().chain(&state.overlap).all(|s| s.is_finite()));
+    }
+
+    #[test]
+    fn a_sampling_rate_of_zero_is_refused() {
+        // AOT 2, rate index 15, explicit rate 0, stereo
+        let mut bw = cfa4_bitstream::BitWriter::new();
+        for (v, n) in [(2, 5), (15, 4), (0, 24), (2, 4), (0, 3)] {
+            bw.write_bits(v, n);
+        }
+        assert!(Decoder::new(&bw.finish()).is_err());
+        // an index with no rate must not panic, and no decoder is made from it
+        assert!(Decoder::from_config(AudioSpecificConfig::lc(14, 2)).is_err());
+    }
+
+    /// Elements of an indexed configuration are placed by the order they arrive in: a CPE tagged
+    /// 1 before one tagged 0 is still the front pair.
+    #[test]
+    fn indexed_configurations_place_elements_by_order() {
+        let dec = Decoder::new(&AudioSpecificConfig::lc(3, 6).to_bytes()).unwrap();
+        let mut used = vec![false; dec.layout.len()];
+        let front = dec.find_slot(ElementType::Cpe, 1, &used).unwrap();
+        assert_eq!(front, 1);
+        used[front] = true;
+        assert_eq!(dec.find_slot(ElementType::Cpe, 0, &used).unwrap(), 2);
+    }
+
+    #[test]
+    fn a_program_config_element_takes_only_the_tags_it_lists() {
+        let pce = ProgramConfig { front: vec![(true, 3)], ..Default::default() };
+        let asc = AudioSpecificConfig { pce: Some(pce), ..AudioSpecificConfig::lc(3, 0) };
+        let dec = Decoder::from_config(asc).unwrap();
+        assert_eq!(dec.find_slot(ElementType::Cpe, 3, &[false]).unwrap(), 0);
+        assert!(dec.find_slot(ElementType::Cpe, 0, &[false]).is_err());
+    }
+
+    /// A program config element in an access unit that then fails must not change the layout.
+    #[test]
+    fn a_failed_access_unit_leaves_the_layout_alone() {
+        let mono = ProgramConfig { sf_index: 3, front: vec![(false, 0)], ..Default::default() };
+        let stereo = ProgramConfig { sf_index: 3, front: vec![(true, 0)], ..Default::default() };
+        let asc = AudioSpecificConfig { pce: Some(mono.clone()), ..AudioSpecificConfig::lc(3, 0) };
+        let mut dec = Decoder::from_config(asc).unwrap();
+        // ID_PCE then ID_END: the new layout's elements are missing, so the unit fails
+        let mut bw = cfa4_bitstream::BitWriter::new();
+        bw.write_bits(ID_PCE, 3);
+        stereo.write(&mut bw);
+        bw.write_bits(ID_END, 3);
+        assert!(dec.decode(&bw.finish()).is_err());
+        assert_eq!(dec.channels(), 1);
+        assert_eq!(dec.config().pce, Some(mono));
+    }
+
+    #[test]
+    fn a_program_config_element_takes_the_configuration_it_matches() {
+        let with = |pce| AudioSpecificConfig { pce: Some(pce), ..AudioSpecificConfig::lc(3, 0) };
+        let six = ProgramConfig { front: vec![(false, 0), (true, 0)], back: vec![(true, 1)], lfe: vec![0], ..Default::default() };
+        assert_eq!(with(six).speaker_config(), 6);
+        let three = ProgramConfig { front: vec![(false, 0), (true, 0)], ..Default::default() };
+        assert_eq!(with(three).speaker_config(), 3);
+        // ffmpeg's 5.1(side) lists its pair first and already decodes in WAV order
+        let side = ProgramConfig { front: vec![(true, 0), (false, 0)], side: vec![(false, 1)], back: vec![(true, 1)], ..Default::default() };
+        assert_eq!(with(side).speaker_config(), 0);
+        assert_eq!(AudioSpecificConfig::lc(3, 6).speaker_config(), 6);
     }
 }

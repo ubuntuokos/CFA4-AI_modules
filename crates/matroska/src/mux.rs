@@ -101,6 +101,20 @@ pub(crate) fn el_uint(out: &mut Vec<u8>, id: u32, v: u64) {
     el(out, id, &v.to_be_bytes()[8 - n..]);
 }
 
+/// A signed integer element in its shortest form.
+pub(crate) fn el_sint(out: &mut Vec<u8>, id: u32, v: i64) {
+    let bytes = v.to_be_bytes();
+    let mut start = 0;
+    while let (Some(&a), Some(&b)) = (bytes.get(start), bytes.get(start + 1)) {
+        if (a == 0x00 && b & 0x80 == 0) || (a == 0xFF && b & 0x80 != 0) {
+            start += 1;
+        } else {
+            break;
+        }
+    }
+    el(out, id, bytes.get(start..).unwrap_or_default());
+}
+
 pub(crate) fn el_float(out: &mut Vec<u8>, id: u32, v: f64) {
     el(out, id, &v.to_be_bytes());
 }
@@ -143,12 +157,16 @@ pub struct MkvWriter<W: Write + Seek> {
     pending: Option<Pending>,
     cues: Vec<(u64, u64, u64)>, // (time ticks, track number, cluster position)
     cued_tracks_in_cluster: Vec<bool>,
+    /// Timestamp of each track's previous block, for `ReferenceBlock`.
+    last_ts: Vec<Option<i64>>,
     end_ns: i64,
     has_video: bool,
 }
 
 impl<W: Write + Seek> MkvWriter<W> {
-    pub fn new(mut w: W, tracks: Vec<TrackSpec>, opts: MuxOptions) -> Result<Self> {
+    pub fn new(mut w: W, tracks: Vec<TrackSpec>, mut opts: MuxOptions) -> Result<Self> {
+        // a block stores its frame count minus one in a byte
+        opts.max_lace_frames = opts.max_lace_frames.clamp(1, 256);
         if tracks.is_empty() || opts.timestamp_scale == 0 {
             return Err(Error::Invalid("muxer needs at least one track and a non-zero timestamp scale".into()));
         }
@@ -260,6 +278,7 @@ impl<W: Write + Seek> MkvWriter<W> {
             pending: None,
             cues: Vec::new(),
             cued_tracks_in_cluster: vec![false; n],
+            last_ts: vec![None; n],
             end_ns: 0,
             has_video,
         })
@@ -325,6 +344,9 @@ impl<W: Write + Seek> MkvWriter<W> {
                 Some(p) => p.frames.push(data.to_vec()),
                 None => self.pending = Some(Pending { track, ts: ts - cts, frames: vec![data.to_vec()] }),
             }
+            if let Some(last) = self.last_ts.get_mut(track) {
+                *last = Some(ts);
+            }
             return Ok(());
         }
         self.flush_pending();
@@ -337,7 +359,9 @@ impl<W: Write + Seek> MkvWriter<W> {
             let mut g = Vec::new();
             el(&mut g, BLOCK, &block);
             if let Some(d) = explicit_dur {
-                el_uint(&mut g, BLOCK_DURATION, (d as i64 / scale) as u64);
+                // nearest tick, not truncated
+                let scale = u128::from(self.opts.timestamp_scale);
+                el_uint(&mut g, BLOCK_DURATION, u64::try_from((u128::from(d) + scale / 2) / scale.max(1)).unwrap_or(u64::MAX));
             }
             if discard_ns > 0 {
                 // a signed integer: one more byte when the top bit of the shortest form is set
@@ -346,13 +370,18 @@ impl<W: Write + Seek> MkvWriter<W> {
                 el(&mut g, DISCARD_PADDING, &v.to_be_bytes()[8 - n..]);
             }
             if !keyframe {
-                el(&mut g, REFERENCE_BLOCK, &[0xFF]);
+                // the referenced block's timestamp relative to this one: the track's previous block
+                let previous = self.last_ts.get(track).copied().flatten();
+                el_sint(&mut g, REFERENCE_BLOCK, previous.map_or(0, |p| p.saturating_sub(ts)));
             }
             el(&mut self.cluster, BLOCK_GROUP, &g);
         } else {
             block.push(if keyframe { 0x80 } else { 0 });
             block.extend_from_slice(data);
             el(&mut self.cluster, SIMPLE_BLOCK, &block);
+        }
+        if let Some(last) = self.last_ts.get_mut(track) {
+            *last = Some(ts);
         }
         Ok(())
     }
@@ -718,6 +747,42 @@ mod tests {
         while let Some(mut n) = stack.pop() {
             stack.append(&mut n.children);
         }
+    }
+
+    #[test]
+    fn lace_size_is_clamped_to_256_frames() {
+        let mut a = TrackSpec::new(TrackKind::Audio, "A_PCM/INT/LIT");
+        a.audio = Some((48000.0, 1, Some(16)));
+        a.default_duration_ns = Some(1_000_000);
+        for lacing in [LacingMode::Xiph, LacingMode::Ebml, LacingMode::FixedOrEbml] {
+            let opts = MuxOptions { lacing, max_lace_frames: 300, ..Default::default() };
+            let mut m = MkvWriter::new(Cursor::new(Vec::new()), vec![a.clone()], opts).unwrap();
+            for i in 0..300i64 {
+                m.write_frame(0, i * 1_000_000, true, &[i as u8; 4], None).unwrap();
+            }
+            let bytes = m.finish().unwrap().into_inner();
+            let d = Demuxer::from_slice(&bytes).unwrap();
+            assert!(d.file().warnings.is_empty(), "{:?}", d.file().warnings);
+            let got: Vec<_> = d.map(|p| p.unwrap()).map(|p| (p.pts, p.lace, p.data)).collect();
+            let want: Vec<_> = (0..300i64).map(|i| (i, (i % 256) as u16, vec![i as u8; 4])).collect();
+            assert_eq!(got, want);
+        }
+    }
+
+    #[test]
+    fn block_group_rounds_the_duration_and_references_the_previous_block() {
+        let mut v = TrackSpec::new(TrackKind::Video, "V_AV1");
+        v.video_size = Some((16, 16));
+        v.default_duration_ns = Some(33_000_000);
+        let mut m = MkvWriter::new(Cursor::new(Vec::new()), vec![v], MuxOptions::default()).unwrap();
+        m.write_frame(0, 0, true, &[1; 4], None).unwrap();
+        m.write_frame(0, 33_000_000, true, &[2; 4], None).unwrap();
+        m.write_frame(0, 66_000_000, false, &[3; 4], Some(41_700_000)).unwrap();
+        let bytes = m.finish().unwrap().into_inner();
+        // ReferenceBlock (0xFB), one byte, -33
+        assert!(bytes.windows(3).any(|w| w == [0xFB, 0x81, (-33i8) as u8]));
+        let durations: Vec<_> = Demuxer::from_slice(&bytes).unwrap().map(|p| p.unwrap().duration).collect();
+        assert_eq!(durations.last(), Some(&42));
     }
 
     #[test]

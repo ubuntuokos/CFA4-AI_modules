@@ -119,3 +119,16 @@ fn corrupted_real_packets() {
         }
     }
 }
+
+/// The span sizes the output, so a corrupt timestamp must not allocate without limit.
+#[test]
+fn concealment_and_fec_spans_are_capped_at_120_ms() {
+    let mut d = cfa4_opus::StreamDecoder::new(48_000, 2).unwrap();
+    let mut out = Vec::new();
+    assert_eq!(d.conceal(5760, &mut out).unwrap(), 5760);
+    for n in [5880, 48_000 * 3600, usize::MAX - usize::MAX % 120] {
+        assert!(d.conceal(n, &mut out).is_err(), "conceal {n}");
+        assert!(d.decode_fec(&[0], n, &mut out).is_err(), "fec {n}");
+    }
+    assert_eq!(out.len(), 5760 * 2);
+}

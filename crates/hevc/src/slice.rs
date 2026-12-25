@@ -264,7 +264,7 @@ impl SliceHeader {
                     let num_lt_sps = if !sps.lt_ref_pics.is_empty() { r.read_ue()? } else { 0 };
                     ensure!(num_lt_sps as usize <= sps.lt_ref_pics.len(), "num_long_term_sps out of range");
                     let num_lt_pics = r.read_ue()?;
-                    ensure!(num_lt_sps + num_lt_pics <= 32, "too many long-term pictures");
+                    ensure!(num_lt_sps.saturating_add(num_lt_pics) <= 32, "too many long-term pictures");
                     let mut msb_acc = 0u32;
                     for i in 0..num_lt_sps + num_lt_pics {
                         let (lsb, used) = if i < num_lt_sps {
@@ -344,7 +344,7 @@ impl SliceHeader {
                 sh.max_num_merge_cand = 5 - five_minus;
             }
             sh.qp_delta = r.read_se()?;
-            let qp = pps.init_qp + sh.qp_delta;
+            let Some(qp) = pps.init_qp.checked_add(sh.qp_delta) else { return invalid("SliceQpY out of range") };
             let qp_bd = 6 * (sps.bit_depth_luma as i32 - 8);
             ensure!((-qp_bd..=51).contains(&qp), "SliceQpY {qp} out of range");
             if pps.slice_chroma_qp_offsets_present {
@@ -376,7 +376,8 @@ impl SliceHeader {
                 let len = r.read_ue()? + 1;
                 ensure!(len <= 32, "offset_len_minus1 out of range");
                 for _ in 0..n {
-                    sh.entry_points.push(r.read_bits(len)? + 1);
+                    let Some(offset) = r.read_bits(len)?.checked_add(1) else { return invalid("entry_point_offset_minus1 out of range") };
+                    sh.entry_points.push(offset);
                 }
             }
         }
@@ -403,7 +404,9 @@ fn parse_pwt(r: &mut BitReader<'_>, sh: &SliceHeader, sps: &Sps) -> Result<PredW
     ensure!(t.luma_log2_denom <= 7, "luma_log2_weight_denom out of range");
     let chroma = sps.chroma_array_type() != 0;
     if chroma {
-        let d = t.luma_log2_denom as i32 + r.read_se()?;
+        let delta = r.read_se()?;
+        ensure!((-7..=7).contains(&delta), "delta_chroma_log2_weight_denom out of range");
+        let d = t.luma_log2_denom as i32 + delta;
         ensure!((0..=7).contains(&d), "ChromaLog2WeightDenom out of range");
         t.chroma_log2_denom = d as u32;
     }
@@ -442,4 +445,136 @@ fn parse_pwt(r: &mut BitReader<'_>, sh: &SliceHeader, sps: &Sps) -> Result<PredW
         t.l[l] = e;
     }
     Ok(t)
+}
+
+#[cfg(test)]
+mod hostile_tests {
+    use super::*;
+    use cfa4_bitstream::BitWriter;
+
+    /// 64x64 4:2:0 SPS with 16x16 CTBs (4x4 CTBs).
+    fn sps_bytes() -> Vec<u8> {
+        let mut w = BitWriter::new();
+        w.write_bits(0, 4);
+        w.write_bits(0, 3);
+        w.write_bits(1, 1);
+        for _ in 0..2 {
+            w.write_bits(0, 32);
+        }
+        w.write_bits(0, 24);
+        w.write_bits(93, 8);
+        w.write_ue(0);
+        w.write_ue(1);
+        w.write_ue(64);
+        w.write_ue(64);
+        w.write_bit(false);
+        w.write_ue(0);
+        w.write_ue(0);
+        w.write_ue(4);
+        w.write_bit(true);
+        w.write_ue(4);
+        w.write_ue(0);
+        w.write_ue(0);
+        w.write_ue(0);
+        w.write_ue(1);
+        w.write_ue(0);
+        w.write_ue(2);
+        w.write_ue(0);
+        w.write_ue(0);
+        w.write_bits(0, 3);
+        w.write_bit(false);
+        w.write_ue(0);
+        w.write_bits(0, 5);
+        w.rbsp_trailing();
+        w.finish()
+    }
+
+    /// A PPS with entropy coding sync, so slice headers carry entry points.
+    fn pps_bytes() -> Vec<u8> {
+        let mut w = BitWriter::new();
+        w.write_ue(0);
+        w.write_ue(0);
+        w.write_bit(false);
+        w.write_bit(false);
+        w.write_bits(0, 3);
+        w.write_bit(false);
+        w.write_bit(false);
+        w.write_ue(0);
+        w.write_ue(0);
+        w.write_se(0);
+        w.write_bit(false);
+        w.write_bit(false);
+        w.write_bit(false);
+        w.write_se(0);
+        w.write_se(0);
+        w.write_bit(false);
+        w.write_bit(false);
+        w.write_bit(false);
+        w.write_bit(false);
+        w.write_bit(false); // tiles
+        w.write_bit(true); // entropy sync
+        w.write_bits(0, 4);
+        w.write_ue(0);
+        w.write_bits(0, 2);
+        w.rbsp_trailing();
+        w.finish()
+    }
+
+    /// An IDR slice header with one entry point of `offset_minus1` (32-bit field).
+    fn idr_slice_qp(offset_minus1: u32, qp_delta: i32) -> Vec<u8> {
+        let mut w = BitWriter::new();
+        w.write_bit(true); // first_slice_segment_in_pic_flag
+        w.write_bit(false); // no_output_of_prior_pics_flag
+        w.write_ue(0); // pps id
+        w.write_ue(2); // I slice
+        w.write_se(qp_delta); // slice_qp_delta
+        w.write_ue(1); // num_entry_point_offsets
+        w.write_ue(31); // offset_len_minus1
+        w.write_bits(offset_minus1, 32);
+        w.rbsp_trailing();
+        w.finish()
+    }
+
+    fn parse_slice(offset_minus1: u32) -> Result<SliceHeader> {
+        parse_slice_qp(offset_minus1, 0)
+    }
+
+    fn parse_slice_qp(offset_minus1: u32, qp_delta: i32) -> Result<SliceHeader> {
+        let sps = std::sync::Arc::new(Sps::parse(&sps_bytes())?);
+        let pps = std::sync::Arc::new(Pps::parse(&pps_bytes())?);
+        let nal = NalHeader { nal_type: nal_type::IDR_W_RADL, layer_id: 0, temporal_id: 0 };
+        SliceHeader::parse(&idr_slice_qp(offset_minus1, qp_delta), nal, |_| Ok((pps, sps)), None).map(|(sh, _, _)| sh)
+    }
+
+    #[test]
+    fn a_slice_qp_delta_that_overflows_slice_qp_is_an_error() {
+        assert_eq!(parse_slice_qp(7, 25).unwrap().qp_delta, 25);
+        assert!(parse_slice_qp(7, 26).is_err());
+        assert!(parse_slice_qp(7, i32::MAX).is_err());
+        assert!(parse_slice_qp(7, -i32::MAX).is_err());
+    }
+
+    #[test]
+    fn a_chroma_weight_denominator_delta_out_of_range_is_an_error() {
+        let sps = Sps::parse(&sps_bytes()).unwrap();
+        let sh = parse_slice(7).unwrap();
+        let pwt = |delta: i32| {
+            let mut w = BitWriter::new();
+            w.write_ue(7); // luma_log2_weight_denom
+            w.write_se(delta); // delta_chroma_log2_weight_denom
+            w.rbsp_trailing();
+            let b = w.finish();
+            parse_pwt(&mut BitReader::new(&b), &sh, &sps).map(|t| t.chroma_log2_denom)
+        };
+        assert_eq!(pwt(-7).unwrap(), 0);
+        assert!(pwt(1).is_err());
+        assert!(pwt(i32::MAX).is_err());
+        assert!(pwt(-i32::MAX).is_err());
+    }
+
+    #[test]
+    fn a_slice_header_with_a_maximal_32_bit_entry_point_is_rejected() {
+        assert_eq!(parse_slice(7).unwrap().entry_points, vec![8]);
+        assert!(parse_slice(u32::MAX).is_err());
+    }
 }

@@ -84,6 +84,7 @@ fn pps(cabac: bool, weighted: bool) -> Vec<u8> {
 
 #[derive(Default, Clone)]
 struct Pic {
+    first_mb: u32,
     idr: bool,
     frame_num: u32,
     ref_idc: u8,
@@ -115,7 +116,7 @@ impl Pic {
 }
 
 fn slice_header(w: &mut BitWriter, p: &Pic, cabac: bool) {
-    w.write_ue(0); // first_mb
+    w.write_ue(p.first_mb);
     w.write_ue(if p.b {
         6
     } else if p.is_p() {
@@ -332,7 +333,7 @@ fn slice_nal(p: &Pic, cabac: bool) -> Vec<u8> {
                 write_pcm(&mut w, s);
                 e.init();
             }
-            e.terminate(&mut w, i + 1 == NMB); // end_of_slice_flag
+            e.terminate(&mut w, i + 1 == p.mbs.len()); // end_of_slice_flag
         }
         w.align_zero();
     }
@@ -698,4 +699,107 @@ fn pcm_depth_check(depth: u32, cabac: bool, stats_delay: std::time::Duration) {
         }
         assert_eq!(dec.stats().mb_pcm as usize, NMB + NMB.div_ceil(3));
     }
+}
+
+fn intra_picture(mbs: usize) -> Vec<u8> {
+    let mut seed = 11u32;
+    let p = Pic { idr: true, ref_idc: 1, mbs: (0..mbs).map(|_| Some(random_mb(&mut seed))).collect(), ..Pic::default() };
+    slice_nal(&p, false)
+}
+
+fn headers() -> Vec<u8> {
+    [sps(66, 2, false, PocType::T2), pps(false, false)].concat()
+}
+
+/// Decoding `chunk` must fail with a message containing `what`.
+fn assert_refused(d: &mut Decoder, chunk: &[u8], what: &str) {
+    let e = d.decode(chunk, 0).err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(e.contains(what), "{e:?} does not mention {what:?}");
+}
+
+#[test]
+fn a_slice_qp_delta_that_overflows_is_refused() {
+    let mut w = BitWriter::new();
+    w.write_ue(0); // first_mb
+    w.write_ue(7);
+    w.write_ue(0); // pps
+    w.write_bits(0, 4); // frame_num
+    w.write_ue(0); // idr_pic_id
+    w.write_bit(false);
+    w.write_bit(false);
+    w.write_se(i32::MAX); // slice_qp_delta
+    w.rbsp_trailing();
+    assert_refused(&mut Decoder::new(), &[headers(), nal(1, 5, &w.finish())].concat(), "slice QP");
+}
+
+#[test]
+fn a_slice_overlapping_decoded_macroblocks_is_refused() {
+    let mut seed = 3u32;
+    let again = Pic { first_mb: 1, idr: true, ref_idc: 1, mbs: vec![Some(random_mb(&mut seed))], ..Pic::default() };
+    // one thread: the job has run, and recorded its error, when `decode` returns
+    assert_refused(&mut Decoder::with_threads(1), &[headers(), intra_picture(NMB), slice_nal(&again, false)].concat(), "overlaps");
+}
+
+#[test]
+fn a_cabac_slice_overlapping_decoded_macroblocks_is_refused() {
+    let mut seed = 5u32;
+    let all = Pic { idr: true, ref_idc: 1, mbs: (0..NMB).map(|_| Some(random_mb(&mut seed))).collect(), ..Pic::default() };
+    let again = Pic { first_mb: 1, idr: true, ref_idc: 1, mbs: vec![Some(random_mb(&mut seed))], ..Pic::default() };
+    let stream = [sps(77, 2, false, PocType::T2), pps(true, false), slice_nal(&all, true), slice_nal(&again, true)].concat();
+    assert_refused(&mut Decoder::with_threads(1), &stream, "overlaps");
+}
+
+#[test]
+fn too_many_pictures_in_one_chunk_are_refused() {
+    let mut chunk = headers();
+    for _ in 0..65 {
+        chunk.extend(intra_picture(1));
+    }
+    assert_refused(&mut Decoder::new(), &chunk, "too many pictures");
+}
+
+#[test]
+fn pictures_beyond_the_memory_budget_are_refused() {
+    let mut d = Decoder::new();
+    d.set_memory_budget(4096);
+    assert_refused(&mut d, &[headers(), intra_picture(NMB)].concat(), "memory budget");
+}
+
+#[test]
+fn failing_chunks_do_not_grow_the_output_queue() {
+    let mut d = Decoder::new();
+    d.decode(&headers(), 0).unwrap();
+    let bad = nal(1, 1, &[0x00]); // a truncated slice header
+    for i in 0..100 {
+        assert!(d.decode(&[intra_picture(NMB), bad.clone()].concat(), i).is_err());
+    }
+    assert!(d.flush().len() <= 40);
+}
+
+#[test]
+fn a_huge_picture_number_difference_is_refused() {
+    let p = Pic { frame_num: 1, ref_idc: 1, mods: vec![(0, 0x7fff_ffff)], mbs: vec![None; NMB], ..Pic::default() };
+    let mut d = Decoder::new();
+    d.decode(&[headers(), intra_picture(NMB)].concat(), 0).unwrap();
+    assert_refused(&mut d, &slice_nal(&p, false), "abs_diff_pic_num_minus1");
+}
+
+#[test]
+fn an_avcc_record_carrying_a_slice_starts_no_picture() {
+    let strip = |v: Vec<u8>| v[4..].to_vec();
+    let sps = strip(sps(66, 2, false, PocType::T2));
+    let slice = strip(intra_picture(NMB));
+    let mut avcc = vec![1, 66, 0, 30, 0xff, 0xe1];
+    for (i, set) in [sps, slice].into_iter().enumerate() {
+        if i == 1 {
+            avcc.push(1);
+        }
+        avcc.extend((set.len() as u16).to_be_bytes());
+        avcc.extend(set);
+    }
+    let mut d = Decoder::new();
+    let e = d.configure_avcc(&avcc).err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(e.contains("NAL type"), "{e:?}");
+    assert_eq!(d.nal_length_size(), None);
+    assert!(d.flush().is_empty());
 }

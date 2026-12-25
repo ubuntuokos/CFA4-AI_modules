@@ -8,6 +8,13 @@ use crate::track::{AudioInfo, Colour, ContentEncoding, MasteringMetadata, Projec
 
 // A malformed Matroska file may contain arbitrarily deep ChapterAtom and SimpleTag chains.
 const MAX_META_DEPTH: usize = 64;
+/// Longest header-stripping prefix accepted. It is copied in front of every frame, laced
+/// zero-length frames included, so its length multiplies what a small file can make a reader
+/// produce. A longer one is treated as an unsupported compression.
+const MAX_STRIPPED_HEADER: usize = 256;
+/// Most `ContentEncoding` entries a track may list. Readers check the whole chain for every frame,
+/// so a longer chain multiplies that work by the frame count.
+const MAX_CONTENT_ENCODINGS: usize = 16;
 
 /// `Info` element.
 #[derive(Clone, Debug, PartialEq)]
@@ -434,6 +441,9 @@ fn parse_audio(d: &[u8]) -> AudioInfo {
 }
 
 fn parse_encodings(d: &[u8]) -> Vec<ContentEncoding> {
+    if Children::new(d).filter(|e| e.id == CONTENT_ENCODING).nth(MAX_CONTENT_ENCODINGS).is_some() {
+        return vec![ContentEncoding::Compression { algo: u64::MAX, settings: Vec::new(), scope: 1 }];
+    }
     let mut list: Vec<(u64, ContentEncoding)> = Vec::new();
     for ce in Children::new(d).filter(|e| e.id == CONTENT_ENCODING) {
         let (mut order, mut scope, mut ty) = (0u64, 1u64, 0u64);
@@ -461,7 +471,11 @@ fn parse_encodings(d: &[u8]) -> Vec<ContentEncoding> {
             ContentEncoding::Encryption { scope }
         } else {
             let (algo, settings) = comp.unwrap_or((0, Vec::new()));
-            if algo == 3 { ContentEncoding::HeaderStripping { bytes: settings, scope } } else { ContentEncoding::Compression { algo, settings, scope } }
+            if algo == 3 && settings.len() <= MAX_STRIPPED_HEADER {
+                ContentEncoding::HeaderStripping { bytes: settings, scope }
+            } else {
+                ContentEncoding::Compression { algo, settings, scope }
+            }
         };
         list.push((order, enc));
     }

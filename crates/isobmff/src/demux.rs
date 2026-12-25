@@ -10,6 +10,35 @@ use std::collections::HashMap;
 const MAX_SAMPLES: usize = 1 << 26;
 /// Hard cap on the size of an in-memory `moov`/`moof` box.
 const MAX_HEADER_BOX: u64 = 1 << 30;
+/// Bytes of file each sample needs beyond the first `MIN_SAMPLE_ALLOWANCE` samples. A
+/// constant-size `stsz` or a `trun` without per-sample fields describes a sample in a byte or none,
+/// so without this a file could make the sample tables many times its own size.
+const FILE_BYTES_PER_SAMPLE: u64 = 4;
+/// Samples any file may hold, however short.
+const MIN_SAMPLE_ALLOWANCE: usize = 1 << 20;
+/// Largest sample built from a PCM chunk; larger chunks are split. Writers that put a whole
+/// recording in one chunk would otherwise give samples past `u32::MAX` bytes.
+const PCM_MAX_SAMPLE_BYTES: u64 = 1 << 24;
+
+/// What is left of the file-wide limits while tracks and fragments are parsed.
+struct SampleBudget {
+    /// Samples (what the file's length allows, at most `MAX_SAMPLES`, minus those already built).
+    samples: usize,
+    /// Bytes that split PCM chunks may still claim.
+    implied_bytes: u64,
+}
+
+impl SampleBudget {
+    fn new(file_len: u64) -> Self {
+        let by_len = usize::try_from(file_len / FILE_BYTES_PER_SAMPLE).unwrap_or(usize::MAX);
+        Self { samples: by_len.clamp(MIN_SAMPLE_ALLOWANCE, MAX_SAMPLES), implied_bytes: file_len }
+    }
+
+    fn take(&mut self, n: usize) -> Result<()> {
+        self.samples = self.samples.checked_sub(n).ok_or(Error::TooLarge("sample count"))?;
+        Ok(())
+    }
+}
 
 /// One sample (access unit) of a track, in the track's media timescale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -332,14 +361,20 @@ pub fn open<S: ByteSource>(src: S) -> Result<Mp4File> {
             _ => {}
         }
     }
+    let mut budget = SampleBudget::new(len);
     for p in trak_payloads {
-        let t = parse_trak(p, &file, len)?;
+        let t = parse_trak(p, &file, len, &mut budget)?;
         file.tracks.push(t);
     }
     // Movie fragments.
     let mut next_dts: Vec<i64> = file.tracks.iter().map(|t| t.samples.last().map(|s| s.dts + s.duration as i64).unwrap_or(0)).collect();
+    // A duplicate track ID resolves to its first track.
+    let mut track_index = HashMap::new();
+    for (i, t) in file.tracks.iter().enumerate() {
+        track_index.entry(t.id).or_insert(i);
+    }
     for (moof_off, moof) in &moofs {
-        parse_moof(*moof_off, moof, &mut file.tracks, &trex, &mut next_dts, len)?;
+        parse_moof(*moof_off, moof, &mut file.tracks, &track_index, &trex, &mut next_dts, len, &mut budget)?;
     }
     for t in &mut file.tracks {
         if file.fragmented && !moofs.is_empty() {
@@ -458,7 +493,7 @@ fn rescale(v: i128, from: u32, to: u32) -> i64 {
     (v * to as i128 / from as i128).clamp(i64::MIN as i128, i64::MAX as i128) as i64
 }
 
-fn parse_trak(p: &[u8], file: &Mp4File, file_len: u64) -> Result<Track> {
+fn parse_trak(p: &[u8], file: &Mp4File, file_len: u64, budget: &mut SampleBudget) -> Result<Track> {
     let mut t = Track {
         id: 0,
         kind: TrackKind::Other,
@@ -592,7 +627,7 @@ fn parse_trak(p: &[u8], file: &Mp4File, file_len: u64) -> Result<Track> {
         }
     }
     if let Some(stbl) = minf.and_then(|m| find(m, b"stbl")) {
-        parse_stbl(stbl, &mut t, file.is_quicktime, file_len)?;
+        parse_stbl(stbl, &mut t, file.is_quicktime, file_len, budget)?;
     }
     Ok(t)
 }
@@ -631,7 +666,7 @@ impl SttsCursor<'_> {
     }
 }
 
-fn parse_stbl(stbl: &[u8], t: &mut Track, is_qt: bool, file_len: u64) -> Result<()> {
+fn parse_stbl(stbl: &[u8], t: &mut Track, is_qt: bool, file_len: u64, budget: &mut SampleBudget) -> Result<()> {
     let mut stts: Vec<(u32, u32)> = Vec::new();
     let mut ctts: Vec<(u32, u32)> = Vec::new();
     let mut stss: Option<Vec<u32>> = None;
@@ -793,19 +828,20 @@ fn parse_stbl(stbl: &[u8], t: &mut Track, is_qt: bool, file_len: u64) -> Result<
     if let Some((unit_bytes, unit_frames)) = pcm {
         t.pcm_chunked = true;
         let a = t.audio().cloned().unwrap_or_default();
-        let frame_bytes = |frames: u64| -> u64 {
-            if a.qt_version == 1 && a.bytes_per_frame > 0 && a.samples_per_packet > 0 {
-                frames / a.samples_per_packet as u64 * a.bytes_per_frame as u64
-            } else if const_size > 1 {
-                frames * const_size as u64
-            } else {
-                frames / unit_frames * unit_bytes
-            }
+        // Frames come in units of `unit` frames and `unit_bytes` bytes (QuickTime v1 packets).
+        let (unit, unit_bytes) = if a.qt_version == 1 && a.bytes_per_frame > 0 && a.samples_per_packet > 0 {
+            (u64::from(a.samples_per_packet), u64::from(a.bytes_per_frame))
+        } else if const_size > 1 {
+            (1, u64::from(const_size))
+        } else {
+            (unit_frames, unit_bytes)
         };
-        if chunks.len() > MAX_SAMPLES {
+        let frame_bytes = |frames: u64| -> u64 { (frames / unit.max(1)).saturating_mul(unit_bytes) };
+        let piece_frames = (PCM_MAX_SAMPLE_BYTES / unit_bytes.max(1)).max(1).saturating_mul(unit.max(1));
+        if chunks.len() > budget.samples {
             return Err(Error::TooLarge("chunk count"));
         }
-        samples.reserve(chunks.len());
+        samples.try_reserve(chunks.len()).map_err(|_| Error::TooLarge("chunk count"))?;
         for (ci, &off) in chunks.iter().enumerate() {
             while stsc_i + 1 < stsc.len() && stsc[stsc_i + 1].0 as usize <= ci + 1 {
                 stsc_i += 1;
@@ -814,28 +850,56 @@ fn parse_stbl(stbl: &[u8], t: &mut Track, is_qt: bool, file_len: u64) -> Result<
             if spc == 0 {
                 continue;
             }
-            let dur = stts_c.take(spc as u64);
-            let size = frame_bytes(spc as u64).min(u32::MAX as u64) as u32;
-            samples.push(Sample {
-                offset: off,
-                size,
-                dts,
-                pts: dts,
-                duration: dur.min(u32::MAX as u64) as u32,
-                is_sync: true,
-                description_index: stsc[stsc_i].2,
-            });
-            dts = dts.saturating_add(dur.min(i64::MAX as u64) as i64);
+            // A chunk past `PCM_MAX_SAMPLE_BYTES` becomes several samples.
+            let mut left = spc as u64;
+            let mut pos = off;
+            while left > 0 {
+                let split = frame_bytes(left) > PCM_MAX_SAMPLE_BYTES;
+                let frames = if split { piece_frames.min(left) } else { left };
+                let dur = stts_c.take(frames);
+                let size = frame_bytes(frames);
+                if split {
+                    // Each piece is at least half of `PCM_MAX_SAMPLE_BYTES`, so the file's size
+                    // bounds how many a hostile chunk size can make.
+                    budget.implied_bytes = budget.implied_bytes.checked_sub(size).ok_or(Error::TooLarge("PCM chunk size"))?;
+                }
+                budget.take(1)?;
+                samples.push(Sample {
+                    offset: pos,
+                    size: size.min(u32::MAX as u64) as u32,
+                    dts,
+                    pts: dts,
+                    duration: dur.min(u32::MAX as u64) as u32,
+                    is_sync: true,
+                    description_index: stsc[stsc_i].2,
+                });
+                dts = dts.saturating_add(dur.min(i64::MAX as u64) as i64);
+                pos = pos.saturating_add(size);
+                left -= frames;
+            }
             sidx += spc;
             if sidx >= sample_count {
                 break;
             }
         }
     } else {
-        if sample_count > MAX_SAMPLES {
+        if sample_count > budget.samples {
             return Err(Error::TooLarge("sample count"));
         }
-        samples.reserve(sample_count);
+        // Reserve only what the chunk map can place: a declared count far past it would keep
+        // capacity that no sample ever fills, track after track.
+        let mut mapped = 0usize;
+        let mut map_i = 0usize;
+        for ci in 0..chunks.len() {
+            while stsc.get(map_i + 1).is_some_and(|e| e.0 as usize <= ci + 1) {
+                map_i += 1;
+            }
+            mapped = mapped.saturating_add(stsc.get(map_i).map_or(0, |e| e.1 as usize));
+            if mapped >= sample_count {
+                break;
+            }
+        }
+        samples.try_reserve(sample_count.min(mapped)).map_err(|_| Error::TooLarge("sample count"))?;
         let mut stss_i = 0usize;
         'chunks: for (ci, &off) in chunks.iter().enumerate() {
             while stsc_i + 1 < stsc.len() && stsc[stsc_i + 1].0 as usize <= ci + 1 {
@@ -865,12 +929,23 @@ fn parse_stbl(stbl: &[u8], t: &mut Track, is_qt: bool, file_len: u64) -> Result<
                 sidx += 1;
             }
         }
+        budget.take(samples.len())?;
     }
     t.samples = samples;
     Ok(())
 }
 
-fn parse_moof(moof_off: u64, moof: &[u8], tracks: &mut [Track], trex: &HashMap<u32, Trex>, next_dts: &mut [i64], file_len: u64) -> Result<()> {
+#[allow(clippy::too_many_arguments)]
+fn parse_moof(
+    moof_off: u64,
+    moof: &[u8],
+    tracks: &mut [Track],
+    track_index: &HashMap<u32, usize>,
+    trex: &HashMap<u32, Trex>,
+    next_dts: &mut [i64],
+    file_len: u64,
+    budget: &mut SampleBudget,
+) -> Result<()> {
     // End of data of the previous traf, for the base-offset default of subsequent trafs.
     let mut prev_end: Option<u64> = None;
     for b in boxes(moof) {
@@ -894,7 +969,7 @@ fn parse_moof(moof_off: u64, moof: &[u8], tracks: &mut [Track], trex: &HashMap<u
         let mut c = Cur::new(tfhd, "tfhd");
         let (_, fl) = c.full_header()?;
         let id = c.u32()?;
-        let Some(ti) = tracks.iter().position(|t| t.id == id) else { continue };
+        let Some(&ti) = track_index.get(&id) else { continue };
         let d = trex.get(&id).copied().unwrap_or_default();
         let base = if fl & 1 != 0 {
             c.u64()?
@@ -924,15 +999,13 @@ fn parse_moof(moof_off: u64, moof: &[u8], tracks: &mut [Track], trex: &HashMap<u
             } else if (n as u64).saturating_mul(def_size.max(1) as u64) > file_len {
                 return Err(Error::TooLarge("trun sample count"));
             }
-            if tracks[ti].samples.len() + n > MAX_SAMPLES {
-                return Err(Error::TooLarge("sample count"));
-            }
+            budget.take(n)?;
             if tf & 1 != 0 {
                 data_pos = base.wrapping_add_signed(c.i32()? as i64);
             }
             let first_flags = if tf & 4 != 0 { Some(c.u32()?) } else { None };
             let t = &mut tracks[ti];
-            t.samples.reserve(n);
+            t.samples.try_reserve(n).map_err(|_| Error::TooLarge("sample count"))?;
             for i in 0..n {
                 let dur = if tf & 0x100 != 0 { c.u32()? } else { def_dur };
                 let size = if tf & 0x200 != 0 { c.u32()? } else { def_size };
@@ -1275,6 +1348,84 @@ mod tests {
         b.bytes(b"free");
         b.bytes(&[9; 5]);
         b.buf
+    }
+
+    /// `data` followed by zeros up to `len` bytes.
+    struct Padded(Vec<u8>, u64);
+
+    impl crate::source::ByteSource for Padded {
+        fn len(&self) -> u64 {
+            self.1
+        }
+        fn read_at(&self, offset: u64, buf: &mut [u8]) -> std::io::Result<()> {
+            buf.fill(0);
+            let start = (offset as usize).min(self.0.len());
+            let end = (start + buf.len()).min(self.0.len());
+            buf[..end - start].copy_from_slice(&self.0[start..end]);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn samples_scale_with_the_file_length() {
+        assert_eq!(SampleBudget::new(1000).samples, MIN_SAMPLE_ALLOWANCE);
+        assert_eq!(SampleBudget::new(64 << 20).samples, 16 << 20);
+        assert_eq!(SampleBudget::new(u64::MAX).samples, MAX_SAMPLES);
+        // A constant-size stsz of one-byte samples claims as many as a 64 MiB file has bytes.
+        let d = handmade(Some((1, u32::MAX)));
+        assert!(matches!(open(Padded(d, 64 << 20)), Err(Error::TooLarge(_))));
+    }
+
+    #[test]
+    fn a_declared_sample_count_past_the_chunk_map_reserves_only_what_it_maps() {
+        // stsz claims u32::MAX samples; the two chunks place four.
+        let d = handmade(Some((1, u32::MAX)));
+        let f = open(d.as_slice()).unwrap();
+        assert_eq!(f.tracks[0].samples.len(), 4);
+        assert!(f.tracks[0].samples.capacity() < 64, "{}", f.tracks[0].samples.capacity());
+    }
+
+    #[test]
+    fn a_pcm_chunk_past_4_gib_reads_as_bounded_samples() {
+        use crate::{Brand, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+        let pcm = PcmConfig { bits: 8, float: false, big_endian: false, signed: false, channels: 1, sample_rate: 48000.0 };
+        let mut w = Mp4Writer::new(std::io::Cursor::new(Vec::new()), WriterOptions::new(Brand::Mov)).unwrap();
+        let t = w.add_track(TrackConfig::new(SampleEntry::pcm(pcm), 48000)).unwrap();
+        w.write_sample(t, WriteSample { data: &[0; 4], duration: 0, composition_offset: 0, is_sync: true }).unwrap();
+        let mut d = w.finish_faststart().unwrap().into_inner();
+        // One chunk of u32::MAX one-byte frames.
+        let frames = u32::MAX.to_be_bytes();
+        for (kind, at) in [(b"stts", 12), (b"stsz", 12), (b"stsc", 16)] {
+            let p = d.windows(4).position(|w| w == kind).unwrap();
+            d[p + at..p + at + 4].copy_from_slice(&frames);
+        }
+        // In a file too small for it, the claim is clamped to the file (a size of 1 may count up
+        // to 64 packed sample frames per byte).
+        let f = open(d.as_slice()).unwrap();
+        assert!(f.tracks[0].samples.iter().map(|s| u64::from(s.size)).sum::<u64>() <= d.len() as u64 * 64);
+        let len = d.len() as u64 + u64::from(u32::MAX);
+        let f = open(Padded(d, len)).unwrap();
+        let s = &f.tracks[0].samples;
+        assert_eq!(s.len(), 256);
+        assert!(s.iter().all(|s| u64::from(s.size) <= PCM_MAX_SAMPLE_BYTES));
+        assert_eq!(s.iter().map(|s| u64::from(s.size)).sum::<u64>(), u64::from(u32::MAX));
+        assert_eq!(s.iter().map(|s| u64::from(s.duration)).sum::<u64>(), u64::from(u32::MAX));
+        assert!(s.windows(2).all(|w| w[1].offset == w[0].offset + u64::from(w[0].size) && w[1].dts == w[0].dts + i64::from(w[0].duration)));
+    }
+
+    #[test]
+    fn eight_bit_pcm_reads_back_from_mov() {
+        use crate::{Brand, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+        for signed in [false, true] {
+            let pcm = PcmConfig { bits: 8, float: false, big_endian: true, signed, channels: 2, sample_rate: 48000.0 };
+            let mut w = Mp4Writer::new(std::io::Cursor::new(Vec::new()), WriterOptions::new(Brand::Mov)).unwrap();
+            let t = w.add_track(TrackConfig::new(SampleEntry::pcm(pcm), 48000)).unwrap();
+            w.write_sample(t, WriteSample { data: &[1, 2, 3, 4], duration: 0, composition_offset: 0, is_sync: true }).unwrap();
+            let d = w.finish().unwrap().into_inner();
+            let f = open(d.as_slice()).unwrap();
+            assert!(matches!(&f.tracks[0].entries[0].codec, CodecConfig::Pcm(p) if p.bits == 8 && p.signed == signed && p.channels == 2));
+            assert_eq!(f.read_sample(d.as_slice(), 0, 0).unwrap(), [1, 2, 3, 4]);
+        }
     }
 
     #[test]
