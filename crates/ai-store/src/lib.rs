@@ -1,4 +1,7 @@
-//! The `ai` schema (PG-3): AI jobs, the model registry and the licence acceptances.
+//! The `ai` schema (PG-3): AI jobs, the model registry, the licence acceptances and the
+//! Capability and Technology Registry (`technology_manifest`, `validation_evidence`,
+//! `compatibility_matrix` — plan §2.4, F2; evidence is bound to concrete
+//! version/build/device/driver/runtime/model contexts and never auto-selects without L6 approval).
 //!
 //! CFA4 never ships models. The registry only records what the user downloaded: the SHA-256 of
 //! the files of a model (each with its SHA-256), which of the user's stores holds them, the four licence parts, and the user's one-time acceptance of the
@@ -14,6 +17,8 @@ use tokio_postgres::Row;
 
 use cfa4_store::ext::{check_sha256, check_text, check_uuid};
 use cfa4_store::{Store, StoreError};
+
+mod technology;
 
 /// A route decision larger than this is refused (hostile input).
 const MAX_ROUTE_BYTES: usize = 64 * 1024;
