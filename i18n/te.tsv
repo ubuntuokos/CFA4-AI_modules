@@ -5199,3 +5199,26 @@ export.summary	Low	తక్కువ
 	Update available	నవీకరణ అందుబాటులో ఉంది
 	Incompatible	అనుకూలం కాదు
 	Retired	ఉపసంహరించబడింది
+	Feature Selector	ఫీచర్ ఎంపిక
+	Feature Selector…	ఫీచర్ ఎంపిక…
+	Language tag (empty: any):	భాష ట్యాగ్ (ఖాళీ: ఏదైనా):
+	Pin	పిన్ చేయి
+	Exclude	మినహాయించు
+	Clear choices	ఎంపికలను తొలగించు
+	Manifest files left out: {n}	వదిలేసిన మానిఫెస్ట్ ఫైళ్లు: {n}
+	No features are installed yet.	ఇంకా ఏ ఫీచర్లూ ఇన్‌స్టాల్ కాలేదు.
+	Would run: {name}	నడిచేది: {name}
+	Nothing can run now; the list says why.	ప్రస్తుతం ఏదీ నడవదు; కారణం జాబితాలో ఉంది.
+	Can run now	ఇప్పుడే నడపవచ్చు
+	Excluded by you	మీరు మినహాయించారు
+	Does not cover the language	ఈ భాషకు మద్దతు లేదు
+	Another one is pinned	మరొకటి పిన్ చేయబడింది
+	The model is blocked	మోడల్ నిరోధించబడింది
+	The model terms are not accepted yet	మోడల్ నిబంధనలు ఇంకా అంగీకరించలేదు
+	The model is not downloaded	మోడల్ డౌన్‌లోడ్ కాలేదు
+	No validated way to run it	నడపడానికి ధృవీకరించిన మార్గం లేదు
+	The run settings in its manifest are invalid	మానిఫెస్ట్‌లోని అమలు సెట్టింగులు చెల్లవు
+	Does not fit this machine	ఈ యంత్రంలో సరిపోదు
+	Would wait for free resources	ఖాళీ వనరుల కోసం వేచి ఉంటుంది
+	Needs your approval	మీ ఆమోదం అవసరం
+	Needs your approval after a failure	వైఫల్యం తర్వాత మీ ఆమోదం అవసరం

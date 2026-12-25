@@ -5198,3 +5198,26 @@ export.summary	Low	დაბალი
 	Update available	ხელმისაწვდომია განახლება
 	Incompatible	შეუთავსებელი
 	Retired	ხმარებიდან ამოღებული
+	Feature Selector	ფუნქციების ამრჩევი
+	Feature Selector…	ფუნქციების ამრჩევი…
+	Language tag (empty: any):	ენის ტეგი (ცარიელი: ნებისმიერი):
+	Pin	მიმაგრება
+	Exclude	გამორიცხვა
+	Clear choices	არჩევანის გასუფთავება
+	Manifest files left out: {n}	გამოტოვებული მანიფესტის ფაილები: {n}
+	No features are installed yet.	ფუნქციები ჯერ არ არის დაყენებული.
+	Would run: {name}	გაეშვებოდა: {name}
+	Nothing can run now; the list says why.	ახლა ვერაფერი გაეშვება; სია ხსნის მიზეზს.
+	Can run now	შესაძლებელია ახლავე გაშვება
+	Excluded by you	თქვენ გამორიცხეთ
+	Does not cover the language	ენას არ ფარავს
+	Another one is pinned	სხვა არის მიმაგრებული
+	The model is blocked	მოდელი დაბლოკილია
+	The model terms are not accepted yet	მოდელის პირობები ჯერ არ არის მიღებული
+	The model is not downloaded	მოდელი არ არის ჩამოტვირთული
+	No validated way to run it	გაშვების დამოწმებული გზა არ არსებობს
+	The run settings in its manifest are invalid	მანიფესტის გაშვების პარამეტრები არასწორია
+	Does not fit this machine	ამ კომპიუტერზე არ ეტევა
+	Would wait for free resources	დაელოდებოდა თავისუფალ რესურსებს
+	Needs your approval	საჭიროა თქვენი თანხმობა
+	Needs your approval after a failure	შეცდომის შემდეგ საჭიროა თქვენი თანხმობა

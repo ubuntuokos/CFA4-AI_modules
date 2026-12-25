@@ -5198,3 +5198,26 @@ export.summary	Low	žema
 	Update available	Yra naujinys
 	Incompatible	Nesuderinamas
 	Retired	Nebenaudojamas
+	Feature Selector	Funkcijų parinkiklis
+	Feature Selector…	Funkcijų parinkiklis…
+	Language tag (empty: any):	Kalbos žyma (tuščia: bet kuri):
+	Pin	Prisegti
+	Exclude	Neįtraukti
+	Clear choices	Išvalyti pasirinkimus
+	Manifest files left out: {n}	Praleisti manifesto failai: {n}
+	No features are installed yet.	Funkcijų dar neįdiegta.
+	Would run: {name}	Būtų paleista: {name}
+	Nothing can run now; the list says why.	Dabar niekas negali veikti; sąraše nurodyta kodėl.
+	Can run now	Galima paleisti dabar
+	Excluded by you	Jūsų neįtraukta
+	Does not cover the language	Neapima kalbos
+	Another one is pinned	Prisegta kita
+	The model is blocked	Modelis užblokuotas
+	The model terms are not accepted yet	Modelio sąlygos dar nepriimtos
+	The model is not downloaded	Modelis neatsisiųstas
+	No validated way to run it	Nėra patikrinto paleidimo būdo
+	The run settings in its manifest are invalid	Manifesto paleidimo nuostatos netinkamos
+	Does not fit this machine	Netelpa šiame kompiuteryje
+	Would wait for free resources	Lauktų laisvų išteklių
+	Needs your approval	Reikia jūsų patvirtinimo
+	Needs your approval after a failure	Po klaidos reikia jūsų patvirtinimo

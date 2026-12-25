@@ -5198,3 +5198,26 @@ export.summary	Low	ниско
 	Update available	Налична актуализация
 	Incompatible	Несъвместим
 	Retired	Изведен от употреба
+	Feature Selector	Избор на функции
+	Feature Selector…	Избор на функции…
+	Language tag (empty: any):	Езиков етикет (празно: всеки):
+	Pin	Закачане
+	Exclude	Изключване
+	Clear choices	Изчистване на избора
+	Manifest files left out: {n}	Пропуснати манифестни файлове: {n}
+	No features are installed yet.	Още няма инсталирани функции.
+	Would run: {name}	Ще се изпълни: {name}
+	Nothing can run now; the list says why.	Сега нищо не може да се изпълни; списъкът казва защо.
+	Can run now	Може да се изпълни сега
+	Excluded by you	Изключено от вас
+	Does not cover the language	Не покрива езика
+	Another one is pinned	Закачено е друго
+	The model is blocked	Моделът е блокиран
+	The model terms are not accepted yet	Условията на модела още не са приети
+	The model is not downloaded	Моделът не е изтеглен
+	No validated way to run it	Няма проверен начин за изпълнение
+	The run settings in its manifest are invalid	Настройките за изпълнение в манифеста са невалидни
+	Does not fit this machine	Не се побира на тази машина
+	Would wait for free resources	Би изчакало свободни ресурси
+	Needs your approval	Нужно е вашето одобрение
+	Needs your approval after a failure	Нужно е вашето одобрение след грешка

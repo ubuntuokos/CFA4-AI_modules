@@ -5195,3 +5195,26 @@ export.summary	Low	niska
 	Update available	Dostępna aktualizacja
 	Incompatible	Niezgodny
 	Retired	Wycofany
+	Feature Selector	Wybór funkcji
+	Feature Selector…	Wybór funkcji…
+	Language tag (empty: any):	Znacznik języka (puste: dowolny):
+	Pin	Przypnij
+	Exclude	Wyklucz
+	Clear choices	Wyczyść wybory
+	Manifest files left out: {n}	Pominięte pliki manifestu: {n}
+	No features are installed yet.	Nie zainstalowano jeszcze żadnych funkcji.
+	Would run: {name}	Uruchomiłoby się: {name}
+	Nothing can run now; the list says why.	Teraz nic nie może działać; lista wyjaśnia dlaczego.
+	Can run now	Można uruchomić teraz
+	Excluded by you	Wykluczone przez ciebie
+	Does not cover the language	Nie obsługuje języka
+	Another one is pinned	Przypięta jest inna
+	The model is blocked	Model jest zablokowany
+	The model terms are not accepted yet	Warunki modelu nie zostały jeszcze zaakceptowane
+	The model is not downloaded	Model nie został pobrany
+	No validated way to run it	Brak zweryfikowanego sposobu uruchomienia
+	The run settings in its manifest are invalid	Ustawienia uruchamiania w manifeście są nieprawidłowe
+	Does not fit this machine	Nie zmieści się na tym komputerze
+	Would wait for free resources	Czekałoby na wolne zasoby
+	Needs your approval	Wymaga twojej zgody
+	Needs your approval after a failure	Po błędzie wymaga twojej zgody

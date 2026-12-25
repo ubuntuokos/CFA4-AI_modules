@@ -5203,3 +5203,26 @@
 	Update available	Pembaruan tersedia
 	Incompatible	Tidak kompatibel
 	Retired	Dipensiunkan
+	Feature Selector	Pemilih Fitur
+	Feature Selector…	Pemilih Fitur…
+	Language tag (empty: any):	Tag bahasa (kosong: apa saja):
+	Pin	Sematkan
+	Exclude	Kecualikan
+	Clear choices	Hapus pilihan
+	Manifest files left out: {n}	Berkas manifes yang dilewati: {n}
+	No features are installed yet.	Belum ada fitur yang terpasang.
+	Would run: {name}	Akan dijalankan: {name}
+	Nothing can run now; the list says why.	Saat ini tidak ada yang bisa dijalankan; daftar menjelaskan alasannya.
+	Can run now	Bisa dijalankan sekarang
+	Excluded by you	Anda kecualikan
+	Does not cover the language	Tidak mencakup bahasa ini
+	Another one is pinned	Yang lain sedang disematkan
+	The model is blocked	Model diblokir
+	The model terms are not accepted yet	Ketentuan model belum disetujui
+	The model is not downloaded	Model belum diunduh
+	No validated way to run it	Tidak ada cara menjalankan yang tervalidasi
+	The run settings in its manifest are invalid	Pengaturan jalan dalam manifes tidak valid
+	Does not fit this machine	Tidak muat di komputer ini
+	Would wait for free resources	Akan menunggu sumber daya kosong
+	Needs your approval	Perlu persetujuan Anda
+	Needs your approval after a failure	Perlu persetujuan Anda setelah gagal

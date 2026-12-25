@@ -5194,3 +5194,26 @@ export.summary	Low	低
 	Update available	有可用的更新
 	Incompatible	不相容
 	Retired	已停用
+	Feature Selector	功能選擇器
+	Feature Selector…	功能選擇器…
+	Language tag (empty: any):	語言標籤（留空：任意）:
+	Pin	固定
+	Exclude	排除
+	Clear choices	清除選擇
+	Manifest files left out: {n}	已略過的資訊清單檔案: {n}
+	No features are installed yet.	尚未安裝任何功能。
+	Would run: {name}	將執行: {name}
+	Nothing can run now; the list says why.	目前無法執行任何項目；原因見清單。
+	Can run now	現在可以執行
+	Excluded by you	已被您排除
+	Does not cover the language	不支援此語言
+	Another one is pinned	已固定其他項目
+	The model is blocked	模型已被封鎖
+	The model terms are not accepted yet	尚未接受模型條款
+	The model is not downloaded	模型尚未下載
+	No validated way to run it	沒有經過驗證的執行方式
+	The run settings in its manifest are invalid	資訊清單中的執行設定無效
+	Does not fit this machine	這部電腦容納不下
+	Would wait for free resources	將等待可用資源
+	Needs your approval	需要您核准
+	Needs your approval after a failure	失敗後需要您核准

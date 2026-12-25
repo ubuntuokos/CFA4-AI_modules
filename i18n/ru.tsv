@@ -5178,3 +5178,26 @@
 	Update available	Доступно обновление
 	Incompatible	Несовместима
 	Retired	Выведена из употребления
+	Feature Selector	Выбор функций
+	Feature Selector…	Выбор функций…
+	Language tag (empty: any):	Языковой тег (пусто: любой):
+	Pin	Закрепить
+	Exclude	Исключить
+	Clear choices	Сбросить выбор
+	Manifest files left out: {n}	Пропущенные файлы манифестов: {n}
+	No features are installed yet.	Функции ещё не установлены.
+	Would run: {name}	Запустилось бы: {name}
+	Nothing can run now; the list says why.	Сейчас ничего нельзя запустить; причины указаны в списке.
+	Can run now	Можно запустить сейчас
+	Excluded by you	Исключено вами
+	Does not cover the language	Не поддерживает язык
+	Another one is pinned	Закреплён другой вариант
+	The model is blocked	Модель заблокирована
+	The model terms are not accepted yet	Условия модели ещё не приняты
+	The model is not downloaded	Модель не загружена
+	No validated way to run it	Нет проверенного способа запуска
+	The run settings in its manifest are invalid	Параметры запуска в манифесте недопустимы
+	Does not fit this machine	Не помещается на этом компьютере
+	Would wait for free resources	Ожидало бы свободных ресурсов
+	Needs your approval	Требуется ваше одобрение
+	Needs your approval after a failure	После сбоя требуется ваше одобрение

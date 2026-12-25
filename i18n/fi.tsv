@@ -5197,3 +5197,26 @@ export.summary	Low	matala
 	Update available	Päivitys saatavilla
 	Incompatible	Yhteensopimaton
 	Retired	Poistettu käytöstä
+	Feature Selector	Toimintojen valitsin
+	Feature Selector…	Toimintojen valitsin…
+	Language tag (empty: any):	Kielitunniste (tyhjä: mikä tahansa):
+	Pin	Kiinnitä
+	Exclude	Sulje pois
+	Clear choices	Tyhjennä valinnat
+	Manifest files left out: {n}	Ohitetut manifestitiedostot: {n}
+	No features are installed yet.	Toimintoja ei ole vielä asennettu.
+	Would run: {name}	Suoritettaisiin: {name}
+	Nothing can run now; the list says why.	Mitään ei voi nyt suorittaa; luettelo kertoo syyn.
+	Can run now	Voidaan suorittaa nyt
+	Excluded by you	Olet sulkenut pois
+	Does not cover the language	Ei kata kieltä
+	Another one is pinned	Toinen on kiinnitetty
+	The model is blocked	Malli on estetty
+	The model terms are not accepted yet	Mallin ehtoja ei ole vielä hyväksytty
+	The model is not downloaded	Mallia ei ole ladattu
+	No validated way to run it	Ei vahvistettua suoritustapaa
+	The run settings in its manifest are invalid	Manifestin suoritusasetukset ovat virheelliset
+	Does not fit this machine	Ei mahdu tähän koneeseen
+	Would wait for free resources	Odottaisi vapaita resursseja
+	Needs your approval	Vaatii hyväksyntäsi
+	Needs your approval after a failure	Vaatii hyväksyntäsi virheen jälkeen

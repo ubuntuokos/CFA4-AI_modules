@@ -5197,3 +5197,26 @@ export.summary	Low	niska
 	Update available	Dostupno ažuriranje
 	Incompatible	Nekompatibilno
 	Retired	Povučeno iz uporabe
+	Feature Selector	Odabir funkcija
+	Feature Selector…	Odabir funkcija…
+	Language tag (empty: any):	Jezična oznaka (prazno: bilo koja):
+	Pin	Prikvači
+	Exclude	Isključi
+	Clear choices	Poništi odabire
+	Manifest files left out: {n}	Izostavljene datoteke manifesta: {n}
+	No features are installed yet.	Još nema instaliranih funkcija.
+	Would run: {name}	Pokrenulo bi se: {name}
+	Nothing can run now; the list says why.	Trenutačno se ništa ne može pokrenuti; popis kaže zašto.
+	Can run now	Može se pokrenuti sada
+	Excluded by you	Isključili ste
+	Does not cover the language	Ne pokriva jezik
+	Another one is pinned	Prikvačena je druga
+	The model is blocked	Model je blokiran
+	The model terms are not accepted yet	Uvjeti modela još nisu prihvaćeni
+	The model is not downloaded	Model nije preuzet
+	No validated way to run it	Nema provjerenog načina pokretanja
+	The run settings in its manifest are invalid	Postavke pokretanja u manifestu nisu valjane
+	Does not fit this machine	Ne stane na ovo računalo
+	Would wait for free resources	Čekalo bi slobodne resurse
+	Needs your approval	Potrebno je vaše odobrenje
+	Needs your approval after a failure	Potrebno je vaše odobrenje nakon pogreške

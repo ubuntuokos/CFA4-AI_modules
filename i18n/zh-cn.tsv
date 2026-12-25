@@ -5193,3 +5193,26 @@
 	Update available	有可用更新
 	Incompatible	不兼容
 	Retired	已停用
+	Feature Selector	功能选择器
+	Feature Selector…	功能选择器…
+	Language tag (empty: any):	语言标签（留空：任意）:
+	Pin	固定
+	Exclude	排除
+	Clear choices	清除选择
+	Manifest files left out: {n}	已忽略的清单文件: {n}
+	No features are installed yet.	尚未安装任何功能。
+	Would run: {name}	将运行: {name}
+	Nothing can run now; the list says why.	目前无法运行任何项；原因见列表。
+	Can run now	现在可以运行
+	Excluded by you	已被您排除
+	Does not cover the language	不支持该语言
+	Another one is pinned	已固定其他项
+	The model is blocked	模型已被阻止
+	The model terms are not accepted yet	尚未接受模型条款
+	The model is not downloaded	模型尚未下载
+	No validated way to run it	没有经过验证的运行方式
+	The run settings in its manifest are invalid	清单中的运行设置无效
+	Does not fit this machine	这台电脑容纳不下
+	Would wait for free resources	将等待空闲资源
+	Needs your approval	需要您批准
+	Needs your approval after a failure	失败后需要您批准

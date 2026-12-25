@@ -5263,3 +5263,26 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Update available	Frissítés érhető el
 	Incompatible	Nem kompatibilis
 	Retired	Kivezetve
+	Feature Selector	Funkcióválasztó
+	Feature Selector…	Funkcióválasztó…
+	Language tag (empty: any):	Nyelvi címke (üres: bármelyik):
+	Pin	Rögzítés
+	Exclude	Tiltás
+	Clear choices	Választások törlése
+	Manifest files left out: {n}	Kihagyott manifestfájlok: {n}
+	No features are installed yet.	Még nincs telepített funkció.
+	Would run: {name}	Ez futna: {name}
+	Nothing can run now; the list says why.	Most semmi nem tud futni; a lista megmondja, miért.
+	Can run now	Most futtatható
+	Excluded by you	Ön letiltotta
+	Does not cover the language	Nem fedi a nyelvet
+	Another one is pinned	Másik van rögzítve
+	The model is blocked	A modell zárolva van
+	The model terms are not accepted yet	A modell feltételei még nincsenek elfogadva
+	The model is not downloaded	A modell nincs letöltve
+	No validated way to run it	Nincs ellenőrzött futtatási útja
+	The run settings in its manifest are invalid	A manifest futtatási beállításai érvénytelenek
+	Does not fit this machine	Nem fér el ezen a gépen
+	Would wait for free resources	Szabad erőforrásra várna
+	Needs your approval	Az Ön jóváhagyása szükséges
+	Needs your approval after a failure	Hiba után az Ön jóváhagyása szükséges

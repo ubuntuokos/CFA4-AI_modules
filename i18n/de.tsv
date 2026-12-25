@@ -5202,3 +5202,26 @@
 	Update available	Update verfügbar
 	Incompatible	Inkompatibel
 	Retired	Ausgemustert
+	Feature Selector	Funktionsauswahl
+	Feature Selector…	Funktionsauswahl…
+	Language tag (empty: any):	Sprachkennung (leer: beliebig):
+	Pin	Anheften
+	Exclude	Ausschließen
+	Clear choices	Auswahl zurücksetzen
+	Manifest files left out: {n}	Ausgelassene Manifestdateien: {n}
+	No features are installed yet.	Noch keine Funktionen installiert.
+	Would run: {name}	Würde ausgeführt: {name}
+	Nothing can run now; the list says why.	Derzeit kann nichts ausgeführt werden; die Liste nennt den Grund.
+	Can run now	Kann jetzt ausgeführt werden
+	Excluded by you	Von Ihnen ausgeschlossen
+	Does not cover the language	Deckt die Sprache nicht ab
+	Another one is pinned	Eine andere ist angeheftet
+	The model is blocked	Das Modell ist gesperrt
+	The model terms are not accepted yet	Die Modellbedingungen sind noch nicht akzeptiert
+	The model is not downloaded	Das Modell ist nicht heruntergeladen
+	No validated way to run it	Kein geprüfter Ausführungsweg
+	The run settings in its manifest are invalid	Die Ausführungseinstellungen im Manifest sind ungültig
+	Does not fit this machine	Passt nicht auf diesen Rechner
+	Would wait for free resources	Würde auf freie Ressourcen warten
+	Needs your approval	Benötigt Ihre Zustimmung
+	Needs your approval after a failure	Benötigt nach einem Fehler Ihre Zustimmung
