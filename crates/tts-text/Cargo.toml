@@ -1,6 +1,6 @@
 [package]
 name = "cfa4-tts-text"
-description = "CFA4 text-to-speech text front end: text normalization (numbers, money, dates, times, abbreviations, acronyms, pause markers) into plain spoken words, English, Hungarian, German, Dutch, Polish, Russian, Ukrainian, Turkish, Czech and Swedish"
+description = "CFA4 text-to-speech text front end: text normalization (numbers, money, dates, times, abbreviations, acronyms, pause markers) into plain spoken words, English, Hungarian, German, Dutch, Polish, Russian, Ukrainian, Turkish, Czech, Swedish and Danish"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
