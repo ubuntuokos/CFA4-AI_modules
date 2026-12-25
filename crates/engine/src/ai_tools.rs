@@ -28,7 +28,19 @@ use crate::security;
 pub const TOOL_DENIED: &str = "AIJOB_TOOL_DENIED";
 
 /// Commands only a person may call (ADR-0017, R5.12): an agent never calls them.
-pub const HUMAN_ONLY: &[&str] = &["expr.approve", "expr.revoke", "cameraAi.approve", "cameraAi.reject", "models.license.accept", "models.license.revoke"];
+pub const HUMAN_ONLY: &[&str] = &[
+    "expr.approve",
+    "expr.revoke",
+    "cameraAi.approve",
+    "cameraAi.reject",
+    "models.license.accept",
+    "models.license.revoke",
+    // editor ADR 0017, amendment 1: what widens, or erases the record of, the skills an agent may load
+    "skill.activate",
+    "skill.release",
+    "skill.delete",
+    "skill.harness.install",
+];
 
 /// Whether `tool` is a `human_only` command.
 pub fn is_human_only(tool: &str) -> bool {
