@@ -3238,6 +3238,13 @@
   {
    "class": "other",
    "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "panels.rs",
+   "name": "Pending"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
    "kind": "enum",
    "module": "presets.rs",
    "name": "KeyframeMode"
