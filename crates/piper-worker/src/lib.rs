@@ -11,7 +11,10 @@
 //!   samples at its offset and returns it with `len` set to the bytes written (the segment is
 //!   the maximum; too short a segment is `invalid_input`).
 //! * `run.outputs.info`: a `json` buffer holding `{"sample_rate":22050,"samples":N}`.
-//! * `run.params`: `speed` (0.5..=2.0, default 1.0; larger is faster).
+//! * `run.params`, all optional: `speed` (0.5..=2.0, default 1.0; larger is faster) and the voice's
+//!   own settings for this run (CFA4-HUMANIZER-001 H2): `length_scale` (0.5..=2.0; larger is slower,
+//!   `speed` still divides it), `noise_scale` and `noise_w` (0.0..=2.0). A value outside its range
+//!   is `invalid_input`, never clamped; an absent one keeps the value in the voice's `.onnx.json`.
 //!
 //! Single job at a time; `cancel` is not offered. A language without a text front end yet is
 //! `unsupported`, never read with another language's rules.
@@ -55,6 +58,14 @@ pub struct Speech {
     pub sample_rate: u32,
 }
 
+/// The voice settings one run replaces; `None` keeps the voice's own value.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Scales {
+    pub length: Option<f32>,
+    pub noise: Option<f32>,
+    pub noise_w: Option<f32>,
+}
+
 /// A loaded voice.
 pub trait Engine: Send {
     /// Synthesizes `text`; `speed` > 1 is faster.
@@ -62,6 +73,17 @@ pub trait Engine: Send {
     /// # Errors
     /// The text, the language or the model is not usable.
     fn speak(&mut self, text: &str, speaker: Option<i64>, speed: f32) -> Result<Speech, EngineError>;
+
+    /// [`Engine::speak`] with this run's `scales`. An engine that has no such settings refuses them.
+    ///
+    /// # Errors
+    /// As [`Engine::speak`]; `unsupported` when a scale is given that the engine cannot apply.
+    fn speak_scaled(&mut self, text: &str, speaker: Option<i64>, speed: f32, scales: Scales) -> Result<Speech, EngineError> {
+        if scales != Scales::default() {
+            return Err(EngineError { code: ErrorCode::Unsupported, message: "this voice has no adjustable scales".into() });
+        }
+        self.speak(text, speaker, speed)
+    }
 }
 
 /// Loads the voice named by `voice` (the `impl` without the prefix, normalized) from the models directory.
@@ -205,12 +227,21 @@ impl Session<'_> {
         {
             return fail(self, ErrorCode::InvalidInput, "`text` must be a json buffer, `audio` an audio pcm-f32 buffer and `info` a json buffer".into());
         }
-        let speed = match r.params.get("speed") {
-            None => 1.0,
-            Some(v) => match v.as_f64().filter(|s| s.is_finite() && (0.5..=2.0).contains(s)) {
-                Some(s) => s as f32,
-                None => return fail(self, ErrorCode::InvalidInput, "`speed` must be 0.5..=2.0".into()),
+        let param = |name: &str, min: f64, max: f64| match r.params.get(name) {
+            None => Ok(None),
+            Some(v) => match v.as_f64().filter(|n| n.is_finite() && (min..=max).contains(n)) {
+                Some(n) => Ok(Some(n as f32)),
+                None => Err(format!("`{name}` must be {min:.1}..={max:.1}")),
             },
+        };
+        let parsed = (|| {
+            let speed = param("speed", 0.5, 2.0)?.unwrap_or(1.0);
+            let scales = Scales { length: param("length_scale", 0.5, 2.0)?, noise: param("noise_scale", 0.0, 2.0)?, noise_w: param("noise_w", 0.0, 2.0)? };
+            Ok::<_, String>((speed, scales))
+        })();
+        let (speed, scales) = match parsed {
+            Ok(p) => p,
+            Err(m) => return fail(self, ErrorCode::InvalidInput, m),
         };
         let (text, speaker) = match read_text(self.shm_dir, text_in) {
             Ok(t) => t,
@@ -220,7 +251,7 @@ impl Session<'_> {
         let Some(engine) = self.loaded.get_mut(&r.implementation) else {
             return fail(self, ErrorCode::Unsupported, format!("`{}` is not loaded", r.implementation));
         };
-        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| engine.speak(&text, speaker, speed)));
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| engine.speak_scaled(&text, speaker, speed, scales)));
         let speech = match outcome {
             Ok(Ok(s)) => s,
             Ok(Err(e)) => return fail(self, e.code, e.message),

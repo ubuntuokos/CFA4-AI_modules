@@ -364,8 +364,8 @@ forced_align = "planned"
 forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
 translation = "full"
 tts_voice = "full"
-tts_text = "planned"
-tts_text_note = "a tts-text csak angolul tud (NY-2)"
+tts_text = "partial"
+tts_text_note = "szövegnormalizálás kész (da.rs, NY-2b-3) és kiejtés (espeak-ng + Piper-worker); az et/en egyeztetés semleges főnevek előtt, a sorszámos évek és a mértékegységek még hiányoznak"
 
 [[language]]
 code = "fi"
