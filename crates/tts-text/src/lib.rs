@@ -6,7 +6,7 @@
 //! It handles numbers (cardinals, ordinals, negatives, decimals), money (`$`, `€`,
 //! `£`), percent, years, clock times, dates, phone-like digit groups, common
 //! abbreviations, acronyms and the `&`/`+`/`@`/`#`/`/` symbols — English
-//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`], [`Lang::De`], [`Lang::Nl`], [`Lang::Pl`], [`Lang::Ru`], [`Lang::Uk`], [`Lang::Tr`], [`Lang::Cs`] and [`Lang::Sv`] have their own passes (`hu.rs`, `de.rs`, `nl.rs`, `pl.rs`, `ru.rs`, `uk.rs`, `tr.rs`, `cs.rs`, `sv.rs`; the
+//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`], [`Lang::De`], [`Lang::Nl`], [`Lang::Pl`], [`Lang::Ru`], [`Lang::Uk`], [`Lang::Tr`], [`Lang::Cs`], [`Lang::Sv`] and [`Lang::Da`] have their own passes (`hu.rs`, `de.rs`, `nl.rs`, `pl.rs`, `ru.rs`, `uk.rs`, `tr.rs`, `cs.rs`, `sv.rs`, `da.rs`; the
 //! Hungarian G2P is still to come, NY-2).
 //!
 //! This crate is the first stage of the text pipeline; the grapheme-to-phoneme step
@@ -21,6 +21,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 mod cs;
+mod da;
 mod de;
 mod espeak;
 mod hu;

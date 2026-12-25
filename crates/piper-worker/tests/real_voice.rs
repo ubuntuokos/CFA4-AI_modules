@@ -53,6 +53,11 @@ fn swedish_text_to_audio() {
     synthesize("sv-se-nst-medium", r#"{"text":"Den 5 december klockan 14:30 kostar det 3 kr."}"#, 2.0);
 }
 
+#[test]
+fn danish_text_to_audio() {
+    synthesize("da-dk-talesyntese-medium", r#"{"text":"Den 5. december klokken 14:30 koster det 3 kr."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
