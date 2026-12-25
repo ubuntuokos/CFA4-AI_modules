@@ -17,7 +17,7 @@ fn main() -> Result<(), String> {
 }
 
 /// A `CFA4_FFMPEG_*` value of `packaging/ffmpeg-version.env`, the one place CFA4's pinned FFmpeg is
-/// set (docs/plans/CFA4-FFMPEG-9.1-001.md, R1).
+/// set (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FFMPEG-9.1-001.md, R1).
 /// Errors are returned from `main`: Cargo reports them as a failed build script, without a panic.
 fn pinned(key: &str) -> Result<String, String> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging/ffmpeg-version.env");

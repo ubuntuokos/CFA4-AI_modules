@@ -1,4 +1,4 @@
-//! Host side of the OpenUSD probe worker (docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md, S5, SB-G6).
+//! Host side of the OpenUSD probe worker (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md, S5, SB-G6).
 //!
 //! OpenUSD is C++ (TOST-1.0). The probe runs in the separate process `cfa4-usd-probe` (`workers/usd-probe/`),
 //! one command per process, and this crate only starts it, bounds its time and output, and parses the JSON it

@@ -1,6 +1,6 @@
 //! CFA4 Smart Cut / Smart Render planning (layer L3).
 //!
-//! The specification is `CFA4-SMART-CUT-RENDER-R1` (`docs/plans/CFA4-SMART-CUT-RENDER-R1.md`);
+//! The specification is `CFA4-SMART-CUT-RENDER-R1` (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R1.md`);
 //! what CFA4 could already do when this work started is in `docs/audit/smart-edit-baseline.md`.
 //!
 //! This crate decides, never executes: it says which parts of an export may be copied packet for

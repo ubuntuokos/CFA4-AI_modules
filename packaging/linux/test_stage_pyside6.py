@@ -154,7 +154,7 @@ class StagePyside6Tests(unittest.TestCase):
 
 class AppRunTests(unittest.TestCase):
     """AppRun starts the Qt GUI and nothing else: no egui by any path (owner decisions 2026-11-12 and
-    2026-11-14, docs/plans/CFA4-QT6-FINISH-001.md Q4.3)."""
+    2026-11-14, https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md Q4.3)."""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="cfa4-apprun-")

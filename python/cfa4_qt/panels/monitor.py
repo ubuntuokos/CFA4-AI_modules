@@ -249,7 +249,7 @@ class PlaybackMeter:
 
 def monitor_gl_wanted() -> bool:
     """``CFA4_QT_MONITOR_GL=1``: the monitors draw through OpenGL (qt-parity 5.5, step 1 of
-    docs/plans/CFA4-QT6-FINISH-001.md Q3), each frame uploaded as a texture straight from the
+    https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md Q3), each frame uploaded as a texture straight from the
     shared memory the engine wrote it to and scaled on the GPU. Off by default until it is
     measured on the reference machine."""
     return os.environ.get("CFA4_QT_MONITOR_GL", "").strip().lower() in ("1", "true", "yes", "on")

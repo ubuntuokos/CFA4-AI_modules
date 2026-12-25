@@ -2,7 +2,7 @@
 # OpenUSD forrásbuild: S2 licenc- és eredetaudit
 
 **Dátum:** 2026-11-27. **Státusz:** audit kész, **SB-G2 tulajdonosi jóváhagyásra vár** (SB-G7 külön nyitva).
-**Terv:** `docs/plans/CFA4-PIXAR-DONOR-001-EGYESITETT-1.1.md` (G-USD-1 (b)), melléklet: `CFA4-OPENUSD-SOURCEBUILD-001-0.1.md` §5.
+**Terv:** `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-PIXAR-DONOR-001-EGYESITETT-1.1.md` (G-USD-1 (b)), melléklet: `CFA4-OPENUSD-SOURCEBUILD-001-0.1.md` §5.
 A vizsgálat olvasásos volt, a rögzített forrásokon (`packaging/usd-version.env`); a forrásból semmi nem került a CFA4 repóba.
 
 ## 1. Mit olvastunk és mit nem

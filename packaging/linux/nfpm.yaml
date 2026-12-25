@@ -87,7 +87,7 @@ overrides:
       - gstreamer1.0-plugins-bad
 contents:
   # `cfa4` is a copy of the Qt GUI's launcher: the package carries no egui editor and starts none
-  # (docs/plans/CFA4-QT6-FINISH-001.md Q4.3).
+  # (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md Q4.3).
   - src: ${STAGE}/usr/bin/cfa4
     dst: /usr/bin/cfa4
     file_info: { mode: 0755 }

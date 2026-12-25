@@ -1,6 +1,6 @@
 # cfa4-cinema-acceptance
 
-CineCert pre-release acceptance tests ([`docs/plans/CFA4-CINECERT-001-v2.3.md`](../../docs/plans/CFA4-CINECERT-001-v2.3.md)
+CineCert pre-release acceptance tests ([`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CINECERT-001-v2.3.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CINECERT-001-v2.3.md)
 ch. 8) on real CFA4 output. Test-only crate: the library is empty, everything is a dev-dependency.
 
 ```sh

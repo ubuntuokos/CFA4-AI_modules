@@ -1,4 +1,4 @@
-//! DCP validation (DCP-03 of `docs/plans/DCP-VALIDATION-2026-10-27.md`): one API for every
+//! DCP validation (DCP-03 of `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/DCP-VALIDATION-2026-10-27.md`): one API for every
 //! validation backend, the seven result states, the package verdict, versioned profiles and the
 //! report. The native backend ([`NativeValidator`]) reads the package with `cfa4-dcp`; the
 //! `dcp_inspect` reference engine (DCP-04) will implement the same [`DcpValidator`] trait, so both

@@ -2,7 +2,7 @@
 
 Layer L1. The device catalogue and support status of the hardware control surfaces
 (plan CFA4-HW-CONTROL-SURFACES-001 FINAL 1.1; integration annex
-[`docs/plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md`](../../docs/plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md)).
+[`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md)).
 No device I/O: the event model and the device layer belong to `cfa4-surface-model` / `cfa4-surface`
 (CFA4-CONTROL-SURFACE-001).
 

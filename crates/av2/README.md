@@ -1,7 +1,7 @@
 # cfa4-av2
 
 Clean-room AV2 bitstream parsing from the AV2 Bitstream & Decoding Process Specification v1.0.0
-(native track B of `docs/plans/AV2-CODEC-PLAN-2026-10-29.md`, step AV2-04). L0: depends only on
+(native track B of `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/AV2-CODEC-PLAN-2026-10-29.md`, step AV2-04). L0: depends only on
 `cfa4-bitstream`.
 
 | Stage | Status |

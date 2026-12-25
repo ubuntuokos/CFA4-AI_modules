@@ -1,4 +1,4 @@
-//! Parity thresholds, the ratchet and the committed checklist (docs/plans/CFA4-PARITY-G7, R9–R12).
+//! Parity thresholds, the ratchet and the committed checklist (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-PARITY-G7-2026-11-20.md, R9–R12).
 //!
 //! `xtask/parity/thresholds.json` records, per area, the least number of reference items that must
 //! be present (`present`) and rated exact (`exact`):

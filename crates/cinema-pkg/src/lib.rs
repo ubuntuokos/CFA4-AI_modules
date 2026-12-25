@@ -1,5 +1,5 @@
 //! Identifiers of digital cinema and IMF packages (CINECERT WP08 of
-//! `docs/plans/CFA4-CINECERT-001-v2.3.md`):
+//! `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CINECERT-001-v2.3.md`):
 //!
 //! - [`mxf_digest`]: the MXF-DIGEST of an MXF file, a SHA-512 over the SHA-512 of every KLV packet,
 //!   written as `urn:smpte:mxf-digest:<Base58>`. Packets can be digested in parallel or out of

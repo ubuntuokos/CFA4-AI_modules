@@ -288,7 +288,7 @@ distributions are not targets.
   - *3D head avatars* driven by face tracking (EffectsSDK review): needs an openly licensed face
     landmark / blendshape model and avatar assets; no candidate checked yet.
   - *AI foley*: MMAudio (code MIT, weights CC BY-NC 4.0): blocked until a commercially usable
-    model exists (see [CFA4-KDENLIVE-PLAN-001](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md) 12.1 in CFA4-editor).
+    model exists (see [CFA4-KDENLIVE-PLAN-001](https://github.com/ubuntuokos/CFA4-editor/blob/main/https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md) 12.1 in CFA4-editor).
 
 ## G13. Delivery formats
 

@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Files that may name the pinned FFmpeg version although packaging/ffmpeg-version.env is the one
-# place it is set (docs/plans/CFA4-FFMPEG-9.1-001.md, F0, R1; checked by
+# place it is set (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FFMPEG-9.1-001.md, F0, R1; checked by
 # scripts/ci/check_ffmpeg_version.py). One glob per line (fnmatch: `*` also crosses `/`), each with
 # its reason. Add a file only when the number is a record of the past, a provenance or test data,
 # never when it is what a script, workflow or build uses.
 
 # Historical records: they say what was true when they were written.
 docs/audit/*
-docs/plans/*
+https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/
 docs/development/ai-orchestration/*
 docs/coordination-log.md
 docs/ffmpeg.md                              # record of the published prebuilt release (tag, hashes); the .env pin governs

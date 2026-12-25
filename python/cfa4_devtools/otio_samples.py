@@ -7,7 +7,7 @@ one small file per situation the CFA4 OTIO reader handles, covering every schema
 ``GeneratorReference.1``, ``LinearTimeWarp.1``, ``FreezeFrame.1``, ``Effect.1``,
 ``SerializableCollection.1``, ``ImageSequenceReference.1``, a bare ``Track.1`` as the whole document,
 and a clip with several media references and an active key). The library is a development tool only, like ffmpeg: never linked
-into or shipped with CFA4 (docs/plans/OTIO-INTEGRATION-2026-10-24.md).
+into or shipped with CFA4 (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OTIO-INTEGRATION-2026-10-24.md).
 
 Next to the files it writes ``samples.json``: per file the timelines OTIO itself sees (tracks,
 clip and nested-stack names, each one's position and length as OTIO's ``range_in_parent`` computes

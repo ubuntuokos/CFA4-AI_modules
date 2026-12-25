@@ -3,7 +3,7 @@
 Pure-Rust (no `unsafe`) support for **Interplay MVE** (`.mve`): the video decoder (formats 0x06,
 0x10 and 0x11; 8-bit palette and 16-bit RGB 5:5:5 pictures), the sound decoder (Interplay DPCM and
 8 / 16-bit PCM) and the file's chunk layout. It is an L0 crate: it depends only on `thiserror`.
-Codec backlog item CB-25.2 ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+Codec backlog item CB-25.2 ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

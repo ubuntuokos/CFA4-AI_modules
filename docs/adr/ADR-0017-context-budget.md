@@ -53,6 +53,6 @@ alatt áll (`LICENSE`, `package.json`: `Elastic-2.0`), amely nem GPL-3.0-or-late
 
 ## Kapcsolódó dokumentumok
 
-- [`docs/plans/CFA4-APP-CONTEXT-MODE-001.md`](../plans/CFA4-APP-CONTEXT-MODE-001.md) – a terv
-- [`docs/plans/CFA4-DATA-PG-001-1.0.md`](../plans/CFA4-DATA-PG-001-1.0.md), [`docs/plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md`](../plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md)
+- [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-APP-CONTEXT-MODE-001.md`](../plans/CFA4-APP-CONTEXT-MODE-001.md) – a terv
+- [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DATA-PG-001-1.0.md`](../plans/CFA4-DATA-PG-001-1.0.md), [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md`](../plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md)
 - [ADR 0006](ADR-0006-backlothub-postgresql.md), [ADR 0018 (audit)](ADR-0018-cfa4-audit.md), [`docs/agents.md`](../agents.md)

@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for **Sorenson Video 3** (`SVQ3`), the QuickTime codec that
 Apple's H.264 draft grew out of. It is an L0 crate: it depends only on `thiserror`. Codec backlog
-item K3 ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+item K3 ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for **CRI HCA** (High Compression Audio, `.hca`), the MDCT audio codec of
 CRIWARE game middleware. It is an L0 crate: it depends only on `thiserror`. Codec backlog item CB-26.2
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

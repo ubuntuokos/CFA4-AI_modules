@@ -25,7 +25,7 @@ A meglévő keretek:
 - Rétegszabályok (`cargo xtask layers`): csak lefelé mutató élek; UI/OS crate L5 alatt tilos;
   `unsafe_code = "forbid"` a `platform` (és az `obs` `libobs::sys`) kivételével.
 - Az Event Fabric (CFA4-EVENT-FABRIC-001, E10) szerint a folyamaton belüli engine-események helyben maradnak.
-- A külső időkód-szinkron (`docs/plans/TIMECODE-SYNC-LTC-MTC-2026-11-11.md`) már bevezette az első ALSA-szekvenszer
+- A külső időkód-szinkron (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/TIMECODE-SYNC-LTC-MTC-2026-11-11.md`) már bevezette az első ALSA-szekvenszer
   klienst: `cfa4-tcsync-io` (L5, `alsa = "0.9"`, MTC be/ki saját porttal). Ez minta és egyben szomszédos projekt.
 
 ## Döntés

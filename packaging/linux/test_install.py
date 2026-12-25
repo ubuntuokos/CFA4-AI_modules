@@ -87,7 +87,7 @@ class InstallTests(unittest.TestCase):
         self.assertFalse((prefix / "share/applications" / f"{APP_ID}.credits.desktop").exists())
 
     def test_menu_entry_and_cfa4_start_only_the_qt_gui(self):
-        """Owner decisions 2026-11-12 and 2026-11-14 (docs/plans/CFA4-QT6-FINISH-001.md Q4.3): the
+        """Owner decisions 2026-11-12 and 2026-11-14 (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md Q4.3): the
         menu entry (and files opened with it) and the `cfa4` command start the Qt 6 GUI, never egui."""
         self.add_qt_gui("def main():\n    return 0\n")
         prefix = self.root / "menu"

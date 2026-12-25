@@ -118,5 +118,5 @@ jönne létre, amelyeket a motorral párhuzamosan kellene karbantartani. A CFA4 
 
 - `docs/qt-gui.md` – a `serve` protokoll; `docs/architecture.md` 5–7. fejezet
 - ADR 0004 (`cfa4-route`), ADR 0005 (médiahátterek), ADR F8 (Qt6/Rust motor)
-- `docs/plans/CFA4-EVENT-FABRIC-001-1.0.md` (PR #509), ADR 0006 BacklotHub PostgreSQL (PR #511)
+- `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-EVENT-FABRIC-001-1.0.md` (PR #509), ADR 0006 BacklotHub PostgreSQL (PR #511)
 - A BacklotHub-elemzések (NFR-javaslat 4. fejezet: V0–V2, REV-01…08) a projekt munkaanyagai.

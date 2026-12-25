@@ -178,7 +178,7 @@ OMF carries no video at all.
   lossless round trips through the CFA4 metadata, collections, and a property test over random
   edits at five frame rates. `oracle_fixtures` exports these sequences plus a fixed one per frame
   rate (all transition alignments, speed, reverse, frame hold, a disabled clip, sub-frame audio)
-  for the external OpenTimelineIO oracle (OTIO-1.1, `docs/plans/OTIO-INTEGRATION-2026-10-24.md`).
+  for the external OpenTimelineIO oracle (OTIO-1.1, `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OTIO-INTEGRATION-2026-10-24.md`).
 
 ### OpenTimelineIO oracle
 

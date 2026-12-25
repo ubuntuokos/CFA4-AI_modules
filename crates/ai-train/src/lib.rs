@@ -1,4 +1,4 @@
-//! CFA4 Training Core, gate TR-F1 (`docs/plans/CFA4-AI-MODEL-TRAINING-001.md`; layer L2, no UI, no
+//! CFA4 Training Core, gate TR-F1 (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-AI-MODEL-TRAINING-001.md`; layer L2, no UI, no
 //! FFI, no network, no `unsafe`).
 //!
 //! The Rust side of local training: it owns state, supervision, checkpoints and shutdown; the

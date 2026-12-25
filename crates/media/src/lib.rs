@@ -256,7 +256,7 @@ pub trait MediaSource: Send + Sync {
     }
     /// The object audio of the primary stream from sample `start` (at the stream's own rate,
     /// media time), unrendered, for the headphone monitor
-    /// (`docs/plans/CFA4-BINAURAL-MONITOR-001.md` B-03): `None` for a stream without objects (Dolby TrueHD
+    /// (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-BINAURAL-MONITOR-001.md` B-03): `None` for a stream without objects (Dolby TrueHD
     /// Atmos and IAB have them), an error when this block's objects cannot be decoded (the
     /// rendered channels of [`audio`](Self::audio) still play).
     fn object_audio(&self, _start: i64, _frames: usize) -> Option<Result<ObjectAudio>> {

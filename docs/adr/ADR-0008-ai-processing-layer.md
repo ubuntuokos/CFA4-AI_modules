@@ -55,7 +55,7 @@ futásidejű hálózati függőség ([ADR F8](ADR-F8-QT6-RUST-ENGINE-2026-10-23.
 - a CFA4-AI-PLAN-001 bírálati tervből: kapuk a hónapok helyett, egyetlen futtatókörnyezetes első
   kör, Előnézet lépés és projektverzió-ellenőrzés, explicit jobállapotok, szétbontott licencmezők;
 - a CFA3 és az FA3 elődtervekből: modellkezelő
-  ([CFA3 AI Video Tools v2.0 FINAL](https://github.com/ubuntuokos/CFA3-CinenemFoundArchitecture3/blob/main/docs/plans/accepted/CFA3-AI-VIDEO-TOOLS-V2-FINAL.md),
+  ([CFA3 AI Video Tools v2.0 FINAL](https://github.com/ubuntuokos/CFA3-CinenemFoundArchitecture3/blob/main/https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/accepted/CFA3-AI-VIDEO-TOOLS-V2-FINAL.md),
   6–8. és 10–13. fejezet) és az erőforrás-befogadás szabályai
   ([FA3](https://github.com/ubuntuokos/Final-Architecture-v3.0), `canonical/FA3-RESOURCE-ADMISSION-CONTRACTS-001.json`,
   `canonical/model-manager-v2-enforcement.json`).
@@ -559,7 +559,7 @@ közé került; a Shotcut-képességterv adta át, lásd lent). A CFA4 Venturi-e
 MI-réteg tagja, ezért az F5 kapuban épül, tract-on (Rust) vagy az ONNX-workeren. A V1-B a V1 modelles fele; a V1-A (energiaalapú, nem MI) a
 CinemaFundArchitecture4 #1482 PR-jében van (`CFA4-V1-SILENCE-REMOVAL-001`), és a V1-B arra épül. Az elfogadási
 feltételek a
-[CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001](https://github.com/ubuntuokos/CinemaFundArchitecture4/blob/main/docs/plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001.md)
+[CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001](https://github.com/ubuntuokos/CinemaFundArchitecture4/blob/main/https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001.md)
 5.2 pontjából jönnek: régióelőnézet és marker, szerkeszthető kijelölés törlés előtt, kötegelt
 elemzés, opcionális ripple és nem romboló mód, valamint a `v1_silence_removal_acceptance` teszt. A
 modellt a CFA4 **nem terjeszti és nem ágyazza a binárisba** (a V1 eredeti „binárisba ágyazva”
@@ -576,7 +576,7 @@ ONNX-workeren fut (ötlet: [weave-os/router](https://github.com/weave-os/router)
 **Az AI-réteg lezárásának külön feltétele: V1-B** (István, 2026-11-21, a CFA4 `CFA4-V1-SILENCE-REMOVAL-001` terv 12. pontja). Az AI-réteg addig nem tekinthető lezártnak, amíg a V1-B (Silero VAD) nincs kész; a V1-B az AI-réteg üzembe helyezése után indul, külön indítási engedéllyel. Kész, ha: a `detector: "silero"` kiválasztható és ugyanazt a régióképző lépést használja, mint az energiaalapú V1-A; a modellt a felhasználó tölti le a licenc elfogadása után (nincs modellfájl a repóban vagy a binárisban); a VAD-határok ±1 ablakon (32 ms) belül vannak CPU-n; a `v1_silence_removal_acceptance` mindhárom ellenőrzése a `silero` észlelővel is zöld; a Qt6 párbeszéd a „Speech model” értéket is kínálja; a Whisper-előszűrő külön tételként kész vagy a tulajdonos kiveszi.
 
 **Saját tanítású modellek** csak a CFA4 alkalmazásban lesznek, külön tervben:
-[CFA4-AI-MODEL-TRAINING-001](https://github.com/ubuntuokos/CinemaFundArchitecture4/blob/main/docs/plans/CFA4-AI-MODEL-TRAINING-001.md)
+[CFA4-AI-MODEL-TRAINING-001](https://github.com/ubuntuokos/CinemaFundArchitecture4/blob/main/https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-AI-MODEL-TRAINING-001.md)
 (tervezet, implementáció nincs engedélyezve; tulajdonosi döntések 2026-11-07). Ez a réteg csak
 alapot ad hozzá: a tanított modell és adapter a `cfa4-ai-models` nyilvántartásába kerül, a
 tanítási feladat a közös feladatsorban fut (`tasks` séma, új `train` séma), a Python tanító worker

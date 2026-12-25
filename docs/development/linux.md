@@ -211,7 +211,7 @@ export CFA4_FLATPAK_SOURCES=/path/to/flatpak-sources
 ```
 
 No package carries or starts the egui editor (owner decisions 2026-11-12 and 2026-11-14,
-[`docs/plans/CFA4-QT6-FINISH-001.md`](../plans/CFA4-QT6-FINISH-001.md) Q4.3). The AppImage starts the
+[`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md`](../plans/CFA4-QT6-FINISH-001.md) Q4.3). The AppImage starts the
 Qt GUI with the host's `python3` (without it, a message naming `python3`; `--egui` is refused, `CFA4_GUI`
 is not read). The Flatpak (the release bundle and the from-source manifest) starts the Qt GUI too
 (`flatpak run io.github.ubuntuokos.cfa4`), and the application-menu entry of the .deb, the tar.gz and the

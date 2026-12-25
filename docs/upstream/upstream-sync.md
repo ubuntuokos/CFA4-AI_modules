@@ -1,6 +1,6 @@
 # Upstream-szinkron nyilvántartás
 
-A CFA4-UPSTREAM-SYNC-001 terv (`docs/plans/CFA4-UPSTREAM-SYNC-001.md`) nyilvántartása. Az upstream a
+A CFA4-UPSTREAM-SYNC-001 terv (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-UPSTREAM-SYNC-001.md`) nyilvántartása. Az upstream a
 `NOTICE`-ban megnevezett szülőprojekt; a PR-számok az upstream tárolóra vonatkoznak. Az upstream
 márkanevét a `test_independence.py` miatt `[upstream]` helyettesíti.
 

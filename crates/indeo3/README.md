@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) Intel Indeo 3 (`IV31`, `IV32`) video decoder. L0 crate, depends only on
 `thiserror`. Codec backlog item CB-33.1 (second half; Indeo 2 is in `cfa4-indeo`)
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

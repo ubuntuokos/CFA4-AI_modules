@@ -253,7 +253,7 @@ layout unchanged. Pointer gestures dispatch through this same catalog command.
 monitor adds `surfaceMonitor` and Learn adds `surfaceLearn`. The Qt GUI calls these as methods
 on `cfa4-cli serve` (the same names are engine commands, so `engine.execute` reaches them too).
 The field-by-field contract is
-[`docs/plans/CFA4-CONTROL-SURFACE-PROTOCOL-CONTRACT.md`](plans/CFA4-CONTROL-SURFACE-PROTOCOL-CONTRACT.md).
+[`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-PROTOCOL-CONTRACT.md`](plans/CFA4-CONTROL-SURFACE-PROTOCOL-CONTRACT.md).
 An error reply may add `"code"` next to `"error"` (`invalid_params`, `alsa_unavailable`,
 `learn_busy`, `learn_idle`, `permission_denied`, `overload`, `internal`).
 

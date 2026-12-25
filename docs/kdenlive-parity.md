@@ -2,7 +2,7 @@
 
 > **Elavult (tulajdonosi döntés, 2026-11-03).** Ez a fájl már nem érvényes terv, ne szerkeszd és ne
 > hajts végre belőle semmit. Az egyetlen érvényes Kdenlive-terv:
-> [`docs/plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md`](plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md).
+> [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md`](plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md).
 >
 > A végleges terv összefésülte és felváltja ezt a fájlt (utolsó tartalmi változat: `c9b024f`,
 > 2026-10-27, KDN-1–KDN-35), a CFA4-AI_modules repó azonos nevű másolatát (`e241771`, 2026-10-30) és a

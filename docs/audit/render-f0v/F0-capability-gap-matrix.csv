@@ -20,10 +20,10 @@ G-18,OpenFX plug-in host,F6;F9,none,docs/gaps.md G11; ADR 0003 A4,GAP (decided a
 G-19,Titles / vector graphics / SVG,F6,existing graphics and text,crates/render/src/graphics.rs; crates/render/src/graphic_clip.rs; crates/text,EXISTING (target: alpha and anti-aliasing accuracy),alpha error on a title fixture,AC-04,rust-motion pattern only (REFERENCE_ONLY)
 G-20,Captions burn-in,F5,existing,crates/captions,EXISTING,burn-in pixel match to golden,AC-17,none
 G-21,DCP / IMF export,F9,existing (own DCP export; IMF export; validation),crates/export/src/dcp_out.rs; imf_out.rs; crates/dcp*; crates/dcpomatic,EXISTING (CINECERT / PROCODEC-002 territory; not touched),CINECERT acceptance,AC-18,none (owner: CFA4 produces the full DCP itself)
-G-22,Media QC,F9,existing,crates/qc; docs/plans/MEDIA-QC-2026-10-27.md,EXISTING (overlap: report to the merge owner),QC overlap decision,AC-02,none
+G-22,Media QC,F9,existing,crates/qc; https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/MEDIA-QC-2026-10-27.md,EXISTING (overlap: report to the merge owner),QC overlap decision,AC-02,none
 G-23,Smart render / smart cut,F9,existing,crates/smart-edit; crates/export/src/smart_cut.rs,EXISTING (overlap),overlap decision,AC-16,none
 G-24,Job queue / task store,C0,existing plans (TASKSTORE-PG-001; Event Fabric; ADR 0007),docs/adr/ADR-0007-media-services.md,EXISTING (overlap; decision open),job API v0 must reuse it,AC-08,none
-G-25,Sandboxed external workers,F6,existing crate (not yet applied to any process),crates/sandbox; docs/plans/CFA4-SECURITY-001.md,EXISTING (adopt; profile kinds proposed in the F1 sandbox decision),worker write/network/limit tests,AC-11c,none
+G-25,Sandboxed external workers,F6,existing crate (not yet applied to any process),crates/sandbox; https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SECURITY-001.md,EXISTING (adopt; profile kinds proposed in the F1 sandbox decision),worker write/network/limit tests,AC-11c,none
 G-26,3D / VFX render job (external),F9,none,no hit,GAP_STATIC (external workflow by design),EXR sequence exchange,AC-04,Blender (external process only)
 G-27,Qt6 main-thread watchdog,F8,none,grep watchdog in python/cfa4_qt: no hit,GAP_STATIC,max event-loop pause during render/preview/cancel,AC-09,none (own small interface)
 G-28,Validation harness and metrics,F0V,existing (extended by PR #1427),crates/metrics; crates/golden; crates/testkit,EXISTING (extended; not rebuilt),mutation self-test 6/6,AC-04;AC-05;AC-13,none

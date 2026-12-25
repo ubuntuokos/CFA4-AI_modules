@@ -1,7 +1,7 @@
 # cfa4-cinema-pkg
 
 Identifiers and names of digital cinema and IMF packages (CINECERT WP08, WP09 and WP13 of
-[`docs/plans/CFA4-CINECERT-001-v2.3.md`](../../docs/plans/CFA4-CINECERT-001-v2.3.md)). Layer L1, no
+[`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CINECERT-001-v2.3.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CINECERT-001-v2.3.md)). Layer L1, no
 `unsafe`, no panics on malformed input.
 
 ## API

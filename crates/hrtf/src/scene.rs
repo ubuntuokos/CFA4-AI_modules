@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the CFA4 contributors
 
 //! A spatial scene heard through headphones: bed channels and moving objects, each a mono signal
-//! with timed state updates (`docs/plans/CFA4-BINAURAL-MONITOR-001.md` §3.2, work package B-02).
+//! with timed state updates (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-BINAURAL-MONITOR-001.md` §3.2, work package B-02).
 //! The format adapters ([`crate::atmos`]) turn Dolby TrueHD Atmos and IAB metadata into
 //! [`SceneState`]s; [`SceneRenderer`] renders them to two ears. Its choices, all CFA4's own:
 //!
