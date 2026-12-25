@@ -5271,3 +5271,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	스킬이 허용된 크기 또는 파일 수 �
 skills.error	SKILL_NOT_FOUND	스킬을 찾을 수 없습니다.
 skills.error	SKILL_PATH_ESCAPE	스킬이 자체 디렉터리를 벗어나려 합니다(금지된 경로 또는 심볼릭 링크).
 skills.error	SKILL_UNKNOWN_ID	레지스트리에 이 식별자의 스킬이 없습니다.
+	Feature Selector	기능 선택기
+	Feature Selector…	기능 선택기…
+	Language tag (empty: any):	언어 태그(비우면 모두):
+	Pin	고정
+	Exclude	제외
+	Clear choices	선택 지우기
+	Manifest files left out: {n}	제외된 매니페스트 파일: {n}
+	No features are installed yet.	설치된 기능이 아직 없습니다.
+	Would run: {name}	실행될 항목: {name}
+	Nothing can run now; the list says why.	지금 실행할 수 있는 항목이 없습니다. 이유는 목록에 표시됩니다.
+	Can run now	지금 실행 가능
+	Excluded by you	사용자가 제외함
+	Does not cover the language	해당 언어를 지원하지 않음
+	Another one is pinned	다른 항목이 고정됨
+	The model is blocked	모델이 차단됨
+	The model terms are not accepted yet	모델 약관에 아직 동의하지 않음
+	The model is not downloaded	모델이 다운로드되지 않음
+	No validated way to run it	검증된 실행 방법이 없음
+	The run settings in its manifest are invalid	매니페스트의 실행 설정이 잘못됨
+	Does not fit this machine	이 컴퓨터에 맞지 않음
+	Would wait for free resources	여유 자원을 기다림
+	Needs your approval	사용자 승인이 필요함
+	Needs your approval after a failure	실패 후 사용자 승인이 필요함

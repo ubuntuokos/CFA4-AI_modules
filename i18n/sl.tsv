@@ -5277,3 +5277,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skill presega dovoljeno velikost ali število 
 skills.error	SKILL_NOT_FOUND	Skilla ni mogoče najti.
 skills.error	SKILL_PATH_ESCAPE	Skill bi zapustil lastni imenik (prepovedana pot ali simbolna povezava).
 skills.error	SKILL_UNKNOWN_ID	V registru ni skilla s tem identifikatorjem.
+	Feature Selector	Izbirnik funkcij
+	Feature Selector…	Izbirnik funkcij…
+	Language tag (empty: any):	Jezikovna oznaka (prazno: katera koli):
+	Pin	Pripni
+	Exclude	Izključi
+	Clear choices	Počisti izbire
+	Manifest files left out: {n}	Izpuščene datoteke manifesta: {n}
+	No features are installed yet.	Nobena funkcija še ni nameščena.
+	Would run: {name}	Zagnalo bi se: {name}
+	Nothing can run now; the list says why.	Zdaj se ne more zagnati nič; seznam pove, zakaj.
+	Can run now	Mogoče zagnati zdaj
+	Excluded by you	Izključili ste
+	Does not cover the language	Ne pokriva jezika
+	Another one is pinned	Pripeta je druga
+	The model is blocked	Model je blokiran
+	The model terms are not accepted yet	Pogoji modela še niso sprejeti
+	The model is not downloaded	Model ni prenesen
+	No validated way to run it	Ni preverjenega načina zagona
+	The run settings in its manifest are invalid	Nastavitve zagona v manifestu so neveljavne
+	Does not fit this machine	Ne gre na ta računalnik
+	Would wait for free resources	Čakalo bi na proste vire
+	Needs your approval	Potrebuje vašo odobritev
+	Needs your approval after a failure	Po napaki potrebuje vašo odobritev

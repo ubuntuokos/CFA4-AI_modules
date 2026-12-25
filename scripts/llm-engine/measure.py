@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Measure CFA4's local LLM engine on a real machine (CFA4-DEV-OPENSET-LLM-002, LLM-F5).
+
+Starts the engine built by build.sh the way the worker does (CPU only, private socket, API key, no prompt cache),
+runs a few Hungarian tasks and one long input, and writes result.json and answers.md. Nothing is downloaded and
+nothing leaves the machine. Run it under scripts/dev/run-minspec.sh to get the 16 or 32 GB profile:
+
+  CFA4_REF_GPU=0 CFA4_PROFILE=minimum scripts/dev/run-minspec.sh python3 scripts/llm-engine/measure.py \\
+      --model Ternary-Bonsai-2-9B-PTQ1_0.gguf
+
+Python standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import http.client
+import json
+import os
+import platform
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+# The default model of the plan (4.3); the digest is the one the donor's installer pins.
+MODEL_SHA256 = "3561df7ac7d26a71ffa991ac2db740b10841c3a350aa2676ccd3ff5d428b4e8b"
+DEFAULT_ENGINE = Path("target/llm-engine-package/usr/lib/cfa4/llm-engine/llama-server")
+
+# A small preliminary set. The judged set shared with the Media Intelligence plan replaces it with --prompts.
+TASKS: list[dict[str, str]] = [
+    {
+        "id": "osszefoglalas",
+        "prompt": "Foglald össze két mondatban: A forgatás reggel hétkor kezdődött a Duna-parton. Eső miatt a "
+        "második jelenetet csak délután vették fel, a hangmérnök szerint a szél zaja miatt utószinkron kell. "
+        "A rendező a harmadik felvételt választotta.",
+    },
+    {
+        "id": "json",
+        "prompt": "Add vissza JSON objektumként (kulcsok: idopont, helyszin, teendo): „Pénteken 10-kor a 2-es "
+        "vágószobában át kell nézni a főcímet.” Csak a JSON-t írd ki.",
+    },
+    {
+        "id": "kereses",
+        "prompt": "Egy videótárban ezt keresi valaki: „az a jelenet, ahol a piros kabátos nő esernyővel átmegy a "
+        "hídon este”. Írj öt keresőkulcsszót vesszővel elválasztva.",
+    },
+    {
+        "id": "forditas",
+        "prompt": "Fordítsd angolra: „A feliratot két képkockával korábbra kell húzni, mert a mondat eleje lemarad.”",
+    },
+    {
+        "id": "ragozas",
+        "prompt": "Javítsd ki a helyesírási és nyelvtani hibákat: „A vágó aszt mondta hogy a klippeket még ma "
+        "este el küldi a rendezönek.”",
+    },
+]
+
+
+def fail(message: str) -> None:
+    sys.exit(f"error: {message}")
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        while block := f.read(1 << 20):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def first_line(path: str, key: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return next((line.split(":", 1)[1].strip() for line in f if line.startswith(key)), None)
+    except OSError:
+        return None
+
+
+def memory_limit() -> int | None:
+    """The cgroup v2 memory limit of this process in bytes, or None."""
+    try:
+        group = Path("/proc/self/cgroup").read_text(encoding="utf-8").strip().split("::", 1)[1]
+        node = Path("/sys/fs/cgroup") / group.lstrip("/")
+        while node != Path("/sys/fs"):
+            limit = node / "memory.max"
+            if limit.is_file() and (text := limit.read_text(encoding="utf-8").strip()) != "max":
+                return int(text)
+            node = node.parent
+    except (OSError, IndexError, ValueError):
+        pass
+    return None
+
+
+def profile(limit: int | None) -> str:
+    gib = 1 << 30
+    if limit is not None and limit <= 16 * gib:
+        return "minimum"
+    if limit is not None and limit <= 32 * gib:
+        return "ajanlott"
+    return "unrestricted"
+
+
+def machine() -> dict[str, Any]:
+    return {
+        "cpu": first_line("/proc/cpuinfo", "model name"),
+        "ram_total": first_line("/proc/meminfo", "MemTotal"),
+        "cpus_allowed": sorted(os.sched_getaffinity(0)),
+        "load_average": list(os.getloadavg()),
+        "kernel": platform.release(),
+    }
+
+
+class UnixConnection(http.client.HTTPConnection):
+    def __init__(self, path: str, timeout: float) -> None:
+        super().__init__("localhost", timeout=timeout)
+        self.path = path
+
+    def connect(self) -> None:
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.path)
+
+
+class Engine:
+    def __init__(self, binary: Path, model: Path, threads: int, context: int, work: Path) -> None:
+        self.socket = str(work / "engine.sock")
+        self.log = work / f"engine-{threads}.log"
+        self.key = secrets.token_hex(32)
+        env = {"LLAMA_API_KEY": self.key, "CUDA_VISIBLE_DEVICES": "", "LLAMA_RESUME": "0"}
+        args = [str(binary), "-m", str(model), "--host", self.socket, "--no-webui", "-ngl", "0"]
+        args += ["-c", str(context), "-t", str(threads), "--cache-ram", "0"]
+        with self.log.open("wb") as log:
+            self.process = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+
+    def request(self, method: str, path: str, body: dict[str, Any] | None, timeout: float) -> tuple[int, Any]:
+        connection = UnixConnection(self.socket, timeout)
+        try:
+            headers = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
+            connection.request(method, path, None if body is None else json.dumps(body), headers)
+            response = connection.getresponse()
+            return response.status, json.loads(response.read() or b"null")
+        finally:
+            connection.close()
+
+    def wait_ready(self, timeout: float) -> float:
+        started = time.monotonic()
+        while time.monotonic() - started < timeout:
+            if self.process.poll() is not None:
+                fail(f"the engine exited while loading:\n{self.log_tail()}")
+            try:
+                if self.request("GET", "/health", None, 5)[0] == 200:
+                    return time.monotonic() - started
+            except (OSError, ValueError, http.client.HTTPException):
+                pass
+            time.sleep(0.5)
+        fail(f"the engine was not ready in {timeout:.0f} s:\n{self.log_tail()}")
+        return 0.0
+
+    def log_tail(self) -> str:
+        return "\n".join(self.log.read_text(encoding="utf-8", errors="replace").splitlines()[-20:])
+
+    def cpu_backend(self) -> str | None:
+        """The kernel variant the engine loaded (libggml-cpu-<variant>.so)."""
+        try:
+            maps = Path(f"/proc/{self.process.pid}/maps").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+        return next((Path(p[-1]).name for p in map(str.split, maps.splitlines()) if "libggml-cpu-" in p[-1]), None)
+
+    def peak_rss_mb(self) -> int | None:
+        text = first_line(f"/proc/{self.process.pid}/status", "VmHWM")
+        return int(text.split()[0]) // 1024 if text else None
+
+    def chat(self, prompt: str, max_tokens: int, timeout: float) -> dict[str, Any]:
+        body = {
+            "model": "cfa4",
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": max_tokens,
+            "temperature": 0,
+            "seed": 1,
+            "chat_template_kwargs": {"enable_thinking": False},
+        }
+        started = time.monotonic()
+        status, answer = self.request("POST", "/v1/chat/completions", body, timeout)
+        if status != 200:
+            # Keep measuring: the failed task is part of the result.
+            return {"text": "", "error": f"{status}: {answer}", "seconds": round(time.monotonic() - started, 2)}
+        timings = answer.get("timings", {})
+        return {
+            "text": answer["choices"][0]["message"].get("content") or "",
+            "finish_reason": answer["choices"][0].get("finish_reason"),
+            "seconds": round(time.monotonic() - started, 2),
+            "prompt_tokens": answer.get("usage", {}).get("prompt_tokens"),
+            "completion_tokens": answer.get("usage", {}).get("completion_tokens"),
+            "prompt_tokens_per_s": timings.get("prompt_per_second"),
+            "generated_tokens_per_s": timings.get("predicted_per_second"),
+        }
+
+    def stop(self) -> None:
+        self.process.terminate()
+        try:
+            self.process.wait(10)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+
+
+def long_prompt(words: int) -> str:
+    sentence = "A harmadik felvételen a kamera lassan közelít, miközben a háttérben elhalad egy villamos. "
+    text = sentence * (words // len(sentence.split()) + 1)
+    return f"Olvasd el a naplót, és írd le egy mondatban, mi történik.\n\n{text}"
+
+
+def measure(args: argparse.Namespace, tasks: list[dict[str, str]], threads: int, work: Path) -> dict[str, Any]:
+    engine = Engine(args.engine, args.model, threads, args.context, work)
+    try:
+        load_s = engine.wait_ready(args.load_timeout)
+        answers = []
+        for task in tasks:
+            answers.append(
+                {
+                    "id": task["id"],
+                    "prompt": task["prompt"],
+                    **engine.chat(task["prompt"], args.max_tokens, args.timeout),
+                }
+            )
+            print(f"  {threads} threads, {task['id']}: {answers[-1]['seconds']} s", flush=True)
+        repeat = engine.chat(tasks[0]["prompt"], args.max_tokens, args.timeout)
+        long = engine.chat(long_prompt(args.long_words), 64, args.timeout)
+        print(f"  {threads} threads, long input ({long.get('prompt_tokens')} tokens): {long['seconds']} s", flush=True)
+        return {
+            "threads": threads,
+            "load_s": round(load_s, 1),
+            "cpu_backend": engine.cpu_backend(),
+            "peak_rss_mb": engine.peak_rss_mb(),
+            "same_answer_twice": "error" not in repeat and repeat["text"] == answers[0]["text"],
+            "long_input": {k: v for k, v in long.items() if k != "text"},
+            "answers": answers,
+        }
+    finally:
+        engine.stop()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--model", type=Path, required=True, help="the GGUF file you downloaded")
+    parser.add_argument("--engine", type=Path, default=DEFAULT_ENGINE, help="llama-server built by build.sh")
+    parser.add_argument("--out", type=Path, default=Path("target/llm-measure"), help="where the results go")
+    parser.add_argument("--threads", default="8", help="comma-separated thread counts, e.g. 4,8")
+    parser.add_argument("--context", type=int, default=8192)
+    parser.add_argument("--max-tokens", type=int, default=256)
+    parser.add_argument("--long-words", type=int, default=2500, help="size of the long input")
+    parser.add_argument("--prompts", type=Path, help='JSON list of {"id", "prompt"} instead of the built-in tasks')
+    parser.add_argument("--load-timeout", type=float, default=600)
+    parser.add_argument("--timeout", type=float, default=3600, help="seconds for one answer")
+    parser.add_argument("--any-model", action="store_true", help="accept a file other than the plan's default model")
+    args = parser.parse_args()
+    args.engine = args.engine.resolve()
+    if not args.engine.is_file():
+        fail(f"no engine at {args.engine}; build it with scripts/llm-engine/build.sh")
+    if not args.model.is_file():
+        fail(f"no model file at {args.model}")
+    threads = [int(t) for t in args.threads.split(",") if t.strip().isdigit() and int(t) > 0]
+    if not threads:
+        fail("--threads needs positive numbers")
+    tasks = json.loads(args.prompts.read_text(encoding="utf-8")) if args.prompts else TASKS
+    if not tasks:
+        fail("the prompt list is empty")
+
+    print("checking the model file...", flush=True)
+    digest = sha256(args.model)
+    if digest != MODEL_SHA256 and not args.any_model:
+        fail(f"SHA-256 {digest} is not the plan's model ({MODEL_SHA256}); use --any-model to measure another one")
+
+    limit = memory_limit()
+    result: dict[str, Any] = {
+        "date": datetime.date.today().isoformat(),
+        "profile": profile(limit),
+        "memory_limit_bytes": limit,
+        "machine": machine(),
+        "engine": {"sha256": sha256(args.engine)},
+        "model": {"file": args.model.name, "bytes": args.model.stat().st_size, "sha256": digest},
+        "context": args.context,
+    }
+    if result["profile"] == "unrestricted":
+        print(
+            "warning: no 16/32 GB memory limit; run under scripts/dev/run-minspec.sh for a usable result",
+            file=sys.stderr,
+        )
+    with tempfile.TemporaryDirectory(prefix="cfa4-llm-") as work:
+        result["runs"] = [measure(args, tasks, t, Path(work)) for t in threads]
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    lines = ["# Válaszok a minőség megítéléséhez", ""]
+    for run in result["runs"]:
+        for a in run["answers"]:
+            lines += [
+                f"## {a['id']} ({run['threads']} szál)",
+                "",
+                f"Kérés: {a['prompt']}",
+                "",
+                "Válasz:",
+                "",
+                a.get("error") or a["text"],
+                "",
+            ]
+    (args.out / "answers.md").write_text("\n".join(lines), encoding="utf-8")
+    print(f"done: {args.out / 'result.json'} and {args.out / 'answers.md'}")
+
+
+if __name__ == "__main__":
+    main()

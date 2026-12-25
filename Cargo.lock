@@ -1823,6 +1823,7 @@ dependencies = [
  "cfa4-dv",
  "cfa4-evc",
  "cfa4-ffv1",
+ "cfa4-flac",
  "cfa4-flic",
  "cfa4-frame",
  "cfa4-g729",
@@ -2636,6 +2637,7 @@ dependencies = [
  "png",
  "rayon",
  "serde",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 

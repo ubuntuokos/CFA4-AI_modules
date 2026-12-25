@@ -26,6 +26,14 @@ pub(crate) fn rgb(rgba: &[u8], w: u32, h: u32) -> Result<Vec<u8>> {
     Ok(rgba.as_chunks::<4>().0.iter().flat_map(|&[r, g, b, _]| [r, g, b]).collect())
 }
 
+/// An empty output buffer of `len` bytes' capacity. The caller already holds the frame, so this
+/// second large allocation reports an error instead of aborting the process.
+fn reserved(len: usize) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    out.try_reserve_exact(len).map_err(|_| ExportError::Encode(format!("out of memory for a {len}-byte image")))?;
+    Ok(out)
+}
+
 /// An uncompressed Targa file: 24-bit BGR, or 32-bit BGRA with `alpha` (straight alpha, as the
 /// frame carries it).
 pub(crate) fn tga(rgba: &[u8], w: u32, h: u32, alpha: bool) -> Result<Vec<u8>> {
@@ -36,7 +44,8 @@ pub(crate) fn tga(rgba: &[u8], w: u32, h: u32, alpha: bool) -> Result<Vec<u8>> {
     };
     let bpp: usize = if alpha { 4 } else { 3 };
     let row = w as usize * 4;
-    let mut out = Vec::with_capacity(18 + w as usize * h as usize * bpp + 26);
+    let len = (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(bpp)).and_then(|n| n.checked_add(18 + 26));
+    let mut out = reserved(len.ok_or_else(|| ExportError::Encode("frame size".into()))?)?;
     out.extend_from_slice(&[0, 0, 2]); // no ID, no colour map, uncompressed true-colour
     out.extend_from_slice(&[0; 5]); // colour map specification (unused)
     out.extend_from_slice(&[0, 0, 0, 0]); // x / y origin
@@ -187,7 +196,7 @@ pub(crate) fn dpx_with(rgba: &[u8], float: Option<&[f32]>, w: u32, h: u32, timin
             put32(&mut hd, 1940, fps.to_bits());
         }
     }
-    let mut out = Vec::with_capacity(size);
+    let mut out = reserved(size)?;
     out.extend_from_slice(&hd);
     if fmt.depth == 10 {
         let ten = |v: u8| (u32::from(v) << 2) | (u32::from(v) >> 6);
@@ -372,7 +381,7 @@ pub(crate) fn exr_with(
     let body = (h as usize).checked_mul(line + 8);
     let size = table.zip(body).and_then(|(t, b)| hd.len().checked_add(t)?.checked_add(b)).ok_or_else(|| ExportError::Encode("frame size".into()))?;
     // the uncompressed size: compressed chunks only shrink it
-    let mut out = Vec::with_capacity(size);
+    let mut out = reserved(size)?;
     out.extend_from_slice(&hd);
     let table_at = out.len();
     out.resize(table_at + chunks * 8, 0);

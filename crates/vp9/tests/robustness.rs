@@ -104,3 +104,43 @@ fn oversized_frame_is_rejected() {
     let mut dec = Decoder::new();
     assert!(dec.decode(&v, 0).is_err());
 }
+
+fn key_frame() -> Vec<u8> {
+    use cfa4_vp9::encode::{Config, Encoder, Input};
+    let (y, c) = (vec![100u8; 64 * 64], vec![128u8; 32 * 32]);
+    let mut enc = Encoder::new(Config::new(64, 64)).unwrap();
+    enc.encode(&Input { y: &y, u: &c, v: &c, y_stride: 64, uv_stride: 32 }, true).unwrap().data
+}
+
+/// A superframe holding `frames` (index with 4-byte sizes).
+fn superframe(frames: &[&[u8]]) -> Vec<u8> {
+    let marker = 0xc0 | (3 << 3) | (frames.len() as u8 - 1);
+    let mut out: Vec<u8> = frames.concat();
+    out.push(marker);
+    for f in frames {
+        out.extend((f.len() as u32).to_le_bytes());
+    }
+    out.push(marker);
+    out
+}
+
+/// The pictures a failing superframe queued are dropped, so bad chunks cannot grow the queue.
+#[test]
+fn a_failing_superframe_queues_nothing() {
+    let mut dec = Decoder::with_threads(1);
+    assert_eq!(dec.decode(&key_frame(), 0).unwrap().len(), 1);
+    // show_existing_frame of slot 0, then an unreadable frame.
+    let bad = superframe(&[&[0x88], &[0x00]]);
+    for i in 1..50 {
+        assert!(dec.decode(&bad, i).is_err());
+    }
+    assert!(dec.flush().is_empty());
+}
+
+#[test]
+fn a_frame_beyond_the_memory_budget_is_rejected() {
+    let mut dec = Decoder::with_threads(1);
+    dec.set_memory_budget(1000);
+    let e = dec.decode(&key_frame(), 0).unwrap_err();
+    assert!(e.to_string().contains("memory budget"), "{e}");
+}

@@ -161,6 +161,49 @@ impl Tables {
         }
         runs.push((count, v));
     }
+
+    /// Records `count` samples written at `offset`, `sample_bytes` each, extending the last chunk
+    /// when the write follows it. A chunk holds at most `max` samples.
+    fn push_chunks(&mut self, mut offset: u64, mut count: u32, sample_bytes: u64, contiguous: bool, max: u32) {
+        if contiguous && let Some(c) = self.chunks.last_mut() {
+            let n = count.min(max.saturating_sub(c.1));
+            c.1 += n;
+            count -= n;
+            offset = offset.saturating_add(u64::from(n) * sample_bytes);
+        }
+        while count > 0 {
+            let n = count.min(max.max(1));
+            self.chunks.push((offset, n));
+            count -= n;
+            offset = offset.saturating_add(u64::from(n) * sample_bytes);
+        }
+    }
+}
+
+/// `stsz` counts samples (PCM: frames) in 32 bits.
+fn too_many_samples() -> Error {
+    Error::Mux("more than 2^32 - 1 samples in one track".into())
+}
+
+/// PCM chunk size limit, as FFmpeg's: readers that take each PCM chunk as one sample get samples
+/// of bounded size.
+const PCM_CHUNK_BYTES: u64 = 1 << 20;
+
+/// Frames per PCM chunk: at most [`PCM_CHUNK_BYTES`], at least one frame.
+fn pcm_chunk_frames(frame_bytes: u32) -> u32 {
+    u32::try_from(PCM_CHUNK_BYTES / u64::from(frame_bytes.max(1))).unwrap_or(u32::MAX).max(1)
+}
+
+/// The `CodecConfig` variant, and the fourcc of variants that cover several codecs.
+fn same_codec(a: &CodecConfig, b: &CodecConfig) -> bool {
+    use CodecConfig::*;
+    match (a, b) {
+        (ProRes { fourcc: x }, ProRes { fourcc: y })
+        | (Jpeg { fourcc: x }, Jpeg { fourcc: y })
+        | (Dnx { fourcc: x }, Dnx { fourcc: y })
+        | (Unknown { fourcc: x, .. }, Unknown { fourcc: y, .. }) => x == y,
+        _ => std::mem::discriminant(a) == std::mem::discriminant(b),
+    }
 }
 
 struct WTrack {
@@ -672,6 +715,13 @@ impl<W: Write + Seek> Mp4Writer<W> {
     /// codecs whose configuration is only complete at the end, like the FLAC STREAMINFO in `dfLa`.
     pub fn set_sample_entry(&mut self, track: usize, entry: SampleEntry) -> Result<()> {
         let t = self.tracks.get_mut(track).ok_or_else(|| Error::Invalid(format!("no track {track}")))?;
+        let pcm = match &entry.codec {
+            CodecConfig::Pcm(p) => Some(p.bytes_per_frame()),
+            _ => None,
+        };
+        if handler_of(&entry) != t.handler || !same_codec(&entry.codec, &t.cfg.entry.codec) || pcm != t.pcm_frame_bytes {
+            return Err(Error::Mux("replacement sample entry changes the track's codec or PCM layout".into()));
+        }
         t.cfg.entry = entry;
         Ok(())
     }
@@ -753,7 +803,7 @@ impl<W: Write + Seek> Mp4Writer<W> {
                 if !s.data.len().is_multiple_of(fb as usize) {
                     return Err(Error::Mux("PCM data is not a whole number of frames".into()));
                 }
-                ((s.data.len() / fb as usize) as u32, 1u32)
+                (u32::try_from(s.data.len() / fb.max(1) as usize).map_err(|_| too_many_samples())?, 1u32)
             }
             None => {
                 if s.data.len() > u32::MAX as usize {
@@ -764,6 +814,9 @@ impl<W: Write + Seek> Mp4Writer<W> {
         };
         if count == 0 {
             return Ok(());
+        }
+        if tr.t.sample_count.saturating_add(u64::from(count)) > u64::from(u32::MAX) {
+            return Err(too_many_samples());
         }
         self.w.write_all(s.data)?;
         let offset = self.pos;
@@ -786,9 +839,9 @@ impl<W: Write + Seek> Mp4Writer<W> {
         let ct = if tr.pcm_frame_bytes.is_some() { 0 } else { s.composition_offset as i64 };
         t.comp_end = t.comp_end.max((t.media_duration as i64 + ct + count as i64 * dur as i64).max(0) as u64);
         t.media_duration += count as u64 * dur as u64;
-        match t.chunks.last_mut() {
-            Some(c) if contiguous => c.1 += count,
-            _ => t.chunks.push((offset, count)),
+        match tr.pcm_frame_bytes {
+            Some(fb) => t.push_chunks(offset, count, u64::from(fb), contiguous, pcm_chunk_frames(fb)),
+            None => t.push_chunks(offset, count, s.data.len() as u64, contiguous, u32::MAX),
         }
         Ok(())
     }
@@ -1315,5 +1368,25 @@ mod tests {
         let f = crate::open(whole.as_slice()).unwrap();
         assert_eq!((f.fragment_count, f.tracks[0].samples.len()), (2, 4));
         assert_eq!(f.tracks[0].samples[3].dts, 120);
+    }
+    #[test]
+    fn a_replacement_sample_entry_cannot_change_the_codec() {
+        let mut w = Mp4Writer::new(Cursor::new(Vec::new()), WriterOptions::new(Brand::Mp4)).unwrap();
+        let v = w.add_track(TrackConfig::new(avc_entry(), 90_000)).unwrap();
+        assert!(w.set_sample_entry(v, avc_entry()).is_ok());
+        assert!(w.set_sample_entry(v, SampleEntry::jpeg(64, 64)).is_err());
+    }
+
+    #[test]
+    fn pcm_chunks_stay_within_one_mebibyte() {
+        let pcm = crate::PcmConfig { bits: 8, float: false, big_endian: false, signed: false, channels: 1, sample_rate: 48000.0 };
+        let mut w = Mp4Writer::new(Cursor::new(Vec::new()), WriterOptions::new(Brand::Mov)).unwrap();
+        let t = w.add_track(TrackConfig::new(SampleEntry::pcm(pcm), 48000)).unwrap();
+        let data = vec![0u8; (5 << 20) / 2];
+        w.write_sample(t, WriteSample { data: &data, duration: 0, composition_offset: 0, is_sync: true }).unwrap();
+        let out = w.finish().unwrap().into_inner();
+        let f = crate::open(out.as_slice()).unwrap();
+        let sizes: Vec<u32> = f.tracks[0].samples.iter().map(|s| s.size).collect();
+        assert_eq!(sizes, [1 << 20, 1 << 20, 1 << 19]);
     }
 }
