@@ -1923,6 +1923,35 @@ fn build() -> Vec<CommandSpec> {
                 Ok(serde_json::json!({"verdict": v.verdict, "reasons": v.reasons, "ahead": v.ahead}))
             }
         ),
+        // C2: the work log (search is typed; the agent never sends SQL)
+        query!(
+            "ctx.search",
+            "Search Work Log",
+            r#"{"text":str?,"source":"event|job|task|export|qc|tool"?,"level":"info|warning|error"?,"sinceMs":u64?,"untilMs":u64?,"limit":u64=20,"project":str?}"#,
+            crate::ctx_host::search
+        ),
+        query!("ctx.get", "Get Work Log Entry", r#"{"id":str}"#, crate::ctx_host::get),
+        query!("ctx.stats", "Work Log Statistics", r#"{"project":str?}"#, crate::ctx_host::stats),
+        CommandSpec {
+            id: "ctx.purge",
+            label: "Purge Work Log",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"project":str?,"olderThanDays":u64?}"#,
+            enabled: always,
+            run: crate::ctx_host::purge,
+            journal: false,
+        },
+        CommandSpec {
+            id: "ctx.retention.set",
+            label: "Set Work Log Retention",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"project":str?,"days":u64?}"#,
+            enabled: always,
+            run: crate::ctx_host::retention_set,
+            journal: false,
+        },
         query!("perf.stats", "Performance Statistics", "{}", |s, _| Ok(crate::perf::stats(s))),
         query!("security.status", "Security Status", "{}", |s, _| Ok(crate::security::status(s))),
         cmd!("jobs.cancel", "Cancel Job", [], None, r#"{"job":id}"#, always, |s, p| {

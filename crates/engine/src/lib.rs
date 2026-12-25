@@ -27,6 +27,7 @@ pub mod commands;
 pub mod contact_sheet;
 pub mod control_surfaces;
 pub mod credits;
+pub mod ctx_host;
 pub mod dcp_export;
 pub mod dcp_import;
 pub mod dcp_package;
@@ -617,6 +618,8 @@ pub struct Session {
     /// The CFA4-wide task queue and resource manager this session's heavy work goes through
     /// (ACS-6; the export queue is its first client).
     pub tasks: task_host::TaskHost,
+    /// The work log (`ctx.*` commands): in memory until the application hands in a durable one.
+    pub ctx: ctx_host::CtxHost,
     /// Background jobs waiting for, or holding, their resources ([`background`]).
     pub background: background::Background,
     /// Media QC jobs whose results are still to be applied (`qc.*` commands).
@@ -736,6 +739,7 @@ impl Session {
             export_presets: Default::default(),
             export_queue: Default::default(),
             tasks: Default::default(),
+            ctx: Default::default(),
             background: Default::default(),
             qc: Default::default(),
             dcp_validation: Default::default(),
