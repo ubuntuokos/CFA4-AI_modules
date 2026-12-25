@@ -66,14 +66,16 @@ TASKS: list[dict[str, str]] = [
 
 
 # The tuning settings of the plan (10.3, H11-H13): name -> (command put before the engine, extra engine arguments).
-# The NUMA ones and poll-0 (waiting threads sleep instead of spinning, which matters on a loaded machine) are
-# measured at every thread count, the others at the first one only.
+# The NUMA ones, poll-0 and omp-passive (waiting threads sleep instead of spinning, which matters on a loaded
+# machine: --poll covers ggml's own waits, OMP_WAIT_POLICY those of the OpenMP runtime the engine is built with)
+# are measured at every thread count, the others at the first one only.
 NUMA_SETTINGS: dict[str, tuple[list[str], list[str]]] = {
     "alap": ([], []),
     "numa-distribute": ([], ["--numa", "distribute"]),
     "numa-isolate": ([], ["--numa", "isolate"]),
     "numa-interleave": (["numactl", "--interleave=all"], []),
     "poll-0": ([], ["--poll", "0"]),
+    "omp-passive": (["env", "OMP_WAIT_POLICY=PASSIVE"], []),
 }
 OTHER_SETTINGS: dict[str, tuple[list[str], list[str]]] = {
     "kv-q8": ([], ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]),
