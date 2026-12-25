@@ -132,6 +132,7 @@ class UnixConnection(http.client.HTTPConnection):
 class Engine:
     def __init__(self, binary: Path, model: Path, threads: int, context: int, work: Path) -> None:
         self.socket = str(work / "engine.sock")
+        Path(self.socket).unlink(missing_ok=True)  # a stopped engine leaves it behind, and bind then fails
         self.log = work / f"engine-{threads}.log"
         self.key = secrets.token_hex(32)
         env = {"LLAMA_API_KEY": self.key, "CUDA_VISIBLE_DEVICES": "", "LLAMA_RESUME": "0"}
