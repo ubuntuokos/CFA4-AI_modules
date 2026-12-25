@@ -175,7 +175,7 @@ fn vps() -> Vec<u8> {
     nal(32, &w.finish())
 }
 
-fn sps(pcm_loop_filter_disabled: bool, chroma_format: u32) -> Vec<u8> {
+pub(crate) fn sps(pcm_loop_filter_disabled: bool, chroma_format: u32) -> Vec<u8> {
     let mut w = BitWriter::new();
     w.write_bits(0, 4);
     w.write_bits(0, 3);

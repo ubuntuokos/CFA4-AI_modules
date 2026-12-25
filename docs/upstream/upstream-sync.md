@@ -334,3 +334,9 @@ István jóváhagyásával (2026-12-24) a CFA4-editor #1671 19 biztonsági javí
 A CFA4-AI_modules-ban átvéve (terv 12.5, D11): #2474, #4029, #4115, #4170, #4216, #4218, #4228, #4229, #4237, #4238,
 #4756, #4777, #4795, #4796, #4927, #5194. A csak az editorban meglévő renderteszt-fájlok és az objektumkövető maszk
 (OM-A6b) nincsenek ebben a tárolóban, ezek sorai kimaradtak.
+
+### U1-X (a CFA4-editor #1893): külső kodekkönyvtár A/B javításai
+
+A CFA4-AI_modules-ban átvéve (terv 12.5, D11; a jogosultak a `NOTICE`-ban). A CFA4-editor saját P6.1 Strict Copy
+munkája (többek közt a fűzött blokkok csak-fejléc olvasása és az eldobott blokkokra adott figyelmeztetés) nincs ebben a
+tárolóban; az ezekre épülő sorok kimaradtak, a 32 bites blokkméret-korlát bekerült.

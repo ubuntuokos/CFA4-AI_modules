@@ -109,6 +109,7 @@ symphonia = { version = "0.6.1", default-features = false, features = ["aac", "m
 
 [dev-dependencies]
 cfa4-ac3 = { workspace = true, features = ["test-util"] }
+cfa4-flac = { workspace = true }
 cfa4-mxf = { workspace = true, features = ["test-util"] }
 cfa4-auro = { workspace = true }
 cfa4-cavs = { workspace = true, features = ["synth"] }

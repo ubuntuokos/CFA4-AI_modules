@@ -16,6 +16,12 @@ use cfa4_bitstream::{annexb_nals, length_prefixed_nals, unescape_rbsp};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
+/// Completed pictures a failed `decode` call leaves queued for the next call (older ones are dropped).
+const MAX_QUEUED_AFTER_ERROR: usize = 32;
+/// Most pictures one `decode` call may start: a chunk is an access unit, or a few in a transport
+/// stream packet. Each picture is a full frame, and small slices make them cheap to ask for.
+const MAX_PICTURES_PER_CALL: usize = 64;
+
 /// A picture whose slices are being collected.
 struct PendingPic {
     frame: FrameRef,
@@ -93,6 +99,10 @@ pub struct Decoder {
     draft: bool,
     /// The picture started last (the encoder's reconstructed reference).
     last_started: Option<FrameRef>,
+    /// Pictures started by the current `decode` call (see [`MAX_PICTURES_PER_CALL`]).
+    call_pictures: usize,
+    /// Bytes the picture store may take ([`cfa4_bitstream::budget`]).
+    memory_budget: u64,
 }
 
 impl Default for Decoder {
@@ -149,6 +159,8 @@ impl Decoder {
             max_in_flight: threads.max(1) + 2,
             draft: false,
             last_started: None,
+            call_pictures: 0,
+            memory_budget: cfa4_bitstream::budget::DECODE_MEMORY_BUDGET,
         }
     }
 
@@ -163,22 +175,36 @@ impl Decoder {
     pub fn configure_hvcc(&mut self, hvcc: &[u8]) -> Result<()> {
         ensure!(hvcc.len() >= 23, "hvcC too short");
         ensure!(hvcc[0] == 1, "unsupported hvcC version {}", hvcc[0]);
-        self.nal_length_size = Some((hvcc[21] & 3) as usize + 1);
         let num_arrays = hvcc[22] as usize;
-        let mut pos = 23;
-        for _ in 0..num_arrays {
-            ensure!(pos + 3 <= hvcc.len(), "hvcC truncated");
-            let n = u16::from_be_bytes([hvcc[pos + 1], hvcc[pos + 2]]) as usize;
-            pos += 3;
-            for _ in 0..n {
-                ensure!(pos + 2 <= hvcc.len(), "hvcC truncated");
-                let len = u16::from_be_bytes([hvcc[pos], hvcc[pos + 1]]) as usize;
-                pos += 2;
-                ensure!(pos + len <= hvcc.len(), "hvcC truncated");
-                self.handle_nal(&hvcc[pos..pos + len], 0)?;
-                pos += len;
+        // Two passes: the first checks every array, so a record that carries anything but
+        // parameter sets and SEI (a picture slice, say) is refused before any NAL is handled.
+        for pass in 0..2 {
+            let mut pos = 23usize;
+            for _ in 0..num_arrays {
+                let head = hvcc.get(pos..pos.saturating_add(3)).ok_or(Error::Invalid("hvcC truncated".into()))?;
+                let array_type = head[0] & 0x3f;
+                let n = u16::from_be_bytes([head[1], head[2]]) as usize;
+                pos += 3;
+                for _ in 0..n {
+                    let len = hvcc.get(pos..pos.saturating_add(2)).ok_or(Error::Invalid("hvcC truncated".into()))?;
+                    let len = u16::from_be_bytes([len[0], len[1]]) as usize;
+                    pos += 2;
+                    let nal = hvcc.get(pos..pos.saturating_add(len)).ok_or(Error::Invalid("hvcC truncated".into()))?;
+                    if pass == 0 {
+                        let header = NalHeader::parse(nal)?;
+                        ensure!(
+                            [nal_type::VPS, nal_type::SPS, nal_type::PPS, nal_type::PREFIX_SEI, nal_type::SUFFIX_SEI].contains(&array_type),
+                            "hvcC array has unsupported NAL type {array_type}"
+                        );
+                        ensure!(header.nal_type == array_type, "hvcC array type {array_type} disagrees with NAL header type {}", header.nal_type);
+                    } else {
+                        self.handle_nal(nal, 0)?;
+                    }
+                    pos += len;
+                }
             }
         }
+        self.nal_length_size = Some((hvcc[21] & 3) as usize + 1);
         Ok(())
     }
 
@@ -193,9 +219,16 @@ impl Decoder {
     /// access unit through reordering.
     pub fn decode(&mut self, data: &[u8], pts: i64) -> Result<Vec<Picture>> {
         let nals = match self.nal_length_size {
-            Some(n) => length_prefixed_nals(data, n)?,
+            Some(n) => match length_prefixed_nals(data, n) {
+                Ok(nals) => nals,
+                Err(e) => {
+                    self.trim_queue_after_error();
+                    return Err(e.into());
+                }
+            },
             None => annexb_nals(data),
         };
+        self.call_pictures = 0;
         let mut result = Ok(());
         for nal in nals {
             if let Err(e) = self.handle_nal(nal, pts) {
@@ -206,6 +239,9 @@ impl Decoder {
         self.submit_pending();
         if let Some(e) = self.take_error() {
             result = result.and(Err(e));
+        }
+        if result.is_err() {
+            self.trim_queue_after_error();
         }
         result?;
         let max_queue = self.max_in_flight * 2;
@@ -388,8 +424,61 @@ impl Decoder {
         Ok(())
     }
 
+    /// A caller that keeps feeding data after errors never drains the queue: keep the newest few.
+    fn trim_queue_after_error(&mut self) {
+        let excess = self.out_queue.len().saturating_sub(MAX_QUEUED_AFTER_ERROR);
+        self.out_queue.drain(..excess);
+    }
+
+    /// Refuse an SPS whose pictures would not fit the memory budget, before anything is allocated.
+    fn check_budget(&self, sps: &Sps) -> Result<()> {
+        let (sx, sy) = sps.chroma_shift();
+        let bytes_per_sample = if stores_u8(sps.bit_depth_luma, sps.bit_depth_chroma) { 1 } else { 2 };
+        let shape = cfa4_bitstream::budget::PictureShape {
+            width: u64::from(sps.width),
+            height: u64::from(sps.height),
+            shift_x: sx,
+            shift_y: sy,
+            chroma_planes: 2,
+            bytes_per_sample,
+        };
+        let frame_bytes = |f: &Frame| {
+            (f.width as u64)
+                .saturating_mul(f.height as u64)
+                .saturating_add((f.cwidth as u64).saturating_mul(f.cheight as u64).saturating_mul(2))
+                .saturating_mul(if stores_u8(f.bit_depth, f.bit_depth_c) { 1 } else { 2 })
+        };
+        // Output frames waiting to be returned stay allocated after they leave the DPB, at their
+        // own size: a resolution change can leave pictures of the previous SPS in the queue.
+        let queued: u64 = self
+            .out_queue
+            .iter()
+            .filter(|o| !self.dpb.entries.iter().any(|e| Arc::ptr_eq(&e.frame, &o.frame)) && !self.in_flight.iter().any(|f| Arc::ptr_eq(f, &o.frame)))
+            .map(|o| frame_bytes(&o.frame))
+            .fold(0, u64::saturating_add);
+        // Frames the DPB holds now count at their own size too: its part is the larger of its new
+        // slots and that.
+        let held: u64 = self.dpb.entries.iter().map(|e| frame_bytes(&e.frame)).fold(0, u64::saturating_add);
+        let dpb_pictures = u64::from(sps.max_dec_pic_buffering);
+        let total = shape.bytes().and_then(|one| {
+            let slots = one.checked_mul(dpb_pictures)?;
+            let flight = one.checked_mul(self.max_in_flight as u64)?;
+            Some(slots.max(held).saturating_add(one).saturating_add(flight).saturating_add(queued))
+        });
+        ensure!(
+            total.is_some_and(|b| b <= self.memory_budget),
+            "{}x{} pictures with {queued} bytes queued exceed the decoder memory budget",
+            sps.width,
+            sps.height
+        );
+        Ok(())
+    }
+
     fn start_picture(&mut self, sh: &SliceHeader, sps: &Arc<Sps>, pps: &Arc<Pps>, pts: i64) -> Result<()> {
         ensure!(sh.first_slice_segment_in_pic && !sh.dependent, "invalid first slice segment");
+        self.check_budget(sps)?;
+        self.call_pictures += 1;
+        ensure!(self.call_pictures <= MAX_PICTURES_PER_CALL, "too many pictures in one chunk");
         let hdr = sh.nal;
         let changed = match &self.active_sps {
             None => true,
@@ -399,6 +488,7 @@ impl Decoder {
                     || a.bit_depth_luma != sps.bit_depth_luma
                     || a.bit_depth_chroma != sps.bit_depth_chroma
                     || a.log2_ctb != sps.log2_ctb
+                    || a.chroma_format_idc != sps.chroma_format_idc
             }
         };
         let mut outs = Vec::new();
@@ -559,9 +649,10 @@ fn run_job_as<S: Sample>(
     draft: bool,
     shared: &Shared,
 ) {
-    let mut pic = PicState::<S>::new(frame.clone(), sps, pps, layout, scaling);
-    pic.draft = draft;
+    // The picture state is set up inside the guard too: a panic there must not escape the job.
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut pic = PicState::<S>::new(frame.clone(), sps, pps, layout, scaling);
+        pic.draft = draft;
         let mut first_err = None;
         for s in &slices {
             if let Err(e) = SliceDecoder::decode(&mut pic, s) {
@@ -569,19 +660,19 @@ fn run_job_as<S: Sample>(
             }
         }
         crate::filter::finish(&mut pic);
-        first_err
+        (pic, first_err)
     }));
-    let err = match result {
-        Ok(e) => e,
+    let (pic, err) = match result {
+        Ok((pic, err)) => (Some(pic), err),
         Err(_) => {
             // make sure readers never block on this frame
             frame.publish_gray();
-            Some(Error::Invalid("internal error while decoding a picture".into()))
+            (None, Some(Error::Invalid("internal error while decoding a picture".into())))
         }
     };
     if let Ok(mut s) = shared.stats.lock() {
         s.pictures += 1;
-        let [intra, skip, inter] = block_counts(&pic.blk);
+        let [intra, skip, inter] = pic.as_ref().map_or([0; 3], |pic| block_counts(&pic.blk));
         s.intra_4x4_blocks += intra;
         s.skip_4x4_blocks += skip;
         s.inter_4x4_blocks += inter;
@@ -662,6 +753,92 @@ fn make_picture(o: &Output<FrameRef>) -> Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_meta() -> Arc<OutputMeta> {
+        Arc::new(OutputMeta {
+            pts: 0,
+            key: false,
+            crop: (0, 0, 16, 16),
+            full_range: false,
+            range_signalled: false,
+            colour_primaries: 2,
+            transfer_characteristics: 2,
+            matrix_coefficients: 2,
+            sar: (1, 1),
+            bit_depth: 8,
+            draft: false,
+        })
+    }
+
+    fn test_frame(id: u32) -> FrameRef {
+        Arc::new(Frame::new(id, id as i32, 16, 16, 4, 8, 8, (1, 1)))
+    }
+
+    fn decoder_with_full_queue() -> Decoder {
+        let mut decoder = Decoder::new();
+        let meta = test_meta();
+        for id in 0..(MAX_QUEUED_AFTER_ERROR as u32 * 4) {
+            decoder.out_queue.push_back(Output { frame: test_frame(id), poc: id as i32, meta: meta.clone() });
+        }
+        decoder
+    }
+
+    #[test]
+    fn failed_decode_bounds_the_output_queue() {
+        let mut decoder = decoder_with_full_queue();
+        // a VPS NAL (type 32) with a truncated payload fails to parse
+        assert!(decoder.decode(&[0, 0, 1, 0x40, 0x01, 0xFF], 0).is_err());
+        assert_eq!(decoder.out_queue.len(), MAX_QUEUED_AFTER_ERROR);
+        let mut decoder = decoder_with_full_queue();
+        decoder.nal_length_size = Some(4);
+        assert!(decoder.decode(&[0, 0, 0, 9, 1, 2], 0).is_err());
+        assert_eq!(decoder.out_queue.len(), MAX_QUEUED_AFTER_ERROR);
+    }
+
+    #[test]
+    fn a_chunk_with_too_many_pictures_is_refused() {
+        let one = crate::synth_tests::missing_reference_picture(0, &[]);
+        let mut decoder = Decoder::new();
+        let ok: Vec<u8> = (0..MAX_PICTURES_PER_CALL).flat_map(|_| one.iter().copied()).collect();
+        assert!(decoder.decode(&ok, 0).is_ok());
+        let mut decoder = Decoder::new();
+        let too_many: Vec<u8> = (0..=MAX_PICTURES_PER_CALL).flat_map(|_| one.iter().copied()).collect();
+        assert!(decoder.decode(&too_many, 0).is_err());
+    }
+
+    #[test]
+    fn pictures_and_queued_output_count_against_the_memory_budget() {
+        let nal = crate::synth_tests::sps(true, 1);
+        let sps = Sps::parse(&unescape_rbsp(&nal[6..])).unwrap();
+        let mut decoder = Decoder::with_threads(1);
+        let (sx, sy) = sps.chroma_shift();
+        let bytes: u64 = if stores_u8(sps.bit_depth_luma, sps.bit_depth_chroma) { 1 } else { 2 };
+        let one = (u64::from(sps.width) * u64::from(sps.height) + 2 * u64::from(sps.width >> sx) * u64::from(sps.height >> sy)) * bytes;
+        decoder.memory_budget = (u64::from(sps.max_dec_pic_buffering) + 1 + decoder.max_in_flight as u64) * one;
+        assert!(decoder.check_budget(&sps).is_ok());
+        decoder.out_queue.push_back(Output { frame: test_frame(0), poc: 0, meta: test_meta() });
+        assert!(decoder.check_budget(&sps).is_err());
+    }
+
+    #[test]
+    fn hvcc_arrays_are_checked_before_any_nal_is_handled() {
+        let mut config = vec![0; 23];
+        config[0] = 1;
+        config[22] = 2;
+        config.extend_from_slice(&[39, 0, 1, 0, 2, 0x4e, 0x01]);
+        config.extend_from_slice(&[40, 0, 1, 0, 2, 0x50, 0x01]);
+        assert!(Decoder::from_hvcc(&config).is_ok());
+        // an array announced as VPS (32) holding a NAL whose header says SPS (33)
+        let mut config = vec![0; 23];
+        config[0] = 1;
+        config[22] = 1;
+        config.extend_from_slice(&[32, 0, 1, 0, 2, 0x42, 0x01]);
+        assert!(Decoder::from_hvcc(&config).is_err());
+        // a picture slice array is not allowed in the record
+        config.truncate(23);
+        config.extend_from_slice(&[1, 0, 1, 0, 2, 0x02, 0x01]);
+        assert!(Decoder::from_hvcc(&config).is_err());
+    }
 
     fn missing_refs(decoder: &mut Decoder, poc: u32, deltas: &[i32]) -> Vec<FrameRef> {
         let stream = crate::synth_tests::missing_reference_picture(poc, deltas);

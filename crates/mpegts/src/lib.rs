@@ -332,7 +332,11 @@ pub fn open<S: ByteSource + ?Sized>(src: &S) -> Result<File> {
     }
 }
 
-/// Unwraps 33-bit timestamps into a monotonic-ish i64 timeline (relative to the first one seen).
+/// Unwraps the 33-bit PTS/DTS of ONE stream into an i64 timeline. Values are absolute, not
+/// relative to the first one: the first timestamp comes back unchanged, every later wrap adds
+/// 2^33, and a timestamp from just before a wrap that arrives after it (B pictures, slightly
+/// out-of-order audio) is mapped below the wrap (negative if the stream started after it).
+/// Keep one `Unwrap` per clock: the streams of a program share one.
 #[derive(Default, Clone, Copy)]
 pub(crate) struct Unwrap {
     last: Option<i64>,
@@ -341,20 +345,61 @@ pub(crate) struct Unwrap {
 
 impl Unwrap {
     const WRAP: i64 = 1 << 33;
+    /// 1 minute at 90 kHz: how close to the wrap point a pre-wrap timestamp must be.
+    const NEAR_WRAP: i64 = 90_000 * 60;
+    /// Start a stream-local unwrapper at a value already aligned to its program's clock epoch.
+    pub fn aligned(raw: i64, value: i64) -> Self {
+        Self { last: Some(value), base: value.saturating_sub(raw) }
+    }
+    /// Advance a program-level epoch anchor to a stream that has progressed farther.
+    pub fn observe(&mut self, stream: Self) {
+        if stream.last > self.last {
+            *self = stream;
+        }
+    }
     pub fn unwrap(&mut self, raw: i64) -> i64 {
-        let mut v = raw + self.base;
+        let mut v = raw.saturating_add(self.base);
         if let Some(l) = self.last {
-            if v < l - Self::WRAP / 2 {
-                self.base += Self::WRAP;
-                v += Self::WRAP;
-            } else if v > l + Self::WRAP / 2 && self.base > 0 {
-                // a timestamp from before the wrap (B pictures, slightly out-of-order audio)
-                v -= Self::WRAP;
-                return v;
+            if v < l.saturating_sub(Self::WRAP / 2) {
+                self.base = self.base.saturating_add(Self::WRAP);
+                v = v.saturating_add(Self::WRAP);
+            } else if v > l.saturating_add(Self::WRAP / 2) && raw >= Self::WRAP - Self::NEAR_WRAP && l < self.base.saturating_add(Self::NEAR_WRAP) {
+                // a timestamp from before the wrap: it does not move the timeline. Any other
+                // forward jump is a new time base (spliced capture) and is followed.
+                return v.saturating_sub(Self::WRAP);
             }
         }
         self.last = Some(v);
         v
+    }
+}
+
+/// Unwraps the 27 MHz clock reference (PCR/SCR: 33-bit base x 300 + 9-bit extension) of one
+/// clock into an i64 timeline and keeps the smallest and largest value seen.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct ClockRange {
+    last: Option<i64>,
+    base: i64,
+    range: Option<(i64, i64)>,
+}
+
+impl ClockRange {
+    /// 33-bit base x 300 wraps at 2^33 x 300.
+    const WRAP: i64 = (1 << 33) * 300;
+    /// The (min, max) of the unwrapped values so far.
+    pub fn range(&self) -> Option<(i64, i64)> {
+        self.range
+    }
+    pub fn push(&mut self, raw: i64) {
+        let mut v = raw.saturating_add(self.base);
+        if let Some(l) = self.last
+            && v < l.saturating_sub(Self::WRAP / 2)
+        {
+            self.base = self.base.saturating_add(Self::WRAP);
+            v = v.saturating_add(Self::WRAP);
+        }
+        self.last = Some(v);
+        self.range = Some(self.range.map_or((v, v), |(a, b)| (a.min(v), b.max(v))));
     }
 }
 
