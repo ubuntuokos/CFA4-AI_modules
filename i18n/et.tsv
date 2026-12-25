@@ -5197,3 +5197,82 @@ export.summary	Low	madal
 	Update available	Uuendus on saadaval
 	Incompatible	Ühildumatu
 	Retired	Kasutusest eemaldatud
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB vaba)
+	Add to selection	Lisa valikule
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Esmalt salvestatakse selle paketi täpne koopia kausta {snapshot}, koos räsimanifesti ja paranduslogiga. 
+	Apply Effect	Rakenda efekt
+	Area selection	Ala valik
+	CPU cores:	Protsessori tuumad:
+	Catalog	Kataloog
+	Catalog imported: {n} entries.	Kataloog imporditud: {n} kirjet.
+	Check fit	Kontrolli sobivust
+	Choose the model store	Vali mudelihoidla
+	Choose two stores first.	Vali kõigepealt kaks hoidlat.
+	Combination	Kombinatsioon
+	Compatibility	Ühilduvus
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Ühenda MIDI-kontroller või ShuttlePRO, et määrata selle nuppudele käske.
+	Ctrl	Ctrl
+	Deselect	Tühista valik
+	Enter a model name first.	Sisesta kõigepealt mudeli nimi.
+	Enter or browse for a folder first.	Sisesta või vali kõigepealt kaust.
+	From store:	Hoidlast:
+	GPU memory (0 = no GPU):	GPU mälu (0 = GPU-d pole):
+	Import snapshot	Impordi hetktõmmis
+	Language model fit	Keelemudeli sobivus
+	Meta	Meta
+	Model Manager	Mudelihaldur
+	Model Manager…	Mudelihaldur…
+	Model moved.	Mudel teisaldatud.
+	Model store added.	Mudelihoidla lisatud.
+	Model stores	Mudelihoidlad
+	Model:	Mudel:
+	Move a model	Teisalda mudel
+	Multi-button gesture	Mitme nupu liigutus
+	No assignments yet.	Määranguid veel pole.
+	No catalog imported yet.	Kataloogi pole veel imporditud.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Mudelihoidlat pole valitud: impordid ja allalaadimised lükatakse tagasi, kuni valid ühe.
+	Not applicable (not a language model).	Pole kohaldatav (pole keelemudel).
+	On release	Vabastamisel
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Vali käsk (või mikseririba faaderi või nupu jaoks), vajuta Õpi ja siis vajuta nuppu või liiguta juhtelementi üle poole. OK salvestab määrangud.
+	Press or move a control on the controller…	Vajuta kontrolleri juhtelementi või liiguta seda…
+	RAM:	RAM:
+	Rocker	Kiiklüliti
+	SHA-256 of the model file	Mudelifaili SHA-256
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Näitab iga kontrolleri MIDI-sõnumit selle saabumisel, et kontrollida, kas ja mida kontroller saadab. MIDI Clock ja Active Sensing jäetakse välja.
+	Storage	Salvestusruum
+	Suggested: {path}	Soovitus: {path}
+	To store:	Hoidlasse:
+	Unknown model: no verdict.	Tundmatu mudel: otsust pole.
+	Use this folder	Kasuta seda kausta
+	Wheel	Ratas
+	Wheel down	Ratas alla
+	Wheel left	Ratas vasakule
+	Wheel right	Ratas paremale
+	Wheel up	Ratas üles
+	after	pärast
+	area	ala
+	gesture	liigutus
+	rocker	kiiklüliti
+	selection	valik
+	wheel	ratas
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, töötab režiimis {mode}, umbes {tps} märki/s, vajab {mem} GB
+skills.error	AUDIT_UNAVAILABLE	Auditilogisse ei saa kirjutada, seega ei saa toimingut sooritada.
+skills.error	SCANNER_MISSING	Turvaskannerit pole paigaldatud; kontrolli ei tehtud.
+skills.error	SKILLQA_BAD_ARGUMENTS	Kehtetud parameetrid.
+skills.error	SKILLQA_INTERNAL	Skilli kontrolli sisemine viga.
+skills.error	SKILLQA_OUTPUT_INVALID	Skilli kontrolli väljund on kehtetu ja seda ei aktsepteerita.
+skills.error	SKILLQA_POLICY_INVALID	Kvaliteedivärava reeglifail on kehtetu.
+skills.error	SKILLQA_REVIEW_INVALID	Ülevaatussertifikaat on kehtetu.
+skills.error	SKILLQA_TIMEOUT	Skilli kontroll ületas ajalimiidi.
+skills.error	SKILL_AMBIGUOUS_ID	Tunnus sobib mitme skilliga; sisesta seda täpsemalt.
+skills.error	SKILL_BAD_TRANSITION	See toiming pole praegusest olekust lubatud.
+skills.error	SKILL_BLOCKED	Kvaliteedivärav blokeeris skilli; seda ei saa aktiveerida.
+skills.error	SKILL_CONFIRM_REQUIRED	Toiming nõuab selgesõnalist kinnitust.
+skills.error	SKILL_INVALID_ARCHIVE	Skilli pakett on kehtetu või loetamatu.
+skills.error	SKILL_IO_ERROR	Failitoiming ebaõnnestus skilli haldamisel.
+skills.error	SKILL_LIMIT_EXCEEDED	Skill ületab lubatud suuruse või failide arvu.
+skills.error	SKILL_NOT_FOUND	Skilli ei leitud.
+skills.error	SKILL_PATH_ESCAPE	Skill väljuks oma kataloogist (keelatud tee või sümbolilink).
+skills.error	SKILL_UNKNOWN_ID	Registris pole selle tunnusega skilli.

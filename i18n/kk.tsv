@@ -5197,3 +5197,82 @@ export.summary	Low	төмен
 	Update available	Жаңарту қолжетімді
 	Incompatible	Үйлесімсіз
 	Retired	Пайдаланудан шығарылған
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	(бос {free} ГБ)
+	Add to selection	Таңдауға қосу
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Алдымен осы пакеттің нақты көшірмесі хэштер манифесімен және жөндеу журналымен бірге {snapshot} ішінде сақталады. 
+	Apply Effect	Эффектіні қолдану
+	Area selection	Аймақты таңдау
+	CPU cores:	CPU ядролары:
+	Catalog	Каталог
+	Catalog imported: {n} entries.	Каталог импортталды: {n} жазба.
+	Check fit	Жарамдылықты тексеру
+	Choose the model store	Модельдер қоймасын таңдаңыз
+	Choose two stores first.	Алдымен екі қойманы таңдаңыз.
+	Combination	Комбинация
+	Compatibility	Үйлесімділік
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Түймелеріне пәрмендер тағайындау үшін MIDI контроллерін немесе ShuttlePRO құрылғысын қосыңыз.
+	Ctrl	Ctrl
+	Deselect	Таңдауды алып тастау
+	Enter a model name first.	Алдымен модель атауын енгізіңіз.
+	Enter or browse for a folder first.	Алдымен қалтаны енгізіңіз немесе таңдаңыз.
+	From store:	Қоймадан:
+	GPU memory (0 = no GPU):	GPU жады (0 = GPU жоқ):
+	Import snapshot	Снапшотты импорттау
+	Language model fit	Тіл моделінің жарамдылығы
+	Meta	Meta
+	Model Manager	Модельдер менеджері
+	Model Manager…	Модельдер менеджері…
+	Model moved.	Модель жылжытылды.
+	Model store added.	Модельдер қоймасы қосылды.
+	Model stores	Модельдер қоймалары
+	Model:	Модель:
+	Move a model	Модельді жылжыту
+	Multi-button gesture	Көп түймелі ым
+	No assignments yet.	Тағайындаулар әлі жоқ.
+	No catalog imported yet.	Каталог әлі импортталмаған.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Модельдер қоймасы таңдалмаған: сіз біреуін таңдағанша импорт пен жүктеулер қабылданбайды.
+	Not applicable (not a language model).	Қолданылмайды (тіл моделі емес).
+	On release	Жібергенде
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Пәрменді (немесе фейдер не тұтқа үшін микшер арнасын) таңдап, «Үйрету» түймесін басыңыз, содан кейін түймені басыңыз немесе басқару элементін жарымынан әрі жылжытыңыз. «Жарайды» тағайындауларды сақтайды.
+	Press or move a control on the controller…	Контроллердегі басқару элементін басыңыз немесе жылжытыңыз…
+	RAM:	RAM:
+	Rocker	Тербелмелі ауыстырғыш
+	SHA-256 of the model file	Модель файлының SHA-256
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Контроллерлерден келген әрбір MIDI хабарламасын келген кезде көрсетеді, контроллердің жіберетінін және не жіберетінін тексеру үшін. MIDI Clock және Active Sensing көрсетілмейді.
+	Storage	Сақтау орны
+	Suggested: {path}	Ұсынылған: {path}
+	To store:	Қоймаға:
+	Unknown model: no verdict.	Белгісіз модель: үкім жоқ.
+	Use this folder	Осы қалтаны пайдалану
+	Wheel	Дөңгелек
+	Wheel down	Дөңгелек төмен
+	Wheel left	Дөңгелек солға
+	Wheel right	Дөңгелек оңға
+	Wheel up	Дөңгелек жоғары
+	after	кейін
+	area	аймақ
+	gesture	ым
+	rocker	тербелмелі ауыстырғыш
+	selection	таңдау
+	wheel	дөңгелек
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, {mode} режимінде жұмыс істейді, шамамен {tps} токен/с, {mem} ГБ қажет
+skills.error	AUDIT_UNAVAILABLE	Аудит журналына жазу мүмкін емес, сондықтан әрекетті орындау мүмкін емес.
+skills.error	SCANNER_MISSING	Қауіпсіздік сканері орнатылмаған; сканерлеу орындалмады.
+skills.error	SKILLQA_BAD_ARGUMENTS	Жарамсыз параметрлер.
+skills.error	SKILLQA_INTERNAL	Скилді тексерудегі ішкі қате.
+skills.error	SKILLQA_OUTPUT_INVALID	Скилді тексеру нәтижесі жарамсыз және қабылданбайды.
+skills.error	SKILLQA_POLICY_INVALID	Сапа қақпасының ереже файлы жарамсыз.
+skills.error	SKILLQA_REVIEW_INVALID	Қарау сертификаты жарамсыз.
+skills.error	SKILLQA_TIMEOUT	Скилді тексеру уақыт шегінен асты.
+skills.error	SKILL_AMBIGUOUS_ID	Идентификатор бірнеше скилге сәйкес келеді; көбірек көрсетіңіз.
+skills.error	SKILL_BAD_TRANSITION	Бұл әрекетке ағымдағы күйден рұқсат етілмейді.
+skills.error	SKILL_BLOCKED	Сапа қақпасы скилді бұғаттады; оны белсендіруге болмайды.
+skills.error	SKILL_CONFIRM_REQUIRED	Әрекетке нақты растау қажет.
+skills.error	SKILL_INVALID_ARCHIVE	Скил пакеті жарамсыз немесе оқылмайды.
+skills.error	SKILL_IO_ERROR	Скилді басқару кезінде файл операциясы сәтсіз аяқталды.
+skills.error	SKILL_LIMIT_EXCEEDED	Скил рұқсат етілген өлшемнен немесе файл санынан асады.
+skills.error	SKILL_NOT_FOUND	Скил табылмады.
+skills.error	SKILL_PATH_ESCAPE	Скил өз каталогынан шығып кетер еді (тыйым салынған жол немесе символдық сілтеме).
+skills.error	SKILL_UNKNOWN_ID	Тізілімде мұндай идентификаторы бар скил жоқ.

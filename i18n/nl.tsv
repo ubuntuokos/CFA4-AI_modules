@@ -5195,3 +5195,82 @@ export.summary	Low	laag
 	Update available	Update beschikbaar
 	Incompatible	Niet compatibel
 	Retired	Uitgefaseerd
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	({free} GB free)	({free} GB vrij)
+	Add to selection	Aan selectie toevoegen
+	Alt	Alt
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Eerst wordt een exacte kopie van dit pakket bewaard in {snapshot}, met een hash-manifest en een herstellogboek. 
+	Apply Effect	Effect toepassen
+	Area selection	Gebiedsselectie
+	CPU cores:	CPU-kernen:
+	Catalog	Catalogus
+	Catalog imported: {n} entries.	Catalogus geïmporteerd: {n} items.
+	Check fit	Geschiktheid controleren
+	Choose the model store	Kies de modelopslag
+	Choose two stores first.	Kies eerst twee opslagplaatsen.
+	Combination	Combinatie
+	Compatibility	Compatibiliteit
+	Connect a MIDI controller or a ShuttlePRO to assign commands to its buttons.	Sluit een MIDI-controller of een ShuttlePRO aan om opdrachten aan de knoppen toe te wijzen.
+	Ctrl	Ctrl
+	Deselect	Selectie opheffen
+	Enter a model name first.	Voer eerst een modelnaam in.
+	Enter or browse for a folder first.	Voer eerst een map in of blader ernaartoe.
+	From store:	Uit opslag:
+	GPU memory (0 = no GPU):	GPU-geheugen (0 = geen GPU):
+	Import snapshot	Momentopname importeren
+	Language model fit	Geschiktheid taalmodel
+	Meta	Meta
+	Model Manager	Modelbeheer
+	Model Manager…	Modelbeheer…
+	Model moved.	Model verplaatst.
+	Model store added.	Modelopslag toegevoegd.
+	Model stores	Modelopslagen
+	Model:	Model:
+	Move a model	Een model verplaatsen
+	Multi-button gesture	Gebaar met meerdere knoppen
+	No assignments yet.	Nog geen toewijzingen.
+	No catalog imported yet.	Nog geen catalogus geïmporteerd.
+	No model store chosen yet: imports and downloads are refused until you choose one.	Nog geen modelopslag gekozen: importen en downloads worden geweigerd tot je er een kiest.
+	Not applicable (not a language model).	Niet van toepassing (geen taalmodel).
+	On release	Bij loslaten
+	Pick a command (or a mixer strip for a fader or knob), press Learn, then press the button or move the control past half way. OK saves the assignments.	Kies een opdracht (of een mixerstrook voor een fader of knop), klik op Leren en druk dan op de knop of beweeg de regelaar voorbij het midden. OK slaat de toewijzingen op.
+	Press or move a control on the controller…	Druk op of beweeg een bedieningselement op de controller…
+	RAM:	RAM:
+	Rocker	Wipschakelaar
+	SHA-256 of the model file	SHA-256 van het modelbestand
+	Shows every MIDI message from the controllers as it arrives, to check that a controller sends and what it sends. MIDI Clock and Active Sensing are left out.	Toont elk MIDI-bericht van de controllers zodra het binnenkomt, om te controleren of en wat een controller verstuurt. MIDI Clock en Active Sensing worden weggelaten.
+	Storage	Opslag
+	Suggested: {path}	Voorgesteld: {path}
+	To store:	Naar opslag:
+	Unknown model: no verdict.	Onbekend model: geen oordeel.
+	Use this folder	Deze map gebruiken
+	Wheel	Wiel
+	Wheel down	Wiel omlaag
+	Wheel left	Wiel naar links
+	Wheel right	Wiel naar rechts
+	Wheel up	Wiel omhoog
+	after	na
+	area	gebied
+	gesture	gebaar
+	rocker	wipschakelaar
+	selection	selectie
+	wheel	wiel
+	{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB	{fit}, draait op {mode}, ongeveer {tps} tokens/s, heeft {mem} GB nodig
+skills.error	AUDIT_UNAVAILABLE	Het auditlogboek is niet beschrijfbaar, dus de actie kan niet worden uitgevoerd.
+skills.error	SCANNER_MISSING	De beveiligingsscanner is niet geïnstalleerd; de controle is niet uitgevoerd.
+skills.error	SKILLQA_BAD_ARGUMENTS	Ongeldige parameters.
+skills.error	SKILLQA_INTERNAL	Interne fout bij de skillcontrole.
+skills.error	SKILLQA_OUTPUT_INVALID	De uitvoer van de skillcontrole is ongeldig en wordt niet geaccepteerd.
+skills.error	SKILLQA_POLICY_INVALID	Het regelbestand van de kwaliteitspoort is ongeldig.
+skills.error	SKILLQA_REVIEW_INVALID	Het beoordelingscertificaat is ongeldig.
+skills.error	SKILLQA_TIMEOUT	De skillcontrole heeft de tijdslimiet overschreden.
+skills.error	SKILL_AMBIGUOUS_ID	De id komt overeen met meerdere skills; geef er meer van op.
+skills.error	SKILL_BAD_TRANSITION	Deze actie is vanuit de huidige status niet toegestaan.
+skills.error	SKILL_BLOCKED	De kwaliteitspoort heeft de skill geblokkeerd; activeren kan niet.
+skills.error	SKILL_CONFIRM_REQUIRED	De actie vereist uitdrukkelijke bevestiging.
+skills.error	SKILL_INVALID_ARCHIVE	Het skillpakket is ongeldig of onleesbaar.
+skills.error	SKILL_IO_ERROR	Bestandsbewerking mislukt tijdens het beheren van de skill.
+skills.error	SKILL_LIMIT_EXCEEDED	De skill overschrijdt de toegestane grootte of het toegestane aantal bestanden.
+skills.error	SKILL_NOT_FOUND	Skill niet gevonden.
+skills.error	SKILL_PATH_ESCAPE	De skill zou zijn eigen map verlaten (verboden pad of symbolische koppeling).
+skills.error	SKILL_UNKNOWN_ID	Er is geen skill met deze id in het register.
