@@ -1,5 +1,7 @@
 use serde_json::json;
 
+use cfa4_ai_runtime_api::{DecisionRecord, ExecutionMode, ExecutionPlan, IoStorageStrategy, KernelSelection, TechnologyStatus};
+
 use super::*;
 use cfa4_store::testdb::{count, setup};
 
@@ -157,6 +159,8 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    assert_eq!(count(&store, tables).await, 17);
+    assert_eq!(store.rollback("ai").await.expect("down to v7"), Some(8));
     assert_eq!(count(&store, tables).await, 15);
     assert_eq!(store.rollback("ai").await.expect("down to v6"), Some(7));
     assert_eq!(count(&store, tables).await, 12);
@@ -181,10 +185,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 4),
             ("ai".to_owned(), 5),
             ("ai".to_owned(), 6),
-            ("ai".to_owned(), 7)
+            ("ai".to_owned(), 7),
+            ("ai".to_owned(), 8)
         ]
     );
-    assert_eq!(count(&store, tables).await, 15);
+    assert_eq!(count(&store, tables).await, 17);
 }
 
 #[tokio::test]
@@ -244,6 +249,115 @@ async fn a_step_and_an_audit_event_are_kept_once_and_a_bad_one_is_refused() {
     assert!(ai.put_job_audit(&task, &json!({"seq": 2})).await.is_err(), "an event needs its hashes");
     assert!(ai.put_job_audit(&task, &json!({"seq": 2, "hash": "X", "prev_hash": ""})).await.is_err(), "the hash must be hex");
     assert_eq!(count(&store, "SELECT count(*) FROM ai.job_audit").await, 2);
+}
+
+fn execution_plan(version: u32, rationale: &str) -> ExecutionPlan {
+    ExecutionPlan {
+        schema_version: 1,
+        plan_id: "plan-1".into(),
+        plan_version: version,
+        task_id: "task-1".into(),
+        task_type: "text_generation".into(),
+        model_id: Some("model-a".into()),
+        media_asset_ids: Vec::new(),
+        backend_id: "amperite".into(),
+        backend_version: "0.1".into(),
+        backend_build_id: Some("build-1".into()),
+        selected_devices: vec!["gpu:uuid:a4000".into()],
+        selected_device_roles: Vec::new(),
+        display_protection_applied: false,
+        execution_mode: ExecutionMode::SingleDevice,
+        kernel_selection: KernelSelection { kernel: "amperite-fp16".into(), precision: "fp16".into(), quantization: None },
+        vram_budget_bytes: Some(8 << 30),
+        ram_budget_bytes: Some(16 << 30),
+        pinned_ram_budget_bytes: Some(2 << 30),
+        cache_policy: None,
+        kv_cache_policy: None,
+        cpu_threads: Some(8),
+        io_storage_strategy: IoStorageStrategy::default(),
+        estimated_ttft_ms: None,
+        estimated_throughput: None,
+        estimated_total_ms: None,
+        quality_status: TechnologyStatus::FunctionValidated,
+        fallback_plan: None,
+        rationale: rationale.into(),
+        requires_user_approval: false,
+    }
+}
+
+fn decision(id: &str, plan_id: &str, timestamp_ms: u64, rationale: &str) -> DecisionRecord {
+    DecisionRecord {
+        decision_id: id.into(),
+        plan_id: plan_id.into(),
+        inputs: std::collections::BTreeMap::from([("task".into(), "text_generation".into()), ("device_id".into(), "gpu:uuid:a4000".into())]),
+        chosen_backend: "amperite@0.1".into(),
+        rejected_candidates: vec!["other on gpu:uuid:other: Experimental".into()],
+        rationale: rationale.into(),
+        timestamp_ms,
+    }
+}
+
+#[tokio::test]
+async fn execution_plans_and_decision_records_are_versioned_append_only_and_never_rewritten() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let first = execution_plan(1, "first plan");
+    assert!(ai.put_execution_plan(&first).await.expect("first plan"));
+    assert!(!ai.put_execution_plan(&first).await.expect("same plan again"), "an identical repeated record is a no-op");
+    assert!(ai.put_execution_plan(&execution_plan(1, "changed")).await.is_err(), "a recorded revision is never rewritten");
+    assert_eq!(ai.execution_plan("plan-1", 1).await.expect("read"), Some(first.clone()));
+    assert_eq!(ai.execution_plan("plan-1", 2).await.expect("missing"), None);
+
+    let second = execution_plan(2, "second plan");
+    assert!(ai.put_execution_plan(&second).await.expect("second version"));
+    assert_eq!(ai.execution_plans("plan-1").await.expect("versions"), vec![first.clone(), second.clone()]);
+    assert_eq!(ai.latest_execution_plan("plan-1").await.expect("latest"), Some(second));
+    assert_eq!(ai.execution_plans("plan-2").await.expect("unknown"), Vec::new());
+
+    let later = decision("decision-2", "plan-1", 20, "second decision");
+    let earlier = decision("decision-1", "plan-1", 10, "first decision");
+    assert!(ai.put_decision_record(&later).await.expect("later"));
+    assert!(ai.put_decision_record(&earlier).await.expect("earlier"));
+    assert!(!ai.put_decision_record(&earlier).await.expect("same decision again"));
+    assert!(ai.put_decision_record(&decision("decision-1", "plan-1", 10, "changed")).await.is_err(), "a decision is never rewritten");
+    assert_eq!(ai.decision_record("decision-1").await.expect("read"), Some(earlier.clone()));
+    assert_eq!(ai.decision_record("nope").await.expect("missing"), None);
+    assert_eq!(ai.decision_records("plan-1").await.expect("log"), vec![earlier, later], "decision-time order, not insertion order");
+    assert!(ai.decision_records("plan-2").await.expect("no log").is_empty());
+
+    // The database itself refuses UPDATE and DELETE on both append-only tables.
+    let client = cfa4_store::ext::client(&store).await.expect("client");
+    for sql in [
+        "UPDATE ai.execution_plan SET plan = plan",
+        "DELETE FROM ai.execution_plan",
+        "UPDATE ai.decision_record SET record = record",
+        "DELETE FROM ai.decision_record",
+    ] {
+        assert!(client.batch_execute(sql).await.is_err(), "{sql}");
+    }
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.execution_plan").await, 2);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.decision_record").await, 2);
+
+    // Hostile input is refused before it reaches the database.
+    let mut bad_version = execution_plan(0, "x");
+    bad_version.plan_id = "unused".into();
+    assert!(ai.put_execution_plan(&bad_version).await.is_err(), "version 0");
+    let mut empty_plan = execution_plan(1, "x");
+    empty_plan.plan_id = String::new();
+    assert!(ai.put_execution_plan(&empty_plan).await.is_err(), "empty plan id");
+    let mut huge_plan = execution_plan(1, &"x".repeat(300_000));
+    huge_plan.plan_id = "huge".into();
+    assert!(ai.put_execution_plan(&huge_plan).await.is_err(), "oversized plan");
+    for bad in
+        [decision("", "plan-1", 1, "x"), decision("d", "", 1, "x"), decision("d", "plan-1", 1, &"x".repeat(5000)), decision("d", "plan-1", u64::MAX, "x")]
+    {
+        assert!(matches!(ai.put_decision_record(&bad).await, Err(StoreError::Query { .. })), "{bad:?}");
+    }
+    let mut huge_record = decision("d", "plan-1", 1, "x");
+    huge_record.inputs.insert("huge".into(), "x".repeat(300_000));
+    assert!(ai.put_decision_record(&huge_record).await.is_err(), "oversized decision record");
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.execution_plan").await, 2);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.decision_record").await, 2);
 }
 
 async fn job(ai: &AiStore, n: u32) -> String {

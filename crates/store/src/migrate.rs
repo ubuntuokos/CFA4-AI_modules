@@ -511,6 +511,48 @@ ALTER TABLE ai.model DROP CONSTRAINT model_model_key_check;
 ALTER TABLE ai.model ADD CONSTRAINT model_model_key_check CHECK (length(model_key) BETWEEN 1 AND 128);
 "#,
     },
+    Step {
+        version: 8,
+        // CFA4-AMPERITE-INTEGRATION-001 FINAL 3.4 F3 (D9): immutable, versioned AHTO execution
+        // plans and the decision log. Both are append-only: no UPDATE and no DELETE (a historical
+        // decision can never be rewritten); a new plan revision is a new (plan_id, plan_version)
+        // row. The decision record holds the structured inputs, chosen backend, rejected
+        // candidates, rationale and decision time; the plan row holds the full ExecutionPlan.
+        up: r#"
+CREATE TABLE ai.execution_plan (
+    plan_id text NOT NULL CHECK (length(plan_id) BETWEEN 1 AND 256),
+    plan_version integer NOT NULL CHECK (plan_version >= 1),
+    schema_version integer NOT NULL CHECK (schema_version >= 1),
+    plan jsonb NOT NULL CHECK (pg_column_size(plan) <= 262144),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (plan_id, plan_version)
+);
+CREATE INDEX execution_plan_recorded ON ai.execution_plan (recorded_at DESC, plan_id, plan_version DESC);
+CREATE FUNCTION ai.execution_plan_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.execution_plan is append-only'; END $$;
+CREATE TRIGGER execution_plan_append_only BEFORE UPDATE OR DELETE ON ai.execution_plan
+    FOR EACH ROW EXECUTE FUNCTION ai.execution_plan_append_only();
+CREATE TABLE ai.decision_record (
+    decision_id text PRIMARY KEY CHECK (length(decision_id) BETWEEN 1 AND 256),
+    plan_id text NOT NULL CHECK (length(plan_id) BETWEEN 1 AND 256),
+    chosen_backend text NOT NULL CHECK (length(chosen_backend) BETWEEN 1 AND 256),
+    record jsonb NOT NULL CHECK (pg_column_size(record) <= 262144),
+    decided_at_ms bigint NOT NULL CHECK (decided_at_ms >= 0),
+    recorded_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX decision_record_plan ON ai.decision_record (plan_id, decided_at_ms, decision_id);
+CREATE FUNCTION ai.decision_record_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.decision_record is append-only'; END $$;
+CREATE TRIGGER decision_record_append_only BEFORE UPDATE OR DELETE ON ai.decision_record
+    FOR EACH ROW EXECUTE FUNCTION ai.decision_record_append_only();
+"#,
+        down: r#"
+DROP TABLE ai.decision_record;
+DROP FUNCTION ai.decision_record_append_only();
+DROP TABLE ai.execution_plan;
+DROP FUNCTION ai.execution_plan_append_only();
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {
