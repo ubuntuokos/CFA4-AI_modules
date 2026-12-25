@@ -346,6 +346,18 @@ def tune_one(
     return run
 
 
+def measure_device(
+    args: argparse.Namespace, tasks: list[dict[str, str]], threads: int, work: Path, name: str, text: str
+) -> dict[str, Any]:
+    """One GPU. A card that cannot take the model is recorded, and the other cards are still measured."""
+    run = {"device": name, "description": text}
+    try:
+        return {**run, **measure(args, tasks, threads, work, name)}
+    except SystemExit as error:
+        print(f"  {text}: not measured ({str(error).splitlines()[0]})", flush=True)
+        return {**run, "threads": threads, "error": str(error), "answers": []}
+
+
 def tune(args: argparse.Namespace, threads: list[int], work: Path) -> list[dict[str, Any]]:
     runs = []
     wanted = set(args.settings.split(",")) if args.settings else NUMA_SETTINGS.keys() | OTHER_SETTINGS.keys()
@@ -495,9 +507,7 @@ def main() -> None:
                 result["runs"] = tune(args, threads, Path(work))
             elif devices:
                 result["runs"] = [
-                    {"device": name, "description": text, **measure(args, tasks, t, Path(work), name)}
-                    for name, text in devices
-                    for t in threads
+                    measure_device(args, tasks, t, Path(work), name, text) for name, text in devices for t in threads
                 ]
             else:
                 result["runs"] = [run(args, tasks, t, Path(work)) for t in threads]
