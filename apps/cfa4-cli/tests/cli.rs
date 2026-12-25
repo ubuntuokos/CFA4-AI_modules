@@ -410,3 +410,41 @@ fn export_with_missing_media_fails_unless_allowed() {
     assert!(String::from_utf8_lossy(&render.stderr).contains("still.png"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Run `serve` on the given request lines and return the replies by id.
+fn serve(args: &[&str], requests: &[Value]) -> std::collections::HashMap<u64, Value> {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_cfa4-cli"))
+        .arg("serve")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    for r in requests {
+        writeln!(stdin, "{r}").unwrap();
+    }
+    drop(stdin);
+    let out = child.wait_with_output().unwrap();
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter_map(|v| v["id"].as_u64().map(|id| (id, v)))
+        .collect()
+}
+
+fn exec(id: u64, command: &str, params: Value) -> Value {
+    json!({"id": id, "method": "engine.execute", "params": {"command": command, "params": params}})
+}
+
+/// The work log is off unless `serve --ctx-log` asks for it; with it (and no database) it lives in memory.
+#[test]
+fn serve_records_the_work_log_only_when_asked() {
+    let reqs = [exec(1, "ctx.get", json!({"id": "nothing-here"})), exec(2, "ctx.search", json!({"text": "ctx.get"}))];
+    let off = serve(&["--no-db"], &reqs);
+    assert_eq!(off[&2]["result"]["hits"].as_array().map(Vec::len), Some(0), "{:?}", off[&2]);
+    let on = serve(&["--no-db", "--ctx-log"], &reqs);
+    let r = &on[&2]["result"];
+    assert_eq!((r["hits"].as_array().map(Vec::len), &r["durable"]), (Some(1), &json!(false)), "{:?}", on[&2]);
+}

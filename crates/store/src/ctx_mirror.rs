@@ -9,8 +9,9 @@ use std::sync::mpsc::{RecvTimeoutError, SyncSender, TryRecvError, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use cfa4_ctx::LogEntry;
+use cfa4_ctx::{CtxBackend, LogEntry, LogError, MAX_RETENTION_DAYS, Query, Stats};
 
+use crate::ctx::CtxLogStore;
 use crate::{Store, StoreConfig, StoreError};
 
 /// Entries waiting for the writer thread.
@@ -166,6 +167,143 @@ fn run(
     }
 }
 
+/// How long a read waits for the database before the command reports that it is unavailable.
+const READ_TIMEOUT: Duration = Duration::from_secs(2);
+
+type Job = Box<dyn FnOnce(&tokio::runtime::Runtime, &CtxLogStore) + Send>;
+
+/// The durable work log as a [`CtxBackend`]: writes go through the write-behind [`CtxMirror`],
+/// reads and deletes through a worker thread with a time limit, so a command never waits for a
+/// slow or missing database for long and playback and rendering never wait at all.
+pub struct PgCtxLog {
+    mirror: CtxMirror,
+    jobs: SyncSender<Job>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+
+fn backend(e: impl std::fmt::Display) -> LogError {
+    LogError::Backend(e.to_string())
+}
+
+impl PgCtxLog {
+    /// Start the writer and the reader; waits at most `startup` for each. An error means there is
+    /// no durable log and the caller keeps a memory log.
+    pub fn start(config: StoreConfig, startup: Duration) -> Result<PgCtxLog, StoreError> {
+        let mirror = CtxMirror::start(config.clone(), startup)?;
+        let (jobs, rx) = sync_channel::<Job>(16);
+        let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), StoreError>>();
+        let worker = std::thread::Builder::new()
+            .name("cfa4-ctx-reader".into())
+            .spawn(move || {
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_loop(config, rx, ready_tx)));
+            })
+            .map_err(StoreError::unavailable)?;
+        match ready_rx.recv_timeout(startup) {
+            Ok(Ok(())) => Ok(PgCtxLog { mirror, jobs, worker: Some(worker) }),
+            Ok(Err(e)) => Err(e),
+            Err(_) => Err(StoreError::unavailable(std::io::Error::new(std::io::ErrorKind::TimedOut, "the work log reader did not start"))),
+        }
+    }
+
+    /// Entries dropped, batches refused: what the writer could not keep.
+    pub fn dropped(&self) -> u64 {
+        self.mirror.dropped()
+    }
+
+    /// Run `f` on the reader thread and wait for its answer, at most [`READ_TIMEOUT`].
+    fn ask<T: Send + 'static>(&self, f: impl FnOnce(&tokio::runtime::Runtime, &CtxLogStore) -> Result<T, StoreError> + Send + 'static) -> Result<T, LogError> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let job: Job = Box::new(move |rt, store| {
+            let _ = tx.send(f(rt, store));
+        });
+        self.jobs.try_send(job).map_err(|_| backend("the work log reader is busy or gone"))?;
+        match rx.recv_timeout(READ_TIMEOUT) {
+            Ok(r) => r.map_err(backend),
+            Err(_) => Err(backend("the database did not answer in time")),
+        }
+    }
+}
+
+fn read_loop(config: StoreConfig, rx: std::sync::mpsc::Receiver<Job>, ready: std::sync::mpsc::Sender<Result<(), StoreError>>) {
+    let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        Ok(rt) => rt,
+        Err(e) => {
+            let _ = ready.send(Err(StoreError::unavailable(e)));
+            return;
+        }
+    };
+    let store = match rt.block_on(Store::connect(&config)) {
+        Ok(s) => s.ctx_log(),
+        Err(e) => {
+            let _ = ready.send(Err(e));
+            return;
+        }
+    };
+    let _ = ready.send(Ok(()));
+    while let Ok(job) = rx.recv() {
+        job(&rt, &store);
+    }
+}
+
+impl Drop for PgCtxLog {
+    fn drop(&mut self) {
+        let (dead, _) = sync_channel(1);
+        drop(std::mem::replace(&mut self.jobs, dead));
+        if let Some(h) = self.worker.take() {
+            let start = std::time::Instant::now();
+            while !h.is_finished() && start.elapsed() < Duration::from_secs(2) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
+}
+
+impl CtxBackend for PgCtxLog {
+    fn record(&mut self, entry: LogEntry) -> Result<(), LogError> {
+        self.mirror.record(entry);
+        Ok(())
+    }
+
+    fn search(&self, q: &Query) -> Result<Vec<LogEntry>, LogError> {
+        let q = q.clone();
+        self.ask(move |rt, s| rt.block_on(s.search(&q)))
+    }
+
+    fn get(&self, id: &str) -> Result<LogEntry, LogError> {
+        let owned = id.to_owned();
+        self.ask(move |rt, s| rt.block_on(s.get(&owned)))?.ok_or_else(|| LogError::NotFound(id.to_owned()))
+    }
+
+    fn stats(&self, project_ref: &str) -> Result<Stats, LogError> {
+        let p = project_ref.to_owned();
+        let mut st = self.ask(move |rt, s| rt.block_on(s.stats(&p)))?;
+        st.dropped = self.mirror.dropped();
+        Ok(st)
+    }
+
+    fn purge(&mut self, project_ref: &str, before_ms: Option<i64>) -> Result<usize, LogError> {
+        let p = project_ref.to_owned();
+        self.ask(move |rt, s| rt.block_on(s.purge(&p, before_ms)))
+    }
+
+    fn set_retention(&mut self, project_ref: &str, days: Option<u32>) -> Result<(), LogError> {
+        if days.is_some_and(|d| !(1..=MAX_RETENTION_DAYS).contains(&d)) {
+            return Err(LogError::BadRetention);
+        }
+        let p = project_ref.to_owned();
+        self.ask(move |rt, s| rt.block_on(s.set_retention(&p, days)))
+    }
+
+    fn retention_days(&self, project_ref: &str) -> Result<u32, LogError> {
+        let p = project_ref.to_owned();
+        self.ask(move |rt, s| rt.block_on(s.retention_days(&p)))
+    }
+
+    fn expire(&mut self, now_ms: i64) -> Result<usize, LogError> {
+        self.ask(move |rt, s| rt.block_on(s.expire(now_ms)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use cfa4_ctx::{Level, Source};
@@ -215,6 +353,49 @@ mod tests {
         let config = StoreConfig { host: "/nonexistent/cfa4-socket".into(), connect_timeout_ms: 200, ..StoreConfig::default() };
         let t = std::time::Instant::now();
         assert!(CtxMirror::start(config, Duration::from_secs(10)).is_err());
+        assert!(t.elapsed() < Duration::from_secs(5));
+    }
+
+    #[tokio::test]
+    async fn the_durable_log_reads_and_writes_as_a_backend() {
+        let Some((_db, store)) = setup().await else { return };
+        let config = store.config.clone();
+        let (found, got, stats, purged, bad_retention, missing) = tokio::task::spawn_blocking(move || {
+            let mut log = PgCtxLog::start(config, Duration::from_secs(20)).expect("start");
+            log.record(entry(1, now_ms())).expect("record");
+            // the write is behind: wait until a read sees it
+            let mut q = cfa4_ctx::Query::new("/p/a.fcproj");
+            q.limit = 5;
+            let mut found = 0;
+            for _ in 0..100 {
+                found = log.search(&q).expect("search").len();
+                if found == 1 {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let id = "0190a000-0000-7000-8000-000000000001";
+            let got = log.get(id).expect("get").id;
+            let stats = log.stats("/p/a.fcproj").expect("stats").entries;
+            log.set_retention("/p/a.fcproj", Some(9)).expect("retention");
+            assert_eq!(log.retention_days("/p/a.fcproj").expect("days"), 9);
+            let bad_retention = log.set_retention("/p/a.fcproj", Some(0));
+            let missing = log.get("0190a000-0000-7000-8000-0000000000ff");
+            let purged = log.purge("/p/a.fcproj", None).expect("purge");
+            (found, got, stats, purged, bad_retention, missing)
+        })
+        .await
+        .expect("thread");
+        assert_eq!((found, got.as_str(), stats, purged), (1, "0190a000-0000-7000-8000-000000000001", 1, 1));
+        assert_eq!(bad_retention, Err(LogError::BadRetention));
+        assert!(matches!(missing, Err(LogError::NotFound(_))));
+    }
+
+    #[test]
+    fn without_a_server_there_is_no_durable_log_and_it_says_so_quickly() {
+        let config = StoreConfig { host: "/nonexistent/cfa4-socket".into(), connect_timeout_ms: 200, ..StoreConfig::default() };
+        let t = std::time::Instant::now();
+        assert!(PgCtxLog::start(config, Duration::from_secs(10)).is_err());
         assert!(t.elapsed() < Duration::from_secs(5));
     }
 }
