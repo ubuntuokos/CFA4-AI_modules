@@ -6,16 +6,19 @@
 # back end, no model. The donor's installers and prebuilt binaries are not used.
 #
 #   scripts/llm-engine/build.sh [--fork DIR] [--openset DIR] [--into DIR | --out DIR] [--env FILE] [--jobs N]
+#   scripts/llm-engine/build.sh --vulkan [...]   measurement build only (plan D21), never packaged
 #
 #   --fork DIR      a git checkout that has the pinned fork commit (offline build); default: fetched once
 #   --openset DIR   a git checkout that has the pinned openset-llm commit; default: fetched once
 #   --out DIR       where the staged tree goes (default: target/llm-engine-package); must not exist
+#   --vulkan        also build the Vulkan GPU back end, to compare the machine's cards with the CPU. Needs glslc,
+#                   libvulkan-dev and spirv-headers. Default --out: target/llm-engine-vulkan; no --into.
 #   --into DIR      add the files to the package tree DIR (usr/lib/cfa4/llm-engine, usr/share/doc/...)
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 envfile="$root/packaging/llm-engine-version.env"
-fork="" openset="" out="$root/target/llm-engine-package" into="" jobs="$(nproc)"
+fork="" openset="" out="" into="" jobs="$(nproc)" vulkan=OFF
 fail() { echo "error: $*" >&2; exit 1; }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -24,11 +27,18 @@ while [ $# -gt 0 ]; do
     --out) out="${2:?--out needs a directory}"; shift 2 ;;
     --into) into="${2:?--into needs a directory}"; shift 2 ;;
     --env) envfile="${2:?--env needs a file}"; shift 2 ;;
+    --vulkan) vulkan=ON; shift ;;
     --jobs) jobs="${2:?--jobs needs a number}"; shift 2 ;;
-    -h | --help) sed -n '3,14p' "$0"; exit 0 ;;
+    -h | --help) sed -n '3,18p' "$0"; exit 0 ;;
     *) fail "unknown argument: $1" ;;
   esac
 done
+[[ "$vulkan" == OFF || -z "$into" ]] || fail "a --vulkan build is for measuring only; it cannot go --into a package"
+[[ "$vulkan" == OFF ]] || command -v glslc >/dev/null || fail "glslc is required for --vulkan"
+if [[ -z "$out" ]]; then
+  out="$root/target/llm-engine-package"
+  [[ "$vulkan" == OFF ]] || out="$root/target/llm-engine-vulkan"
+fi
 for tool in git tar sha256sum cmake c++ find; do command -v "$tool" >/dev/null || fail "$tool is required"; done
 [[ -r "$envfile" ]] || fail "cannot read $envfile"
 pin() { local line; line="$(grep -E "^$1=" "$envfile" | tail -n 1 || true)"; [[ -n "$line" ]] || fail "$envfile has no $1"; printf '%s' "${line#*=}"; }
@@ -80,7 +90,7 @@ cmake -S "$src" -B "$work/build" \
   "-DCMAKE_C_FLAGS=$map" "-DCMAKE_CXX_FLAGS=$map" \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON "-DCMAKE_INSTALL_RPATH=\$ORIGIN" \
   -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_CCACHE=OFF \
-  -DGGML_CUDA=OFF -DGGML_VULKAN=OFF -DGGML_RPC=OFF -DGGML_BLAS=OFF \
+  -DGGML_CUDA=OFF "-DGGML_VULKAN=$vulkan" -DGGML_RPC=OFF -DGGML_BLAS=OFF \
   -DLLAMA_BUILD_NUMBER=0 "-DLLAMA_BUILD_COMMIT=${commit:0:7}" \
   -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TOOLS=ON -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_TESTS=OFF \
   -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_OPENSSL=OFF \

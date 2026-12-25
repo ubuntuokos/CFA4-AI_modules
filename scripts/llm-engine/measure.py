@@ -130,13 +130,15 @@ class UnixConnection(http.client.HTTPConnection):
 
 
 class Engine:
-    def __init__(self, binary: Path, model: Path, threads: int, context: int, work: Path) -> None:
+    def __init__(self, binary: Path, model: Path, threads: int, context: int, work: Path, device: str = "") -> None:
         self.socket = str(work / "engine.sock")
         Path(self.socket).unlink(missing_ok=True)  # a stopped engine leaves it behind, and bind then fails
         self.log = work / f"engine-{threads}.log"
         self.key = secrets.token_hex(32)
         env = {"LLAMA_API_KEY": self.key, "CUDA_VISIBLE_DEVICES": "", "LLAMA_RESUME": "0"}
-        args = [str(binary), "-m", str(model), "--host", self.socket, "--no-webui", "-ngl", "0"]
+        env.update(vulkan_env())
+        args = [str(binary), "-m", str(model), "--host", self.socket, "--no-webui", "-ngl", "999" if device else "0"]
+        args += ["--device", device] if device else []
         args += ["-c", str(context), "-t", str(threads), "--cache-ram", "0"]
         args += ["--log-verbosity", "4"]  # for the system_info line; the log stays in the temporary folder
         with self.log.open("wb") as log:
@@ -177,6 +179,13 @@ class Engine:
                 return [f[0].strip() for f in flags if len(f) == 2 and f[1].strip() == "1"]
         return []
 
+    def offloaded(self) -> str | None:
+        """What the engine says it put on the GPU, e.g. "offloaded 33/33 layers to GPU"."""
+        for line in self.log.read_text(encoding="utf-8", errors="replace").splitlines():
+            if "offloaded" in line and "layers to GPU" in line:
+                return line[line.index("offloaded") :].strip()
+        return None
+
     def peak_rss_mb(self) -> int | None:
         text = first_line(f"/proc/{self.process.pid}/status", "VmHWM")
         return int(text.split()[0]) // 1024 if text else None
@@ -214,6 +223,22 @@ class Engine:
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.wait()
+
+
+def vulkan_env() -> dict[str, str]:
+    """The one variable passed through to the engine: it lets a test name a software Vulkan device."""
+    value = os.environ.get("GGML_VK_VISIBLE_DEVICES")
+    return {} if value is None else {"GGML_VK_VISIBLE_DEVICES": value}
+
+
+def vulkan_devices(engine: Path) -> list[tuple[str, str]]:
+    """The GPUs a --vulkan build sees, as (device id, description)."""
+    env = {"CUDA_VISIBLE_DEVICES": "", **vulkan_env()}
+    run = subprocess.run(
+        [str(engine), "--list-devices"], env=env, capture_output=True, text=True, timeout=120, check=False
+    )
+    lines = (line.strip().split(":", 1) for line in run.stdout.splitlines())
+    return [(p[0], p[1].strip()) for p in lines if len(p) == 2 and p[0].startswith("Vulkan")]
 
 
 def start_load(processes: int) -> list[subprocess.Popen[bytes]]:
@@ -260,8 +285,10 @@ def sampling_check(args: argparse.Namespace, tasks: list[dict[str, str]], thread
         engine.stop()
 
 
-def measure(args: argparse.Namespace, tasks: list[dict[str, str]], threads: int, work: Path) -> dict[str, Any]:
-    engine = Engine(args.engine, args.model, threads, args.context, work)
+def measure(
+    args: argparse.Namespace, tasks: list[dict[str, str]], threads: int, work: Path, device: str = ""
+) -> dict[str, Any]:
+    engine = Engine(args.engine, args.model, threads, args.context, work, device)
     try:
         load_s = engine.wait_ready(args.load_timeout)
         answers = []
@@ -281,6 +308,7 @@ def measure(args: argparse.Namespace, tasks: list[dict[str, str]], threads: int,
             "threads": threads,
             "load_s": round(load_s, 1),
             "cpu_features": engine.cpu_features(),
+            "offloaded": engine.offloaded(),
             "peak_rss_mb": engine.peak_rss_mb(),
             "same_answer_twice": "error" not in repeat and repeat["text"] == answers[0]["text"],
             "long_input": {k: v for k, v in long.items() if k != "text"},
@@ -309,6 +337,11 @@ def main() -> None:
         help="only compare sampling and thinking settings on the tasks (answers for judging, no speed run)",
     )
     parser.add_argument("--busy", type=int, default=0, help="keep this many CPUs busy with other work while measuring")
+    parser.add_argument(
+        "--gpu",
+        action="store_true",
+        help="measure every GPU the engine sees, one at a time (needs build.sh --vulkan and its --engine)",
+    )
     args = parser.parse_args()
     args.engine = args.engine.resolve()
     if not args.engine.is_file():
@@ -318,6 +351,11 @@ def main() -> None:
     threads = [int(t) for t in args.threads.split(",") if t.strip().isdigit() and int(t) > 0]
     if not threads:
         fail("--threads needs positive numbers")
+    if args.gpu and args.sampling_check:
+        fail("--gpu and --sampling-check are separate runs")
+    devices = vulkan_devices(args.engine.resolve()) if args.gpu else []
+    if args.gpu and not devices:
+        fail("this engine sees no Vulkan GPU; build it with build.sh --vulkan and check the driver")
     tasks = json.loads(args.prompts.read_text(encoding="utf-8")) if args.prompts else TASKS
     if not tasks:
         fail("the prompt list is empty")
@@ -347,7 +385,14 @@ def main() -> None:
         run = sampling_check if args.sampling_check else measure
         load = start_load(max(args.busy, 0))
         try:
-            result["runs"] = [run(args, tasks, t, Path(work)) for t in threads]
+            if devices:
+                result["runs"] = [
+                    {"device": name, "description": text, **measure(args, tasks, t, Path(work), name)}
+                    for name, text in devices
+                    for t in threads
+                ]
+            else:
+                result["runs"] = [run(args, tasks, t, Path(work)) for t in threads]
         finally:
             for process in load:
                 process.kill()
@@ -359,7 +404,7 @@ def main() -> None:
     for run in result["runs"]:
         for a in run["answers"]:
             lines += [
-                f"## {a['id']} ({run['threads']} szál, {a.get('variant', 'alap')}, {a.get('finish_reason')})",
+                f"## {a['id']} ({run.get('description', 'CPU')}, {run['threads']} szál, {a.get('variant', 'alap')}, {a.get('finish_reason')})",
                 "",
                 f"Kérés: {a['prompt']}",
                 "",
