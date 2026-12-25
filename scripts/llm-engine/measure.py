@@ -22,6 +22,7 @@ import json
 import os
 import platform
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
@@ -61,6 +62,38 @@ TASKS: list[dict[str, str]] = [
         "prompt": "Javítsd ki a helyesírási és nyelvtani hibákat: „A vágó aszt mondta hogy a klippeket még ma "
         "este el küldi a rendezönek.”",
     },
+]
+
+
+# The tuning settings of the plan (10.3, H11-H13): name -> (command put before the engine, extra engine arguments).
+# The NUMA ones are measured at every thread count, the others at the first one only.
+NUMA_SETTINGS: dict[str, tuple[list[str], list[str]]] = {
+    "alap": ([], []),
+    "numa-distribute": ([], ["--numa", "distribute"]),
+    "numa-isolate": ([], ["--numa", "isolate"]),
+    "numa-interleave": (["numactl", "--interleave=all"], []),
+}
+OTHER_SETTINGS: dict[str, tuple[list[str], list[str]]] = {
+    "kv-q8": ([], ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]),
+    "cache-reuse": ([], ["--cache-reuse", "256"]),
+    "ngram": ([], ["--spec-type", "ngram-mod"]),
+}
+
+# Editing tasks: most of the answer repeats the input, which is where speculative decoding can help.
+_DRAFT = (
+    "A forgatás reggel hétkor kezdődött a Duna-parton, de az eső miatt a második jelenetet csak délután vették "
+    "fel. A hangmérnök szerint a szél zaja miatt utószinkron kell, a rendező pedig a harmadik felvételt "
+    "választotta. A vágó még ma este elküldi az első változatot, hogy holnap reggel meg lehessen nézni."
+)
+EDIT_TASKS: list[dict[str, str]] = [
+    {
+        "id": "javitas",
+        "prompt": "Javítsd ki a hibákat, és írd le a teljes javított szöveget:\n\n"
+        + _DRAFT.replace("elküldi", "el küldi")
+        .replace("kezdődött", "kezdödött")
+        .replace("szerint a", "szerint hogy a"),
+    },
+    {"id": "atiras", "prompt": "Írd át múlt időből jelen időbe, a többi szót hagyd meg:\n\n" + _DRAFT},
 ]
 
 
@@ -130,7 +163,17 @@ class UnixConnection(http.client.HTTPConnection):
 
 
 class Engine:
-    def __init__(self, binary: Path, model: Path, threads: int, context: int, work: Path, device: str = "") -> None:
+    def __init__(
+        self,
+        binary: Path,
+        model: Path,
+        threads: int,
+        context: int,
+        work: Path,
+        device: str = "",
+        prefix: list[str] | None = None,
+        extra: list[str] | None = None,
+    ) -> None:
         self.socket = str(work / "engine.sock")
         Path(self.socket).unlink(missing_ok=True)  # a stopped engine leaves it behind, and bind then fails
         self.log = work / f"engine-{threads}.log"
@@ -141,8 +184,11 @@ class Engine:
         args += ["--device", device] if device else []
         args += ["-c", str(context), "-t", str(threads), "--cache-ram", "0"]
         args += ["--log-verbosity", "4"]  # for the system_info line; the log stays in the temporary folder
+        args += extra or []
         with self.log.open("wb") as log:
-            self.process = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            self.process = subprocess.Popen(
+                (prefix or []) + args, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log
+            )
 
     def request(self, method: str, path: str, body: dict[str, Any] | None, timeout: float) -> tuple[int, Any]:
         connection = UnixConnection(self.socket, timeout)
@@ -214,6 +260,7 @@ class Engine:
             "completion_tokens": answer.get("usage", {}).get("completion_tokens"),
             "prompt_tokens_per_s": timings.get("prompt_per_second"),
             "generated_tokens_per_s": timings.get("predicted_per_second"),
+            "timings": timings,
         }
 
     def stop(self) -> None:
@@ -262,6 +309,51 @@ VARIANTS: dict[str, dict[str, Any]] = {
     "homerseklet-0.7": {"temperature": 0.7},
     "ismetlesbuntetes-1.1": {"repeat_penalty": 1.1},
 }
+
+
+def drop_page_cache(path: Path) -> None:
+    """Forgets the cached pages of the model, so a NUMA setting decides again where they are placed."""
+    with path.open("rb") as f:
+        os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+
+
+def tune_one(
+    args: argparse.Namespace, threads: int, work: Path, name: str, prefix: list[str], extra: list[str]
+) -> dict[str, Any]:
+    """One setting: the editing tasks, then a long input twice with the same beginning and another question."""
+    run: dict[str, Any] = {"setting": name, "threads": threads, "command_prefix": prefix, "arguments": extra}
+    if prefix and not shutil.which(prefix[0]):
+        return {**run, "skipped": f"{prefix[0]} is not installed", "answers": []}
+    drop_page_cache(args.model)
+    engine = Engine(args.engine, args.model, threads, args.context, work, prefix=prefix, extra=extra)
+    try:
+        run["load_s"] = round(engine.wait_ready(args.load_timeout), 1)
+        run["answers"] = [
+            {"id": t["id"], "variant": name, "prompt": t["prompt"], **engine.chat(t["prompt"], 512, args.timeout)}
+            for t in EDIT_TASKS
+        ]
+        first = long_prompt(args.long_words)
+        for key, question in (("long_input", ""), ("same_beginning", "\n\nHány villamos halad el? Egy szóval.")):
+            reply = engine.chat(first + question, 64, args.timeout)
+            run[key] = {k: v for k, v in reply.items() if k != "text"}
+        run["peak_rss_mb"] = engine.peak_rss_mb()
+    except SystemExit as error:  # this setting does not start: record it and go on with the rest
+        run.update({"error": str(error), "answers": []})
+    finally:
+        engine.stop()
+    return run
+
+
+def tune(args: argparse.Namespace, threads: list[int], work: Path) -> list[dict[str, Any]]:
+    runs = []
+    plan = [(t, n, s) for t in threads for n, s in NUMA_SETTINGS.items()]
+    plan += [(threads[0], n, s) for n, s in OTHER_SETTINGS.items()]
+    for count, (t, name, (prefix, extra)) in enumerate(plan, 1):
+        started = time.monotonic()
+        runs.append(tune_one(args, t, work, name, prefix, extra))
+        note = runs[-1].get("skipped") or ("failed" if "error" in runs[-1] else "done")
+        print(f"  {count}/{len(plan)} {name}, {t} threads: {note}, {time.monotonic() - started:.0f} s", flush=True)
+    return runs
 
 
 def sampling_check(args: argparse.Namespace, tasks: list[dict[str, str]], threads: int, work: Path) -> dict[str, Any]:
@@ -342,6 +434,11 @@ def main() -> None:
         action="store_true",
         help="measure every GPU the engine sees, one at a time (needs build.sh --vulkan and its --engine)",
     )
+    parser.add_argument(
+        "--tune",
+        action="store_true",
+        help="compare NUMA, cache and speculative settings (run it with all CPUs: CFA4_MIN_CPUS=<count>)",
+    )
     args = parser.parse_args()
     args.engine = args.engine.resolve()
     if not args.engine.is_file():
@@ -353,6 +450,8 @@ def main() -> None:
         fail("--threads needs positive numbers")
     if args.gpu and args.sampling_check:
         fail("--gpu and --sampling-check are separate runs")
+    if args.tune and (args.gpu or args.sampling_check):
+        fail("--tune is a separate run")
     devices = vulkan_devices(args.engine.resolve()) if args.gpu else []
     if args.gpu and not devices:
         fail("this engine sees no Vulkan GPU; build it with build.sh --vulkan and check the driver")
@@ -385,7 +484,9 @@ def main() -> None:
         run = sampling_check if args.sampling_check else measure
         load = start_load(max(args.busy, 0))
         try:
-            if devices:
+            if args.tune:
+                result["runs"] = tune(args, threads, Path(work))
+            elif devices:
                 result["runs"] = [
                     {"device": name, "description": text, **measure(args, tasks, t, Path(work), name)}
                     for name, text in devices
