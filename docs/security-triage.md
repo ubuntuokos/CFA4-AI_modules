@@ -1,6 +1,6 @@
 # Statikus elemzés: találatok kezelése (hamis pozitívok)
 
-Érvényes a `cfa4-gate`, a `cfa4-security` és a `codeql` eredményeire. Terv: [`docs/plans/CFA4-FEJLESZTESI-ELLENOR-001-VEGLEGES-2026-12-11.md`](plans/CFA4-FEJLESZTESI-ELLENOR-001-VEGLEGES-2026-12-11.md).
+Érvényes a `cfa4-gate`, a `cfa4-security` és a `codeql` eredményeire. Terv: [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FEJLESZTESI-ELLENOR-001-VEGLEGES-2026-12-11.md`](plans/CFA4-FEJLESZTESI-ELLENOR-001-VEGLEGES-2026-12-11.md).
 
 ## Állapotok
 - **FAIL**: egy blokkoló ellenőrzés bukott. A PR nem olvasztható be.

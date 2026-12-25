@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Packaging of CFA4's ONNX worker (docs/plans/CFA4-AI-ONNX-WORKER-001.md, 7.2 and X6).
+# Packaging of CFA4's ONNX worker (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-AI-ONNX-WORKER-001.md, 7.2 and X6).
 # Stages the built `cfa4-ai-onnx-worker` and, when asked, the CPU ONNX Runtime library, then writes a deterministic
 # tar.gz and (with dpkg-deb) two .debs: "cfa4-onnx-worker" (the worker alone; it installs and starts without the
 # library) and "cfa4-onnxruntime" (the pinned CPU library, MIT, only with --runtime). CUDA, TensorRT and MIGraphX

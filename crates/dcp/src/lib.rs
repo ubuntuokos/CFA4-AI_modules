@@ -1,4 +1,4 @@
-//! Digital Cinema Package documents (DCP-02 of `docs/plans/DCP-VALIDATION-2026-10-27.md`): the
+//! Digital Cinema Package documents (DCP-02 of `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/DCP-VALIDATION-2026-10-27.md`): the
 //! asset map (SMPTE ST 429-9, Interop `PROTO-ASDCP-AM`), the packing list (ST 429-8,
 //! `PROTO-ASDCP-PKL`), the composition playlist (ST 429-7, `PROTO-ASDCP-CPL`, with the ST 429-10 /
 //! 437-Y stereoscopic picture, ST 429-16 composition metadata and other extension assets) and the

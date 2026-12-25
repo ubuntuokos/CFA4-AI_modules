@@ -9,7 +9,7 @@
 //! sequences, unknown generators) is listed in the [`Report`]; it never makes the import fail.
 //!
 //! Facts about the format are those confirmed in
-//! `docs/plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001-SC5-0-REPORT.md`:
+//! `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001-SC5-0-REPORT.md`:
 //! - a clock value `HH:MM:SS.mmm` is read as `floor(fps·h·3600) + floor(fps·min·60) +
 //!   lrint(fps·s)` frames (T3), a plain number is a frame count;
 //! - `in` / `out` of an `entry` are frame indices and `out` is the last frame included, so the

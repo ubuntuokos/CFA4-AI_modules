@@ -42,7 +42,7 @@ A Qt a `surfaceAction` eseményt a `MainWindow.run_surface_action` kezeli (`pyth
 
 `Binding` három mező: `control`, `command`, `params` (`control_surfaces.rs` 181–190. sor). Egy eszközön vezérlőnként egy kötés (`35`. sor: „one per control”). `action` a kötést adja vissza, ha a felületek és az eszköz engedélyezve van (`303–311`. sor). `clamp` a későbbi, azonos vezérlőre mutató kötést eldobja, és eszközönként `MAX_BINDINGS = 512` kötésnél vág (`178–179`., `416–424`. sor).
 
-A séma `context` mezője a kötésobjektumban van, alapértéke `"global"` (`docs/plans/CFA4-CONTROL-SURFACE-PROFILE-SCHEMA.json` 558–561. sor). A Rust `Binding` ezt a mezőt nem olvassa. A profilrétegek sorrendje a F0 spec 8. fejezete: beépített, majd felhasználói, majd projektprofil, vezérlőnkénti felülírással (`docs/plans/CFA4-CONTROL-SURFACE-F0-TECHNICAL-SPEC.md` 181–188. sor). N-06 ezt 2026-11-16-án lezárta (a spec 243. sora).
+A séma `context` mezője a kötésobjektumban van, alapértéke `"global"` (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-PROFILE-SCHEMA.json` 558–561. sor). A Rust `Binding` ezt a mezőt nem olvassa. A profilrétegek sorrendje a F0 spec 8. fejezete: beépített, majd felhasználói, majd projektprofil, vezérlőnkénti felülírással (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-F0-TECHNICAL-SPEC.md` 181–188. sor). N-06 ezt 2026-11-16-án lezárta (a spec 243. sora).
 
 A séma gyökerén `additionalProperties: false` áll (séma 16. sor), `version` minimuma 1 (21–24. sor). A `surface_profile.rs` 7. sora: magasabb `version` érintetlen marad.
 
@@ -76,11 +76,11 @@ A jog és a shuttle nem a `Binding`-en megy: `motion` a profil táblájából `p
 
 `SurfaceInput` (`191–237`. sor): `Button { control, pressed }`, `Absolute`, `Relative`, `Jog`, `Shuttle`, `Touch`, `ProgramChange`, `PitchBend`, `SysEx`, `Raw`. Gesztusváltozat nincs. A `Button` csak lenyomást és felengedést ismer.
 
-**MG0 döntés a névről (javaslat):** a `GESTURE` nem új protokoll. A felismert gesztus új `SurfaceInput`-változat. A Qt-ból érkező mutató, amely Waylanden nem eszköz (lásd 4. fejezet), új protokollváltozat: `Pointer`. Az evdev-út a meglévő `Hid` + `ControlId::Evdev` marad. A pontos típusok a 9. fejezetben vannak. István hagyja jóvá, mielőtt a modellcrate változik; az a CFA4-CONTROL-SURFACE-001 közös modellje (a HW-illesztés Q3 mintája: `docs/plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md` 42. sor).
+**MG0 döntés a névről (javaslat):** a `GESTURE` nem új protokoll. A felismert gesztus új `SurfaceInput`-változat. A Qt-ból érkező mutató, amely Waylanden nem eszköz (lásd 4. fejezet), új protokollváltozat: `Pointer`. Az evdev-út a meglévő `Hid` + `ControlId::Evdev` marad. A pontos típusok a 9. fejezetben vannak. István hagyja jóvá, mielőtt a modellcrate változik; az a CFA4-CONTROL-SURFACE-001 közös modellje (a HW-illesztés Q3 mintája: `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md` 42. sor).
 
 ### 1.4 Event Fabric
 
-Az ADR 11. döntése: a surface-események a folyamatban maradnak; a fabricre legfeljebb audit- vagy eszközállapot-esemény kerülhet, külön döntéssel (`ADR-0012` 68–69. sor). Az Event Fabric illesztés E10 pontja a motor belső eseményeit a folyamatban hagyja (`docs/plans/CFA4-EVENT-FABRIC-001-1.0-CFA4-ILLESZTES.md` 24. sor). A gesztus ugyanide tartozik (GDR-22). Ehhez a fabric kódjához ez az audit nem nyúl.
+Az ADR 11. döntése: a surface-események a folyamatban maradnak; a fabricre legfeljebb audit- vagy eszközállapot-esemény kerülhet, külön döntéssel (`ADR-0012` 68–69. sor). Az Event Fabric illesztés E10 pontja a motor belső eseményeit a folyamatban hagyja (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-EVENT-FABRIC-001-1.0-CFA4-ILLESZTES.md` 24. sor). A gesztus ugyanide tartozik (GDR-22). Ehhez a fabric kódjához ez az audit nem nyúl.
 
 ## 2. Hold és kombináció: hatás a MIDI- és HID-kötésekre
 
@@ -106,7 +106,7 @@ A kezesség a ShuttlePRO-ra és a MIDI-re nem terjed ki: a gombokat sorszám (`b
 
 ## 3. ShuttlePRO és a CS-8 evdev
 
-A CS-8 a 2026-11-20-i megvalósítás: hidraw elsődleges, evdev tartalék (`docs/plans/CFA4-CONTROL-SURFACE-HID-EVALUATION.md` 20–26. sor; `docs/hardware-parity.md` 96. sor). Grab nincs (a HID-értékelés 26. sora). Az ADR a hidapi-t, a libusb-t és a saját ioctl-t elutasítja (`ADR-0012` 48–49. és 98. sor).
+A CS-8 a 2026-11-20-i megvalósítás: hidraw elsődleges, evdev tartalék (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-HID-EVALUATION.md` 20–26. sor; `docs/hardware-parity.md` 96. sor). Grab nincs (a HID-értékelés 26. sora). Az ADR a hidapi-t, a libusb-t és a saját ioctl-t elutasítja (`ADR-0012` 48–49. és 98. sor).
 
 `crates/surface/Cargo.toml` 12–19. sor: függőség `cfa4-surface-model`, `serde`, `alsa` 0.9, `rustix` 1 (`event`, `fs`). Az `evdev` és az `udev` crate nincs behúzva.
 
@@ -199,7 +199,7 @@ Helyi menü a `python/cfa4_qt` alatt (2026-11-23, `contextMenuEvent` vagy `custo
 
 A `python/cfa4_qt` alatt `RightToLeft`, `setLayoutDirection` és `isRightToLeft` találat nincs. A szövegtördelő külön, a `crates/text` `Direction::RightToLeft` kapcsolója (`crates/text/src/layout.rs` 338. sor); ez nem a Qt-ablak iránya.
 
-A Kdenlive-terv K53 pontja középső gombos görgetést ír az idővonalra (`docs/plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md` 150. és 595. sor). Az a terv másik projekt. Ütközésként feljegyezve, kódja ehhez az audithoz nem készül.
+A Kdenlive-terv K53 pontja középső gombos görgetést ír az idővonalra (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md` 150. és 595. sor). Az a terv másik projekt. Ütközésként feljegyezve, kódja ehhez az audithoz nem készül.
 
 ## 6. Evdev jogosultság és biztonság
 
@@ -518,7 +518,7 @@ Ismert korlátok (az eredeti MG5-jelentés szerint, változatlanok): a jobb vagy
 
 ### 12.4 MG6 tulajdonosi döntések (2026-12-01)
 
-Horváth István, 2026-12-01 (Europe/Budapest), az MG6 döntési pontjaira. A részletek és a bizonyítékok: `docs/plans/CFA4-CONTROL-SURFACE-GESTURE-001-MG6-VALIDACIO.md`, 5. fejezet.
+Horváth István, 2026-12-01 (Europe/Budapest), az MG6 döntési pontjaira. A részletek és a bizonyítékok: `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-GESTURE-001-MG6-VALIDACIO.md`, 5. fejezet.
 
 | # | Döntés | Állapot |
 |---|---|---|
@@ -586,7 +586,7 @@ Ez a munkamenet felhős Linux, KDE nélkül. A `plasmashell` és a `weston` ninc
 | Forrás | Azonosító |
 |---|---|
 | CFA4 `main` | `3cdd81bc5ad3d981295fdb1b0c9d05f1652cbddd` |
-| Gesztusterv | `329ff31e5ec0325274ed521db9b69f8b3d2b9fd3` a `docs/cfa4-control-surface-gesture-001-plan` ágon, <https://github.com/ubuntuokos/CinemaFundArchitecture4/blob/329ff31e5ec0325274ed521db9b69f8b3d2b9fd3/docs/plans/CFA4-CONTROL-SURFACE-GESTURE-001-1.1.md> |
+| Gesztusterv | `329ff31e5ec0325274ed521db9b69f8b3d2b9fd3` a `docs/cfa4-control-surface-gesture-001-plan` ágon, <https://github.com/ubuntuokos/CinemaFundArchitecture4/blob/329ff31e5ec0325274ed521db9b69f8b3d2b9fd3/https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-GESTURE-001-1.1.md> |
 | Qt 6.10.2 | tag `v6.10.2`, `qnamespace.h`, `qnamespace.qdoc`, `qwaylandinputdevice.cpp`, `qxcbconnection.cpp` |
 | Linux bemeneti kódok | `torvalds/linux` tag `v6.12`, `include/uapi/linux/input-event-codes.h` |
 | Wayland | `wayland` `main`, `protocol/wayland.xml` 2004–2006. és 2249–2269. sor |

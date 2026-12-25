@@ -20,5 +20,5 @@ properties only through the `Host` trait.
 
 Origin: ported from the EC-donor (#11) expression crate, MIT OR Apache-2.0 (`LICENSE-MIT`,
 `LICENSE-APACHE`; register row in [`docs/licensing.md`](../../docs/licensing.md) §5). Audit and
-decision: [`CFA4-VFX-001-VFX-4-EXPRESSION-CORE-AUDIT.md`](../../docs/plans/CFA4-VFX-001-VFX-4-EXPRESSION-CORE-AUDIT.md).
+decision: [`CFA4-VFX-001-VFX-4-EXPRESSION-CORE-AUDIT.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-VFX-001-VFX-4-EXPRESSION-CORE-AUDIT.md).
 Dependency: `boa_engine` 0.22 (`Unlicense OR MIT`).

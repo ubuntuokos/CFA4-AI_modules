@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """No CFA4 package carries or starts the egui editor (owner decisions 2026-11-12 and 2026-11-14,
-docs/plans/CFA4-QT6-FINISH-001.md Q4.3).
+https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md Q4.3).
 
 Static checks of the packaging sources; the installer, AppRun and the package audits exercise the
 same rule at run time (test_install.py, test_stage_pyside6.py, scripts/release/test_four_formats.py).

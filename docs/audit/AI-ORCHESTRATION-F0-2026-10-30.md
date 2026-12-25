@@ -107,7 +107,7 @@ Hash-ek és a tárolóbeli példányok változtatásai: `docs/development/ai-orc
 | F0-01 | rustup a v1 alatt letöltötte az 1.97.1 eszköztárat a célgépen | v1 | Lezárva: a tulajdonos döntése szerint marad |
 
 **I-02 következménye (VERIFIED, sandbox):** a `main` (`973a73e`) a `python/tests/test_independence.py::test_no_upstream_brand_in_repository`
-tesztet **elbuktatja**: a #335 két fájlja (`docs/plans/CFA4-SUPERPOWERS-COST-001.md` 20. sor,
+tesztet **elbuktatja**: a #335 két fájlja (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SUPERPOWERS-COST-001.md` 20. sor,
 `docs/development/superpowers-policy.md` 14. sor) visszahozta az upstream márkanevet.
 Futtatás: `python3 -m pytest -q python/tests/test_independence.py` → 1 failed, 3 passed
 (Ubuntu 24.04.5, Python 3.13.18). A helyben, a CI-ben rögzített verziókkal (ruff 0.17.2) futtatott lépés ezen felül 2 ruff-hibát is mutat a #335 két Python-fájljában. A tulajdonos kérésére mindkettőt külön PR javítja: **#344**. Átadás a gazdának: **#346**. A Qt GUI-tesztek tulajdonosi döntés szerint (2026-10-30) nem beolvasztási feltételek, amíg a Qt6 GUI nincs kész.

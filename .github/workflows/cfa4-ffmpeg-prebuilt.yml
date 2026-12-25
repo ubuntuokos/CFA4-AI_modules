@@ -8,7 +8,7 @@ name: CFA4 prebuilt FFmpeg (GitHub prerelease)
 # shared libraries, never --enable-nonfree, no patent-restricted x264/x265; ADR 0005 step 4),
 # installed in /opt/cfa4/ffmpeg-VERSION with its licences and BUILDINFO (source URL, SHA-256 and
 # configure flags), for two hosts. The version, the release tag and the archives' hashes are pinned
-# in packaging/ffmpeg-version.env (docs/plans/CFA4-FFMPEG-9.1-001.md, R1):
+# in packaging/ffmpeg-version.env (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FFMPEG-9.1-001.md, R1):
 #   - Ubuntu 26.04 (the CFA4 target; CI and packaging);
 #   - Ubuntu 24.04 (the cloud development containers).
 #

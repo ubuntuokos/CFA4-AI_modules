@@ -1,7 +1,7 @@
 # cfa4-st2110
 
 Clean-room SMPTE ST 2110 essence formats for the CFA4 live studio, phase **T0** of the ST 2110
-addendum to CFA4-LIVE-STUDIO-001 (`docs/plans/CFA4-LIVE-STUDIO-001-ST2110.md`), the clock part of phase **T1**, and the **T1b** refinements (traceable clock, `TSMODE`, SDP checker). Layer L0:
+addendum to CFA4-LIVE-STUDIO-001 (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-LIVE-STUDIO-001-ST2110.md`), the clock part of phase **T1**, and the **T1b** refinements (traceable clock, `TSMODE`, SDP checker). Layer L0:
 depends only on `thiserror`. No `unsafe`, no sockets, clocks or threads; the network phases (T1+)
 build on it. Written from the public SMPTE and IETF documents (plan D8). GStreamer is used only
 as an external test oracle (`tests/gst_oracle.rs`).

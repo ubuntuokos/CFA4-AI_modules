@@ -1,4 +1,4 @@
-//! Fidelity tiers (docs/plans/CFA4-PARITY-G7, R4–R6): how faithful a present item is.
+//! Fidelity tiers (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-PARITY-G7-2026-11-20.md, R4–R6): how faithful a present item is.
 //!
 //! A label match says an item *exists*; it says nothing about whether it behaves like the reference
 //! (that is gap G1, behaviour tests). The tier is a separate, committed annotation, keyed by our own

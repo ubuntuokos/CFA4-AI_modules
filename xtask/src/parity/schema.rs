@@ -1,4 +1,4 @@
-//! The committed reference format (schema 1) and its checks (docs/plans/CFA4-PARITY-G7, R7, R8).
+//! The committed reference format (schema 1) and its checks (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-PARITY-G7-2026-11-20.md, R7, R8).
 //!
 //! ```json
 //! {"schema": 1, "area": "menus", "outOfScope": ["Window ▸ Workspaces"],

@@ -1,6 +1,6 @@
 # Magnitude inference runtime (optional, experimental)
 
-Status: **In Progress, not Verified** (project CFA4-MAGNITUDE-RUNTIME-ADOPTION-001, F8 documentation). Nothing here is production-ready; no acceptance criterion is claimed beyond the evidence in `docs/plans/CFA4-MAGNITUDE-AC-EVIDENCE-2026-12-12.md`.
+Status: **In Progress, not Verified** (project CFA4-MAGNITUDE-RUNTIME-ADOPTION-001, F8 documentation). Nothing here is production-ready; no acceptance criterion is claimed beyond the evidence in `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-MAGNITUDE-AC-EVIDENCE-2026-12-12.md`.
 
 Hungarian user guide: [`magnitude-runtime.hu.md`](magnitude-runtime.hu.md).
 

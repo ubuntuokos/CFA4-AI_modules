@@ -1,7 +1,7 @@
 # ADR 0014 – CFA4 Application Launcher: közös alkalmazásindító (CFA4-APP-LAUNCHER-001)
 
 **Dátum:** 2026-11-14 · **Állapot:** elfogadva (a tulajdonos, `ubuntuokos`, 2026-11-14; BacklotHub #46, #55, #56) ·
-**Terv:** [`docs/plans/CFA4-APP-LAUNCHER-001-1.0.md`](../plans/CFA4-APP-LAUNCHER-001-1.0.md) · **Érintett rész:**
+**Terv:** [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-APP-LAUNCHER-001-1.0.md`](../plans/CFA4-APP-LAUNCHER-001-1.0.md) · **Érintett rész:**
 `apps/cfa4-cli` (`serve`), új crate (`cfa4-launcher`) az AL-1 fázisban; ez az ADR kódot nem változtat
 
 ## Háttér
@@ -55,6 +55,6 @@ hozzá; az indítónak kell a tokent generálnia és átadnia.
 
 ## Kapcsolódó dokumentumok
 
-- [`docs/plans/CFA4-APP-LAUNCHER-001-1.0.md`](../plans/CFA4-APP-LAUNCHER-001-1.0.md)
+- [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-APP-LAUNCHER-001-1.0.md`](../plans/CFA4-APP-LAUNCHER-001-1.0.md)
 - [ADR 0007](ADR-0007-media-services.md), [ADR 0009](ADR-0009-cfa4-file-services.md)
 - [`docs/control-protocol.md`](../control-protocol.md)

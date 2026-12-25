@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Packaging trial for CFA4's minimal OpenUSD core (docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md §8, S4, SB-G5).
+# Packaging trial for CFA4's minimal OpenUSD core (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md §8, S4, SB-G5).
 # Stages the runtime part of an install made by scripts/dev/build-usd.sh (shared libraries and plugin resources, no
 # headers, no CMake files) with the licence files, a generated THIRD-PARTY-NOTICES.txt, BUILDINFO.json and SHA256SUMS,
 # then writes a deterministic tar.gz and a .deb ("cfa4-usd-worker": USD runtime only, the worker itself comes in U2).

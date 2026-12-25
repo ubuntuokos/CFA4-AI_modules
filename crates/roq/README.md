@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) support for **id RoQ** (`.roq`): the video decoder, the DPCM audio decoder
 and the file's chunk layout. It is an L0 crate: it depends only on `thiserror`. Codec backlog item
-CB-25.1 ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+CB-25.1 ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

@@ -5,7 +5,7 @@ AI-réteg ADR-jével (`ADR-0008-ai-processing-layer.md`). A tulajdonos jóváhag
 a 0018-as, szabad számot kapta; minden rá mutató hivatkozás erre a fájlra mutat.
 
 **Dátum:** 2026-11-08 · **Állapot:** elfogadva (a tulajdonos, `ubuntuokos`, 2026-11-08; BacklotHub #40 és #41) ·
-**Terv:** [`docs/plans/CFA4-AUDIT-001-1.0.md`](../plans/CFA4-AUDIT-001-1.0.md) · **Érintett rész:** új Python-csomag
+**Terv:** [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-AUDIT-001-1.0.md`](../plans/CFA4-AUDIT-001-1.0.md) · **Érintett rész:** új Python-csomag
 (`cfa4_audit`) és új Rust crate (`cfa4-audit`) az AU-1 fázisban; ez az ADR kódot nem változtat
 
 ## Háttér
@@ -66,6 +66,6 @@ auditnaplót kell megtervezni és megvalósítani.
 
 ## Kapcsolódó dokumentumok
 
-- [`docs/plans/CFA4-AUDIT-001-1.0.md`](../plans/CFA4-AUDIT-001-1.0.md) – a részletes terv
+- [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-AUDIT-001-1.0.md`](../plans/CFA4-AUDIT-001-1.0.md) – a részletes terv
 - ADR 0006 (BacklotHub: PostgreSQL), ADR 0007 (Media Services)
-- [`docs/plans/CFA4-EVENT-FABRIC-001-1.0.md`](../plans/CFA4-EVENT-FABRIC-001-1.0.md) 12.4 és a CFA4-melléklet
+- [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-EVENT-FABRIC-001-1.0.md`](../plans/CFA4-EVENT-FABRIC-001-1.0.md) 12.4 és a CFA4-melléklet

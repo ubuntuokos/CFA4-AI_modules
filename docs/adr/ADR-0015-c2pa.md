@@ -2,7 +2,7 @@
 
 **Dátum:** 2026-11-15 · **Állapot:** javasolt; a tulajdonos (`ubuntuokos`) 2026-11-15-én jóváhagyta a tervet és a
 két alapdöntést (saját író, saját tanúsítvány), ez az ADR a részleteket rögzíti ·
-**Terv:** [`docs/plans/OXIMEDIA-FOLLOWUP-2026-11-15.md`](../plans/OXIMEDIA-FOLLOWUP-2026-11-15.md) ·
+**Terv:** [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OXIMEDIA-FOLLOWUP-2026-11-15.md`](../plans/OXIMEDIA-FOLLOWUP-2026-11-15.md) ·
 **Érintett rész:** új crate (`cfa4-c2pa`, L1) a C2-1 fázistól, később `cfa4-isobmff`, `cfa4-export`, a
 `cfa4-cli serve` és a Qt6 exportpárbeszéd; ez az ADR kódot nem változtat
 
@@ -97,7 +97,7 @@ AKI és SKI kell, ECDSA P-256/P-384/P-521, Ed25519 vagy legalább 2048 bites RSA
 
 ## Kapcsolódó dokumentumok
 
-- [`docs/plans/OXIMEDIA-FOLLOWUP-2026-11-15.md`](../plans/OXIMEDIA-FOLLOWUP-2026-11-15.md)
+- [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OXIMEDIA-FOLLOWUP-2026-11-15.md`](../plans/OXIMEDIA-FOLLOWUP-2026-11-15.md)
 - C2PA Technical Specification 2.x (c2pa.org), ISO/IEC 19566-5 (JUMBF), RFC 9052 (COSE), RFC 8949 (CBOR),
   RFC 5280 (X.509)
 - [`docs/licensing.md`](../licensing.md) §5, [`crates/metrics/README.md`](../../crates/metrics/README.md)

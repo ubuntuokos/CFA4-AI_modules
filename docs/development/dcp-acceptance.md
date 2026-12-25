@@ -1,6 +1,6 @@
 # DCP validation: release gate (DCP-19)
 
-The plan's §14 acceptance criteria (`docs/plans/DCP-VALIDATION-2026-10-27.md`), each with the evidence in the
+The plan's §14 acceptance criteria (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/DCP-VALIDATION-2026-10-27.md`), each with the evidence in the
 repository and an honest status. **Met** means a test or document in the repository shows it; **Partly** says
 what is missing; nothing here is claimed without a check you can run.
 

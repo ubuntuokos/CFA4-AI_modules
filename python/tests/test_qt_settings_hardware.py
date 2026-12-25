@@ -1,5 +1,5 @@
 """The Qt editor's Settings groups and its Qt-only hardware pages (CFA4-SETTINGS-HW-002,
-docs/plans/CFA4-SETTINGS-HW-002.md): the category list under the groups of ``prefs.schema``,
+https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SETTINGS-HW-002.md): the category list under the groups of ``prefs.schema``,
 Hardware & Devices ▸ Accelerators (``hardware.inventory``) and Media & Playback ▸ Decoding &
 Encoding (``codecs.capabilities`` plus the Playback category's two decoding fields). Runs when
 PySide6 is installed (offscreen) with a stub engine, and against a built ``cfa4-cli`` when there

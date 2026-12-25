@@ -1,7 +1,7 @@
 # HRTF sets
 
 Head-related transfer function sets for the binaural (headphone) monitor
-(`docs/plans/CFA4-BINAURAL-MONITOR-001.md`). Each set has a `.attribution` sidecar and a row in
+(`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-BINAURAL-MONITOR-001.md`). Each set has a `.attribution` sidecar and a row in
 [`../../ATTRIBUTION.md`](../../ATTRIBUTION.md).
 
 | File | What | Licence | SHA-256 |

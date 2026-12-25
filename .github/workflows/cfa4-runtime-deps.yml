@@ -5,7 +5,7 @@ name: CFA4 runtime dependencies on Ubuntu 26.04 (F2-01, F9)
 # Development runs in the cloud, so this replaces the measurement on the owner's machine
 # (docs/audit/F2-01-RUNTIME-DEPS-2026-10-25.md). The engine (cfa4-cli), the packages' only native
 # program, is built with the packaged features (packaging/linux/package.sh); the packages carry no
-# egui editor, so it is neither built nor measured (docs/plans/CFA4-QT6-FINISH-001.md Q4.3). The report goes to the job summary and the log; nothing is uploaded
+# egui editor, so it is neither built nor measured (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md Q4.3). The report goes to the job summary and the log; nothing is uploaded
 # or published, and nothing is installed beyond the build packages.
 
 # Manual only (docs/rules/platform.md, CI rule): automatic PR checks compile nothing beyond the

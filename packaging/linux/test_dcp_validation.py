@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Linux packages and DCP validation (plan DCP-18, docs/plans/DCP-VALIDATION-2026-10-27.md §7.3).
+"""The Linux packages and DCP validation (plan DCP-18, https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/DCP-VALIDATION-2026-10-27.md §7.3).
 
 Static checks of the packaging sources: every package method ships the engine that serves the
 `dcp.*` commands, none bundles Ruby or the optional dcp_inspect reference engine, none installs

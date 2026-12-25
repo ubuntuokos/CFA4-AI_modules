@@ -1,4 +1,4 @@
-//! Agent skills for the engine (SKILLEVALUATOR P1; plan `docs/plans/CFA4-DEV-NVIDIA-SKILLEVALUATOR-001-*`).
+//! Agent skills for the engine (SKILLEVALUATOR P1; plan `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DEV-NVIDIA-SKILLEVALUATOR-001-`).
 //!
 //! A thin Rust façade over the Python entry point `python -m cfa4_devtools.skillqa` (P-Q1): the
 //! policy and the gate logic live in one place, the Python side. This crate has three parts:

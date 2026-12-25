@@ -1,4 +1,4 @@
-//! Synthetic QC test patterns (`qc.*` catalogue of `docs/plans/MEDIA-QC-2026-10-27.md` §2.2).
+//! Synthetic QC test patterns (`qc.*` catalogue of `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/MEDIA-QC-2026-10-27.md` §2.2).
 //!
 //! Every pattern is generated from code, deterministically (a seeded PRNG where noise is
 //! needed), so nothing is downloaded or committed and the known values (code values, levels,

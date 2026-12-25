@@ -1,7 +1,7 @@
 # cfa4-obs
 
 Live studio core for CFA4 (layer L5), phases S0–S1 of
-[CFA4-LIVE-STUDIO-001](../../docs/plans/CFA4-LIVE-STUDIO-001.md): the OBS Studio core (**libobs**)
+[CFA4-LIVE-STUDIO-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-LIVE-STUDIO-001.md): the OBS Studio core (**libobs**)
 does the real-time work now, behind a Rust trait, in its own supervised process; CFA4's own Rust
 code replaces it part by part later (plan S12+).
 

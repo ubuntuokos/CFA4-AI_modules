@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The pinned FFmpeg version is written in one place only (docs/plans/CFA4-FFMPEG-9.1-001.md, F0, R1).
+"""The pinned FFmpeg version is written in one place only (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FFMPEG-9.1-001.md, F0, R1).
 
 `packaging/ffmpeg-version.env` sets it; scripts, workflows, packaging, build.rs and the Python
 tools read it from there. This check fails when the version (CFA4_FFMPEG_VERSION or

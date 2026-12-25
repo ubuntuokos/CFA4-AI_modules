@@ -336,5 +336,5 @@ nincs átvétel.
   committolt golden fájlok, az OpenColorIO és a már meglévő orákulumok (`crates/testkit`,
   `cfa4-metrics`, az F0V-küszöbök). Ha később független OFX-összevetés kell, azt egy másik,
   karbantartott OFX-host adja; ehhez új döntés kell.
-- A render-terv (`docs/plans/CFA4-RENDER-INTEGRATION-PLAN-001.md`) Natron-sorait a terv véglegesítője
+- A render-terv (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-RENDER-INTEGRATION-PLAN-001.md`) Natron-sorait a terv véglegesítője
   igazítja ehhez; ez a PR a tervet nem módosítja (`docs/coordination.md` §2.10).

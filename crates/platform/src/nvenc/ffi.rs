@@ -29,7 +29,7 @@
 //! the function table, and the constants it uses. Written from the public header; sizes and field
 //! offsets are checked against a C compiler's by the generated `abi_tests.rs`.
 //!
-//! Two API levels are supported ([`ApiLevel`], docs/plans/CFA4-NVENC-131-001): 12.1 is understood by
+//! Two API levels are supported ([`ApiLevel`], https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-NVENC-131-001): 12.1 is understood by
 //! every driver since 531.x, 13.1 by drivers that report it (610 and later). The structures below are
 //! the 12.1 layouts; 13.1 only turns reserved words into named fields (the prefix every field this
 //! backend uses lives in is identical, checked by `abi_tests.rs` against both headers), so one set of

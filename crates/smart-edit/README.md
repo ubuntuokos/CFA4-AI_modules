@@ -1,7 +1,7 @@
 # cfa4-smart-edit
 
 Smart Cut / Smart Render planning for CFA4 (layer L3). Specification:
-[`CFA4-SMART-CUT-RENDER-R1`](../../docs/plans/CFA4-SMART-CUT-RENDER-R1.md); starting point:
+[`CFA4-SMART-CUT-RENDER-R1`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R1.md); starting point:
 [WP-00 baseline audit](../../docs/audit/smart-edit-baseline.md).
 
 The crate decides, it never executes: it says which parts of an export may be copied packet for

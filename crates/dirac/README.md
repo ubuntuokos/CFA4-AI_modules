@@ -3,7 +3,7 @@
 Pure-Rust (no `unsafe`) decoder for the **Dirac** video codec (core syntax: arithmetic coding,
 motion compensation) and SMPTE ST 2042-1 **VC-2**, its intra-only, wavelet-based professional
 subset. It is an L0 crate: it depends only on `thiserror`. Codec backlog items CB-7.2 (VC-2) and
-CB-8.1 (Dirac core syntax) ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+CB-8.1 (Dirac core syntax) ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

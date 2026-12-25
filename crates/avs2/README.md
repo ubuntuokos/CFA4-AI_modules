@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for **AVS2-P2** (IEEE 1857.4, GB/T 33475.2), Main and Main 10
 profiles. It is an L0 crate: it depends only on `thiserror`. Codec backlog item CB-18.2
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

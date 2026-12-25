@@ -1,7 +1,7 @@
 # ADR 0009 – CFA4 File Services: közös fájlszolgáltatás (CFA4-FILE-SERVICES-001)
 
 **Dátum:** 2026-11-08 · **Állapot:** elfogadva (a tulajdonos, `ubuntuokos`, 2026-11-08; BacklotHub #43, #45, #14) ·
-**Terv:** [`docs/plans/CFA4-FILE-SERVICES-001-1.0.md`](../plans/CFA4-FILE-SERVICES-001-1.0.md) · **Érintett rész:**
+**Terv:** [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FILE-SERVICES-001-1.0.md`](../plans/CFA4-FILE-SERVICES-001-1.0.md) · **Érintett rész:**
 `apps/cfa4-cli` (`serve`), az ingest-kód (`crates/engine`), új Python-csomag (`cfa4_files`) az FS-1 fázisban; ez az
 ADR kódot nem változtat
 
@@ -63,6 +63,6 @@ felülírás soha), a médiaazonosság (`MediaClip::identity`), a Link Media új
 
 ## Kapcsolódó dokumentumok
 
-- [`docs/plans/CFA4-FILE-SERVICES-001-1.0.md`](../plans/CFA4-FILE-SERVICES-001-1.0.md) – a részletes terv
+- [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FILE-SERVICES-001-1.0.md`](../plans/CFA4-FILE-SERVICES-001-1.0.md) – a részletes terv
 - ADR 0006 (BacklotHub: PostgreSQL), ADR 0007 (Media Services), ADR 0018 (közös auditnapló, PR #767)
 - `docs/project-files.md` (ingest, médiaazonosság, Link Media)

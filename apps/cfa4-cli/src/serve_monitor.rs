@@ -1,4 +1,4 @@
-//! The headphone monitor of `audio.render {monitor}` (`docs/plans/CFA4-BINAURAL-MONITOR-001.md`
+//! The headphone monitor of `audio.render {monitor}` (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-BINAURAL-MONITOR-001.md`
 //! §3.3, work package B-03): the sound a monitor plays, heard through headphones. The Program's
 //! Mix and the Source clip's channels are rendered by `cfa4_hrtf::ChannelMonitor` as virtual
 //! loudspeakers in their own layout instead of being folded to stereo.

@@ -1,6 +1,6 @@
 # Smart Cut/Render R1 – WP-10 csomagolási validáció (2026-11-11)
 
-Terv: [`docs/plans/CFA4-SMART-CUT-RENDER-R1.md`](../plans/CFA4-SMART-CUT-RENDER-R1.md), WP-10.
+Terv: [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R1.md`](../plans/CFA4-SMART-CUT-RENDER-R1.md), WP-10.
 
 **Kapufeltétel:** a funkció a csomagolt alkalmazásban működik, és nem kell hozzá külön GOPchopot telepíteni.
 
