@@ -27,6 +27,7 @@ pub mod commands;
 pub mod contact_sheet;
 pub mod control_surfaces;
 pub mod credits;
+pub mod ctx_host;
 pub mod dcp_export;
 pub mod dcp_import;
 pub mod dcp_package;
@@ -62,6 +63,7 @@ pub mod media_route;
 pub mod media_watch;
 pub mod mixer;
 pub mod models;
+pub mod models_capability;
 pub mod models_catalog;
 pub mod models_license;
 pub mod models_resources;
@@ -217,6 +219,15 @@ pub type Result<T> = std::result::Result<T, EngineError>;
 /// Host services (file access, clipboard…) injected by the frontend.
 pub trait Services: Send + Sync {
     fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>>;
+    /// Read a whole file, refusing one over `max` bytes. Hosts that can read natively override
+    /// this so an oversize file is refused before its bytes fill memory.
+    fn read_file_bounded(&self, path: &str, max: u64) -> std::io::Result<Vec<u8>> {
+        let bytes = self.read_file(path)?;
+        if bytes.len() as u64 > max {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{path}: {} bytes is over the {max} byte limit", bytes.len())));
+        }
+        Ok(bytes)
+    }
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()>;
     /// Publish a complete new file only when the final path is unoccupied. Publication must
     /// reject a concurrent collision; a prior existence check alone is insufficient.
@@ -278,6 +289,9 @@ pub struct FsServices;
 impl Services for FsServices {
     fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>> {
         std::fs::read(path)
+    }
+    fn read_file_bounded(&self, path: &str, max: u64) -> std::io::Result<Vec<u8>> {
+        cfa4_media::reader::read_regular_file_bounded(std::path::Path::new(path), max)
     }
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
         // Atomic + durable: temp file in the same directory, fsync, rename, fsync the directory.
@@ -617,6 +631,8 @@ pub struct Session {
     /// The CFA4-wide task queue and resource manager this session's heavy work goes through
     /// (ACS-6; the export queue is its first client).
     pub tasks: task_host::TaskHost,
+    /// The work log (`ctx.*` commands): in memory until the application hands in a durable one.
+    pub ctx: ctx_host::CtxHost,
     /// Background jobs waiting for, or holding, their resources ([`background`]).
     pub background: background::Background,
     /// Media QC jobs whose results are still to be applied (`qc.*` commands).
@@ -736,6 +752,7 @@ impl Session {
             export_presets: Default::default(),
             export_queue: Default::default(),
             tasks: Default::default(),
+            ctx: Default::default(),
             background: Default::default(),
             qc: Default::default(),
             dcp_validation: Default::default(),

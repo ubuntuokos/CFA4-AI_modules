@@ -90,6 +90,7 @@ fn render(e: &EffectInstance, f: i64, missing: bool) -> Image {
     let cx = FxCtx {
         t: Tick::ZERO,
         px_scale: 1.0,
+        mask_scale: 1.0,
         seconds: f as f64 / FPS,
         timecode: "",
         clip_name: "clip",
@@ -167,6 +168,7 @@ fn hostile_params_and_missing_frames_never_panic() {
     let cx = FxCtx {
         t: Tick::ZERO,
         px_scale: 1.0,
+        mask_scale: 1.0,
         seconds: 30.0 / FPS,
         timecode: "",
         clip_name: "clip",

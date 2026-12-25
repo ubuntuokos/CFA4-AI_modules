@@ -22,6 +22,7 @@ enum Change {
     Imported(Box<ModelRecord>, String),
     Moved(String, String, String),
     List(Sender<Result<Vec<InstalledModel>, String>>),
+    ForCapability(String, Sender<Result<Vec<InstalledModel>, String>>),
 }
 
 type Job = (Change, Sender<Result<(), String>>);
@@ -123,8 +124,24 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
         Change::List(answer) => {
             let _ = answer.send(list_models(ai).await);
         }
+        Change::ForCapability(capability, answer) => {
+            let _ = answer.send(models_for_capability(ai, &capability).await);
+        }
     }
     Ok(())
+}
+
+async fn models_for_capability(ai: &AiStore, capability: &str) -> Result<Vec<InstalledModel>, String> {
+    let db = |e: cfa4_store::StoreError| e.to_string();
+    Ok(ai
+        .models_for(capability)
+        .await
+        .map_err(db)?
+        .into_iter()
+        .map(|m| m.model)
+        .filter(|m| m.state != "removed")
+        .map(|m| InstalledModel { id: m.key, family: m.family, revision: m.revision, state: m.state, files: Vec::new() })
+        .collect())
 }
 
 async fn list_models(ai: &AiStore) -> Result<Vec<InstalledModel>, String> {
@@ -210,6 +227,12 @@ impl ModelJournal for ModelMirror {
         let (answer_tx, answer_rx) = channel();
         let (reply_tx, _reply_rx) = channel();
         self.tx.send((Change::List(answer_tx), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
+        answer_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
+    }
+    fn for_capability(&self, capability: &str) -> Result<Vec<InstalledModel>, String> {
+        let (answer_tx, answer_rx) = channel();
+        let (reply_tx, _reply_rx) = channel();
+        self.tx.send((Change::ForCapability(capability.to_owned(), answer_tx), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
         answer_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
     }
 }

@@ -192,6 +192,9 @@ pub struct Preferences {
     pub model_acceptances: cfa4_ai_models::Acceptances,
     /// Model route: the pinned and excluded implementations, per capability id (`ai.route.prefer`).
     pub model_routes: std::collections::BTreeMap<String, crate::models_route::RoutePref>,
+    /// Model Manager: the model the user chose for a capability (`models.capability.choose`), as
+    /// capability id -> model id and revision.
+    pub model_choices: std::collections::BTreeMap<String, crate::models_capability::ModelChoice>,
 }
 
 impl Default for Preferences {
@@ -225,6 +228,7 @@ impl Default for Preferences {
             model_stores: Vec::new(),
             model_acceptances: Default::default(),
             model_routes: Default::default(),
+            model_choices: Default::default(),
         }
     }
 }
@@ -626,7 +630,8 @@ pub fn scan_candidates(data_dir: &Path, skip: Option<&Path>) -> Vec<RecoveryCand
 
 /// Load a candidate's snapshot.
 pub fn load_candidate(c: &RecoveryCandidate) -> Result<cfa4_format::Loaded, String> {
-    let b = fs::read(c.dir.join(SNAPSHOT)).map_err(|e| format!("{}: {e}", c.dir.display()))?;
+    let b = cfa4_media::reader::read_regular_file_bounded(&c.dir.join(SNAPSHOT), cfa4_format::MAX_PROJECT_BYTES)
+        .map_err(|e| format!("{}: {e}", c.dir.display()))?;
     cfa4_format::decode(&b).map_err(|e| e.to_string())
 }
 

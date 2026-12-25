@@ -6,13 +6,17 @@
 //! Every number comes from the file: sizes, strip offsets and counts are checked before use, the
 //! picture is capped at [`MAX_PIXELS`], and PackBits output stops at the bytes the image needs.
 
-use cfa4_dng::tiff::{Tiff, tags};
+use cfa4_dng::tiff::{Entry, Tiff, tags};
 
 use super::Raster;
 use crate::{MediaError, Result};
 
 /// Largest picture decoded (1 GiB of RGBA), as for animated images.
 const MAX_PIXELS: u64 = 1 << 28;
+
+/// Typed metadata expands every integer to eight bytes, independently of the pixel limit: the
+/// cumulative count of the fields read here is bounded before any of those arrays is allocated.
+const MAX_METADATA_VALUES: u64 = (64 << 20) / 8;
 
 const PHOTOMETRIC_YCBCR: u64 = 6;
 const COMPRESSION_NONE: u64 = 1;
@@ -21,12 +25,20 @@ const YCBCR_COEFFICIENTS: u16 = 529;
 const YCBCR_SUBSAMPLING: u16 = 530;
 const REFERENCE_BLACK_WHITE: u16 = 532;
 
+/// The first unsigned value, after validating the whole field; a huge count allocates nothing.
+fn first_uint(t: &Tiff<'_>, e: &Entry) -> Option<u64> {
+    t.value_bytes(e).ok()?;
+    let mut first = *e;
+    first.count = first.count.min(1);
+    t.uint(&first).ok()
+}
+
 /// Whether `bytes` is a TIFF whose first image is uncompressed or PackBits YCbCr (the ones this
 /// module decodes instead of the image crate).
 pub fn sniff(bytes: &[u8]) -> bool {
     let Ok((t, first)) = Tiff::new(bytes) else { return false };
     let Ok((ifd, _)) = t.read_ifd(first, 0) else { return false };
-    let num = |tag| ifd.get(tag).and_then(|e| t.uint(e).ok());
+    let num = |tag| ifd.get(tag).and_then(|e| first_uint(&t, e));
     num(tags::PHOTOMETRIC) == Some(PHOTOMETRIC_YCBCR) && matches!(num(tags::COMPRESSION).unwrap_or(COMPRESSION_NONE), COMPRESSION_NONE | COMPRESSION_PACKBITS)
 }
 
@@ -36,6 +48,24 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Raster> {
     let unsupported = |what: &str| MediaError::Unsupported(format!("{name}: YCbCr TIFF with {what}"));
     let (t, first) = Tiff::new(bytes).map_err(|_| bad("not a TIFF"))?;
     let (ifd, _) = t.read_ifd(first, 0).map_err(|_| bad("unreadable image directory"))?;
+    let used = [
+        tags::IMAGE_WIDTH,
+        tags::IMAGE_LENGTH,
+        tags::BITS_PER_SAMPLE,
+        tags::PHOTOMETRIC,
+        tags::COMPRESSION,
+        tags::STRIP_OFFSETS,
+        tags::SAMPLES_PER_PIXEL,
+        tags::STRIP_BYTE_COUNTS,
+        tags::PLANAR_CONFIGURATION,
+        YCBCR_COEFFICIENTS,
+        YCBCR_SUBSAMPLING,
+        REFERENCE_BLACK_WHITE,
+    ];
+    let values: u64 = used.iter().filter_map(|&tag| ifd.get(tag)).map(|e| u64::from(e.count)).fold(0, u64::saturating_add);
+    if values > MAX_METADATA_VALUES {
+        return Err(unsupported("metadata over the 64 MiB decoded-value budget"));
+    }
     let uints = |tag: u16| -> Result<Option<Vec<u64>>> { ifd.get(tag).map(|e| t.uints(e).map_err(|_| bad("unreadable field"))).transpose() };
     let one = |tag: u16| -> Result<Option<u64>> { Ok(uints(tag)?.and_then(|v| v.first().copied())) };
 
@@ -177,6 +207,46 @@ fn unpackbits(src: &[u8], out: &mut Vec<u8>, limit: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn directory(entries: &[(u16, u16, u32, u32)]) -> Vec<u8> {
+        let mut bytes = b"II*\0\x08\0\0\0".to_vec();
+        bytes.extend((entries.len() as u16).to_le_bytes());
+        for &(tag, ty, count, value) in entries {
+            bytes.extend(tag.to_le_bytes());
+            bytes.extend(ty.to_le_bytes());
+            bytes.extend(count.to_le_bytes());
+            bytes.extend(value.to_le_bytes());
+        }
+        bytes.extend(0u32.to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn metadata_budget_precedes_array_materialization_and_counts_all_used_fields() {
+        for entries in [vec![(273, 4, u32::MAX, 0)], vec![(273, 4, (MAX_METADATA_VALUES / 2) as u32, 0), (532, 5, (MAX_METADATA_VALUES / 2 + 1) as u32, 0)]] {
+            let error = decode("hostile.tiff", &directory(&entries)).err().unwrap();
+            assert!(matches!(error, MediaError::Unsupported(ref why) if why.contains("64 MiB decoded-value budget")), "{error}");
+        }
+        // The inclusive budget boundary passes the budget and reaches ordinary field
+        // validation; this tiny fixture has no dimensions, so it stops before any array.
+        let error = decode("boundary.tiff", &directory(&[(273, 4, MAX_METADATA_VALUES as u32, 0)])).err().unwrap();
+        assert!(matches!(error, MediaError::Decode(ref why) if why.contains("no ImageWidth")), "{error}");
+        // An unrelated entry is not charged or traversed by the lazy adapter.
+        let error = decode("unrelated.tiff", &directory(&[(65000, 4, u32::MAX, 0)])).err().unwrap();
+        assert!(matches!(error, MediaError::Decode(ref why) if why.contains("no ImageWidth")), "{error}");
+    }
+
+    #[test]
+    fn sniff_reads_first_value_without_changing_storage_or_truncation_rules() {
+        // Three SHORTs live out of line, not in the IFD's value slot.
+        let offset = 8 + 2 + 12 + 4;
+        let mut bytes = directory(&[(262, 3, 3, offset)]);
+        bytes.extend([6, 0, 99, 0, 99, 0]);
+        assert!(sniff(&bytes));
+        bytes.pop();
+        assert!(!sniff(&bytes), "the original complete field must still be in bounds");
+        assert!(!sniff(&directory(&[(262, 3, 0, 6)])));
+    }
 
     #[test]
     fn a_small_file_cannot_claim_a_large_image() {

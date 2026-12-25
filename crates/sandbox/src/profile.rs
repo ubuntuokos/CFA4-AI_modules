@@ -30,11 +30,14 @@ pub enum ProcessKind {
     /// The AI job's tool host (CFA4-AI-JOBS-001 D5): runs one engine command per tool call, reads
     /// the project's media, writes only cache and runtime, no network, no program start.
     AgentHost,
+    /// The local LLM engine (`llama-server`, CFA4-DEV-OPENSET-LLM-002 4.2): reads one model file
+    /// and its own program files, writes only its private socket directory, no network.
+    LlmEngine,
 }
 
 impl ProcessKind {
     /// Every kind, in the order of plan IV.2.
-    pub const ALL: [ProcessKind; 10] = [
+    pub const ALL: [ProcessKind; 11] = [
         ProcessKind::QtGui,
         ProcessKind::Engine,
         ProcessKind::MediaHost,
@@ -45,6 +48,7 @@ impl ProcessKind {
         ProcessKind::PluginHost,
         ProcessKind::ModelConverter,
         ProcessKind::AgentHost,
+        ProcessKind::LlmEngine,
     ];
 
     /// Stable id (serde name), for `security.status` and logs.
@@ -60,6 +64,7 @@ impl ProcessKind {
             ProcessKind::PluginHost => "pluginHost",
             ProcessKind::ModelConverter => "modelConverter",
             ProcessKind::AgentHost => "agentHost",
+            ProcessKind::LlmEngine => "llmEngine",
         }
     }
 
@@ -76,6 +81,7 @@ impl ProcessKind {
             ProcessKind::PluginHost => "Plug-in host",
             ProcessKind::ModelConverter => "Model converter",
             ProcessKind::AgentHost => "Agent host (AI job tools)",
+            ProcessKind::LlmEngine => "Local language model engine",
         }
     }
 
@@ -284,6 +290,13 @@ impl Profile {
                 read.extend(ctx.font_dirs.iter().cloned());
                 write.extend(some(&ctx.cache_dir));
                 write.extend(some(&ctx.runtime_dir));
+                (Network::None, false)
+            }
+            ProcessKind::LlmEngine => {
+                // `runtime_dir` is the engine's private socket directory, not `$XDG_RUNTIME_DIR`
+                read.extend(some(&ctx.model_source));
+                write.extend(some(&ctx.runtime_dir));
+                exec.extend(ctx.helper_exes.iter().cloned());
                 (Network::None, false)
             }
         };

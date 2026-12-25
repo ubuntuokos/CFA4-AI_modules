@@ -174,3 +174,24 @@ fn clip_rate_follows_the_common_frame_length() {
     assert_eq!(rate_of(&[ms(5_000), ms(5_000)]), FrameRate::FPS_30, "0.2 fps is not a video rate");
     assert_eq!(rate_of(&[]), FrameRate::FPS_30);
 }
+
+/// Animated sources share a bounded cache: frames past the budget are evicted, decoded again from
+/// the file on demand, and freed when the source is dropped.
+#[test]
+fn animated_sources_share_a_bounded_cache_and_decode_again_after_eviction() {
+    let frame_bytes = (W * H * 4) as usize;
+    let cache = Arc::new(FrameCache::new(frame_bytes * 2 + frame_bytes / 2));
+    let (a, b, c) = (picture([10, 20, 30], 255), picture([40, 50, 60], 255), picture([70, 80, 90], 255));
+    // raw frames A, A, B, C: merged frames 0, 1, 2 come from raw frames 0, 2, 3
+    let bytes: Arc<[u8]> = apng(&[(a.clone(), (1, 10)), (a.clone(), (1, 10)), (b.clone(), (1, 10)), (c.clone(), (1, 10))]).into();
+    let s = from_bytes_with_cache("bounded.png", bytes, cache.clone()).expect("animated").expect("opens");
+    assert_eq!(s.frame_count(), 3);
+    assert!(cache.bytes() <= frame_bytes * 2 + frame_bytes / 2);
+    assert_eq!(pixels(&s, ms(300)), c);
+    assert_eq!(pixels(&s, Tick::ZERO), a);
+    assert_eq!(pixels(&s, ms(200)), b);
+    cache.clear();
+    assert_eq!(pixels(&s, ms(300)), c, "an evicted later frame is decoded again");
+    drop(s);
+    assert_eq!(cache.bytes(), 0, "a dropped source frees its frames");
+}

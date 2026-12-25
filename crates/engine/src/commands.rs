@@ -1923,6 +1923,35 @@ fn build() -> Vec<CommandSpec> {
                 Ok(serde_json::json!({"verdict": v.verdict, "reasons": v.reasons, "ahead": v.ahead}))
             }
         ),
+        // C2: the work log (search is typed; the agent never sends SQL)
+        query!(
+            "ctx.search",
+            "Search Work Log",
+            r#"{"text":str?,"source":"event|job|task|export|qc|tool"?,"level":"info|warning|error"?,"sinceMs":u64?,"untilMs":u64?,"limit":u64=20,"project":str?}"#,
+            crate::ctx_host::search
+        ),
+        query!("ctx.get", "Get Work Log Entry", r#"{"id":str}"#, crate::ctx_host::get),
+        query!("ctx.stats", "Work Log Statistics", r#"{"project":str?}"#, crate::ctx_host::stats),
+        CommandSpec {
+            id: "ctx.purge",
+            label: "Purge Work Log",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"project":str?,"olderThanDays":u64?}"#,
+            enabled: always,
+            run: crate::ctx_host::purge,
+            journal: false,
+        },
+        CommandSpec {
+            id: "ctx.retention.set",
+            label: "Set Work Log Retention",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"project":str?,"days":u64?}"#,
+            enabled: always,
+            run: crate::ctx_host::retention_set,
+            journal: false,
+        },
         query!("perf.stats", "Performance Statistics", "{}", |s, _| Ok(crate::perf::stats(s))),
         query!("security.status", "Security Status", "{}", |s, _| Ok(crate::security::status(s))),
         cmd!("jobs.cancel", "Cancel Job", [], None, r#"{"job":id}"#, always, |s, p| {
@@ -4080,6 +4109,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::models_resources::commands());
     v.extend(crate::models_route::commands());
     v.extend(crate::models_license::commands());
+    v.extend(crate::models_capability::commands());
     v.extend(crate::silence::commands());
     v.extend(crate::social::commands());
     v.extend(crate::delivery_check::commands());
@@ -5668,7 +5698,7 @@ fn write_project(s: &mut Session, path: &str, adopt: bool) -> Result<Value> {
     if adopt && s.path.as_deref() == Some(path) && s.loaded_schema < cfa4_format::SCHEMA_VERSION {
         let b = schema_backup_path(path, s.loaded_schema);
         if s.services.read_file(&b).is_err()
-            && let Ok(old) = s.services.read_file(path)
+            && let Ok(old) = s.services.read_file_bounded(path, cfa4_format::MAX_PROJECT_BYTES)
         {
             s.services.write_file(&b, &old).map_err(|e| EngineError::Other(format!("{b}: {e}")))?;
             backup = Some(b);
@@ -5720,7 +5750,7 @@ fn install_project(s: &mut Session, proj: cfa4_project::Project, path: Option<St
 }
 
 fn open_project(s: &mut Session, path: &str) -> Result<Value> {
-    let bytes = s.services.read_file(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let bytes = s.services.read_file_bounded(path, cfa4_format::MAX_PROJECT_BYTES).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let loaded = cfa4_format::decode(&bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let (from, migrated) = (loaded.schema_version, loaded.migrated());
     install_project(s, loaded.project, Some(path.to_string()), true);

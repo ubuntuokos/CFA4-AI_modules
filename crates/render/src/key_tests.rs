@@ -11,6 +11,7 @@ fn cx(px_scale: f32) -> FxCtx<'static> {
     FxCtx {
         t: Tick::ZERO,
         px_scale,
+        mask_scale: px_scale,
         seconds: 0.0,
         timecode: "01:00:00:00",
         clip_name: "clip",

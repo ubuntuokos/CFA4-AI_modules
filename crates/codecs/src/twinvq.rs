@@ -58,7 +58,7 @@ impl MediaSource for TwinvqSource {
     }
     fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> std::result::Result<AudioBuffer, MediaError> {
         cfa4_media::validate_audio_buffer_shape(self.samples.len(), frames)?;
-        Ok(read_resampled(&self.samples, self.rate, start, frames, sample_rate))
+        read_resampled(&self.samples, self.rate, start, frames, sample_rate)
     }
 }
 

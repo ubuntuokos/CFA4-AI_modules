@@ -13,13 +13,24 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use cfa4_ai_protocol::SOCKET_ENV;
-use cfa4_llm_worker::{LlamaServerBackend, LlamaServerConfig, SHM_DIR, serve};
+use cfa4_llm_worker::{LlamaServerBackend, LlamaServerConfig, SHM_DIR, confine, cpu_path, serve};
 
 fn env_number(name: &str, default: u32, range: std::ops::RangeInclusive<u32>) -> u32 {
     std::env::var(name).ok().and_then(|v| v.parse().ok()).filter(|n| range.contains(n)).unwrap_or(default)
 }
 
 fn main() -> ExitCode {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|a| a == confine::CONFINE_ARG) {
+        return confine::run(args);
+    }
+    let launcher = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("cfa4-llm-worker: cannot find its own program, so the engine cannot be confined: {e}");
+            return ExitCode::from(2);
+        }
+    };
     let Some(path) = std::env::var_os(SOCKET_ENV).map(PathBuf::from) else {
         eprintln!("cfa4-llm-worker: {SOCKET_ENV} is not set; the CFA4 host starts this program");
         return ExitCode::from(2);
@@ -40,11 +51,13 @@ fn main() -> ExitCode {
     };
     let config = LlamaServerConfig {
         binary: std::env::var_os("CFA4_LLAMA_SERVER").map(PathBuf::from).unwrap_or_default(),
+        launcher: Some(launcher),
         runtime_dir: std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from),
         threads: env_number("CFA4_LLM_THREADS", 4, 1..=512),
         context: env_number("CFA4_LLM_CONTEXT", 8192, 256..=1 << 20),
         load_timeout: Duration::from_secs(u64::from(env_number("CFA4_LLM_LOAD_TIMEOUT_S", 600, 1..=86_400))),
     };
+    eprintln!("cfa4-llm-worker: processor path {}", cpu_path().unwrap_or("none (no AVX2)"));
     let backend = Box::new(LlamaServerBackend::new(config));
     let result = std::panic::catch_unwind(|| serve(reader, BufWriter::new(stream), backend, std::path::Path::new(SHM_DIR)));
     match result {

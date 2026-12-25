@@ -185,6 +185,7 @@ graph LR
 | `cfa4-engine/atrac_convert.rs` | `cfa4-export` | `Progress`, `Report`, `write_wav` |
 | `cfa4-engine/atrac_convert.rs` | `cfa4-media` | `open_path` |
 | `cfa4-engine/atrac_convert.rs` | `cfa4-time` | `TICKS_PER_SECOND` |
+| `cfa4-engine/autosave.rs` | `cfa4-media` | `reader` |
 | `cfa4-engine/autosave.rs` | `cfa4-project` | `AudioType`, `EssentialSound`, `Project` |
 | `cfa4-engine/beat_markers.rs` | `cfa4-audio-dsp` | `remix` |
 | `cfa4-engine/beat_markers.rs` | `cfa4-project` | `ClipId`, `TrackItem` |
@@ -347,6 +348,7 @@ graph LR
 | `cfa4-engine/paste_media.rs` | `cfa4-time` | `Tick` |
 | `cfa4-engine/perf.rs` | `cfa4-export` | `hw_encode_stats`, `stage_times` |
 | `cfa4-engine/perf.rs` | `cfa4-frame` | `pool` |
+| `cfa4-engine/perf.rs` | `cfa4-media` | `animated` |
 | `cfa4-engine/perf.rs` | `cfa4-route` | `report` |
 | `cfa4-engine/presets.rs` | `cfa4-geom` | `Affine` |
 | `cfa4-engine/presets.rs` | `cfa4-project` | `ClipId`, `EffectKind`, `ParamKind`, `find_effect`, `graphic`, `legacy` |
@@ -680,8 +682,9 @@ graph LR
 | `cfa4-render/lumetri_presets.rs` | `cfa4-time` | `Tick` |
 | `cfa4-render/luts.rs` | `cfa4-color` | `ColorPipeline`, `ColorSpace`, `InputTransform`, `linear_to_srgb` |
 | `cfa4-render/luts.rs` | `cfa4-project` | `MAX_LUT_TEXT_BYTES`, `ParamKind`, `ProjectLut`, `find_effect` |
+| `cfa4-render/mask.rs` | `cfa4-color` | `WorkingSpace` |
 | `cfa4-render/mask.rs` | `cfa4-geom` | `Vec2` |
-| `cfa4-render/mask.rs` | `cfa4-project` | `EffectInstance`, `MaskPath`, `ParamValue`, `TrackItem` |
+| `cfa4-render/mask.rs` | `cfa4-project` | `EffectInstance`, `MaskPath`, `ParamValue`, `TrackItem`, `find_effect` |
 | `cfa4-render/mask.rs` | `cfa4-time` | `Tick` |
 | `cfa4-render/mixer.rs` | `cfa4-audio-dsp` | `AudioEffect`, `channels`, `create_effect` |
 | `cfa4-render/mixer.rs` | `cfa4-frame` | `AudioBuffer` |
@@ -857,7 +860,7 @@ graph LR
 
 ## 4. Nyilvános típusok osztályonként
 
-A többi 685 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
+A többi 687 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
 
 ### Képkocka, kép, pixel (33)
 

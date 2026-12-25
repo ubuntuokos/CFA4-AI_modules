@@ -125,9 +125,31 @@ impl Default for Options {
     }
 }
 
+/// Add `extra` to `base`; an entry replaces any earlier one with the same tag (the last of
+/// several in `extra` wins). One pass: scanning `base` for every extra tag was quadratic.
+fn merge_tags(base: &mut Vec<(u16, Value)>, extra: &[(u16, Value)]) {
+    // inserted one at a time: collecting would reserve `extra.len()` entries up front, and there are at most 65 536 distinct tags
+    let mut last: std::collections::HashMap<u16, usize> = std::collections::HashMap::new();
+    for (i, e) in extra.iter().enumerate() {
+        last.insert(e.0, i);
+    }
+    base.retain(|e| !last.contains_key(&e.0));
+    for (i, (t, v)) in extra.iter().enumerate() {
+        if last.get(t) == Some(&i) {
+            base.push((*t, v.clone()));
+        }
+    }
+}
+
 /// Pack `rows` rows of `per_row` samples of `bits` bits (8/16-bit in byte order `be`, other
 /// depths most significant bit first, each row starting on a byte boundary).
+///
+/// Samples are 16 bits wide, so a depth outside 1..=16 packs nothing (it would shift past the
+/// accumulator, or emit bytes per sample without end).
 pub fn pack(samples: &[u16], per_row: usize, bits: u32, be: bool) -> Vec<u8> {
+    if !(1..=16).contains(&bits) {
+        return Vec::new();
+    }
     let mut out = Vec::new();
     for row in samples.chunks(per_row.max(1)) {
         match bits {
@@ -371,7 +393,11 @@ fn put_chunks(buf: &mut Vec<u8>, samples: &[u16], o: &Options) -> (Vec<u32>, Vec
 }
 
 /// Write a DNG holding `samples` (`width` × `height` × `samples_per_pixel`, interleaved).
+/// A `bits` outside 1..=16 (the samples are 16 bits wide) returns an empty buffer, not a broken file.
 pub fn write(samples: &[u16], o: &Options) -> Vec<u8> {
+    if !(1..=16).contains(&o.bits) {
+        return Vec::new();
+    }
     let be = o.big_endian;
     let mut buf = if be { b"MM\0*\0\0\0\0".to_vec() } else { b"II*\0\0\0\0\0".to_vec() };
     let (offs, counts) = put_chunks(&mut buf, samples, o);
@@ -406,13 +432,7 @@ pub fn write(samples: &[u16], o: &Options) -> Vec<u8> {
         None => raw.push((tags::PHOTOMETRIC, Value::Short(vec![34892]))),
     }
     // later entries replace earlier ones with the same tag
-    let merge = |base: &mut Vec<(u16, Value)>, extra: &[(u16, Value)]| {
-        for (t, v) in extra {
-            base.retain(|e| e.0 != *t);
-            base.push((*t, v.clone()));
-        }
-    };
-    merge(&mut raw, &o.raw_tags);
+    merge_tags(&mut raw, &o.raw_tags);
     let mut main = vec![(tags::DNG_VERSION, Value::Byte(vec![1, 4, 0, 0])), (tags::UNIQUE_CAMERA_MODEL, Value::Ascii("CFA4 Synthetic".into()))];
     let ifd0 = if o.preview {
         let raw_at = put_ifd(&mut buf, raw, be);
@@ -436,11 +456,11 @@ pub fn write(samples: &[u16], o: &Options) -> Vec<u8> {
             (tags::SUB_IFDS, Value::Long(vec![raw_at])),
         ];
         p.append(&mut main);
-        merge(&mut p, &o.main_tags);
+        merge_tags(&mut p, &o.main_tags);
         put_ifd(&mut buf, p, be)
     } else {
         raw.append(&mut main);
-        merge(&mut raw, &o.main_tags);
+        merge_tags(&mut raw, &o.main_tags);
         put_ifd(&mut buf, raw, be)
     };
     let off = if be { ifd0.to_be_bytes() } else { ifd0.to_le_bytes() };

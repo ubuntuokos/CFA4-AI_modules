@@ -2085,6 +2085,7 @@ dependencies = [
  "cfa4-codecs",
  "cfa4-color",
  "cfa4-credits",
+ "cfa4-ctx",
  "cfa4-dcp",
  "cfa4-dcp-validate",
  "cfa4-dcpomatic",
@@ -2569,6 +2570,7 @@ name = "cfa4-llm-worker"
 version = "0.10.0"
 dependencies = [
  "cfa4-ai-protocol",
+ "cfa4-sandbox",
  "serde_json",
  "tempfile",
 ]

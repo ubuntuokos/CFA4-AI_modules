@@ -17,6 +17,8 @@ sock_path = args[args.index("--host") + 1]
 mode = os.path.basename(args[args.index("-m") + 1])[:-5]
 key = os.environ.get("LLAMA_API_KEY", "")
 assert "--no-webui" in args
+assert args[args.index("--cache-ram") + 1] == "0"
+assert os.environ.get("LLAMA_RESUME") == "0"
 if mode == "startcrash":
     sys.stderr.write("boom: unknown argument\n"); sys.exit(3)
 if mode == "startoom":
@@ -93,7 +95,14 @@ fn env() -> Env {
 }
 
 fn backend(e: &Env, load_timeout: Duration) -> LlamaServerBackend {
-    LlamaServerBackend::new(LlamaServerConfig { binary: e.binary.clone(), runtime_dir: e.runtime.clone(), threads: 2, context: 512, load_timeout })
+    LlamaServerBackend::new(LlamaServerConfig {
+        binary: e.binary.clone(),
+        launcher: None,
+        runtime_dir: e.runtime.clone(),
+        threads: 2,
+        context: 512,
+        load_timeout,
+    })
 }
 
 fn model_dir(e: &Env, mode: &str) -> PathBuf {
