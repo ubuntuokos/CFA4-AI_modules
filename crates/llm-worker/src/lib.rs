@@ -22,6 +22,7 @@
 //! One job at a time (`max_jobs` 1). The engine itself is a child process behind the [`Backend`]
 //! trait ([`LlamaServerBackend`]); tests use a fake server on a Unix socket.
 
+pub mod confine;
 pub mod http;
 pub mod server;
 
@@ -38,7 +39,7 @@ use cfa4_ai_protocol::{
 };
 use serde_json::{Value, json};
 
-pub use server::{LlamaServerBackend, LlamaServerConfig};
+pub use server::{LlamaServerBackend, LlamaServerConfig, cpu_path};
 
 /// The only `impl` id of this worker.
 pub const IMPL_ID: &str = "llm-llamacpp";

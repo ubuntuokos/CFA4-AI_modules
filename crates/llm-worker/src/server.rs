@@ -2,8 +2,8 @@
 //! a Unix socket in a private (0700) directory and wants a random API key. The worker is its only
 //! client. The key goes through the environment (`LLAMA_API_KEY`), not the command line; the
 //! child gets a minimal environment; it is killed and its directory removed when the model is
-//! dropped. Network isolation and the file-system and system-call profile of the child are the
-//! sandbox's job (CFA4-SECURITY-001) and are not applied here.
+//! dropped. With a [`LlamaServerConfig::launcher`] the child is confined before it reads the model
+//! (see [`crate::confine`]): no network, one model file, its private socket directory.
 
 use std::collections::VecDeque;
 use std::fs;
@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 use cfa4_ai_protocol::Device;
 use serde_json::Value;
 
+use crate::confine::{self, EnginePaths};
 use crate::http::{self, HttpError, MAX_ERROR_BODY, Next};
 use crate::{Backend, Chunk, Finish, GenError, LoadError, Model};
 
@@ -27,6 +28,9 @@ use crate::{Backend, Chunk, Finish, GenError, LoadError, Model};
 pub struct LlamaServerConfig {
     /// Absolute path of the `llama-server` binary (never searched on `PATH`).
     pub binary: PathBuf,
+    /// The worker's own program, used as the confining launcher. `None` starts the engine
+    /// unconfined and is only for tests with a script engine; the worker always sets it.
+    pub launcher: Option<PathBuf>,
     /// Directory for the private socket directory (for example `$XDG_RUNTIME_DIR`).
     pub runtime_dir: PathBuf,
     /// CPU threads; the host's reservation decides, not this worker.
@@ -83,6 +87,23 @@ fn random_hex() -> Result<String, std::io::Error> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// The instruction-set path the CPU kernels can take, `None` without AVX2.
+#[must_use]
+pub fn cpu_path() -> Option<&'static str> {
+    cpu_path_from(
+        std::arch::is_x86_feature_detected!("avx2"),
+        std::arch::is_x86_feature_detected!("avx512f") && std::arch::is_x86_feature_detected!("avx512bw") && std::arch::is_x86_feature_detected!("avx512vl"),
+    )
+}
+
+fn cpu_path_from(avx2: bool, avx512: bool) -> Option<&'static str> {
+    match (avx2, avx512) {
+        (false, _) => None,
+        (true, true) => Some("AVX-512"),
+        (true, false) => Some("AVX2"),
+    }
+}
+
 fn find_gguf(dir: &Path) -> Result<PathBuf, LoadError> {
     let entries = fs::read_dir(dir).map_err(|e| LoadError::Missing(format!("cannot read the model folder {}: {e}", dir.display())))?;
     let mut found: Vec<PathBuf> =
@@ -104,7 +125,12 @@ impl Backend for LlamaServerBackend {
         if !weights_dir.is_absolute() {
             return Err(LoadError::Invalid("`weights_dir` must be an absolute path".into()));
         }
+        // resolved, so the sandbox rule names the file that is really read
         let model = find_gguf(weights_dir)?;
+        let model = fs::canonicalize(&model).map_err(|e| LoadError::Missing(format!("cannot read {}: {e}", model.display())))?;
+        if device == Device::Cpu && cpu_path().is_none() {
+            return Err(LoadError::Unsupported("this processor has no AVX2: the local language model needs it".into()));
+        }
         let key = random_hex().map_err(|e| LoadError::Failed(format!("no random numbers: {e}")))?;
         let dir = c.runtime_dir.join(format!("cfa4-llm-{}-{}", std::process::id(), random_hex().map_err(|e| LoadError::Failed(e.to_string()))?));
         fs::DirBuilder::new().mode(0o700).create(&dir).map_err(|e| LoadError::Failed(format!("cannot create {}: {e}", dir.display())))?;
@@ -113,12 +139,23 @@ impl Backend for LlamaServerBackend {
             Device::Cpu => ("0", String::new()),
             Device::Gpu(i) => ("999", i.to_string()),
         };
-        let mut cmd = Command::new(&c.binary);
+        let mut cmd = match &c.launcher {
+            Some(launcher) => {
+                let mut cmd = Command::new(launcher);
+                cmd.args(confine::launcher_args(&EnginePaths { model: model.clone(), socket_dir: dir.clone(), binary: c.binary.clone() }));
+                cmd
+            }
+            None => Command::new(&c.binary),
+        };
         cmd.arg("-m").arg(&model);
         cmd.arg("--host").arg(&socket);
         cmd.args(["--no-webui", "-ngl", gpu_layers]);
         cmd.args(["-c", &c.context.to_string(), "-t", &c.threads.to_string()]);
+        // no host-memory prompt cache (the engine's default may take 8 GiB)
+        cmd.args(["--cache-ram", "0"]);
         cmd.env_clear().env("LLAMA_API_KEY", &key).env("CUDA_VISIBLE_DEVICES", visible);
+        // the OpenSet patches resume earlier conversations by default: keep no such state
+        cmd.env("LLAMA_RESUME", "0");
         if let Some(v) = std::env::var_os("LD_LIBRARY_PATH") {
             cmd.env("LD_LIBRARY_PATH", v);
         }
@@ -342,5 +379,18 @@ impl Model for LlamaServerModel {
         let status = fs::read_to_string(format!("/proc/{}/status", self.child.id())).ok()?;
         let kb: u64 = status.lines().find_map(|l| l.strip_prefix("VmRSS:"))?.split_whitespace().next()?.parse().ok()?;
         Some(kb / 1024)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cpu_path_from;
+
+    #[test]
+    fn a_processor_without_avx2_has_no_path() {
+        assert_eq!(cpu_path_from(false, false), None);
+        assert_eq!(cpu_path_from(false, true), None);
+        assert_eq!(cpu_path_from(true, false), Some("AVX2"));
+        assert_eq!(cpu_path_from(true, true), Some("AVX-512"));
     }
 }

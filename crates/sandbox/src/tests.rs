@@ -69,6 +69,15 @@ fn profiles_follow_plan_table() {
     assert!(mc.covers(&PathBuf::from("/tmp/m.safetensors")) && !mc.covers(&PathBuf::from("/tmp/other")), "only the output file");
     assert!(p(ProcessKind::PluginHost).write.is_empty());
 
+    // LLM engine: one model file, its own directory, no network
+    let c3 = Context { runtime_dir: Some(PathBuf::from("/run/user/1000/llm")), model_source: Some(PathBuf::from("/models/m.gguf")), ..c.clone() };
+    let llm = Profile::for_process(ProcessKind::LlmEngine, &c3);
+    assert_eq!(llm.network, Network::None);
+    assert!(!llm.gpu && llm.outputs.is_empty() && llm.devices.is_empty());
+    assert_eq!(llm.read, vec![PathBuf::from("/opt/cfa4"), PathBuf::from("/models/m.gguf")]);
+    assert_eq!(llm.write, vec![PathBuf::from("/run/user/1000/llm")]);
+    assert!(!llm.covers(&PathBuf::from("/work/film/a.fcproj")), "no project access");
+
     // agent host (AI job tools): no network, no program start, reads the project, writes cache and
     // runtime only (D5)
     let c2 = Context { runtime_dir: Some(PathBuf::from("/run/user/1000")), font_dirs: vec![PathBuf::from("/home/u/.fonts")], ..c.clone() };
