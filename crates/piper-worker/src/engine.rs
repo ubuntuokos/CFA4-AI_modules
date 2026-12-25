@@ -31,6 +31,7 @@ fn language(espeak_voice: &str) -> Option<Lang> {
         "cs" => Some(Lang::Cs),
         "sv" => Some(Lang::Sv),
         "da" => Some(Lang::Da),
+        "fi" => Some(Lang::Fi),
         "en-us" | "en" => Some(Lang::EnUs),
         "en-gb" => Some(Lang::EnGb),
         _ => None,
