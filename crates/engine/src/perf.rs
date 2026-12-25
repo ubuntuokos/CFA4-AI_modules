@@ -26,6 +26,9 @@ pub fn decode_json() -> Value {
         // decoded frames all sources hold, and the budget idle sources are trimmed to
         "cacheMB": cfa4_codecs::cached_bytes() as f64 / 1e6,
         "cacheBudgetMB": cfa4_codecs::FRAME_BUDGET as f64 / 1e6,
+        // decoded animated GIF / APNG frames all sources hold, and the budget they are evicted down to
+        "animatedCacheMB": cfa4_media::animated::cached_bytes() as f64 / 1e6,
+        "animatedBudgetMB": cfa4_media::animated::ANIMATED_BUDGET as f64 / 1e6,
         // plane buffers of evicted frames waiting for the next decoded pictures, and how many
         // planes were decoded into a recycled buffer
         "planePoolMB": cfa4_frame::pool::stats().idle_bytes as f64 / 1e6,
@@ -108,6 +111,8 @@ mod tests {
             "liveDecoders",
             "cacheMB",
             "cacheBudgetMB",
+            "animatedCacheMB",
+            "animatedBudgetMB",
             "planePoolMB",
             "planesReused",
         ] {

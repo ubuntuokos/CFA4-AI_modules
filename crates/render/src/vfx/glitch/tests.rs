@@ -8,6 +8,7 @@ fn cx(seconds: f64) -> FxCtx<'static> {
     FxCtx {
         t: cfa4_time::Tick::ZERO,
         px_scale: 1.0,
+        mask_scale: 1.0,
         seconds,
         timecode: "01:00:00:00",
         clip_name: "clip",

@@ -216,7 +216,7 @@ impl MediaSource for RoqSource {
     fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> std::result::Result<AudioBuffer, MediaError> {
         let a = self.audio.as_ref().ok_or(MediaError::NoStream("audio"))?;
         cfa4_media::validate_audio_buffer_shape(a.channels, frames)?;
-        Ok(crate::audio::read_resampled(&a.samples, cfa4_roq::AUDIO_RATE, start, frames, sample_rate))
+        crate::audio::read_resampled(&a.samples, cfa4_roq::AUDIO_RATE, start, frames, sample_rate)
     }
 }
 
