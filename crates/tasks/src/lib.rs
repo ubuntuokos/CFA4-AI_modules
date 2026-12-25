@@ -52,7 +52,7 @@ mod system;
 
 pub use backend::QueueBackend;
 pub use budget::{Budget, BudgetSettings, GpuBudget, GpuExcluded};
-pub use class::{AiFloor, FloorReason, RamProfile, ai_floor, ram_profile};
+pub use class::{AiFloor, FloorReason, RamProfile, ai_floor, cpu_llm_floor, ram_profile};
 pub use compatibility::{CapabilityCompatibilityEvaluator, DefaultExecutionPlanner};
 pub use hardware::{
     CachedDeviceInventory, CompositeHardwareProvider, CpuHardwareProvider, DEVICE_CHANGE_EVENT, DeviceChangeEvent, IntelGpuHardwareProvider, InventoryRefresh,
