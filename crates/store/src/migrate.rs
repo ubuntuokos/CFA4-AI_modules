@@ -511,6 +511,116 @@ ALTER TABLE ai.model DROP CONSTRAINT model_model_key_check;
 ALTER TABLE ai.model ADD CONSTRAINT model_model_key_check CHECK (length(model_key) BETWEEN 1 AND 128);
 "#,
     },
+    Step {
+        version: 8,
+        // CFA4-AMPERITE-INTEGRATION-001 F2 (plan §2.4, §12): the Capability and Technology Registry in
+        // the existing `ai` schema (no second registry, no second database engine). A manifest is one
+        // concrete technology version (optionally one concrete build); validation evidence is bound to
+        // technology version/build/device/driver/runtime/model; the compatibility matrix stores the
+        // derived per-context cell. Values are bounded and enumerated here as well as in `AiStore`:
+        // every input is hostile. The registry never downloads or installs anything.
+        up: r#"
+CREATE TABLE ai.technology_manifest (
+    technology_id text NOT NULL CHECK (length(technology_id) BETWEEN 1 AND 128),
+    technology_version text NOT NULL CHECK (length(technology_version) BETWEEN 1 AND 64),
+    name text NOT NULL CHECK (length(name) BETWEEN 1 AND 128),
+    build_id text CHECK (build_id IS NULL OR length(build_id) BETWEEN 1 AND 128),
+    backend_kind text NOT NULL CHECK (backend_kind IN ('cpu', 'cuda', 'vulkan', 'rocm', 'metal', 'other')),
+    backend_other_name text CHECK (backend_other_name IS NULL OR length(backend_other_name) BETWEEN 1 AND 128),
+    supported_architectures jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(supported_architectures) = 'array'),
+    supported_model_formats text[] NOT NULL DEFAULT '{}',
+    supported_tasks text[] NOT NULL DEFAULT '{}',
+    supported_features text[] NOT NULL DEFAULT '{}',
+    supported_precisions text[] NOT NULL DEFAULT '{}',
+    min_driver_version text CHECK (min_driver_version IS NULL OR length(min_driver_version) BETWEEN 1 AND 64),
+    min_runtime_version text CHECK (min_runtime_version IS NULL OR length(min_runtime_version) BETWEEN 1 AND 64),
+    supported_driver_access_modes text[] NOT NULL DEFAULT '{}',
+    license text CHECK (license IS NULL OR length(license) BETWEEN 1 AND 256),
+    blocked_reason text CHECK (blocked_reason IS NULL OR length(blocked_reason) BETWEEN 1 AND 1024),
+    known_limitations text[] NOT NULL DEFAULT '{}',
+    project_url text NOT NULL CHECK (length(project_url) BETWEEN 1 AND 2048),
+    attribution text NOT NULL CHECK (length(attribution) BETWEEN 1 AND 2048),
+    source_commit text CHECK (source_commit IS NULL OR length(source_commit) BETWEEN 1 AND 128),
+    source_tag text CHECK (source_tag IS NULL OR length(source_tag) BETWEEN 1 AND 128),
+    integration_mode text NOT NULL CHECK (integration_mode IN ('native_library', 'separate_process', 'adapter', 'research_reference')),
+    security_status text NOT NULL CHECK (security_status IN ('unknown', 'reviewed', 'blocked')),
+    maintenance_status text NOT NULL CHECK (maintenance_status IN ('active', 'maintenance', 'archived', 'unknown')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (technology_id, technology_version),
+    CHECK ((backend_kind = 'other') = (backend_other_name IS NOT NULL)),
+    CHECK (security_status <> 'blocked' OR blocked_reason IS NOT NULL)
+);
+CREATE TABLE ai.technology_dependency (
+    technology_id text NOT NULL,
+    technology_version text NOT NULL,
+    name text NOT NULL CHECK (length(name) BETWEEN 1 AND 128),
+    version text CHECK (version IS NULL OR length(version) BETWEEN 1 AND 128),
+    license text CHECK (license IS NULL OR length(license) BETWEEN 1 AND 256),
+    source_url text CHECK (source_url IS NULL OR length(source_url) BETWEEN 1 AND 2048),
+    PRIMARY KEY (technology_id, technology_version, name),
+    FOREIGN KEY (technology_id, technology_version)
+        REFERENCES ai.technology_manifest (technology_id, technology_version) ON DELETE CASCADE
+);
+CREATE TABLE ai.validation_evidence (
+    id bigserial PRIMARY KEY,
+    technology_id text NOT NULL,
+    technology_version text NOT NULL,
+    build_id text CHECK (build_id IS NULL OR length(build_id) BETWEEN 1 AND 128),
+    device_id text CHECK (device_id IS NULL OR length(device_id) BETWEEN 1 AND 256),
+    driver_version text CHECK (driver_version IS NULL OR length(driver_version) BETWEEN 1 AND 64),
+    runtime_version text CHECK (runtime_version IS NULL OR length(runtime_version) BETWEEN 1 AND 64),
+    model_id text CHECK (model_id IS NULL OR length(model_id) BETWEEN 1 AND 128),
+    quantization text CHECK (quantization IS NULL OR length(quantization) BETWEEN 1 AND 64),
+    level text NOT NULL CHECK (level IN ('l0_metadata', 'l1_build', 'l2_device_smoke', 'l3_functional',
+        'l4_quality', 'l5_performance', 'l6_stability')),
+    status text NOT NULL CHECK (status IN ('discovered', 'license_reviewed', 'source_reviewed', 'build_validated',
+        'device_validated', 'function_validated', 'quality_validated', 'performance_validated',
+        'stability_validated', 'approved_for_auto_selection', 'blocked')),
+    verified_at_ms bigint CHECK (verified_at_ms IS NULL OR verified_at_ms >= 0),
+    notes text[] NOT NULL DEFAULT '{}',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (technology_id, technology_version)
+        REFERENCES ai.technology_manifest (technology_id, technology_version) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX validation_evidence_exact ON ai.validation_evidence (
+    technology_id, technology_version, COALESCE(build_id, ''), COALESCE(device_id, ''), COALESCE(driver_version, ''),
+    COALESCE(runtime_version, ''), COALESCE(model_id, ''), COALESCE(quantization, ''), level, status
+);
+CREATE TABLE ai.compatibility_matrix (
+    technology_id text NOT NULL,
+    technology_version text NOT NULL,
+    build_id text CHECK (build_id IS NULL OR length(build_id) BETWEEN 1 AND 128),
+    device_id text NOT NULL CHECK (length(device_id) BETWEEN 1 AND 256),
+    driver_version text CHECK (driver_version IS NULL OR length(driver_version) BETWEEN 1 AND 64),
+    runtime_version text CHECK (runtime_version IS NULL OR length(runtime_version) BETWEEN 1 AND 64),
+    model_id text CHECK (model_id IS NULL OR length(model_id) BETWEEN 1 AND 128),
+    quantization text CHECK (quantization IS NULL OR length(quantization) BETWEEN 1 AND 64),
+    status text NOT NULL CHECK (status IN ('discovered', 'license_reviewed', 'source_reviewed', 'build_validated',
+        'device_validated', 'function_validated', 'quality_validated', 'performance_validated',
+        'stability_validated', 'approved_for_auto_selection', 'blocked')),
+    validation_level text CHECK (validation_level IS NULL OR validation_level IN ('l0_metadata', 'l1_build', 'l2_device_smoke',
+        'l3_functional', 'l4_quality', 'l5_performance', 'l6_stability')),
+    approved_for_auto_selection boolean NOT NULL DEFAULT false,
+    matched_evidence jsonb,
+    reason text NOT NULL DEFAULT '' CHECK (length(reason) <= 1024),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (technology_id, technology_version)
+        REFERENCES ai.technology_manifest (technology_id, technology_version) ON DELETE CASCADE,
+    CHECK ((status = 'approved_for_auto_selection') = approved_for_auto_selection)
+);
+CREATE UNIQUE INDEX compatibility_matrix_cell ON ai.compatibility_matrix (
+    technology_id, technology_version, COALESCE(build_id, ''), device_id, COALESCE(driver_version, ''),
+    COALESCE(runtime_version, ''), COALESCE(model_id, ''), COALESCE(quantization, '')
+);
+"#,
+        down: r#"
+DROP TABLE ai.compatibility_matrix;
+DROP TABLE ai.validation_evidence;
+DROP TABLE ai.technology_dependency;
+DROP TABLE ai.technology_manifest;
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

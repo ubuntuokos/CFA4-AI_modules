@@ -1,3 +1,7 @@
+use cfa4_ai_runtime_api::{
+    BackendKind, BuildDependency, DriverAccessMode, GpuArchitecture, IntegrationMode, MaintenanceStatus, SecurityStatus, TechnologyDescriptor,
+    TechnologyManifest, TechnologyStatus, ValidationEvidence, ValidationLevel,
+};
 use serde_json::json;
 
 use super::*;
@@ -157,6 +161,8 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    assert_eq!(count(&store, tables).await, 19);
+    assert_eq!(store.rollback("ai").await.expect("down to v7"), Some(8));
     assert_eq!(count(&store, tables).await, 15);
     assert_eq!(store.rollback("ai").await.expect("down to v6"), Some(7));
     assert_eq!(count(&store, tables).await, 12);
@@ -181,10 +187,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 4),
             ("ai".to_owned(), 5),
             ("ai".to_owned(), 6),
-            ("ai".to_owned(), 7)
+            ("ai".to_owned(), 7),
+            ("ai".to_owned(), 8)
         ]
     );
-    assert_eq!(count(&store, tables).await, 15);
+    assert_eq!(count(&store, tables).await, 19);
 }
 
 #[tokio::test]
@@ -483,4 +490,289 @@ async fn revisions_are_rows_of_their_own_and_a_state_change_follows_the_machine_
     );
     assert_eq!(ev[0].reason, "user looked");
     assert!(ai.model_events("m@r2").await.expect("events").is_empty(), "a refused change leaves no event");
+}
+
+fn technology_manifest_fixture() -> TechnologyManifest {
+    TechnologyManifest {
+        descriptor: TechnologyDescriptor {
+            id: "amperite".into(),
+            name: "Amperite".into(),
+            version: "0.1.0".into(),
+            build_id: Some("build-1".into()),
+            backend: BackendKind::Cuda,
+            supported_architectures: vec![GpuArchitecture::NvidiaSm { major: 8, minor: 6 }],
+            supported_model_formats: vec!["basalt".into()],
+            supported_tasks: vec!["text_generation".into()],
+            supported_features: vec!["streaming".into(), "cancel".into()],
+            supported_precisions: vec!["fp32".into(), "fp16".into()],
+            min_driver_version: Some("620.73.04".into()),
+            min_runtime_version: Some("13.0".into()),
+            supported_driver_access_modes: vec![DriverAccessMode::Native],
+            license: Some("MIT".into()),
+            blocked_reason: None,
+            known_limitations: vec!["sm_86 only".into()],
+            validation_evidence: Vec::new(),
+        },
+        project_url: "https://github.com/Artiik373/amperite".into(),
+        attribution: "MIT licence, upstream contributors".into(),
+        source_commit: Some("d2ca4822fa15ed06edae5f5594592d633c216cfa".into()),
+        source_tag: None,
+        dependencies: vec![BuildDependency {
+            name: "cuda".into(),
+            version: Some("13.0".into()),
+            license: Some("NVIDIA CUDA EULA".into()),
+            source_url: Some("https://docs.nvidia.com/cuda/eula/".into()),
+        }],
+        integration_mode: IntegrationMode::Adapter,
+        security_status: SecurityStatus::Reviewed,
+        maintenance_status: MaintenanceStatus::Active,
+    }
+}
+
+fn technology_evidence(status: TechnologyStatus, level: ValidationLevel) -> ValidationEvidence {
+    ValidationEvidence {
+        technology_id: "amperite".into(),
+        technology_version: "0.1.0".into(),
+        build_id: Some("build-1".into()),
+        device_id: Some("gpu:nvidia:uuid-1".into()),
+        driver_version: Some("620.73.04".into()),
+        runtime_version: Some("13.4".into()),
+        model_id: Some("qwen/example".into()),
+        quantization: Some("q4".into()),
+        level,
+        status,
+        verified_at_ms: Some(1_700_000_000_000),
+        notes: Vec::new(),
+    }
+}
+
+const VALIDATION_CHAIN: [(TechnologyStatus, ValidationLevel); 10] = [
+    (TechnologyStatus::Discovered, ValidationLevel::L0Metadata),
+    (TechnologyStatus::LicenseReviewed, ValidationLevel::L0Metadata),
+    (TechnologyStatus::SourceReviewed, ValidationLevel::L0Metadata),
+    (TechnologyStatus::BuildValidated, ValidationLevel::L1Build),
+    (TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke),
+    (TechnologyStatus::FunctionValidated, ValidationLevel::L3Functional),
+    (TechnologyStatus::QualityValidated, ValidationLevel::L4Quality),
+    (TechnologyStatus::PerformanceValidated, ValidationLevel::L5Performance),
+    (TechnologyStatus::StabilityValidated, ValidationLevel::L6Stability),
+    (TechnologyStatus::ApprovedForAutoSelection, ValidationLevel::L6Stability),
+];
+
+#[tokio::test]
+async fn a_technology_manifest_round_trips_updates_keep_evidence_and_refuse_inline_evidence() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let manifest = technology_manifest_fixture();
+    let saved = ai.put_technology_manifest(&manifest).await.expect("put");
+    assert_eq!(saved, manifest);
+    let read = ai.technology_manifest("amperite", "0.1.0").await.expect("get").expect("known");
+    assert_eq!(read, manifest);
+    assert_eq!(ai.technology_manifests().await.expect("list"), vec![manifest.clone()]);
+
+    let mut inline = manifest.clone();
+    inline.descriptor.validation_evidence.push(technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata));
+    assert!(ai.put_technology_manifest(&inline).await.is_err(), "inline evidence must not bypass the evidence API");
+    assert_eq!(ai.technology_manifest("amperite", "0.1.0").await.expect("get").expect("known"), manifest);
+
+    let evidence = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    let cell = ai.put_validation_evidence(&evidence).await.expect("evidence").expect("device cell");
+    assert_eq!(cell.status, TechnologyStatus::Discovered);
+    assert!(!cell.approved_for_auto_selection);
+
+    let mut updated = manifest.clone();
+    updated.descriptor.name = "Amperite Local Build".into();
+    updated.maintenance_status = MaintenanceStatus::Maintenance;
+    updated.dependencies.push(BuildDependency {
+        name: "cuda".into(),
+        version: Some("13.4".into()),
+        license: Some("NVIDIA CUDA EULA".into()),
+        source_url: None,
+    });
+    // The dependency name is unique per manifest, so a duplicate is refused before any write.
+    assert!(ai.put_technology_manifest(&updated).await.is_err());
+    updated.dependencies.pop();
+    updated.dependencies[0].version = Some("13.4".into());
+    let saved = ai.put_technology_manifest(&updated).await.expect("update");
+    assert_eq!(saved.descriptor.name, "Amperite Local Build");
+    assert_eq!(saved.maintenance_status, MaintenanceStatus::Maintenance);
+    assert_eq!(saved.dependencies[0].version.as_deref(), Some("13.4"));
+    assert_eq!(saved.descriptor.validation_evidence, vec![evidence], "updating metadata keeps validation evidence");
+
+    let mut changed_build = saved.clone();
+    changed_build.descriptor.build_id = Some("build-2".into());
+    assert!(ai.put_technology_manifest(&changed_build).await.is_err(), "evidence-bound build cannot silently change");
+    assert_eq!(ai.technology_manifest("amperite", "0.1.0").await.expect("get").expect("known").descriptor.build_id.as_deref(), Some("build-1"));
+
+    let mut blocked_manifest = saved.clone();
+    blocked_manifest.security_status = SecurityStatus::Blocked;
+    blocked_manifest.descriptor.blocked_reason = Some("licence review failed".into());
+    ai.put_technology_manifest(&blocked_manifest).await.expect("block manifest");
+    let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
+    assert_eq!(matrix.len(), 1);
+    assert_eq!(matrix[0].status, TechnologyStatus::Blocked);
+    assert!(!matrix[0].approved_for_auto_selection);
+    assert!(!matrix[0].is_auto_selectable());
+    assert!(matrix[0].reason.contains("manifest blocked"));
+    let mut unblocked_manifest = saved.clone();
+    unblocked_manifest.descriptor.blocked_reason = None;
+    ai.put_technology_manifest(&unblocked_manifest).await.expect("unblock manifest");
+    let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
+    assert_eq!(matrix[0].status, TechnologyStatus::Discovered);
+}
+
+#[tokio::test]
+async fn validation_evidence_follows_the_mandatory_chain_and_approves_only_exact_l6_evidence() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    ai.put_technology_manifest(&technology_manifest_fixture()).await.expect("manifest");
+
+    // The chain must start at Discovered, not skip ahead.
+    let early = technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke);
+    assert!(ai.put_validation_evidence(&early).await.is_err());
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.validation_evidence").await, 0);
+
+    for (index, (status, level)) in VALIDATION_CHAIN.iter().enumerate() {
+        let evidence = technology_evidence(*status, *level);
+        let cell = ai.put_validation_evidence(&evidence).await.expect("chain step").expect("device cell");
+        assert_eq!(cell.status, *status, "step {index}");
+        assert_eq!(cell.validation_level, Some(*level));
+        assert_eq!(cell.matched_evidence.as_ref(), Some(&evidence));
+        let approved = *status == TechnologyStatus::ApprovedForAutoSelection;
+        assert_eq!(cell.approved_for_auto_selection, approved, "step {index}");
+        assert_eq!(cell.is_auto_selectable(), approved, "step {index}");
+        if index == 0 {
+            // Repeating the identical evidence is idempotent.
+            let again = ai.put_validation_evidence(&evidence).await.expect("again").expect("cell");
+            assert_eq!(again, cell);
+        }
+    }
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.validation_evidence").await, VALIDATION_CHAIN.len() as i64);
+    let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
+    assert_eq!(matrix.len(), 1, "one exact context cell");
+    assert!(matrix[0].is_auto_selectable());
+
+    // A skip in the chain is refused, as is a regression.
+    let other = ValidationEvidence { device_id: Some("gpu:nvidia:uuid-2".into()), ..technology_evidence(VALIDATION_CHAIN[0].0, VALIDATION_CHAIN[0].1) };
+    ai.put_validation_evidence(&other).await.expect("other starts");
+    let skipped = ValidationEvidence { device_id: Some("gpu:nvidia:uuid-2".into()), ..early.clone() };
+    assert!(ai.put_validation_evidence(&skipped).await.is_err(), "skip refused");
+    let regression = ValidationEvidence {
+        device_id: Some("gpu:nvidia:uuid-1".into()),
+        ..technology_evidence(TechnologyStatus::StabilityValidated, ValidationLevel::L6Stability)
+    };
+    assert!(ai.put_validation_evidence(&regression).await.is_err(), "regression refused");
+
+    // Blocked can follow any step and is terminal for the exact context.
+    let mut blocked = technology_evidence(TechnologyStatus::Blocked, ValidationLevel::L0Metadata);
+    blocked.notes = vec!["security review rejected".into()];
+    let cell = ai.put_validation_evidence(&blocked).await.expect("blocked").expect("cell");
+    assert_eq!(cell.status, TechnologyStatus::Blocked);
+    assert!(!cell.approved_for_auto_selection);
+    assert!(!cell.is_auto_selectable());
+    assert!(cell.reason.contains("blocked"));
+    let after_block = technology_evidence(TechnologyStatus::ApprovedForAutoSelection, ValidationLevel::L6Stability);
+    assert!(ai.put_validation_evidence(&after_block).await.is_err(), "nothing follows blocked");
+
+    // A version-level blocker needs no device and creates no matrix cell.
+    let mut version_block = technology_evidence(TechnologyStatus::Blocked, ValidationLevel::L0Metadata);
+    version_block.build_id = None;
+    version_block.device_id = None;
+    version_block.driver_version = None;
+    version_block.runtime_version = None;
+    version_block.model_id = None;
+    version_block.quantization = None;
+    assert_eq!(ai.put_validation_evidence(&version_block).await.expect("blocked"), None);
+}
+
+#[tokio::test]
+async fn evidence_is_bound_to_manifest_version_build_device_driver_runtime_model_and_quantization() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    ai.put_technology_manifest(&technology_manifest_fixture()).await.expect("manifest");
+
+    let mut wrong_build = technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke);
+    wrong_build.build_id = Some("build-2".into());
+    assert!(ai.put_validation_evidence(&wrong_build).await.is_err());
+    let mut no_build = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    no_build.build_id = None;
+    assert!(ai.put_validation_evidence(&no_build).await.is_err(), "manifest build is required");
+    let mut wrong_version = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    wrong_version.technology_version = "9.9.9".into();
+    assert!(ai.put_validation_evidence(&wrong_version).await.is_err());
+    let mut no_device = technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke);
+    no_device.device_id = None;
+    assert!(ai.put_validation_evidence(&no_device).await.is_err(), "device status needs a device");
+
+    // Build the chain for device A only.
+    for (status, level) in VALIDATION_CHAIN.iter().take(5) {
+        ai.put_validation_evidence(&technology_evidence(*status, *level)).await.expect("device A step");
+    }
+    let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
+    assert_eq!(matrix.len(), 1);
+    assert_eq!(matrix[0].device_id, "gpu:nvidia:uuid-1");
+    assert_eq!(matrix[0].build_id.as_deref(), Some("build-1"));
+    assert_eq!(matrix[0].driver_version.as_deref(), Some("620.73.04"));
+    assert_eq!(matrix[0].runtime_version.as_deref(), Some("13.4"));
+    assert_eq!(matrix[0].model_id.as_deref(), Some("qwen/example"));
+    assert_eq!(matrix[0].quantization.as_deref(), Some("q4"));
+
+    // Device B does not inherit device A's chain.
+    let device_b = ValidationEvidence {
+        device_id: Some("gpu:nvidia:uuid-2".into()),
+        ..technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke)
+    };
+    assert!(ai.put_validation_evidence(&device_b).await.is_err());
+    // Same device on another driver/runtime is a new context too.
+    let other_driver =
+        ValidationEvidence { driver_version: Some("999.0".into()), ..technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke) };
+    assert!(ai.put_validation_evidence(&other_driver).await.is_err());
+    // Another manifest version has its own empty matrix.
+    let mut second = technology_manifest_fixture();
+    second.descriptor.version = "0.2.0".into();
+    second.descriptor.build_id = Some("build-2".into());
+    ai.put_technology_manifest(&second).await.expect("second manifest");
+    assert!(ai.compatibility_matrix("amperite", "0.2.0").await.expect("matrix").is_empty());
+    assert_eq!(ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix").len(), 1);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.compatibility_matrix").await, 1);
+}
+
+#[tokio::test]
+async fn registry_hostile_input_is_refused_without_writes() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let mut bad = technology_manifest_fixture();
+    bad.descriptor.id = String::new();
+    assert!(ai.put_technology_manifest(&bad).await.is_err());
+    let mut bad = technology_manifest_fixture();
+    bad.descriptor.name = "nul\0name".into();
+    assert!(ai.put_technology_manifest(&bad).await.is_err());
+    let mut bad = technology_manifest_fixture();
+    bad.project_url = "x".repeat(2049);
+    assert!(ai.put_technology_manifest(&bad).await.is_err());
+    let mut bad = technology_manifest_fixture();
+    bad.security_status = SecurityStatus::Blocked;
+    assert!(ai.put_technology_manifest(&bad).await.is_err(), "blocked security needs a reason");
+    let mut bad = technology_manifest_fixture();
+    bad.dependencies = (0..65).map(|i| BuildDependency { name: format!("d{i}"), version: None, license: None, source_url: None }).collect();
+    assert!(ai.put_technology_manifest(&bad).await.is_err());
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.technology_manifest").await, 0);
+
+    ai.put_technology_manifest(&technology_manifest_fixture()).await.expect("valid manifest");
+    let mut bad = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    bad.device_id = Some(String::new());
+    assert!(ai.put_validation_evidence(&bad).await.is_err());
+    let mut bad = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    bad.notes = vec!["nul\0note".into()];
+    assert!(ai.put_validation_evidence(&bad).await.is_err());
+    let mut bad = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    bad.verified_at_ms = Some(0);
+    assert!(ai.put_validation_evidence(&bad).await.is_err());
+    let mut bad = technology_evidence(TechnologyStatus::ApprovedForAutoSelection, ValidationLevel::L5Performance);
+    bad.notes = vec!["weak evidence".into()];
+    assert!(ai.put_validation_evidence(&bad).await.is_err());
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.validation_evidence").await, 0);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.compatibility_matrix").await, 0);
+    assert!(ai.compatibility_matrix("", "0.1.0").await.is_err());
+    assert!(ai.technology_manifest("", "0.1.0").await.is_err());
 }
