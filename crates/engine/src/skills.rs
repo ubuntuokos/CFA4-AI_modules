@@ -19,7 +19,6 @@ use crate::commands::{CommandSpec, always, bad};
 use crate::{EngineError, Result, Session};
 
 const MODES: [&str; 5] = ["quick", "full", "security", "compat", "revalidate"];
-const ACTORS: [&str; 3] = ["os_user", "agent", "system"];
 const MAX_TEXT: usize = 2000;
 
 fn fail(e: &SkillsError) -> EngineError {
@@ -45,9 +44,10 @@ fn skill_id(cmd: &str, p: &Value) -> Result<String> {
     dir.file_name().and_then(|n| n.to_str()).map(str::to_string).ok_or_else(|| EngineError::Other("SKILL_NOT_FOUND: bad registry entry".into()))
 }
 
-fn actor(cmd: &str, p: &Value) -> Result<String> {
-    let a = text(cmd, p, "actor", false)?.unwrap_or("agent");
-    if ACTORS.contains(&a) { Ok(a.to_string()) } else { Err(bad(cmd, format!("actor: one of {}", ACTORS.join(", ")))) }
+/// Who the audit names. The engine decides it from the path the command came in on, never the caller: only the
+/// GUI's user-gesture path is a person; MCP, CLI, control channel and AI jobs are agents.
+fn actor(s: &Session) -> &'static str {
+    if s.human_gesture { "os_user" } else { "agent" }
 }
 
 fn confirmed(cmd: &str, p: &Value) -> Result<()> {
@@ -89,49 +89,49 @@ fn scan(_: &mut Session, p: &Value) -> Result<Value> {
     call(vec!["scan".into(), id, "--record".into()])
 }
 
-fn gate(_: &mut Session, p: &Value) -> Result<Value> {
+fn gate(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "skill.gate";
     let id = skill_id(CMD, p)?;
-    call(vec!["gate".into(), id, "--actor".into(), actor(CMD, p)?])
+    call(vec!["gate".into(), id, "--actor".into(), actor(s).into()])
 }
 
-fn activate(_: &mut Session, p: &Value) -> Result<Value> {
+fn activate(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "skill.activate";
     confirmed(CMD, p)?;
     let id = skill_id(CMD, p)?;
-    let mut args = vec!["activate".into(), id, "--actor".into(), actor(CMD, p)?, "--confirm".into()];
+    let mut args = vec!["activate".into(), id, "--actor".into(), actor(s).into(), "--confirm".into()];
     if let Some(r) = text(CMD, p, "override_reason", false)? {
         args.extend(a(&["--override-reason", r]));
     }
     call(args)
 }
 
-fn deactivate(_: &mut Session, p: &Value) -> Result<Value> {
+fn deactivate(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "skill.deactivate";
     let id = skill_id(CMD, p)?;
-    call(vec!["deactivate".into(), id, "--actor".into(), actor(CMD, p)?])
+    call(vec!["deactivate".into(), id, "--actor".into(), actor(s).into()])
 }
 
-fn quarantine(_: &mut Session, p: &Value) -> Result<Value> {
+fn quarantine(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "skill.quarantine";
     let id = skill_id(CMD, p)?;
     let reason = text(CMD, p, "reason", true)?.unwrap_or_default();
-    call(vec!["quarantine".into(), id, "--actor".into(), actor(CMD, p)?, "--reason".into(), reason.into()])
+    call(vec!["quarantine".into(), id, "--actor".into(), actor(s).into(), "--reason".into(), reason.into()])
 }
 
-fn release(_: &mut Session, p: &Value) -> Result<Value> {
+fn release(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "skill.release";
     confirmed(CMD, p)?;
     let id = skill_id(CMD, p)?;
-    call(vec!["release".into(), id, "--actor".into(), actor(CMD, p)?, "--confirm".into()])
+    call(vec!["release".into(), id, "--actor".into(), actor(s).into(), "--confirm".into()])
 }
 
 /// Erases a skill's registry entry (content, reports, state log); only a content-free tombstone stays. Plan 15.5, PK-5.
-fn delete(_: &mut Session, p: &Value) -> Result<Value> {
+fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "skill.delete";
     confirmed(CMD, p)?;
     let id = skill_id(CMD, p)?;
-    let mut args = vec!["delete".into(), id, "--actor".into(), actor(CMD, p)?, "--confirm".into()];
+    let mut args = vec!["delete".into(), id, "--actor".into(), actor(s).into(), "--confirm".into()];
     if let Some(r) = text(CMD, p, "reason", false)? {
         args.extend(a(&["--reason", r]));
     }
@@ -141,9 +141,8 @@ fn delete(_: &mut Session, p: &Value) -> Result<Value> {
 const HARNESS_SCOPES: [&str; 2] = ["user", "project"];
 
 /// Arguments shared by `skill.harness.install` and `…uninstall`. Dry run is the default: the entry point writes
-/// only when `dry_run` is `false` *and* `confirm` is `true`; `human_only` (R5.12, ADR 0017) is attached when the
-/// editor-side mechanism exists (plan 23.2), until then `confirm` is the guard.
-fn harness_args(cmd: &str, verb: &str, p: &Value) -> Result<Vec<String>> {
+/// only when `dry_run` is `false` *and* `confirm` is `true`. `skill.harness.install` is `human_only` (R5.12).
+fn harness_args(s: &Session, cmd: &str, verb: &str, p: &Value) -> Result<Vec<String>> {
     let flag = |key: &str| -> Result<Option<bool>> {
         match p.get(key) {
             None | Some(Value::Null) => Ok(None),
@@ -160,7 +159,7 @@ fn harness_args(cmd: &str, verb: &str, p: &Value) -> Result<Vec<String>> {
         return Err(bad(cmd, format!("scope: one of {}", HARNESS_SCOPES.join(", "))));
     }
     let id = skill_id(cmd, p)?;
-    let mut args = vec![verb.into(), id, "--actor".into(), actor(cmd, p)?, "--scope".into(), scope.into()];
+    let mut args = vec![verb.into(), id, "--actor".into(), actor(s).into(), "--scope".into(), scope.into()];
     if let Some(h) = text(cmd, p, "harness", false)? {
         args.extend(a(&["--harness", h]));
     }
@@ -176,17 +175,17 @@ fn harness_args(cmd: &str, verb: &str, p: &Value) -> Result<Vec<String>> {
     Ok(args)
 }
 
-fn harness_install(_: &mut Session, p: &Value) -> Result<Value> {
+fn harness_install(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "skill.harness.install";
-    let mut args = harness_args(CMD, "harness-install", p)?;
+    let mut args = harness_args(s, CMD, "harness-install", p)?;
     if p.get("overwrite").and_then(Value::as_bool) == Some(true) {
         args.push("--overwrite".into());
     }
     call(args)
 }
 
-fn harness_uninstall(_: &mut Session, p: &Value) -> Result<Value> {
-    call(harness_args("skill.harness.uninstall", "harness-uninstall", p)?)
+fn harness_uninstall(s: &mut Session, p: &Value) -> Result<Value> {
+    call(harness_args(s, "skill.harness.uninstall", "harness-uninstall", p)?)
 }
 
 /// The newest stored report, read from the registry; built by the entry point only when none exists yet.
@@ -244,22 +243,22 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         query("skill.import", "Import Skill…", r#"{"path":str,"origin":str?}"#, import),
         query("skill.validate", "Validate Skill", r#"{"id":str,"mode":"quick|full|security|compat|revalidate"?}"#, validate),
         query("skill.scan", "Scan Skill for Security Issues", r#"{"id":str}"#, scan),
-        query("skill.gate", "Evaluate Skill Gate", r#"{"id":str,"actor":"os_user|agent|system"?}"#, gate),
-        query("skill.activate", "Activate Skill", r#"{"id":str,"confirm":true,"override_reason":str?,"actor":str?}"#, activate),
-        query("skill.deactivate", "Deactivate Skill", r#"{"id":str,"actor":str?}"#, deactivate),
-        query("skill.quarantine", "Quarantine Skill", r#"{"id":str,"reason":str,"actor":str?}"#, quarantine),
-        query("skill.release", "Release Skill from Quarantine", r#"{"id":str,"confirm":true,"actor":str?}"#, release),
-        query("skill.delete", "Delete Skill", r#"{"id":str,"confirm":true,"reason":str?,"actor":str?}"#, delete),
+        query("skill.gate", "Evaluate Skill Gate", r#"{"id":str}"#, gate),
+        query("skill.activate", "Activate Skill", r#"{"id":str,"confirm":true,"override_reason":str?}"#, activate),
+        query("skill.deactivate", "Deactivate Skill", r#"{"id":str}"#, deactivate),
+        query("skill.quarantine", "Quarantine Skill", r#"{"id":str,"reason":str}"#, quarantine),
+        query("skill.release", "Release Skill from Quarantine", r#"{"id":str,"confirm":true}"#, release),
+        query("skill.delete", "Delete Skill", r#"{"id":str,"confirm":true,"reason":str?}"#, delete),
         query(
             "skill.harness.install",
             "Install Skill into Harness",
-            r#"{"id":str,"harness":"claude-code"?,"scope":"user|project"?,"project_dir":str?,"dry_run":bool?,"confirm":bool?,"overwrite":bool?,"actor":str?}"#,
+            r#"{"id":str,"harness":"claude-code"?,"scope":"user|project"?,"project_dir":str?,"dry_run":bool?,"confirm":bool?,"overwrite":bool?}"#,
             harness_install,
         ),
         query(
             "skill.harness.uninstall",
             "Uninstall Skill from Harness",
-            r#"{"id":str,"harness":"claude-code"?,"scope":"user|project"?,"project_dir":str?,"dry_run":bool?,"confirm":bool?,"actor":str?}"#,
+            r#"{"id":str,"harness":"claude-code"?,"scope":"user|project"?,"project_dir":str?,"dry_run":bool?,"confirm":bool?}"#,
             harness_uninstall,
         ),
         query("skill.report", "Skill Report", r#"{"id":str,"format":"json|md"?}"#, report),
@@ -320,16 +319,43 @@ mod tests {
             assert!(code_of(&e.unwrap_err()).contains("confirm"));
         }
         assert!(code_of(&harness_install(&mut s, &json!({"id": "../x"})).unwrap_err()).contains("SKILL_INVALID_ID"));
-        assert!(harness_args("c", "harness-install", &json!({"id": 3})).is_err());
+        assert!(harness_args(&s, "c", "harness-install", &json!({"id": 3})).is_err());
         assert!(harness_install(&mut s, &json!({"id": "deadbeef", "scope": "world"})).is_err());
         assert!(harness_install(&mut s, &json!({"id": "deadbeef", "dry_run": "no"})).is_err());
     }
 
+    /// The four commands that widen or erase what an agent may load (editor ADR 0017, amendment 1).
+    const HUMAN: [&str; 4] = ["skill.activate", "skill.release", "skill.delete", "skill.harness.install"];
+
     #[test]
-    fn actor_and_text_limits() {
-        assert!(actor("c", &json!({"actor": "root"})).is_err());
-        assert_eq!(actor("c", &json!({})).unwrap(), "agent");
-        assert_eq!(actor("c", &json!({"actor": "os_user"})).unwrap(), "os_user");
+    fn exposing_and_erasing_commands_are_human_only() {
+        let mut s = Session::default();
+        for id in HUMAN {
+            // refused before any parameter, registry or process is looked at
+            let e = s.execute(id, json!({"id": "deadbeef", "confirm": true, "actor": "os_user"})).unwrap_err();
+            assert!(matches!(&e, EngineError::HumanOnly(c) if c == id), "{id}: {e}");
+            // the GUI's own path gets past the gate, to the parameter checks
+            let e = s.execute_human(id, json!({})).unwrap_err();
+            assert!(matches!(e, EngineError::BadParams { .. }), "{id}: {e}");
+            assert!(crate::ai_tools::is_human_only(id), "{id}");
+        }
+        // narrowing stays open to agents
+        for id in ["skill.deactivate", "skill.quarantine", "skill.harness.uninstall", "skill.gate"] {
+            assert!(!crate::ai_tools::is_human_only(id), "{id}");
+        }
+    }
+
+    #[test]
+    fn the_actor_comes_from_the_path_not_from_the_caller() {
+        let mut s = Session::default();
+        assert_eq!(actor(&s), "agent");
+        s.human_gesture = true;
+        assert_eq!(actor(&s), "os_user");
+        assert!(commands().iter().all(|c| !c.params.contains("actor")));
+    }
+
+    #[test]
+    fn text_limits() {
         let long = "a".repeat(MAX_TEXT + 1);
         assert!(text("c", &json!({"k": long}), "k", false).is_err());
         assert!(text("c", &json!({"k": ""}), "k", false).is_err());
