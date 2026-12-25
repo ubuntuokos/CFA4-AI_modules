@@ -215,6 +215,11 @@ class Engine:
             self.process.wait()
 
 
+def start_load(processes: int) -> list[subprocess.Popen[bytes]]:
+    """Busy processes on the same CPUs as the engine: a repeatable stand-in for a render or playback running."""
+    return [subprocess.Popen([sys.executable, "-I", "-c", "while True: pass"]) for _ in range(processes)]
+
+
 def long_prompt(words: int) -> str:
     sentence = "A harmadik felvételen a kamera lassan közelít, miközben a háttérben elhalad egy villamos. "
     text = sentence * (words // len(sentence.split()) + 1)
@@ -302,6 +307,7 @@ def main() -> None:
         action="store_true",
         help="only compare sampling and thinking settings on the tasks (answers for judging, no speed run)",
     )
+    parser.add_argument("--busy", type=int, default=0, help="keep this many CPUs busy with other work while measuring")
     args = parser.parse_args()
     args.engine = args.engine.resolve()
     if not args.engine.is_file():
@@ -329,6 +335,7 @@ def main() -> None:
         "engine": {"sha256": sha256(args.engine)},
         "model": {"file": args.model.name, "bytes": args.model.stat().st_size, "sha256": digest},
         "context": args.context,
+        "busy_processes": max(args.busy, 0),
     }
     if result["profile"] == "unrestricted":
         print(
@@ -337,7 +344,13 @@ def main() -> None:
         )
     with tempfile.TemporaryDirectory(prefix="cfa4-llm-") as work:
         run = sampling_check if args.sampling_check else measure
-        result["runs"] = [run(args, tasks, t, Path(work)) for t in threads]
+        load = start_load(max(args.busy, 0))
+        try:
+            result["runs"] = [run(args, tasks, t, Path(work)) for t in threads]
+        finally:
+            for process in load:
+                process.kill()
+                process.wait()
 
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
