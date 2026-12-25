@@ -1418,6 +1418,7 @@ dependencies = [
 name = "cfa4-ai-store"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-models",
  "cfa4-store",
  "serde",
  "serde_json",
@@ -3451,6 +3452,7 @@ dependencies = [
 name = "cfa4-workforce-ai"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-admission",
  "cfa4-ai-model-registry",
  "cfa4-workforce",
  "serde",

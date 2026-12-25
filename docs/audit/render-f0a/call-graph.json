@@ -9928,6 +9928,11 @@
   },
   {
    "from": "cfa4-engine/media_pool.rs",
+   "item": "validate_audio_buffer_shape",
+   "to": "cfa4-media"
+  },
+  {
+   "from": "cfa4-engine/media_pool.rs",
    "item": "wav",
    "to": "cfa4-media"
   },
