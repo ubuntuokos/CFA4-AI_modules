@@ -4,18 +4,22 @@
 States: ``imported`` -> ``validated`` -> ``approved`` | ``review`` | ``blocked`` | ``quarantined`` -> ``active`` | ``disabled``.
 Informational entries (``validated``, ``reviewed``) never move the exposure state. Every verb here is audited first
 and fails closed (``AUDIT_UNAVAILABLE``); a refused transition writes nothing.
+
+Quarantine, deactivation and a gate that turns ``review`` or ``blocked`` also remove the unchanged installed copies
+(``removed`` / ``left_behind`` in the answer); an entry with an unchanged installed copy cannot be deleted.
 """
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
-from . import registry
+from . import harness_install, registry
 from .audit import AuditSink
 from .errors import (
     SKILL_BAD_TRANSITION,
     SKILL_BLOCKED,
     SKILL_CONFIRM_REQUIRED,
+    SKILL_STILL_INSTALLED,
     SkillQaError,
 )
 from .gate import GateInput, Policy, evaluate
@@ -86,7 +90,8 @@ def gate(directory: Path, policy: Policy, sink: AuditSink, actor: str) -> dict[s
     critical = any(f.get("severity") == "CRITICAL" for f in evidence.findings)
     _audit(sink, "skill.gated", directory, actor, frm, to, extra={"gate": result["gate"], "policy_version": policy.version})
     registry.append_lifecycle(directory, to, actor_kind=actor, gate=result["gate"], policy_version=policy.version, critical=critical, reasons=result["reasons"])
-    return {**result, "state": to, "previous_state": frm}
+    withdrawn = harness_install.withdraw(directory, sink, actor) if to in ("review", "blocked") else {}
+    return {**result, "state": to, "previous_state": frm, **withdrawn}
 
 
 def _last_gate(directory: Path) -> dict[str, Any] | None:
@@ -123,7 +128,7 @@ def deactivate(directory: Path, sink: AuditSink, actor: str) -> dict[str, Any]:
         raise _bad(frm, "deactivate")
     _audit(sink, "skill.deactivated", directory, actor, frm, "disabled")
     registry.append_lifecycle(directory, "disabled", actor_kind=actor)
-    return {"state": "disabled", "previous_state": frm}
+    return {"state": "disabled", "previous_state": frm, **harness_install.withdraw(directory, sink, actor)}
 
 
 def quarantine(directory: Path, sink: AuditSink, actor: str, reason: str | None) -> dict[str, Any]:
@@ -133,7 +138,7 @@ def quarantine(directory: Path, sink: AuditSink, actor: str, reason: str | None)
     why = _reason(reason, True)
     _audit(sink, "skill.quarantined", directory, actor, frm, "quarantined", extra={"reason": why})
     registry.append_lifecycle(directory, "quarantined", actor_kind=actor, reason=why)
-    return {"state": "quarantined", "previous_state": frm}
+    return {"state": "quarantined", "previous_state": frm, **harness_install.withdraw(directory, sink, actor)}
 
 
 def release(directory: Path, sink: AuditSink, actor: str) -> dict[str, Any]:
@@ -157,7 +162,11 @@ def delete(root: Path, directory: Path, sink: AuditSink, actor: str, confirm: bo
     frm = current_state(directory)
     if frm == "active":
         raise _bad(frm, "delete")
+    installed = harness_install.install_status(directory)
+    if any(row["status"] == "intact" for row in installed):
+        raise SkillQaError(SKILL_STILL_INSTALLED, "an installed copy remains; uninstall, deactivate or quarantine first")
+    left = [harness_install.left_behind(r["target"], "changed after the install; not removed") for r in installed if r["status"] == "changed"]
     why = _reason(reason, False)
     _audit(sink, "skill.deleted", directory, actor, frm, "deleted", extra={"reason": why} if why else None)
     registry.delete_skill(root, directory, actor, frm, why)
-    return {"state": "deleted", "previous_state": frm}
+    return {"state": "deleted", "previous_state": frm, "left_behind": left}

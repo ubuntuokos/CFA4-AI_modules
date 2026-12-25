@@ -16,8 +16,11 @@ Verbs ``skill.harness.install`` / ``skill.harness.uninstall`` (plan 23.2). Rules
    logged, unchanged install is removed.
 
 The copy is made from the bytes of the registry copy (never from the original path), as private plain files (0600, folders 0700) without the
-executable bit. Nothing of the skill is run. ``human_only`` (R5.12) is attached when the editor-side mechanism
-(ADR 0017) exists; until then the engine command is the only caller and also needs ``confirm``.
+executable bit. Nothing of the skill is run. The engine command that installs is ``human_only`` (R5.12, ADR 0017).
+
+A withdrawal (quarantine, deactivation, a gate that turns ``review`` or ``blocked``) removes every logged copy that is
+still unchanged (:func:`withdraw`); a changed copy is left alone and reported (CFA4-SKILLS-PLAN-001 13.4). A harness
+session that already read the skill may keep it in its context; the removal acts from the next load.
 """
 from __future__ import annotations
 
@@ -39,6 +42,7 @@ from .errors import (
     INSTALL_PATH_ESCAPE,
     INSTALL_TARGET_UNSUPPORTED,
     SKILL_CONFIRM_REQUIRED,
+    SKILL_INSTALL_LEFT_BEHIND,
     SKILL_IO_ERROR,
     UNINSTALL_NOT_OURS,
     SkillQaError,
@@ -151,6 +155,88 @@ def _log(directory: Path, entry: dict[str, Any]) -> None:
         raise _fail(SKILL_IO_ERROR, f"cannot log the install: {exc.strerror}") from exc
 
 
+def _last_by_target(directory: Path) -> dict[str, dict[str, Any]]:
+    """The newest log line of every target this entry was ever installed to."""
+    out: dict[str, dict[str, Any]] = {}
+    for entry in _installs(directory):
+        target = entry.get("target")
+        if isinstance(target, str) and target:
+            out[target] = entry
+    return out
+
+
+def _mark_replaced(directory: Path, target: str) -> None:
+    """Another entry's copy at ``target`` was just overwritten: note it in that entry's log."""
+    for other in sorted(directory.parent.iterdir()):
+        if other == directory or other.is_symlink() or not other.is_dir():
+            continue
+        last = _last_by_target(other).get(target)
+        if last is not None and last.get("action") == "install":
+            _log(other, {"action": "replaced", "at": _now(), "target": target, "by": directory.name, "input_sha256": other.name})
+
+
+def _logged_destination(target: str) -> Path:
+    """A logged target, checked like a fresh one: ``installs.jsonl`` is not trusted to name what may be removed."""
+    path = Path(target)
+    if not path.is_absolute() or ".." in path.parts or path.parent.name != "skills" or path.parent.parent.name != ".claude":
+        raise _fail(INSTALL_PATH_ESCAPE, "the logged target is not a harness skill folder")
+    return _safe_destination(path.parent, path.name)
+
+
+def _state_of_copy(directory: Path, target: str) -> str:
+    """``intact`` (exactly this skill), ``changed``, or ``missing``."""
+    path = Path(target)
+    try:
+        if not path.exists() and not path.is_symlink():
+            return "missing"
+        dest = _logged_destination(target)
+        return "intact" if dest.is_dir() and read_skill(dest).input_sha256 == directory.name else "changed"
+    except (SkillQaError, OSError, ValueError):
+        return "changed"
+
+
+def install_status(directory: Path) -> list[dict[str, str]]:
+    """Every copy this entry installed and did not remove: ``intact``, ``changed``, ``missing`` or ``replaced``."""
+    out: list[dict[str, str]] = []
+    for target, last in sorted(_last_by_target(directory).items()):
+        action = last.get("action")
+        if action == "install":
+            out.append({"target": target, "status": _state_of_copy(directory, target)})
+        elif action == "replaced":
+            out.append({"target": target, "status": "replaced"})
+    return out
+
+
+def left_behind(target: str, reason: str) -> dict[str, str]:
+    return {"code": SKILL_INSTALL_LEFT_BEHIND, "target": target, "reason": reason}
+
+
+def withdraw(directory: Path, sink: AuditSink, actor: str) -> dict[str, list[Any]]:
+    """Remove every unchanged installed copy. Narrows exposure, so it is not ``human_only``.
+
+    Called after the state change is recorded; nothing here undoes it. What cannot be removed is reported.
+    """
+    removed: list[str] = []
+    left: list[dict[str, str]] = []
+    for row in install_status(directory):
+        target = row["target"]
+        if row["status"] == "changed":
+            left.append(left_behind(target, "changed after the install; not removed"))
+        if row["status"] != "intact":
+            continue
+        try:
+            dest = _logged_destination(target)
+            sink.record("skill.harness.uninstalled", directory.name, actor, "success", {"target": target, "cause": "withdrawn"}, None)
+            shutil.rmtree(dest)
+            _log(directory, {"action": "uninstall", "at": _now(), "actor_kind": actor, "target": target, "input_sha256": directory.name})
+            removed.append(target)
+        except SkillQaError as exc:
+            left.append(left_behind(target, exc.code))
+        except OSError as exc:
+            left.append(left_behind(target, f"cannot remove ({exc.strerror})"))
+    return {"removed": removed, "left_behind": left}
+
+
 def _write_tree(dest_dir: Path, contents: dict[str, bytes]) -> None:
     for rel, data in contents.items():
         parts = Path(rel).parts
@@ -226,6 +312,8 @@ def install(
     except OSError as exc:
         raise _fail(SKILL_IO_ERROR, f"cannot install the skill ({exc.strerror})") from exc
     _log(directory, {"action": "install", "at": _now(), "actor_kind": actor, "harness": harness, "scope": scope, "target": str(dest), "input_sha256": directory.name})
+    if plan["would_overwrite"]:
+        _mark_replaced(directory, str(dest))
     return {**plan, "dry_run": False, "written": True}
 
 
