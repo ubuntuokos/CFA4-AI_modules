@@ -32,6 +32,10 @@ use cfa4_ai_runtime_api::{
 
 /// Maximum length of the persisted plan/decision rationale (hostile inputs).
 const MAX_RATIONALE_CHARS: usize = 4096;
+/// Maximum length of one candidate description in a plan or decision record.
+const MAX_CANDIDATE_CHARS: usize = 512;
+/// Maximum number of alternative/rejected entries kept in a decision record.
+const MAX_RECORDED_CANDIDATES: usize = 256;
 
 fn truncate_chars(value: &str, max: usize) -> String {
     value.chars().take(max).collect()
@@ -643,7 +647,7 @@ fn decision_inputs(requirements: &TaskRequirements, technology: &TechnologyDescr
 }
 
 fn candidate_description(technology: &TechnologyDescriptor, device: &DeviceProfile, report: &CompatibilityReport, rank: u8) -> String {
-    format!("{} {} on {}: {:?} (suitability {rank})", technology.id, technology.version, device.id, report.result)
+    truncate_chars(&format!("{} {} on {}: {:?} (suitability {rank})", technology.id, technology.version, device.id, report.result), MAX_CANDIDATE_CHARS)
 }
 
 struct PlanningChoice<'a> {
@@ -771,14 +775,18 @@ impl DefaultExecutionPlanner {
         for technology in candidates {
             for device in devices {
                 let Some(precision) = select_precision(requirements, technology, device) else {
-                    rejected.push(format!("{} {} on {}: no precision supported by both technology and device", technology.id, technology.version, device.id));
+                    rejected.push(truncate_chars(
+                        &format!("{} {} on {}: no precision supported by both technology and device", technology.id, technology.version, device.id),
+                        MAX_CANDIDATE_CHARS,
+                    ));
                     continue;
                 };
                 let mut candidate_requirements = requirements.clone();
                 candidate_requirements.required_precision = Some(precision.clone());
                 let report = evaluator.evaluate(technology, Some(device), &candidate_requirements).await?;
                 if !matches!(report.result, CompatibilityResult::Validated | CompatibilityResult::Experimental) {
-                    rejected.push(format!("{} {} on {}: {:?}", technology.id, technology.version, device.id, report.result));
+                    rejected
+                        .push(truncate_chars(&format!("{} {} on {}: {:?}", technology.id, technology.version, device.id, report.result), MAX_CANDIDATE_CHARS));
                     continue;
                 }
                 let rank = report_suitability(&report);
@@ -809,15 +817,17 @@ impl DefaultExecutionPlanner {
         rejected.sort();
         rejected.dedup();
         let Some(choice) = best else {
-            return Err(RuntimeError::ResourceRejected(format!(
-                "no compatible execution plan; rejected: {}",
-                if rejected.is_empty() { "none".to_string() } else { rejected.join("; ") }
+            return Err(RuntimeError::ResourceRejected(truncate_chars(
+                &format!("no compatible execution plan; rejected: {}", if rejected.is_empty() { "none".to_string() } else { rejected.join("; ") }),
+                MAX_RATIONALE_CHARS,
             )));
         };
         let chosen = candidate_description(choice.technology, choice.device, &choice.report, report_suitability(&choice.report));
         let mut alternatives: Vec<String> = viable.into_iter().filter(|description| *description != chosen).collect();
         alternatives.sort();
         alternatives.dedup();
+        alternatives.truncate(MAX_RECORDED_CANDIDATES);
+        rejected.truncate(MAX_RECORDED_CANDIDATES);
         Ok(PlannedDecision { choice, alternatives, rejected })
     }
 
@@ -839,6 +849,7 @@ impl DefaultExecutionPlanner {
         let mut rejected_candidates: Vec<String> = outcome.alternatives.iter().chain(outcome.rejected.iter()).cloned().collect();
         rejected_candidates.sort();
         rejected_candidates.dedup();
+        rejected_candidates.truncate(MAX_RECORDED_CANDIDATES);
         let record = DecisionRecord {
             decision_id: decision_id.into(),
             plan_id: plan.plan_id.clone(),
@@ -1362,6 +1373,22 @@ mod tests {
         let plan = DefaultExecutionPlanner.plan(&req, std::slice::from_ref(&experimental), std::slice::from_ref(&a4000)).await.unwrap();
         assert_eq!(plan.backend_id, "amperite");
         assert!(plan.requires_user_approval, "the only remaining candidate is Experimental and needs approval");
+    }
+
+    #[tokio::test]
+    async fn planner_bounds_hostile_candidate_text_in_the_plan_and_decision_record() {
+        let mut device = gpu("normal", Vendor::Nvidia, 8, 6);
+        device.id = format!("gpu:uuid:{}", "d".repeat(10_000));
+        let mut tech = descriptor(sm86());
+        tech.id = "t".repeat(10_000);
+        let req = requirements(None);
+        let (plan, record) =
+            DefaultExecutionPlanner.plan_with_decision(&req, std::slice::from_ref(&tech), std::slice::from_ref(&device), "decision-hostile", 1).await.unwrap();
+        assert!(plan.plan_id.chars().count() <= 256);
+        assert!(plan.rationale.chars().count() <= MAX_RATIONALE_CHARS);
+        assert!(record.rationale.chars().count() <= MAX_RATIONALE_CHARS);
+        assert!(record.rejected_candidates.len() <= MAX_RECORDED_CANDIDATES);
+        assert!(record.rejected_candidates.iter().all(|entry| entry.chars().count() <= MAX_CANDIDATE_CHARS));
     }
 
     #[tokio::test]
