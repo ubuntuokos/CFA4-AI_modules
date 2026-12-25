@@ -5275,3 +5275,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skill, izin verilen boyut veya dosya sayısı 
 skills.error	SKILL_NOT_FOUND	Skill bulunamadı.
 skills.error	SKILL_PATH_ESCAPE	Skill kendi dizininden çıkacaktı (yasak yol veya sembolik bağlantı).
 skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.
+	Feature Selector	Özellik Seçici
+	Feature Selector…	Özellik Seçici…
+	Language tag (empty: any):	Dil etiketi (boş: herhangi biri):
+	Pin	Sabitle
+	Exclude	Hariç tut
+	Clear choices	Seçimleri temizle
+	Manifest files left out: {n}	Atlanan bildirim dosyaları: {n}
+	No features are installed yet.	Henüz kurulu özellik yok.
+	Would run: {name}	Çalışacak olan: {name}
+	Nothing can run now; the list says why.	Şu anda hiçbiri çalışamaz; nedeni listede.
+	Can run now	Şimdi çalışabilir
+	Excluded by you	Sizin tarafınızdan hariç tutuldu
+	Does not cover the language	Bu dili kapsamıyor
+	Another one is pinned	Başka biri sabitlenmiş
+	The model is blocked	Model engellenmiş
+	The model terms are not accepted yet	Model koşulları henüz kabul edilmedi
+	The model is not downloaded	Model indirilmemiş
+	No validated way to run it	Doğrulanmış bir çalıştırma yolu yok
+	The run settings in its manifest are invalid	Bildirimdeki çalıştırma ayarları geçersiz
+	Does not fit this machine	Bu makineye sığmıyor
+	Would wait for free resources	Boş kaynakları bekler
+	Needs your approval	Onayınız gerekiyor
+	Needs your approval after a failure	Hatadan sonra onayınız gerekiyor

@@ -5276,3 +5276,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skil prekoračuje dozvoljenu veličinu ili bro
 skills.error	SKILL_NOT_FOUND	Skil nije pronađen.
 skills.error	SKILL_PATH_ESCAPE	Skil bi izašao iz sopstvenog direktorijuma (zabranjena putanja ili simbolička veza).
 skills.error	SKILL_UNKNOWN_ID	U registru nema skila sa tim identifikatorom.
+	Feature Selector	Birač funkcija
+	Feature Selector…	Birač funkcija…
+	Language tag (empty: any):	Jezička oznaka (prazno: bilo koja):
+	Pin	Zakači
+	Exclude	Isključi
+	Clear choices	Obriši izbore
+	Manifest files left out: {n}	Izostavljene datoteke manifesta: {n}
+	No features are installed yet.	Još nema instaliranih funkcija.
+	Would run: {name}	Pokrenulo bi se: {name}
+	Nothing can run now; the list says why.	Trenutno ništa ne može da se pokrene; spisak kaže zašto.
+	Can run now	Može da se pokrene sada
+	Excluded by you	Isključili ste
+	Does not cover the language	Ne pokriva jezik
+	Another one is pinned	Zakačena je druga
+	The model is blocked	Model je blokiran
+	The model terms are not accepted yet	Uslovi modela još nisu prihvaćeni
+	The model is not downloaded	Model nije preuzet
+	No validated way to run it	Nema proverenog načina pokretanja
+	The run settings in its manifest are invalid	Podešavanja pokretanja u manifestu nisu ispravna
+	Does not fit this machine	Ne staje na ovaj računar
+	Would wait for free resources	Čekalo bi slobodne resurse
+	Needs your approval	Potrebno je vaše odobrenje
+	Needs your approval after a failure	Potrebno je vaše odobrenje posle greške

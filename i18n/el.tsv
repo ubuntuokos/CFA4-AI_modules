@@ -5276,3 +5276,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	Το skill υπερβαίνει το επιτ�
 skills.error	SKILL_NOT_FOUND	Το skill δεν βρέθηκε.
 skills.error	SKILL_PATH_ESCAPE	Το skill θα έβγαινε από τον δικό του κατάλογο (απαγορευμένη διαδρομή ή συμβολικός σύνδεσμος).
 skills.error	SKILL_UNKNOWN_ID	Δεν υπάρχει skill με αυτό το αναγνωριστικό στο μητρώο.
+	Feature Selector	Επιλογέας λειτουργιών
+	Feature Selector…	Επιλογέας λειτουργιών…
+	Language tag (empty: any):	Ετικέτα γλώσσας (κενό: οποιαδήποτε):
+	Pin	Καρφίτσωμα
+	Exclude	Εξαίρεση
+	Clear choices	Απαλοιφή επιλογών
+	Manifest files left out: {n}	Αρχεία manifest που παραλείφθηκαν: {n}
+	No features are installed yet.	Δεν έχουν εγκατασταθεί ακόμη λειτουργίες.
+	Would run: {name}	Θα εκτελούνταν: {name}
+	Nothing can run now; the list says why.	Τίποτα δεν μπορεί να εκτελεστεί τώρα· η λίστα εξηγεί γιατί.
+	Can run now	Μπορεί να εκτελεστεί τώρα
+	Excluded by you	Εξαιρέθηκε από εσάς
+	Does not cover the language	Δεν καλύπτει τη γλώσσα
+	Another one is pinned	Έχει καρφιτσωθεί άλλη
+	The model is blocked	Το μοντέλο είναι αποκλεισμένο
+	The model terms are not accepted yet	Οι όροι του μοντέλου δεν έχουν γίνει ακόμη αποδεκτοί
+	The model is not downloaded	Το μοντέλο δεν έχει ληφθεί
+	No validated way to run it	Δεν υπάρχει επικυρωμένος τρόπος εκτέλεσης
+	The run settings in its manifest are invalid	Οι ρυθμίσεις εκτέλεσης στο manifest δεν είναι έγκυρες
+	Does not fit this machine	Δεν χωράει σε αυτό το μηχάνημα
+	Would wait for free resources	Θα περίμενε ελεύθερους πόρους
+	Needs your approval	Χρειάζεται την έγκρισή σας
+	Needs your approval after a failure	Χρειάζεται την έγκρισή σας μετά από αποτυχία

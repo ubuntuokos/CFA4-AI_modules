@@ -5297,3 +5297,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eliminado de
 export.summary	High	Alta
 export.summary	Low	Baja
 export.summary	Medium	Media
+	Feature Selector	Selector de funciones
+	Feature Selector…	Selector de funciones…
+	Language tag (empty: any):	Etiqueta de idioma (vacío: cualquiera):
+	Pin	Fijar
+	Exclude	Excluir
+	Clear choices	Borrar elecciones
+	Manifest files left out: {n}	Archivos de manifiesto omitidos: {n}
+	No features are installed yet.	Todavía no hay funciones instaladas.
+	Would run: {name}	Se ejecutaría: {name}
+	Nothing can run now; the list says why.	Ahora nada puede ejecutarse; la lista indica el motivo.
+	Can run now	Se puede ejecutar ahora
+	Excluded by you	Excluido por usted
+	Does not cover the language	No cubre el idioma
+	Another one is pinned	Hay otra fijada
+	The model is blocked	El modelo está bloqueado
+	The model terms are not accepted yet	Aún no se han aceptado las condiciones del modelo
+	The model is not downloaded	El modelo no está descargado
+	No validated way to run it	No hay una forma validada de ejecutarlo
+	The run settings in its manifest are invalid	Los ajustes de ejecución del manifiesto no son válidos
+	Does not fit this machine	No cabe en este equipo
+	Would wait for free resources	Esperaría a que haya recursos libres
+	Needs your approval	Requiere su aprobación
+	Needs your approval after a failure	Requiere su aprobación tras un fallo

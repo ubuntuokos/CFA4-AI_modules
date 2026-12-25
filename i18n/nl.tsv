@@ -5274,3 +5274,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	De skill overschrijdt de toegestane grootte of
 skills.error	SKILL_NOT_FOUND	Skill niet gevonden.
 skills.error	SKILL_PATH_ESCAPE	De skill zou zijn eigen map verlaten (verboden pad of symbolische koppeling).
 skills.error	SKILL_UNKNOWN_ID	Er is geen skill met deze id in het register.
+	Feature Selector	Functiekiezer
+	Feature Selector…	Functiekiezer…
+	Language tag (empty: any):	Taalcode (leeg: elke):
+	Pin	Vastzetten
+	Exclude	Uitsluiten
+	Clear choices	Keuzes wissen
+	Manifest files left out: {n}	Overgeslagen manifestbestanden: {n}
+	No features are installed yet.	Er zijn nog geen functies geïnstalleerd.
+	Would run: {name}	Zou draaien: {name}
+	Nothing can run now; the list says why.	Nu kan niets draaien; de lijst zegt waarom.
+	Can run now	Kan nu draaien
+	Excluded by you	Door u uitgesloten
+	Does not cover the language	Ondersteunt de taal niet
+	Another one is pinned	Een andere is vastgezet
+	The model is blocked	Het model is geblokkeerd
+	The model terms are not accepted yet	De modelvoorwaarden zijn nog niet geaccepteerd
+	The model is not downloaded	Het model is niet gedownload
+	No validated way to run it	Geen gevalideerde manier om het uit te voeren
+	The run settings in its manifest are invalid	De uitvoeringsinstellingen in het manifest zijn ongeldig
+	Does not fit this machine	Past niet op deze computer
+	Would wait for free resources	Zou wachten op vrije middelen
+	Needs your approval	Uw goedkeuring is nodig
+	Needs your approval after a failure	Na een fout is uw goedkeuring nodig

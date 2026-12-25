@@ -5274,3 +5274,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skill vượt quá giới hạn kích thước
 skills.error	SKILL_NOT_FOUND	Không tìm thấy skill.
 skills.error	SKILL_PATH_ESCAPE	Skill sẽ thoát khỏi thư mục của chính nó (đường dẫn bị cấm hoặc liên kết tượng trưng).
 skills.error	SKILL_UNKNOWN_ID	Không có skill nào với mã định danh này trong sổ đăng ký.
+	Feature Selector	Bộ chọn tính năng
+	Feature Selector…	Bộ chọn tính năng…
+	Language tag (empty: any):	Thẻ ngôn ngữ (trống: bất kỳ):
+	Pin	Ghim
+	Exclude	Loại trừ
+	Clear choices	Xóa lựa chọn
+	Manifest files left out: {n}	Tệp manifest bị bỏ qua: {n}
+	No features are installed yet.	Chưa cài tính năng nào.
+	Would run: {name}	Sẽ chạy: {name}
+	Nothing can run now; the list says why.	Hiện không gì chạy được; danh sách cho biết lý do.
+	Can run now	Có thể chạy ngay
+	Excluded by you	Bạn đã loại trừ
+	Does not cover the language	Không hỗ trợ ngôn ngữ này
+	Another one is pinned	Mục khác đang được ghim
+	The model is blocked	Mô hình bị chặn
+	The model terms are not accepted yet	Chưa chấp nhận điều khoản của mô hình
+	The model is not downloaded	Mô hình chưa được tải xuống
+	No validated way to run it	Không có cách chạy đã kiểm chứng
+	The run settings in its manifest are invalid	Thiết lập chạy trong manifest không hợp lệ
+	Does not fit this machine	Không vừa với máy này
+	Would wait for free resources	Sẽ chờ tài nguyên trống
+	Needs your approval	Cần bạn phê duyệt
+	Needs your approval after a failure	Cần bạn phê duyệt sau khi lỗi

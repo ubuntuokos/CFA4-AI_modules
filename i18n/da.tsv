@@ -5276,3 +5276,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skillen overskrider den tilladte størrelse el
 skills.error	SKILL_NOT_FOUND	Skillen blev ikke fundet.
 skills.error	SKILL_PATH_ESCAPE	Skillen ville forlade sin egen mappe (forbudt sti eller symbolsk link).
 skills.error	SKILL_UNKNOWN_ID	Der er ingen skill med det id i registret.
+	Feature Selector	Funktionsvælger
+	Feature Selector…	Funktionsvælger…
+	Language tag (empty: any):	Sprogkode (tom: alle):
+	Pin	Fastgør
+	Exclude	Udeluk
+	Clear choices	Ryd valg
+	Manifest files left out: {n}	Udeladte manifestfiler: {n}
+	No features are installed yet.	Ingen funktioner er installeret endnu.
+	Would run: {name}	Ville køre: {name}
+	Nothing can run now; the list says why.	Intet kan køre nu; listen viser hvorfor.
+	Can run now	Kan køre nu
+	Excluded by you	Udelukket af dig
+	Does not cover the language	Dækker ikke sproget
+	Another one is pinned	En anden er fastgjort
+	The model is blocked	Modellen er blokeret
+	The model terms are not accepted yet	Modellens vilkår er ikke accepteret endnu
+	The model is not downloaded	Modellen er ikke hentet
+	No validated way to run it	Ingen valideret måde at køre den på
+	The run settings in its manifest are invalid	Kørselsindstillingerne i manifestet er ugyldige
+	Does not fit this machine	Passer ikke til denne maskine
+	Would wait for free resources	Ville vente på ledige ressourcer
+	Needs your approval	Kræver din godkendelse
+	Needs your approval after a failure	Kræver din godkendelse efter en fejl

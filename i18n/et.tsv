@@ -5276,3 +5276,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skill ületab lubatud suuruse või failide arv
 skills.error	SKILL_NOT_FOUND	Skilli ei leitud.
 skills.error	SKILL_PATH_ESCAPE	Skill väljuks oma kataloogist (keelatud tee või sümbolilink).
 skills.error	SKILL_UNKNOWN_ID	Registris pole selle tunnusega skilli.
+	Feature Selector	Funktsioonivalija
+	Feature Selector…	Funktsioonivalija…
+	Language tag (empty: any):	Keelesilt (tühi: ükskõik):
+	Pin	Kinnita
+	Exclude	Välista
+	Clear choices	Tühista valikud
+	Manifest files left out: {n}	Vahele jäetud manifestifailid: {n}
+	No features are installed yet.	Ühtegi funktsiooni pole veel paigaldatud.
+	Would run: {name}	Käivituks: {name}
+	Nothing can run now; the list says why.	Praegu ei saa midagi käivitada; loend näitab põhjust.
+	Can run now	Saab praegu käivitada
+	Excluded by you	Teie poolt välistatud
+	Does not cover the language	Ei kata seda keelt
+	Another one is pinned	Kinnitatud on teine
+	The model is blocked	Mudel on blokeeritud
+	The model terms are not accepted yet	Mudeli tingimusi pole veel nõustutud
+	The model is not downloaded	Mudel pole alla laaditud
+	No validated way to run it	Puudub kontrollitud käivitusviis
+	The run settings in its manifest are invalid	Manifesti käivitusseaded on vigased
+	Does not fit this machine	Ei mahu sellesse arvutisse
+	Would wait for free resources	Ootaks vabu ressursse
+	Needs your approval	Vajab teie heakskiitu
+	Needs your approval after a failure	Vajab pärast tõrget teie heakskiitu

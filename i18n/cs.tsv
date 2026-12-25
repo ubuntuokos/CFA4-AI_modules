@@ -5274,3 +5274,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skill překračuje povolenou velikost nebo po�
 skills.error	SKILL_NOT_FOUND	Skill nebyl nalezen.
 skills.error	SKILL_PATH_ESCAPE	Skill by opustil vlastní adresář (zakázaná cesta nebo symbolický odkaz).
 skills.error	SKILL_UNKNOWN_ID	V registru není skill s tímto identifikátorem.
+	Feature Selector	Výběr funkcí
+	Feature Selector…	Výběr funkcí…
+	Language tag (empty: any):	Jazyková značka (prázdné: libovolná):
+	Pin	Připnout
+	Exclude	Vyloučit
+	Clear choices	Zrušit volby
+	Manifest files left out: {n}	Vynechané soubory manifestu: {n}
+	No features are installed yet.	Zatím nejsou nainstalovány žádné funkce.
+	Would run: {name}	Spustilo by se: {name}
+	Nothing can run now; the list says why.	Teď nelze nic spustit; seznam říká proč.
+	Can run now	Lze spustit nyní
+	Excluded by you	Vyloučeno vámi
+	Does not cover the language	Nepokrývá jazyk
+	Another one is pinned	Je připnuta jiná možnost
+	The model is blocked	Model je zablokován
+	The model terms are not accepted yet	Podmínky modelu zatím nejsou přijaty
+	The model is not downloaded	Model není stažen
+	No validated way to run it	Žádný ověřený způsob spuštění
+	The run settings in its manifest are invalid	Nastavení spuštění v manifestu jsou neplatná
+	Does not fit this machine	Nevejde se na tento počítač
+	Would wait for free resources	Čekalo by na volné prostředky
+	Needs your approval	Vyžaduje vaše schválení
+	Needs your approval after a failure	Po chybě vyžaduje vaše schválení

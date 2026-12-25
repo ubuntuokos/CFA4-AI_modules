@@ -5287,3 +5287,26 @@ skills.error	SKILL_LIMIT_EXCEEDED	O skill excede o limite permitido de tamanho o
 skills.error	SKILL_NOT_FOUND	Skill não encontrado.
 skills.error	SKILL_PATH_ESCAPE	O skill sairia do próprio diretório (caminho proibido ou link simbólico).
 skills.error	SKILL_UNKNOWN_ID	Não há skill com esse identificador no registro.
+	Feature Selector	Seletor de recursos
+	Feature Selector…	Seletor de recursos…
+	Language tag (empty: any):	Código de idioma (vazio: qualquer):
+	Pin	Fixar
+	Exclude	Excluir
+	Clear choices	Limpar escolhas
+	Manifest files left out: {n}	Arquivos de manifesto ignorados: {n}
+	No features are installed yet.	Nenhum recurso instalado ainda.
+	Would run: {name}	Seria executado: {name}
+	Nothing can run now; the list says why.	Nada pode ser executado agora; a lista explica o motivo.
+	Can run now	Pode ser executado agora
+	Excluded by you	Excluído por você
+	Does not cover the language	Não cobre o idioma
+	Another one is pinned	Outro está fixado
+	The model is blocked	O modelo está bloqueado
+	The model terms are not accepted yet	Os termos do modelo ainda não foram aceitos
+	The model is not downloaded	O modelo não foi baixado
+	No validated way to run it	Não há forma validada de executá-lo
+	The run settings in its manifest are invalid	As configurações de execução no manifesto são inválidas
+	Does not fit this machine	Não cabe nesta máquina
+	Would wait for free resources	Aguardaria recursos livres
+	Needs your approval	Precisa da sua aprovação
+	Needs your approval after a failure	Precisa da sua aprovação após uma falha
