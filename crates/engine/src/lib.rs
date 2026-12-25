@@ -942,6 +942,24 @@ impl Session {
         result
     }
 
+    /// Start or stop copying the event log into the work log (off by default; the application decides).
+    pub fn set_ctx_recording(&mut self, on: bool) {
+        self.ctx.set_recording(on);
+        self.log.collect = on;
+    }
+
+    /// Hand the event-log entries made since the last call to the work log.
+    pub fn flush_ctx(&mut self) {
+        let pending = self.log.take_pending();
+        if pending.is_empty() {
+            return;
+        }
+        let project = self.path.clone().unwrap_or_else(|| ctx_host::UNSAVED.to_owned());
+        for p in pending {
+            self.ctx.record_event(&project, p);
+        }
+    }
+
     /// Run a command by id. `human_only` commands are refused here (CLI, MCP, control channel).
     pub fn execute(&mut self, id: &str, params: Value) -> Result<Value> {
         if crate::ai_tools::is_human_only(id) && !self.human_gesture {
@@ -978,6 +996,7 @@ impl Session {
             self.log.push(panels::Level::Error, id, e.to_string());
         }
         self.sync_persistence();
+        self.flush_ctx();
         // playback reads the newest snapshot (mixer moves, mutes… are heard while playing)
         self.previews.live.publish_project(self.project.clone());
         if r.is_ok() && spec.journal {
