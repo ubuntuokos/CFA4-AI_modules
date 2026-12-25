@@ -7,7 +7,7 @@ use cfa4_piper::ort_runner::OrtVoice;
 use cfa4_piper::phonemes_to_ids;
 use cfa4_tts_text::{ESPEAK_DEFAULT_TIMEOUT, Lang, Token, espeak_phonemize_sentence, normalize};
 
-use crate::{Engine, EngineError, Speech};
+use crate::{Engine, EngineError, Scales, Speech};
 
 /// Silence after a sentence, in milliseconds.
 const SENTENCE_GAP_MS: u32 = 180;
@@ -108,10 +108,18 @@ impl PiperEngine {
 
 impl Engine for PiperEngine {
     fn speak(&mut self, text: &str, speaker: Option<i64>, speed: f32) -> Result<Speech, EngineError> {
-        let base = self.voice.config.length_scale;
-        self.voice.config.length_scale = base / speed;
+        self.speak_scaled(text, speaker, speed, Scales::default())
+    }
+
+    fn speak_scaled(&mut self, text: &str, speaker: Option<i64>, speed: f32, scales: Scales) -> Result<Speech, EngineError> {
+        let c = &mut self.voice.config;
+        let own = (c.length_scale, c.noise_scale, c.noise_w);
+        c.length_scale = scales.length.unwrap_or(own.0) / speed;
+        c.noise_scale = scales.noise.unwrap_or(own.1);
+        c.noise_w = scales.noise_w.unwrap_or(own.2);
         let result = self.speak_inner(text, speaker);
-        self.voice.config.length_scale = base;
+        let c = &mut self.voice.config;
+        (c.length_scale, c.noise_scale, c.noise_w) = own;
         result
     }
 }
