@@ -192,6 +192,9 @@ pub struct Preferences {
     pub model_acceptances: cfa4_ai_models::Acceptances,
     /// Model route: the pinned and excluded implementations, per capability id (`ai.route.prefer`).
     pub model_routes: std::collections::BTreeMap<String, crate::models_route::RoutePref>,
+    /// Model Manager: the model the user chose for a capability (`models.capability.choose`), as
+    /// capability id -> model id and revision.
+    pub model_choices: std::collections::BTreeMap<String, crate::models_capability::ModelChoice>,
 }
 
 impl Default for Preferences {
@@ -225,6 +228,7 @@ impl Default for Preferences {
             model_stores: Vec::new(),
             model_acceptances: Default::default(),
             model_routes: Default::default(),
+            model_choices: Default::default(),
         }
     }
 }

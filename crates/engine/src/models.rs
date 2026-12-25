@@ -86,6 +86,11 @@ pub trait ModelJournal: Send + Sync {
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str);
     /// The models the database records (not the removed ones).
     fn list(&self) -> std::result::Result<Vec<InstalledModel>, String>;
+    /// The models the database links to `capability` (`ai.model_use`), every revision one entry
+    /// (not the removed ones). Default: the database cannot answer.
+    fn for_capability(&self, _capability: &str) -> std::result::Result<Vec<InstalledModel>, String> {
+        Err("this model journal cannot list models by capability".to_owned())
+    }
 }
 
 /// Attaches the database: what it knows is added to the preferences (nothing is removed, the

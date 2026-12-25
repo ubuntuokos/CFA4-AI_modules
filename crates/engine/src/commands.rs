@@ -4080,6 +4080,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::models_resources::commands());
     v.extend(crate::models_route::commands());
     v.extend(crate::models_license::commands());
+    v.extend(crate::models_capability::commands());
     v.extend(crate::silence::commands());
     v.extend(crate::social::commands());
     v.extend(crate::delivery_check::commands());
