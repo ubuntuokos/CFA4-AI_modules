@@ -173,7 +173,7 @@ impl MediaSource for AmvSource {
     fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> std::result::Result<AudioBuffer, MediaError> {
         let a = self.audio.as_ref().ok_or(MediaError::NoStream("audio"))?;
         cfa4_media::validate_audio_buffer_shape(1, frames)?;
-        Ok(crate::audio::read_resampled(a, self.amv.sample_rate, start, frames, sample_rate))
+        crate::audio::read_resampled(a, self.amv.sample_rate, start, frames, sample_rate)
     }
 }
 
