@@ -13,7 +13,7 @@
 mod log;
 pub use log::{
     CtxBackend, DEFAULT_RETENTION_DAYS, Level, LogEntry, LogError, MAX_BODY, MAX_HITS, MAX_REDACT_INPUT, MAX_RETENTION_DAYS, MAX_TITLE, MEMORY_CAPACITY,
-    MemoryCtxLog, Query, RefKind, Reference, Source, Stats, fold, redact,
+    MemoryCtxLog, Query, RefKind, Reference, Source, Stats, fold, redact, uuid_v7,
 };
 
 use std::collections::HashMap;
