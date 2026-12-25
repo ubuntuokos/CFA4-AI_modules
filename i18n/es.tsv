@@ -5205,6 +5205,8 @@ skills.error	INSTALL_EXISTS	Ya hay instalado un skill con ese nombre; solo se so
 skills.error	INSTALL_PATH_ESCAPE	El destino de instalación saldría de la carpeta de skills permitida (ruta no válida o enlace simbólico).
 skills.error	INSTALL_HASH_MISMATCH	El contenido del skill difiere del estado verificado, por lo que la operación se detuvo.
 skills.error	UNINSTALL_NOT_OURS	CFA4 no instaló este skill (o ya no está instalado), por lo que no se elimina.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Quedó una copia instalada porque cambió después de la instalación o no se puede eliminar. Revísala a mano.
+skills.error	SKILL_STILL_INSTALLED	El skill todavía tiene una copia instalada y no se puede borrar. Desinstálalo, desactívalo o ponlo en cuarentena primero.
 skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Simulación: instalaría el skill {name} en {target} ({count} archivos, {bytes} bytes). No se escribió nada.
 skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Simulación: ya hay un skill en {target}; solo se sobrescribe si se pide expresamente.
 skills.install	Install the skill {name} into {target}?	¿Instalar el skill {name} en {target}?

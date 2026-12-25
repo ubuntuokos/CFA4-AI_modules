@@ -5235,6 +5235,8 @@ skills.error	INSTALL_EXISTS	Ilyen nevű skill már telepítve van; felülírás 
 skills.error	INSTALL_PATH_ESCAPE	A telepítési cél kilépne a megengedett skill-mappából (tiltott útvonal vagy szimbolikus link).
 skills.error	INSTALL_HASH_MISMATCH	A skill tartalma eltér a vizsgált állapottól, ezért a művelet leállt.
 skills.error	UNINSTALL_NOT_OURS	Ezt a skillt nem a CFA4 telepítette (vagy már nincs telepítve), ezért nem törölhető.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Egy telepített másolat a helyén maradt, mert a telepítés óta megváltozott, vagy nem törölhető. Ellenőrizd kézzel.
+skills.error	SKILL_STILL_INSTALLED	A skillnek még van telepített másolata, ezért nem törölhető. Előbb távolítsd el, kapcsold ki vagy tedd karanténba.
 skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Szárazfutás: a(z) {name} skillt telepíteném ide: {target} ({count} fájl, {bytes} bájt). Semmi nem íródott.
 skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Szárazfutás: a(z) {target} helyén már van skill; felülírás csak kifejezett kéréssel történik.
 skills.install	Install the skill {name} into {target}?	Telepíti a(z) {name} skillt ide: {target}?
