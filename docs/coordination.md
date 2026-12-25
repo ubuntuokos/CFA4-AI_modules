@@ -82,6 +82,7 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
     - **Jóváhagyás előtt nincs PR** (tulajdonosi döntés, 2026-12-05; AGENTS.md R1.14a): a terv először csak Markdown-fájlként készül, jóváhagyásra, PR-ban nem szerepelhet. A jóváhagyás után kerül változatlan tartalommal a `CFA4-Plans` tárolóba, a `main` ágára, a gazda beolvasztásával.
     - Ha egy terv mégis repón kívül készült, a munkamenet változatlan tartalommal átviszi
       a `CFA4-Plans` tárolóba, és ettől kezdve az ottani fájl az irányadó.
+    - **Terv csak a `CFA4-Plans` tárolóban lehet** (tulajdonosi döntés, 2026-12-25; AGENTS.md R1.14d): ebben a tárolóban nincs új tervfájl, `docs/plans/` mappa vagy tervmásolat. A fejlesztéshez szükséges tervet a `CFA4-Plans` tárolóból olvasod be, és a `<PROJEKT-ID>.md` fájlra hivatkozol, nem másolod át. Új vagy bővített terv teljes Markdown-dokumentumként készül jóváhagyásra (nem PR-ban), jóváhagyás után csak a `CFA4-Plans` tárolóba kerül. A már meglévő `docs/plans/` másolatok törlése külön tulajdonosi jóváhagyás tárgya (sosem `--delete` szinkron); addig nem módosítod őket.
     - A tervek egymásra és a repó fájljaira repóbeli relatív hivatkozással mutatnak, nem külső
       dokumentumra.
 
