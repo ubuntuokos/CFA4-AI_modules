@@ -328,3 +328,9 @@ István jóváhagyásával (2026-12-24) a CFA4-editor #1671 19 biztonsági javí
 | Upstream PR | Állapot |
 | --- | --- |
 | #1716, #2954, #3680, #4047, #4048, #4049, #4101, #4110, #4121, #4140, #4186, #4191, #4199, #4200, #4203, #4211, #4214, #4263, #4264 | átvéve |
+
+### U1-A4 (a CFA4-editor #1806)
+
+A CFA4-AI_modules-ban átvéve (terv 12.5, D11): #2474, #4029, #4115, #4170, #4216, #4218, #4228, #4229, #4237, #4238,
+#4756, #4777, #4795, #4796, #4927, #5194. A csak az editorban meglévő renderteszt-fájlok és az objektumkövető maszk
+(OM-A6b) nincsenek ebben a tárolóban, ezek sorai kimaradtak.

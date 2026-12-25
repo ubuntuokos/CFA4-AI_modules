@@ -1,5 +1,6 @@
 //! Audio decoding: PCM directly; compressed codecs through symphonia (bootstrap, MPL-2.0 unmodified).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use cfa4_frame::{AudioBuffer, VideoFrame};
@@ -900,6 +901,37 @@ pub fn latm_config(frame: &[u8]) -> Option<LatmConfig> {
     stream_mux_config(&mut r)
 }
 
+/// Decoded-packet caches (AVI, MP4, Matroska) keep at most this many packets and this many bytes:
+/// one packet can decode to far more than it holds (a PCM chunk, or overlapping references that
+/// each decode in full), so the count alone does not bound memory.
+pub(crate) const MAX_PACKET_CACHE_ENTRIES: usize = 4096;
+pub(crate) const MAX_PACKET_CACHE_BYTES: usize = 256 << 20;
+
+/// A cached decoded packet: how many bytes it holds.
+pub(crate) trait PacketBytes {
+    fn packet_bytes(&self) -> usize;
+}
+
+impl PacketBytes for Vec<Vec<f32>> {
+    fn packet_bytes(&self) -> usize {
+        self.iter().map(|c| c.len().saturating_mul(4)).fold(0, usize::saturating_add)
+    }
+}
+
+/// Add packet `i` to a cache (`packets`, oldest-first `order`, running `bytes`), then drop the
+/// oldest packets, keeping the newest, until the cache is within both limits.
+pub(crate) fn cache_packet<P: PacketBytes>(packets: &mut HashMap<usize, Arc<P>>, order: &mut Vec<usize>, bytes: &mut usize, i: usize, p: &Arc<P>) {
+    packets.insert(i, p.clone());
+    order.push(i);
+    *bytes = bytes.saturating_add(p.packet_bytes());
+    while order.len() > 1 && (order.len() > MAX_PACKET_CACHE_ENTRIES || *bytes > MAX_PACKET_CACHE_BYTES) {
+        let old = order.remove(0);
+        if let Some(q) = packets.remove(&old) {
+            *bytes = bytes.saturating_sub(q.packet_bytes());
+        }
+    }
+}
+
 /// A LOAS/LATM frame: its AudioSpecificConfig and the AAC payload of the single sub-frame.
 /// `last` is the configuration of earlier frames (used by frames that set useSameStreamMux,
 /// updated by frames that carry one).
@@ -1068,8 +1100,12 @@ pub fn decode_pcm(data: &[u8], cfg: &cfa4_isobmff::PcmConfig) -> Vec<Vec<f32>> {
 
 /// Resample-read `frames` from planar source audio at `src_rate` into a buffer at `rate`,
 /// starting at output sample `start` (linear interpolation; the audio crate adds sinc later).
-pub fn read_resampled(src: &[Vec<f32>], src_rate: u32, start: i64, frames: usize, rate: u32) -> AudioBuffer {
+pub fn read_resampled(src: &[Vec<f32>], src_rate: u32, start: i64, frames: usize, rate: u32) -> cfa4_media::Result<AudioBuffer> {
+    if rate == 0 {
+        return Err(MediaError::Decode("audio sample rate must be nonzero".into()));
+    }
     let ch = src.len().max(1);
+    cfa4_media::validate_audio_buffer_shape(ch, frames)?;
     let mut out = AudioBuffer::silence(rate, ch, frames);
     let total = src.first().map_or(0, Vec::len);
     let ratio = src_rate as f64 / rate as f64;
@@ -1089,7 +1125,7 @@ pub fn read_resampled(src: &[Vec<f32>], src_rate: u32, start: i64, frames: usize
             out.channels[c][i] = a + (b - a) * f;
         }
     }
-    out
+    Ok(out)
 }
 
 /// A standalone audio file decoded fully into memory (audio files are small next to video).
@@ -1698,7 +1734,7 @@ impl MediaSource for AudioFileSource {
         Err(MediaError::NoStream("video"))
     }
     fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> std::result::Result<AudioBuffer, MediaError> {
-        Ok(read_resampled(&self.samples, self.rate, start, frames, sample_rate))
+        read_resampled(&self.samples, self.rate, start, frames, sample_rate)
     }
 }
 
@@ -1733,6 +1769,20 @@ pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<std::result::Result<Shared
         return None;
     }
     Some(AudioFileSource::decode(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
+}
+
+#[cfg(test)]
+mod resample_bounds_tests {
+    use super::*;
+
+    #[test]
+    fn read_resampled_rejects_an_oversized_window() {
+        let src = vec![vec![0.0f32; 48]; 2];
+        assert!(read_resampled(&src, 48_000, 0, usize::MAX / 8, 48_000).is_err());
+        assert!(read_resampled(&src, 48_000, 0, cfa4_media::MAX_AUDIO_BUFFER_BYTES, 48_000).is_err());
+        assert_eq!(read_resampled(&src, 48_000, 0, 24, 48_000).unwrap().channels[0].len(), 24);
+        assert!(read_resampled(&src, 48_000, 0, 24, 0).is_err(), "a zero output rate must not divide");
+    }
 }
 
 #[cfg(test)]
@@ -2085,5 +2135,43 @@ mod pre_roll_tests {
     fn dts_primes_more_than_one_packet() {
         assert_eq!(PacketDecoder::dts().pre_roll_packets(), DTS_PRE_ROLL_PACKETS);
         assert_eq!(PacketDecoder::lazy_aac().pre_roll_packets(), 1);
+    }
+}
+
+#[cfg(test)]
+mod packet_cache_tests {
+    use super::*;
+
+    /// A packet that claims a size (nothing is allocated).
+    struct Claim(usize);
+    impl PacketBytes for Claim {
+        fn packet_bytes(&self) -> usize {
+            self.0
+        }
+    }
+
+    #[test]
+    fn the_cache_is_held_to_its_byte_budget_and_keeps_the_newest() {
+        let (mut packets, mut order, mut bytes) = (HashMap::new(), Vec::new(), 0usize);
+        let third = MAX_PACKET_CACHE_BYTES / 3 + 1;
+        for i in 0..5 {
+            cache_packet(&mut packets, &mut order, &mut bytes, i, &Arc::new(Claim(third)));
+        }
+        assert_eq!(order, [3, 4], "only what fits in the budget stays, newest last");
+        assert_eq!(bytes, 2 * third);
+        // one packet over the whole budget is still kept (it is the newest)
+        cache_packet(&mut packets, &mut order, &mut bytes, 9, &Arc::new(Claim(MAX_PACKET_CACHE_BYTES * 2)));
+        assert_eq!(order, [9]);
+        assert!(packets.contains_key(&9) && packets.len() == 1);
+    }
+
+    #[test]
+    fn the_entry_limit_still_applies() {
+        let (mut packets, mut order, mut bytes) = (HashMap::new(), Vec::new(), 0usize);
+        for i in 0..MAX_PACKET_CACHE_ENTRIES + 10 {
+            cache_packet(&mut packets, &mut order, &mut bytes, i, &Arc::new(Claim(1)));
+        }
+        assert_eq!(order.len(), MAX_PACKET_CACHE_ENTRIES);
+        assert_eq!(packets.len(), MAX_PACKET_CACHE_ENTRIES);
     }
 }

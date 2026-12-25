@@ -159,6 +159,15 @@ pub(crate) fn num(v: f64) -> String {
 }
 
 pub(crate) fn parse(text: &str) -> Result<roxmltree::Document<'_>, String> {
+    // A node ceiling keeps a large document from multiplying parse work with the file's size.
+    // Real interchange documents are far below it.
+    const MAX_NODES: u32 = 1_000_000;
+    parse_limited(text, MAX_NODES)
+}
+
+/// [`parse`] with a cap on the number of nodes (documents that come from the user's disk and can be
+/// very large, such as Premiere projects, need one: a node costs memory, not just input bytes).
+pub(crate) fn parse_limited(text: &str, nodes_limit: u32) -> Result<roxmltree::Document<'_>, String> {
     // FCP7 XML commonly carries a plain `<!DOCTYPE xmeml>` declaration, which
     // roxmltree accepts only with DTD parsing enabled. Internal subsets are not
     // needed by any supported interchange format and can expand entities far
@@ -170,7 +179,7 @@ pub(crate) fn parse(text: &str) -> Result<roxmltree::Document<'_>, String> {
             return Err("internal DTD subsets are not supported".into());
         }
     }
-    let opts = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+    let opts = roxmltree::ParsingOptions { allow_dtd: true, nodes_limit, ..Default::default() };
     roxmltree::Document::parse_with_options(text, opts).map_err(|e| e.to_string())
 }
 

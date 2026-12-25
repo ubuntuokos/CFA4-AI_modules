@@ -117,6 +117,29 @@ impl FilePool {
     }
 }
 
+/// Read a whole regular file of at most `max` bytes. The size is checked on the open handle before
+/// anything is read, and reading stops there, so a file that grows meanwhile cannot exceed it. A
+/// pipe or device is refused without being opened.
+pub fn read_regular_file_bounded(path: &std::path::Path, max: u64) -> io::Result<Vec<u8>> {
+    use std::io::Read;
+    let not_regular = || io::Error::new(io::ErrorKind::InvalidInput, format!("{} is not a regular file", path.display()));
+    if !std::fs::metadata(path)?.is_file() {
+        return Err(not_regular());
+    }
+    let file = std::fs::File::open(path)?;
+    let meta = file.metadata()?;
+    if !meta.is_file() {
+        return Err(not_regular());
+    }
+    let len = meta.len();
+    if len > max {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{}: {len} bytes is over the {max} byte limit", path.display())));
+    }
+    let mut out = Vec::new();
+    file.take(len).read_to_end(&mut out)?;
+    Ok(out)
+}
+
 #[cfg(unix)]
 static FILE_POOL: std::sync::LazyLock<Arc<FilePool>> = std::sync::LazyLock::new(|| Arc::new(FilePool::new(MAX_OPEN_FILES)));
 

@@ -7963,6 +7963,11 @@
   },
   {
    "from": "cfa4-engine/autosave.rs",
+   "item": "reader",
+   "to": "cfa4-media"
+  },
+  {
+   "from": "cfa4-engine/autosave.rs",
    "item": "AudioType",
    "to": "cfa4-project"
   },
@@ -10300,6 +10305,11 @@
    "from": "cfa4-engine/perf.rs",
    "item": "pool",
    "to": "cfa4-frame"
+  },
+  {
+   "from": "cfa4-engine/perf.rs",
+   "item": "animated",
+   "to": "cfa4-media"
   },
   {
    "from": "cfa4-engine/perf.rs",
@@ -13548,6 +13558,11 @@
   },
   {
    "from": "cfa4-render/mask.rs",
+   "item": "WorkingSpace",
+   "to": "cfa4-color"
+  },
+  {
+   "from": "cfa4-render/mask.rs",
    "item": "Vec2",
    "to": "cfa4-geom"
   },
@@ -13569,6 +13584,11 @@
   {
    "from": "cfa4-render/mask.rs",
    "item": "TrackItem",
+   "to": "cfa4-project"
+  },
+  {
+   "from": "cfa4-render/mask.rs",
+   "item": "find_effect",
    "to": "cfa4-project"
   },
   {

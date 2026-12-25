@@ -38,6 +38,10 @@ use crate::{Error, ExportOptions, Format, ImportOptions, Imported, Report, Resul
 // Shared vocabulary
 // ---------------------------------------------------------------------------------------------
 
+/// Most members of a link group written into each clip's `<link>` list (a group is a clip's own
+/// video and a few audio channels, so real ones are far smaller).
+const MAX_LINK_MEMBERS: usize = 64;
+
 const BLEND_XML: &[(&str, u32)] = &[
     ("normal", 0),
     ("darken", 2),
@@ -100,6 +104,10 @@ struct PendingLink {
     refs: Vec<String>,
 }
 
+/// Deepest `bin`/`children`/`project` nesting a hostile file may walk. XML containers can nest
+/// without limit in the file, and the walk recurses once per level (audit: CFA4 F3).
+const MAX_XML_DEPTH: usize = 128;
+
 struct Imp<'a, 'i, 'r> {
     b: Builder,
     opts: &'a ImportOptions,
@@ -114,6 +122,8 @@ struct Imp<'a, 'i, 'r> {
     /// `(sequence key, file key)` pairs where some audio clip item of that file uses `sourcetrack/trackindex` > 1,
     /// i.e. the file's channels are split onto mono tracks in that sequence (#463).
     split_files: HashSet<(String, String)>,
+    /// Current container nesting, checked against [`MAX_XML_DEPTH`].
+    depth: usize,
 }
 
 /// The `(sequence key, file key)` an audio clip item belongs to, if it references a file.
@@ -156,6 +166,7 @@ pub(crate) fn import(text_in: &str, opts: &ImportOptions, report: &mut Report) -
         links: Vec::new(),
         xml_clip_ids: HashMap::new(),
         split_files: HashSet::new(),
+        depth: 0,
     };
     for n in root.descendants().filter(|n| n.is_element()) {
         match n.tag_name().name() {
@@ -184,6 +195,11 @@ pub(crate) fn import(text_in: &str, opts: &ImportOptions, report: &mut Report) -
 impl<'a, 'i> Imp<'a, 'i, '_> {
     /// Walk `xmeml`, `project`, `bin` and `children` containers.
     fn walk_container(&mut self, n: Node<'a, 'i>, bin: Option<BinId>, top: bool) {
+        if self.depth >= MAX_XML_DEPTH {
+            self.report.warn(format!("XML containers are nested more than {MAX_XML_DEPTH} deep; deeper bins and clips were skipped"));
+            return;
+        }
+        self.depth += 1;
         for c in elements(n) {
             match c.tag_name().name() {
                 "project" => {
@@ -209,6 +225,7 @@ impl<'a, 'i> Imp<'a, 'i, '_> {
                 _ => {}
             }
         }
+        self.depth -= 1;
     }
 
     /// A master clip in a bin: its file(s) become media items.
@@ -889,6 +906,11 @@ impl Exp<'_, '_> {
                 }
             }
         }
+        // Each clip lists every member of its group, so a group of n clips writes n * n links.
+        if let Some(n) = link_members.values().map(Vec::len).filter(|&n| n > MAX_LINK_MEMBERS).max() {
+            self.report.warn(format!("a link group of {n} clips was exported with its first {MAX_LINK_MEMBERS} members"));
+            link_members.values_mut().for_each(|m| m.truncate(MAX_LINK_MEMBERS));
+        }
         if seq.all_tracks().any(|t| t.items.iter().any(|i| i.group.is_some())) {
             self.report.info("clip groups have no FCP7 XML equivalent and were not exported");
         }
@@ -922,6 +944,8 @@ impl Exp<'_, '_> {
                         let links: Vec<(String, TrackKind, usize, usize)> = c
                             .link
                             .and_then(|l| link_members.get(&l))
+                            // a clip cut from an over-large group stays unlinked, or its links would restore a larger group on import
+                            .filter(|m| m.contains(&c.id))
                             .map(|m| m.iter().filter_map(|id| clip_xml.get(id).cloned()).collect())
                             .unwrap_or_default();
                         let xid = clip_xml[&c.id].0.clone();

@@ -3,7 +3,7 @@
 mod support;
 
 use cfa4_interchange::{ExportOptions, Format, ImportOptions, ReelMode, detect, export, export_edl_per_track, import, import_with};
-use cfa4_project::{ItemKind, MediaRef, TrackKind, TransitionAlign};
+use cfa4_project::{ItemKind, MediaRef, Project, TrackKind, TransitionAlign};
 use cfa4_time::{FrameRate, Tick, fields_to_frames};
 use proptest::prelude::*;
 use support::*;
@@ -435,4 +435,17 @@ fn a_nested_sequence_is_one_event_from_reel_ax() {
     let q = imp.project.sequence(only_seq(&imp)).unwrap();
     let c = &q.video_tracks[0].items[0];
     assert_eq!((c.name.as_str(), c.start, c.duration, c.source_in), ("Nested Sequence 02", rate.tick_of(72), rate.tick_of(48), rate.tick_of(24)));
+}
+
+/// A sequence start timecode at the end of the i64 range (a hostile project file) overflowed the
+/// record timecodes; they saturate instead.
+#[test]
+fn extreme_start_timecode_exports_without_overflow() {
+    let rate = FrameRate::FPS_25;
+    let mut p = Project::new("p");
+    let a = media(&mut p, "/media/A.mov", true, true, rate);
+    let s = sequence(&mut p, "S", rate, false);
+    clip(&mut p, s, TrackKind::Video, 0, a, 0, 25, 0);
+    p.sequence_mut(s).unwrap().start_timecode = i64::MAX;
+    assert!(export(&p, s, Format::Edl, &ExportOptions::default()).is_ok());
 }

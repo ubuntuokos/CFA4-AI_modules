@@ -241,6 +241,9 @@ fn wrap(r: Result<Value, AutomationError>) -> Result<CallToolResult, McpError> {
     })
 }
 
+/// Parse-error replies queued for the writer before the reader waits for it to catch up.
+const MAX_QUEUED_PARSE_ERRORS: usize = 64;
+
 impl Cfa4Mcp {
     /// The tool router without `ctx_get`, which only exists while a budget is on.
     fn base_router() -> ToolRouter<Self> {
@@ -297,7 +300,9 @@ impl Cfa4Mcp {
 
     /// Serve MCP over any line stream. A line that isn't JSON gets a JSON-RPC parse error
     /// (`-32700`, id null) instead of being dropped silently; the rest go to the rmcp service. One
-    /// writer task owns `output`, so replies never interleave.
+    /// writer task owns `output`, so replies never interleave. Parse errors wait for room in a
+    /// small queue before more input is read: a client that sends junk and never reads its output
+    /// stalls its own input instead of growing the server's memory.
     pub async fn serve_io(
         self,
         input: impl tokio::io::AsyncRead + Unpin + Send + 'static,
@@ -306,10 +311,15 @@ impl Cfa4Mcp {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         let (mut to_service, service_in) = tokio::io::duplex(1 << 20);
         let (service_out, from_service) = tokio::io::duplex(1 << 20);
-        let (err_tx, mut err_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+        let (err_tx, mut err_rx) = tokio::sync::mpsc::channel::<String>(MAX_QUEUED_PARSE_ERRORS);
         let reader = tokio::spawn(async move {
             let mut lines = BufReader::new(input).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
+            // `err_tx.closed()`: the writer is gone (output failed), so stop forwarding requests whose replies cannot be delivered.
+            loop {
+                let line = tokio::select! {
+                    l = lines.next_line() => match l { Ok(Some(l)) => l, _ => break },
+                    () = err_tx.closed() => break,
+                };
                 if line.trim().is_empty() {
                     continue;
                 }
@@ -321,7 +331,10 @@ impl Cfa4Mcp {
                     }
                     Err(e) => {
                         let reply = json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("parse error: {e}")}});
-                        let _ = err_tx.send(reply.to_string());
+                        // the writer is gone (output failed): stop reading
+                        if err_tx.send(reply.to_string()).await.is_err() {
+                            break;
+                        }
                     }
                 }
             }
@@ -1256,5 +1269,50 @@ mod tests {
         let v = m.document().await.unwrap();
         assert_eq!(v["project"]["activeSequence"].as_u64(), Some(HUGE), "{v}");
         assert_eq!(v["sequence"]["id"].as_u64(), Some(HUGE), "an id above i64::MAX must still be inspected, not dropped to a null sequence: {v}");
+    }
+
+    /// A client that floods malformed lines and never reads its output stalls its own input: parse
+    /// errors wait for the writer instead of piling up in memory without bound.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn unread_parse_errors_stall_the_input() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+        let (mut tx, server_in) = tokio::io::duplex(4096);
+        let (server_out, rx) = tokio::io::duplex(4096);
+        tokio::spawn(Cfa4Mcp::headless(Session::default()).serve_io(server_in, server_out));
+        // Each 2-byte line answers with a ~100-byte error: far more than the pipes, the read buffer and the queue hold.
+        const LINES: usize = 1 << 16;
+        let junk = "x\n".repeat(LINES);
+        // The write stays in this task and is polled alongside the reads; a spawned task would drop `tx` on
+        // completion and end the server while replies are still queued.
+        let mut write = std::pin::pin!(tx.write_all(junk.as_bytes()));
+        // With the output unread the server stops reading, so the write stays pending.
+        let early = tokio::time::timeout(std::time::Duration::from_millis(500), &mut write).await;
+        assert!(early.is_err(), "the server kept reading input while its output was not read: {early:?}");
+        // Reading the output lets the input drain, and the pending write completes.
+        let drain = async {
+            let mut lines = tokio::io::BufReader::new(rx).lines();
+            let first: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+            assert_eq!(first["error"]["code"], -32700, "{first}");
+            for n in 1..LINES {
+                let got = lines.next_line().await.unwrap();
+                assert!(got.is_some(), "replies stopped after {n} of {LINES}");
+            }
+        };
+        let both = tokio::time::timeout(std::time::Duration::from_secs(120), async { tokio::join!(write, drain) });
+        let (written, ()) = both.await.expect("the drain stalled: input stopped being read");
+        written.expect("the pending write completes once the output is read");
+    }
+
+    /// When the output fails, the reader stops: the server ends instead of waiting on an input whose replies cannot be delivered.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn failed_output_stops_the_reader() {
+        use tokio::io::AsyncWriteExt;
+        let (mut tx, server_in) = tokio::io::duplex(4096);
+        let (server_out, rx) = tokio::io::duplex(4096);
+        drop(rx);
+        let server = tokio::spawn(Cfa4Mcp::headless(Session::default()).serve_io(server_in, server_out));
+        tx.write_all(b"x\n").await.unwrap(); // `tx` stays open: only a failed output can end the server
+        let ended = tokio::time::timeout(std::time::Duration::from_secs(30), server).await;
+        assert!(ended.is_ok(), "the server kept reading after its output failed");
     }
 }
