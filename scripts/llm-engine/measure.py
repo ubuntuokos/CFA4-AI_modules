@@ -66,12 +66,14 @@ TASKS: list[dict[str, str]] = [
 
 
 # The tuning settings of the plan (10.3, H11-H13): name -> (command put before the engine, extra engine arguments).
-# The NUMA ones are measured at every thread count, the others at the first one only.
+# The NUMA ones and poll-0 (waiting threads sleep instead of spinning, which matters on a loaded machine) are
+# measured at every thread count, the others at the first one only.
 NUMA_SETTINGS: dict[str, tuple[list[str], list[str]]] = {
     "alap": ([], []),
     "numa-distribute": ([], ["--numa", "distribute"]),
     "numa-isolate": ([], ["--numa", "isolate"]),
     "numa-interleave": (["numactl", "--interleave=all"], []),
+    "poll-0": ([], ["--poll", "0"]),
 }
 OTHER_SETTINGS: dict[str, tuple[list[str], list[str]]] = {
     "kv-q8": ([], ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]),
@@ -346,8 +348,9 @@ def tune_one(
 
 def tune(args: argparse.Namespace, threads: list[int], work: Path) -> list[dict[str, Any]]:
     runs = []
-    plan = [(t, n, s) for t in threads for n, s in NUMA_SETTINGS.items()]
-    plan += [(threads[0], n, s) for n, s in OTHER_SETTINGS.items()]
+    wanted = set(args.settings.split(",")) if args.settings else NUMA_SETTINGS.keys() | OTHER_SETTINGS.keys()
+    plan = [(t, n, s) for t in threads for n, s in NUMA_SETTINGS.items() if n in wanted]
+    plan += [(threads[0], n, s) for n, s in OTHER_SETTINGS.items() if n in wanted]
     for count, (t, name, (prefix, extra)) in enumerate(plan, 1):
         started = time.monotonic()
         runs.append(tune_one(args, t, work, name, prefix, extra))
@@ -439,6 +442,7 @@ def main() -> None:
         action="store_true",
         help="compare NUMA, cache and speculative settings (run it with all CPUs: CFA4_MIN_CPUS=<count>)",
     )
+    parser.add_argument("--settings", help="with --tune: only these settings, e.g. alap,poll-0")
     args = parser.parse_args()
     args.engine = args.engine.resolve()
     if not args.engine.is_file():
@@ -452,6 +456,9 @@ def main() -> None:
         fail("--gpu and --sampling-check are separate runs")
     if args.tune and (args.gpu or args.sampling_check):
         fail("--tune is a separate run")
+    unknown = set((args.settings or "alap").split(",")) - NUMA_SETTINGS.keys() - OTHER_SETTINGS.keys()
+    if unknown:
+        fail(f"unknown settings: {', '.join(sorted(unknown))}")
     devices = vulkan_devices(args.engine.resolve()) if args.gpu else []
     if args.gpu and not devices:
         fail("this engine sees no Vulkan GPU; build it with build.sh --vulkan and check the driver")
