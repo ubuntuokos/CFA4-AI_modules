@@ -22,6 +22,10 @@ pub const RAM_RECOMMENDED_BYTES: u64 = 30 * GIB;
 /// A "12 GB" card (12 288 MiB; some boards report a few MiB less).
 pub const VRAM_AI_FLOOR_BYTES: u64 = 11 * GIB + GIB / 2;
 
+/// A "4 GB" card: the floor of the local language model that runs on the processor
+/// (CFA4-DEV-OPENSET-LLM-002 D19). It uses no VRAM, so the card may drive the display.
+pub const VRAM_CPU_LLM_FLOOR_BYTES: u64 = 3 * GIB + GIB / 2;
+
 /// Where the effective RAM puts the machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,6 +79,16 @@ pub fn ram_profile(nominal: &Nominal) -> Option<RamProfile> {
 /// Whether the machine meets the AI floor. Unknown numbers give [`AiFloor::Unknown`] unless the
 /// known ones already decide it: unknown is never read as enough.
 pub fn ai_floor(nominal: &Nominal) -> AiFloor {
+    floor(nominal, qualifies)
+}
+
+/// The floor of the CPU language model only (D19): 16 GB RAM and a GPU of 4 GB or more, with or
+/// without a display. Every other AI feature keeps [`ai_floor`].
+pub fn cpu_llm_floor(nominal: &Nominal) -> AiFloor {
+    floor(nominal, |g| g.vram_total_bytes.is_some_and(|v| v >= VRAM_CPU_LLM_FLOOR_BYTES))
+}
+
+fn floor(nominal: &Nominal, qualifies: fn(&crate::resources::GpuNominal) -> bool) -> AiFloor {
     let mut reasons = Vec::new();
     let mut missing = Vec::new();
     match nominal.ram_effective_bytes() {
@@ -176,5 +190,21 @@ mod tests {
         assert_eq!(ai_floor(&modeset_off), AiFloor::Met { gpus: vec!["renderD128".into()] });
         let small_ram_decides = machine(Some(4), None, vec![gpu("renderD128", None, None)]);
         assert!(matches!(ai_floor(&small_ram_decides), AiFloor::NotMet { .. }), "known facts decide even with unknowns left");
+    }
+
+    #[test]
+    fn the_cpu_language_model_needs_a_4_gb_card_and_16_gb_ram() {
+        // a 4 GB card that drives the display: enough for the CPU model, not for other AI
+        let small = machine(Some(16), None, vec![gpu("renderD128", Some(4), Some(true))]);
+        assert_eq!(cpu_llm_floor(&small), AiFloor::Met { gpus: vec!["renderD128".into()] });
+        assert!(matches!(ai_floor(&small), AiFloor::NotMet { .. }));
+        let two_gb = machine(Some(16), None, vec![gpu("renderD128", Some(2), Some(false))]);
+        assert!(matches!(cpu_llm_floor(&two_gb), AiFloor::NotMet { .. }));
+        let no_gpu = machine(Some(32), None, vec![]);
+        assert_eq!(cpu_llm_floor(&no_gpu), AiFloor::NotMet { reasons: vec![FloorReason::NoGpu] });
+        let little_ram = machine(Some(8), None, vec![gpu("renderD128", Some(8), Some(true))]);
+        assert!(matches!(cpu_llm_floor(&little_ram), AiFloor::NotMet { .. }));
+        let unknown = machine(Some(16), None, vec![gpu("renderD128", None, Some(true))]);
+        assert!(matches!(cpu_llm_floor(&unknown), AiFloor::Unknown { .. }));
     }
 }
