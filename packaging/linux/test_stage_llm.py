@@ -69,6 +69,12 @@ class StageLlm(unittest.TestCase):
             self.assertIn(path, listing)
         self.assertNotIn(".gguf", listing)
 
+    def test_gpu_measurement_build_is_refused(self) -> None:
+        script(self.engine / LIB / "libggml-vulkan.so")
+        run = self.stage("v")
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("measurement build", run.stderr)
+
     def test_changed_engine_is_refused(self) -> None:
         (self.engine / LIB / "llama-server").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
         run = self.stage("c")

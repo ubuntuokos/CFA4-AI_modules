@@ -34,6 +34,7 @@ epoch="$(grep -E '^CFA4_LLM_SOURCE_DATE_EPOCH=' "$envfile" | tail -n 1 | cut -d=
 [[ -f "$worker" && -x "$worker" ]] || fail "$worker is not an executable file (build the worker first)"
 lib="usr/lib/cfa4/llm-engine" doc="usr/share/doc/cfa4-llm-engine"
 [[ -x "$engine/$lib/llama-server" ]] || fail "$engine has no engine (run scripts/llm-engine/build.sh first)"
+[[ ! -e "$engine/$lib/libggml-vulkan.so" ]] || fail "$engine is a --vulkan measurement build; the product is CPU only"
 for f in SHA256SUMS sbom.cdx.json LICENSE-llama.cpp LICENSE-openset-llm; do
   [[ -s "$engine/$doc/$f" ]] || fail "$engine has no $doc/$f"
 done
