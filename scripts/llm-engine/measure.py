@@ -137,6 +137,7 @@ class Engine:
         env = {"LLAMA_API_KEY": self.key, "CUDA_VISIBLE_DEVICES": "", "LLAMA_RESUME": "0"}
         args = [str(binary), "-m", str(model), "--host", self.socket, "--no-webui", "-ngl", "0"]
         args += ["-c", str(context), "-t", str(threads), "--cache-ram", "0"]
+        args += ["--log-verbosity", "4"]  # for the system_info line; the log stays in the temporary folder
         with self.log.open("wb") as log:
             self.process = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 
@@ -167,19 +168,19 @@ class Engine:
     def log_tail(self) -> str:
         return "\n".join(self.log.read_text(encoding="utf-8", errors="replace").splitlines()[-20:])
 
-    def cpu_backend(self) -> str | None:
-        """The kernel variant the engine loaded (libggml-cpu-<variant>.so)."""
-        try:
-            maps = Path(f"/proc/{self.process.pid}/maps").read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            return None
-        return next((Path(p[-1]).name for p in map(str.split, maps.splitlines()) if "libggml-cpu-" in p[-1]), None)
+    def cpu_features(self) -> list[str]:
+        """The instruction sets the loaded CPU back end was built for and uses, from the engine's `system_info`."""
+        for line in self.log.read_text(encoding="utf-8", errors="replace").splitlines():
+            if "system_info:" in line and "CPU :" in line:
+                flags = (part.split("=") for part in line.split("CPU :", 1)[1].split("|"))
+                return [f[0].strip() for f in flags if len(f) == 2 and f[1].strip() == "1"]
+        return []
 
     def peak_rss_mb(self) -> int | None:
         text = first_line(f"/proc/{self.process.pid}/status", "VmHWM")
         return int(text.split()[0]) // 1024 if text else None
 
-    def chat(self, prompt: str, max_tokens: int, timeout: float) -> dict[str, Any]:
+    def chat(self, prompt: str, max_tokens: int, timeout: float, **extra: Any) -> dict[str, Any]:
         body = {
             "model": "cfa4",
             "messages": [{"role": "user", "content": prompt}],
@@ -188,6 +189,7 @@ class Engine:
             "seed": 1,
             "chat_template_kwargs": {"enable_thinking": False},
         }
+        body.update(extra)
         started = time.monotonic()
         status, answer = self.request("POST", "/v1/chat/completions", body, timeout)
         if status != 200:
@@ -219,6 +221,39 @@ def long_prompt(words: int) -> str:
     return f"Olvasd el a naplót, és írd le egy mondatban, mi történik.\n\n{text}"
 
 
+# What the loop of a greedy answer is compared against: each changes one thing.
+VARIANTS: dict[str, dict[str, Any]] = {
+    "alap": {},
+    "gondolkodas": {
+        "chat_template_kwargs": {"enable_thinking": True},
+        "max_tokens": 1024,
+    },  # thinking needs room before the answer
+    "homerseklet-0.7": {"temperature": 0.7},
+    "ismetlesbuntetes-1.1": {"repeat_penalty": 1.1},
+}
+
+
+def sampling_check(args: argparse.Namespace, tasks: list[dict[str, str]], threads: int, work: Path) -> dict[str, Any]:
+    engine = Engine(args.engine, args.model, threads, args.context, work)
+    try:
+        engine.wait_ready(args.load_timeout)
+        messages = [{"role": "user", "content": tasks[0]["prompt"]}]
+        body = {"messages": messages, "chat_template_kwargs": {"enable_thinking": False}}
+        status, template = engine.request("POST", "/apply-template", body, args.timeout)
+        answers = []
+        for name, extra in VARIANTS.items():
+            for task in tasks:
+                limit = extra.get("max_tokens", args.max_tokens)
+                rest = {k: v for k, v in extra.items() if k != "max_tokens"}
+                reply = engine.chat(task["prompt"], limit, args.timeout, **rest)
+                answers.append({"id": task["id"], "variant": name, "prompt": task["prompt"], **reply})
+                print(f"  {name}, {task['id']}: {reply['seconds']} s, {reply.get('finish_reason')}", flush=True)
+        rendered = template.get("prompt") if status == 200 else f"{status}: {template}"
+        return {"threads": threads, "rendered_prompt": rendered, "answers": answers}
+    finally:
+        engine.stop()
+
+
 def measure(args: argparse.Namespace, tasks: list[dict[str, str]], threads: int, work: Path) -> dict[str, Any]:
     engine = Engine(args.engine, args.model, threads, args.context, work)
     try:
@@ -239,7 +274,7 @@ def measure(args: argparse.Namespace, tasks: list[dict[str, str]], threads: int,
         return {
             "threads": threads,
             "load_s": round(load_s, 1),
-            "cpu_backend": engine.cpu_backend(),
+            "cpu_features": engine.cpu_features(),
             "peak_rss_mb": engine.peak_rss_mb(),
             "same_answer_twice": "error" not in repeat and repeat["text"] == answers[0]["text"],
             "long_input": {k: v for k, v in long.items() if k != "text"},
@@ -262,6 +297,11 @@ def main() -> None:
     parser.add_argument("--load-timeout", type=float, default=600)
     parser.add_argument("--timeout", type=float, default=3600, help="seconds for one answer")
     parser.add_argument("--any-model", action="store_true", help="accept a file other than the plan's default model")
+    parser.add_argument(
+        "--sampling-check",
+        action="store_true",
+        help="only compare sampling and thinking settings on the tasks (answers for judging, no speed run)",
+    )
     args = parser.parse_args()
     args.engine = args.engine.resolve()
     if not args.engine.is_file():
@@ -296,7 +336,8 @@ def main() -> None:
             file=sys.stderr,
         )
     with tempfile.TemporaryDirectory(prefix="cfa4-llm-") as work:
-        result["runs"] = [measure(args, tasks, t, Path(work)) for t in threads]
+        run = sampling_check if args.sampling_check else measure
+        result["runs"] = [run(args, tasks, t, Path(work)) for t in threads]
 
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -304,7 +345,7 @@ def main() -> None:
     for run in result["runs"]:
         for a in run["answers"]:
             lines += [
-                f"## {a['id']} ({run['threads']} szál)",
+                f"## {a['id']} ({run['threads']} szál, {a.get('variant', 'alap')}, {a.get('finish_reason')})",
                 "",
                 f"Kérés: {a['prompt']}",
                 "",
