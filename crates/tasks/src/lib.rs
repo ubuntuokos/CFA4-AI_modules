@@ -48,6 +48,7 @@ pub mod queue;
 pub mod render;
 pub mod resources;
 pub mod schedule;
+pub mod scheduler;
 mod system;
 
 pub use backend::QueueBackend;
@@ -66,4 +67,5 @@ pub use plan::{Assessment, Confidence, Decision, Estimate, ExecutionPath, Fit, J
 pub use queue::{Actor, Awaiting, MissedStart, NewTask, Priority, Queue, QueueConfig, QueueError, QueueEvent, StartMode, State, Task, Transition, UtcMs};
 pub use render::{RenderEvent, RenderEventKind, RenderFallback, RenderProgress, RenderState};
 pub use resources::{Current, GpuCurrent, GpuNominal, Nominal, Snapshot, sample, sample_root};
+pub use scheduler::{FrameUsage, MAX_SCHEDULER_RESERVATIONS, MAX_SELECTED_DEVICES, PlanScheduler, SchedulerLimits};
 pub use system::Pressure;
