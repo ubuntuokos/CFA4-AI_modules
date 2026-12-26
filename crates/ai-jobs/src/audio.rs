@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::class::{JobClass, JobPhase, JobProfile, PhaseLog};
+use crate::cpu_policy::{Admission, CpuDecision, TaskClassPolicy};
 use crate::error::AiJobsError;
 
 /// Who is asking. Licence acceptance and model download are `human_only`.
@@ -222,17 +223,42 @@ pub fn audio_runtime_config() -> RuntimeConfig {
     }
 }
 
-/// Runs one audio job through `preparing_model → loading → running → finishing`.
+/// Runs one audio job through `preparing_model → loading → running → finishing` with the default
+/// class policy (the audio class is allowed on the CPU: the D4 exception; a background job waits).
 pub async fn run_audio_job(
     runtime: &dyn InferenceRuntime,
     store: &dyn ProvenanceStore,
     job: AudioJobRun<'_>,
     cancel: CancellationToken,
 ) -> Result<PhaseLog, AiJobsError> {
+    run_audio_job_with_policy(runtime, &TaskClassPolicy::default_policy(), store, job, true, cancel).await
+}
+
+/// Runs one audio job under `policy` (AC-08). The CPU-policy gate runs first:
+/// - [`crate::Admission::Queued`]: the job stays in `pending` in the queue and nothing is
+///   submitted to the runtime,
+/// - refusal: [`AiJobsError::CpuProhibited`] (`AIJOB_CPU_PROHIBITED`), nothing is submitted,
+/// - CPU decision: the request goes with `DevicePreference::CpuOnly`; accelerator: as given.
+pub async fn run_audio_job_with_policy(
+    runtime: &dyn InferenceRuntime,
+    policy: &TaskClassPolicy,
+    store: &dyn ProvenanceStore,
+    job: AudioJobRun<'_>,
+    queue_allowed: bool,
+    cancel: CancellationToken,
+) -> Result<PhaseLog, AiJobsError> {
     let params = json!({"capability": job.cap.token()});
     let spec = profile(job.cap, job.model_sha256, job.source_sha256, params.clone());
     let mut log = PhaseLog::new(job.job_id, spec).map_err(|e| AiJobsError::Runtime(e.to_string()))?;
     let at = job.created_at_unix.saturating_mul(1000);
+    let decision = match policy.admit(runtime, &job.cap.task(), queue_allowed).await? {
+        Admission::Run { decision } => decision,
+        Admission::Queued { .. } => return Ok(log),
+    };
+    let device_preference = match decision {
+        CpuDecision::Cpu { .. } => DevicePreference::CpuOnly,
+        _ => DevicePreference::Auto,
+    };
     log.advance(JobPhase::PreparingModel, at, None).map_err(|e| AiJobsError::Runtime(e.to_string()))?;
     log.advance(JobPhase::Loading, at, None).map_err(|e| AiJobsError::Runtime(e.to_string()))?;
     log.advance(JobPhase::Running, at, None).map_err(|e| AiJobsError::Runtime(e.to_string()))?;
@@ -250,7 +276,7 @@ pub async fn run_audio_job(
             stream: false,
             structured_output_schema: None,
         },
-        device_preference: DevicePreference::Auto,
+        device_preference,
         resource_policy: ResourcePolicy::Balanced,
         deadline_ms: None,
         trace_id: job.job_id.into(),
@@ -374,5 +400,47 @@ mod tests {
         assert_eq!(prov.model_id, "piper/hu_hu-imre-medium");
         assert_eq!(prov.source_sha256, H2);
         assert_eq!(prov.output_sha256, H3);
+    }
+
+    /// AC-08 on the real execution path: a class prohibited from CPU use, with a CPU-only runtime,
+    /// is queued (background) or refused, and the runtime never receives the request.
+    #[tokio::test]
+    async fn a_prohibited_class_is_queued_or_refused_without_submitting() {
+        let rt = MockRuntime::new(StreamScript::Complete);
+        rt.start(audio_runtime_config()).await.unwrap();
+        // The same gate the default policy uses, with the audio class set to prohibited.
+        let mut policy = TaskClassPolicy::default_policy();
+        policy.set(crate::OperationClass::Audio, crate::CpuInference::Prohibited);
+        let job = |id: &'static str| AudioJobRun {
+            cap: AudioCapability::AudioTts,
+            job_id: id,
+            model_id: "piper/hu_hu-imre-medium",
+            model_version: "v1",
+            model_sha256: H1,
+            source_sha256: H2,
+            output_sha256: H3,
+            prompt: "szia",
+            runtime_version: "audio-worker",
+            backend: "mock",
+            created_at_unix: 10,
+        };
+        // Background job: it waits in the queue (phase stays pending, no phase change).
+        let store = InMemoryProvenanceStore::new();
+        let queued = run_audio_job_with_policy(&rt, &policy, &store, job("ai-job-0190a000-0000-7000-8000-000000000002-1"), true, CancellationToken::new())
+            .await
+            .unwrap();
+        assert_eq!(queued.phase, JobPhase::Pending);
+        assert!(queued.history.is_empty(), "nothing ran");
+        assert!(store.get("ai-job-0190a000-0000-7000-8000-000000000002-1").unwrap().is_none());
+        // Not allowed to wait: refused with the stable code.
+        let err = run_audio_job_with_policy(&rt, &policy, &store, job("ai-job-0190a000-0000-7000-8000-000000000003-1"), false, CancellationToken::new())
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), "AIJOB_CPU_PROHIBITED", "{err}");
+        assert!(err.to_string().contains("audio"), "{err}");
+        assert!(store.get("ai-job-0190a000-0000-7000-8000-000000000003-1").unwrap().is_none());
+        // With the default policy the audio class still runs on the CPU-only runtime (D4 exception).
+        let ran = run_audio_job(&rt, &store, job("ai-job-0190a000-0000-7000-8000-000000000004-1"), CancellationToken::new()).await.unwrap();
+        assert_eq!(ran.phase, JobPhase::Succeeded);
     }
 }

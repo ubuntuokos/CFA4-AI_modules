@@ -10,8 +10,10 @@
 //!
 //! Pure: no storage, no process, no network.
 
-use cfa4_ai_runtime_api::{BackendKind, DeviceDescriptor, InferenceTask};
+use cfa4_ai_runtime_api::{BackendKind, DeviceDescriptor, InferenceRuntime, InferenceTask};
 use serde::{Deserialize, Serialize};
+
+use crate::error::AiJobsError;
 
 /// The operation classes of the CPU inference rule (D4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -184,6 +186,30 @@ impl TaskClassPolicy {
         let reason = format!("the `{}` operation class is GPU-bound: no eligible accelerator is available and CPU inference is prohibited", class.id());
         if queue_allowed { CpuDecision::Queue { reason } } else { CpuDecision::Reject { reason } }
     }
+
+    /// Gates one task against the devices the runtime reports (AC-08). `enumerate_devices` is asked
+    /// from the runtime on every call; the runtime is never started or submitted by this method.
+    ///
+    /// - [`CpuDecision::Queue`] → [`Admission::Queued`] (the job waits, nothing runs),
+    /// - [`CpuDecision::Reject`] → [`AiJobsError::CpuProhibited`] (`AIJOB_CPU_PROHIBITED`),
+    /// - accelerator or CPU → [`Admission::Run`] with the decision (the caller submits on that device).
+    pub async fn admit(&self, runtime: &dyn InferenceRuntime, task: &InferenceTask, queue_allowed: bool) -> Result<Admission, AiJobsError> {
+        let devices = runtime.enumerate_devices().await.map_err(|e| AiJobsError::Runtime(e.to_string()))?;
+        match self.decide(task, &devices, queue_allowed) {
+            CpuDecision::Queue { reason } => Ok(Admission::Queued { reason }),
+            CpuDecision::Reject { reason } => Err(AiJobsError::CpuProhibited(reason)),
+            decision @ (CpuDecision::Accelerator | CpuDecision::Cpu { .. }) => Ok(Admission::Run { decision }),
+        }
+    }
+}
+
+/// The result of the CPU-policy gate for one task (AC-08).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Admission {
+    /// The task may run now; `decision` says on which device (accelerator or CPU).
+    Run { decision: CpuDecision },
+    /// GPU-bound class without an eligible accelerator: the job stays in the queue with `reason`.
+    Queued { reason: String },
 }
 
 /// What the host does for one task's device (AC-08). Nothing changes silently.
@@ -278,6 +304,25 @@ mod tests {
         }
         // with an eligible accelerator the same class runs on it; a CPU-only device list does not count
         assert_eq!(p.decide(&video, &[cpu_device(), cuda_device()], false), CpuDecision::Accelerator);
+    }
+
+    #[tokio::test]
+    async fn admit_gates_against_the_runtime_devices() {
+        use cfa4_ai_runtime_api::mock::{MockRuntime, StreamScript};
+        let rt = MockRuntime::new(StreamScript::Complete);
+        // MockRuntime is CPU-only: an accelerator is never eligible.
+        let rt: Box<dyn InferenceRuntime> = Box::new(rt);
+        let p = TaskClassPolicy::default_policy();
+        assert!(matches!(p.admit(&*rt, &InferenceTask::AudioTts, false).await, Ok(Admission::Run { decision: CpuDecision::Cpu { exception: true } })));
+        let video = InferenceTask::Custom { capability: "video_gen".into() };
+        match p.admit(&*rt, &video, true).await {
+            Ok(Admission::Queued { reason }) => assert!(reason.contains("video_generation"), "{reason}"),
+            other => panic!("expected queued, got {other:?}"),
+        }
+        match p.admit(&*rt, &video, false).await {
+            Err(e) => assert_eq!(e.code(), "AIJOB_CPU_PROHIBITED"),
+            other => panic!("expected refusal, got {other:?}"),
+        }
     }
 
     #[test]

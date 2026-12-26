@@ -71,7 +71,7 @@ pub use agent::{AgentManifest, AgentStage, Limits, MANIFEST_VERSION, MAX_MANIFES
 pub use approval::{ApprovalDecision, ApprovalPort, ApprovalRequest, ApprovalStatus};
 pub use audio::{
     AudioCapability, AudioJobProvenance, AudioJobRun, Caller, InMemoryProvenanceStore, ProvenanceStore, accept_license, audio_runtime_config, run_audio_job,
-    start_model_download,
+    run_audio_job_with_policy, start_model_download,
 };
 pub use audit::AuditChain;
 pub use chain::{
@@ -79,7 +79,7 @@ pub use chain::{
     PlanNode, PlanOutcome, PlanRunInput, run_plan,
 };
 pub use class::{FailureKind, JobClass, JobPhase, JobProfile, PhaseLog};
-pub use cpu_policy::{CpuDecision, CpuInference, OperationClass, TaskClassPolicy};
+pub use cpu_policy::{Admission, CpuDecision, CpuInference, OperationClass, TaskClassPolicy};
 pub use error::AiJobsError;
 pub use handoff::{Handoff, HandoffOutcome, HandoffRuns, MAX_HANDOFF_STATE_BYTES, RunHistory, RunRecord, handoff_run};
 pub use job::{AiJobSpec, ID_PREFIX};
