@@ -38,6 +38,10 @@
 //!   chunking and dependencies; [`run_plan`] walks it, one audit event per node, and the Apply
 //!   checks the project version first and is one undoable step ([`ApplyPort`], AC-17…AC-19).
 //!
+//! - **CPU rule (MR-04, AC-08):** [`TaskClassPolicy`] holds the per-operation-class CPU flag
+//!   (D4); a GPU-bound class queues or rejects without an eligible accelerator. The audio path
+//!   keeps `allow_cpu_fallback: true` ([`audio_runtime_config`]).
+//!
 //! The crate depends only on AI-repository crates (`cfa4-ai-runtime-api`, `cfa4-tasks`,
 //! `cfa4-audit`): no `CFA4-editor` crate, no `cfa4-ai-store` (D-I).
 
@@ -50,6 +54,7 @@ pub mod audit;
 pub mod cache;
 pub mod chain;
 pub mod class;
+pub mod cpu_policy;
 pub mod error;
 pub mod handoff;
 pub mod job;
@@ -65,7 +70,8 @@ pub mod tool;
 pub use agent::{AgentManifest, AgentStage, Limits, MANIFEST_VERSION, MAX_MANIFEST_BYTES, MAX_TOOLS};
 pub use approval::{ApprovalDecision, ApprovalPort, ApprovalRequest, ApprovalStatus};
 pub use audio::{
-    AudioCapability, AudioJobProvenance, AudioJobRun, Caller, InMemoryProvenanceStore, ProvenanceStore, accept_license, run_audio_job, start_model_download,
+    AudioCapability, AudioJobProvenance, AudioJobRun, Caller, InMemoryProvenanceStore, ProvenanceStore, accept_license, audio_runtime_config, run_audio_job,
+    start_model_download,
 };
 pub use audit::AuditChain;
 pub use chain::{
@@ -73,6 +79,7 @@ pub use chain::{
     PlanNode, PlanOutcome, PlanRunInput, run_plan,
 };
 pub use class::{FailureKind, JobClass, JobPhase, JobProfile, PhaseLog};
+pub use cpu_policy::{CpuDecision, CpuInference, OperationClass, TaskClassPolicy};
 pub use error::AiJobsError;
 pub use handoff::{Handoff, HandoffOutcome, HandoffRuns, MAX_HANDOFF_STATE_BYTES, RunHistory, RunRecord, handoff_run};
 pub use job::{AiJobSpec, ID_PREFIX};
