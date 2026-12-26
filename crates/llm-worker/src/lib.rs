@@ -24,6 +24,8 @@
 
 pub mod confine;
 pub mod http;
+/// The runtime provider behind `RuntimeProviderFactory` (CFA4-MODEL-RUNTIME-MANAGER-001 MR-04).
+pub mod provider;
 pub mod server;
 
 use std::collections::{BTreeMap, VecDeque};
