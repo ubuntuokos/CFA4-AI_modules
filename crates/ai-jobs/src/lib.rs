@@ -84,7 +84,7 @@ pub use error::AiJobsError;
 pub use handoff::{Handoff, HandoffOutcome, HandoffRuns, MAX_HANDOFF_STATE_BYTES, RunHistory, RunRecord, handoff_run};
 pub use job::{AiJobSpec, ID_PREFIX};
 pub use plan::{APPROVAL_PENDING_REVIEW, Disposition, MAX_PATHS_MANIFEST_BYTES, paths_from_manifest, plan_job};
-pub use run::{MAX_STREAM_TEXT_BYTES, RunInput, RunOutcome, run_job};
+pub use run::{MAX_STREAM_TEXT_BYTES, RunInput, RunOutcome, run_job, run_job_with_policy};
 pub use step::{MAX_STEP_BYTES, Step, ToolCall, ToolResult};
 pub use store::{Checkpoint, JobJournal};
 pub use tool::ToolHost;
