@@ -1233,6 +1233,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-adr"
+version = "0.10.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "yaml_serde",
+]
+
+[[package]]
 name = "cfa4-adx"
 version = "0.10.0"
 dependencies = [
