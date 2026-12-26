@@ -1,7 +1,7 @@
 # ADR 0029 – Temporal és Ray a tanítási alrendszerben
 
 **Dátum:** 2026-12-26 · **Állapot:** JÓVÁHAGYVA, VÉGLEGES (tulajdonosi jóváhagyás: 2026-12-26, „jóváhagyom”). A 20.3 pont `BLOCKER / HUMAN DECISION REQUIRED` állapota feloldva. Ez a dokumentum nem implementációs engedély (R1.1, R1.14a/b/d).
-**Terv:** [`CFA4-AI-FERMION-RUNTIME-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI-FERMION-RUNTIME-001.md) (CFA4-Plans, FINAL 1.7): II. rész 20. fejezet; IV. rész 20.3. A tervek egyedül a `CFA4-Plans` tárolóban vannak; más tárolóban nincs terv.
+**Terv:** [`CFA4-AI-FERMION-RUNTIME-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI-FERMION-RUNTIME-001.md) (CFA4-Plans, FINAL 1.7): IV. rész 20. fejezet (20.3); V.1, V.3, V.5. A tervek egyedül a `CFA4-Plans` tárolóban vannak; más tárolóban nincs terv.
 **Alapdöntések:** FD-PAR-5b, FD-TRAIN-1 (Igen), FD-TRAIN-3, FD-TRAIN-4, FD-TRAIN-8, FD-TRAIN-9 (mind 2026-12-26)
 **Érintett rész:** a tanítási alrendszer worker-folyamata (Temporal kliens, Ray kliens), a PostgreSQL `temporal` sémája, a `cfa4-ai-jobs` / `cfa4-tasks` megfeleltetés. Ez az ADR kódot nem változtat.
 **Számozás:** az ADR-0001…ADR-0028 a CFA4-sdk és a CFA4-AI_modules ADR-jei. A 0029 a következő szabad szám; a jóváhagyás után a kivitelező repó `docs/adr/` könyvtárába kerül.
@@ -82,7 +82,7 @@ A tulajdonos ezt az ADR-t 2026-12-26-án kifejezetten jóváhagyta („jóváhag
 
 ## Hivatkozások
 
-- [`CFA4-AI-FERMION-RUNTIME-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI-FERMION-RUNTIME-001.md) (CFA4-Plans, FINAL 1.7): II. rész 20.3, 20.9, 20.10, 20.11, 20.12, 20.13 (T-1, T-2), 20.14 (FD-TRAIN-1…10); III. rész 19.9, 19.13 (FD-PAR-5, FD-PAR-5b); IV. rész 20.3; V.1, V.3, V.5
+- [`CFA4-AI-FERMION-RUNTIME-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI-FERMION-RUNTIME-001.md) (CFA4-Plans, FINAL 1.7): III. rész 19.9, 19.13 (FD-PAR-5, FD-PAR-5b); IV. rész 20.3, 20.9, 20.10, 20.11, 20.12, 20.13 (T-1, T-2), 20.14 (FD-TRAIN-1…10); V.1, V.3, V.5
 - `CFA4-AI-TRAINING-OPTIMIZATION-001` (1.0 FINAL): a tervezet négy pillére
 - WORKFORCE 42 és 5. fejezet: egy scheduler, egy adatbázis, nincs második workflow-authority
 - ADR 0017 – Human-only parancsok (R5.12 `human_only` szabály)
