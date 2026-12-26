@@ -135,6 +135,20 @@ pub enum PhaseResult {
 const SOURCE_TRUSTS: [&str; 5] = ["canonical", "validated", "attributed", "unverified", "blocked"];
 const SOURCE_STATUSES: [&str; 6] = ["ok", "temporarily_unreachable", "permanently_unreachable", "discontinued", "archived", "withdrawn"];
 const FORMATS: [&str; 7] = ["onnx", "safetensors", "gguf", "ggml", "pickle", "hdf5", "unknown"];
+/// The statuses of a runtime provider (CFA4-MODEL-RUNTIME-MANAGER-001 MR-01).
+const RUNTIME_PROVIDER_STATUSES: [&str; 6] = ["discovered", "validation_pending", "validated", "experimental", "hold", "disabled"];
+/// Most task, format or device names one provider row holds.
+const MAX_PROVIDER_NAMES: usize = 64;
+
+/// A provider id starts with a lowercase letter and holds lowercase letters, digits, `_` or `-`
+/// (the same shape as the `ai.runtime_provider.provider_id` check).
+fn check_provider_id(id: &str) -> Result<(), StoreError> {
+    let mut chars = id.chars();
+    let ok = id.len() <= 64
+        && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
+    if ok { Ok(()) } else { Err(StoreError::Query { detail: format!("provider id `{id}` must match ^[a-z][a-z0-9_-]{{0,63}}$") }) }
+}
 
 fn one_of(field: &str, value: &str, allowed: &[&str]) -> Result<(), StoreError> {
     if allowed.contains(&value) { Ok(()) } else { Err(StoreError::Query { detail: format!("{field} `{value}` is not one of {allowed:?}") }) }
@@ -297,6 +311,47 @@ pub struct CatalogInfo {
     pub entry_count: i64,
 }
 
+/// A runtime provider to store (CFA4-MODEL-RUNTIME-MANAGER-001 MR-01): the program that runs
+/// models, not a catalogue entry of models. `version` empty and `None` fields are "unknown".
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewRuntimeProvider {
+    /// Lowercase letters, digits, `_` or `-`; the identity of the provider.
+    pub provider_id: String,
+    pub display_name: String,
+    /// What kind of runtime this is (for example `llama_cpp`, `onnx_runtime`, `magnitude`).
+    pub kind: String,
+    /// The crate that contains the adapter, when it is a crate of this workspace.
+    pub crate_name: Option<String>,
+    /// The user-installed binary, when the provider runs one.
+    pub binary: Option<String>,
+    /// The command line that starts the provider, when it is a separate process.
+    pub process_command: Option<String>,
+    /// Empty: the version is unknown.
+    pub version: String,
+    pub manifest_sha256: Option<String>,
+    /// Capability ids the provider can run (for example `text_generation`).
+    pub tasks: Vec<String>,
+    /// Model formats the provider reads (for example `gguf`).
+    pub formats: Vec<String>,
+    /// Device kinds the provider can use (for example `cuda`, `cpu`).
+    pub devices: Vec<String>,
+    pub license_id: Option<String>,
+    pub limitations: String,
+    /// One of [`RUNTIME_PROVIDER_STATUSES`].
+    pub status: String,
+    pub enabled: bool,
+}
+
+/// A stored runtime provider (`ai.runtime_provider`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeProvider {
+    #[serde(flatten)]
+    pub provider: NewRuntimeProvider,
+    pub updated_at: i64,
+}
+
 #[derive(Clone)]
 pub struct AiStore {
     store: Store,
@@ -310,6 +365,8 @@ const ARTIFACT_COLS: &str = "sha256, file_name, format, size_bytes, precision, q
 const STORE_COLS: &str = "id::text AS id, root, label, (extract(epoch from created_at) * 1000)::bigint AS created_ms";
 const ACCEPT_COLS: &str =
     "id::text AS id, implementation, weight_sha256, project_ref, (extract(epoch from accepted_at) * 1000)::bigint AS accepted_ms, commercial_warning";
+const RUNTIME_PROVIDER_COLS: &str = "provider_id, display_name, kind, crate_name, binary_path, process_command, version, manifest_sha256, tasks, formats, devices, \
+     license_id, limitations, status, enabled, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
 
 fn corrupt(id: &str, e: impl std::fmt::Display) -> StoreError {
     StoreError::Corrupt { id: id.to_owned(), detail: e.to_string() }
@@ -438,6 +495,31 @@ fn acceptance_from(row: &Row) -> Result<LicenseAcceptance, StoreError> {
         accepted_at: row.try_get("accepted_ms").map_err(get)?,
         commercial_warning: row.try_get("commercial_warning").map_err(get)?,
         id,
+    })
+}
+
+fn runtime_provider_from(row: &Row) -> Result<RuntimeProvider, StoreError> {
+    let id: String = row.try_get("provider_id").map_err(cfa4_store::ext::postgres_error)?;
+    let get = |e: tokio_postgres::Error| corrupt(&id, e);
+    Ok(RuntimeProvider {
+        provider: NewRuntimeProvider {
+            provider_id: id.clone(),
+            display_name: row.try_get("display_name").map_err(get)?,
+            kind: row.try_get("kind").map_err(get)?,
+            crate_name: row.try_get("crate_name").map_err(get)?,
+            binary: row.try_get("binary_path").map_err(get)?,
+            process_command: row.try_get("process_command").map_err(get)?,
+            version: row.try_get("version").map_err(get)?,
+            manifest_sha256: row.try_get("manifest_sha256").map_err(get)?,
+            tasks: row.try_get("tasks").map_err(get)?,
+            formats: row.try_get("formats").map_err(get)?,
+            devices: row.try_get("devices").map_err(get)?,
+            license_id: row.try_get("license_id").map_err(get)?,
+            limitations: row.try_get("limitations").map_err(get)?,
+            status: row.try_get("status").map_err(get)?,
+            enabled: row.try_get("enabled").map_err(get)?,
+        },
+        updated_at: row.try_get("updated_ms").map_err(get)?,
     })
 }
 
@@ -1209,6 +1291,102 @@ impl AiStore {
             )
             .await
             .map_err(cfa4_store::ext::postgres_error)
+    }
+
+    /// Add a runtime provider, or replace the stored row of this provider id (its `provider_id`
+    /// stays; `updated_at` moves). The one registry of AI runtime providers (MR-01).
+    pub async fn put_runtime_provider(&self, new: &NewRuntimeProvider) -> Result<RuntimeProvider, StoreError> {
+        check_provider_id(&new.provider_id)?;
+        check_text("display name", &new.display_name, 1, 128)?;
+        check_text("kind", &new.kind, 1, 64)?;
+        for (field, v) in [("crate name", &new.crate_name), ("binary", &new.binary), ("process command", &new.process_command)] {
+            if let Some(v) = v {
+                check_text(field, v, 1, if field == "binary" { 4096 } else { 2048 })?;
+            }
+        }
+        check_text("version", &new.version, 0, 128)?;
+        if let Some(sha) = &new.manifest_sha256 {
+            check_sha256("manifest sha256", sha)?;
+        }
+        for (field, list) in [("tasks", &new.tasks), ("formats", &new.formats), ("devices", &new.devices)] {
+            if list.len() > MAX_PROVIDER_NAMES {
+                return Err(StoreError::Query { detail: format!("a provider holds at most {MAX_PROVIDER_NAMES} {field}") });
+            }
+            for v in list {
+                check_text(field, v, 1, 64)?;
+            }
+        }
+        if let Some(v) = &new.license_id {
+            check_text("license id", v, 0, 256)?;
+        }
+        check_text("limitations", &new.limitations, 0, 1024)?;
+        one_of("status", &new.status, &RUNTIME_PROVIDER_STATUSES)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let sql = format!(
+            "INSERT INTO ai.runtime_provider (provider_id, display_name, kind, crate_name, binary_path, process_command, version, manifest_sha256, \
+             tasks, formats, devices, license_id, limitations, status, enabled) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) \
+             ON CONFLICT (provider_id) DO UPDATE SET display_name = EXCLUDED.display_name, kind = EXCLUDED.kind, crate_name = EXCLUDED.crate_name, \
+             binary_path = EXCLUDED.binary_path, process_command = EXCLUDED.process_command, version = EXCLUDED.version, manifest_sha256 = EXCLUDED.manifest_sha256, \
+             tasks = EXCLUDED.tasks, formats = EXCLUDED.formats, devices = EXCLUDED.devices, license_id = EXCLUDED.license_id, \
+             limitations = EXCLUDED.limitations, status = EXCLUDED.status, enabled = EXCLUDED.enabled, updated_at = now() RETURNING {RUNTIME_PROVIDER_COLS}"
+        );
+        let row = client
+            .query_one(
+                &sql,
+                &[
+                    &new.provider_id,
+                    &new.display_name,
+                    &new.kind,
+                    &new.crate_name,
+                    &new.binary,
+                    &new.process_command,
+                    &new.version,
+                    &new.manifest_sha256,
+                    &new.tasks,
+                    &new.formats,
+                    &new.devices,
+                    &new.license_id,
+                    &new.limitations,
+                    &new.status,
+                    &new.enabled,
+                ],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        runtime_provider_from(&row)
+    }
+
+    /// The runtime provider with this id; `None`: not stored.
+    pub async fn runtime_provider(&self, provider_id: &str) -> Result<Option<RuntimeProvider>, StoreError> {
+        check_provider_id(provider_id)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let row = client
+            .query_opt(&format!("SELECT {RUNTIME_PROVIDER_COLS} FROM ai.runtime_provider WHERE provider_id = $1"), &[&provider_id])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        row.as_ref().map(runtime_provider_from).transpose()
+    }
+
+    /// Every stored runtime provider, by provider id (at most 1000).
+    pub async fn runtime_providers(&self) -> Result<Vec<RuntimeProvider>, StoreError> {
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(&format!("SELECT {RUNTIME_PROVIDER_COLS} FROM ai.runtime_provider ORDER BY provider_id LIMIT $1"), &[&MAX_ROWS])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter().map(runtime_provider_from).collect()
+    }
+
+    /// Set the status and the enabled flag of a stored provider. `false`: unknown provider id.
+    pub async fn set_runtime_provider_state(&self, provider_id: &str, status: &str, enabled: bool) -> Result<bool, StoreError> {
+        check_provider_id(provider_id)?;
+        one_of("status", status, &RUNTIME_PROVIDER_STATUSES)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let n = client
+            .execute("UPDATE ai.runtime_provider SET status = $2, enabled = $3, updated_at = now() WHERE provider_id = $1", &[&provider_id, &status, &enabled])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(n == 1)
     }
 }
 
