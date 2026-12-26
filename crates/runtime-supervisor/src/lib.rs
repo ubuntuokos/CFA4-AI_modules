@@ -7,6 +7,7 @@
 //! stdout, and `{"type":"shutdown"}` on stdin. It never downloads and never retries on its own.
 
 pub mod audio;
+pub mod backend;
 mod token;
 
 pub use audio::{AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, AudioWorkerConfig, HardwareFloor, RunningAudioWorker, restart_audio_worker, start_audio_worker};
@@ -46,6 +47,18 @@ pub enum SupervisorError {
     BadReadyRecord(String),
     #[error("system error: {0}")]
     System(String),
+    #[error("the backend was already started; use the bounded restart path")]
+    AlreadyStarted,
+    #[error("the backend executable or version is not allowlisted: {0}")]
+    VersionRejected(String),
+    #[error("the backend version check did not finish in time")]
+    VersionTimeout,
+    #[error("the backend did not pass its health check in time: {0}")]
+    HealthTimeout(String),
+    #[error("the backend exited before passing its health check (status {0})")]
+    ExitedBeforeHealth(String),
+    #[error("the backend crash restart budget is exhausted")]
+    RestartBudgetExhausted,
 }
 
 /// What to start. Every path must be absolute.
