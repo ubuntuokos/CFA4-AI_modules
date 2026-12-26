@@ -13,6 +13,10 @@ Not done here (stated so it is not assumed): blocking the child's outbound netwo
 
 Test: `cargo test -p cfa4-runtime-supervisor`.
 
+## Generic managed child (MR-04, NAI-4)
+
+`process` holds the case every runtime provider child shares: `ChildSpec` (absolute binary, explicit environment, shutdown timeout) and `ManagedChild` (cleared environment, own process group, no inherited standard streams, bounded stop, stop on drop). The llama.cpp provider (`cfa4-llm-worker`, `provider` module) starts its worker through it; no automatic restart.
+
 ## Egress observation (plan F7, measured on the real service)
 
 `tests/real_binary.rs` (run with `CFA4_MAGNITUDE_INSTALLATION`) lists the sockets the real service process holds, from `/proc/<pid>/fd` and the kernel's TCP/UDP tables, and fails on any that is not loopback. It passed on the pinned build. This is an **observation of one process at one moment**, not an enforcement: nothing here stops a later outbound connection (no network namespace or firewall is applied), so the network-egress rule stays a manual/observed property until an enforced sandbox exists. Skipped without an installation.

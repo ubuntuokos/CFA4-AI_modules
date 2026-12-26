@@ -77,6 +77,12 @@ fn profiles_follow_plan_table() {
     assert_eq!(llm.read, vec![PathBuf::from("/opt/cfa4"), PathBuf::from("/models/m.gguf")]);
     assert_eq!(llm.write, vec![PathBuf::from("/run/user/1000/llm")]);
     assert!(!llm.covers(&PathBuf::from("/work/film/a.fcproj")), "no project access");
+    // CUDA: the same engine profile with the GPU device nodes; network stays off
+    let llm_gpu = Profile::for_process(ProcessKind::LlmEngine, &Context { gpu: true, ..c3 });
+    assert!(llm_gpu.gpu, "the CUDA engine needs the GPU device nodes");
+    assert_eq!(llm_gpu.network, Network::None);
+    assert_eq!(llm_gpu.read, llm.read);
+    assert_eq!(llm_gpu.write, llm.write);
 
     // agent host (AI job tools): no network, no program start, reads the project, writes cache and
     // runtime only (D5)

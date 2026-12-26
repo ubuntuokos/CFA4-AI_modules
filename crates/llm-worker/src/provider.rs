@@ -13,9 +13,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{BufReader, BufWriter, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
@@ -31,6 +29,7 @@ use cfa4_ai_runtime_api::{
     InferenceResponse, InferenceStream, InferenceTask, InferenceUsage, ModelId, ModelManifest, ModelState, ModelStatus, ProviderProbe, RuntimeConfig,
     RuntimeError, RuntimeHealth, RuntimeMetrics, RuntimeProviderFactory, RuntimeState, RuntimeVersion,
 };
+use cfa4_runtime_supervisor::{ChildSpec, ManagedChild};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -218,7 +217,7 @@ fn private_dir(base: &Path) -> Result<PathBuf, RuntimeError> {
 
 /// One live connection to a `cfa4-llm-worker` child process.
 struct Connection {
-    child: Child,
+    child: ManagedChild,
     reader: MessageReader<BufReader<UnixStream>>,
     writer: Arc<Mutex<BufWriter<UnixStream>>>,
     ids: Arc<AtomicU64>,
@@ -231,57 +230,53 @@ impl Connection {
         let socket = socket_dir.join("worker.sock");
         let listener = UnixListener::bind(&socket).map_err(transport)?;
         listener.set_nonblocking(true).map_err(transport)?;
-        let child = Command::new(&config.worker_exe)
-            .env_clear()
-            .env("CFA4_AI_SOCKET", &socket)
-            .env("CFA4_LLAMA_SERVER", &config.llama_server)
-            .env("XDG_RUNTIME_DIR", &config.runtime_dir)
-            .env("CFA4_LLM_THREADS", config.threads.to_string())
-            .env("CFA4_LLM_CONTEXT", config.context.to_string())
-            .env("RUST_BACKTRACE", "0")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0)
-            .spawn()
-            .map_err(|e| RuntimeError::StartupFailed(format!("cannot start the llm worker {}: {e}", config.worker_exe.display())))?;
-        let mut child = child;
+        // The shared managed-child case: cleared environment, own process group, bounded stop.
+        let spec = ChildSpec {
+            binary: config.worker_exe.clone(),
+            args: Vec::new(),
+            env: vec![
+                ("CFA4_AI_SOCKET".into(), socket.clone().into_os_string()),
+                ("CFA4_LLAMA_SERVER".into(), config.llama_server.clone().into_os_string()),
+                ("XDG_RUNTIME_DIR".into(), config.runtime_dir.clone().into_os_string()),
+                ("CFA4_LLM_THREADS".into(), config.threads.to_string().into()),
+                ("CFA4_LLM_CONTEXT".into(), config.context.to_string().into()),
+            ],
+            shutdown_timeout: Duration::from_secs(3),
+        };
+        let mut child =
+            ManagedChild::spawn(&spec).map_err(|e| RuntimeError::StartupFailed(format!("cannot start the llm worker {}: {e}", config.worker_exe.display())))?;
         let started = Instant::now();
         let stream = loop {
             match listener.accept() {
                 Ok((s, _)) => break s,
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    if let Ok(Some(status)) = child.try_wait() {
+                    if let Ok(Some(status)) = child.exit_status() {
                         let _ = fs::remove_dir_all(&socket_dir);
                         return Err(RuntimeError::StartupFailed(format!("the llm worker exited at start ({status})")));
                     }
                     if started.elapsed() > config.connect_timeout {
-                        let _ = child.kill();
-                        let _ = child.wait();
+                        child.kill_and_reap();
                         let _ = fs::remove_dir_all(&socket_dir);
                         return Err(RuntimeError::StartupFailed("the llm worker did not connect in time".to_owned()));
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
                 Err(e) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    child.kill_and_reap();
                     let _ = fs::remove_dir_all(&socket_dir);
                     return Err(transport(e));
                 }
             }
         };
         if let Err(e) = stream.set_nonblocking(false) {
-            let _ = child.kill();
-            let _ = child.wait();
+            child.kill_and_reap();
             let _ = fs::remove_dir_all(&socket_dir);
             return Err(transport(e));
         }
         let read_stream = match stream.try_clone() {
             Ok(s) => s,
             Err(e) => {
-                let _ = child.kill();
-                let _ = child.wait();
+                child.kill_and_reap();
                 let _ = fs::remove_dir_all(&socket_dir);
                 return Err(transport(e));
             }
@@ -335,19 +330,12 @@ impl Connection {
         let _ = w.flush();
     }
 
-    /// Orderly stop: `shutdown`, a bounded wait, then a kill; the socket directory is removed.
+    /// Orderly stop: `shutdown`, then the managed child's bounded stop; the socket directory is removed.
     fn shutdown(&mut self) {
         let id = self.next_id();
         let _ = self.send(&Message::Shutdown(Shutdown { id }));
-        let deadline = Instant::now() + Duration::from_secs(3);
-        while Instant::now() < deadline {
-            if matches!(self.child.try_wait(), Ok(Some(_))) {
-                break;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        // Bounded stop: wait for a clean exit, then kill; the socket directory is removed.
+        let _ = self.child.terminate();
         let _ = fs::remove_dir_all(&self.socket_dir);
     }
 }

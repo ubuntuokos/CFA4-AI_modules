@@ -29,7 +29,7 @@ fn the_engine_reads_its_model_and_nothing_else_of_the_user() {
     std::fs::write(&model, "the model").unwrap();
     let secret = tmp.path().join("secret");
     std::fs::write(&secret, "private").unwrap();
-    let paths = EnginePaths { model: model.clone(), socket_dir, binary: std::fs::canonicalize("/usr/bin/cat").unwrap() };
+    let paths = EnginePaths { model: model.clone(), socket_dir, binary: std::fs::canonicalize("/usr/bin/cat").unwrap(), gpu: false };
     let ok = run(&paths, &model);
     if !supported(&paths) {
         // strict: nothing starts without the protections
