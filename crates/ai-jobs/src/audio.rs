@@ -9,7 +9,9 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
-use cfa4_ai_runtime_api::{DevicePreference, InferenceInput, InferenceOptions, InferenceRequest, InferenceRuntime, InferenceTask, ResourcePolicy};
+use cfa4_ai_runtime_api::{
+    BackendKind, DevicePreference, InferenceInput, InferenceOptions, InferenceRequest, InferenceRuntime, InferenceTask, ResourcePolicy, RuntimeConfig,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -199,6 +201,27 @@ pub struct AudioJobRun<'a> {
     pub created_at_unix: u64,
 }
 
+/// The runtime configuration of the audio path (CFA4-MODEL-RUNTIME-MANAGER-001 MR-04, AC-08; D4).
+///
+/// The audio class keeps the documented CPU exception: the audio worker has a supported CPU path,
+/// so `allow_cpu_fallback: true` stays (the class flag is `allowed` in [`crate::TaskClassPolicy`]).
+/// GPU-bound classes do not use this configuration.
+#[must_use]
+pub fn audio_runtime_config() -> RuntimeConfig {
+    RuntimeConfig {
+        enabled: true,
+        allowed_backends: vec![BackendKind::Cpu, BackendKind::Cuda],
+        default_device: None,
+        max_parallel_jobs: 1,
+        max_resident_models: 1,
+        memory_reserve_percent: 10,
+        allow_cpu_fallback: true,
+        local_only: true,
+        startup_timeout: std::time::Duration::from_secs(30),
+        shutdown_timeout: std::time::Duration::from_secs(5),
+    }
+}
+
 /// Runs one audio job through `preparing_model → loading → running → finishing`.
 pub async fn run_audio_job(
     runtime: &dyn InferenceRuntime,
@@ -312,20 +335,17 @@ mod tests {
     #[tokio::test]
     async fn audio_job_walks_canonical_phases_and_writes_provenance() {
         let rt = MockRuntime::new(StreamScript::Complete);
-        rt.start(cfa4_ai_runtime_api::RuntimeConfig {
-            enabled: true,
-            allowed_backends: vec![cfa4_ai_runtime_api::BackendKind::Cpu],
-            default_device: None,
-            max_parallel_jobs: 1,
-            max_resident_models: 1,
-            memory_reserve_percent: 10,
-            allow_cpu_fallback: true,
-            local_only: true,
-            startup_timeout: std::time::Duration::from_secs(5),
-            shutdown_timeout: std::time::Duration::from_secs(5),
-        })
-        .await
-        .unwrap();
+        // Production path: the audio runtime configuration keeps allow_cpu_fallback: true (D4 exception).
+        let config = audio_runtime_config();
+        assert!(config.allow_cpu_fallback);
+        config.validate().unwrap();
+        rt.start(config).await.unwrap();
+        // The audio class is allowed on the CPU: with only a CPU device the job still runs.
+        let policy = crate::TaskClassPolicy::default_policy();
+        assert_eq!(
+            policy.decide(&AudioCapability::AudioTts.task(), &rt.enumerate_devices().await.unwrap(), false),
+            crate::CpuDecision::Cpu { exception: true }
+        );
         let store = InMemoryProvenanceStore::new();
         let log = run_audio_job(
             &rt,
