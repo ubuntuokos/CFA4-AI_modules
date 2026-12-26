@@ -239,6 +239,38 @@ pub struct CapabilityDescriptor {
     pub license_class: String,
 }
 
+/// Counters and gauges of a running inference runtime (CFA4-MODEL-RUNTIME-MANAGER-001 MR-03).
+///
+/// `None` is unknown, never zero: an adapter that cannot measure a value returns nothing and does
+/// not guess. `restarts` is a count, so `0` is a real value.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RuntimeMetrics {
+    /// Time to load the last model into memory.
+    pub model_load_ms: Option<u64>,
+    /// Video memory in use by the runtime.
+    pub vram_bytes: Option<u64>,
+    /// System memory in use by the runtime.
+    pub ram_bytes: Option<u64>,
+    /// NPU memory in use by the runtime.
+    pub npu_bytes: Option<u64>,
+    /// CPU use of the runtime process, in percent.
+    pub cpu_percent: Option<f32>,
+    /// GPU use of the runtime process, in percent.
+    pub gpu_percent: Option<f32>,
+    /// Output speed of text generation, in tokens per second.
+    pub tokens_per_s: Option<f64>,
+    /// Output speed of image or video work, in frames per second.
+    pub frames_per_s: Option<f64>,
+    /// Time from the end of a speech request to its first output.
+    pub audio_latency_ms: Option<u64>,
+    /// Time a request waited in the runtime queue.
+    pub queue_wait_ms: Option<u64>,
+    /// Share of requests that ended in an error, 0.0 to 1.0.
+    pub error_rate: Option<f32>,
+    /// How many times the runtime process was started again.
+    pub restarts: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChatMessage {
     pub role: String,
