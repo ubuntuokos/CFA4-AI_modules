@@ -139,6 +139,10 @@ pub enum AiJobsError {
     /// A `human_only` action was requested from an agent, MCP, CLI or control channel (R5.12).
     #[error("`{0}` is human_only")]
     HumanOnly(&'static str),
+    /// A GPU-bound operation class has no eligible accelerator and CPU inference is prohibited
+    /// (CFA4-MODEL-RUNTIME-MANAGER-001 AC-08, D4). The reason names the class.
+    #[error("CPU inference is prohibited for this operation class: {0}")]
+    CpuProhibited(String),
 }
 
 impl AiJobsError {
@@ -189,6 +193,7 @@ impl AiJobsError {
             Self::Report(_) => "AIJOB_REPORT",
             Self::Audit(_) => "AIJOB_AUDIT",
             Self::HumanOnly(_) => "AIJOB_HUMAN_ONLY",
+            Self::CpuProhibited(_) => "AIJOB_CPU_PROHIBITED",
         }
     }
 }
