@@ -7,9 +7,11 @@
 //! stdout, and `{"type":"shutdown"}` on stdin. It never downloads and never retries on its own.
 
 pub mod audio;
+pub mod process;
 mod token;
 
 pub use audio::{AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, AudioWorkerConfig, HardwareFloor, RunningAudioWorker, restart_audio_worker, start_audio_worker};
+pub use process::{ChildSpec, ManagedChild};
 
 use std::{
     io::{BufRead, BufReader, Write},

@@ -2573,6 +2573,7 @@ dependencies = [
  "async-trait",
  "cfa4-ai-protocol",
  "cfa4-ai-runtime-api",
+ "cfa4-runtime-supervisor",
  "cfa4-sandbox",
  "serde_json",
  "tempfile",

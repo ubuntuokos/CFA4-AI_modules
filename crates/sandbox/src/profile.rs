@@ -162,6 +162,9 @@ pub struct Context {
     pub capture_devices: Vec<PathBuf>,
     /// I/O host: the directory it writes recordings into (the File Services staging directory).
     pub recording_dir: Option<PathBuf>,
+    /// Whether the process may open the GPU device nodes (`/dev/dri`, `/dev/nvidia*`), for example
+    /// the local LLM engine with CUDA. Default: no GPU.
+    pub gpu: bool,
 }
 
 /// One process's rules.
@@ -293,11 +296,12 @@ impl Profile {
                 (Network::None, false)
             }
             ProcessKind::LlmEngine => {
-                // `runtime_dir` is the engine's private socket directory, not `$XDG_RUNTIME_DIR`
+                // `runtime_dir` is the engine's private socket directory, not `$XDG_RUNTIME_DIR`;
+                // GPU device nodes only when the caller asked for them (CUDA)
                 read.extend(some(&ctx.model_source));
                 write.extend(some(&ctx.runtime_dir));
                 exec.extend(ctx.helper_exes.iter().cloned());
-                (Network::None, false)
+                (Network::None, ctx.gpu)
             }
         };
         Profile { kind, read, write, outputs, exec, network, devices, gpu }
