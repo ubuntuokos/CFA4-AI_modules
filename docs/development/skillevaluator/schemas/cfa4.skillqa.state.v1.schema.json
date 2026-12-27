@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cfa4.skillqa.state/1",
+  "title": "CFA4 skill state projection, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "input_sha256", "state", "skillqa_state", "report_id", "problem"],
+  "properties": {
+    "schema": {"const": "cfa4.skillqa.state/1"},
+    "input_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "state": {"enum": ["ACCEPTED", "QUARANTINED", "REJECTED"]},
+    "skillqa_state": {"enum": ["imported", "validated", "reviewed", "approved", "review", "blocked", "quarantined", "active", "disabled", "released", null]},
+    "report_id": {"type": ["string", "null"], "pattern": "^r[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$"},
+    "problem": {"enum": ["SKILL_NOT_FOUND", "SKILL_REGISTRY_INVALID", "SKILL_STATE_UNKNOWN", "SKILL_REPORT_INVALID", null]}
+  }
+}
