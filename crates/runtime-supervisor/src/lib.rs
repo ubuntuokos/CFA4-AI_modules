@@ -7,10 +7,15 @@
 //! stdout, and `{"type":"shutdown"}` on stdin. It never downloads and never retries on its own.
 
 pub mod audio;
+pub mod floor;
 pub mod process;
 mod token;
 
-pub use audio::{AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, AudioWorkerConfig, HardwareFloor, RunningAudioWorker, restart_audio_worker, start_audio_worker};
+pub use audio::{AudioWorkerConfig, HardwareFloor, RunningAudioWorker, restart_audio_worker, start_audio_worker};
+pub use floor::{
+    AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, AiHardwareFloor, DEFAULT_AI_RAM_FLOOR_BYTES, DEFAULT_AI_VRAM_FLOOR_BYTES, ENV_AI_RAM_FLOOR_BYTES,
+    ENV_AI_VRAM_FLOOR_BYTES,
+};
 pub use process::{ChildSpec, ManagedChild};
 
 use std::{
