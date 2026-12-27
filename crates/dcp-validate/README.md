@@ -195,7 +195,7 @@ A missing TLM marker, a 4K frame without a POC marker, a frame without the multi
 transform (MCT) and a codestream that does not end with EOC are `WARNING`. The MCT (the ICT on
 X'Y'Z') is allowed: libdcp's `dcpverify` requires it and the DCI DCSS (§4.3.2) has every decoder
 apply the inverse ICT; the ISO/IEC 15444-1 profile table itself was not checked
-([CFA4-DCPVAL-LIBDCP-001](../../docs/plans/CFA4-DCPVAL-LIBDCP-001-FINAL-1.0.md), D2 and D4). The same problem in many frames is one finding with the first frame and a count.
+([CFA4-DCPVAL-LIBDCP-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/archive/source-documents/CFA4-AI_modules/docs/plans/CFA4-DCPVAL-LIBDCP-001-FINAL-1.0.md), D2 and D4). The same problem in many frames is one finding with the first frame and a count.
 An encrypted file's codestreams are `UNCHECKED`: they need the content key.
 
 `DCP.PIC.001` (DCI, ST 428-21, ST 429-7, ST 429-10):

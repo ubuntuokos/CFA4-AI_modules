@@ -56,7 +56,7 @@
 | MQ-1/3/4/8 igazolás | MQ-1: ≥ 16 bit belső pontosság (f32); MQ-3: DCI-P3 és X'Y'Z' konverzió hibája ΔE2000-ben az F0V küszöbön; MQ-4: alfa straight/premultiplied megkülönböztetve, peremhiba nincs; MQ-8: lineáris fényű blend a referenciához mérve. |
 | Feladat | kompozíciós és lineáris f32 összehasonlítás az EC-jelölttel, ugyanazon a C0 szerződésen és a 4. pont közös próbáján, a Küszöb@F0 mérőkkel (PSNR, ΔE2000, alfa). |
 | Küszöbök | **PENDING**: nincs kitalált szám; az F0V-mérésből (≥ 10 futás, referenciagép) és a jóváhagyó döntéséből jönnek, mint a többi jelöltnél. |
-| Döntési szabály | MQ-1/3/4/8 FAIL az első 3 munkanapban: csak mintának marad. Az F1 kiegészítő audit feltételei ([`F1-gegl-babl-supplement.md`](../render-f1/F1-gegl-babl-supplement.md), #1688) az F2 kezdete előtt zárandók; ha a licenc-fájlaudit elbukik, a jelölt BLOCKED. |
+| Döntési szabály | MQ-1/3/4/8 FAIL az első 3 munkanapban: csak mintának marad. Az F1 kiegészítő audit feltételei ([`F1-gegl-babl-supplement.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/archive/source-documents/CFA4-AI_modules/docs/audit/render-f1/F1-gegl-babl-supplement.md), #1688) az F2 kezdete előtt zárandók; ha a licenc-fájlaudit elbukik, a jelölt BLOCKED. |
 | Futtatás | csak külön worker folyamatban (`renderWorker` profil, PENDING jóváhagyás); a GLib/GObject-lábnyom miatt a fő folyamatba nem linkelünk. |
 
 ## 4. Közös próba és költség (terv F2/3, F2/5)

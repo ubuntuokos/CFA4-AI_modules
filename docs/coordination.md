@@ -28,7 +28,7 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
 4. **Más PR-jához, ágához ne nyúlj** (push, rebase, lezárás, gyűjtő-PR), akkor sem, ha ütközik
    a tieddel. Az ütközést a gazda oldja fel.
    **Egy ág, egy tulajdonos** (tulajdonosi döntés, 2026-11-14/15; terv:
-   [`plans/CFA4-BRANCH-OWNERSHIP-001.md`](plans/CFA4-BRANCH-OWNERSHIP-001.md)). A PR ágára csak a
+   [`plans/CFA4-BRANCH-OWNERSHIP-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-BRANCH-OWNERSHIP-001.md)). A PR ágára csak a
    tulajdonosa pushol: az a munkamenet, amely a PR leírásának `Munkamenet:` sorában áll. Ezt a sort
    minden PR leírásába írd be: `Munkamenet: https://claude.ai/code/session_…`. Claude Projects-szál
    új beszélgetésben új munkamenettel folytatódhat: a folytató munkamenet az első push előtt a saját
@@ -50,7 +50,7 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
    az érintett részen ne dolgozz tovább. A tulajdonos és a gazda együtt dönt; **a döntés
    kötelező**, a munkamenetek nem nyitják újra.
 9. **CodeRabbit (megszűnt)** (tulajdonosi döntés, István, 2026-12-24; terv:
-   [`plans/CFA4-CODERABBIT-001.md`](plans/CFA4-CODERABBIT-001.md) 6. fejezet). A CodeRabbit nem része
+   [`plans/CFA4-CODERABBIT-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-CODERABBIT-001.md) 6. fejezet). A CodeRabbit nem része
    a fejlesztési folyamatnak: nem kérsz CodeRabbit-ellenőrzést (`@coderabbitai review`), a PR leírásába
    nem kell „CodeRabbit: kell/nem kell” sor, és a gazda nem vár rá. A többi kapu (`cfa4-gate`,
    `cargo-check`, `full-validation-gate`; a CodeQL 2026-12-24 óta csak `main`-en és hetente fut) és az R1.7 változatlan. Kockázatos PR-ra külön

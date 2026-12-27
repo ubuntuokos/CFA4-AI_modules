@@ -68,7 +68,7 @@ every code distinct.
 ### The standard by default, FFmpeg's reading on request
 
 The decoder and the encoder follow SMPTE ST 2019-1:2016 (with Amendment 1:2023) by default
-(owner decision 2026-11-24, [CFA4-DNX-SPEC-001](../../docs/plans/CFA4-DNX-SPEC-001.md)). FFmpeg, the
+(owner decision 2026-11-24, [CFA4-DNX-SPEC-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-DNX-SPEC-001.md)). FFmpeg, the
 oracle of our tests, differs from the standard in the places below; `DecodeOptions::ffmpeg_compat`
 and `EncoderConfig::ffmpeg_compat` select its behaviour, for files FFmpeg wrote and for files meant
 for FFmpeg-based tools. The engine (`cfa4-codecs`) switches the decoder to it by itself for files

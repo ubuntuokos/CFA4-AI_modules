@@ -1,6 +1,6 @@
 # CFA4-GREENSCREEN-MATTING-INTEGRATION-001 – Z0: a kulcsolók mérése szintetikus zöldhátteren
 
-**Dátum:** 2026-11-24 · **Terv:** [`CFA4-GREENSCREEN-MATTING-INTEGRATION-001-0.1`](../plans/CFA4-GREENSCREEN-MATTING-INTEGRATION-001-0.1.md) 7. pont, Z0 ·
+**Dátum:** 2026-11-24 · **Terv:** [`CFA4-GREENSCREEN-MATTING-INTEGRATION-001-0.1`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/archive/source-documents/CFA4-AI_modules/docs/plans/CFA4-GREENSCREEN-MATTING-INTEGRATION-001-0.1.md) 7. pont, Z0 ·
 **Forrás:** `main` @ `19ad4e24d` · **Jelleg:** csak mérés; terméket nem módosít (új teszt: `crates/render/src/key_measure_tests.rs`).
 
 ## 1. Mit mértünk és mit nem
