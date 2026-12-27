@@ -64,8 +64,19 @@ def test_every_capability_has_an_alias_and_a_note() -> None:
         assert entry.get("note", "").strip(), f"{entry['id']} has no note"
 
 
+# Test-only literals in crates/ai-jobs/src/cpu_policy.rs. They are not capability names
+# and the map must not invent a canonical id for them.
+CPU_POLICY_TEST_LITERALS = frozenset({"image_gen", "mystery", "tts", "video_gen", "video_gen.svd"})
+
+
+def _known_names() -> set[str]:
+    data = _map()
+    ids = {entry["id"] for entry in data["capability"]}
+    return ids | set(_all_aliases())
+
+
 def _unmapped(source: str) -> list[str]:
-    known = set(_all_aliases())
+    known = _known_names() | CPU_POLICY_TEST_LITERALS
     return sorted(set(LITERAL.findall(source)) - known)
 
 
@@ -84,3 +95,13 @@ def test_every_capability_name_used_in_ai_jobs_is_mapped() -> None:
 def test_the_drift_guard_catches_an_unmapped_name() -> None:
     assert _unmapped('capability: "audio.not.mapped"') == ["audio.not.mapped"]
     assert _unmapped('capability: "audio.align.en"') == []
+    assert _unmapped('capability: "AU-024"') == []
+
+
+def test_cpu_policy_test_literals_are_not_capability_names() -> None:
+    source = (ROOT / "crates" / "ai-jobs" / "src" / "cpu_policy.rs").read_text(encoding="utf-8")
+    found = set(LITERAL.findall(source))
+    for name in sorted(CPU_POLICY_TEST_LITERALS):
+        assert name in found, f"{name} is no longer a cpu_policy literal; the drift guard needs a new reading"
+    assert _unmapped(source) == []
+    assert "audio.not.mapped" not in CPU_POLICY_TEST_LITERALS
