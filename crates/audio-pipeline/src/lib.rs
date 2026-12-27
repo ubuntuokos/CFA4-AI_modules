@@ -18,9 +18,12 @@ pub mod hash;
 pub mod lang;
 pub mod mcp;
 pub mod pipeline;
+pub mod piper;
+pub mod route;
 pub mod segment;
 pub mod separation;
 pub mod tts;
+pub mod vad;
 pub mod voice_studio;
 
 pub use clone::{CloneConsentProof, admit_clone_or_conversion, attach_consent_provenance};
@@ -29,12 +32,15 @@ pub use export::{caption_document, to_mi_json, to_srt, to_webvtt};
 pub use lang::{CFA4_LANGUAGE_CODES, LanguageRow, NY4_ASR_HOST, SupportStatus, language_matrix, language_row};
 pub use mcp::{AudioMcpAuditChain, AudioMcpCatalog, AudioMcpGate, AudioMcpTool, McpCallOutcome, McpGateError, evaluate_mcp_call, run_mcp_tool};
 pub use pipeline::{ModelRef, PipelineCtx, PipelineOutput, align, detect_voice, p0_ids, refuse_download, synthesize, transcribe};
+pub use piper::{PiperAudio, PiperSynth, WorkerPiper};
+pub use route::{CAP_ASR, CAP_FOLEY, CAP_TTS, CAP_VAD, select_foley, select_tts};
 pub use segment::{MiPayload, SegmentKind, SpeechSegment, pcm_duration_ticks, samples_to_tick};
 pub use separation::{
     AudioDenoiseRequest, AudioEnhanceResult, AudioSeparationRequest, AudioSeparationResult, AudioStem, AudioStemKind, DIARIZATION_SCHEMA,
     DiarizationIndexPayload, DiarizationSegment, mock_denoise, mock_diarize, mock_separate, refuse_network,
 };
 pub use tts::{TtsChoice, prepare_hungarian, refuse_kokoro_hungarian, select_engine};
+pub use vad::{SileroVadEngine, TractSilero, VadSpan};
 pub use voice_studio::{
     TakeOrigin, VoiceCapture, VoiceDesignSpec, VoiceStudioEvent, VoiceStudioSession, VoiceTake, VoiceTrack, mock_take, refuse_capture_download,
     schedule_conlang_utterance,

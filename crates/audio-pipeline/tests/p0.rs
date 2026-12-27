@@ -8,8 +8,11 @@ use cfa4_ai_jobs::{InMemoryProvenanceStore, ProvenanceStore};
 use cfa4_ai_models::{P0_PIPER_HU_ID, P0_SILERO_ID, P0_WHISPER_ID};
 use cfa4_ai_runtime_api::*;
 use cfa4_audio_pipeline::{ModelRef, NY4_ASR_HOST, PipelineCtx, align, detect_voice, refuse_download, synthesize, transcribe};
+
+mod common;
 use cfa4_audiocpp_adapter::{AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, HardwareSnapshot};
 use cfa4_time::Tick;
+use common::{MockPiper, MockSilero, P0Route};
 use tokio_util::sync::CancellationToken;
 
 struct Scripted {
@@ -88,7 +91,7 @@ impl InferenceRuntime for Scripted {
                     0u64,
                 )
             }
-            InferenceTask::AudioVad => (None, serde_json::json!({"voiced": true, "segments":[{"start_sample":0,"end_sample":8000}]}), 0),
+            InferenceTask::AudioVad => return Err(RuntimeError::InvalidRequest("VAD must use the tract Silero path, not audio.cpp".into())),
             InferenceTask::AudioTts => (Some("spoken".into()), serde_json::json!({}), 12_000),
             InferenceTask::AudioAlign => (None, serde_json::json!({"words":[{"word":"hello","start_sample":0,"end_sample":1600}]}), 0),
             _ => return Err(RuntimeError::InvalidRequest("unexpected task".into())),
@@ -148,7 +151,20 @@ async fn asr_emits_tick_segments_srt_mi_and_provenance() {
     let model_path = placeholder(shm.path(), "whisper.bin");
     let rt = Scripted::new();
     let store = InMemoryProvenanceStore::new();
-    let ctx = PipelineCtx { runtime: &rt, store: &store, hardware: above(), shm_dir: shm.path(), runtime_version: "audio-worker", backend: "mock" };
+    let route = P0Route;
+    let piper = MockPiper::new();
+    let silero = MockSilero;
+    let ctx = PipelineCtx {
+        runtime: &rt,
+        store: &store,
+        hardware: above(),
+        shm_dir: shm.path(),
+        runtime_version: "audio-worker",
+        backend: "mock",
+        route: &route,
+        piper: &piper,
+        silero: &silero,
+    };
     let out = transcribe(&ctx, "job-asr-1", &model(P0_WHISPER_ID, model_path), &tone(16_000), 16_000, 1, Some("hu"), CancellationToken::new()).await.unwrap();
     assert_eq!(out.language, "hu");
     assert!(out.language_forced);
@@ -180,7 +196,20 @@ async fn vad_requires_local_silero_file_and_emits_tick_intervals() {
     let shm = tempfile::tempdir().unwrap();
     let rt = Scripted::new();
     let store = InMemoryProvenanceStore::new();
-    let ctx = PipelineCtx { runtime: &rt, store: &store, hardware: above(), shm_dir: shm.path(), runtime_version: "audio-worker", backend: "mock" };
+    let route = P0Route;
+    let piper = MockPiper::new();
+    let silero_eng = MockSilero;
+    let ctx = PipelineCtx {
+        runtime: &rt,
+        store: &store,
+        hardware: above(),
+        shm_dir: shm.path(),
+        runtime_version: "audio-worker",
+        backend: "mock",
+        route: &route,
+        piper: &piper,
+        silero: &silero_eng,
+    };
     let missing = ModelRef { model_id: P0_SILERO_ID.into(), model_version: "v6".into(), path: shm.path().join("no-such-silero.onnx") };
     let err = detect_voice(&ctx, "job-vad-miss", &missing, &tone(1600), 16_000, 1, CancellationToken::new()).await.unwrap_err();
     assert!(matches!(err, cfa4_audio_pipeline::PipelineError::ModelMissing(_)));
@@ -198,11 +227,26 @@ async fn tts_hungarian_uses_piper_writes_provenance_and_refuses_kokoro() {
     let kokoro = placeholder(shm.path(), "kokoro.onnx");
     let rt = Scripted::new();
     let store = InMemoryProvenanceStore::new();
-    let ctx = PipelineCtx { runtime: &rt, store: &store, hardware: above(), shm_dir: shm.path(), runtime_version: "audio-worker", backend: "mock" };
+    let route = P0Route;
+    let piper_eng = MockPiper::new();
+    let silero = MockSilero;
+    let ctx = PipelineCtx {
+        runtime: &rt,
+        store: &store,
+        hardware: above(),
+        shm_dir: shm.path(),
+        runtime_version: "audio-worker",
+        backend: "mock",
+        route: &route,
+        piper: &piper_eng,
+        silero: &silero,
+    };
     let out = synthesize(&ctx, "job-tts-hu", "hu", "Az ősz 5. napján.", &model(P0_PIPER_HU_ID, piper), CancellationToken::new()).await.unwrap();
     assert_eq!(out.language, "hu");
     assert_eq!(out.provenance.model_id, P0_PIPER_HU_ID);
     store.get("job-tts-hu").unwrap().unwrap();
+    assert_eq!(*piper_eng.calls.lock().unwrap(), 1);
+    assert!(rt.last.lock().unwrap().as_ref().is_none_or(|r| r.task != InferenceTask::AudioTts));
     let err = synthesize(&ctx, "job-tts-ko", "hu", "szia", &model(cfa4_ai_models::P0_KOKORO_ID, kokoro), CancellationToken::new()).await.unwrap_err();
     assert!(matches!(err, cfa4_audio_pipeline::PipelineError::KokoroHungarianRefused | cfa4_audio_pipeline::PipelineError::Invalid(_)));
 }
@@ -214,7 +258,20 @@ async fn floor_and_download_are_refused() {
     let path = placeholder(shm.path(), "whisper.bin");
     let rt = Scripted::new();
     let store = InMemoryProvenanceStore::new();
-    let ctx = PipelineCtx { runtime: &rt, store: &store, hardware: below(), shm_dir: shm.path(), runtime_version: "audio-worker", backend: "mock" };
+    let route = P0Route;
+    let piper = MockPiper::new();
+    let silero = MockSilero;
+    let ctx = PipelineCtx {
+        runtime: &rt,
+        store: &store,
+        hardware: below(),
+        shm_dir: shm.path(),
+        runtime_version: "audio-worker",
+        backend: "mock",
+        route: &route,
+        piper: &piper,
+        silero: &silero,
+    };
     let err = transcribe(&ctx, "job-floor", &model(P0_WHISPER_ID, path), &tone(160), 16_000, 1, None, CancellationToken::new()).await.unwrap_err();
     assert!(matches!(err, cfa4_audio_pipeline::PipelineError::HardwareFloor(_)));
 }
@@ -225,7 +282,20 @@ async fn align_worker_words_become_ticks() {
     let path = placeholder(shm.path(), "align.bin");
     let rt = Scripted::new();
     let store = InMemoryProvenanceStore::new();
-    let ctx = PipelineCtx { runtime: &rt, store: &store, hardware: above(), shm_dir: shm.path(), runtime_version: "audio-worker", backend: "mock" };
+    let route = P0Route;
+    let piper = MockPiper::new();
+    let silero = MockSilero;
+    let ctx = PipelineCtx {
+        runtime: &rt,
+        store: &store,
+        hardware: above(),
+        shm_dir: shm.path(),
+        runtime_version: "audio-worker",
+        backend: "mock",
+        route: &route,
+        piper: &piper,
+        silero: &silero,
+    };
     let out = align(&ctx, "job-align-1", &model("align/mock", path), &tone(1600), 16_000, 1, "hello", "en", None, CancellationToken::new()).await.unwrap();
     assert_eq!(out.segments[0].start_tick, 0);
     assert!(out.segments[0].end_tick > 0);
