@@ -13,8 +13,8 @@ created: "2026-12-26"
 last_reviewed: "2026-12-26"
 owner: "t"
 decision_maker: "t"
-modules: [{modules}]
-plans: [{plans}]
+modules: {modules}
+plans: {plans}
 offline_requirement: "true"
 legacy: false
 approval_event_id: "evt-1"
