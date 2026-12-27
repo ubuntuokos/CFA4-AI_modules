@@ -5188,7 +5188,7 @@
 	Production Intelligence	Intelligence de production
 	Capability	Capacité
 	Enable AI model path	Activer le chemin du modèle IA
-	CPU fallback is always available. Models are never downloaded automatically.	Le repli CPU est toujours disponible. Les modèles ne sont jamais téléchargés automatiquement.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	L'IA nécessite un modèle local et un GPU. L'analyse classique ne s'exécute que si l'IA est désactivée. Les modèles ne sont jamais téléchargés automatiquement.
 	Rationale	Justification
 	Approve	Approuver
 	Suggestion pending approval ({path}).	Suggestion en attente d'approbation ({path}).

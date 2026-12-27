@@ -23,6 +23,9 @@ fn options_of(p: &Value) -> AnalyzeOptions {
     AnalyzeOptions {
         ai_enabled: p.get("aiEnabled").and_then(Value::as_bool).unwrap_or(false),
         model_ready: p.get("modelReady").and_then(Value::as_bool).unwrap_or(false),
+        gpu_available: p.get("gpuAvailable").and_then(Value::as_bool).unwrap_or(false),
+        license_accepted: p.get("licenseAccepted").and_then(Value::as_bool).unwrap_or(false),
+        license_unknown: p.get("licenseUnknown").and_then(Value::as_bool).unwrap_or(false),
         model_output: p.get("modelOutput").cloned(),
         language: str_p(p, "language").map(str::to_string),
     }
@@ -31,10 +34,12 @@ fn options_of(p: &Value) -> AnalyzeOptions {
 fn capabilities(_s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({
         "capabilities": Capability::all().iter().map(|c| c.id()).collect::<Vec<_>>(),
-        "cpuFallback": true,
+        "cpuFallback": false,
         "downloadsModels": cfa4_camera_ai::DOWNLOADS_MODELS,
         "languageIndependent": cfa4_camera_ai::LANGUAGE_INDEPENDENT,
         "languages": cfa4_camera_ai::SUPPORTED_LANGUAGES,
+        "aiRequiresModelAndGpu": true,
+        "unknownLicense": "needs_acceptance",
     }))
 }
 
@@ -120,7 +125,7 @@ pub fn commands() -> Vec<CommandSpec> {
         q(
             "cameraAi.analyze",
             "Analyze Camera AI",
-            r#"{"capability":str,"observation":object,"suggestionId":str?,"aiEnabled":bool?,"modelReady":bool?,"modelOutput":object?,"language":str?}"#,
+            r#"{"capability":str,"observation":object,"suggestionId":str?,"aiEnabled":bool?,"modelReady":bool?,"gpuAvailable":bool?,"licenseAccepted":bool?,"licenseUnknown":bool?,"modelOutput":object?,"language":str?}"#,
             analyze,
         ),
         q("cameraAi.preview", "Camera AI Preview", r#"{"suggestionId":str}"#, preview),
@@ -157,7 +162,7 @@ mod tests {
         let mut s = Session::default();
         let caps = s.execute("cameraAi.capabilities", json!({})).unwrap();
         assert_eq!(caps["downloadsModels"], json!(false));
-        assert_eq!(caps["cpuFallback"], json!(true));
+        assert_eq!(caps["cpuFallback"], json!(false));
         let out = s
             .execute("cameraAi.analyze", json!({"capability": "camera.motion", "observation": observation(), "suggestionId": "s1", "aiEnabled": false}))
             .unwrap();
@@ -178,9 +183,9 @@ mod tests {
     }
 
     #[test]
-    fn cpu_fallback_when_ai_enabled_without_model() {
+    fn ai_enabled_without_model_blocks_and_does_not_fall_back_to_cpu() {
         let mut s = Session::default();
-        let out = s
+        let err = s
             .execute(
                 "cameraAi.analyze",
                 json!({
@@ -188,11 +193,78 @@ mod tests {
                     "observation": observation(),
                     "suggestionId": "lens-1",
                     "aiEnabled": true,
-                    "modelReady": false
+                    "modelReady": false,
+                    "gpuAvailable": true
                 }),
             )
-            .unwrap();
-        assert_eq!(out["suggestion"]["path"], json!("cpu_fallback"));
-        assert_eq!(out["job"]["routeDecision"]["download"], json!(false));
+            .unwrap_err();
+        assert!(err.to_string().contains("unavailable") || err.to_string().contains("CAMAI_UNAVAILABLE"));
+        assert!(s.camera_ai.pending().is_empty());
+    }
+
+    #[test]
+    fn ai_enabled_without_gpu_is_cpu_prohibited() {
+        let mut s = Session::default();
+        let err = s
+            .execute(
+                "cameraAi.analyze",
+                json!({
+                    "capability": "camera.lens",
+                    "observation": observation(),
+                    "suggestionId": "lens-2",
+                    "aiEnabled": true,
+                    "modelReady": true,
+                    "gpuAvailable": false,
+                    "licenseAccepted": true,
+                    "modelOutput": {"kind": "normal"}
+                }),
+            )
+            .unwrap_err();
+        assert!(err.to_string().contains("AIJOB_CPU_PROHIBITED"));
+    }
+
+    #[test]
+    fn unknown_license_needs_acceptance_and_is_not_prohibited() {
+        let mut s = Session::default();
+        let err = s
+            .execute(
+                "cameraAi.analyze",
+                json!({
+                    "capability": "camera.lens",
+                    "observation": observation(),
+                    "suggestionId": "lens-3",
+                    "aiEnabled": true,
+                    "modelReady": true,
+                    "gpuAvailable": true,
+                    "licenseUnknown": true,
+                    "licenseAccepted": false,
+                    "modelOutput": {"kind": "normal"}
+                }),
+            )
+            .unwrap_err();
+        let text = err.to_string();
+        assert!(text.contains("NeedsAcceptance"));
+        assert!(!text.contains("AIJOB_CPU_PROHIBITED"));
+        assert!(!text.to_ascii_lowercase().contains("prohibit"));
+    }
+
+    #[test]
+    fn camera_ai_approval_does_not_write_project_data() {
+        let mut s = Session::default();
+        s.execute("cameraAi.analyze", json!({"capability": "camera.motion", "observation": observation(), "suggestionId": "s1"})).unwrap();
+        let before = s.project.clone();
+        let revision = s.revision;
+        s.execute_human("cameraAi.approve", json!({"suggestionId": "s1", "utcMs": 10})).unwrap();
+        assert_eq!(*s.project, *before);
+        assert_eq!(s.revision, revision);
+        let dir = std::env::temp_dir().join(format!("cfa4-camai-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("camai.fcproj");
+        s.execute("file.saveAs", json!({"path": path.to_string_lossy()})).unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(!saved.contains("cameraAi"));
+        assert!(!saved.contains("camera.motion"));
+        assert!(!saved.contains("PENDING_REVIEW"));
+        std::fs::remove_dir_all(dir).ok();
     }
 }

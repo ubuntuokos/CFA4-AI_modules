@@ -5181,7 +5181,7 @@
 	Production Intelligence	制作智能
 	Capability	能力
 	Enable AI model path	启用 AI 模型路径
-	CPU fallback is always available. Models are never downloaded automatically.	CPU 回退始终可用。模型绝不会自动下载。
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI 需要本地模型和 GPU。经典分析仅在关闭 AI 时运行。模型绝不会自动下载。
 	Rationale	理由
 	Approve	批准
 	Suggestion pending approval ({path}).	建议等待批准（{path}）。

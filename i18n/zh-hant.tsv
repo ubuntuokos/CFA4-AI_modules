@@ -5182,7 +5182,7 @@ export.summary	Low	低
 	Production Intelligence	製作智慧
 	Capability	能力
 	Enable AI model path	啟用 AI 模型路徑
-	CPU fallback is always available. Models are never downloaded automatically.	CPU 後援始終可用。模型絕不會自動下載。
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI 需要本機模型與 GPU。經典分析僅在關閉 AI 時執行。模型絕不會自動下載。
 	Rationale	理由
 	Approve	核准
 	Suggestion pending approval ({path}).	建議等待核准（{path}）。

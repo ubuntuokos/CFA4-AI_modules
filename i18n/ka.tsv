@@ -5186,7 +5186,7 @@ export.summary	Low	დაბალი
 	Production Intelligence	წარმოების ინტელექტი
 	Capability	შესაძლებლობა
 	Enable AI model path	AI მოდელის გზის ჩართვა
-	CPU fallback is always available. Models are never downloaded automatically.	CPU სარეზერვო გზა ყოველთვის ხელმისაწვდომია. მოდელები არასოდეს იტვირთება ავტომატურად.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI-ს სჭირდება ადგილობრივი მოდელი და GPU. კლასიკური ანალიზი მხოლოდ გამორთული AI-ისას მუშაობს. მოდელები არასოდეს იტვირთება ავტომატურად.
 	Rationale	დასაბუთება
 	Approve	დამტკიცება
 	Suggestion pending approval ({path}).	წინადადება ელოდება დამტკიცებას ({path}).

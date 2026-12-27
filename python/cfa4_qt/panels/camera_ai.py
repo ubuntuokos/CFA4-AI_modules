@@ -2,6 +2,7 @@
 
 Analysis runs on the engine (`cameraAi.analyze`) and never writes approved data. Approve and
 Reject use the GUI user-gesture path (`engine.executeHuman`); they have no automation id.
+Classical CPU analysis runs only with AI disabled. With AI enabled a missing model or GPU blocks.
 """
 
 from __future__ import annotations
@@ -42,7 +43,6 @@ DEFAULT_OBSERVATION = {
     ],
 }
 
-
 class CameraAiDialog(QDialog):
     """Preview a Camera AI suggestion and approve or reject it as a person."""
 
@@ -63,7 +63,7 @@ class CameraAiDialog(QDialog):
         self.ai_enabled.setObjectName("cameraAi.aiEnabled")
         form.addRow(self.ai_enabled)
         layout.addLayout(form)
-        self.status = QLabel(tr("CPU fallback is always available. Models are never downloaded automatically."))
+        self.status = QLabel(tr("AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically."))
         self.status.setObjectName("cameraAi.status")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -98,6 +98,9 @@ class CameraAiDialog(QDialog):
             "suggestionId": self._suggestion_id,
             "aiEnabled": self.ai_enabled.isChecked(),
             "modelReady": False,
+            "gpuAvailable": False,
+            "licenseAccepted": False,
+            "licenseUnknown": False,
         }
 
         def on_reply(result: Any, _binary: bytes | None) -> None:

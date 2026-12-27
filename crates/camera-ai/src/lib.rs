@@ -1,7 +1,8 @@
 //! Camera AI Intelligence (CFA4-CAMERA-INTELLIGENCE-001 F8). Layer L2.
 //!
-//! Five capabilities suggest; they never overwrite approved data. CPU analysis is the default
-//! and the fallback. No model download. Approval needs a human gesture.
+//! Five capabilities suggest; they never overwrite approved data. Classical CPU analysis runs
+//! only with AI disabled. With AI enabled, a missing model or GPU blocks. No model download.
+//! Approval needs a human gesture.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -15,10 +16,10 @@ pub mod suggest;
 
 pub use error::CameraAiError;
 pub use input::{LensMeta, MAX_INPUT_BYTES, MAX_SAMPLES, Observation, Sample};
-pub use job::{IMPL_CPU, IMPL_FALLBACK, IMPL_MODEL, job_spec};
+pub use job::{IMPL_CPU, IMPL_MODEL, job_spec};
 pub use language::{LANGUAGE_INDEPENDENT, SUPPORTED_LANGUAGES, is_supported, resolve as resolve_language};
 pub use store::{ApprovalLogEntry, HumanGesture, Store};
-pub use suggest::{AnalysisPath, AnalyzeOptions, Capability, Suggestion, allowed_backends, device_preference, suggest};
+pub use suggest::{AnalysisPath, AnalyzeOptions, Capability, Suggestion, admit_route, allowed_backends, device_preference, suggest};
 
 /// Crate-level contract: analysis never downloads weights.
 pub const DOWNLOADS_MODELS: bool = false;

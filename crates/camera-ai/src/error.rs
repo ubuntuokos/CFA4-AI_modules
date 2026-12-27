@@ -27,6 +27,12 @@ pub enum CameraAiError {
     Job(String),
     #[error("audit event is not in the canonical form: {0}")]
     Audit(String),
+    #[error("camera AI is unavailable: {0}")]
+    Unavailable(String),
+    #[error("AIJOB_CPU_PROHIBITED: {0}")]
+    CpuProhibited(String),
+    #[error("NeedsAcceptance: the model licence is unknown or not accepted; a warning and one-time acceptance are required")]
+    NeedsAcceptance,
 }
 
 impl CameraAiError {
@@ -44,6 +50,9 @@ impl CameraAiError {
             Self::NotPending(_) => "CAMAI_NOT_PENDING",
             Self::Job(_) => "CAMAI_JOB",
             Self::Audit(_) => "CAMAI_AUDIT",
+            Self::Unavailable(_) => "CAMAI_UNAVAILABLE",
+            Self::CpuProhibited(_) => "AIJOB_CPU_PROHIBITED",
+            Self::NeedsAcceptance => "CAMAI_NEEDS_ACCEPTANCE",
         }
     }
 }

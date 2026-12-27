@@ -1,6 +1,6 @@
 [package]
 name = "cfa4-camera-ai"
-description = "CFA4 Camera AI Intelligence (F8): motion, lens, virtual-camera, scene and production suggestions on the ai-jobs / ai-runtime-api contract; CPU path, no model download, human-only approval"
+description = "CFA4 Camera AI Intelligence (F8): motion, lens, virtual-camera, scene and production suggestions on the ai-jobs / ai-runtime-api contract; classical CPU only with AI disabled, no model download, human-only approval"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

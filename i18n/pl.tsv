@@ -5183,7 +5183,7 @@ export.summary	Low	niska
 	Production Intelligence	Inteligencja produkcji
 	Capability	Funkcja
 	Enable AI model path	Włącz ścieżkę modelu AI
-	CPU fallback is always available. Models are never downloaded automatically.	Zapasowa ścieżka CPU jest zawsze dostępna. Modele nigdy nie są pobierane automatycznie.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI wymaga lokalnego modelu i GPU. Klasyczna analiza działa tylko przy wyłączonym AI. Modele nigdy nie są pobierane automatycznie.
 	Rationale	Uzasadnienie
 	Approve	Zatwierdź
 	Suggestion pending approval ({path}).	Sugestia oczekuje na zatwierdzenie ({path}).

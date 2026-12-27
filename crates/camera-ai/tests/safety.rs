@@ -1,4 +1,4 @@
-//! F8 safety gates: preview + rationale + human approval, no overwrite, CPU fallback, no download.
+//! F8 safety gates: preview + rationale + human approval, no overwrite, no silent CPU fallback, no download.
 
 use cfa4_ai_jobs::ApprovalStatus;
 use cfa4_camera_ai::{
@@ -27,16 +27,39 @@ fn every_suggestion_has_preview_rationale_and_pending_review() {
 }
 
 #[test]
-fn cpu_fallback_works_when_ai_is_off_or_model_missing() {
+fn classical_cpu_runs_only_when_ai_is_disabled() {
     let observation = obs();
     let off = suggest(Capability::Motion, &observation, &AnalyzeOptions::default(), "a").unwrap();
     assert_eq!(off.path, AnalysisPath::Cpu);
-    let missing = AnalyzeOptions { ai_enabled: true, model_ready: false, ..AnalyzeOptions::default() };
-    let fb = suggest(Capability::Motion, &observation, &missing, "b").unwrap();
-    assert_eq!(fb.path, AnalysisPath::CpuFallback);
-    let spec = job_spec(Capability::Motion, "ai-job-0190a000-0000-7000-8000-000000000001-1", &missing).unwrap();
+    let missing = AnalyzeOptions { ai_enabled: true, model_ready: false, gpu_available: true, ..AnalyzeOptions::default() };
+    assert_eq!(suggest(Capability::Motion, &observation, &missing, "b").unwrap_err().code(), "CAMAI_UNAVAILABLE");
+    let no_gpu = AnalyzeOptions {
+        ai_enabled: true,
+        model_ready: true,
+        gpu_available: false,
+        license_accepted: true,
+        model_output: Some(json!({"class": "dolly"})),
+        ..AnalyzeOptions::default()
+    };
+    assert_eq!(suggest(Capability::Motion, &observation, &no_gpu, "c").unwrap_err().code(), "AIJOB_CPU_PROHIBITED");
+    let spec = job_spec(Capability::Motion, "ai-job-0190a000-0000-7000-8000-000000000001-1", &AnalyzeOptions::default()).unwrap();
     assert_eq!(spec.route_decision["download"], json!(false));
     const { assert!(!DOWNLOADS_MODELS) };
+}
+
+#[test]
+fn unknown_license_is_needs_acceptance_not_a_prohibition() {
+    let observation = obs();
+    let pending = AnalyzeOptions {
+        ai_enabled: true,
+        model_ready: true,
+        gpu_available: true,
+        license_unknown: true,
+        license_accepted: false,
+        model_output: Some(json!({"kind": "wide"})),
+        ..AnalyzeOptions::default()
+    };
+    assert_eq!(suggest(Capability::Lens, &observation, &pending, "lic").unwrap_err().code(), "CAMAI_NEEDS_ACCEPTANCE");
 }
 
 #[test]
@@ -50,7 +73,15 @@ fn approved_data_is_not_overwritten_by_later_analysis() {
     let later = suggest(
         Capability::Production,
         &observation,
-        &AnalyzeOptions { ai_enabled: true, model_ready: true, model_output: Some(json!({"shotSize":"close_up"})), language: None },
+        &AnalyzeOptions {
+            ai_enabled: true,
+            model_ready: true,
+            gpu_available: true,
+            license_accepted: true,
+            model_output: Some(json!({"shotSize":"close_up"})),
+            language: None,
+            ..AnalyzeOptions::default()
+        },
         "p2",
     )
     .unwrap();
