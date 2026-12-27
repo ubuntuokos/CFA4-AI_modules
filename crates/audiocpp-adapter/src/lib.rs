@@ -13,7 +13,8 @@ mod runtime;
 mod shm;
 mod supervise;
 
-pub use floor::{AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, HardwareSnapshot, admit_ai};
+pub use cfa4_runtime_supervisor::AiHardwareFloor;
+pub use floor::{AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, HardwareSnapshot, admit_ai, admit_ai_with};
 pub use phase::job_state_to_phase_name;
 pub use protocol::{PROTOCOL, ToWorker, WorkerEvent};
 pub use runtime::{AudioRuntime, AudioRuntimeConfig, WorkerBackend};
