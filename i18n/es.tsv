@@ -5221,7 +5221,7 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eliminado de
 	Production Intelligence	Inteligencia de producción
 	Capability	Capacidad
 	Enable AI model path	Activar ruta del modelo de IA
-	CPU fallback is always available. Models are never downloaded automatically.	El respaldo de CPU siempre está disponible. Los modelos nunca se descargan automáticamente.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	La IA requiere un modelo local y una GPU. El análisis clásico solo se ejecuta con la IA desactivada. Los modelos nunca se descargan automáticamente.
 	Rationale	Justificación
 	Approve	Aprobar
 	Suggestion pending approval ({path}).	Sugerencia pendiente de aprobación ({path}).

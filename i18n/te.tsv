@@ -5187,7 +5187,7 @@ export.summary	Low	తక్కువ
 	Production Intelligence	నిర్మాణ ఇంటెలిజెన్స్
 	Capability	సామర్థ్యం
 	Enable AI model path	AI మోడల్ మార్గాన్ని ప్రారంభించు
-	CPU fallback is always available. Models are never downloaded automatically.	CPU ప్రత్యామ్నాయం ఎల్లప్పుడూ అందుబాటులో ఉంటుంది. మోడళ్లు ఎప్పుడూ స్వయంచాలకంగా డౌన్‌లోడ్ కావు.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AIకి స్థానిక మోడల్ మరియు GPU అవసరం. క్లాసిక్ విశ్లేషణ AI ఆఫ్‌లో ఉన్నప్పుడు మాత్రమే నడుస్తుంది. మోడళ్లు ఎప్పుడూ స్వయంచాలకంగా డౌన్‌లోడ్ కావు.
 	Rationale	కారణం
 	Approve	ఆమోదించు
 	Suggestion pending approval ({path}).	సూచన ఆమోదం కోసం వేచి ఉంది ({path}).

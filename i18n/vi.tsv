@@ -5183,7 +5183,7 @@ export.summary	Low	thấp
 	Production Intelligence	Trí tuệ sản xuất
 	Capability	Khả năng
 	Enable AI model path	Bật đường dẫn mô hình AI
-	CPU fallback is always available. Models are never downloaded automatically.	Đường dự phòng CPU luôn sẵn sàng. Mô hình không bao giờ được tải xuống tự động.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI cần mô hình cục bộ và GPU. Phân tích cổ điển chỉ chạy khi tắt AI. Mô hình không bao giờ được tải xuống tự động.
 	Rationale	Lý do
 	Approve	Phê duyệt
 	Suggestion pending approval ({path}).	Đề xuất đang chờ phê duyệt ({path}).

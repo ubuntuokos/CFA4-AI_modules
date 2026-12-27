@@ -5186,7 +5186,7 @@ export.summary	Low	ниско
 	Production Intelligence	Продукционна интелигентност
 	Capability	Възможност
 	Enable AI model path	Разреши пътя на ИИ модела
-	CPU fallback is always available. Models are never downloaded automatically.	Резервният CPU път винаги е наличен. Моделите никога не се изтеглят автоматично.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	ИИ изисква локален модел и GPU. Класическият анализ работи само при изключен ИИ. Моделите никога не се изтеглят автоматично.
 	Rationale	Обосновка
 	Approve	Одобри
 	Suggestion pending approval ({path}).	Предложението чака одобрение ({path}).

@@ -5166,7 +5166,7 @@
 	Production Intelligence	Виробничий аналіз
 	Capability	Можливість
 	Enable AI model path	Увімкнути шлях моделі ШІ
-	CPU fallback is always available. Models are never downloaded automatically.	Запасний шлях CPU завжди доступний. Моделі ніколи не завантажуються автоматично.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	Для ШІ потрібні локальна модель і GPU. Класичний аналіз виконується лише з вимкненим ШІ. Моделі ніколи не завантажуються автоматично.
 	Rationale	Обґрунтування
 	Approve	Затвердити
 	Suggestion pending approval ({path}).	Пропозиція очікує затвердження ({path}).

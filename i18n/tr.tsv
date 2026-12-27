@@ -5184,7 +5184,7 @@ export.summary	Low	düşük
 	Production Intelligence	Yapım zekâsı
 	Capability	Yetenek
 	Enable AI model path	YZ model yolunu etkinleştir
-	CPU fallback is always available. Models are never downloaded automatically.	CPU yedek yolu her zaman kullanılabilir. Modeller asla otomatik indirilmez.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	YZ yerel bir model ve GPU gerektirir. Klasik analiz yalnızca YZ kapalıyken çalışır. Modeller asla otomatik indirilmez.
 	Rationale	Gerekçe
 	Approve	Onayla
 	Suggestion pending approval ({path}).	Öneri onay bekliyor ({path}).

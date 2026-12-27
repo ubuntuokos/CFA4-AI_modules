@@ -5185,7 +5185,7 @@ export.summary	Low	matala
 	Production Intelligence	Tuotannon äly
 	Capability	Kyky
 	Enable AI model path	Ota tekoälymallipolku käyttöön
-	CPU fallback is always available. Models are never downloaded automatically.	CPU-varapolku on aina käytettävissä. Malleja ei koskaan ladata automaattisesti.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	Tekoäly tarvitsee paikallisen mallin ja GPU:n. Perinteinen analyysi suoritetaan vain, kun tekoäly on pois päältä. Malleja ei koskaan ladata automaattisesti.
 	Rationale	Perustelu
 	Approve	Hyväksy
 	Suggestion pending approval ({path}).	Ehdotus odottaa hyväksyntää ({path}).

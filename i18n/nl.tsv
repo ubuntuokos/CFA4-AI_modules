@@ -5183,7 +5183,7 @@ export.summary	Low	laag
 	Production Intelligence	Productie-intelligentie
 	Capability	Functie
 	Enable AI model path	AI-modelpad inschakelen
-	CPU fallback is always available. Models are never downloaded automatically.	CPU-terugval is altijd beschikbaar. Modellen worden nooit automatisch gedownload.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI vereist een lokaal model en een GPU. Klassieke analyse draait alleen als AI is uitgeschakeld. Modellen worden nooit automatisch gedownload.
 	Rationale	Motivering
 	Approve	Goedkeuren
 	Suggestion pending approval ({path}).	Suggestie wacht op goedkeuring ({path}).

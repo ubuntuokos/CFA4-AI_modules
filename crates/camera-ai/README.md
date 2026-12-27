@@ -18,10 +18,13 @@ The crate classifies camera observations and **only suggests**. Every suggestion
 
 - Analysis never overwrites an approved record (`CAMAI_APPROVED_LOCKED`).
 - Approval and rejection need a [`HumanGesture`] token. The engine issues that token only on `Session::execute_human` (the Qt GUI user-gesture path). CLI, MCP, the control channel and `ai-jobs` tool calls refuse `cameraAi.approve` / `cameraAi.reject`.
-- CPU classical analysis is the default and the fallback. With AI disabled, or with no user-installed ready model, the CPU path still returns suggestions.
-- Optional model output is accepted only when the caller already has a ready local model. This crate never fetches weights (`source_uri` is ignored, same rule as `ai-runtime-api`).
+- Classical deterministic geometry runs on the CPU only with AI disabled (`aiEnabled: false`). With AI enabled, a missing local model is `Unavailable` → block (`CAMAI_UNAVAILABLE`); a missing GPU is `AIJOB_CPU_PROHIBITED`. There is no silent CPU fallback.
+- An unknown or unaccepted model licence asks for a warning and one-time acceptance (`NeedsAcceptance`). It is not a prohibition.
+- Optional model output is accepted only when the caller already has a ready local model, an eligible GPU, and a recorded licence acceptance. This crate never fetches weights (`source_uri` is ignored, same rule as `ai-runtime-api`).
 - Language-dependent narrative is **not** used: labels are stable ids. UI strings live in `i18n/<lang>.tsv`. The 35 CFA4 language codes are accepted; an unknown language is refused (no silent fallback), matching [`docs/plans/CFA4-AI-NYELVI-LEFEDETTSEG-TERV-2026-12-12.md`](../../docs/plans/CFA4-AI-NYELVI-LEFEDETTSEG-TERV-2026-12-12.md).
 
 F1–F3 (`camera-core`, tracking, reconstruction) live in the editor repository. This crate consumes their observation JSON; it does not own Camera Entity storage.
+
+Approval records stay in the session store (`Session.camera_ai`). They are not written into the project file. The central `cfa4-approval` ledger lives in the editor repository; this crate keeps the `cfa4-approval` status names through `cfa4-ai-jobs` and does not link that editor crate (D-I).
 
 Test: `cargo test -p cfa4-camera-ai`.

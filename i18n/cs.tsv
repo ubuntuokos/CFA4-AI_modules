@@ -5183,7 +5183,7 @@ export.summary	Low	nízká
 	Production Intelligence	Produkční inteligence
 	Capability	Schopnost
 	Enable AI model path	Povolit cestu modelu AI
-	CPU fallback is always available. Models are never downloaded automatically.	Záložní cesta CPU je vždy dostupná. Modely se nikdy nestahují automaticky.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI vyžaduje místní model a GPU. Klasická analýza běží jen při vypnuté AI. Modely se nikdy nestahují automaticky.
 	Rationale	Odůvodnění
 	Approve	Schválit
 	Suggestion pending approval ({path}).	Návrh čeká na schválení ({path}).

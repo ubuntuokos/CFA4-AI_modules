@@ -5185,7 +5185,7 @@ export.summary	Low	lav
 	Production Intelligence	Produktionsintelligens
 	Capability	Evne
 	Enable AI model path	Aktivér AI-modelsti
-	CPU fallback is always available. Models are never downloaded automatically.	CPU-reserven er altid tilgængelig. Modeller downloades aldrig automatisk.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI kræver en lokal model og en GPU. Klassisk analyse kører kun, når AI er slået fra. Modeller downloades aldrig automatisk.
 	Rationale	Begrundelse
 	Approve	Godkend
 	Suggestion pending approval ({path}).	Forslaget afventer godkendelse ({path}).
