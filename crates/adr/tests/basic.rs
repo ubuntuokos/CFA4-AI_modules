@@ -83,6 +83,103 @@ body
 }
 
 #[test]
+fn unknown_module_is_warning() {
+    let content = r#"---
+id: CFA4-ADR-000068
+title: "Teszt"
+category: CORE
+version: "1.0"
+status: "PROPOSED"
+created: "2026-12-26"
+last_reviewed: "2026-12-26"
+owner: "t"
+decision_maker: "t"
+modules: ["totally-unknown-crate"]
+depends_on: []
+supersedes: []
+superseded_by: null
+related_adrs: []
+plans: []
+technologies: []
+scope_keys: []
+security_tags: []
+offline_requirement: "true"
+approval_event_id: null
+legacy: false
+---
+body
+"#;
+    let adr = parse_adr_str("CFA4-ADR-000068-x.md", content).unwrap();
+    let findings = validate_one(&adr);
+    assert!(findings.iter().any(|f| f.rule_id == "R-F4-module-ref"));
+}
+
+#[test]
+fn known_module_no_warning() {
+    let content = r#"---
+id: CFA4-ADR-000069
+title: "Teszt"
+category: CORE
+version: "1.0"
+status: "PROPOSED"
+created: "2026-12-26"
+last_reviewed: "2026-12-26"
+owner: "t"
+decision_maker: "t"
+modules: ["tasks", "store"]
+depends_on: []
+supersedes: []
+superseded_by: null
+related_adrs: []
+plans: ["CFA4-FOO-001"]
+technologies: []
+scope_keys: []
+security_tags: []
+offline_requirement: "true"
+approval_event_id: null
+legacy: false
+---
+body
+"#;
+    let adr = parse_adr_str("CFA4-ADR-000069-x.md", content).unwrap();
+    let findings = validate_one(&adr);
+    assert!(!findings.iter().any(|f| f.rule_id == "R-F4-module-ref"));
+    assert!(!findings.iter().any(|f| f.rule_id == "R-F4-plan-ref"));
+}
+
+#[test]
+fn invalid_plan_ref_is_warning() {
+    let content = r#"---
+id: CFA4-ADR-000070
+title: "Teszt"
+category: CORE
+version: "1.0"
+status: "PROPOSED"
+created: "2026-12-26"
+last_reviewed: "2026-12-26"
+owner: "t"
+decision_maker: "t"
+modules: []
+depends_on: []
+supersedes: []
+superseded_by: null
+related_adrs: []
+plans: ["no cfa4 token here"]
+technologies: []
+scope_keys: []
+security_tags: []
+offline_requirement: "true"
+approval_event_id: null
+legacy: false
+---
+body
+"#;
+    let adr = parse_adr_str("CFA4-ADR-000070-x.md", content).unwrap();
+    let findings = validate_one(&adr);
+    assert!(findings.iter().any(|f| f.rule_id == "R-F4-plan-ref"));
+}
+
+#[test]
 fn no_front_matter_errors() {
     let r = parse_adr_str("x.md", "no front matter here");
     assert!(r.is_err());

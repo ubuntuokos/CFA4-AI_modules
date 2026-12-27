@@ -205,6 +205,34 @@ pub fn validate_one(adr: &Adr) -> Vec<Finding> {
         }
     }
 
+    // V-11/V-12 (F4): modul- és tervhivatkozások ellenőrzése (csak új, nem legacy ADR-ekre).
+    if !adr.front.legacy {
+        for m in &adr.front.modules {
+            if !crate::model::is_known_module(m) {
+                findings.push(mk(
+                    "ADR-STRUCT-030",
+                    adr_id.clone(),
+                    Severity::Warning,
+                    "R-F4-module-ref",
+                    format!("Ismeretlen modulhivatkozás: '{}'.", m),
+                    ev.clone(),
+                ));
+            }
+        }
+        for p in &adr.front.plans {
+            if !crate::model::is_plan_ref_like(p) {
+                findings.push(mk(
+                    "ADR-STRUCT-031",
+                    adr_id.clone(),
+                    Severity::Warning,
+                    "R-F4-plan-ref",
+                    format!("Érvénytelen tervhivatkozás: '{}'.", p),
+                    ev.clone(),
+                ));
+            }
+        }
+    }
+
     // If no blockers/warnings for this ADR, add a PASS finding?
     // We'll let the caller add a PASS summary if empty. But for per-file clarity, add PASS if nothing.
     if findings.is_empty() {
