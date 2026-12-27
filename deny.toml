@@ -71,6 +71,12 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; via zbus/accesskit, leaves with egui" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; via zbus/accesskit, leaves with egui" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; via zbus/accesskit, leaves with egui" },
+    # zbus 5.19.0 is pinned directly (apps/cfa4/Cargo.toml) for the egui frontend and is also pulled in
+    # by accesskit/atspi. Its only patched release is 6.9.0 (a new major, 2026-12-26 advisory); no API
+    # change is possible while the egui frontend is frozen. Accepted risk (owner decision 2026-12-27):
+    # zbus talks only to the local session D-Bus for the accessibility bridge on the desktop.
+    # Way out: move to zbus 6.9.0 or drop the egui frontend.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.0 via egui/accesskit; fixed only in 6.9.0 (new major), egui frozen; accepted risk, local session D-Bus only" },
     # Optional `whisper` / `neural-voices` only. CFA4 opens archives read-only (ZipArchive::new)
     # and never calls extract(); the fix is in zip 9.x, which candle-core has not adopted yet.
     { id = "RUSTSEC-2026-0367", reason = "zip extract() SUID bits; extract() is never called" },
