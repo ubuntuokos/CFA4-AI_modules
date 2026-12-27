@@ -5298,3 +5298,7 @@ skills.error	SKILL_UNKNOWN_ID	注册表中没有此标识符的技能。
 	Would wait for free resources	将等待空闲资源
 	Needs your approval	需要您批准
 	Needs your approval after a failure	失败后需要您批准
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	模型许可证未知或不明确。您可以接受一次；这是警告，不是禁止。
+	Accept model licence	接受模型许可证
+	Model licence accepted. Analysis continues with a warning.	已接受模型许可证。分析将在警告下继续。
+	Suggestion pending approval ({path}). Licence warning remains.	建议等待批准（{path}）。许可证警告仍然有效。

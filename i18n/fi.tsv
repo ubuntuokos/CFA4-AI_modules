@@ -5299,3 +5299,7 @@ skills.error	SKILL_UNKNOWN_ID	Rekisterissä ei ole skilliä tällä tunnisteella
 	Would wait for free resources	Odottaisi vapaita resursseja
 	Needs your approval	Vaatii hyväksyntäsi
 	Needs your approval after a failure	Vaatii hyväksyntäsi virheen jälkeen
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Mallin lisenssi on tuntematon tai epäselvä. Voit hyväksyä sen kerran; tämä on varoitus, ei kielto.
+	Accept model licence	Hyväksy mallin lisenssi
+	Model licence accepted. Analysis continues with a warning.	Mallin lisenssi hyväksytty. Analyysi jatkuu varoituksella.
+	Suggestion pending approval ({path}). Licence warning remains.	Ehdotus odottaa hyväksyntää ({path}). Lisenssivaroitus säilyy.

@@ -5307,3 +5307,7 @@ skills.error	SKILL_UNKNOWN_ID	Im Register gibt es keinen Skill mit dieser Kennun
 	Would wait for free resources	Würde auf freie Ressourcen warten
 	Needs your approval	Benötigt Ihre Zustimmung
 	Needs your approval after a failure	Benötigt nach einem Fehler Ihre Zustimmung
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Die Modelllizenz ist unbekannt oder unklar. Sie können sie einmal annehmen; das ist eine Warnung, kein Verbot.
+	Accept model licence	Modelllizenz annehmen
+	Model licence accepted. Analysis continues with a warning.	Modelllizenz angenommen. Die Analyse wird mit einer Warnung fortgesetzt.
+	Suggestion pending approval ({path}). Licence warning remains.	Vorschlag wartet auf Freigabe ({path}). Die Lizenzwarnung bleibt bestehen.

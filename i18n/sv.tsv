@@ -5299,3 +5299,7 @@ skills.error	SKILL_UNKNOWN_ID	Det finns ingen skill med det id:t i registret.
 	Would wait for free resources	Skulle vänta på lediga resurser
 	Needs your approval	Kräver ditt godkännande
 	Needs your approval after a failure	Kräver ditt godkännande efter ett fel
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Modellens licens är okänd eller oklar. Du kan godkänna den en gång; detta är en varning, inte ett förbud.
+	Accept model licence	Godkänn modellicens
+	Model licence accepted. Analysis continues with a warning.	Modellicensen är godkänd. Analysen fortsätter med en varning.
+	Suggestion pending approval ({path}). Licence warning remains.	Förslaget väntar på godkännande ({path}). Licensvarningen finns kvar.

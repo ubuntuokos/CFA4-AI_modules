@@ -5300,3 +5300,7 @@ skills.error	SKILL_UNKNOWN_ID	В регистъра няма умение с т�
 	Would wait for free resources	Би изчакало свободни ресурси
 	Needs your approval	Нужно е вашето одобрение
 	Needs your approval after a failure	Нужно е вашето одобрение след грешка
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Лицензът на модела е неизвестен или неясен. Можете да го приемете веднъж; това е предупреждение, не забрана.
+	Accept model licence	Приемане на лиценза на модела
+	Model licence accepted. Analysis continues with a warning.	Лицензът на модела е приет. Анализът продължава с предупреждение.
+	Suggestion pending approval ({path}). Licence warning remains.	Предложението чака одобрение ({path}). Предупреждението за лиценза остава.

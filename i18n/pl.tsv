@@ -5297,3 +5297,7 @@ skills.error	SKILL_UNKNOWN_ID	W rejestrze nie ma skilla o takim identyfikatorze.
 	Would wait for free resources	Czekałoby na wolne zasoby
 	Needs your approval	Wymaga twojej zgody
 	Needs your approval after a failure	Po błędzie wymaga twojej zgody
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Licencja modelu jest nieznana lub niejasna. Można ją zaakceptować raz; to ostrzeżenie, nie zakaz.
+	Accept model licence	Zaakceptuj licencję modelu
+	Model licence accepted. Analysis continues with a warning.	Licencja modelu zaakceptowana. Analiza trwa z ostrzeżeniem.
+	Suggestion pending approval ({path}). Licence warning remains.	Sugestia oczekuje na zatwierdzenie ({path}). Ostrzeżenie o licencji pozostaje.

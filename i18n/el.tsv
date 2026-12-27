@@ -5299,3 +5299,7 @@ skills.error	SKILL_UNKNOWN_ID	Δεν υπάρχει skill με αυτό το α�
 	Would wait for free resources	Θα περίμενε ελεύθερους πόρους
 	Needs your approval	Χρειάζεται την έγκρισή σας
 	Needs your approval after a failure	Χρειάζεται την έγκρισή σας μετά από αποτυχία
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Η άδεια του μοντέλου είναι άγνωστη ή ασαφής. Μπορείτε να την αποδεχτείτε μία φορά· αυτό είναι προειδοποίηση, όχι απαγόρευση.
+	Accept model licence	Αποδοχή άδειας μοντέλου
+	Model licence accepted. Analysis continues with a warning.	Η άδεια του μοντέλου έγινε αποδεκτή. Η ανάλυση συνεχίζεται με προειδοποίηση.
+	Suggestion pending approval ({path}). Licence warning remains.	Η πρόταση εκκρεμεί για έγκριση ({path}). Η προειδοποίηση άδειας παραμένει.

@@ -5299,3 +5299,7 @@ skills.error	SKILL_UNKNOWN_ID	U registru nema skila sa tim identifikatorom.
 	Would wait for free resources	Čekalo bi slobodne resurse
 	Needs your approval	Potrebno je vaše odobrenje
 	Needs your approval after a failure	Potrebno je vaše odobrenje posle greške
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Licenca modela je nepoznata ili nejasna. Možete je prihvatiti jednom; ovo je upozorenje, ne zabrana.
+	Accept model licence	Prihvati licencu modela
+	Model licence accepted. Analysis continues with a warning.	Licenca modela je prihvaćena. Analiza se nastavlja uz upozorenje.
+	Suggestion pending approval ({path}). Licence warning remains.	Predlog čeka odobrenje ({path}). Upozorenje o licenci ostaje.

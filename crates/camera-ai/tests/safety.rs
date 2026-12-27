@@ -60,6 +60,9 @@ fn unknown_license_is_needs_acceptance_not_a_prohibition() {
         ..AnalyzeOptions::default()
     };
     assert_eq!(suggest(Capability::Lens, &observation, &pending, "lic").unwrap_err().code(), "CAMAI_NEEDS_ACCEPTANCE");
+    let known = AnalyzeOptions { license_unknown: false, license_accepted: false, ..pending };
+    let ran = suggest(Capability::Lens, &observation, &known, "lic-known").unwrap();
+    assert_eq!(ran.path, AnalysisPath::Model);
 }
 
 #[test]

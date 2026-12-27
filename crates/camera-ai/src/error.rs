@@ -31,7 +31,7 @@ pub enum CameraAiError {
     Unavailable(String),
     #[error("AIJOB_CPU_PROHIBITED: {0}")]
     CpuProhibited(String),
-    #[error("NeedsAcceptance: the model licence is unknown or not accepted; a warning and one-time acceptance are required")]
+    #[error("NeedsAcceptance: the model licence is unknown or unclear; a warning and one-time acceptance are required")]
     NeedsAcceptance,
 }
 

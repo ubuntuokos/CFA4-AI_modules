@@ -5309,3 +5309,7 @@ skills.error	SKILL_UNKNOWN_ID	この ID のスキルはレジストリにあり�
 	Would wait for free resources	空きリソースを待ちます
 	Needs your approval	あなたの承認が必要です
 	Needs your approval after a failure	失敗後はあなたの承認が必要です
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	モデルのライセンスが不明または不明瞭です。一度だけ承諾できます。これは警告であり、禁止ではありません。
+	Accept model licence	モデルのライセンスを承諾
+	Model licence accepted. Analysis continues with a warning.	モデルのライセンスを承諾しました。解析は警告付きで続行します。
+	Suggestion pending approval ({path}). Licence warning remains.	提案は承認待ちです（{path}）。ライセンス警告は残ります。

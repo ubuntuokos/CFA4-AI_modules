@@ -180,7 +180,9 @@ pub fn admit_route(cap: Capability, opts: &AnalyzeOptions) -> Result<AnalysisPat
             return Err(CameraAiError::CpuProhibited("camera AI is GPU-bound: CPU inference is prohibited".into()));
         }
     }
-    if !opts.license_accepted {
+    // Known, acceptable licences need no extra acceptance (model manager: only warnings ask).
+    // An unknown or otherwise warning licence asks once; it never prohibits.
+    if opts.license_unknown && !opts.license_accepted {
         return Err(CameraAiError::NeedsAcceptance);
     }
     if opts.model_output.is_none() {
@@ -312,5 +314,13 @@ mod tests {
         let s = suggest(Capability::Motion, &obs(), &model_opts(), "s6").unwrap();
         assert_eq!(s.path, AnalysisPath::Model);
         assert_eq!(device_preference(&model_opts()), DevicePreference::Auto);
+    }
+
+    #[test]
+    fn known_license_does_not_need_extra_acceptance() {
+        let opts = AnalyzeOptions { license_unknown: false, license_accepted: false, ..model_opts() };
+        let s = suggest(Capability::Motion, &obs(), &opts, "s7").unwrap();
+        assert_eq!(s.path, AnalysisPath::Model);
+        assert!(s.warnings.is_empty());
     }
 }

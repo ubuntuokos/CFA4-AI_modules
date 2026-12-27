@@ -5297,3 +5297,7 @@ skills.error	SKILL_UNKNOWN_ID	V registru není skill s tímto identifikátorem.
 	Would wait for free resources	Čekalo by na volné prostředky
 	Needs your approval	Vyžaduje vaše schválení
 	Needs your approval after a failure	Po chybě vyžaduje vaše schválení
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Licence modelu je neznámá nebo nejasná. Můžete ji jednou přijmout; jde o varování, ne o zákaz.
+	Accept model licence	Přijmout licenci modelu
+	Model licence accepted. Analysis continues with a warning.	Licence modelu přijata. Analýza pokračuje s varováním.
+	Suggestion pending approval ({path}). Licence warning remains.	Návrh čeká na schválení ({path}). Varování k licenci zůstává.

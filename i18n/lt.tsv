@@ -5300,3 +5300,7 @@ skills.error	SKILL_UNKNOWN_ID	Registre nėra skillo su šiuo identifikatoriumi.
 	Would wait for free resources	Lauktų laisvų išteklių
 	Needs your approval	Reikia jūsų patvirtinimo
 	Needs your approval after a failure	Po klaidos reikia jūsų patvirtinimo
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Modelio licencija nežinoma arba neaiški. Galite ją priimti vieną kartą; tai įspėjimas, ne draudimas.
+	Accept model licence	Priimti modelio licenciją
+	Model licence accepted. Analysis continues with a warning.	Modelio licencija priimta. Analizė tęsiama su įspėjimu.
+	Suggestion pending approval ({path}). Licence warning remains.	Pasiūlymas laukia patvirtinimo ({path}). Licencijos įspėjimas lieka.
