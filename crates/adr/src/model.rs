@@ -114,49 +114,6 @@ pub struct Adr {
     pub body: String,
 }
 
-/// Ismert CFA4-modulok (crate-nevek) az AI és Editor oldalról (F4 leképezés).
-/// Forrás: CFA4-GOV-ADR-001 6.1 és 6.2.
-pub const KNOWN_MODULES: &[&str] = &[
-    "ai-admission",
-    "ai-align",
-    "ai-comfy",
-    "ai-jobs",
-    "ai-llmfit",
-    "ai-model-registry",
-    "ai-models",
-    "ai-onnx-worker",
-    "ai-provider-nvidia",
-    "ai-runner",
-    "ai-runtime-api",
-    "ai-service",
-    "ai-store",
-    "ai-train",
-    "ai-train-store",
-    "ai-workers",
-    "accel",
-    "tasks",
-    "store",
-    "route",
-    "audit",
-    "sandbox",
-    "automation",
-    "workforce",
-    "runtime-supervisor",
-    "llm-worker",
-    "approval",
-    "cfa4-adr",
-];
-
-pub fn is_known_module(s: &str) -> bool {
-    KNOWN_MODULES.contains(&s)
-}
-
-/// Egy tervhivatkozás loose formátum-ellenőrzése (F4 tervkapcsolat).
-/// Elfogadott, ha nem üres és tartalmazza a "CFA4-" tokent.
-pub fn is_plan_ref_like(s: &str) -> bool {
-    !s.trim().is_empty() && s.contains("CFA4-")
-}
-
 /// Súlyosság.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "UPPERCASE")]
