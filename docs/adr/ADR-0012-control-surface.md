@@ -1,7 +1,7 @@
 # ADR 0012 – CFA4-CONTROL-SURFACE-001: Egységes vezérlőfelület-motor (Unified Control Surface Engine)
 
 **Dátum:** 2026-11-13 · **Állapot:** elfogadva (a tulajdonos, `ubuntuokos`, 2026-11-13), az F0-val együtt **véglegesítve** 2026-11-16 ·
-**Specifikáció:** CFA4-CONTROL-SURFACE-001 F0 v1.0; F0-dokumentumok: [műszaki specifikáció](https://github.com/ubuntuokos/CFA4-Plans/blob/main/archive/source-documents/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-F0-TECHNICAL-SPEC.md), [átvételi jegyzőkönyv](https://github.com/ubuntuokos/CFA4-Plans/blob/main/archive/source-documents/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-F0-ACCEPTANCE-REPORT.md) · **Alap:** `CFA4-video-editor/CinemaFundArchitecture4` main `92e29e4`, újraellenőrizve `5baa2fe`-n ·
+**Specifikáció:** CFA4-CONTROL-SURFACE-001 F0 v1.0; F0-dokumentumok: [műszaki specifikáció](../plans/CFA4-CONTROL-SURFACE-F0-TECHNICAL-SPEC.md), [átvételi jegyzőkönyv](../plans/CFA4-CONTROL-SURFACE-F0-ACCEPTANCE-REPORT.md) · **Alap:** `CFA4-video-editor/CinemaFundArchitecture4` main `92e29e4`, újraellenőrizve `5baa2fe`-n ·
 **Repóbeli név:** `docs/adr/ADR-0012-control-surface.md` (a 0011-et a nyitott #1173 foglalja) ·
 **Érintett rész:** új crate-ek (`cfa4-surface-model` L1, `cfa4-surface` L5), új modul (`crates/engine/src/surface/`, L4),
 `apps/cfa4-cli` (`serve`), `python/cfa4_qt`. Ez az ADR kódot nem változtat.
@@ -47,7 +47,7 @@ A meglévő keretek:
      `surfaceAction` végrehajtása a meglévő parancsúton (ugyanaz, mint a billentyűké), `surface.clock` küldése.
 3. **HID:** elsődlegesen `hidraw` + sysfs (VID/PID, példányazonosító), tartalék a Linux `evdev`
    (a Kdenlive `media_ctrl` útja); libusb, hidapi és saját ioctl elutasítva. Indoklás és jegyzőkönyv:
-   [`CFA4-CONTROL-SURFACE-HID-EVALUATION.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-CONTROL-SURFACE-HID-EVALUATION.md). A döntés a WP3 mérése után véglegesedik.
+   [`CFA4-CONTROL-SURFACE-HID-EVALUATION.md`](../plans/CFA4-CONTROL-SURFACE-HID-EVALUATION.md). A döntés a WP3 mérése után véglegesedik.
 4. **MIDI:** ALSA Sequencer közvetlenül az `alsa` crate `seq` moduljával (a lockfile-ban már lévő
    `alsa 0.9.1`), hot-plug a System Announce (0:1) porton. `midir` nem kell.
 5. **Idő:** minden belső idő `cfa4_time::Tick` (254 016 000 000/s), a monoton időbélyeg `u64` ns.
@@ -108,6 +108,6 @@ A meglévő keretek:
 
 ## Kiegészítés, 2026-11-23: gesztusvezérlés (tulajdonosi döntés 12.1/2)
 
-A tulajdonos 2026-11-23-án a 12.1 tábla 2. sorában (a 12. fejezet 2. kérdése) úgy döntött, hogy a gesztusvezérlés ennek az ADR-nek a kiegészítése, és új ADR nem készül. A szöveg az MG0 audit 11.5 bekezdése, változatlanul. Forrás: [CFA4-CONTROL-SURFACE-GESTURE-001 MG0 audit](https://github.com/ubuntuokos/CFA4-Plans/blob/main/archive/source-documents/CFA4-AI_modules/docs/audit/CFA4-CONTROL-SURFACE-GESTURE-001-MG0.md). A terv MG0 kapuja ugyanezt az ADR-módosítást írja elő: [CFA4-CONTROL-SURFACE-GESTURE-001 1.1](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-GESTURE-001-1.1.md).
+A tulajdonos 2026-11-23-án a 12.1 tábla 2. sorában (a 12. fejezet 2. kérdése) úgy döntött, hogy a gesztusvezérlés ennek az ADR-nek a kiegészítése, és új ADR nem készül. A szöveg az MG0 audit 11.5 bekezdése, változatlanul. Forrás: [CFA4-CONTROL-SURFACE-GESTURE-001 MG0 audit](../audit/CFA4-CONTROL-SURFACE-GESTURE-001-MG0.md). A terv MG0 kapuja ugyanezt az ADR-módosítást írja elő: [CFA4-CONTROL-SURFACE-GESTURE-001 1.1](../plans/CFA4-CONTROL-SURFACE-GESTURE-001-1.1.md).
 
 2026-11-23, MG0. A `crates/engine/src/surface/` könyvtár nem készült el; a leképezés, a Learn és a profil a `control_surfaces.rs`, a `surface_runtime.rs` és a `surface_profile.rs` fájl. A gesztus felismerője az L1 `cfa4-surface-model` I/O nélküli modulja. A `SurfaceProtocol` a `Pointer` változattal bővül (Qt-mutató, eszközazonosító nélkül). A felismert gesztus `SurfaceInput::Gesture`, nem új protokoll. Az evdev-egér csak az L5-ben, alapból kikapcsolva, `unsafe` és új crate nélkül. A Qt nem ismer fel és nem képez le. A `PROTOCOL` marad 1.

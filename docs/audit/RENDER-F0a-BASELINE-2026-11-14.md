@@ -10,7 +10,7 @@
 |---|---|
 | `F0-render-baseline.md` | ez a dokumentum |
 | `F0-call-graph` (géppel generált) | [`render-f0a/call-graph.md`](render-f0a/call-graph.md) + [`call-graph.json`](render-f0a/call-graph.json), generátor: `python3 python/cfa4_devtools/render_inventory.py` (`--check`: frissesség) |
-| `F0-environment.md` | [`RENDER-F0a-ENVIRONMENT-2026-11-14.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/archive/source-documents/CFA4-AI_modules/docs/audit/RENDER-F0a-ENVIRONMENT-2026-11-14.md), gyűjtő: `python3 python/cfa4_devtools/render_environment.py` |
+| `F0-environment.md` | [`RENDER-F0a-ENVIRONMENT-2026-11-14.md`](RENDER-F0a-ENVIRONMENT-2026-11-14.md), gyűjtő: `python3 python/cfa4_devtools/render_environment.py` |
 
 ## 1. Összefoglaló
 
@@ -135,7 +135,7 @@ Ezeken a pontokon a render-projekt **nem lép tovább**, amíg a tulajdonos és 
 
 | Terület | Másik projekt / dokumentum | A render-terv érintett pontja |
 |---|---|---|
-| DCP-mesterelés, DCP-validálás | [`CFA4-DCPOMATIC-001`](../plans/CFA4-DCPOMATIC-001-FINAL-1.0.md), [ADR 0011](../adr/ADR-0011-dcpomatic-external-mastering.md) (javasolt), [`CFA4-DCPVAL-LIBDCP-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/archive/source-documents/CFA4-AI_modules/docs/plans/CFA4-DCPVAL-LIBDCP-001-FINAL-1.0.md), [`DCP-VALIDATION-2026-10-27`](../plans/DCP-VALIDATION-2026-10-27.md) | MQ „mozi kimenet”, 14. fejezet „DCP-csomagolás nyitott döntés”, J2K-orákulum |
+| DCP-mesterelés, DCP-validálás | [`CFA4-DCPOMATIC-001`](../plans/CFA4-DCPOMATIC-001-FINAL-1.0.md), [ADR 0011](../adr/ADR-0011-dcpomatic-external-mastering.md) (javasolt), [`CFA4-DCPVAL-LIBDCP-001`](../plans/CFA4-DCPVAL-LIBDCP-001-FINAL-1.0.md), [`DCP-VALIDATION-2026-10-27`](../plans/DCP-VALIDATION-2026-10-27.md) | MQ „mozi kimenet”, 14. fejezet „DCP-csomagolás nyitott döntés”, J2K-orákulum |
 | Job-sor, ütemezés, események | [`CFA4-TASKSTORE-PG-001`](../plans/CFA4-TASKSTORE-PG-001.md), [`CFA4-EVENT-FABRIC-001`](../plans/CFA4-EVENT-FABRIC-001-1.0.md), [ADR 0007](../adr/ADR-0007-media-services.md) | C0 `cfa4-render-job-service`, F8 Qt6 job API |
 | Smart Render, render-terv | [`CFA4-SMART-CUT-RENDER-R1`](../plans/CFA4-SMART-CUT-RENDER-R1.md), [`SMART-RENDER-2026-10-27`](../plans/SMART-RENDER-2026-10-27.md) | F3 render graph, dirty-region/cache (ReelForge-jelölt) |
 | Médiaminőség-ellenőrzés | [`MEDIA-QC-2026-10-27`](../plans/MEDIA-QC-2026-10-27.md), `cfa4-qc` | F0V riportséma, küszöbök |
@@ -149,7 +149,7 @@ Ezeken a pontokon a render-projekt **nem lép tovább**, amíg a tulajdonos és 
 | A call graph újragenerálható egy paranccsal | **PASS**: `python3 python/cfa4_devtools/render_inventory.py`; `--check` és a `python/tests/test_render_inventory.py` teszt jelzi, ha elavult |
 | Másik gépen ugyanaz a SHA ugyanazt a lockfile-hash-t adja | **PASS**: a lockfile-ok git-követettek, a hash a `render_environment.py` kimenetében (2. pont) |
 | A hivatkozott rögzítési terv és kodeksorrend dokumentum-ID-ja | **Feltételezett azonosítás, tulajdonosi megerősítésre:** kodeksorrend = [`CODEC-BACKLOG-PLAN-2026-10-27`](../plans/CODEC-BACKLOG-PLAN-2026-10-27.md) (+ [`CODEC-BACKLOG-2026-10-27`](../plans/CODEC-BACKLOG-2026-10-27.md)); rögzítés (capture/stream) = [`CFA4-LIVE-STUDIO-001`](../plans/CFA4-LIVE-STUDIO-001.md) (GStreamer/libobs, felvétel) |
-| Környezet (kernel, driver, Vulkan/CUDA, display-szerver, rendszer-Python) | **Részben:** a referenciagép ismert adatai a [`reference-machine.md`](../development/reference-machine.md)-ből; a többi a gyűjtő referenciagépes futtatásáig indokolt PENDING ([`RENDER-F0a-ENVIRONMENT-2026-11-14.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/archive/source-documents/CFA4-AI_modules/docs/audit/RENDER-F0a-ENVIRONMENT-2026-11-14.md)) |
+| Környezet (kernel, driver, Vulkan/CUDA, display-szerver, rendszer-Python) | **Részben:** a referenciagép ismert adatai a [`reference-machine.md`](../development/reference-machine.md)-ből; a többi a gyűjtő referenciagépes futtatásáig indokolt PENDING ([`RENDER-F0a-ENVIRONMENT-2026-11-14.md`](RENDER-F0a-ENVIRONMENT-2026-11-14.md)) |
 
 ## 9. A terv helyesbítései (F0a alapján, a tulajdonos jóváhagyására)
 
