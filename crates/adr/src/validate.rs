@@ -319,5 +319,164 @@ pub fn validate_all(adrs: &[Adr]) -> Vec<Finding> {
             }
         }
     }
+    findings.extend(check_lifecycle(adrs));
+    findings.extend(check_conflicts(adrs));
+    findings
+}
+
+/// Életciklus-ellenőrzések (6.6): jóváhagyás és SUPERSEDED kapcsolat.
+fn check_lifecycle(adrs: &[Adr]) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let by_id: std::collections::HashMap<&str, &Adr> = adrs.iter().filter_map(|a| a.front.id.as_deref().map(|id| (id, a))).collect();
+    for a in adrs {
+        if a.front.legacy {
+            continue;
+        }
+        // C: jóváhagyás nélküli ACCEPTED (BLOCKER).
+        if a.front.status.as_deref() == Some("ACCEPTED") && a.front.approval_event_id.as_deref().map(|s| s.trim().is_empty()).unwrap_or(true) {
+            findings.push(mk(
+                "ADR-GOV-001",
+                a.front.id.clone(),
+                Severity::Blocker,
+                "R-C1-approved-event",
+                "ACCEPTED státusz jóváhagyási esemény (approval_event_id) nélkül.".into(),
+                a.path.clone(),
+            ));
+        }
+        // C: SUPERSEDED kapcsolat mindkét irányban (BLOCKER).
+        if a.front.status.as_deref() == Some("SUPERSEDED") {
+            match &a.front.superseded_by {
+                None => {
+                    findings.push(mk(
+                        "ADR-GOV-002",
+                        a.front.id.clone(),
+                        Severity::Blocker,
+                        "R-C2-superseded-link",
+                        "SUPERSEDED ADR hiányzó 'superseded_by' hivatkozás.".into(),
+                        a.path.clone(),
+                    ));
+                }
+                Some(new_id) => match by_id.get(new_id.as_str()) {
+                    None => {
+                        findings.push(mk(
+                            "ADR-GOV-002",
+                            a.front.id.clone(),
+                            Severity::Blocker,
+                            "R-C2-superseded-link",
+                            format!("SUPERSEDED ADR 'superseded_by' hivatkozása nem létező ADR-re mutat: '{}'.", new_id),
+                            a.path.clone(),
+                        ));
+                    }
+                    Some(new_adr) => {
+                        let cited = a.front.id.as_deref().map(|id| new_adr.front.supersedes.iter().any(|s| s == id)).unwrap_or(false);
+                        if !cited {
+                            findings.push(mk(
+                                "ADR-GOV-002",
+                                a.front.id.clone(),
+                                Severity::Blocker,
+                                "R-C2-superseded-link",
+                                format!("A felváltó ADR '{}' nem hivatkozik vissza a 'supersedes' listában.", new_id),
+                                a.path.clone(),
+                            ));
+                        }
+                    }
+                },
+            }
+        }
+    }
+    findings
+}
+
+/// Kulcs-érték technológia lista ("key=value").
+fn tech_pairs(a: &Adr) -> Vec<(String, String)> {
+    a.front.technologies.iter().filter_map(|t| t.split_once('=').map(|(k, v)| (k.trim().to_lowercase(), v.trim().to_lowercase()))).collect()
+}
+
+/// Konfliktusfelismerés strukturált metaadatokból (6.8).
+fn check_conflicts(adrs: &[Adr]) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let accepted: Vec<&Adr> = adrs.iter().filter(|a| !a.front.legacy && a.front.status.as_deref() == Some("ACCEPTED")).collect();
+
+    for a in &accepted {
+        let techs = tech_pairs(a);
+        // D2: db-engine kötelezően postgresql.
+        for (k, v) in &techs {
+            if k == "db-engine" && v != "postgresql" {
+                findings.push(mk(
+                    "ADR-CONF-002",
+                    a.front.id.clone(),
+                    Severity::Blocker,
+                    "R-D2-db-engine",
+                    format!("Tiltott adatbázismotor: 'db-engine={}'. Csak a postgresql engedett.", v),
+                    a.path.clone(),
+                ));
+            }
+        }
+        // D3: offline_requirement=true nem lehet kötelező hálózati vagy felhőfüggőséggel.
+        if a.front.offline_requirement.as_deref().map(|s| s.trim().eq_ignore_ascii_case("true")).unwrap_or(false) {
+            for (k, v) in &techs {
+                let offline_violation = matches!((k.as_str(), v.as_str()), ("network-required" | "cloud-required" | "cloud-dependency", "true" | "required"));
+                if offline_violation {
+                    findings.push(mk(
+                        "ADR-CONF-003",
+                        a.front.id.clone(),
+                        Severity::Blocker,
+                        "R-D3-offline",
+                        format!("Offline követelmény sérül a(z) '{}={}' technológiával.", k, v),
+                        a.path.clone(),
+                    ));
+                }
+            }
+        }
+        // D5: SUPERSEDED ADR-re hivatkozó új döntés (WARNING).
+        for dep in &a.front.depends_on {
+            if let Some(target) = adrs.iter().find(|b| b.front.id.as_deref() == Some(dep.as_str()))
+                && target.front.status.as_deref() == Some("SUPERSEDED")
+            {
+                findings.push(mk(
+                    "ADR-CONF-005",
+                    a.front.id.clone(),
+                    Severity::Warning,
+                    "R-D5-superseded-dep",
+                    format!("Elavult, SUPERSEDED ADR-re hivatkozik: '{}'.", dep),
+                    a.path.clone(),
+                ));
+            }
+        }
+    }
+
+    // D1: két ACCEPTED ADR azonos scope_key-val, eltérő technológiai értékkel (BLOCKER).
+    for (i, a) in accepted.iter().enumerate() {
+        for b in accepted.iter().skip(i + 1) {
+            let common_scope: Vec<&String> = a.front.scope_keys.iter().filter(|s| b.front.scope_keys.contains(s)).collect();
+            if common_scope.is_empty() {
+                continue;
+            }
+            let ta = tech_pairs(a);
+            let tb = tech_pairs(b);
+            for (ka, va) in &ta {
+                for (kb, vb) in &tb {
+                    if ka == kb && va != vb {
+                        findings.push(mk(
+                            "ADR-CONF-001",
+                            a.front.id.clone(),
+                            Severity::Blocker,
+                            "R-D1-scope-conflict",
+                            format!(
+                                "Ütköző ACCEPTED döntések ({} vs {}): azonos scope_key, de '{}' értéke '{}' vs '{}'.",
+                                a.front.id.as_deref().unwrap_or("?"),
+                                b.front.id.as_deref().unwrap_or("?"),
+                                ka,
+                                va,
+                                vb
+                            ),
+                            format!("{} ; {}", a.path, b.path),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
     findings
 }
