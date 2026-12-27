@@ -5303,3 +5303,7 @@ skills.error	SKILL_UNKNOWN_ID	రిజిస్ట్రీలో ఈ ఐడె
 	Would wait for free resources	ఖాళీ వనరుల కోసం వేచి ఉంటుంది
 	Needs your approval	మీ ఆమోదం అవసరం
 	Needs your approval after a failure	వైఫల్యం తర్వాత మీ ఆమోదం అవసరం
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	మోడల్ లైసెన్స్ తెలియదు లేదా అస్పష్టంగా ఉంది. మీరు దాన్ని ఒకసారి అంగీకరించవచ్చు; ఇది హెచ్చరిక, నిషేధం కాదు.
+	Accept model licence	మోడల్ లైసెన్స్‌ను అంగీకరించు
+	Model licence accepted. Analysis continues with a warning.	మోడల్ లైసెన్స్ అంగీకరించబడింది. విశ్లేషణ హెచ్చరికతో కొనసాగుతుంది.
+	Suggestion pending approval ({path}). Licence warning remains.	సూచన ఆమోదం కోసం వేచి ఉంది ({path}). లైసెన్స్ హెచ్చరిక అలాగే ఉంటుంది.

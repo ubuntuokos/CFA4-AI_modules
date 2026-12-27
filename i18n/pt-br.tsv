@@ -5310,3 +5310,7 @@ skills.error	SKILL_UNKNOWN_ID	Não há skill com esse identificador no registro.
 	Would wait for free resources	Aguardaria recursos livres
 	Needs your approval	Precisa da sua aprovação
 	Needs your approval after a failure	Precisa da sua aprovação após uma falha
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	A licença do modelo é desconhecida ou pouco clara. Você pode aceitá-la uma vez; isto é um aviso, não uma proibição.
+	Accept model licence	Aceitar a licença do modelo
+	Model licence accepted. Analysis continues with a warning.	Licença do modelo aceita. A análise continua com um aviso.
+	Suggestion pending approval ({path}). Licence warning remains.	Sugestão aguardando aprovação ({path}). O aviso de licença permanece.

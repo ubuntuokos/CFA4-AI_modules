@@ -5288,3 +5288,7 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Would wait for free resources	Szabad erőforrásra várna
 	Needs your approval	Az Ön jóváhagyása szükséges
 	Needs your approval after a failure	Hiba után az Ön jóváhagyása szükséges
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	A modell licence ismeretlen vagy nem egyértelmű. Egyszer elfogadhatod; ez figyelmeztetés, nem tiltás.
+	Accept model licence	Modell-licenc elfogadása
+	Model licence accepted. Analysis continues with a warning.	A modell licence elfogadva. Az elemzés figyelmeztetéssel folytatódik.
+	Suggestion pending approval ({path}). Licence warning remains.	A javaslat jóváhagyásra vár ({path}). A licencfigyelmeztetés megmarad.

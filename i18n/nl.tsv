@@ -5297,3 +5297,7 @@ skills.error	SKILL_UNKNOWN_ID	Er is geen skill met deze id in het register.
 	Would wait for free resources	Zou wachten op vrije middelen
 	Needs your approval	Uw goedkeuring is nodig
 	Needs your approval after a failure	Na een fout is uw goedkeuring nodig
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	De modellicentie is onbekend of onduidelijk. U kunt die één keer aanvaarden; dit is een waarschuwing, geen verbod.
+	Accept model licence	Modellicentie aanvaarden
+	Model licence accepted. Analysis continues with a warning.	Modellicentie aanvaard. De analyse gaat verder met een waarschuwing.
+	Suggestion pending approval ({path}). Licence warning remains.	Suggestie wacht op goedkeuring ({path}). De licentiewaarschuwing blijft staan.

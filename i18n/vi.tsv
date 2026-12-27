@@ -5297,3 +5297,7 @@ skills.error	SKILL_UNKNOWN_ID	Không có skill nào với mã định danh này 
 	Would wait for free resources	Sẽ chờ tài nguyên trống
 	Needs your approval	Cần bạn phê duyệt
 	Needs your approval after a failure	Cần bạn phê duyệt sau khi lỗi
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Giấy phép mô hình không rõ hoặc chưa xác định. Bạn có thể chấp nhận một lần; đây là cảnh báo, không phải lệnh cấm.
+	Accept model licence	Chấp nhận giấy phép mô hình
+	Model licence accepted. Analysis continues with a warning.	Đã chấp nhận giấy phép mô hình. Phân tích tiếp tục kèm cảnh báo.
+	Suggestion pending approval ({path}). Licence warning remains.	Đề xuất đang chờ phê duyệt ({path}). Cảnh báo giấy phép vẫn còn.

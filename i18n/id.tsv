@@ -5308,3 +5308,7 @@ skills.error	SKILL_UNKNOWN_ID	Tidak ada skill dengan ID itu di registri.
 	Would wait for free resources	Akan menunggu sumber daya kosong
 	Needs your approval	Perlu persetujuan Anda
 	Needs your approval after a failure	Perlu persetujuan Anda setelah gagal
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Lisensi model tidak diketahui atau tidak jelas. Anda dapat menerimanya sekali; ini peringatan, bukan larangan.
+	Accept model licence	Terima lisensi model
+	Model licence accepted. Analysis continues with a warning.	Lisensi model diterima. Analisis berlanjut dengan peringatan.
+	Suggestion pending approval ({path}). Licence warning remains.	Saran menunggu persetujuan ({path}). Peringatan lisensi tetap ada.

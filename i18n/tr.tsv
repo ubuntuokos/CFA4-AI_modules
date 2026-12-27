@@ -5298,3 +5298,7 @@ skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.
 	Would wait for free resources	Boş kaynakları bekler
 	Needs your approval	Onayınız gerekiyor
 	Needs your approval after a failure	Hatadan sonra onayınız gerekiyor
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Model lisansı bilinmiyor veya belirsiz. Bir kez kabul edebilirsiniz; bu bir uyarıdır, yasak değildir.
+	Accept model licence	Model lisansını kabul et
+	Model licence accepted. Analysis continues with a warning.	Model lisansı kabul edildi. Analiz bir uyarıyla devam eder.
+	Suggestion pending approval ({path}). Licence warning remains.	Öneri onay bekliyor ({path}). Lisans uyarısı duruyor.

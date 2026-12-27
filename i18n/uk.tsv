@@ -5283,3 +5283,7 @@ skills.error	SKILL_UNKNOWN_ID	У реєстрі немає навички з т�
 	Would wait for free resources	Чекало б на вільні ресурси
 	Needs your approval	Потрібне ваше схвалення
 	Needs your approval after a failure	Після збою потрібне ваше схвалення
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Ліцензія моделі невідома або неясна. Її можна прийняти один раз; це попередження, а не заборона.
+	Accept model licence	Прийняти ліцензію моделі
+	Model licence accepted. Analysis continues with a warning.	Ліцензію моделі прийнято. Аналіз триває з попередженням.
+	Suggestion pending approval ({path}). Licence warning remains.	Пропозиція очікує схвалення ({path}). Попередження щодо ліцензії лишається.

@@ -5299,3 +5299,7 @@ skills.error	SKILL_UNKNOWN_ID	Registris pole selle tunnusega skilli.
 	Would wait for free resources	Ootaks vabu ressursse
 	Needs your approval	Vajab teie heakskiitu
 	Needs your approval after a failure	Vajab pärast tõrget teie heakskiitu
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Mudeli litsents on teadmata või ebaselge. Saate selle üks kord vastu võtta; see on hoiatus, mitte keeld.
+	Accept model licence	Nõustu mudeli litsentsiga
+	Model licence accepted. Analysis continues with a warning.	Mudeli litsents on vastu võetud. Analüüs jätkub hoiatusega.
+	Suggestion pending approval ({path}). Licence warning remains.	Ettepanek ootab kinnitamist ({path}). Litsentsihoiatus jääb alles.

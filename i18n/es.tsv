@@ -5320,3 +5320,7 @@ export.summary	Medium	Media
 	Would wait for free resources	Esperaría a que haya recursos libres
 	Needs your approval	Requiere su aprobación
 	Needs your approval after a failure	Requiere su aprobación tras un fallo
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	La licencia del modelo es desconocida o poco clara. Puede aceptarla una vez; es una advertencia, no una prohibición.
+	Accept model licence	Aceptar la licencia del modelo
+	Model licence accepted. Analysis continues with a warning.	Licencia del modelo aceptada. El análisis continúa con una advertencia.
+	Suggestion pending approval ({path}). Licence warning remains.	Sugerencia pendiente de aprobación ({path}). La advertencia de licencia permanece.

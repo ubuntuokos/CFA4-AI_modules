@@ -5299,3 +5299,7 @@ skills.error	SKILL_UNKNOWN_ID	Тізілімде мұндай идентифик
 	Would wait for free resources	Бос ресурстарды күтер еді
 	Needs your approval	Сіздің рұқсатыңыз қажет
 	Needs your approval after a failure	Қатеден кейін рұқсатыңыз қажет
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Модель лицензиясы белгісіз немесе анық емес. Оны бір рет қабылдауға болады; бұл ескерту, тыйым емес.
+	Accept model licence	Модель лицензиясын қабылдау
+	Model licence accepted. Analysis continues with a warning.	Модель лицензиясы қабылданды. Талдау ескертумен жалғасады.
+	Suggestion pending approval ({path}). Licence warning remains.	Ұсыныс бекітуді күтуде ({path}). Лицензия ескертуі қалады.

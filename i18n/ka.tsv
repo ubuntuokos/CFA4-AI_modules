@@ -5300,3 +5300,7 @@ skills.error	SKILL_UNKNOWN_ID	რეესტრში ამ იდენტი
 	Would wait for free resources	დაელოდებოდა თავისუფალ რესურსებს
 	Needs your approval	საჭიროა თქვენი თანხმობა
 	Needs your approval after a failure	შეცდომის შემდეგ საჭიროა თქვენი თანხმობა
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	მოდელის ლიცენზია უცნობია ან გაურკვეველი. შეგიძლიათ ერთხელ მიიღოთ; ეს გაფრთხილებაა და არა აკრძალვა.
+	Accept model licence	მოდელის ლიცენზიის მიღება
+	Model licence accepted. Analysis continues with a warning.	მოდელის ლიცენზია მიღებულია. ანალიზი გაფრთხილებით გრძელდება.
+	Suggestion pending approval ({path}). Licence warning remains.	წინადადება ელოდება დამტკიცებას ({path}). ლიცენზიის გაფრთხილება რჩება.
