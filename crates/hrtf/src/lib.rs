@@ -6,7 +6,7 @@
 // each such file keeps the MIT notice in its header. See README.md and docs/licensing.md §5.
 
 //! HRTF sets and binaural (headphone) rendering for the CFA4 monitor
-//! (`docs/plans/CFA4-BINAURAL-MONITOR-001.md`, work package B-01).
+//! (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-BINAURAL-MONITOR-001.md`, work package B-01).
 //!
 //! - [`HrtfSet`]: a head-related transfer function set in the `.maudhrtf` format: minimum-phase
 //!   responses with each ear's onset delay kept apart, on elevation rings of evenly spaced

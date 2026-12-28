@@ -2,7 +2,7 @@
 
 > **Last updated:** 2026-11-15 · **Change:** new (CINECERT WP01-A)
 
-Plan: [CFA4-PLAN-CINECERT-001](../plans/CFA4-CINECERT-001-v2.3.md), chapter 13 and WP01-A; status:
+Plan: [CFA4-PLAN-CINECERT-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CINECERT-001-v2.3.md), chapter 13 and WP01-A; status:
 [CINECERT-WP00 gap matrix](../audit/CINECERT-WP00-GAP-MATRIX-2026-11-13.md). Decision D1 = A: these
 programs are **test oracles only**. They run as separate processes in development and in tests, are
 never linked into CFA4, never ship in a CFA4 package, and no code is taken from them.

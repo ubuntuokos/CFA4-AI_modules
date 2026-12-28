@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for **Musepack** audio, stream versions 7 (`MP+`) and 8
 (`MPCK`). It is an L0 crate: it depends only on `thiserror`. Codec backlog item CB-10.2
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

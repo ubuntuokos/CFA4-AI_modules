@@ -1,5 +1,5 @@
 //! The object audio of a Dolby TrueHD Atmos track, unrendered, for the headphone monitor
-//! (`docs/plans/CFA4-BINAURAL-MONITOR-001.md` B-03; [`cfa4_media::MediaSource::object_audio`]).
+//! (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-BINAURAL-MONITOR-001.md` B-03; [`cfa4_media::MediaSource::object_audio`]).
 //!
 //! The container hands over its packets (one or more access units each) and their first samples;
 //! [`TrueHdObjects::read`] decodes the object presentation with `cfa4_truehd::cfa4::ObjectDecoder`

@@ -1,7 +1,7 @@
 # DCPOM-01 – A DCP-o-matic felmérése (valódi fordítás és futtatás)
 
 **Dátum:** 2026-11-13  
-**Terv:** [CFA4-DCPOMATIC-001 v1.0](../plans/CFA4-DCPOMATIC-001-FINAL-1.0.md), 1. fázis (DCPOM-1)  
+**Terv:** [CFA4-DCPOMATIC-001 v1.0](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DCPOMATIC-001-FINAL-1.0.md), 1. fázis (DCPOM-1)  
 **Státusz:** felmérés kész. A D8 (változat) és a D9 (csomagolás) részleteihez javaslatot ad (7. pont).
 
 A fázis termékkódot nem változtatott. Minden szám mérés ebben a környezetben, kivéve ahol becslésnek jelölöm.

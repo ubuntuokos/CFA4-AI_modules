@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 the CFA4 contributors
 
-//! Scene adapters for object audio (`docs/plans/CFA4-BINAURAL-MONITOR-001.md` §3.2): Dolby TrueHD
+//! Scene adapters for object audio (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-BINAURAL-MONITOR-001.md` §3.2): Dolby TrueHD
 //! Atmos (the events of `cfa4_truehd::cfa4::ObjectDecoder`) and IAB frames (SMPTE ST 2098-2,
 //! `cfa4_iab`) into a [`SceneRenderer`].
 //!

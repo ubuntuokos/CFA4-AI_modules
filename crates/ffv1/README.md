@@ -6,7 +6,7 @@ builds for `wasm32-unknown-unknown`.
 
 No code was taken or ported from FFmpeg or any other implementation; ffmpeg is used only as an
 external fixture generator and test oracle. Codec backlog item CB-1.1
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Status
 

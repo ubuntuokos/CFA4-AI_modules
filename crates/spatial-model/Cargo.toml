@@ -1,0 +1,21 @@
+[package]
+name = "cfa4-spatial-model"
+description = "CFA4 spatial data contract (layer L2): versioned detections, trajectories, events, relations and scenes with checked coordinate frames; plain data, no I/O"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-geom = { workspace = true }
+cfa4-time = { workspace = true }
+serde = { workspace = true }
+# float_roundtrip: a coordinate must read back as exactly the number that was written.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }

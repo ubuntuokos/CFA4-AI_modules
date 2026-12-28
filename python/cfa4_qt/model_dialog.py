@@ -11,6 +11,7 @@ Every widget has an automation id (``modelManager.*``) and the state is readable
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from PySide6.QtCore import QTimer
@@ -228,8 +229,14 @@ class ModelManagerDialog(QDialog):
         installed_tab = QWidget()
         self._build_installed(installed_tab)
         self.tabs.addTab(installed_tab, tr("Installed"))
+        history_tab = QWidget()
+        self._build_history(history_tab)
+        self.tabs.addTab(history_tab, tr("History"))
         self.tabs.addTab(fit_tab, tr("Compatibility"))
         self.tabs.addTab(storage_tab, tr("Storage"))
+        settings_tab = QWidget()
+        self._build_settings(settings_tab)
+        self.tabs.addTab(settings_tab, tr("Settings"))
 
         self.status = QLabel("")
         self.status.setObjectName("modelManager.status")
@@ -241,6 +248,7 @@ class ModelManagerDialog(QDialog):
         root.addWidget(close)
         self.refresh()
         self.run_downloads_refresh()
+        self.run_settings()
 
     def _build_resources(self, layout: QVBoxLayout) -> None:
         """What was measured on this computer (``models.resources``, plan 6h E5b). Read only."""
@@ -376,6 +384,7 @@ class ModelManagerDialog(QDialog):
             size = round(int(f.get("sizeBytes") or 0) / GIB, 2)
             line = f"{m.get('id', '')}  {f.get('fileName', '')}  {size} GB  {state_text(m.get('state'))}"
             self.installed_list.addItem(f"{line}  {stores}" if stores else line)
+        self._fill_history_models(r.get("models", []))
         if not r.get("database"):
             self.installed_info.setText(tr("The list of installed models needs the PostgreSQL database."))
         elif not self._installed:
@@ -392,6 +401,99 @@ class ModelManagerDialog(QDialog):
         for s in self._stores:
             if roots and s.get("root") == roots[0]:
                 self.source.setCurrentIndex(self.source.findData(s.get("index")))
+
+    def _build_history(self, tab: QWidget) -> None:
+        """The state changes of one recorded model (``models.history``: when, from, to and why)."""
+        v = QVBoxLayout(tab)
+        self.history_model = QComboBox()
+        self.history_model.setObjectName("modelManager.history.model")
+        self.history_model.currentIndexChanged.connect(self.run_history)
+        v.addWidget(self.history_model)
+        self.history_list = QListWidget()
+        self.history_list.setObjectName("modelManager.history.list")
+        v.addWidget(self.history_list, 1)
+        self.history_info = QLabel(tr("No models recorded yet."))
+        self.history_info.setObjectName("modelManager.history.info")
+        self.history_info.setWordWrap(True)
+        v.addWidget(self.history_info)
+        refresh = QPushButton(tr("Refresh"))
+        refresh.setObjectName("modelManager.history.refresh")
+        refresh.clicked.connect(self.run_installed)
+        v.addWidget(refresh)
+        self._history: list[dict[str, Any]] = []
+
+    def _fill_history_models(self, models: Any) -> None:
+        keys = [str(m.get("id", "")) for m in models if isinstance(m, dict) and m.get("id")]
+        current = self.history_model.currentData()
+        self.history_model.blockSignals(True)
+        self.history_model.clear()
+        for key in keys:
+            self.history_model.addItem(key, key)
+        if current in keys:
+            self.history_model.setCurrentIndex(keys.index(current))
+        self.history_model.blockSignals(False)
+        if keys:
+            self.run_history()
+        else:
+            self._history = []
+            self.history_list.clear()
+
+    def run_history(self, _index: int = 0) -> None:
+        key = self.history_model.currentData()
+        if not key:
+            return
+        self.engine.execute("models.history", {"key": str(key)}, on_reply=self._got_history, on_error=self._failed)
+
+    def _got_history(self, reply: Any, _blob: bytes | None) -> None:
+        r = reply if isinstance(reply, dict) else {}
+        self._history = [e for e in r.get("events", []) if isinstance(e, dict)]
+        self.history_list.clear()
+        for e in self._history:
+            when = datetime.fromtimestamp(int(e.get("at") or 0), tz=UTC).strftime("%Y-%m-%d %H:%M")
+            before = state_text(e["fromState"]) if e.get("fromState") else "-"
+            self.history_list.addItem(f"{when}  {before} > {state_text(e.get('toState'))}  {e.get('reason', '')}")
+        if not r.get("database"):
+            self.history_info.setText(tr("The history needs the PostgreSQL database."))
+        elif not self._history:
+            self.history_info.setText(tr("No state changes recorded yet."))
+        else:
+            self.history_info.setText("")
+
+    def _build_settings(self, tab: QWidget) -> None:
+        """What the user has set for the model manager, read only (``models.settings``)."""
+        v = QVBoxLayout(tab)
+        self.settings_list = QListWidget()
+        self.settings_list.setObjectName("modelManager.settings.list")
+        v.addWidget(self.settings_list, 1)
+        self.settings_info = QLabel("")
+        self.settings_info.setObjectName("modelManager.settings.info")
+        self.settings_info.setWordWrap(True)
+        v.addWidget(self.settings_info)
+        refresh = QPushButton(tr("Refresh"))
+        refresh.setObjectName("modelManager.settings.refresh")
+        refresh.clicked.connect(self.run_settings)
+        v.addWidget(refresh)
+        self._settings: list[str] = []
+
+    def run_settings(self) -> None:
+        self.engine.execute("models.settings", {}, on_reply=self._got_settings, on_error=self._failed)
+
+    def _got_settings(self, reply: Any, _blob: bytes | None) -> None:
+        r = reply if isinstance(reply, dict) else {}
+        rows: list[str] = [f"{tr('Storage')}: {root}" for root in r.get("stores", [])]
+        for a in r.get("acceptances", []):
+            if not isinstance(a, dict):
+                continue
+            scope = a.get("scope")
+            where = fmt("project {p}", p=scope["project"]) if isinstance(scope, dict) else tr("everywhere")
+            rows.append(f"{tr('Accepted terms')}: {a.get('model', '')} ({where})")
+        for c in r.get("choices", []):
+            if isinstance(c, dict):
+                rows.append(f"{c.get('capability', '')}: {c.get('model', '')} {c.get('revision', '')}".rstrip())
+        self._settings = rows
+        self.settings_list.clear()
+        self.settings_list.addItems(rows)
+        self.settings_info.setText("" if rows else tr("Nothing set yet."))
 
     def _build_downloads(self, tab: QWidget) -> None:
         """The download jobs of ``models.download`` (plan 6f, E2b): the lap only reads ``jobs.list`` and cancels with ``jobs.cancel``."""
@@ -607,6 +709,8 @@ class ModelManagerDialog(QDialog):
             "catalogSearch": self.catalog_text.text(),
             "catalog": [str(e.get("upstreamId", "")) for e in self._catalog_rows],
             "installed": [str(r["model"].get("id", "")) for r in self._installed],
+            "history": [f"{e.get('fromState') or ''}>{e.get('toState', '')}" for e in self._history],
+            "settings": list(self._settings),
         }
 
     def set_ui_state(self, patch: dict[str, Any]) -> None:

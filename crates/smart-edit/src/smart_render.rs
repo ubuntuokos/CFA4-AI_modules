@@ -1,6 +1,6 @@
 //! Smart Render planner (WP-05): the [`ExportExecutionPlan`] of a whole timeline, made of copied
 //! source runs, re-encoded boundaries and rendered ranges (CFA4-SCE-001 v1.5 §8; the timeline
-//! hybrid of `docs/plans/SMART-RENDER-2026-10-27.md`).
+//! hybrid of `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/SMART-RENDER-2026-10-27.md`).
 //!
 //! The planner takes the [`EditDecisionList`] of a timeline and the WP-02 index of every source,
 //! and sorts each output range into one of three kinds:

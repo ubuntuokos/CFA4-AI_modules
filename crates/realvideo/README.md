@@ -4,7 +4,7 @@ Pure-Rust (no `unsafe`) decoder for **RealVideo 1.0** (`RV10`) and **RealVideo 2
 the H.263-based codecs of RealMedia files, and, in the `rv34` module, **RealVideo 3.0** (`RV30`)
 and **RealVideo 4.0** (`RV40`), the H.264-like ones. It is an L0 crate: it depends only on
 `thiserror`. Codec backlog items CB-13.1 and CB-13.2
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)); the container is
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)); the container is
 [`cfa4-realmedia`](../realmedia/README.md).
 
 ## Sources and licences

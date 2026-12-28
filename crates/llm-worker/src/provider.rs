@@ -367,6 +367,30 @@ pub struct LlamaCppRuntime {
     inner: Arc<Mutex<Inner>>,
     devices: Vec<DeviceDescriptor>,
     restarts: Arc<AtomicU32>,
+    /// Reachable while a run holds `inner`: cancelling and observing must not wait for the run.
+    side: Arc<Mutex<Side>>,
+}
+
+#[derive(Default)]
+struct Side {
+    cancel: Option<(Arc<Mutex<BufWriter<UnixStream>>>, Arc<AtomicU64>)>,
+    running: Option<LoadedModel>,
+}
+
+/// Marks a run as active for its lifetime.
+struct Running(Arc<Mutex<Side>>);
+
+impl Running {
+    fn new(side: &Arc<Mutex<Side>>, model: &LoadedModel) -> Self {
+        side.lock().unwrap_or_else(PoisonError::into_inner).running = Some(model.clone());
+        Self(side.clone())
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).running = None;
+    }
 }
 
 fn cpu_descriptor() -> DeviceDescriptor {
@@ -484,6 +508,7 @@ impl LlamaCppRuntime {
             inner: Arc::new(Mutex::new(Inner { state: RuntimeState::Disabled, conn: None, model: None, last_stats: None, last_load_ms: None })),
             devices: vec![cpu_descriptor()],
             restarts: Arc::new(AtomicU32::new(0)),
+            side: Arc::default(),
         }
     }
 
@@ -510,6 +535,10 @@ impl LlamaCppRuntime {
                 _ => {}
             }
         }
+    }
+
+    fn side(&self) -> std::sync::MutexGuard<'_, Side> {
+        self.side.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Lock the runtime state; a poisoned lock is still usable (no panic).
@@ -673,6 +702,7 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
         }
         match Connection::start(&self.config) {
             Ok(conn) => {
+                self.side().cancel = Some((conn.writer.clone(), conn.ids.clone()));
                 inner.conn = Some(conn);
                 inner.state = transition(&inner.state, RuntimeState::Ready)?;
                 Ok(Self::health_of(&inner.state, &inner.model, &self.devices))
@@ -685,6 +715,9 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
     }
 
     async fn health(&self) -> Result<RuntimeHealth, RuntimeError> {
+        if let Some(model) = self.side().running.clone() {
+            return Ok(Self::health_of(&RuntimeState::Ready, &Some(model), &self.devices));
+        }
         let inner = self.lock();
         Ok(Self::health_of(&inner.state, &inner.model, &self.devices))
     }
@@ -779,6 +812,7 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
         let Some(conn) = inner.conn.as_mut() else {
             return Err(RuntimeError::RuntimeUnavailable);
         };
+        let _running = Running::new(&self.side, &loaded);
         let (response, _) = Self::run_job(conn, &self.config, &loaded, &request, Some(&cancel), None)?;
         Ok(response)
     }
@@ -798,6 +832,7 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
         let request2 = request.clone();
         // The run thread owns a handle of the shared state: no borrowed reference, no `unsafe`.
         let inner = self.inner.clone();
+        let side = self.side.clone();
         thread::spawn(move || {
             let mut guard = inner.lock().unwrap_or_else(PoisonError::into_inner);
             let Some(mut conn) = guard.conn.take() else {
@@ -809,6 +844,7 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
                 let _ = tx.blocking_send(Err(RuntimeError::ModelIntegrity("no model is loaded".into())));
                 return;
             };
+            let running = Running::new(&side, &loaded);
             let mut send_failed = false;
             let result = {
                 let tx2 = tx.clone();
@@ -820,6 +856,8 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
                 Self::run_job(&mut conn, &config, &loaded, &request2, Some(&cancel), Some(&mut on_partial))
             };
             guard.conn = Some(conn);
+            drop(running);
+            drop(guard);
             match result {
                 Ok((response, _)) => {
                     let _ = tx.blocking_send(Ok(InferenceChunk::Final {
@@ -838,16 +876,16 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
     }
 
     async fn cancel_job(&self, job_id: &cfa4_ai_runtime_api::JobId) -> Result<(), RuntimeError> {
-        let inner = self.lock();
-        let Some(conn) = inner.conn.as_ref() else {
+        let Some((writer, ids)) = self.side().cancel.clone() else {
             return Err(RuntimeError::RuntimeUnavailable);
         };
-        Connection::cancel_from_thread(&conn.writer, &conn.ids, job_id);
+        Connection::cancel_from_thread(&writer, &ids, job_id);
         Ok(())
     }
 
     async fn shutdown(&self) -> Result<(), RuntimeError> {
         let mut inner = self.lock();
+        self.side().cancel = None;
         if let Some(mut conn) = inner.conn.take() {
             conn.shutdown();
         }
@@ -860,6 +898,10 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
     }
 
     async fn metrics(&self) -> Result<RuntimeMetrics, RuntimeError> {
+        if self.side().running.is_some() {
+            let restarts = self.restarts.load(Ordering::Relaxed);
+            return Ok(RuntimeMetrics { restarts, ..Default::default() });
+        }
         let inner = self.lock();
         let vram_mb = inner.last_stats.as_ref().map(|s| s.loaded.iter().map(|r| r.vram_mb).sum::<u64>()).unwrap_or(0);
         let ram_mb = inner.last_stats.as_ref().and_then(|s| s.rss_mb).unwrap_or(0);

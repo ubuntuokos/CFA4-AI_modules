@@ -1,4 +1,4 @@
-//! Media QC end to end (stage F, docs/plans/MEDIA-QC-2026-10-27.md): a real `cfa4-cli mcp`
+//! Media QC end to end (stage F, https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/MEDIA-QC-2026-10-27.md): a real `cfa4-cli mcp`
 //! process renders exports to disk, checks them, takes the human review and keeps the QC state
 //! of each queued export, the way an agent or the Qt window drives it.
 //!

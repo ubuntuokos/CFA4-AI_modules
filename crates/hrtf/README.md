@@ -1,7 +1,7 @@
 # cfa4-hrtf
 
 HRTF sets and binaural (headphone) rendering for the CFA4 monitor: plan
-[`CFA4-BINAURAL-MONITOR-001`](../../docs/plans/CFA4-BINAURAL-MONITOR-001.md), work packages B-01
+[`CFA4-BINAURAL-MONITOR-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-BINAURAL-MONITOR-001.md), work packages B-01
 (HRTF sets, binaural core, virtual loudspeakers), B-02 (the spatial scene and its object audio
 adapters) and B-03 (the monitor's channel mix through headphones). Layer L1; depends on `cfa4-truehd` and `cfa4-iab` (L0) for the adapters and on
 `cfa4-audio-dsp` (same layer, allowed in `xtask` `SAME_LAYER`) for the room's Surround Reverb. No

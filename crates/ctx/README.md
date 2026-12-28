@@ -1,7 +1,7 @@
 # cfa4-ctx
 
 Context Mode core (layer L2), pure logic: no database, no I/O, no `unsafe`. Plan:
-[`CFA4-APP-CONTEXT-MODE-001`](../../docs/plans/CFA4-APP-CONTEXT-MODE-001.md) C1,
+[`CFA4-APP-CONTEXT-MODE-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-APP-CONTEXT-MODE-001.md) C1,
 [ADR 0017](../../docs/adr/ADR-0017-context-budget.md).
 
 - `Budget`: a byte limit (256 B to 16 MiB) for one tool output.

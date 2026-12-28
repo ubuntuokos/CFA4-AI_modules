@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# External DCP / IMF test oracles for CFA4 (CINECERT WP01-A; plan docs/plans/CFA4-CINECERT-001-v2.3.md
+# External DCP / IMF test oracles for CFA4 (CINECERT WP01-A; plan https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CINECERT-001-v2.3.md
 # chapter 13, decision D1 = A: these tools are test oracles only, never part of a CFA4 package).
 #
 #   asdcplib 2.13.2  (CineCert, BSD-3-Clause)  asdcp-info, asdcp-unwrap, as-02-* … built from the

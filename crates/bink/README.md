@@ -3,7 +3,7 @@
 Pure-Rust (no `unsafe`) decoders for **Bink 1** (RAD Game Tools): the video codec (revisions `b`
 and `f` to `k`, 4:2:0 with an optional alpha plane), the **RDFT** and **DCT** audio codecs, and the
 `.bik` container demuxer. It is an L0 crate: it depends only on `thiserror`. Codec backlog items
-CB-23.1 (video) and CB-24.1 (audio) ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+CB-23.1 (video) and CB-24.1 (audio) ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

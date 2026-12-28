@@ -1,0 +1,19 @@
+[package]
+name = "cfa4-pmem"
+description = "CFA4 project memory core (layer L2): project identity, record states and transfer rules; pure logic, no database, no I/O"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

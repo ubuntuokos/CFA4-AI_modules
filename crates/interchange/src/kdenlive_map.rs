@@ -1,5 +1,5 @@
 //! KDN-20: the Kdenlive effect id → CFA4 effect table (`data/kdenlive-effect-map.csv`, described in
-//! `docs/plans/CFA4-KDENLIVE-KDN20-EFFECT-MAP-001-1.0.md`) as the `.kdenlive` importer reads it. The
+//! `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-KDENLIVE-KDN20-EFFECT-MAP-001-1.0.md`) as the `.kdenlive` importer reads it. The
 //! table says which CFA4 effect stands in for a Kdenlive one; it carries no parameter mapping, so
 //! every use is a stand-in with default settings.
 

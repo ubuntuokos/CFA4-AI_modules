@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Fetches (by hand) or checks the pinned source of CFA4's 3D donors from packaging/usd-version.env
-# (docs/plans/CFA4-PIXAR-DONOR-001-EGYESITETT-1.1.md, G-USD-1 path (b)). Nothing in CFA4's cargo, test, CI or
+# (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-PIXAR-DONOR-001-EGYESITETT-1.1.md, G-USD-1 path (b)). Nothing in CFA4's cargo, test, CI or
 # install steps calls it: a person (or an agent working for one) runs it.
 #
 #   scripts/dev/fetch-usd-source.sh NAME [--yes] [--dest DIR]
