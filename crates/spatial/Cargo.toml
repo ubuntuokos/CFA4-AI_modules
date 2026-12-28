@@ -1,6 +1,6 @@
 [package]
 name = "cfa4-spatial"
-description = "CFA4 spatial operations (layer L2): detection filtering, NMS, tiling, zones and lines, and accuracy metrics on the cfa4-spatial-model contract; deterministic, no I/O"
+description = "CFA4 spatial operations (layer L2): detection filtering, NMS, tiling, zones and lines, accuracy metrics, motion, relations and events on the cfa4-spatial-model contract; deterministic, no I/O"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

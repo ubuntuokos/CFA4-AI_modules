@@ -5,9 +5,15 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
+mod events;
+mod fit;
+pub mod join;
+pub mod motion;
 pub mod ops;
 mod path;
+pub mod relations;
 
+pub use events::scene_events;
 pub use path::{Anchor, PathSample, TrackPath};
 
 use cfa4_spatial_model::SpatialError;
