@@ -5294,3 +5294,9 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Accept model licence	Modell-licenc elfogadása
 	Model licence accepted. Analysis continues with a warning.	A modell licence elfogadva. Az elemzés figyelmeztetéssel folytatódik.
 	Suggestion pending approval ({path}). Licence warning remains.	A javaslat jóváhagyásra vár ({path}). A licencfigyelmeztetés megmarad.
+	Accepted terms	Elfogadott feltételek
+	everywhere	mindenhol
+	project {p}	{p} projekt
+	Nothing set yet.	Még nincs beállítva semmi.
+	The history needs the PostgreSQL database.	Az előzményekhez a PostgreSQL adatbázis kell.
+	No state changes recorded yet.	Még nincs rögzített állapotváltozás.

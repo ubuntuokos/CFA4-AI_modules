@@ -3133,6 +3133,13 @@
   {
    "class": "other",
    "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models.rs",
+   "name": "ModelEventRow"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
    "kind": "trait",
    "module": "models.rs",
    "name": "ModelJournal"
