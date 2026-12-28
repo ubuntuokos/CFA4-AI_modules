@@ -391,9 +391,11 @@ def test_settings_show_what_the_user_set_and_say_when_nothing_is(app: Any) -> No
             "stores": ["/m"],
             "acceptances": [{"model": "a/b", "scope": {"project": "p1"}}, {"model": "c/d", "scope": "everywhere"}],
             "choices": [{"capability": "transcript.generate", "model": "a/b", "revision": "v1"}],
+            "runApprovals": [{"model": "a/b", "module": "transcript.generate"}],
         },
         None,
     )
-    assert d.settings_list.count() == 4
+    assert d.settings_list.count() == 5
     assert d.settings_info.text() == ""
-    assert d.ui_state()["settings"][-1] == "transcript.generate: a/b v1"
+    assert d.ui_state()["settings"][-2] == "transcript.generate: a/b v1"
+    assert d.ui_state()["settings"][-1].endswith("a/b (transcript.generate)")
