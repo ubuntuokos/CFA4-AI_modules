@@ -69,6 +69,25 @@
     "harness": {"type": "array", "items": {"type": "object"}},
     "gate": {"enum": ["PASS", "WARN", "REVIEW", "BLOCK"]},
     "state": {"enum": ["imported", "validated", "reviewed", "approved", "review", "blocked", "quarantined", "active", "disabled", "released"]},
-    "notes": {"type": "array", "items": {"type": "string", "maxLength": 200}}
+    "notes": {"type": "array", "items": {"type": "string", "maxLength": 200}},
+    "previous": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["input_sha256", "state", "origin", "files", "allowed_tools", "new_executables", "findings"],
+      "properties": {
+        "input_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "state": {"type": "string"},
+        "origin": {"type": ["object", "null"]},
+        "files": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["added", "removed", "modified"],
+          "properties": {"added": {"type": "array", "maxItems": 500, "items": {"type": "string", "maxLength": 300}}, "removed": {"type": "array", "maxItems": 500, "items": {"type": "string", "maxLength": 300}}, "modified": {"type": "array", "maxItems": 500, "items": {"type": "string", "maxLength": 300}}}
+        },
+        "allowed_tools": {"type": "object", "additionalProperties": false, "required": ["added", "removed"], "properties": {"added": {"type": "array", "maxItems": 500, "items": {"type": "string", "maxLength": 300}}, "removed": {"type": "array", "maxItems": 500, "items": {"type": "string", "maxLength": 300}}}},
+        "new_executables": {"type": "array", "maxItems": 500, "items": {"type": "string", "maxLength": 300}},
+        "findings": {"type": "object", "additionalProperties": false, "required": ["new", "gone"], "properties": {"new": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "required": ["id", "severity", "file"], "properties": {"id": {"type": "string"}, "severity": {"type": "string"}, "file": {"type": "string"}}}}, "gone": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "required": ["id", "severity", "file"], "properties": {"id": {"type": "string"}, "severity": {"type": "string"}, "file": {"type": "string"}}}}}}
+      }
+    }
   }
 }
