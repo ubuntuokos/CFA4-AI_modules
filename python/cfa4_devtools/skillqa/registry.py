@@ -148,6 +148,15 @@ STATE_VALIDATED = "validated"
 VALIDATIONS_FILE = "validations.jsonl"
 
 
+def same_name(directory: Path) -> list[Path]:
+    """The other entries of the registry whose front matter ``name`` is this one's (name only, not similarity)."""
+    name = manifest(directory).get("name")
+    if not isinstance(name, str) or not name:
+        return []
+    root = directory.parent
+    return [root / row["input_sha256"] for row in list_skills(root) if row["name"] == name and row["input_sha256"] != directory.name]
+
+
 def resolve_id(root: Path, ident: str) -> Path:
     """Registry directory of a full ``input_sha256`` or a unique prefix of at least 8 hex characters."""
     from .errors import SKILL_AMBIGUOUS_ID, SKILL_UNKNOWN_ID

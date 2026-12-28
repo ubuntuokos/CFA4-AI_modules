@@ -7,6 +7,8 @@ and fails closed (``AUDIT_UNAVAILABLE``); a refused transition writes nothing.
 
 Quarantine, deactivation and a gate that turns ``review`` or ``blocked`` also remove the unchanged installed copies
 (``removed`` / ``left_behind`` in the answer); an entry with an unchanged installed copy cannot be deleted.
+One version of a name is active at a time: activating one deactivates the other (``deactivated`` in the answer).
+Going back needs no extra verb: ``gate``, ``activate`` and the harness install of the older entry.
 """
 from __future__ import annotations
 
@@ -117,9 +119,15 @@ def activate(directory: Path, policy: Policy, sink: AuditSink, actor: str, confi
         override = _reason(override_reason, True)
     else:
         raise _bad(frm, "activate")
+    # one active version per name: the others go first (that only narrows exposure), with their installed copies
+    deactivated = [
+        {"input_sha256": other.name, **deactivate(other, sink, actor)}
+        for other in registry.same_name(directory)
+        if current_state(other) == "active"
+    ]
     _audit(sink, "skill.activated", directory, actor, frm, "active", "OVERRIDE" if override else None, {"override_reason": override} if override else None)
     entry = registry.append_lifecycle(directory, "active", actor_kind=actor, **({"override_reason": override} if override else {}))
-    return {"state": "active", "previous_state": frm, "entry": entry}
+    return {"state": "active", "previous_state": frm, "entry": entry, "deactivated": deactivated}
 
 
 def deactivate(directory: Path, sink: AuditSink, actor: str) -> dict[str, Any]:
