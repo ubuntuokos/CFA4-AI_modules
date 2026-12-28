@@ -5292,3 +5292,13 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Accept model licence	Modell-licenc elfogadása
 	Model licence accepted. Analysis continues with a warning.	A modell licence elfogadva. Az elemzés figyelmeztetéssel folytatódik.
 	Suggestion pending approval ({path}). Licence warning remains.	A javaslat jóváhagyásra vár ({path}). A licencfigyelmeztetés megmarad.
+	This computer	Ez a számítógép
+	unknown	ismeretlen
+	{total} GB, free amount unknown	{total} GB, a szabad mennyiség ismeretlen
+	{total} GB, {free} GB free	{total} GB, ebből {free} GB szabad
+	{n} threads	{n} szál
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU-memória: {memory}
+	shared system memory: {total} GB	megosztott rendszermemória: {total} GB
+	No device could be detected.	Nem sikerült eszközt észlelni.
+	Some hardware could not be read: the list may be incomplete.	A hardver egy része nem olvasható: a lista hiányos lehet.

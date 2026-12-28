@@ -5324,3 +5324,13 @@ export.summary	Medium	Media
 	Accept model licence	Aceptar la licencia del modelo
 	Model licence accepted. Analysis continues with a warning.	Licencia del modelo aceptada. El análisis continúa con una advertencia.
 	Suggestion pending approval ({path}). Licence warning remains.	Sugerencia pendiente de aprobación ({path}). La advertencia de licencia permanece.
+	This computer	Este equipo
+	unknown	desconocido
+	{total} GB, free amount unknown	{total} GB, cantidad libre desconocida
+	{total} GB, {free} GB free	{total} GB, {free} GB libres
+	{n} threads	{n} hilos
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	Memoria de GPU: {memory}
+	shared system memory: {total} GB	memoria compartida del sistema: {total} GB
+	No device could be detected.	No se pudo detectar ningún dispositivo.
+	Some hardware could not be read: the list may be incomplete.	No se pudo leer parte del hardware: la lista puede estar incompleta.

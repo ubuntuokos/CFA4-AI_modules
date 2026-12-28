@@ -5313,3 +5313,13 @@ skills.error	SKILL_UNKNOWN_ID	この ID のスキルはレジストリにあり�
 	Accept model licence	モデルのライセンスを承諾
 	Model licence accepted. Analysis continues with a warning.	モデルのライセンスを承諾しました。解析は警告付きで続行します。
 	Suggestion pending approval ({path}). Licence warning remains.	提案は承認待ちです（{path}）。ライセンス警告は残ります。
+	This computer	このコンピューター
+	unknown	不明
+	{total} GB, free amount unknown	{total} GB、空き容量不明
+	{total} GB, {free} GB free	{total} GB、空き {free} GB
+	{n} threads	{n} スレッド
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU メモリ: {memory}
+	shared system memory: {total} GB	共有システムメモリ: {total} GB
+	No device could be detected.	デバイスを検出できませんでした。
+	Some hardware could not be read: the list may be incomplete.	一部のハードウェアを読み取れませんでした。一覧が不完全な可能性があります。
