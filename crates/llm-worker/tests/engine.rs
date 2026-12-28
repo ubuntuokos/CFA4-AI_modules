@@ -19,6 +19,7 @@ key = os.environ.get("LLAMA_API_KEY", "")
 assert "--no-webui" in args
 assert args[args.index("--cache-ram") + 1] == "0"
 assert os.environ.get("LLAMA_RESUME") == "0"
+assert os.environ.get("OMP_WAIT_POLICY") == "PASSIVE"
 if mode == "startcrash":
     sys.stderr.write("boom: unknown argument\n"); sys.exit(3)
 if mode == "startoom":
