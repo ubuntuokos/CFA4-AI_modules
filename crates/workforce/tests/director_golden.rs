@@ -253,6 +253,12 @@ fn ai_specialist_step_uses_ai_job_port_with_manifest_id_only() {
     assert_eq!(ai.submitted[0].agent_manifest_id, "assistant");
     assert_eq!(ai.submitted[0].handoff_depth, 1);
     assert!(!ai.submitted[0].human_only);
+    assert_eq!(ai.submitted[0].capability, "audio.cleanup");
+    assert_eq!(ai.submitted[0].implementation, bundle.bindings[0].decision.selected.as_ref().map(|s| s.provider_id.clone()).unwrap_or_default());
+    assert_eq!(
+        (ai.submitted[0].job_class.as_deref(), ai.submitted[0].seed, ai.submitted[0].device, ai.submitted[0].language.as_deref()),
+        (None, None, None, None)
+    );
 }
 
 #[test]

@@ -16,6 +16,7 @@
 //! - Languages come from the worker manifest only, lower-cased and limited to the supported codes; a tag outside
 //!   the supported list is dropped, never widened.
 
+pub mod ai_job;
 pub mod snapshots;
 
 use std::collections::BTreeSet;
@@ -95,6 +96,12 @@ struct MapEntry {
     #[serde(default)]
     #[allow(dead_code)]
     aliases: Vec<String>,
+}
+
+/// The first alias of a canonical capability id in the packaged map: the lower-case name `AiJobSpec` accepts.
+pub(crate) fn first_alias(id: &str) -> Option<String> {
+    let map: CapabilityMap = toml::from_str(CAPABILITY_MAP).ok()?;
+    map.capability.iter().find(|entry| entry.id == id).and_then(|entry| entry.aliases.first().cloned())
 }
 
 fn bounded(what: &'static str, text: &str) -> Result<(), ProjectError> {
