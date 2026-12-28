@@ -45,11 +45,13 @@ def verdict_text(verdict: Any) -> str:
         return tr("Not applicable (not a language model).")
     if isinstance(verdict, dict) and isinstance(verdict.get("Fit"), dict):
         f = verdict["Fit"]
+        # no speed for a file llmfit does not list, until it is measured
+        speed = f.get("est_tokens_per_s", 0.0)
         return fmt(
             "{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB",
             fit=f.get("fit", "?"),
             mode=f.get("mode", "?"),
-            tps=round(float(f.get("est_tokens_per_s", 0.0)), 1),
+            tps="?" if speed is None else round(float(speed), 1),
             mem=round(float(f.get("memory_required_gb", 0.0)), 1),
         )
     return tr("Unknown model: no verdict.")

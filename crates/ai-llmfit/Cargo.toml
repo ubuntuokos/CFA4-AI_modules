@@ -12,3 +12,4 @@ workspace = true
 [dependencies]
 llmfit-core = "=1.1.26"
 serde = { workspace = true }
+serde_json = { workspace = true }

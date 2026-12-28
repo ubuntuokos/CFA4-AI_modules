@@ -268,3 +268,9 @@ def test_installed_without_database_says_so(app: Any) -> None:
     w = FakeWindow()
     d = ModelManagerDialog(w, w)
     assert d.installed_list.count() == 0 and "PostgreSQL" in d.installed_info.text()
+
+
+def test_verdict_text_without_a_speed() -> None:
+    text = verdict_text({"Fit": {"fit": "Good", "mode": "Gpu", "est_tokens_per_s": None, "memory_required_gb": 3.0}})
+    assert "?" in text
+    assert "3.0" in text
