@@ -25,6 +25,7 @@ cfa4-av1 = { path = "../crates/av1" }
 cfa4-avi = { path = "../crates/avi" }
 cfa4-captions = { path = "../crates/captions" }
 cfa4-cfb = { path = "../crates/cfb" }
+cfa4-ai-models = { path = "../crates/ai-models" }
 cfa4-ai-provider-nvidia = { path = "../crates/ai-provider-nvidia" }
 cfa4-ai-service = { path = "../crates/ai-service" }
 cfa4-ai-model-registry = { path = "../crates/ai-model-registry" }
@@ -769,6 +770,13 @@ bench = false
 [[bin]]
 name = "ai_service_request"
 path = "fuzz_targets/ai_service_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gguf"
+path = "fuzz_targets/gguf.rs"
 test = false
 doc = false
 bench = false
