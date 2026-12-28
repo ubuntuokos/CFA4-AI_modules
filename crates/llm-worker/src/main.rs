@@ -5,8 +5,6 @@
 //! `CFA4_LLAMA_SERVER_VULKAN` (the engine built with Vulkan, optional; used when the host asks for a GPU,
 //! without it a GPU load starts `CFA4_LLAMA_SERVER` for CUDA),
 //! `GGML_VK_VISIBLE_DEVICES` (the cards the host allows; its GPU numbers count within this list),
-//! `CFA4_LLAMA_SERVER_VULKAN` (the engine built with Vulkan, optional; used when the host asks for a GPU),
-//! `GGML_VK_VISIBLE_DEVICES` (the cards the host allows; its GPU numbers count within this list),
 //! `CFA4_LLM_THREADS` (CPU threads from the host's reservation, default 4),
 //! `CFA4_LLM_CONTEXT` (tokens, default 8192), `CFA4_LLM_LOAD_TIMEOUT_S` (default 600) and
 //! `XDG_RUNTIME_DIR` (where the engine's private socket directory goes).
@@ -26,9 +24,8 @@ fn env_number(name: &str, default: u32, range: std::ops::RangeInclusive<u32>) ->
 
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
-    let first = args.next();
-    if first.as_ref().is_some_and(|a| a == confine::CONFINE_ARG || a == confine::CONFINE_GPU_ARG) {
-        return confine::run(first.is_some_and(|a| a == confine::CONFINE_GPU_ARG), args);
+    if args.next().is_some_and(|a| a == confine::CONFINE_ARG) {
+        return confine::run(args);
     }
     let launcher = match std::env::current_exe() {
         Ok(p) => p,
@@ -58,8 +55,6 @@ fn main() -> ExitCode {
     let config = LlamaServerConfig {
         binary: std::env::var_os("CFA4_LLAMA_SERVER").map(PathBuf::from).unwrap_or_default(),
         launcher: Some(launcher),
-        gpu_binary: std::env::var_os("CFA4_LLAMA_SERVER_VULKAN").map(PathBuf::from),
-        vulkan_visible: std::env::var("GGML_VK_VISIBLE_DEVICES").ok(),
         gpu_binary: std::env::var_os("CFA4_LLAMA_SERVER_VULKAN").map(PathBuf::from),
         vulkan_visible: std::env::var("GGML_VK_VISIBLE_DEVICES").ok(),
         runtime_dir: std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from),
