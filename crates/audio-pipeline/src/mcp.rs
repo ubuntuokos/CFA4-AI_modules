@@ -69,7 +69,7 @@ impl AudioMcpCatalog {
             "audio.separate",
             "audio.denoise",
             "audio.conlang.synthesize",
-            "voice.render",
+            "audio.voice_studio.render",
         ];
         let consent = ["audio.voice_clone.execute", "audio.voice_conversion.execute"];
         let human = ["audio.voice_consent.grant", "audio.voice_consent.revoke", "audio.model.download", "audio.model.install", "audio.license.accept"];

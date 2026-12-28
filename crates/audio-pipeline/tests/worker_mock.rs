@@ -7,10 +7,7 @@ use cfa4_ai_jobs::{InMemoryProvenanceStore, ProvenanceStore};
 use cfa4_ai_models::{P0_PIPER_HU_ID, P0_SILERO_ID, P0_WHISPER_ID};
 use cfa4_ai_runtime_api::{BackendKind, InferenceRuntime, RuntimeConfig};
 use cfa4_audio_pipeline::{ModelRef, PipelineCtx, detect_voice, synthesize, transcribe};
-
-mod common;
 use cfa4_audiocpp_adapter::{AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, AudioRuntime, AudioRuntimeConfig, HardwareSnapshot, WorkerBackend};
-use common::{MockPiper, MockSilero, P0Route};
 use tokio_util::sync::CancellationToken;
 
 fn worker_bin() -> PathBuf {
@@ -50,7 +47,7 @@ async fn mock_worker_asr_vad_tts_round_trip() {
     let shm = tempfile::tempdir().unwrap();
     let whisper = placeholder(shm.path(), "whisper.bin");
     let silero = placeholder(shm.path(), "silero.onnx");
-    let piper_path = placeholder(shm.path(), "imre.onnx");
+    let piper = placeholder(shm.path(), "imre.onnx");
     let rt = AudioRuntime::new(AudioRuntimeConfig {
         worker_bin: bin,
         backend: WorkerBackend::Mock,
@@ -63,15 +60,12 @@ async fn mock_worker_asr_vad_tts_round_trip() {
     rt.start(runtime_config()).await.unwrap();
     rt.register_local_path(P0_WHISPER_ID.into(), whisper.clone()).await.unwrap();
     rt.register_local_path(P0_SILERO_ID.into(), silero.clone()).await.unwrap();
-    rt.register_local_path(P0_PIPER_HU_ID.into(), piper_path.clone()).await.unwrap();
+    rt.register_local_path(P0_PIPER_HU_ID.into(), piper.clone()).await.unwrap();
     rt.load_model(&P0_WHISPER_ID.into(), None, CancellationToken::new()).await.unwrap();
     rt.load_model(&P0_SILERO_ID.into(), None, CancellationToken::new()).await.unwrap();
     rt.load_model(&P0_PIPER_HU_ID.into(), None, CancellationToken::new()).await.unwrap();
 
     let store = InMemoryProvenanceStore::new();
-    let route = P0Route;
-    let piper = MockPiper::new();
-    let silero_eng = MockSilero;
     let ctx = PipelineCtx {
         runtime: &rt,
         store: &store,
@@ -79,9 +73,6 @@ async fn mock_worker_asr_vad_tts_round_trip() {
         shm_dir: shm.path(),
         runtime_version: "audio-worker",
         backend: "mock",
-        route: &route,
-        piper: &piper,
-        silero: &silero_eng,
     };
     let pcm: Vec<f32> = (0..16_000).map(|i| ((i as f32) * 0.02).sin() * 0.3).collect();
     let asr = transcribe(
@@ -119,7 +110,7 @@ async fn mock_worker_asr_vad_tts_round_trip() {
         "job-w-tts",
         "hu",
         "Az ősz 2026. december 5.",
-        &ModelRef { model_id: P0_PIPER_HU_ID.into(), model_version: "a60bfb1".into(), path: piper_path },
+        &ModelRef { model_id: P0_PIPER_HU_ID.into(), model_version: "a60bfb1".into(), path: piper },
         CancellationToken::new(),
     )
     .await

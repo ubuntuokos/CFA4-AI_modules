@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use cfa4_ai_jobs::prepare::RoutePort;
 use cfa4_ai_jobs::{AudioCapability, AudioJobProvenance, ProvenanceStore};
 use cfa4_ai_models::{P0_KOKORO_ID, P0_PIPER_HU_ID, P0_SILERO_ID, P0_WHISPER_ID, refuse_auto_download};
 use cfa4_ai_runtime_api::{
@@ -18,11 +17,8 @@ use crate::error::{PipelineError, Result};
 use crate::export::{to_mi_json, to_srt, to_webvtt};
 use crate::hash::{sha256_hex, sha256_pcm};
 use crate::lang::NY4_ASR_HOST;
-use crate::piper::PiperSynth;
-use crate::route::{self, CAP_ASR, CAP_VAD};
 use crate::segment::{MiPayload, SegmentKind, SpeechSegment, pcm_duration_ticks, samples_to_tick};
 use crate::tts::{prepare_hungarian, refuse_kokoro_hungarian, select_engine};
-use crate::vad::SileroVadEngine;
 
 /// Shared run context. The runtime is already started; this crate never downloads.
 pub struct PipelineCtx<'a> {
@@ -32,12 +28,6 @@ pub struct PipelineCtx<'a> {
     pub shm_dir: &'a Path,
     pub runtime_version: &'a str,
     pub backend: &'a str,
-    /// Model choice (`ai.route.explain` / `ai.route.prefer`). No separate audio selector.
-    pub route: &'a dyn RoutePort,
-    /// Existing ort Piper worker (K3). Hungarian TTS does not use `runtime`.
-    pub piper: &'a dyn PiperSynth,
-    /// Existing tract Silero path (K3). VAD does not use `runtime`.
-    pub silero: &'a dyn SileroVadEngine,
 }
 
 /// User-installed local model. The path must already exist (R4.7).
@@ -176,7 +166,6 @@ pub async fn transcribe(
     if model.model_id != P0_WHISPER_ID && !model.model_id.starts_with("whisper/") {
         return Err(PipelineError::Invalid("ASR model is not a Whisper P0 id"));
     }
-    route::require_model(ctx.route, CAP_ASR, &model.model_id).await?;
     if pcm.is_empty() {
         return Err(PipelineError::Invalid("asr pcm is empty"));
     }
@@ -261,30 +250,42 @@ pub async fn detect_voice(
     if pcm.is_empty() {
         return Err(PipelineError::Invalid("vad pcm is empty"));
     }
-    if cancel.is_cancelled() {
-        return Err(PipelineError::Runtime("vad cancelled".into()));
-    }
-    route::require_model(ctx.route, CAP_VAD, &model.model_id).await?;
-    if !route::is_silero(&model.model_id) {
-        return Err(PipelineError::Invalid("VAD model is not Silero"));
-    }
     let source = sha256_pcm(pcm);
-    let spans = ctx.silero.detect(&model.path, pcm, sample_rate, channels).await?;
+    let shm = shm_name(job_id, "vad");
+    write_pcm(ctx.shm_dir, &shm, pcm, sample_rate, channels).map_err(|e| PipelineError::Runtime(e.to_string()))?;
+    let request = InferenceRequest {
+        job_id: job_id.to_owned(),
+        model_id: model.model_id.clone(),
+        task: InferenceTask::AudioVad,
+        input: InferenceInput::Structured { payload: json!({"shm": shm}) },
+        options: options(),
+        device_preference: DevicePreference::Auto,
+        resource_policy: ResourcePolicy::Balanced,
+        deadline_ms: None,
+        trace_id: job_id.to_owned(),
+    };
+    let response = ctx.runtime.submit(request, cancel).await.map_err(|e| PipelineError::Runtime(e.to_string()))?;
+    let (_text, meta) = mixed(&response.output);
+    let result = result_json(&meta);
     let mut segments = Vec::new();
-    for (i, span) in spans.iter().enumerate() {
-        if span.end_sample <= span.start_sample {
-            continue;
+    if let Some(arr) = result.get("segments").and_then(|v| v.as_array()) {
+        for (i, seg) in arr.iter().enumerate() {
+            let start = seg.get("start_sample").and_then(|v| v.as_i64()).unwrap_or(0);
+            let end = seg.get("end_sample").and_then(|v| v.as_i64()).unwrap_or(0);
+            if end <= start {
+                continue;
+            }
+            segments.push(SpeechSegment {
+                id: format!("vad-{i}"),
+                kind: SegmentKind::Vad,
+                start_tick: samples_to_tick(start, sample_rate)?.0,
+                end_tick: samples_to_tick(end, sample_rate)?.0,
+                language: String::new(),
+                text: String::new(),
+                source_sha256: source.clone(),
+                provenance_id: job_id.to_owned(),
+            });
         }
-        segments.push(SpeechSegment {
-            id: format!("vad-{i}"),
-            kind: SegmentKind::Vad,
-            start_tick: samples_to_tick(span.start_sample, sample_rate)?.0,
-            end_tick: samples_to_tick(span.end_sample, sample_rate)?.0,
-            language: String::new(),
-            text: String::new(),
-            source_sha256: source.clone(),
-            provenance_id: job_id.to_owned(),
-        });
     }
     let output_sha = sha256_hex(format!("vad:{}", segments.len()).as_bytes());
     let provenance = write_provenance(ctx, job_id, AudioCapability::AudioVad, model, &source, &output_sha, sample_rate, channels, "")?;
@@ -303,8 +304,8 @@ pub async fn synthesize(
     admit(ctx)?;
     require_model(model)?;
     refuse_kokoro_hungarian(&model.model_id, language)?;
-    let choice = select_engine(ctx.route, language).await?;
-    if model.model_id != choice.model_id && !route::family_match_tts(&model.model_id, choice.model_id) {
+    let choice = select_engine(language)?;
+    if model.model_id != choice.model_id {
         return Err(PipelineError::Invalid("tts model does not match the language engine"));
     }
     let spoken = if choice.language == "hu" { prepare_hungarian(text)? } else { text.trim().to_string() };
@@ -312,39 +313,32 @@ pub async fn synthesize(
         return Err(PipelineError::Invalid("tts text is empty"));
     }
     let source = sha256_hex(text.as_bytes());
-    let (sample_rate, channels, frames_i, output_sha) = if route::is_piper(&model.model_id) || choice.language == "hu" {
-        let audio = ctx.piper.speak(job_id, model, &spoken, cancel).await?;
-        let frames_i = i64::try_from(audio.pcm.len()).unwrap_or(0);
-        (audio.sample_rate, 1u16, frames_i, sha256_pcm(&audio.pcm))
-    } else {
-        let request = InferenceRequest {
-            job_id: job_id.to_owned(),
-            model_id: model.model_id.clone(),
-            task: InferenceTask::AudioTts,
-            input: InferenceInput::Structured { payload: json!({"text": spoken, "language": choice.language}) },
-            options: options(),
-            device_preference: DevicePreference::Auto,
-            resource_policy: ResourcePolicy::Balanced,
-            deadline_ms: None,
-            trace_id: job_id.to_owned(),
-        };
-        let response = ctx.runtime.submit(request, cancel).await.map_err(|e| PipelineError::Runtime(e.to_string()))?;
-        let (_out_text, meta) = mixed(&response.output);
-        let sample_rate = meta.get("sample_rate").and_then(|v| v.as_u64()).and_then(|n| u32::try_from(n).ok()).unwrap_or(48_000);
-        let channels = meta.get("channels").and_then(|v| v.as_u64()).and_then(|n| u16::try_from(n).ok()).unwrap_or(1);
-        let frames = meta.get("frames").and_then(|v| v.as_u64()).unwrap_or(0);
-        let frames_i = i64::try_from(frames).unwrap_or(0);
-        let output_sha = if let Some(name) = meta.get("shm").and_then(|v| v.as_str()) {
-            match cfa4_audiocpp_adapter::read_pcm(ctx.shm_dir, name) {
-                Ok((pcm, _)) => sha256_pcm(&pcm),
-                Err(_) => sha256_hex(spoken.as_bytes()),
-            }
-        } else {
-            sha256_hex(spoken.as_bytes())
-        };
-        (sample_rate, channels, frames_i, output_sha)
+    let request = InferenceRequest {
+        job_id: job_id.to_owned(),
+        model_id: model.model_id.clone(),
+        task: InferenceTask::AudioTts,
+        input: InferenceInput::Structured { payload: json!({"text": spoken, "language": choice.language}) },
+        options: options(),
+        device_preference: DevicePreference::Auto,
+        resource_policy: ResourcePolicy::Balanced,
+        deadline_ms: None,
+        trace_id: job_id.to_owned(),
     };
+    let response = ctx.runtime.submit(request, cancel).await.map_err(|e| PipelineError::Runtime(e.to_string()))?;
+    let (_out_text, meta) = mixed(&response.output);
+    let sample_rate = meta.get("sample_rate").and_then(|v| v.as_u64()).and_then(|n| u32::try_from(n).ok()).unwrap_or(48_000);
+    let channels = meta.get("channels").and_then(|v| v.as_u64()).and_then(|n| u16::try_from(n).ok()).unwrap_or(1);
+    let frames = meta.get("frames").and_then(|v| v.as_u64()).unwrap_or(0);
+    let frames_i = i64::try_from(frames).unwrap_or(0);
     let end = if frames_i > 0 { samples_to_tick(frames_i, sample_rate)? } else { samples_to_tick(1, sample_rate)? };
+    let output_sha = if let Some(name) = meta.get("shm").and_then(|v| v.as_str()) {
+        match cfa4_audiocpp_adapter::read_pcm(ctx.shm_dir, name) {
+            Ok((pcm, _)) => sha256_pcm(&pcm),
+            Err(_) => sha256_hex(spoken.as_bytes()),
+        }
+    } else {
+        sha256_hex(spoken.as_bytes())
+    };
     let provenance = write_provenance(ctx, job_id, AudioCapability::AudioTts, model, &source, &output_sha, sample_rate, channels.max(1), choice.language)?;
     let segments = vec![SpeechSegment {
         id: "tts-0".into(),
