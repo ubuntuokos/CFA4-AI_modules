@@ -12,6 +12,8 @@
 
 use std::path::Path;
 
+use sha2::Digest;
+
 use crate::models::{self, ModelFile, ModelInfo};
 
 #[cfg(feature = "silero")]
@@ -49,6 +51,32 @@ pub fn installed(models_dir: &Path) -> bool {
     models::installed(models_dir, &MODEL)
 }
 
+/// True when `path` is the pinned Silero ONNX (size and SHA-256). Does not download.
+pub fn file_matches_pin(path: &Path) -> bool {
+    models_file_ok(path)
+}
+
+fn models_file_ok(path: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else { return false };
+    if !meta.is_file() || meta.len() != FILE.size {
+        return false;
+    }
+    let Ok(mut input) = std::fs::File::open(path) else { return false };
+    let mut hasher = sha2::Sha256::new();
+    let mut buf = vec![0u8; 1 << 16];
+    loop {
+        match std::io::Read::read(&mut input, &mut buf) {
+            Ok(0) => break,
+            Ok(n) => hasher.update(buf.get(..n).unwrap_or_default()),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => return false,
+        }
+    }
+    let digest = hasher.finalize();
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    hex.eq_ignore_ascii_case(FILE.sha256)
+}
+
 /// Probability above which a window starts speech, and below which it ends (hysteresis).
 const START: f32 = 0.5;
 const END: f32 = 0.35;
@@ -73,7 +101,7 @@ mod infer {
 
     use tract_onnx::prelude::*;
 
-    use super::{FILE, MODEL, WINDOW, installed, voiced};
+    use super::{FILE, MODEL, WINDOW, installed, models_file_ok, voiced};
     use crate::{SpeechError, models};
 
     /// Samples of the previous window the model reads in front of each window.
@@ -128,6 +156,17 @@ mod infer {
                 return Err(SpeechError::NotInstalled(MODEL.id.into()));
             }
             Self::from_file(&models::model_dir(models_dir, &MODEL).join(FILE.name))
+        }
+
+        /// Load a user-supplied ONNX file after the pinned size and SHA-256 match. Never downloads.
+        pub fn load_file(path: &Path) -> Result<Self, SpeechError> {
+            if !path.is_file() {
+                return Err(SpeechError::NotInstalled(MODEL.id.into()));
+            }
+            if !models_file_ok(path) {
+                return Err(SpeechError::Model("silero-vad: the file is missing or its SHA-256 does not match the pinned model".into()));
+            }
+            Self::from_file(path)
         }
 
         fn from_file(path: &Path) -> Result<Self, SpeechError> {

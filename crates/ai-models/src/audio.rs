@@ -134,23 +134,6 @@ pub fn refuse_auto_download() -> Result<(), ModelError> {
     Err(ModelError::AutoDownloadRefused)
 }
 
-/// Picks the P0 TTS model for `language`. Hungarian selects Piper `hu_HU-imre`;
-/// Kokoro-82M is refused for `hu`.
-pub fn select_tts_model(language: &str) -> Result<&'static str, ModelError> {
-    let lang = language.trim().to_ascii_lowercase();
-    if lang.is_empty() {
-        return Err(ModelError::Invalid { field: "language", reason: "empty" });
-    }
-    if lang == "hu" || lang == "hu-hu" || lang == "hu_hu" {
-        return Ok(P0_PIPER_HU_ID);
-    }
-    let kokoro_ok = KOKORO_LANGS.iter().any(|l| *l == lang);
-    if kokoro_ok {
-        return Ok(P0_KOKORO_ID);
-    }
-    Err(ModelError::LanguageUnsupported(language.to_owned()))
-}
-
 /// Hashes `path` and requires an exact match with `expected`. A missing file or a
 /// missing/short hash is refused.
 pub fn verify_sha256(path: &Path, expected: Option<&str>) -> Result<Sha256Hex, ModelError> {
@@ -303,15 +286,15 @@ mod tests {
     }
 
     #[test]
-    fn hungarian_tts_selects_piper_and_rejects_kokoro() {
-        assert_eq!(select_tts_model("hu").unwrap(), P0_PIPER_HU_ID);
-        assert_eq!(select_tts_model("hu_HU").unwrap(), P0_PIPER_HU_ID);
-        assert_ne!(select_tts_model("hu").unwrap(), P0_KOKORO_ID);
+    fn hungarian_tts_coverage_is_piper_and_kokoro_has_no_hu() {
         let cov = p0_language_coverage();
+        let piper = cov.iter().find(|c| c.model_id == P0_PIPER_HU_ID).unwrap();
+        assert!(piper.hu_supported);
+        assert!(piper.languages.contains(&"hu"));
         let kokoro = cov.iter().find(|c| c.model_id == P0_KOKORO_ID).unwrap();
         assert!(!kokoro.hu_supported);
         assert!(!kokoro.languages.contains(&"hu"));
-        assert_eq!(select_tts_model("en").unwrap(), P0_KOKORO_ID);
+        assert!(kokoro.languages.contains(&"en"));
     }
 
     #[test]

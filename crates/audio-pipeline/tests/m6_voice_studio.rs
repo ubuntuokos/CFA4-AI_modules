@@ -229,7 +229,7 @@ fn allowed_mcp_tools_are_audited_on_the_jcs_chain() {
         "audio.separate",
         "audio.denoise",
         "audio.conlang.synthesize",
-        "audio.voice_studio.render",
+        "voice.render",
     ] {
         let out = evaluate_mcp_call(ExecutionOrigin::Mcp, tool, &json!({"job_id": "j1"}), &ledger, &mut chain).unwrap();
         assert!(out.allowed);
@@ -237,4 +237,25 @@ fn allowed_mcp_tools_are_audited_on_the_jcs_chain() {
     }
     chain.verify_chain().unwrap();
     assert_eq!(chain.entries().len(), 9);
+}
+
+#[test]
+fn voice_studio_mcp_entry_uses_vs0_voice_render() {
+    let catalog = cfa4_audio_pipeline::AudioMcpCatalog::new();
+    let tool = catalog.get("voice.render").expect("VS-0 voice.render");
+    assert!(!tool.human_only);
+    assert!(!tool.requires_consent);
+    assert!(catalog.get("audio.voice_studio.render").is_none());
+    assert!(catalog.get("audio.tts.synthesize").is_some());
+    assert!(catalog.get("audio.align.force").is_some());
+    for missing in ["voice.voices", "voice.preview", "voice.alignToTranscript"] {
+        assert!(catalog.get(missing).is_none(), "{missing} is not introduced in this catalog");
+    }
+
+    let ledger = VoiceConsentGate::new();
+    let mut chain = AudioMcpAuditChain::new();
+    let ok = evaluate_mcp_call(ExecutionOrigin::Mcp, "voice.render", &json!({"job_id": "j-vs0"}), &ledger, &mut chain).unwrap();
+    assert!(ok.allowed);
+    let err = evaluate_mcp_call(ExecutionOrigin::Mcp, "audio.voice_studio.render", &json!({"job_id": "j-old"}), &ledger, &mut chain).unwrap_err();
+    assert!(matches!(err, McpGateError::UnknownTool(_)));
 }

@@ -22,15 +22,18 @@ cfa4-captions = { workspace = true }
 cfa4-mi = { workspace = true }
 cfa4-time = { workspace = true }
 cfa4-tts-text = { workspace = true }
+cfa4-speech = { workspace = true, features = ["silero"] }
+cfa4-ai-protocol = { workspace = true }
+async-trait = "0.1.92"
 chrono = { workspace = true, features = ["clock"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.11"
 thiserror = { workspace = true }
+tokio = { version = "1.54.1", features = ["sync", "rt", "time", "macros", "rt-multi-thread"] }
 tokio-util = { version = "0.7.19", default-features = false }
 
 [dev-dependencies]
-async-trait = "0.1.92"
 cfa4-audio-runtime-worker = { workspace = true }
 tempfile = "3.27"
 tokio = { version = "1.54.1", features = ["sync", "rt", "time", "macros", "rt-multi-thread"] }
