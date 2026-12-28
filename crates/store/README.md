@@ -9,7 +9,7 @@ socket operating-system I/O: a Unix-domain socket to PostgreSQL.
 - **`Store::connect`:** opens the pool and checks one connection. A missing server is
   `StoreError::Unavailable` with code `DB_SERVER_MISSING`; a refused or timed-out connection is
   `DB_SERVER_STOPPED`. The hint points at `cfa4-db-setup`. Editing, playback and saving never need it.
-- **`cfa4-db-setup`:** idempotent root command. It creates the PostgreSQL 18 cluster `cfa4` (never
+- **`cfa4-db-setup`:** idempotent root command. It creates the PostgreSQL cluster `cfa4` on the newest installed major version from 18 up (an existing `cfa4` cluster on any major from 18 up is reused, never upgraded) (never
   the default cluster), listens on a Unix socket only, writes the `cfa4map` peer map (OS user →
   `cfa4_login`) and records the assigned port in `<config dir>/cfa4/db.toml`. A second run changes
   nothing. `StoreConfig::load` reads that file; the login role defaults to `cfa4_login`.

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
 use cfa4_store::ErrorCode;
-use cfa4_store::setup::{PG_MAJOR, SetupOptions};
+use cfa4_store::setup::{PG_MIN_MAJOR, SetupOptions};
 
 fn main() -> ExitCode {
     match run() {
@@ -24,9 +24,12 @@ fn run() -> Result<(), ExitCode> {
     match cfa4_store::setup::run(&options) {
         Ok(report) => {
             println!("changed={}", report.changed);
+            println!("major={}", report.major);
+            if let Some(newer) = report.newer_installed {
+                println!("newer_installed={newer} (not upgraded; see CFA4-DATA-PG-001 5.7)");
+            }
             println!("port={}", report.port);
             println!("config={}", report.config_path.display());
-            println!("server={PG_MAJOR}");
             Ok(())
         }
         Err(error) => {
@@ -55,7 +58,7 @@ fn options_from_args() -> Result<SetupOptions, cfa4_store::setup::SetupError> {
                 println!(
                     "cfa4-db-setup --config-dir DIR --os-user NAME\n\
                      \n\
-                     Create or reuse the PostgreSQL {PG_MAJOR} cluster named cfa4 (never the default\n\
+                     Create or reuse the PostgreSQL ({PG_MIN_MAJOR} or newer) cluster named cfa4 (never the default\n\
                      cluster). Unix socket only, peer map cfa4map, roles from the CFA4 role model.\n\
                      Writes <config dir>/cfa4/db.toml with the port the cluster was given.\n\
                      A second run changes nothing. Must run as root."
