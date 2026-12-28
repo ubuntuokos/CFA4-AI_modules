@@ -3,6 +3,7 @@
 //! | command | what it does |
 //! |---|---|
 //! | `models.stores` | the model stores the user chose (root, free space) and the XDG path offered only as a suggestion |
+//! | `models.history` | the state changes PostgreSQL recorded, newest first |
 //! | `models.installed` | the models PostgreSQL records, with their files and the stores that hold them |
 //! | `models.chooseStore` | adds a store the user chose (must exist, be writable and have room); creates only the three areas under it |
 //! | `models.moveModel` | moves one stored model from one store to another, on the user's explicit command only |
@@ -69,6 +70,19 @@ pub struct InstalledModel {
     pub files: Vec<InstalledFile>,
 }
 
+/// One recorded state change of a model, as the database knows it.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelChange {
+    pub id: String,
+    /// `None` for the first record of the model.
+    pub from_state: Option<String>,
+    pub to_state: String,
+    pub reason: String,
+    /// Seconds since the Unix epoch.
+    pub at: i64,
+}
+
 /// The persistent copy of the model manager's state (plan §12.3). The application wires in
 /// PostgreSQL (`cfa4-ai-store`, L5). The preferences stay the fallback: a failed write is reported
 /// by the implementation and never fails the user's command.
@@ -86,6 +100,10 @@ pub trait ModelJournal: Send + Sync {
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str);
     /// The models the database records (not the removed ones).
     fn list(&self) -> std::result::Result<Vec<InstalledModel>, String>;
+    /// The latest state changes, newest first. Default: the database cannot answer.
+    fn history(&self) -> std::result::Result<Vec<ModelChange>, String> {
+        Err("this model journal keeps no history".to_owned())
+    }
     /// The models the database links to `capability` (`ai.model_use`), every revision one entry
     /// (not the removed ones). Default: the database cannot answer.
     fn for_capability(&self, _capability: &str) -> std::result::Result<Vec<InstalledModel>, String> {
@@ -187,6 +205,15 @@ fn installed(s: &mut Session, _: &Value) -> Result<Value> {
     };
     let models = j.list().map_err(|e| bad("models.installed", e))?;
     Ok(json!({"database": true, "models": models}))
+}
+
+/// The recorded state changes (plan MM-F4, History). Without the database there is none.
+fn history(s: &mut Session, _: &Value) -> Result<Value> {
+    let Some(j) = &s.model_journal else {
+        return Ok(json!({"database": false, "events": []}));
+    };
+    let events = j.history().map_err(|e| bad("models.history", e))?;
+    Ok(json!({"database": true, "events": events}))
 }
 
 fn choose(s: &mut Session, p: &Value) -> Result<Value> {
@@ -386,6 +413,7 @@ pub fn commands() -> Vec<CommandSpec> {
     vec![
         q("models.stores", "Model Stores", "{}", list),
         q("models.installed", "Installed Models", "{}", installed),
+        q("models.history", "Model History", "{}", history),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),
         q("models.moveModel", "Move Model Between Stores", r#"{"hash":sha256,"from":int,"to":int}"#, move_cmd),
         q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"wait":bool=false}"#, download),

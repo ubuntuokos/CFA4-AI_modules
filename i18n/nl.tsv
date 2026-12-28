@@ -5301,3 +5301,11 @@ skills.error	SKILL_UNKNOWN_ID	Er is geen skill met deze id in het register.
 	Accept model licence	Modellicentie aanvaarden
 	Model licence accepted. Analysis continues with a warning.	Modellicentie aanvaard. De analyse gaat verder met een waarschuwing.
 	Suggestion pending approval ({path}). Licence warning remains.	Suggestie wacht op goedkeuring ({path}). De licentiewaarschuwing blijft staan.
+	Discovered	Gevonden
+	Installable	Installeerbaar
+	Approved	Goedgekeurd
+	Downloading	Downloaden
+	Verifying	Controleren
+	Removing	Verwijderen
+	No model changes recorded yet.	Nog geen modelwijzigingen vastgelegd.
+	The history needs the PostgreSQL database.	Voor de geschiedenis is de PostgreSQL-database nodig.

@@ -5303,3 +5303,11 @@ skills.error	SKILL_UNKNOWN_ID	Rekisterissä ei ole skilliä tällä tunnisteella
 	Accept model licence	Hyväksy mallin lisenssi
 	Model licence accepted. Analysis continues with a warning.	Mallin lisenssi hyväksytty. Analyysi jatkuu varoituksella.
 	Suggestion pending approval ({path}). Licence warning remains.	Ehdotus odottaa hyväksyntää ({path}). Lisenssivaroitus säilyy.
+	Discovered	Löydetty
+	Installable	Asennettavissa
+	Approved	Hyväksytty
+	Downloading	Ladataan
+	Verifying	Varmennetaan
+	Removing	Poistetaan
+	No model changes recorded yet.	Mallien muutoksia ei ole vielä kirjattu.
+	The history needs the PostgreSQL database.	Historia vaatii PostgreSQL-tietokannan.

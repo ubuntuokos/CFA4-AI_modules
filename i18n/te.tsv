@@ -5307,3 +5307,11 @@ skills.error	SKILL_UNKNOWN_ID	రిజిస్ట్రీలో ఈ ఐడె
 	Accept model licence	మోడల్ లైసెన్స్‌ను అంగీకరించు
 	Model licence accepted. Analysis continues with a warning.	మోడల్ లైసెన్స్ అంగీకరించబడింది. విశ్లేషణ హెచ్చరికతో కొనసాగుతుంది.
 	Suggestion pending approval ({path}). Licence warning remains.	సూచన ఆమోదం కోసం వేచి ఉంది ({path}). లైసెన్స్ హెచ్చరిక అలాగే ఉంటుంది.
+	Discovered	కనుగొనబడింది
+	Installable	ఇన్‌స్టాల్ చేయవచ్చు
+	Approved	ఆమోదించబడింది
+	Downloading	డౌన్‌లోడ్ అవుతోంది
+	Verifying	ధృవీకరిస్తోంది
+	Removing	తొలగిస్తోంది
+	No model changes recorded yet.	ఇంకా మోడల్ మార్పులు ఏవీ నమోదు కాలేదు.
+	The history needs the PostgreSQL database.	చరిత్రకు PostgreSQL డేటాబేస్ అవసరం.

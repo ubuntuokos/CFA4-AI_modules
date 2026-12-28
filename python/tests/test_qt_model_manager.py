@@ -28,6 +28,7 @@ class FakeEngine:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.stores: list[dict[str, Any]] = []
         self.installed: dict[str, Any] = {"database": False, "models": []}
+        self.history: Any = {"database": False, "events": []}
 
     def execute(
         self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
@@ -40,6 +41,8 @@ class FakeEngine:
             self.stores.append({"index": len(self.stores), "root": (params or {})["path"], "freeBytes": 5 * 1024**3})
         elif command == "models.installed":
             reply = self.installed
+        elif command == "models.history":
+            reply = self.history
         elif command == "models.fit":
             if (params or {}).get("model") == "bad":
                 if on_error:
@@ -140,7 +143,7 @@ def test_ui_state_round_trip(app: Any) -> None:
 def test_the_tabs_keep_catalog_downloads_installed_compatibility_and_storage_apart(app: Any) -> None:
     w = FakeWindow()
     d = ModelManagerDialog(w, w)
-    assert d.tabs.count() == 5
+    assert d.tabs.count() == 6
     storage = d.tabs.widget(4)
     assert storage is not None
     assert storage.findChild(QtWidgets.QListWidget, "modelManager.stores") is d.stores
@@ -268,3 +271,25 @@ def test_installed_without_database_says_so(app: Any) -> None:
     w = FakeWindow()
     d = ModelManagerDialog(w, w)
     assert d.installed_list.count() == 0 and "PostgreSQL" in d.installed_info.text()
+
+
+def test_history_lists_the_changes_and_says_why_it_is_empty(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    assert "PostgreSQL" in d.history_info.text()
+    w.engine.history = {"database": True, "events": []}
+    d.run_history()
+    assert "No model changes" in d.history_info.text()
+    w.engine.history = {
+        "database": True,
+        "events": [
+            {"id": "a/b@v2", "fromState": "discovered", "toState": "installed", "reason": "", "at": 1_800_000_000},
+            {"id": "a/b@v1", "fromState": None, "toState": "quarantined", "reason": "scan", "at": 10**30},
+            7,
+        ],
+    }
+    d.run_history()
+    lines = d.ui_state()["history"]
+    assert len(lines) == 2 and d.history_info.text() == ""
+    assert lines[0].startswith("2027-") and "a/b@v2  Discovered \u2192 Installed" in lines[0]
+    assert lines[1] == "a/b@v1  Quarantined  scan"

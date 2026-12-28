@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use cfa4_ai_models::{Acceptance, ModelRecord, ModelState, Scope};
 use cfa4_ai_store::{AiStore, Artifact, ModelLicense, NewModel};
-use cfa4_engine::models::{InstalledFile, InstalledModel, ModelJournal, SavedAcceptance, SavedModels};
+use cfa4_engine::models::{InstalledFile, InstalledModel, ModelChange, ModelJournal, SavedAcceptance, SavedModels};
 use cfa4_store::{Store, StoreConfig};
 
 /// Longest a user's command waits for the database.
@@ -23,6 +23,7 @@ enum Change {
     Moved(String, String, String),
     List(Sender<Result<Vec<InstalledModel>, String>>),
     ForCapability(String, Sender<Result<Vec<InstalledModel>, String>>),
+    History(Sender<Result<Vec<ModelChange>, String>>),
 }
 
 type Job = (Change, Sender<Result<(), String>>);
@@ -124,11 +125,19 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
         Change::List(answer) => {
             let _ = answer.send(list_models(ai).await);
         }
+        Change::History(answer) => {
+            let _ = answer.send(history(ai).await);
+        }
         Change::ForCapability(capability, answer) => {
             let _ = answer.send(models_for_capability(ai, &capability).await);
         }
     }
     Ok(())
+}
+
+async fn history(ai: &AiStore) -> Result<Vec<ModelChange>, String> {
+    let events = ai.recent_model_events().await.map_err(|e| e.to_string())?;
+    Ok(events.into_iter().map(|e| ModelChange { id: e.key, from_state: e.from_state, to_state: e.to_state, reason: e.reason, at: e.at }).collect())
 }
 
 async fn models_for_capability(ai: &AiStore, capability: &str) -> Result<Vec<InstalledModel>, String> {
@@ -227,6 +236,12 @@ impl ModelJournal for ModelMirror {
         let (answer_tx, answer_rx) = channel();
         let (reply_tx, _reply_rx) = channel();
         self.tx.send((Change::List(answer_tx), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
+        answer_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
+    }
+    fn history(&self) -> Result<Vec<ModelChange>, String> {
+        let (answer_tx, answer_rx) = channel();
+        let (reply_tx, _reply_rx) = channel();
+        self.tx.send((Change::History(answer_tx), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
         answer_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
     }
     fn for_capability(&self, capability: &str) -> Result<Vec<InstalledModel>, String> {

@@ -5309,3 +5309,11 @@ skills.error	SKILL_UNKNOWN_ID	Aucun skill avec cet identifiant dans le registre.
 	Accept model licence	Accepter la licence du modèle
 	Model licence accepted. Analysis continues with a warning.	Licence du modèle acceptée. L'analyse continue avec un avertissement.
 	Suggestion pending approval ({path}). Licence warning remains.	Suggestion en attente d'approbation ({path}). L'avertissement de licence demeure.
+	Discovered	Découvert
+	Installable	Installable
+	Approved	Approuvé
+	Downloading	Téléchargement
+	Verifying	Vérification
+	Removing	Suppression
+	No model changes recorded yet.	Aucune modification de modèle enregistrée pour le moment.
+	The history needs the PostgreSQL database.	L’historique nécessite la base de données PostgreSQL.

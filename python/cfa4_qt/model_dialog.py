@@ -11,6 +11,7 @@ Every widget has an automation id (``modelManager.*``) and the state is readable
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from PySide6.QtCore import QTimer
@@ -37,6 +38,7 @@ from .i18n import fmt, tr
 GIB = 1024**3
 # the label the engine gives a ``models.download`` job
 DOWNLOAD_PREFIX = "Download model "
+MAX_EVENTS = 1000  # what an engine sends is untrusted
 
 
 def verdict_text(verdict: Any) -> str:
@@ -58,6 +60,14 @@ def verdict_text(verdict: Any) -> str:
 def state_text(state: Any) -> str:
     """A recorded model state as a word; an unknown one is shown as it is."""
     words = {
+        "discovered": tr("Discovered"),
+        "installable": tr("Installable"),
+        "approved": tr("Approved"),
+        "acquiring": tr("Downloading"),
+        "paused": tr("Paused"),
+        "verifying": tr("Verifying"),
+        "removing": tr("Removing"),
+        "removed": tr("Removed"),
         "installed": tr("Installed"),
         "quarantined": tr("Quarantined"),
         "update_available": tr("Update available"),
@@ -66,6 +76,22 @@ def state_text(state: Any) -> str:
         "blocked": tr("Blocked"),
     }
     return words.get(str(state), str(state))
+
+
+def event_text(event: dict[str, Any]) -> str:
+    """One recorded state change as a line: local time, model, old and new state."""
+    at = event.get("at")
+    when = ""
+    if isinstance(at, int) and not isinstance(at, bool) and 0 <= at < 253_402_300_800:  # up to the year 9999
+        try:
+            when = datetime.fromtimestamp(at).strftime("%Y-%m-%d %H:%M")
+        except (OverflowError, OSError, ValueError):
+            when = ""
+    state = state_text(event.get("toState"))
+    if event.get("fromState") is not None:
+        state = f"{state_text(event['fromState'])} \u2192 {state}"
+    parts = [when, str(event.get("id") or ""), state, str(event.get("reason") or "")]
+    return "  ".join(p for p in parts if p)
 
 
 class ModelManagerDialog(QDialog):
@@ -175,6 +201,9 @@ class ModelManagerDialog(QDialog):
         self.tabs.addTab(installed_tab, tr("Installed"))
         self.tabs.addTab(fit_tab, tr("Compatibility"))
         self.tabs.addTab(storage_tab, tr("Storage"))
+        history_tab = QWidget()
+        self._build_history(history_tab)
+        self.tabs.addTab(history_tab, tr("History"))
 
         self.status = QLabel("")
         self.status.setObjectName("modelManager.status")
@@ -274,6 +303,42 @@ class ModelManagerDialog(QDialog):
         for s in self._stores:
             if roots and s.get("root") == roots[0]:
                 self.source.setCurrentIndex(self.source.findData(s.get("index")))
+
+    def _build_history(self, tab: QWidget) -> None:
+        """The recorded state changes (``models.history``), newest first. Read only."""
+        v = QVBoxLayout(tab)
+        self.history_list = QListWidget()
+        self.history_list.setObjectName("modelManager.history.list")
+        v.addWidget(self.history_list, 1)
+        self.history_info = QLabel("")
+        self.history_info.setObjectName("modelManager.history.info")
+        self.history_info.setWordWrap(True)
+        v.addWidget(self.history_info)
+        self.history_refresh = QPushButton(tr("Refresh"))
+        self.history_refresh.setObjectName("modelManager.history.refresh")
+        self.history_refresh.clicked.connect(self.run_history)
+        v.addWidget(self.history_refresh)
+
+    def run_history(self) -> None:
+        self.engine.execute("models.history", {}, on_reply=self._got_history, on_error=self._no_history)
+
+    def _no_history(self, message: str) -> None:
+        self.history_list.clear()
+        self.history_info.setText(message)
+
+    def _got_history(self, reply: Any, _blob: bytes | None) -> None:
+        r = reply if isinstance(reply, dict) else {}
+        events = r.get("events")
+        self.history_list.clear()
+        for e in (events if isinstance(events, list) else [])[:MAX_EVENTS]:
+            if isinstance(e, dict):
+                self.history_list.addItem(event_text(e))
+        if not r.get("database"):
+            self.history_info.setText(tr("The history needs the PostgreSQL database."))
+        elif self.history_list.count() == 0:
+            self.history_info.setText(tr("No model changes recorded yet."))
+        else:
+            self.history_info.setText("")
 
     def _build_downloads(self, tab: QWidget) -> None:
         """The download jobs of ``models.download`` (plan 6f, E2b): the lap only reads ``jobs.list`` and cancels with ``jobs.cancel``."""
@@ -389,6 +454,7 @@ class ModelManagerDialog(QDialog):
         self.engine.execute("models.stores", {}, on_reply=self._got_stores, on_error=self._failed)
         self.run_downloads_refresh()
         self.run_installed()
+        self.run_history()
 
     def _got_stores(self, reply: Any, _blob: bytes | None) -> None:
         reply = reply if isinstance(reply, dict) else {}
@@ -487,6 +553,7 @@ class ModelManagerDialog(QDialog):
             "catalogSearch": self.catalog_text.text(),
             "catalog": [str(e.get("upstreamId", "")) for e in self._catalog_rows],
             "installed": [str(r["model"].get("id", "")) for r in self._installed],
+            "history": [self.history_list.item(i).text() for i in range(self.history_list.count())],
         }
 
     def set_ui_state(self, patch: dict[str, Any]) -> None:

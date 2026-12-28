@@ -5303,3 +5303,11 @@ skills.error	SKILL_UNKNOWN_ID	Registris pole selle tunnusega skilli.
 	Accept model licence	Nõustu mudeli litsentsiga
 	Model licence accepted. Analysis continues with a warning.	Mudeli litsents on vastu võetud. Analüüs jätkub hoiatusega.
 	Suggestion pending approval ({path}). Licence warning remains.	Ettepanek ootab kinnitamist ({path}). Litsentsihoiatus jääb alles.
+	Discovered	Leitud
+	Installable	Paigaldatav
+	Approved	Heaks kiidetud
+	Downloading	Allalaadimine
+	Verifying	Kontrollimine
+	Removing	Eemaldamine
+	No model changes recorded yet.	Mudelite muudatusi pole veel salvestatud.
+	The history needs the PostgreSQL database.	Ajalugu vajab PostgreSQL-andmebaasi.

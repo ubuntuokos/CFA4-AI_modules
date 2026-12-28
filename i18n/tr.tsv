@@ -5302,3 +5302,11 @@ skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.
 	Accept model licence	Model lisansını kabul et
 	Model licence accepted. Analysis continues with a warning.	Model lisansı kabul edildi. Analiz bir uyarıyla devam eder.
 	Suggestion pending approval ({path}). Licence warning remains.	Öneri onay bekliyor ({path}). Lisans uyarısı duruyor.
+	Discovered	Keşfedildi
+	Installable	Kurulabilir
+	Approved	Onaylandı
+	Downloading	İndiriliyor
+	Verifying	Doğrulanıyor
+	Removing	Kaldırılıyor
+	No model changes recorded yet.	Henüz kayıtlı model değişikliği yok.
+	The history needs the PostgreSQL database.	Geçmiş için PostgreSQL veritabanı gerekir.

@@ -5304,3 +5304,11 @@ skills.error	SKILL_UNKNOWN_ID	Nessuno skill con questo identificatore nel regist
 	Accept model licence	Accetta la licenza del modello
 	Model licence accepted. Analysis continues with a warning.	Licenza del modello accettata. L'analisi continua con un avviso.
 	Suggestion pending approval ({path}). Licence warning remains.	Suggerimento in attesa di approvazione ({path}). L'avviso di licenza resta.
+	Discovered	Rilevato
+	Installable	Installabile
+	Approved	Approvato
+	Downloading	Download in corso
+	Verifying	Verifica in corso
+	Removing	Rimozione in corso
+	No model changes recorded yet.	Nessuna modifica dei modelli ancora registrata.
+	The history needs the PostgreSQL database.	La cronologia richiede il database PostgreSQL.

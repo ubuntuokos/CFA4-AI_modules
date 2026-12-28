@@ -5303,3 +5303,11 @@ skills.error	SKILL_UNKNOWN_ID	Der er ingen skill med det id i registret.
 	Accept model licence	Acceptér modellicens
 	Model licence accepted. Analysis continues with a warning.	Modellicensen er accepteret. Analysen fortsætter med en advarsel.
 	Suggestion pending approval ({path}). Licence warning remains.	Forslaget afventer godkendelse ({path}). Licensadvarslen forbliver.
+	Discovered	Fundet
+	Installable	Kan installeres
+	Approved	Godkendt
+	Downloading	Downloader
+	Verifying	Verificerer
+	Removing	Fjerner
+	No model changes recorded yet.	Der er endnu ikke registreret ændringer af modeller.
+	The history needs the PostgreSQL database.	Historikken kræver PostgreSQL-databasen.

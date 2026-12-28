@@ -5304,3 +5304,11 @@ skills.error	SKILL_UNKNOWN_ID	რეესტრში ამ იდენტი
 	Accept model licence	მოდელის ლიცენზიის მიღება
 	Model licence accepted. Analysis continues with a warning.	მოდელის ლიცენზია მიღებულია. ანალიზი გაფრთხილებით გრძელდება.
 	Suggestion pending approval ({path}). Licence warning remains.	წინადადება ელოდება დამტკიცებას ({path}). ლიცენზიის გაფრთხილება რჩება.
+	Discovered	აღმოჩენილი
+	Installable	დასაყენებლად ხელმისაწვდომი
+	Approved	დამტკიცებული
+	Downloading	ჩამოტვირთვა
+	Verifying	შემოწმება
+	Removing	წაშლა
+	No model changes recorded yet.	მოდელების ცვლილებები ჯერ არ არის ჩაწერილი.
+	The history needs the PostgreSQL database.	ისტორიას სჭირდება PostgreSQL მონაცემთა ბაზა.

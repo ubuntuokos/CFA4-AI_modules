@@ -219,6 +219,17 @@ pub struct ModelEvent {
     pub at: i64,
 }
 
+fn event_from(r: &Row) -> Result<ModelEvent, StoreError> {
+    let get = |e: tokio_postgres::Error| StoreError::Query { detail: e.to_string() };
+    Ok(ModelEvent {
+        key: r.try_get("model_key").map_err(get)?,
+        from_state: r.try_get("from_state").map_err(get)?,
+        to_state: r.try_get("to_state").map_err(get)?,
+        reason: r.try_get("reason").map_err(get)?,
+        at: r.try_get("at").map_err(get)?,
+    })
+}
+
 /// The longest stored model key: a 128-character id, `@`, a 128-character revision.
 pub const MAX_MODEL_KEY: usize = 257;
 
@@ -831,6 +842,14 @@ impl AiStore {
              license_dataset = EXCLUDED.license_dataset, license_code = EXCLUDED.license_code, license_dependencies = EXCLUDED.license_dependencies, \
              vram_mib = EXCLUDED.vram_mib, ram_mib = EXCLUDED.ram_mib, state = EXCLUDED.state, updated_at = now() RETURNING {MODEL_COLS}"
         );
+        // the state before this write, so that the history holds the first record and every change
+        let before: Option<String> = tx
+            .query_opt("SELECT state FROM ai.model WHERE model_key = $1 FOR UPDATE", &[&new.key])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?
+            .map(|r| r.try_get(0))
+            .transpose()
+            .map_err(|e| StoreError::Query { detail: e.to_string() })?;
         let row = tx
             .query_one(
                 &sql,
@@ -863,6 +882,11 @@ impl AiStore {
             )
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
+        }
+        if before.as_deref() != Some(new.state.as_str()) {
+            tx.execute("INSERT INTO ai.model_event (model_key, from_state, to_state, reason) VALUES ($1, $2, $3, '')", &[&new.key, &before, &new.state])
+                .await
+                .map_err(cfa4_store::ext::postgres_error)?;
         }
         tx.commit().await.map_err(cfa4_store::ext::postgres_error)?;
         model.model.artifacts = new.artifacts.clone();
@@ -961,6 +985,19 @@ impl AiStore {
         Ok(true)
     }
 
+    /// The latest state changes of all models, newest first (at most 1000).
+    pub async fn recent_model_events(&self) -> Result<Vec<ModelEvent>, StoreError> {
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT model_key, from_state, to_state, reason, extract(epoch FROM at)::bigint AS at FROM ai.model_event ORDER BY id DESC LIMIT $1",
+                &[&MAX_ROWS],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter().map(event_from).collect()
+    }
+
     /// The state history of a model key, oldest first (at most 1000).
     pub async fn model_events(&self, key: &str) -> Result<Vec<ModelEvent>, StoreError> {
         check_text("model key", key, 1, MAX_MODEL_KEY)?;
@@ -972,18 +1009,7 @@ impl AiStore {
             )
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
-        let get = |e: tokio_postgres::Error| StoreError::Query { detail: e.to_string() };
-        rows.iter()
-            .map(|r| {
-                Ok(ModelEvent {
-                    key: r.try_get("model_key").map_err(get)?,
-                    from_state: r.try_get("from_state").map_err(get)?,
-                    to_state: r.try_get("to_state").map_err(get)?,
-                    reason: r.try_get("reason").map_err(get)?,
-                    at: r.try_get("at").map_err(get)?,
-                })
-            })
-            .collect()
+        rows.iter().map(event_from).collect()
     }
 
     /// Change the state of a known model. `false`: unknown model.

@@ -5312,3 +5312,11 @@ skills.error	SKILL_UNKNOWN_ID	Tidak ada skill dengan ID itu di registri.
 	Accept model licence	Terima lisensi model
 	Model licence accepted. Analysis continues with a warning.	Lisensi model diterima. Analisis berlanjut dengan peringatan.
 	Suggestion pending approval ({path}). Licence warning remains.	Saran menunggu persetujuan ({path}). Peringatan lisensi tetap ada.
+	Discovered	Ditemukan
+	Installable	Dapat dipasang
+	Approved	Disetujui
+	Downloading	Mengunduh
+	Verifying	Memverifikasi
+	Removing	Menghapus
+	No model changes recorded yet.	Belum ada perubahan model yang dicatat.
+	The history needs the PostgreSQL database.	Riwayat memerlukan basis data PostgreSQL.

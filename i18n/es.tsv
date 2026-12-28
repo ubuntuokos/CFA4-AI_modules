@@ -5326,3 +5326,11 @@ export.summary	Medium	Media
 	Accept model licence	Aceptar la licencia del modelo
 	Model licence accepted. Analysis continues with a warning.	Licencia del modelo aceptada. El análisis continúa con una advertencia.
 	Suggestion pending approval ({path}). Licence warning remains.	Sugerencia pendiente de aprobación ({path}). La advertencia de licencia permanece.
+	Discovered	Descubierto
+	Installable	Instalable
+	Approved	Aprobado
+	Downloading	Descargando
+	Verifying	Verificando
+	Removing	Eliminando
+	No model changes recorded yet.	Aún no se han registrado cambios en los modelos.
+	The history needs the PostgreSQL database.	El historial necesita la base de datos PostgreSQL.

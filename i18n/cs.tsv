@@ -5301,3 +5301,11 @@ skills.error	SKILL_UNKNOWN_ID	V registru není skill s tímto identifikátorem.
 	Accept model licence	Přijmout licenci modelu
 	Model licence accepted. Analysis continues with a warning.	Licence modelu přijata. Analýza pokračuje s varováním.
 	Suggestion pending approval ({path}). Licence warning remains.	Návrh čeká na schválení ({path}). Varování k licenci zůstává.
+	Discovered	Nalezený
+	Installable	Lze nainstalovat
+	Approved	Schválený
+	Downloading	Stahování
+	Verifying	Ověřování
+	Removing	Odstraňování
+	No model changes recorded yet.	Zatím nejsou zaznamenány žádné změny modelů.
+	The history needs the PostgreSQL database.	Historie vyžaduje databázi PostgreSQL.

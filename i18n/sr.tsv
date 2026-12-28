@@ -5301,3 +5301,11 @@ skills.error	SKILL_UNKNOWN_ID	У регистру нема скила са ти�
 	Accept model licence	Прихвати лиценцу модела
 	Model licence accepted. Analysis continues with a warning.	Лиценца модела је прихваћена. Анализа се наставља уз упозорење.
 	Suggestion pending approval ({path}). Licence warning remains.	Предлог чека одобрење ({path}). Упозорење о лиценци остаје.
+	Discovered	Откривен
+	Installable	Може се инсталирати
+	Approved	Одобрен
+	Downloading	Преузимање
+	Verifying	Провера
+	Removing	Уклањање
+	No model changes recorded yet.	Још нема забележених измена модела.
+	The history needs the PostgreSQL database.	За историју је потребна база података PostgreSQL.

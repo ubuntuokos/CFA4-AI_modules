@@ -6,7 +6,7 @@ use cfa4_ai_models::{Acceptance, ModelRecord, Scope};
 use serde_json::json;
 
 use crate::Session;
-use crate::models::{InstalledModel, ModelJournal, SavedAcceptance, SavedModels, attach_journal};
+use crate::models::{InstalledModel, ModelChange, ModelJournal, SavedAcceptance, SavedModels, attach_journal};
 
 #[derive(Default)]
 struct Fake(Mutex<Vec<String>>);
@@ -32,6 +32,9 @@ impl ModelJournal for Fake {
     }
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str) {
         self.push(format!("moved {sha256} {from_root} {to_root}"));
+    }
+    fn history(&self) -> Result<Vec<ModelChange>, String> {
+        Ok(vec![ModelChange { id: "a/b@v1".into(), from_state: None, to_state: "installed".into(), reason: String::new(), at: 5 }])
     }
     fn list(&self) -> Result<Vec<InstalledModel>, String> {
         Ok(vec![InstalledModel { id: "a/b".into(), family: "f".into(), revision: "v1".into(), state: "installed".into(), files: Vec::new() }])
@@ -85,4 +88,14 @@ fn installed_says_when_there_is_no_database() {
     attach_journal(&mut s, Arc::new(Fake::default()), SavedModels::default()).unwrap();
     let some = s.execute("models.installed", json!({})).unwrap();
     assert_eq!((&some["database"], &some["models"][0]["id"]), (&json!(true), &json!("a/b")));
+}
+
+#[test]
+fn the_history_comes_from_the_database_only() {
+    let mut s = Session::default();
+    let none = s.execute("models.history", json!({})).unwrap();
+    assert_eq!(none, json!({"database": false, "events": []}));
+    attach_journal(&mut s, Arc::new(Fake::default()), SavedModels::default()).unwrap();
+    let some = s.execute("models.history", json!({})).unwrap();
+    assert_eq!(some["events"][0], json!({"id": "a/b@v1", "fromState": null, "toState": "installed", "reason": "", "at": 5}));
 }

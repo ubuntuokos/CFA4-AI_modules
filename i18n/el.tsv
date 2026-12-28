@@ -5303,3 +5303,11 @@ skills.error	SKILL_UNKNOWN_ID	Δεν υπάρχει skill με αυτό το α�
 	Accept model licence	Αποδοχή άδειας μοντέλου
 	Model licence accepted. Analysis continues with a warning.	Η άδεια του μοντέλου έγινε αποδεκτή. Η ανάλυση συνεχίζεται με προειδοποίηση.
 	Suggestion pending approval ({path}). Licence warning remains.	Η πρόταση εκκρεμεί για έγκριση ({path}). Η προειδοποίηση άδειας παραμένει.
+	Discovered	Εντοπίστηκε
+	Installable	Δυνατή η εγκατάσταση
+	Approved	Εγκεκριμένο
+	Downloading	Λήψη
+	Verifying	Επαλήθευση
+	Removing	Αφαίρεση
+	No model changes recorded yet.	Δεν έχουν καταγραφεί ακόμη αλλαγές μοντέλων.
+	The history needs the PostgreSQL database.	Το ιστορικό χρειάζεται τη βάση δεδομένων PostgreSQL.

@@ -5301,3 +5301,11 @@ skills.error	SKILL_UNKNOWN_ID	Không có skill nào với mã định danh này 
 	Accept model licence	Chấp nhận giấy phép mô hình
 	Model licence accepted. Analysis continues with a warning.	Đã chấp nhận giấy phép mô hình. Phân tích tiếp tục kèm cảnh báo.
 	Suggestion pending approval ({path}). Licence warning remains.	Đề xuất đang chờ phê duyệt ({path}). Cảnh báo giấy phép vẫn còn.
+	Discovered	Đã phát hiện
+	Installable	Có thể cài đặt
+	Approved	Đã phê duyệt
+	Downloading	Đang tải xuống
+	Verifying	Đang xác minh
+	Removing	Đang gỡ bỏ
+	No model changes recorded yet.	Chưa ghi nhận thay đổi nào của mô hình.
+	The history needs the PostgreSQL database.	Lịch sử cần cơ sở dữ liệu PostgreSQL.

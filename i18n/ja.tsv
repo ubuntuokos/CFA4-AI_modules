@@ -5313,3 +5313,11 @@ skills.error	SKILL_UNKNOWN_ID	この ID のスキルはレジストリにあり�
 	Accept model licence	モデルのライセンスを承諾
 	Model licence accepted. Analysis continues with a warning.	モデルのライセンスを承諾しました。解析は警告付きで続行します。
 	Suggestion pending approval ({path}). Licence warning remains.	提案は承認待ちです（{path}）。ライセンス警告は残ります。
+	Discovered	検出済み
+	Installable	インストール可能
+	Approved	承認済み
+	Downloading	ダウンロード中
+	Verifying	検証中
+	Removing	削除中
+	No model changes recorded yet.	モデルの変更はまだ記録されていません。
+	The history needs the PostgreSQL database.	履歴には PostgreSQL データベースが必要です。

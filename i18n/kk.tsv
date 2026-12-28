@@ -5303,3 +5303,11 @@ skills.error	SKILL_UNKNOWN_ID	Тізілімде мұндай идентифик
 	Accept model licence	Модель лицензиясын қабылдау
 	Model licence accepted. Analysis continues with a warning.	Модель лицензиясы қабылданды. Талдау ескертумен жалғасады.
 	Suggestion pending approval ({path}). Licence warning remains.	Ұсыныс бекітуді күтуде ({path}). Лицензия ескертуі қалады.
+	Discovered	Табылды
+	Installable	Орнатуға болады
+	Approved	Мақұлданды
+	Downloading	Жүктеп алынуда
+	Verifying	Тексерілуде
+	Removing	Жойылуда
+	No model changes recorded yet.	Модель өзгерістері әлі тіркелмеген.
+	The history needs the PostgreSQL database.	Тарих үшін PostgreSQL дерекқоры қажет.

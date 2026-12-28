@@ -5287,3 +5287,11 @@ skills.error	SKILL_UNKNOWN_ID	В реестре нет навыка с таки�
 	Accept model licence	Принять лицензию модели
 	Model licence accepted. Analysis continues with a warning.	Лицензия модели принята. Анализ продолжается с предупреждением.
 	Suggestion pending approval ({path}). Licence warning remains.	Предложение ожидает одобрения ({path}). Предупреждение о лицензии сохраняется.
+	Discovered	Обнаружена
+	Installable	Можно установить
+	Approved	Одобрена
+	Downloading	Загрузка
+	Verifying	Проверка
+	Removing	Удаление
+	No model changes recorded yet.	Изменения моделей пока не записаны.
+	The history needs the PostgreSQL database.	Для истории нужна база данных PostgreSQL.

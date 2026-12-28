@@ -5304,3 +5304,11 @@ skills.error	SKILL_UNKNOWN_ID	Registre nėra skillo su šiuo identifikatoriumi.
 	Accept model licence	Priimti modelio licenciją
 	Model licence accepted. Analysis continues with a warning.	Modelio licencija priimta. Analizė tęsiama su įspėjimu.
 	Suggestion pending approval ({path}). Licence warning remains.	Pasiūlymas laukia patvirtinimo ({path}). Licencijos įspėjimas lieka.
+	Discovered	Aptiktas
+	Installable	Galima įdiegti
+	Approved	Patvirtintas
+	Downloading	Atsisiunčiama
+	Verifying	Tikrinama
+	Removing	Šalinama
+	No model changes recorded yet.	Modelių pakeitimų dar neužregistruota.
+	The history needs the PostgreSQL database.	Istorijai reikia PostgreSQL duomenų bazės.

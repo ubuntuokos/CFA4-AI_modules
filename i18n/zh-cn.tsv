@@ -5302,3 +5302,11 @@ skills.error	SKILL_UNKNOWN_ID	注册表中没有此标识符的技能。
 	Accept model licence	接受模型许可证
 	Model licence accepted. Analysis continues with a warning.	已接受模型许可证。分析将在警告下继续。
 	Suggestion pending approval ({path}). Licence warning remains.	建议等待批准（{path}）。许可证警告仍然有效。
+	Discovered	已发现
+	Installable	可安装
+	Approved	已批准
+	Downloading	正在下载
+	Verifying	正在验证
+	Removing	正在移除
+	No model changes recorded yet.	尚未记录任何模型变更。
+	The history needs the PostgreSQL database.	历史记录需要 PostgreSQL 数据库。

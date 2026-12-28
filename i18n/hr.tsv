@@ -5303,3 +5303,11 @@ skills.error	SKILL_UNKNOWN_ID	U registru nema skilla s tim identifikatorom.
 	Accept model licence	Prihvati licencu modela
 	Model licence accepted. Analysis continues with a warning.	Licenca modela je prihvaćena. Analiza se nastavlja uz upozorenje.
 	Suggestion pending approval ({path}). Licence warning remains.	Prijedlog čeka odobrenje ({path}). Upozorenje o licenci ostaje.
+	Discovered	Otkriven
+	Installable	Može se instalirati
+	Approved	Odobren
+	Downloading	Preuzimanje
+	Verifying	Provjera
+	Removing	Uklanjanje
+	No model changes recorded yet.	Još nema zabilježenih promjena modela.
+	The history needs the PostgreSQL database.	Za povijest je potrebna baza podataka PostgreSQL.
