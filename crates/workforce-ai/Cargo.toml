@@ -13,6 +13,8 @@ workspace = true
 cfa4-workforce = { workspace = true }
 cfa4-ai-model-registry = { workspace = true }
 cfa4-ai-admission = { path = "../ai-admission" }
+cfa4-ai-jobs = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 thiserror = { workspace = true }
 toml = "1"

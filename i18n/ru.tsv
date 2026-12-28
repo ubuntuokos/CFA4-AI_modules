@@ -5287,3 +5287,13 @@ skills.error	SKILL_UNKNOWN_ID	В реестре нет навыка с таки�
 	Accept model licence	Принять лицензию модели
 	Model licence accepted. Analysis continues with a warning.	Лицензия модели принята. Анализ продолжается с предупреждением.
 	Suggestion pending approval ({path}). Licence warning remains.	Предложение ожидает одобрения ({path}). Предупреждение о лицензии сохраняется.
+	This computer	Этот компьютер
+	unknown	неизвестно
+	{total} GB, free amount unknown	{total} ГБ, свободный объём неизвестен
+	{total} GB, {free} GB free	{total} ГБ, свободно {free} ГБ
+	{n} threads	потоков: {n}
+	RAM: {memory}	ОЗУ: {memory}
+	GPU memory: {memory}	Память ГП: {memory}
+	shared system memory: {total} GB	общая системная память: {total} ГБ
+	No device could be detected.	Не удалось обнаружить ни одного устройства.
+	Some hardware could not be read: the list may be incomplete.	Часть оборудования не удалось прочитать: список может быть неполным.

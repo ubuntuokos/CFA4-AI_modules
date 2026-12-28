@@ -5303,3 +5303,13 @@ skills.error	SKILL_UNKNOWN_ID	Тізілімде мұндай идентифик
 	Accept model licence	Модель лицензиясын қабылдау
 	Model licence accepted. Analysis continues with a warning.	Модель лицензиясы қабылданды. Талдау ескертумен жалғасады.
 	Suggestion pending approval ({path}). Licence warning remains.	Ұсыныс бекітуді күтуде ({path}). Лицензия ескертуі қалады.
+	This computer	Бұл компьютер
+	unknown	белгісіз
+	{total} GB, free amount unknown	{total} GB, бос көлемі белгісіз
+	{total} GB, {free} GB free	{total} GB, {free} GB бос
+	{n} threads	{n} ағын
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU жады: {memory}
+	shared system memory: {total} GB	ортақ жүйелік жад: {total} GB
+	No device could be detected.	Ешбір құрылғы табылмады.
+	Some hardware could not be read: the list may be incomplete.	Жабдықтың бір бөлігі оқылмады: тізім толық болмауы мүмкін.

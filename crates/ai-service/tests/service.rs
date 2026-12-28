@@ -202,3 +202,15 @@ fn the_request_reader_survives_hostile_bytes_and_keeps_its_limits() {
     let long_header = format!("GET /x HTTP/1.1\r\nX: {}\r\n\r\n", "a".repeat(server::MAX_HEADER_BYTES));
     assert_eq!(read(long_header.as_bytes()).unwrap_err().0, 431);
 }
+
+#[test]
+fn the_local_model_provider_needs_no_magnitude_but_needs_its_engine() {
+    let out = Command::new(env!("CARGO_BIN_EXE_cfa4-ai-service"))
+        .env("CFA4_AI_SERVICE_TOKEN", TOKEN)
+        .args(["--data-dir", "/tmp/cfa4-ai-service-test", "--llm-worker", "/nonexistent/worker", "--llama-server", "/nonexistent/llama-server"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("the local language model is not installed"), "{err}");
+}

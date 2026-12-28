@@ -1,8 +1,8 @@
 """Tools ▸ Model Manager… (MM-UI, plan CFA4-MODEL-MANAGER-001).
 
 A non-modal dialog over the engine's ``models.*`` commands: the model stores the user chose (there is
-no default: until one is chosen imports and downloads are refused), the llmfit verdict of a language
-model on given hardware, and the explicit move of one model between two stores. The dialog holds no
+no default: until one is chosen imports and downloads are refused), what this computer offers
+(``models.resources``), the llmfit verdict of a language model on given hardware, and the explicit move of one model between two stores. The dialog holds no
 model logic and downloads nothing.
 
 Every widget has an automation id (``modelManager.*``) and the state is readable and settable as JSON
@@ -32,11 +32,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .i18n import fmt, tr
+from .i18n import decimal, fmt, tr
 
 GIB = 1024**3
 # the label the engine gives a ``models.download`` job
 DOWNLOAD_PREFIX = "Download model "
+MAX_DEVICES = 64  # what an engine sends is untrusted
 
 
 def verdict_text(verdict: Any) -> str:
@@ -45,14 +46,63 @@ def verdict_text(verdict: Any) -> str:
         return tr("Not applicable (not a language model).")
     if isinstance(verdict, dict) and isinstance(verdict.get("Fit"), dict):
         f = verdict["Fit"]
+        # no speed for a file llmfit does not list, until it is measured
+        speed = f.get("est_tokens_per_s", 0.0)
         return fmt(
             "{fit}, runs on {mode}, about {tps} tokens/s, needs {mem} GB",
             fit=f.get("fit", "?"),
             mode=f.get("mode", "?"),
-            tps=round(float(f.get("est_tokens_per_s", 0.0)), 1),
+            tps="?" if speed is None else round(float(speed), 1),
             mem=round(float(f.get("memory_required_gb", 0.0)), 1),
         )
     return tr("Unknown model: no verdict.")
+
+
+def _positive(value: Any) -> float | None:
+    """A finite number above zero, or None (a value that could not be measured stays unknown)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        f = float(value)
+    except OverflowError:
+        return None
+    return f if 0 < f < float("inf") else None
+
+
+def _gb(value: float) -> str:
+    return decimal(f"{value / GIB:.1f}")
+
+
+def _memory_text(total: Any, available: Any) -> str:
+    """Total and free memory in GB; what was not measured is said to be unknown."""
+    t = _positive(total)
+    if t is None:
+        return tr("unknown")
+    free = available if available == 0 and not isinstance(available, bool) else _positive(available)
+    if free is None or free > t:
+        return fmt("{total} GB, free amount unknown", total=_gb(t))
+    return fmt("{total} GB, {free} GB free", total=_gb(t), free=_gb(free))
+
+
+def device_text(device: dict[str, Any]) -> str:
+    """One device of ``models.resources`` as a line."""
+    kind = str(device.get("kind") or "")
+    name = str(device.get("model") or device.get("id") or "")
+    parts = [f"{kind.upper()}  {name}".strip()]
+    if kind == "Cpu":
+        threads = _positive(device.get("logicalThreads")) or _positive(device.get("physicalCores"))
+        if threads is not None:
+            parts.append(fmt("{n} threads", n=int(threads)))
+        parts.append(fmt("RAM: {memory}", memory=_memory_text(device.get("totalRamBytes"), device.get("availableRamBytes"))))
+    elif kind == "Gpu":
+        vram = _memory_text(device.get("dedicatedVramTotalBytes"), device.get("dedicatedVramAvailableBytes"))
+        parts.append(fmt("GPU memory: {memory}", memory=vram))
+        shared = _positive(device.get("sharedMemoryTotalBytes"))
+        if shared is not None:
+            parts.append(fmt("shared system memory: {total} GB", total=_gb(shared)))
+    if device.get("available") is False:
+        parts.append(tr("not available"))
+    return "  \u00b7  ".join(parts)
 
 
 def state_text(state: Any) -> str:
@@ -132,6 +182,7 @@ class ModelManagerDialog(QDialog):
         storage.addStretch(1)
 
         fit_layout = QVBoxLayout(fit_tab)
+        self._build_resources(fit_layout)
         fit = QGroupBox(tr("Language model fit"))
         ff = QFormLayout(fit)
         self.model = QLineEdit()
@@ -154,6 +205,10 @@ class ModelManagerDialog(QDialog):
         self.cores.setRange(1, 4096)
         self.cores.setValue(8)
         ff.addRow(tr("CPU cores:"), self.cores)
+        # the fields the user set by hand: measured values no longer overwrite them
+        self._typed: set[str] = set()
+        for key, spin in (("ramGb", self.ram), ("vramGb", self.vram), ("cpuCores", self.cores)):
+            spin.valueChanged.connect(lambda _v, k=key: self._typed.add(k))
         self.check = QPushButton(tr("Check fit"))
         self.check.setObjectName("modelManager.fit")
         self.check.clicked.connect(self.run_fit)
@@ -186,6 +241,69 @@ class ModelManagerDialog(QDialog):
         root.addWidget(close)
         self.refresh()
         self.run_downloads_refresh()
+
+    def _build_resources(self, layout: QVBoxLayout) -> None:
+        """What was measured on this computer (``models.resources``, plan 6h E5b). Read only."""
+        box = QGroupBox(tr("This computer"))
+        v = QVBoxLayout(box)
+        self.resources_list = QListWidget()
+        self.resources_list.setObjectName("modelManager.resources.list")
+        self.resources_list.setMaximumHeight(110)
+        v.addWidget(self.resources_list)
+        self.resources_note = QLabel("")
+        self.resources_note.setObjectName("modelManager.resources.note")
+        self.resources_note.setWordWrap(True)
+        v.addWidget(self.resources_note)
+        self.resources_refresh = QPushButton(tr("Refresh"))
+        self.resources_refresh.setObjectName("modelManager.resources.refresh")
+        self.resources_refresh.clicked.connect(self.run_resources)
+        v.addWidget(self.resources_refresh)
+        layout.addWidget(box)
+
+    def run_resources(self) -> None:
+        self.engine.execute("models.resources", {}, on_reply=self._got_resources, on_error=self._no_resources)
+
+    def _no_resources(self, message: str) -> None:
+        self.resources_list.clear()
+        self.resources_note.setText(message)
+
+    def _got_resources(self, reply: Any, _blob: bytes | None) -> None:
+        r = reply if isinstance(reply, dict) else {}
+        measured = r.get("measured")
+        devices = measured.get("devices") if isinstance(measured, dict) else None
+        self.resources_list.clear()
+        for d in (devices if isinstance(devices, list) else [])[:MAX_DEVICES]:
+            if isinstance(d, dict):
+                self.resources_list.addItem(device_text(d))
+        if self.resources_list.count() == 0:
+            self.resources_note.setText(tr("No device could be detected."))
+        elif r.get("partial"):
+            self.resources_note.setText(tr("Some hardware could not be read: the list may be incomplete."))
+        else:
+            self.resources_note.setText("")
+        derived = r.get("derived")
+        fit = derived.get("fit") if isinstance(derived, dict) else None
+        if isinstance(fit, dict):
+            self._fill_measured(fit)
+        kinds = [d.get("kind") for d in (devices if isinstance(devices, list) else []) if isinstance(d, dict)]
+        if "Cpu" in kinds and "Gpu" not in kinds and not r.get("partial") and "vramGb" not in self._typed:
+            # the whole list was read and it holds no GPU: the form says that as 0
+            self.vram.blockSignals(True)
+            self.vram.setValue(0.0)
+            self.vram.blockSignals(False)
+
+    def _fill_measured(self, fit: dict[str, Any]) -> None:
+        """Measured values are the defaults of the fit form; a value the user set stays."""
+        for key, spin in (("ramGb", self.ram), ("vramGb", self.vram), ("cpuCores", self.cores)):
+            value = _positive(fit.get(key))
+            if value is None or key in self._typed:
+                continue
+            spin.blockSignals(True)
+            if isinstance(spin, QSpinBox):
+                spin.setValue(int(min(value, spin.maximum())))
+            else:
+                spin.setValue(min(value, spin.maximum()))
+            spin.blockSignals(False)
 
     def _build_catalog(self, tab: QWidget) -> None:
         v = QVBoxLayout(tab)
@@ -389,6 +507,7 @@ class ModelManagerDialog(QDialog):
         self.engine.execute("models.stores", {}, on_reply=self._got_stores, on_error=self._failed)
         self.run_downloads_refresh()
         self.run_installed()
+        self.run_resources()
 
     def _got_stores(self, reply: Any, _blob: bytes | None) -> None:
         reply = reply if isinstance(reply, dict) else {}
@@ -480,6 +599,7 @@ class ModelManagerDialog(QDialog):
             "ramGb": self.ram.value(),
             "vramGb": self.vram.value(),
             "cpuCores": self.cores.value(),
+            "resources": [self.resources_list.item(i).text() for i in range(self.resources_list.count())],
             "verdict": self.verdict.text(),
             "tab": self.tabs.currentIndex(),
             "downloads": [str(j.get("label", ""))[len(DOWNLOAD_PREFIX) :] for j in self._downloads],
@@ -501,8 +621,10 @@ class ModelManagerDialog(QDialog):
         for key, spin in (("ramGb", self.ram), ("vramGb", self.vram)):
             if key in patch:
                 spin.setValue(float(patch[key]))
+                self._typed.add(key)
         if "cpuCores" in patch:
             self.cores.setValue(int(patch["cpuCores"]))
+            self._typed.add("cpuCores")
         for key, box in (("from", self.source), ("to", self.target)):
             if key in patch:
                 i = box.findData(patch[key])

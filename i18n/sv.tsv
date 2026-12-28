@@ -5303,3 +5303,13 @@ skills.error	SKILL_UNKNOWN_ID	Det finns ingen skill med det id:t i registret.
 	Accept model licence	Godkänn modellicens
 	Model licence accepted. Analysis continues with a warning.	Modellicensen är godkänd. Analysen fortsätter med en varning.
 	Suggestion pending approval ({path}). Licence warning remains.	Förslaget väntar på godkännande ({path}). Licensvarningen finns kvar.
+	This computer	Den här datorn
+	unknown	okänt
+	{total} GB, free amount unknown	{total} GB, ledig mängd okänd
+	{total} GB, {free} GB free	{total} GB, {free} GB ledigt
+	{n} threads	{n} trådar
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU-minne: {memory}
+	shared system memory: {total} GB	delat systemminne: {total} GB
+	No device could be detected.	Ingen enhet kunde hittas.
+	Some hardware could not be read: the list may be incomplete.	En del av maskinvaran kunde inte läsas: listan kan vara ofullständig.

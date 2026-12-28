@@ -20,7 +20,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use cfa4_ai_llmfit::{Engine, Hardware, ModelKind};
+use cfa4_ai_llmfit::{Engine, Hardware, Measured, ModelKind};
 use cfa4_ai_models::{
     Acceptance, DownloadPlan, ImportOutcome, ModelRecord, ModelState, ModelscanRunner, Scanner, Scope, Sha256Hex, StoreLocation, finish_download, location,
     move_model, plan_download,
@@ -238,7 +238,7 @@ fn scanner() -> Option<ModelscanRunner> {
     path.is_absolute().then(|| ModelscanRunner::new(path, std::time::Duration::from_secs(300)))
 }
 
-fn unix_now() -> u64 {
+pub(crate) fn unix_now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
@@ -353,7 +353,9 @@ fn fetch_and_finish(
 
 fn fit(_: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "models.fit";
-    let model = str_p(p, "model").ok_or_else(|| bad(C, "`model` is required"))?;
+    // `file`: a GGUF on this computer, judged from its header (6a.8); otherwise `model` names a listed model.
+    let file = str_p(p, "file");
+    let model = str_p(p, "model").or(file).ok_or_else(|| bad(C, "`model` or `file` is required"))?;
     let kind = match str_p(p, "kind").unwrap_or("language") {
         "language" => ModelKind::Language,
         "embedding" => ModelKind::Embedding,
@@ -377,7 +379,14 @@ fn fit(_: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => detected.as_ref().and_then(|d| d.vram_gb),
         Some(v) => Some(v.as_f64().filter(|x| x.is_finite() && *x > 0.0).ok_or_else(|| bad(C, "`vramGb` must be a positive number"))?),
     };
-    let (verdict, mismatch) = Engine::new().verdict(model, kind, &Hardware { ram_gb: ram, cpu_cores: cores, vram_gb: vram });
+    let hw = Hardware { ram_gb: ram, cpu_cores: cores, vram_gb: vram };
+    let (verdict, mismatch) = match file {
+        Some(file) => {
+            let measured = Measured { memory_gb: f64_p(p, "measuredRamGb"), tokens_per_s: f64_p(p, "measuredTokensPerS") };
+            (Engine::new().verdict_gguf(std::path::Path::new(file), measured, &hw), Vec::new())
+        }
+        None => Engine::new().verdict(model, kind, &hw),
+    };
     Ok(json!({"model": model, "verdict": verdict, "differsFromDetection": mismatch}))
 }
 
@@ -392,7 +401,7 @@ pub fn commands() -> Vec<CommandSpec> {
         q(
             "models.fit",
             "Language Model Fit (llmfit)",
-            r#"{"model":string,"kind":"language"|"embedding"|"other"="language","ramGb":f?,"cpuCores":int?,"vramGb":f?,"detect":bool=false}"#,
+            r#"{"model":string?,"file":path?,"measuredRamGb":f?,"measuredTokensPerS":f?,"kind":"language"|"embedding"|"other"="language","ramGb":f?,"cpuCores":int?,"vramGb":f?,"detect":bool=false}"#,
             fit,
         ),
     ]

@@ -5303,3 +5303,13 @@ skills.error	SKILL_UNKNOWN_ID	Δεν υπάρχει skill με αυτό το α�
 	Accept model licence	Αποδοχή άδειας μοντέλου
 	Model licence accepted. Analysis continues with a warning.	Η άδεια του μοντέλου έγινε αποδεκτή. Η ανάλυση συνεχίζεται με προειδοποίηση.
 	Suggestion pending approval ({path}). Licence warning remains.	Η πρόταση εκκρεμεί για έγκριση ({path}). Η προειδοποίηση άδειας παραμένει.
+	This computer	Αυτός ο υπολογιστής
+	unknown	άγνωστο
+	{total} GB, free amount unknown	{total} GB, άγνωστη ελεύθερη ποσότητα
+	{total} GB, {free} GB free	{total} GB, {free} GB ελεύθερα
+	{n} threads	{n} νήματα
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	Μνήμη GPU: {memory}
+	shared system memory: {total} GB	κοινόχρηστη μνήμη συστήματος: {total} GB
+	No device could be detected.	Δεν ήταν δυνατή η ανίχνευση συσκευής.
+	Some hardware could not be read: the list may be incomplete.	Δεν ήταν δυνατή η ανάγνωση μέρους του υλικού: η λίστα μπορεί να είναι ελλιπής.

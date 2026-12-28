@@ -5301,3 +5301,13 @@ skills.error	SKILL_UNKNOWN_ID	Er is geen skill met deze id in het register.
 	Accept model licence	Modellicentie aanvaarden
 	Model licence accepted. Analysis continues with a warning.	Modellicentie aanvaard. De analyse gaat verder met een waarschuwing.
 	Suggestion pending approval ({path}). Licence warning remains.	Suggestie wacht op goedkeuring ({path}). De licentiewaarschuwing blijft staan.
+	This computer	Deze computer
+	unknown	onbekend
+	{total} GB, free amount unknown	{total} GB, vrije hoeveelheid onbekend
+	{total} GB, {free} GB free	{total} GB, {free} GB vrij
+	{n} threads	{n} threads
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU-geheugen: {memory}
+	shared system memory: {total} GB	gedeeld systeemgeheugen: {total} GB
+	No device could be detected.	Er kon geen apparaat worden gedetecteerd.
+	Some hardware could not be read: the list may be incomplete.	Een deel van de hardware kon niet worden gelezen: de lijst is mogelijk onvolledig.

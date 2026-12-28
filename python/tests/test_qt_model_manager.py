@@ -28,6 +28,7 @@ class FakeEngine:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.stores: list[dict[str, Any]] = []
         self.installed: dict[str, Any] = {"database": False, "models": []}
+        self.resources: Any = {}
 
     def execute(
         self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
@@ -40,6 +41,8 @@ class FakeEngine:
             self.stores.append({"index": len(self.stores), "root": (params or {})["path"], "freeBytes": 5 * 1024**3})
         elif command == "models.installed":
             reply = self.installed
+        elif command == "models.resources":
+            reply = self.resources
         elif command == "models.fit":
             if (params or {}).get("model") == "bad":
                 if on_error:
@@ -268,3 +271,73 @@ def test_installed_without_database_says_so(app: Any) -> None:
     w = FakeWindow()
     d = ModelManagerDialog(w, w)
     assert d.installed_list.count() == 0 and "PostgreSQL" in d.installed_info.text()
+
+
+def test_verdict_text_without_a_speed() -> None:
+    text = verdict_text({"Fit": {"fit": "Good", "mode": "Gpu", "est_tokens_per_s": None, "memory_required_gb": 3.0}})
+    assert "?" in text
+    assert "3.0" in text
+
+
+def _resources(vram: Any = 16 * 1024**3, free: Any = 0, partial: bool = False) -> dict[str, Any]:
+    gib = 1024**3
+    return {
+        "measured": {
+            "devices": [
+                {"id": "cpu", "kind": "Cpu", "model": "Ryzen", "available": True, "logicalThreads": 24,
+                 "totalRamBytes": 64 * gib, "availableRamBytes": 32 * gib},
+                {"id": "gpu0", "kind": "Gpu", "model": "A4000", "available": True, "dedicatedVramTotalBytes": vram,
+                 "dedicatedVramAvailableBytes": free},
+            ],
+            "stores": [],
+        },
+        "derived": {"fit": {"ramGb": 64.0, "cpuCores": 24, "vramGb": 16.0 if vram else None}},
+        "partial": partial,
+        "errors": [],
+    }
+
+
+def test_resources_are_listed_and_fill_the_fit_form(app: Any) -> None:
+    w = FakeWindow()
+    w.engine.resources = _resources()
+    d = ModelManagerDialog(w, w)
+    lines = d.ui_state()["resources"]
+    assert "24 threads" in lines[0] and "64.0 GB, 32.0 GB free" in lines[0]
+    assert "16.0 GB, 0.0 GB free" in lines[1]  # a full card is not "unknown"
+    assert (d.ram.value(), d.vram.value(), d.cores.value()) == (64.0, 16.0, 24)
+    assert d.resources_note.text() == ""
+
+
+def test_a_value_the_user_set_is_not_overwritten(app: Any) -> None:
+    w = FakeWindow()
+    w.engine.resources = _resources()
+    d = ModelManagerDialog(w, w)
+    d.set_ui_state({"vramGb": 0})
+    d.run_resources()
+    assert d.vram.value() == 0.0 and d.ram.value() == 64.0
+
+
+def test_unmeasured_and_hostile_resources_stay_unknown(app: Any) -> None:
+    w = FakeWindow()
+    w.engine.resources = _resources(vram=None, free=None, partial=True)
+    d = ModelManagerDialog(w, w)
+    assert "GPU memory: unknown" in d.ui_state()["resources"][1]
+    assert d.vram.value() == 12.0  # nothing measured: the form keeps its value
+    assert "incomplete" in d.resources_note.text()
+    d._got_resources({"measured": {"devices": [3, {"kind": "Cpu", "totalRamBytes": float("nan")}]},
+                      "derived": {"fit": {"ramGb": float("inf"), "cpuCores": 10**400, "vramGb": True}}}, None)
+    assert d.resources_list.count() == 1 and d.ram.value() == 64.0
+    d._got_resources("nonsense", None)
+    assert d.resources_list.count() == 0 and "No device" in d.resources_note.text()
+    d._no_resources("unknown command")
+    assert d.resources_note.text() == "unknown command"
+
+
+def test_a_fully_read_machine_without_a_gpu_sets_gpu_memory_to_zero(app: Any) -> None:
+    w = FakeWindow()
+    reply = _resources(vram=None)
+    del reply["measured"]["devices"][1]
+    w.engine.resources = reply
+    assert ModelManagerDialog(w, w).vram.value() == 0.0
+    w.engine.resources = {**reply, "partial": True}
+    assert ModelManagerDialog(w, w).vram.value() == 12.0  # an incomplete list proves nothing

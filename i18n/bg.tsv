@@ -5304,3 +5304,13 @@ skills.error	SKILL_UNKNOWN_ID	В регистъра няма умение с т�
 	Accept model licence	Приемане на лиценза на модела
 	Model licence accepted. Analysis continues with a warning.	Лицензът на модела е приет. Анализът продължава с предупреждение.
 	Suggestion pending approval ({path}). Licence warning remains.	Предложението чака одобрение ({path}). Предупреждението за лиценза остава.
+	This computer	Този компютър
+	unknown	неизвестно
+	{total} GB, free amount unknown	{total} GB, свободният обем е неизвестен
+	{total} GB, {free} GB free	{total} GB, {free} GB свободни
+	{n} threads	{n} нишки
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU памет: {memory}
+	shared system memory: {total} GB	споделена системна памет: {total} GB
+	No device could be detected.	Не беше открито устройство.
+	Some hardware could not be read: the list may be incomplete.	Част от хардуера не можа да бъде прочетен: списъкът може да е непълен.

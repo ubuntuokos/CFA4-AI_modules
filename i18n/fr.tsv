@@ -5309,3 +5309,13 @@ skills.error	SKILL_UNKNOWN_ID	Aucun skill avec cet identifiant dans le registre.
 	Accept model licence	Accepter la licence du modèle
 	Model licence accepted. Analysis continues with a warning.	Licence du modèle acceptée. L'analyse continue avec un avertissement.
 	Suggestion pending approval ({path}). Licence warning remains.	Suggestion en attente d'approbation ({path}). L'avertissement de licence demeure.
+	This computer	Cet ordinateur
+	unknown	inconnu
+	{total} GB, free amount unknown	{total} Go, quantité libre inconnue
+	{total} GB, {free} GB free	{total} Go, {free} Go libres
+	{n} threads	{n} threads
+	RAM: {memory}	RAM : {memory}
+	GPU memory: {memory}	Mémoire GPU : {memory}
+	shared system memory: {total} GB	mémoire système partagée : {total} Go
+	No device could be detected.	Aucun périphérique n’a pu être détecté.
+	Some hardware could not be read: the list may be incomplete.	Une partie du matériel n’a pas pu être lue : la liste est peut-être incomplète.
