@@ -28,7 +28,7 @@ Design principles:
  L5  ui-egui · automation · store (cfa4-store) · tcsync-io · surface · surface-adapters · platform · gstreamer (cfa4-gstreamer, optional) · ffmpeg (cfa4-ffmpeg, optional) · obs (cfa4-obs)
  L4  engine · audio-runtime-worker
  L3  render · gpu · export · speech-worker · piper-worker · llm-worker · audiocpp-adapter · audio-pipeline · golden (test-only)
- L2  edit · objtrack · codecs · interchange · captions · credits · speech · tts · tts-text · piper · conlang · workforce · spatial-model
+ L2  edit · objtrack · codecs · interchange · captions · credits · speech · tts · tts-text · piper · conlang · workforce · spatial-model · pmem
  L1  frame · media · project · audio-dsp · text · accel
  L0  foundation: time · geom · color · bitstream · testkit (dev-dependency only)
      codecs/containers: isobmff · matroska · mxf · cfb · mpegts · st2110 · ogg · h264 · h264enc · hevc · vp9 · av1 · mpeg2v · dv · lcevc · prores · dnx · apv · dng · aac · ac3 · dts · mpa · opus
@@ -177,6 +177,7 @@ Crates are named `cfa4-<dir>` (`crates/time` is `cfa4-time`); new CFA4 crates ar
 | `mi` | L2 | `cfa4-mi`: Media Intelligence core ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md)): sampled SHA-256 media identity (`sha256s1`), `Tick` time anchors with the query time relations, provenance classes; pure logic, no database (the `mi` schema lives in `cfa4-store`) ([README](../crates/mi/README.md)) |
 | `ctx` | L2 | `cfa4-ctx`: Context Mode core ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-APP-CONTEXT-MODE-001.md) C1): output classifier, byte budget, JSON/log digest, bounded in-memory `ctx://` handle store with paging; pure logic, no database, no I/O ([README](../crates/ctx/README.md)) |
 | `smart-edit` | L3 | `cfa4-smart-edit`: Smart Cut / Smart Render planning: media capability registry (WP-01), later GOP index and render plans; decides, never executes ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R1.md), [baseline](audit/smart-edit-baseline.md), [README](../crates/smart-edit/README.md)) |
+| `pmem` | L2 | `cfa4-pmem`: project memory core (CFA4-AGENTIC-INTELLIGENCE-001 chapter 6): project identity, the `ProjectContext` every memory operation needs, record states and who may change them, approved copy-only transfer between projects; pure logic, no database (the `pmem` schema belongs to `cfa4-store`) ([README](../crates/pmem/README.md)) |
 | `engine` | L4 | `Session`, command registry, undo history, media pool, jobs, interchange glue |
 | `ui-egui` | L5 | the egui frontend: docking, panels, timeline, monitors, playback, control-channel handlers |
 | `gstreamer` | L5 | `cfa4-gstreamer`: optional GStreamer backend (feature `gstreamer`): installation probe with plugin licences, media discovery; supplements the Rust engine ([ADR 0002](adr/ADR-0002-gstreamer-backend.md), [README](../crates/gstreamer/README.md)) |

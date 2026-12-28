@@ -161,6 +161,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("objtrack", 2),
     ("mi", 2),
     ("ctx", 2),
+    ("pmem", 2),
     ("codecs", 2),
     ("keyframe", 2),
     ("effects", 2),
