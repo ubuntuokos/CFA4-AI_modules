@@ -31,6 +31,10 @@ pub struct LlamaServerConfig {
     /// The worker's own program, used as the confining launcher. `None` starts the engine
     /// unconfined and is only for tests with a script engine; the worker always sets it.
     pub launcher: Option<PathBuf>,
+    /// The engine built with Vulkan. `None`: every load runs on the processor.
+    pub gpu_binary: Option<PathBuf>,
+    /// The host's `GGML_VK_VISIBLE_DEVICES`: which cards this worker may use.
+    pub vulkan_visible: Option<String>,
     /// Directory for the private socket directory (for example `$XDG_RUNTIME_DIR`).
     pub runtime_dir: PathBuf,
     /// CPU threads; the host's reservation decides, not this worker.
@@ -79,6 +83,7 @@ pub struct LlamaServerModel {
     socket: PathBuf,
     key: String,
     stderr: Tail,
+    device: Device,
 }
 
 fn random_hex() -> Result<String, std::io::Error> {
@@ -119,41 +124,92 @@ fn find_gguf(dir: &Path) -> Result<PathBuf, LoadError> {
 impl Backend for LlamaServerBackend {
     fn load(&self, weights_dir: &Path, device: Device, abort: &dyn Fn() -> bool) -> Result<Box<dyn Model>, LoadError> {
         let c = &self.config;
-        if !c.binary.is_absolute() || !c.binary.is_file() {
-            return Err(LoadError::Unsupported(format!("the engine binary {} is not an absolute path to a file", c.binary.display())));
-        }
+        check_binary(&c.binary)?;
         if !weights_dir.is_absolute() {
             return Err(LoadError::Invalid("`weights_dir` must be an absolute path".into()));
         }
         // resolved, so the sandbox rule names the file that is really read
         let model = find_gguf(weights_dir)?;
         let model = fs::canonicalize(&model).map_err(|e| LoadError::Missing(format!("cannot read {}: {e}", model.display())))?;
-        if device == Device::Cpu && cpu_path().is_none() {
+        if cpu_path().is_none() {
             return Err(LoadError::Unsupported("this processor has no AVX2: the local language model needs it".into()));
         }
+        if let Device::Gpu(i) = device {
+            // A card that cannot be used is not the end of the job: the processor answers instead, and the
+            // host sees it in the reported residency.
+            match self.start_gpu(&model, i, abort) {
+                Ok(m) => return Ok(Box::new(m)),
+                Err(e @ (LoadError::Aborted | LoadError::Missing(_) | LoadError::Invalid(_))) => return Err(e),
+                Err(e) => eprintln!("cfa4-llm-worker: GPU {i} cannot run the model, using the processor: {e:?}"),
+            }
+        }
+        Ok(Box::new(self.start(&c.binary, &model, None, abort)?))
+    }
+}
+
+fn check_binary(binary: &Path) -> Result<(), LoadError> {
+    if !binary.is_absolute() || !binary.is_file() {
+        return Err(LoadError::Unsupported(format!("the engine binary {} is not an absolute path to a file", binary.display())));
+    }
+    Ok(())
+}
+
+/// The Vulkan number of the GPU the host calls `index`. `visible` is the host's `GGML_VK_VISIBLE_DEVICES`
+/// list; without one the two numberings are the same.
+fn vulkan_index(visible: Option<&str>, index: u8) -> Option<u32> {
+    match visible {
+        None => Some(u32::from(index)),
+        Some(list) => list.split(',').nth(usize::from(index))?.trim().parse().ok(),
+    }
+}
+
+impl LlamaServerBackend {
+    fn start_gpu(&self, model: &Path, index: u8, abort: &dyn Fn() -> bool) -> Result<LlamaServerModel, LoadError> {
+        let c = &self.config;
+        let Some(binary) = &c.gpu_binary else {
+            return Err(LoadError::Unsupported("no GPU engine is installed".into()));
+        };
+        check_binary(binary)?;
+        let vulkan = vulkan_index(c.vulkan_visible.as_deref(), index).ok_or_else(|| LoadError::Unsupported(format!("the host made no GPU {index} visible")))?;
+        self.start(binary, model, Some((index, vulkan)), abort)
+    }
+
+    /// `gpu` is the host's number of the card and its Vulkan number.
+    fn start(&self, binary: &Path, model: &Path, gpu: Option<(u8, u32)>, abort: &dyn Fn() -> bool) -> Result<LlamaServerModel, LoadError> {
+        let c = &self.config;
         let key = random_hex().map_err(|e| LoadError::Failed(format!("no random numbers: {e}")))?;
         let dir = c.runtime_dir.join(format!("cfa4-llm-{}-{}", std::process::id(), random_hex().map_err(|e| LoadError::Failed(e.to_string()))?));
         fs::DirBuilder::new().mode(0o700).create(&dir).map_err(|e| LoadError::Failed(format!("cannot create {}: {e}", dir.display())))?;
         let socket = dir.join("engine.sock");
-        let (gpu_layers, visible) = match device {
-            Device::Cpu => ("0", String::new()),
-            Device::Gpu(i) => ("999", i.to_string()),
-        };
         let mut cmd = match &c.launcher {
             Some(launcher) => {
                 let mut cmd = Command::new(launcher);
-                cmd.args(confine::launcher_args(&EnginePaths { model: model.clone(), socket_dir: dir.clone(), binary: c.binary.clone() }));
+                cmd.args(confine::launcher_args(&EnginePaths {
+                    model: model.to_path_buf(),
+                    socket_dir: dir.clone(),
+                    binary: binary.to_path_buf(),
+                    gpu: gpu.is_some(),
+                }));
                 cmd
             }
-            None => Command::new(&c.binary),
+            None => Command::new(binary),
         };
-        cmd.arg("-m").arg(&model);
+        cmd.arg("-m").arg(model);
         cmd.arg("--host").arg(&socket);
-        cmd.args(["--no-webui", "-ngl", gpu_layers]);
+        cmd.arg("--no-webui");
+        match gpu {
+            None => cmd.args(["-ngl", "0"]),
+            // no `-ngl`: the engine puts as many layers on the card as its free memory holds, the rest stays
+            // on the processor. Naming the device makes a missing card an error instead of a silent CPU run.
+            Some(_) => cmd.args(["--device", "Vulkan0"]),
+        };
         cmd.args(["-c", &c.context.to_string(), "-t", &c.threads.to_string()]);
         // no host-memory prompt cache (the engine's default may take 8 GiB)
         cmd.args(["--cache-ram", "0"]);
-        cmd.env_clear().env("LLAMA_API_KEY", &key).env("CUDA_VISIBLE_DEVICES", visible);
+        cmd.env_clear().env("LLAMA_API_KEY", &key).env("CUDA_VISIBLE_DEVICES", "");
+        if let Some((_, vulkan)) = gpu {
+            cmd.env("GGML_VK_VISIBLE_DEVICES", vulkan.to_string());
+        }
         // the OpenSet patches resume earlier conversations by default: keep no such state
         cmd.env("LLAMA_RESUME", "0");
         if let Some(v) = std::env::var_os("LD_LIBRARY_PATH") {
@@ -180,9 +236,10 @@ impl Backend for LlamaServerBackend {
                 }
             });
         }
-        let mut m = LlamaServerModel { child, dir, socket, key, stderr };
+        let device = gpu.map_or(Device::Cpu, |(index, _)| Device::Gpu(index));
+        let mut m = LlamaServerModel { child, dir, socket, key, stderr, device };
         m.wait_ready(c.load_timeout, abort)?;
-        Ok(Box::new(m))
+        Ok(m)
     }
 }
 
@@ -274,6 +331,10 @@ impl Drop for LlamaServerModel {
 }
 
 impl Model for LlamaServerModel {
+    fn device(&self) -> Option<Device> {
+        Some(self.device)
+    }
+
     fn generate(&mut self, body: &Value, deadline: Instant, sink: &mut dyn FnMut(Chunk<'_>) -> bool) -> Result<Finish, GenError> {
         let payload = serde_json::to_vec(body).map_err(|e| GenError::Model(e.to_string()))?;
         let broken = |m: &mut Self, e: HttpError| m.exited_soon().unwrap_or_else(|| GenError::Crash(format!("connection to the engine failed: {e}")));
@@ -384,7 +445,17 @@ impl Model for LlamaServerModel {
 
 #[cfg(test)]
 mod tests {
-    use super::cpu_path_from;
+    use super::{cpu_path_from, vulkan_index};
+
+    #[test]
+    fn the_hosts_gpu_number_picks_from_its_visible_list() {
+        assert_eq!(vulkan_index(None, 1), Some(1));
+        assert_eq!(vulkan_index(Some("1"), 0), Some(1));
+        assert_eq!(vulkan_index(Some("2, 0"), 1), Some(0));
+        assert_eq!(vulkan_index(Some("1"), 1), None);
+        assert_eq!(vulkan_index(Some(""), 0), None);
+        assert_eq!(vulkan_index(Some("x"), u8::MAX), None);
+    }
 
     #[test]
     fn a_processor_without_avx2_has_no_path() {

@@ -29,7 +29,7 @@ fn the_engine_reads_its_model_and_nothing_else_of_the_user() {
     std::fs::write(&model, "the model").unwrap();
     let secret = tmp.path().join("secret");
     std::fs::write(&secret, "private").unwrap();
-    let paths = EnginePaths { model: model.clone(), socket_dir, binary: std::fs::canonicalize("/usr/bin/cat").unwrap() };
+    let paths = EnginePaths { model: model.clone(), socket_dir, binary: std::fs::canonicalize("/usr/bin/cat").unwrap(), gpu: false };
     let ok = run(&paths, &model);
     if !supported(&paths) {
         // strict: nothing starts without the protections
@@ -46,4 +46,14 @@ fn the_engine_reads_its_model_and_nothing_else_of_the_user() {
 fn wrong_launcher_arguments_start_nothing() {
     let out = Command::new(WORKER).args(["--confine-engine", "only-one"]).output().unwrap();
     assert_eq!(out.status.code(), Some(78));
+}
+
+#[test]
+fn only_the_gpu_engine_gets_the_gpu_device_nodes() {
+    let mut paths = EnginePaths { model: "/m.gguf".into(), socket_dir: "/s".into(), binary: "/e/llama-server".into(), gpu: false };
+    assert!(!profile(&paths).gpu);
+    assert_eq!(launcher_args(&paths)[0], "--confine-engine");
+    paths.gpu = true;
+    assert!(profile(&paths).gpu);
+    assert_eq!(launcher_args(&paths)[0], "--confine-engine-gpu");
 }
