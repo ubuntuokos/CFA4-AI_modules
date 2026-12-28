@@ -47,3 +47,13 @@ fn wrong_launcher_arguments_start_nothing() {
     let out = Command::new(WORKER).args(["--confine-engine", "only-one"]).output().unwrap();
     assert_eq!(out.status.code(), Some(78));
 }
+
+#[test]
+fn only_the_gpu_engine_gets_the_gpu_device_nodes() {
+    let mut paths = EnginePaths { model: "/m.gguf".into(), socket_dir: "/s".into(), binary: "/e/llama-server".into(), gpu: false };
+    assert!(!profile(&paths).gpu);
+    assert_eq!(launcher_args(&paths)[4], "--cpu");
+    paths.gpu = true;
+    assert!(profile(&paths).gpu);
+    assert_eq!(launcher_args(&paths)[4], "--gpu");
+}

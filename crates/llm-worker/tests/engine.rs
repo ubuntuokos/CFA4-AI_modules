@@ -20,6 +20,17 @@ assert "--no-webui" in args
 assert args[args.index("--cache-ram") + 1] == "0"
 assert os.environ.get("LLAMA_RESUME") == "0"
 assert os.environ.get("OMP_WAIT_POLICY") == "PASSIVE"
+if "--device" in args:
+    assert args[args.index("--device") + 1] == "Vulkan0"
+    assert "-ngl" not in args
+    assert os.environ["GGML_VK_VISIBLE_DEVICES"].isdigit()
+    if mode == "nogpu":
+        sys.stderr.write("error: invalid device: Vulkan0\n"); sys.exit(1)
+else:
+    # the processor, or the user's CUDA build of the engine
+    layers = args[args.index("-ngl") + 1]
+    assert (layers, os.environ["CUDA_VISIBLE_DEVICES"]) in (("0", ""), ("999", "0"))
+    assert "GGML_VK_VISIBLE_DEVICES" not in os.environ
 if mode == "startcrash":
     sys.stderr.write("boom: unknown argument\n"); sys.exit(3)
 if mode == "startoom":
@@ -99,6 +110,8 @@ fn backend(e: &Env, load_timeout: Duration) -> LlamaServerBackend {
     LlamaServerBackend::new(LlamaServerConfig {
         binary: e.binary.clone(),
         launcher: None,
+        gpu_binary: None,
+        vulkan_visible: None,
         runtime_dir: e.runtime.clone(),
         threads: 2,
         context: 512,
@@ -111,6 +124,37 @@ fn model_dir(e: &Env, mode: &str) -> PathBuf {
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join(format!("{mode}.gguf")), b"GGUF").unwrap();
     d
+}
+
+/// Loads on GPU 0 with `gpu_binary` (the same fake engine) and says where the model ended up.
+fn load_gpu(e: &Env, mode: &str, gpu_binary: Option<PathBuf>, visible: Option<&str>) -> Option<Device> {
+    let mut b = backend(e, Duration::from_secs(20));
+    b.config.gpu_binary = gpu_binary;
+    b.config.vulkan_visible = visible.map(String::from);
+    let mut r = b.load(&model_dir(e, mode), Device::Gpu(0), &|| false);
+    for _ in 0..40 {
+        match &r {
+            Err(LoadError::Failed(m)) if m.contains("Text file busy") => {
+                std::thread::sleep(Duration::from_millis(50));
+                r = b.load(&model_dir(e, mode), Device::Gpu(0), &|| false);
+            }
+            _ => break,
+        }
+    }
+    r.unwrap_or_else(|err| panic!("load: {err:?}")).device()
+}
+
+#[test]
+fn a_gpu_load_uses_the_gpu_engine_and_falls_back_to_the_processor() {
+    let e = env();
+    let gpu = Some(e.binary.clone());
+    assert_eq!(load_gpu(&e, "ok", gpu.clone(), None), Some(Device::Gpu(0)));
+    assert_eq!(load_gpu(&e, "ok", gpu.clone(), Some("1")), Some(Device::Gpu(0)));
+    // the card does not take the model, or the host allows no card
+    assert_eq!(load_gpu(&e, "nogpu", gpu.clone(), None), Some(Device::Cpu));
+    assert_eq!(load_gpu(&e, "ok", gpu, Some("")), Some(Device::Cpu));
+    // without a Vulkan engine the card goes to the CUDA path
+    assert_eq!(load_gpu(&e, "ok", None, None), Some(Device::Gpu(0)));
 }
 
 fn load(e: &Env, mode: &str) -> Result<Box<dyn cfa4_llm_worker::Model>, LoadError> {
