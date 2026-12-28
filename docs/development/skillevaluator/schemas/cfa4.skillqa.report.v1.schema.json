@@ -68,7 +68,7 @@
     },
     "harness": {"type": "array", "items": {"type": "object"}},
     "gate": {"enum": ["PASS", "WARN", "REVIEW", "BLOCK"]},
-    "state": {"type": "string"},
+    "state": {"enum": ["imported", "validated", "reviewed", "approved", "review", "blocked", "quarantined", "active", "disabled", "released"]},
     "notes": {"type": "array", "items": {"type": "string", "maxLength": 200}}
   }
 }

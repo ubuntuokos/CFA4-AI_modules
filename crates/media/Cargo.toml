@@ -37,3 +37,4 @@ cfa4-dng = { workspace = true, features = ["writer"] }
 cfa4-heif = { workspace = true, features = ["writer"] }
 # APNG fixtures for the animated-image tests (the image crate does not encode APNG)
 png = "0.18"
+tempfile = "3.27"

@@ -5192,7 +5192,7 @@
 	Production Intelligence	制作インテリジェンス
 	Capability	機能
 	Enable AI model path	AIモデル経路を有効化
-	CPU fallback is always available. Models are never downloaded automatically.	CPUフォールバックは常に利用できます。モデルが自動でダウンロードされることはありません。
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AIにはローカルモデルとGPUが必要です。従来の解析はAIが無効なときだけ実行されます。モデルが自動でダウンロードされることはありません。
 	Rationale	根拠
 	Approve	承認
 	Suggestion pending approval ({path}).	提案は承認待ちです（{path}）。
@@ -5286,3 +5286,30 @@ skills.error	SKILL_LIMIT_EXCEEDED	スキルが許可されたサイズまたは�
 skills.error	SKILL_NOT_FOUND	スキルが見つかりません。
 skills.error	SKILL_PATH_ESCAPE	スキルが自身のディレクトリの外に出ようとしています（禁止されたパスまたはシンボリックリンク）。
 skills.error	SKILL_UNKNOWN_ID	この ID のスキルはレジストリにありません。
+	Feature Selector	機能セレクター
+	Feature Selector…	機能セレクター…
+	Language tag (empty: any):	言語タグ（空欄：指定なし）:
+	Pin	固定
+	Exclude	除外
+	Clear choices	選択をクリア
+	Manifest files left out: {n}	除外されたマニフェストファイル: {n}
+	No features are installed yet.	インストールされた機能はまだありません。
+	Would run: {name}	実行されるもの: {name}
+	Nothing can run now; the list says why.	現在実行できるものはありません。理由は一覧に表示されます。
+	Can run now	今すぐ実行できます
+	Excluded by you	あなたが除外しました
+	Does not cover the language	この言語に対応していません
+	Another one is pinned	別のものが固定されています
+	The model is blocked	モデルはブロックされています
+	The model terms are not accepted yet	モデルの利用条件が未承諾です
+	The model is not downloaded	モデルがダウンロードされていません
+	No validated way to run it	検証済みの実行方法がありません
+	The run settings in its manifest are invalid	マニフェストの実行設定が無効です
+	Does not fit this machine	このマシンには収まりません
+	Would wait for free resources	空きリソースを待ちます
+	Needs your approval	あなたの承認が必要です
+	Needs your approval after a failure	失敗後はあなたの承認が必要です
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	モデルのライセンスが不明または不明瞭です。一度だけ承諾できます。これは警告であり、禁止ではありません。
+	Accept model licence	モデルのライセンスを承諾
+	Model licence accepted. Analysis continues with a warning.	モデルのライセンスを承諾しました。解析は警告付きで続行します。
+	Suggestion pending approval ({path}). Licence warning remains.	提案は承認待ちです（{path}）。ライセンス警告は残ります。

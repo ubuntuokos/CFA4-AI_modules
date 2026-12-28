@@ -5,12 +5,14 @@
 
 use crate::error::{Error, Result, ensure};
 use crate::frame::{BAND_PAD, Band, Frame, FrameInfo, MiGrid, MiInfo, Pools};
+use crate::header::ColorConfig;
 use crate::header::{FrameHeader, HeaderState, KEY_FRAME, RefInfo, parse_compressed, parse_uncompressed, split_superframe};
 use crate::loopfilter::{LfFrame, PlaneView, filter_superblock};
 use crate::probs::{Counts, adapt_coef_probs, adapt_noncoef_probs};
 use crate::tables::*;
 use crate::tile::{FrameShared, RefUse, Strip, TileDecoder};
 use crate::{ColorInfo, Picture, Plane};
+use cfa4_bitstream::budget::{DECODE_MEMORY_BUDGET, PictureShape};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, RwLock};
@@ -74,6 +76,8 @@ pub struct Decoder {
     bufs: Arc<Pools>,
     draft: bool,
     pending: VecDeque<Pending>,
+    /// Bytes the picture store may take ([`cfa4_bitstream::budget`]).
+    memory_budget: u64,
     #[cfg(all(feature = "threads", not(target_arch = "wasm32")))]
     jobs: VecDeque<std::thread::JoinHandle<()>>,
     /// Tile columns and the loop filter wavefront of post jobs run on it.
@@ -131,6 +135,7 @@ impl Decoder {
             bufs: Arc::default(),
             draft: false,
             pending: VecDeque::new(),
+            memory_budget: DECODE_MEMORY_BUDGET,
             #[cfg(all(feature = "threads", not(target_arch = "wasm32")))]
             jobs: VecDeque::new(),
             #[cfg(feature = "threads")]
@@ -156,6 +161,11 @@ impl Decoder {
         self.draft = on;
     }
 
+    /// Cap the bytes of decoded pictures (references, current, in flight) this decoder may hold.
+    pub fn set_memory_budget(&mut self, bytes: u64) {
+        self.memory_budget = bytes;
+    }
+
     /// Decode one chunk (a frame or a superframe, as stored in one IVF / WebM / MP4 sample).
     /// Returns the pictures finished so far, in order; each carries the `pts` of the chunk that
     /// showed it. With frame threads a picture may come out of a later call or [`Self::flush`].
@@ -164,11 +174,17 @@ impl Decoder {
         if frames.len() > 1 {
             self.stats.superframes += 1;
         }
+        let queued = self.pending.len();
         for f in frames {
             if f.is_empty() {
                 continue;
             }
-            self.decode_frame(f, pts)?;
+            if let Err(e) = self.decode_frame(f, pts) {
+                // A failing chunk outputs nothing: drop what its earlier frames queued, so a
+                // stream of bad chunks cannot grow the queue and later expand it into pictures.
+                self.pending.truncate(queued);
+                return Err(e);
+            }
         }
         Ok(self.drain(false))
     }
@@ -270,6 +286,13 @@ impl Decoder {
         ensure!(
             u64::from(h.width).checked_mul(u64::from(h.height)).is_some_and(|n| n <= MAX_LUMA_SAMPLES),
             "frame size {}x{} exceeds the decoder memory limit",
+            h.width,
+            h.height
+        );
+        // Eight reference slots, the new frame and those still decoding.
+        ensure!(
+            store_fits(h.width, h.height, &h.color, 8 + 1 + self.threads + 2, self.memory_budget),
+            "frame size {}x{} exceeds the decoder memory budget",
             h.width,
             h.height
         );
@@ -1017,4 +1040,18 @@ fn picture_of(f: &Frame, pts: i64, draft: bool) -> Picture {
         b.add(f, r, f.band(r));
     }
     b.finish()
+}
+
+/// Whether `pictures` frames of `width` x `height` (on the 64-sample superblock grid, two bytes
+/// per sample) fit in `budget` bytes.
+fn store_fits(width: u32, height: u32, color: &ColorConfig, pictures: usize, budget: u64) -> bool {
+    let shape = PictureShape {
+        width: u64::from(width).div_ceil(64) * 64,
+        height: u64::from(height).div_ceil(64) * 64,
+        shift_x: u32::from(color.subsampling_x),
+        shift_y: u32::from(color.subsampling_y),
+        chroma_planes: 2,
+        bytes_per_sample: 2,
+    };
+    shape.fits(pictures as u64, budget)
 }

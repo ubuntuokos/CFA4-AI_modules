@@ -5187,7 +5187,7 @@ export.summary	Low	తక్కువ
 	Production Intelligence	నిర్మాణ ఇంటెలిజెన్స్
 	Capability	సామర్థ్యం
 	Enable AI model path	AI మోడల్ మార్గాన్ని ప్రారంభించు
-	CPU fallback is always available. Models are never downloaded automatically.	CPU ప్రత్యామ్నాయం ఎల్లప్పుడూ అందుబాటులో ఉంటుంది. మోడళ్లు ఎప్పుడూ స్వయంచాలకంగా డౌన్‌లోడ్ కావు.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AIకి స్థానిక మోడల్ మరియు GPU అవసరం. క్లాసిక్ విశ్లేషణ AI ఆఫ్‌లో ఉన్నప్పుడు మాత్రమే నడుస్తుంది. మోడళ్లు ఎప్పుడూ స్వయంచాలకంగా డౌన్‌లోడ్ కావు.
 	Rationale	కారణం
 	Approve	ఆమోదించు
 	Suggestion pending approval ({path}).	సూచన ఆమోదం కోసం వేచి ఉంది ({path}).
@@ -5280,3 +5280,30 @@ skills.error	SKILL_UNKNOWN_ID	రిజిస్ట్రీలో ఈ ఐడె
 	Clear Silence Markers	నిశ్శబ్ద మార్కర్లను తొలగించు
 	Detect Silence	నిశ్శబ్దాన్ని గుర్తించు
 	Silence	నిశ్శబ్దం
+	Feature Selector	ఫీచర్ ఎంపిక
+	Feature Selector…	ఫీచర్ ఎంపిక…
+	Language tag (empty: any):	భాష ట్యాగ్ (ఖాళీ: ఏదైనా):
+	Pin	పిన్ చేయి
+	Exclude	మినహాయించు
+	Clear choices	ఎంపికలను తొలగించు
+	Manifest files left out: {n}	వదిలేసిన మానిఫెస్ట్ ఫైళ్లు: {n}
+	No features are installed yet.	ఇంకా ఏ ఫీచర్లూ ఇన్‌స్టాల్ కాలేదు.
+	Would run: {name}	నడిచేది: {name}
+	Nothing can run now; the list says why.	ప్రస్తుతం ఏదీ నడవదు; కారణం జాబితాలో ఉంది.
+	Can run now	ఇప్పుడే నడపవచ్చు
+	Excluded by you	మీరు మినహాయించారు
+	Does not cover the language	ఈ భాషకు మద్దతు లేదు
+	Another one is pinned	మరొకటి పిన్ చేయబడింది
+	The model is blocked	మోడల్ నిరోధించబడింది
+	The model terms are not accepted yet	మోడల్ నిబంధనలు ఇంకా అంగీకరించలేదు
+	The model is not downloaded	మోడల్ డౌన్‌లోడ్ కాలేదు
+	No validated way to run it	నడపడానికి ధృవీకరించిన మార్గం లేదు
+	The run settings in its manifest are invalid	మానిఫెస్ట్‌లోని అమలు సెట్టింగులు చెల్లవు
+	Does not fit this machine	ఈ యంత్రంలో సరిపోదు
+	Would wait for free resources	ఖాళీ వనరుల కోసం వేచి ఉంటుంది
+	Needs your approval	మీ ఆమోదం అవసరం
+	Needs your approval after a failure	వైఫల్యం తర్వాత మీ ఆమోదం అవసరం
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	మోడల్ లైసెన్స్ తెలియదు లేదా అస్పష్టంగా ఉంది. మీరు దాన్ని ఒకసారి అంగీకరించవచ్చు; ఇది హెచ్చరిక, నిషేధం కాదు.
+	Accept model licence	మోడల్ లైసెన్స్‌ను అంగీకరించు
+	Model licence accepted. Analysis continues with a warning.	మోడల్ లైసెన్స్ అంగీకరించబడింది. విశ్లేషణ హెచ్చరికతో కొనసాగుతుంది.
+	Suggestion pending approval ({path}). Licence warning remains.	సూచన ఆమోదం కోసం వేచి ఉంది ({path}). లైసెన్స్ హెచ్చరిక అలాగే ఉంటుంది.

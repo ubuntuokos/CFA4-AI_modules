@@ -5185,7 +5185,7 @@ export.summary	Low	төмен
 	Production Intelligence	Өндіріс зияткерлігі
 	Capability	Мүмкіндік
 	Enable AI model path	ЖИ моделі жолын қосу
-	CPU fallback is always available. Models are never downloaded automatically.	CPU қосалқы жолы әрқашан қолжетімді. Модельдер ешқашан автоматты жүктелмейді.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	ЖИ жергілікті модель мен GPU қажет етеді. Классикалық талдау тек ЖИ өшірулі кезде орындалады. Модельдер ешқашан автоматты жүктелмейді.
 	Rationale	Негіздеме
 	Approve	Бекіту
 	Suggestion pending approval ({path}).	Ұсыныс бекітуді күтуде ({path}).
@@ -5276,3 +5276,30 @@ skills.error	SKILL_LIMIT_EXCEEDED	Скил рұқсат етілген өлше�
 skills.error	SKILL_NOT_FOUND	Скил табылмады.
 skills.error	SKILL_PATH_ESCAPE	Скил өз каталогынан шығып кетер еді (тыйым салынған жол немесе символдық сілтеме).
 skills.error	SKILL_UNKNOWN_ID	Тізілімде мұндай идентификаторы бар скил жоқ.
+	Feature Selector	Функция таңдағыш
+	Feature Selector…	Функция таңдағыш…
+	Language tag (empty: any):	Тіл белгісі (бос: кез келгені):
+	Pin	Бекіту
+	Exclude	Алып тастау
+	Clear choices	Таңдауларды тазалау
+	Manifest files left out: {n}	Өткізіп жіберілген манифест файлдары: {n}
+	No features are installed yet.	Әзірге орнатылған функция жоқ.
+	Would run: {name}	Іске қосылар еді: {name}
+	Nothing can run now; the list says why.	Қазір ештеңе іске қосыла алмайды; тізім себебін көрсетеді.
+	Can run now	Қазір іске қосуға болады
+	Excluded by you	Өзіңіз алып тастадыңыз
+	Does not cover the language	Тілді қамтымайды
+	Another one is pinned	Басқасы бекітілген
+	The model is blocked	Модель бұғатталған
+	The model terms are not accepted yet	Модель шарттары әлі қабылданбаған
+	The model is not downloaded	Модель жүктелмеген
+	No validated way to run it	Іске қосудың тексерілген жолы жоқ
+	The run settings in its manifest are invalid	Манифесттегі іске қосу параметрлері жарамсыз
+	Does not fit this machine	Бұл компьютерге сыймайды
+	Would wait for free resources	Бос ресурстарды күтер еді
+	Needs your approval	Сіздің рұқсатыңыз қажет
+	Needs your approval after a failure	Қатеден кейін рұқсатыңыз қажет
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Модель лицензиясы белгісіз немесе анық емес. Оны бір рет қабылдауға болады; бұл ескерту, тыйым емес.
+	Accept model licence	Модель лицензиясын қабылдау
+	Model licence accepted. Analysis continues with a warning.	Модель лицензиясы қабылданды. Талдау ескертумен жалғасады.
+	Suggestion pending approval ({path}). Licence warning remains.	Ұсыныс бекітуді күтуде ({path}). Лицензия ескертуі қалады.

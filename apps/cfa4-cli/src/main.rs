@@ -138,6 +138,8 @@ SUBCOMMANDS
   serve [--autosave]            headless engine server for the CFA4 Qt 6 GUI: JSON lines on
                                 stdin/stdout with binary frames (docs/qt-gui.md); --autosave
                                 starts auto-save and the crash-recovery journal in the data dir
+                                --ctx-log copies the event log into the work log (`ctx.*` commands):
+                                in PostgreSQL when it is there, else in memory; off by default
   surfaces --adapter mirabox-family
                                 control surface adapter child (AJAZZ / MiraBox decks): JSON
                                 lines on stdin/stdout, started by its supervisor; --probe lists
@@ -645,7 +647,7 @@ async fn cli() {
             diag(format_args!("rendered {}x{} in {:.1} ms → {out}", img.w, img.h, dt.as_secs_f64() * 1000.0));
         }
         "serve" => {
-            if let Some(opt) = a.unknown_opt(&["--project", "--demo", "--data-dir", "--autosave", "--no-db"]) {
+            if let Some(opt) = a.unknown_opt(&["--project", "--demo", "--data-dir", "--autosave", "--no-db", "--ctx-log"]) {
                 usage(format!("unknown serve option `{opt}`"));
             }
             let Backend::Local(mut s) = Backend::open(&a) else { usage("serve is headless; it cannot use --bridge") };
@@ -685,6 +687,24 @@ async fn cli() {
                     }
                     Err(e) => diag(format_args!("cfa4-cli serve: the model manager's record in PostgreSQL is off ({e}); the preferences keep it")),
                 }
+            }
+            // the work log (C2): off unless asked for; durable when PostgreSQL is there, else in memory
+            if a.flag("--ctx-log") {
+                let durable = if a.flag("--no-db") {
+                    None
+                } else {
+                    match cfa4_store::StoreConfig::load().and_then(|c| cfa4_store::ctx_mirror::PgCtxLog::start(c, std::time::Duration::from_secs(5))) {
+                        Ok(log) => Some(log),
+                        Err(e) => {
+                            diag(format_args!("cfa4-cli serve: the work log in PostgreSQL is off ({e}); it lives in memory until the session ends"));
+                            None
+                        }
+                    }
+                };
+                if let Some(log) = durable {
+                    s.ctx.set_backend(Box::new(log), true);
+                }
+                s.set_ctx_recording(true);
             }
             serve::run(*s);
         }

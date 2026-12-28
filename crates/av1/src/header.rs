@@ -899,6 +899,9 @@ impl FrameHeader {
                 let size = r.ns(max_width)? + 1;
                 widest = widest.max(size);
                 start += size;
+                if t.mi_col_starts.len() > MAX_TILE_COLS {
+                    return Err(Error::Invalid("too many tile columns"));
+                }
             }
             t.cols = t.mi_col_starts.len();
             t.mi_col_starts.push(self.mi_cols);
@@ -915,6 +918,9 @@ impl FrameHeader {
                 let max_height = (sb_rows - start).min(max_tile_height_sb);
                 let size = r.ns(max_height)? + 1;
                 start += size;
+                if t.mi_row_starts.len() > MAX_TILE_ROWS {
+                    return Err(Error::Invalid("too many tile rows"));
+                }
             }
             t.rows = t.mi_row_starts.len();
             t.mi_row_starts.push(self.mi_rows);

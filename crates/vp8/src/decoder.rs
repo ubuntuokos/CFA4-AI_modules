@@ -106,6 +106,8 @@ pub struct Decoder {
     refs: [Option<Arc<Frame>>; 3],
     /// `ref_frame_sign_bias`, indexed by reference frame (0 intra, 1 last, 2 golden, 3 altref).
     sign_bias: [bool; 4],
+    /// Colour space of the last key frame; inter frames do not code it.
+    color_space: u8,
     stats: DecodeStats,
 }
 
@@ -128,6 +130,7 @@ impl Decoder {
             mb_h: 0,
             refs: [None, None, None],
             sign_bias: [false; 4],
+            color_space: 0,
             stats: DecodeStats::default(),
         }
     }
@@ -177,8 +180,11 @@ impl Decoder {
                 self.height = h;
                 self.mb_w = mb_w;
                 self.mb_h = mb_h;
-                self.seg_map = vec![0; self.mb_w * self.mb_h];
             }
+            // A key frame that does not update the map leaves every macroblock in segment 0, so
+            // ids of earlier frames must not survive, whether or not the size changed.
+            self.seg_map.clear();
+            self.seg_map.resize(self.mb_w * self.mb_h, 0);
             // key frame defaults (9.3, 9.4, 9.7, 13.4, 16.1, 17.2)
             self.ctx = EntropyContext::default();
             self.seg.absolute = false;
@@ -197,6 +203,9 @@ impl Decoder {
         let mut bd = BoolDecoder::new(&data[first_start..first_end]);
         let mut saved = None;
         let hdr = read_header(&mut bd, tag.key_frame, &mut self.seg, &mut self.lf, &mut self.ctx, &mut saved);
+        if tag.key_frame {
+            self.color_space = hdr.color_space;
+        }
         if !tag.key_frame {
             self.sign_bias[2] = hdr.sign_bias_golden;
             self.sign_bias[3] = hdr.sign_bias_altref;
@@ -435,7 +444,7 @@ impl Decoder {
             self.stats.hidden_frames += 1;
             return Ok(None);
         }
-        Ok(Some(self.picture(&frame, pts, tag.key_frame, hdr.color_space)))
+        Ok(Some(self.picture(&frame, pts, tag.key_frame, self.color_space)))
     }
 
     /// The visible part of a reconstructed frame.
@@ -807,5 +816,40 @@ fn loop_filter(frame: &mut Frame, mb_w: usize, mb_h: usize, lf_info: &[(u8, bool
                 loopfilter::filter_edge::<8>(&mut frame.v, cs, c0 + 4 * cs, false, Kind::NormalSub, &prm);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod key_frame_state_tests {
+    use super::*;
+
+    /// A 32x32 frame whose first partition and token data are all zero bytes: every boolean
+    /// decodes as false.
+    fn zero_frame(key: bool) -> Vec<u8> {
+        let tag = (64u32 << 5) | (1 << 4) | u32::from(!key);
+        let mut f = tag.to_le_bytes()[..3].to_vec();
+        if key {
+            f.extend([0x9d, 0x01, 0x2a, 32, 0, 32, 0]);
+        }
+        f.resize(f.len() + 256, 0);
+        f
+    }
+
+    #[test]
+    fn a_key_frame_without_a_map_update_clears_the_segment_map() {
+        let mut d = Decoder::new();
+        d.decode(&zero_frame(true), 0).unwrap();
+        d.seg_map.fill(3);
+        d.decode(&zero_frame(true), 1).unwrap();
+        assert!(d.seg_map.iter().all(|&s| s == 0), "{:?}", d.seg_map);
+    }
+
+    #[test]
+    fn inter_frames_keep_the_key_frames_colour_space() {
+        let mut d = Decoder::new();
+        d.decode(&zero_frame(true), 0).unwrap();
+        d.color_space = 1;
+        let p = d.decode(&zero_frame(false), 1).unwrap().unwrap();
+        assert_eq!(p.color_space, 1);
     }
 }

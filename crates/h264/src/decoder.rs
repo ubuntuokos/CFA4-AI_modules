@@ -14,6 +14,7 @@ use crate::slice::{NalHeader, Poc, PocState, SliceHeader, SliceType, is_new_pict
 use crate::slicedec::{PicState, SliceDecoder};
 use crate::transform::LevelScale;
 use crate::{ColorInfo, Picture};
+use cfa4_bitstream::budget::{DECODE_MEMORY_BUDGET, PictureShape};
 use cfa4_bitstream::{BitReader, annexb_nals, length_prefixed_nals, unescape_rbsp};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -46,6 +47,13 @@ struct PendingPic {
     /// The second field of `frame` (whose first field is already decoded).
     second: bool,
 }
+
+/// Most frames one `decode` call may start: a chunk is an access unit, or a few in a transport
+/// stream packet. Each is a full picture, and small slices make them cheap to ask for.
+const MAX_PICTURES_PER_CALL: usize = 64;
+
+/// Most pictures kept for output after a call that returned an error (it returns none itself).
+const MAX_QUEUED_AFTER_ERROR: usize = 32;
 
 /// The first field of a frame whose second field may follow.
 struct FirstField {
@@ -122,6 +130,10 @@ pub struct Decoder {
     in_flight: VecDeque<(FrameRef, Option<u8>)>,
     max_in_flight: usize,
     threads: usize,
+    /// Frames started by the current `decode` call (see [`MAX_PICTURES_PER_CALL`]).
+    call_pictures: usize,
+    /// Bytes the picture store may take ([`cfa4_bitstream::budget`]).
+    memory_budget: u64,
     /// Draft mode: skip deblocking of non-reference pictures ([`Decoder::set_draft`]).
     draft: bool,
 }
@@ -182,6 +194,8 @@ impl Decoder {
             pool,
             in_flight: VecDeque::new(),
             max_in_flight: threads.max(1) + 2,
+            call_pictures: 0,
+            memory_budget: DECODE_MEMORY_BUDGET,
             threads: workers,
             draft: false,
         }
@@ -217,26 +231,38 @@ impl Decoder {
     pub fn configure_avcc(&mut self, avcc: &[u8]) -> Result<()> {
         ensure!(avcc.len() >= 7, "avcC too short");
         ensure!(avcc[0] == 1, "unsupported avcC version {}", avcc[0]);
-        self.nal_length_size = Some((avcc[4] & 3) as usize + 1);
         let mut pos = 5;
-        let read_sets = |pos: &mut usize, count: usize, d: &mut Decoder| -> Result<()> {
+        let mut sets = Vec::new();
+        let read_sets = |pos: &mut usize, count: usize, sets: &mut Vec<(usize, usize)>| -> Result<()> {
             for _ in 0..count {
                 ensure!(*pos + 2 <= avcc.len(), "avcC truncated");
                 let len = u16::from_be_bytes([avcc[*pos], avcc[*pos + 1]]) as usize;
                 *pos += 2;
                 ensure!(*pos + len <= avcc.len(), "avcC truncated");
-                d.handle_nal(&avcc[*pos..*pos + len], 0)?;
+                sets.push((*pos, len));
                 *pos += len;
             }
             Ok(())
         };
         let nsps = (avcc[pos] & 0x1f) as usize;
         pos += 1;
-        read_sets(&mut pos, nsps, self)?;
+        read_sets(&mut pos, nsps, &mut sets)?;
         ensure!(pos < avcc.len(), "avcC truncated");
         let npps = avcc[pos] as usize;
         pos += 1;
-        read_sets(&mut pos, npps, self)
+        read_sets(&mut pos, npps, &mut sets)?;
+        // Every entry is checked before any is handled: a record that carries anything but an
+        // SPS in its first list and a PPS in its second (a picture slice, say) starts no picture.
+        for (i, &(start, len)) in sets.iter().enumerate() {
+            let header = avcc.get(start..start + len).and_then(|n| n.first());
+            let expected = if i < nsps { nal_type::SPS } else { nal_type::PPS };
+            ensure!(header.is_some_and(|h| h & 0x1f == expected), "avcC parameter set {i} is not of NAL type {expected}");
+        }
+        for (start, len) in sets {
+            self.handle_nal(&avcc[start..start + len], 0)?;
+        }
+        self.nal_length_size = Some((avcc[4] & 3) as usize + 1);
+        Ok(())
     }
 
     /// Length of NAL length prefixes (from avcC), or None for Annex-B input.
@@ -249,8 +275,15 @@ impl Decoder {
     /// pictures that became ready for output, in output order; `pts` travels with the picture of
     /// this access unit through reordering.
     pub fn decode(&mut self, data: &[u8], pts: i64) -> Result<Vec<Picture>> {
+        self.call_pictures = 0;
         let nals = match self.nal_length_size {
-            Some(n) => length_prefixed_nals(data, n)?,
+            Some(n) => match length_prefixed_nals(data, n) {
+                Ok(nals) => nals,
+                Err(e) => {
+                    self.trim_queue_after_error();
+                    return Err(e.into());
+                }
+            },
             None => annexb_nals(data),
         };
         let mut result = Ok(());
@@ -267,7 +300,10 @@ impl Decoder {
         if let Some(e) = self.take_error() {
             result = result.and(Err(e));
         }
-        result?;
+        if let Err(e) = result {
+            self.trim_queue_after_error();
+            return Err(e);
+        }
         // Return finished pictures without blocking on frames still being decoded (bounded latency).
         let max_queue = self.max_in_flight * 2;
         let mut pics = Vec::new();
@@ -279,6 +315,53 @@ impl Decoder {
             pics.push(make_picture(&o));
         }
         Ok(pics)
+    }
+
+    /// A failing call returns no pictures, so drop the oldest queued ones: a stream of bad
+    /// chunks must not grow the queue (nor keep it over the memory budget).
+    fn trim_queue_after_error(&mut self) {
+        let max_bytes = self.memory_budget / 4;
+        let mut bytes = self.out_queue.iter().fold(0u64, |n, o| n.saturating_add(frame_bytes(&o.frame)));
+        while self.out_queue.len() > MAX_QUEUED_AFTER_ERROR || bytes > max_bytes {
+            let Some(o) = self.out_queue.pop_front() else { break };
+            bytes = bytes.saturating_sub(frame_bytes(&o.frame));
+        }
+    }
+
+    /// Cap the bytes of decoded pictures (current, references, in flight, queued) this decoder
+    /// may hold.
+    pub fn set_memory_budget(&mut self, bytes: u64) {
+        self.memory_budget = bytes;
+    }
+
+    /// Refuse a new frame whose pictures would not fit the memory budget, before anything is
+    /// allocated.
+    fn check_budget(&self, sps: &Sps) -> Result<()> {
+        let chroma = sps.chroma_array_type();
+        let shape = PictureShape {
+            width: u64::from(sps.width()),
+            height: u64::from(sps.height()),
+            shift_x: u32::from(chroma != 3),
+            shift_y: u32::from(chroma == 1),
+            chroma_planes: if chroma == 0 { 0 } else { 2 },
+            bytes_per_sample: if sps.bit_depth_luma > 8 { 2 } else { 1 },
+        };
+        let pic = shape.bytes().unwrap_or(u64::MAX);
+        // Pictures already held count at their own size (after a resolution change, larger
+        // ones can still wait for output); a frame shared by the DPB and the queue counts once.
+        let held = |frames: &mut Vec<(u32, u64)>| {
+            frames.sort_unstable();
+            frames.dedup();
+            frames.iter().fold(0u64, |n, f| n.saturating_add(f.1))
+        };
+        let in_dpb: Vec<(u32, u64)> = self.dpb.entries.iter().map(|e| (e.frame.id, frame_bytes(&e.frame))).collect();
+        let mut queued: Vec<(u32, u64)> = self.out_queue.iter().map(|o| (o.frame.id, frame_bytes(&o.frame))).collect();
+        queued.retain(|q| !in_dpb.iter().any(|d| d.0 == q.0));
+        let (in_dpb, queued) = (held(&mut in_dpb.clone()), held(&mut queued));
+        let slots = sps.max_dpb_frames().max(self.dpb.entries.len()) as u64;
+        let bytes = pic.saturating_mul(slots).max(in_dpb).saturating_add(pic).saturating_add(pic.saturating_mul(self.max_in_flight as u64).max(queued));
+        ensure!(bytes <= self.memory_budget, "{}x{} pictures with {bytes} bytes in the decoder exceed the memory budget", sps.width(), sps.height());
+        Ok(())
     }
 
     /// Output all remaining pictures (end of stream).
@@ -469,6 +552,11 @@ impl Decoder {
             });
             return Ok(());
         }
+        self.check_budget(sps)?;
+        self.call_pictures += 1;
+        if self.call_pictures > MAX_PICTURES_PER_CALL {
+            return Err(Error::Invalid("too many pictures in one chunk".into()));
+        }
         self.finish_unpaired_field();
         // Activate SPS; a resolution change flushes the DPB.
         let changed = match &self.active_sps {
@@ -635,6 +723,12 @@ fn conceal_frame<S: crate::picture::Sample>(
     Frame::from_planes(id, 0, &p, bit_depth, interlaced)
 }
 
+/// Sample bytes of one decoded frame.
+fn frame_bytes(f: &Frame) -> u64 {
+    let samples = (f.width as u64).saturating_mul(f.height as u64).saturating_add((f.cwidth as u64).saturating_mul(f.cheight as u64).saturating_mul(2));
+    samples.saturating_mul(if f.bit_depth > 8 { 2 } else { 1 })
+}
+
 fn record_error(shared: &Shared, err: Option<Error>) {
     if let (Some(e), Ok(mut slot)) = (err, shared.error.lock()) {
         slot.get_or_insert(e);
@@ -690,45 +784,45 @@ fn run_job_as<S: crate::deblock::Lanes>(
     pool: &Mutex<Vec<PicState<S>>>,
 ) {
     let mbaff = field.is_none() && frame.coding == Coding::Mbaff;
-    let reuse = pool.lock().ok().and_then(|mut p| p.pop());
-    let mut pic = match reuse {
-        Some(mut p) if p.mb_w == frame.mb_w && p.mb_h == PicState::<S>::rows_for(&frame, field) && p.planes.chroma == frame.chroma => {
-            p.reset(frame.clone(), field, mbaff);
-            p
-        }
-        _ => PicState::new(frame.clone(), field, mbaff),
-    };
-    pic.skip_deblock = draft;
-    if let Some(p) = field {
-        pic.poc = frame.field_poc()[p as usize & 1];
-    }
+    let mut slot: Option<PicState<S>> = None;
     // The picture's counts and error are recorded before its rows are published: `flush`
     // returns once they are, and `stats` / `take_error` must include this picture by then.
     let mut recorded = false;
+    // The picture state is set up inside the guard too: a panic there must not escape the job.
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let reuse = pool.lock().ok().and_then(|mut p| p.pop());
+        let pic = slot.insert(match reuse {
+            Some(mut p) if p.mb_w == frame.mb_w && p.mb_h == PicState::<S>::rows_for(&frame, field) && p.planes.chroma == frame.chroma => {
+                p.reset(frame.clone(), field, mbaff);
+                p
+            }
+            _ => PicState::new(frame.clone(), field, mbaff),
+        });
+        pic.skip_deblock = draft;
+        if let Some(p) = field {
+            pic.poc = frame.field_poc()[p as usize & 1];
+        }
         let mut first_err = None;
         for s in &slices {
-            if let Err(e) = decode_slice(s, &mut pic) {
+            if let Err(e) = decode_slice(s, pic) {
                 first_err.get_or_insert(e);
             }
         }
-        record_picture(shared, &pic, draft, first_err);
+        record_picture(shared, pic, draft, first_err);
         recorded = true;
         pic.flush_rows(true);
     }));
     if result.is_err() {
-        // Make sure readers never block on this frame.
+        // Make sure readers never block on this frame. The half-decoded state is not recycled.
+        slot = None;
         let fallback = Planes::<S>::gray(frame.width, frame.height, frame.bit_depth, frame.chroma);
-        pic = PicState::new(frame.clone(), field, mbaff);
-        let err = Some(Error::Invalid("internal error while decoding a picture".into()));
-        if recorded {
-            record_error(shared, err);
-        } else {
-            record_picture(shared, &pic, draft, err);
+        record_error(shared, Some(Error::Invalid("internal error while decoding a picture".into())));
+        if !recorded && let Ok(mut s) = shared.stats.lock() {
+            s.pictures += 1;
         }
         frame.publish_units(&fallback, field);
     }
-    if let Ok(mut p) = pool.lock()
+    if let (Some(pic), Ok(mut p)) = (slot, pool.lock())
         && p.len() < 4
     {
         p.push(pic);

@@ -156,6 +156,11 @@ impl InferenceRuntime for MockRuntime {
         self.set(RuntimeState::Stopped)?;
         Ok(())
     }
+
+    /// The mock measures nothing: every value stays unknown, `restarts` is a real zero.
+    async fn metrics(&self) -> Result<RuntimeMetrics, RuntimeError> {
+        Ok(RuntimeMetrics::default())
+    }
 }
 
 #[derive(Debug, Default)]

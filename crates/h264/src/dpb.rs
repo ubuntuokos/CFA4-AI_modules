@@ -306,7 +306,10 @@ impl<F: Clone> Dpb<F> {
         };
         let same_parity = |f: Option<u8>| (f.is_some() && f == field) as i32;
         let pic_num = |(e, f): Pic<'_, F>| if f.is_some() { 2 * wrap(e) + same_parity(f) } else { wrap(e) };
-        let long_num = |(e, f): Pic<'_, F>| if f.is_some() { 2 * e.long_term_frame_idx as i32 + same_parity(f) } else { e.long_term_frame_idx as i32 };
+        let long_num = |(e, f): Pic<'_, F>| {
+            let idx = e.long_term_frame_idx as i32;
+            if f.is_some() { idx.saturating_mul(2).saturating_add(same_parity(f)) } else { idx }
+        };
         // every picture of the given marking that can be referenced (frames or fields)
         let candidates = |mark: RefMark| -> Vec<Pic<'_, F>> {
             match field {
@@ -328,6 +331,7 @@ impl<F: Clone> Dpb<F> {
                     list.push(None); // temporarily one longer
                     let target: Option<Pic<'_, F>> = match m.idc {
                         0 | 1 => {
+                            ensure!(m.value < max_pic_num as u32, "abs_diff_pic_num_minus1 out of range");
                             let d = m.value as i32 + 1;
                             let no_wrap = if m.idc == 0 {
                                 if pred - d < 0 { pred - d + max_pic_num } else { pred - d }
@@ -390,19 +394,19 @@ impl<F: Clone> Dpb<F> {
         };
         let same = |q: usize| field.is_some_and(|p| p as usize == q) as i32;
         // the (entry, fields) a picture number selects
-        let short_target = |entries: &[DpbEntry<F>], pn: i32| -> Option<(usize, [bool; 2])> {
+        let short_target = |entries: &[DpbEntry<F>], pn: i64| -> Option<(usize, [bool; 2])> {
             entries.iter().enumerate().find_map(|(i, e)| {
                 let w = Self::frame_num_wrap(e, cur_frame_num, max_frame_num);
                 match field {
-                    None => (e.mark() == RefMark::Short && w == pn).then_some((i, [true; 2])),
-                    Some(_) => (0..2).find(|&q| e.field_mark[q] == RefMark::Short && 2 * w + same(q) == pn).map(|q| (i, [q == 0, q == 1])),
+                    None => (e.mark() == RefMark::Short && i64::from(w) == pn).then_some((i, [true; 2])),
+                    Some(_) => (0..2).find(|&q| e.field_mark[q] == RefMark::Short && i64::from(2 * w + same(q)) == pn).map(|q| (i, [q == 0, q == 1])),
                 }
             })
         };
         for m in mmcos {
             match m.op {
                 1 => {
-                    let pn = curr_pic_num - (m.difference_of_pic_nums_minus1 as i32 + 1);
+                    let pn = i64::from(curr_pic_num) - (i64::from(m.difference_of_pic_nums_minus1) + 1);
                     if let Some((i, which)) = short_target(&self.entries, pn) {
                         for q in 0..2 {
                             if which[q] {
@@ -420,7 +424,7 @@ impl<F: Clone> Dpb<F> {
                             None => {}
                             Some(_) => {
                                 for q in 0..2 {
-                                    if e.field_mark[q] == RefMark::Long && 2 * idx + same(q) == ln {
+                                    if e.field_mark[q] == RefMark::Long && idx.saturating_mul(2).saturating_add(same(q)) == ln {
                                         e.field_mark[q] = RefMark::Unused;
                                     }
                                 }
@@ -430,7 +434,7 @@ impl<F: Clone> Dpb<F> {
                 }
                 3 => {
                     ensure!(self.max_long_term_frame_idx.is_some_and(|max| m.long_term_frame_idx <= max), "MMCO long-term index exceeds the configured limit");
-                    let pn = curr_pic_num - (m.difference_of_pic_nums_minus1 as i32 + 1);
+                    let pn = i64::from(curr_pic_num) - (i64::from(m.difference_of_pic_nums_minus1) + 1);
                     let target = short_target(&self.entries, pn);
                     let keep = target.map(|t| t.0);
                     self.release_long_term_idx(m.long_term_frame_idx, keep);
@@ -455,7 +459,8 @@ impl<F: Clone> Dpb<F> {
                             }
                         }
                     }
-                    self.max_long_term_frame_idx = if max == 0 { None } else { Some(max - 1) };
+                    // 7.4.3.3: at most max_num_ref_frames (<= 16) long-term indices
+                    self.max_long_term_frame_idx = if max == 0 { None } else { Some(max.min(16) - 1) };
                 }
                 5 => {
                     for e in &mut self.entries {

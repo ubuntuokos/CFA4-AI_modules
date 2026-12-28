@@ -144,7 +144,7 @@ pub struct SliceHeader {
 
 impl SliceHeader {
     pub fn qp(&self, pps: &Pps) -> i32 {
-        pps.pic_init_qp + self.slice_qp_delta
+        pps.pic_init_qp.saturating_add(self.slice_qp_delta)
     }
     pub fn has_mmco5(&self) -> bool {
         self.mmcos.iter().any(|m| m.op == 5)
@@ -303,7 +303,7 @@ impl SliceHeader {
             ensure!(cabac_init_idc <= 2, "cabac_init_idc out of range");
         }
         let slice_qp_delta = r.read_se()?;
-        let qp = pps.pic_init_qp + slice_qp_delta;
+        let Some(qp) = pps.pic_init_qp.checked_add(slice_qp_delta) else { return crate::error::invalid("slice QP out of range") };
         // SliceQPY in -QpBdOffsetY..=51 (7.4.3)
         let qp_min = -6 * (sps.bit_depth_luma as i32 - 8);
         ensure!((qp_min..=51).contains(&qp), "slice QP {qp} out of range");
@@ -434,46 +434,51 @@ impl PocState {
                 let (prev_msb, prev_lsb) = if sh.idr { (0, 0) } else { (self.prev_ref_msb, self.prev_ref_lsb) };
                 let max_lsb = 1i32 << sps.log2_max_poc_lsb;
                 let lsb = sh.pic_order_cnt_lsb as i32;
-                let msb = if lsb < prev_lsb && prev_lsb - lsb >= max_lsb / 2 {
-                    prev_msb + max_lsb
-                } else if lsb > prev_lsb && lsb - prev_lsb > max_lsb / 2 {
-                    prev_msb - max_lsb
+                let msb = if lsb < prev_lsb && prev_lsb.saturating_sub(lsb) >= max_lsb / 2 {
+                    prev_msb.saturating_add(max_lsb)
+                } else if lsb > prev_lsb && lsb.saturating_sub(prev_lsb) > max_lsb / 2 {
+                    prev_msb.saturating_sub(max_lsb)
                 } else {
                     prev_msb
                 };
-                let top = msb + lsb;
+                let top = msb.saturating_add(lsb);
                 // a field picture has only its own POC; both are set to it
-                let bottom = if sh.field_pic { top } else { top + sh.delta_pic_order_cnt_bottom };
+                let bottom = if sh.field_pic { top } else { top.saturating_add(sh.delta_pic_order_cnt_bottom) };
                 Poc { top, bottom, msb, frame_num_offset: 0 }
             }
             1 => {
                 let frame_num_offset = self.frame_num_offset(sh.idr, sh.frame_num, sps);
-                let n = sps.offset_for_ref_frame.len() as i32;
-                let mut abs_frame_num = if n != 0 { frame_num_offset + sh.frame_num as i32 } else { 0 };
+                // Wide arithmetic: a hostile cycle of extreme offsets must not overflow or saturate early.
+                let n = sps.offset_for_ref_frame.len() as i64;
+                let mut abs_frame_num = if n != 0 { i64::from(frame_num_offset) + i64::from(sh.frame_num) } else { 0 };
                 if sh.nal_ref_idc == 0 && abs_frame_num > 0 {
                     abs_frame_num -= 1;
                 }
-                let mut expected = 0i32;
+                let mut expected = 0i64;
                 if abs_frame_num > 0 {
                     let cycle_cnt = (abs_frame_num - 1) / n;
                     let in_cycle = (abs_frame_num - 1) % n;
-                    let delta_cycle: i32 = sps.offset_for_ref_frame.iter().sum();
-                    expected = cycle_cnt.wrapping_mul(delta_cycle);
-                    for &o in &sps.offset_for_ref_frame[..=in_cycle as usize] {
-                        expected += o;
+                    let delta_cycle = sps.offset_for_ref_frame.iter().map(|&o| i64::from(o)).sum::<i64>();
+                    expected = cycle_cnt.saturating_mul(delta_cycle);
+                    for &o in sps.offset_for_ref_frame.iter().take(in_cycle as usize + 1) {
+                        expected = expected.saturating_add(i64::from(o));
                     }
                 }
                 if sh.nal_ref_idc == 0 {
-                    expected += sps.offset_for_non_ref_pic;
+                    expected = expected.saturating_add(i64::from(sps.offset_for_non_ref_pic));
                 }
+                let clamp = |v: i64| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
+                let first = expected.saturating_add(i64::from(sh.delta_pic_order_cnt[0]));
                 let (top, bottom) = match (sh.field_pic, sh.bottom_field) {
                     (false, _) => {
-                        let top = expected + sh.delta_pic_order_cnt[0];
-                        (top, top + sps.offset_for_top_to_bottom_field + sh.delta_pic_order_cnt[1])
+                        let top = clamp(first);
+                        let bottom =
+                            i64::from(top).saturating_add(i64::from(sps.offset_for_top_to_bottom_field)).saturating_add(i64::from(sh.delta_pic_order_cnt[1]));
+                        (top, clamp(bottom))
                     }
-                    (true, false) => (expected + sh.delta_pic_order_cnt[0], expected + sh.delta_pic_order_cnt[0]),
+                    (true, false) => (clamp(first), clamp(first)),
                     (true, true) => {
-                        let b = expected + sps.offset_for_top_to_bottom_field + sh.delta_pic_order_cnt[0];
+                        let b = clamp(first.saturating_add(i64::from(sps.offset_for_top_to_bottom_field)));
                         (b, b)
                     }
                 };
@@ -484,9 +489,9 @@ impl PocState {
                 let temp = if sh.idr {
                     0
                 } else if sh.nal_ref_idc == 0 {
-                    2 * (frame_num_offset + sh.frame_num as i32) - 1
+                    2i32.saturating_mul(frame_num_offset.saturating_add(sh.frame_num as i32)).saturating_sub(1)
                 } else {
-                    2 * (frame_num_offset + sh.frame_num as i32)
+                    2i32.saturating_mul(frame_num_offset.saturating_add(sh.frame_num as i32))
                 };
                 Poc { top: temp, bottom: temp, msb: 0, frame_num_offset }
             }
@@ -497,7 +502,7 @@ impl PocState {
         if idr {
             0
         } else if self.prev_frame_num > frame_num {
-            self.prev_frame_num_offset + sps.max_frame_num() as i32
+            self.prev_frame_num_offset.saturating_add(sps.max_frame_num() as i32)
         } else {
             self.prev_frame_num_offset
         }
@@ -510,7 +515,7 @@ impl PocState {
         if sh.nal_ref_idc != 0 {
             if mmco5 {
                 self.prev_ref_msb = 0;
-                self.prev_ref_lsb = poc.top - poc.frame();
+                self.prev_ref_lsb = poc.top.saturating_sub(poc.frame());
             } else {
                 self.prev_ref_msb = poc.msb;
                 self.prev_ref_lsb = sh.pic_order_cnt_lsb as i32;
@@ -530,5 +535,102 @@ impl PocState {
         let off = self.frame_num_offset(false, frame_num, sps);
         self.prev_frame_num_offset = off;
         self.prev_frame_num = frame_num;
+    }
+}
+
+#[cfg(test)]
+mod poc_tests {
+    use super::*;
+    use cfa4_bitstream::BitWriter;
+
+    fn sps(poc_type: u32) -> Sps {
+        let mut w = BitWriter::new();
+        w.write_bits(66, 8);
+        w.write_bits(0, 8);
+        w.write_bits(30, 8);
+        w.write_ue(0); // sps id
+        w.write_ue(0); // log2_max_frame_num - 4
+        w.write_ue(poc_type);
+        if poc_type == 0 {
+            w.write_ue(0);
+        } else if poc_type == 1 {
+            w.write_bit(false);
+            w.write_se(1 << 30); // offset_for_non_ref_pic
+            w.write_se(1 << 30); // offset_for_top_to_bottom_field
+            w.write_ue(1);
+            w.write_se(1 << 30);
+        }
+        w.write_ue(1); // max_num_ref_frames
+        w.write_bit(false);
+        w.write_ue(0);
+        w.write_ue(0);
+        w.write_bit(true);
+        w.write_bit(true);
+        w.write_bit(false);
+        w.write_bit(false);
+        w.rbsp_trailing();
+        Sps::parse(&w.finish()).unwrap()
+    }
+
+    fn test_header() -> SliceHeader {
+        SliceHeader {
+            nal_ref_idc: 0,
+            nal_unit_type: 1,
+            idr: false,
+            first_mb_in_slice: 0,
+            slice_type_raw: 0,
+            slice_type: SliceType::P,
+            pps_id: 0,
+            colour_plane_id: 0,
+            frame_num: 0,
+            field_pic: false,
+            bottom_field: false,
+            idr_pic_id: 0,
+            pic_order_cnt_lsb: 0,
+            delta_pic_order_cnt_bottom: 0,
+            delta_pic_order_cnt: [0; 2],
+            redundant_pic_cnt: 0,
+            direct_spatial_mv_pred: false,
+            num_ref_idx_active: [0; 2],
+            ref_pic_list_mod: Default::default(),
+            pred_weight_table: None,
+            no_output_of_prior_pics: false,
+            long_term_reference: false,
+            adaptive_ref_pic_marking: false,
+            mmcos: Vec::new(),
+            cabac_init_idc: 0,
+            slice_qp_delta: 0,
+            sp_for_switch: false,
+            slice_qs_delta: 0,
+            disable_deblocking_filter_idc: 0,
+            slice_alpha_c0_offset_div2: 0,
+            slice_beta_offset_div2: 0,
+            slice_group_change_cycle: 0,
+            header_bits: 0,
+        }
+    }
+
+    /// Extreme offsets and accumulated counters saturate instead of overflowing.
+    #[test]
+    fn hostile_picture_order_counts_saturate() {
+        let state = PocState { prev_ref_msb: i32::MAX, prev_ref_lsb: 15, prev_frame_num_offset: i32::MAX, prev_frame_num: 15 };
+        let mut sh = SliceHeader {
+            frame_num: 1,
+            pic_order_cnt_lsb: 0,
+            delta_pic_order_cnt_bottom: i32::MAX,
+            delta_pic_order_cnt: [i32::MAX, i32::MAX],
+            nal_ref_idc: 0,
+            ..test_header()
+        };
+        for poc_type in [0, 1, 2] {
+            let poc = state.compute(&sh, &sps(poc_type));
+            assert!(poc.top > 0, "type {poc_type}: {poc:?}");
+        }
+        sh.nal_ref_idc = 1;
+        for poc_type in [0, 1, 2] {
+            let mut s = state.clone();
+            let poc = s.compute(&sh, &sps(poc_type));
+            s.update(&sh, &poc);
+        }
     }
 }

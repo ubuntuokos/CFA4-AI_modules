@@ -5185,7 +5185,7 @@ export.summary	Low	låg
 	Production Intelligence	Produktionsintelligens
 	Capability	Förmåga
 	Enable AI model path	Aktivera AI-modellsökväg
-	CPU fallback is always available. Models are never downloaded automatically.	CPU-reservvägen är alltid tillgänglig. Modeller laddas aldrig ned automatiskt.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI kräver en lokal modell och en GPU. Klassisk analys körs bara när AI är avstängt. Modeller laddas aldrig ned automatiskt.
 	Rationale	Motivering
 	Approve	Godkänn
 	Suggestion pending approval ({path}).	Förslaget väntar på godkännande ({path}).
@@ -5276,3 +5276,30 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skillen överskrider tillåten storlek eller a
 skills.error	SKILL_NOT_FOUND	Skillen hittades inte.
 skills.error	SKILL_PATH_ESCAPE	Skillen skulle lämna sin egen katalog (förbjuden sökväg eller symbolisk länk).
 skills.error	SKILL_UNKNOWN_ID	Det finns ingen skill med det id:t i registret.
+	Feature Selector	Funktionsväljare
+	Feature Selector…	Funktionsväljare…
+	Language tag (empty: any):	Språktagg (tom: valfri):
+	Pin	Fäst
+	Exclude	Uteslut
+	Clear choices	Rensa val
+	Manifest files left out: {n}	Överhoppade manifestfiler: {n}
+	No features are installed yet.	Inga funktioner är installerade ännu.
+	Would run: {name}	Skulle köra: {name}
+	Nothing can run now; the list says why.	Inget kan köras nu; listan förklarar varför.
+	Can run now	Kan köras nu
+	Excluded by you	Utesluten av dig
+	Does not cover the language	Täcker inte språket
+	Another one is pinned	En annan är fäst
+	The model is blocked	Modellen är blockerad
+	The model terms are not accepted yet	Modellens villkor har inte godkänts ännu
+	The model is not downloaded	Modellen är inte nedladdad
+	No validated way to run it	Inget verifierat sätt att köra den
+	The run settings in its manifest are invalid	Körinställningarna i manifestet är ogiltiga
+	Does not fit this machine	Får inte plats på den här datorn
+	Would wait for free resources	Skulle vänta på lediga resurser
+	Needs your approval	Kräver ditt godkännande
+	Needs your approval after a failure	Kräver ditt godkännande efter ett fel
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Modellens licens är okänd eller oklar. Du kan godkänna den en gång; detta är en varning, inte ett förbud.
+	Accept model licence	Godkänn modellicens
+	Model licence accepted. Analysis continues with a warning.	Modellicensen är godkänd. Analysen fortsätter med en varning.
+	Suggestion pending approval ({path}). Licence warning remains.	Förslaget väntar på godkännande ({path}). Licensvarningen finns kvar.

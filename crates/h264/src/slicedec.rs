@@ -132,6 +132,15 @@ impl<S: deblock::Lanes> PicState<S> {
         if self.mbaff { 2 * self.mb_w } else { self.mb_w }
     }
 
+    /// Fail when decoding `n` more macroblocks would exceed the picture's own count: each
+    /// macroblock is reconstructed once, so overlapping slices (short skip runs that repeat a
+    /// whole picture of prediction work) are refused before the work is done.
+    #[inline]
+    pub fn reserve_mbs(&self, n: usize) -> Result<()> {
+        ensure!(self.decoded_mbs.checked_add(n).is_some_and(|m| m <= self.mb_w * self.mb_h), "slice data overlaps macroblocks already decoded in this picture");
+        Ok(())
+    }
+
     /// Record a decoded macroblock and deblock / publish rows that became final.
     #[inline]
     pub fn mb_done(&mut self, addr: usize) {
@@ -481,8 +490,8 @@ fn plane_of<S>(pl: &mut Planes<S>, p: usize) -> (&mut [S], usize) {
 /// Temporal direct DistScaleFactor (8-199, 8-200) for the current picture `cur` between `poc0`
 /// and `poc1`, and whether mvL0 = mvCol is used instead (long-term or equal POCs).
 fn dist_scale(cur: i32, poc0: i32, poc1: i32, long_term: bool) -> (i32, bool) {
-    let tb = (cur - poc0).clamp(-128, 127);
-    let td = (poc1 - poc0).clamp(-128, 127);
+    let tb = cur.saturating_sub(poc0).clamp(-128, 127);
+    let td = poc1.saturating_sub(poc0).clamp(-128, 127);
     if td == 0 || long_term {
         (256, true)
     } else {
@@ -491,10 +500,20 @@ fn dist_scale(cur: i32, poc0: i32, poc1: i32, long_term: bool) -> (i32, bool) {
     }
 }
 
+/// Temporal direct mvs (8.4.1.2.3) from the co-located mv and DistScaleFactor: mvL0 =
+/// (mvCol * dsf + 128) >> 8 and mvL1 = mvL0 - mvCol, both clipped to the motion vector range
+/// -2^15..2^15 - 1. Computed in i32: a truncated mvL0 would wrap and the i16 subtraction
+/// overflow on a damaged stream.
+fn temporal_direct_mvs(dsf: i32, mv_col: [i16; 2]) -> ([i16; 2], [i16; 2]) {
+    let clamp = |v: i32| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
+    let m0 = mv_col.map(|c| dsf.saturating_mul(i32::from(c)).saturating_add(128) >> 8);
+    (m0.map(clamp), [clamp(m0[0].saturating_sub(i32::from(mv_col[0]))), clamp(m0[1].saturating_sub(i32::from(mv_col[1])))])
+}
+
 /// Implicit bi-prediction weights (w0, w1) (8.4.3).
 fn implicit_weights(cur: i32, poc0: i32, poc1: i32, long_term: bool) -> (i32, i32) {
-    let tb = (cur - poc0).clamp(-128, 127);
-    let td = (poc1 - poc0).clamp(-128, 127);
+    let tb = cur.saturating_sub(poc0).clamp(-128, 127);
+    let td = poc1.saturating_sub(poc0).clamp(-128, 127);
     if td == 0 || long_term {
         return (32, 32);
     }
@@ -1024,7 +1043,7 @@ impl<'a, S: deblock::Lanes> SliceDecoder<'a, S> {
         }
         let x = self.mb_x;
         // a frame macroblock with a complementary field pair: the field closer in output order
-        let near = || ((col.field_poc[0] - self.pic.poc).abs() >= (col.field_poc[1] - self.pic.poc).abs()) as usize;
+        let near = || (col.field_poc[0].abs_diff(self.pic.poc) >= col.field_poc[1].abs_diff(self.pic.poc)) as usize;
         // field decoding flag of the pair at the current position of an MBAFF colPic
         let pair_field = |pair_row: usize| f.row::<S>(2 * pair_row).and_then(|m| m.field.get(x).copied()).unwrap_or(false);
         // the row unit holding mbAddrCol, yM and vertMvScale; units are frame macroblock rows of
@@ -1141,13 +1160,7 @@ impl<'a, S: deblock::Lanes> SliceDecoder<'a, S> {
                     }
                     let td = if self.mbaff && self.field_mb { &self.tdirect_field[self.bottom as usize] } else { &self.tdirect };
                     let (dsf, ltr) = td.get(ref0 as usize).copied().unwrap_or((256, true));
-                    let (mv0, mv1) = if ltr {
-                        (mv_col, [0, 0])
-                    } else {
-                        let s = |c: i16| ((dsf * c as i32 + 128) >> 8) as i16;
-                        let m0 = [s(mv_col[0]), s(mv_col[1])];
-                        (m0, [m0[0] - mv_col[0], m0[1] - mv_col[1]])
-                    };
+                    let (mv0, mv1) = if ltr { (mv_col, [0, 0]) } else { temporal_direct_mvs(dsf, mv_col) };
                     ([ref0, 0], [mv0, mv1])
                 };
                 self.set_motion(x, y, unit, unit, refs, mvs);
@@ -2256,7 +2269,8 @@ impl<'a, S: deblock::Lanes> SliceDecoder<'a, S> {
             ensure!(addr < total, "macroblock address {addr} out of range");
             if !intra_slice {
                 let run = r.read_ue()? as usize;
-                ensure!(addr + run <= total, "mb_skip_run out of range");
+                ensure!(run <= total - addr, "mb_skip_run out of range");
+                self.pic.reserve_mbs(run)?;
                 for _ in 0..run {
                     self.start_mb(addr);
                     self.decode_skip()?;
@@ -2268,6 +2282,7 @@ impl<'a, S: deblock::Lanes> SliceDecoder<'a, S> {
                 }
                 ensure!(addr < total, "macroblock address {addr} out of range");
             }
+            self.pic.reserve_mbs(1)?;
             self.start_mb(addr);
             self.decode_mb_cavlc(r)?;
             self.pic.mb_done(addr);
@@ -2289,7 +2304,8 @@ impl<'a, S: deblock::Lanes> SliceDecoder<'a, S> {
             ensure!(addr < total, "macroblock address {addr} out of range");
             if !intra_slice {
                 let run = r.read_ue()? as usize;
-                ensure!(addr + run <= total, "mb_skip_run out of range");
+                ensure!(run <= total - addr, "mb_skip_run out of range");
+                self.pic.reserve_mbs(run)?;
                 let end = addr + run;
                 while addr < end {
                     if addr.is_multiple_of(2) {
@@ -2311,6 +2327,7 @@ impl<'a, S: deblock::Lanes> SliceDecoder<'a, S> {
             if addr.is_multiple_of(2) {
                 self.field_mb = r.read_flag()?;
             }
+            self.pic.reserve_mbs(1)?;
             self.start_mb(addr);
             self.decode_mb_cavlc(r)?;
             self.pic.mb_done(addr);
@@ -2320,5 +2337,24 @@ impl<'a, S: deblock::Lanes> SliceDecoder<'a, S> {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod temporal_direct_tests {
+    use super::temporal_direct_mvs;
+
+    /// A truncated mvL0 used to wrap, and mvL0 - mvCol overflowed i16.
+    #[test]
+    fn temporal_direct_mvs_at_i16_extremes_stay_in_range() {
+        for dsf in [-1024i32, -1, 256, 1023] {
+            for col in [[i16::MIN, i16::MIN], [i16::MAX, i16::MAX], [i16::MIN, i16::MAX]] {
+                let (mv0, mv1) = temporal_direct_mvs(dsf, col);
+                if dsf == 256 {
+                    assert_eq!((mv0, mv1), (col, [0, 0]));
+                }
+            }
+        }
+        assert_eq!(temporal_direct_mvs(512, [i16::MAX, 0]), ([i16::MAX, 0], [i16::MAX, 0]));
     }
 }

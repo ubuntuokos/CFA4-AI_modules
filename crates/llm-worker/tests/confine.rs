@@ -52,8 +52,8 @@ fn wrong_launcher_arguments_start_nothing() {
 fn only_the_gpu_engine_gets_the_gpu_device_nodes() {
     let mut paths = EnginePaths { model: "/m.gguf".into(), socket_dir: "/s".into(), binary: "/e/llama-server".into(), gpu: false };
     assert!(!profile(&paths).gpu);
-    assert_eq!(launcher_args(&paths)[0], "--confine-engine");
+    assert_eq!(launcher_args(&paths)[4], "--cpu");
     paths.gpu = true;
     assert!(profile(&paths).gpu);
-    assert_eq!(launcher_args(&paths)[0], "--confine-engine-gpu");
+    assert_eq!(launcher_args(&paths)[4], "--gpu");
 }

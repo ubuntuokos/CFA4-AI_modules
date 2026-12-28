@@ -26,7 +26,9 @@ if "--device" in args:
     if mode == "nogpu":
         sys.stderr.write("error: invalid device: Vulkan0\n"); sys.exit(1)
 else:
-    assert args[args.index("-ngl") + 1] == "0"
+    # the processor, or the user's CUDA build of the engine
+    layers = args[args.index("-ngl") + 1]
+    assert (layers, os.environ["CUDA_VISIBLE_DEVICES"]) in (("0", ""), ("999", "0"))
     assert "GGML_VK_VISIBLE_DEVICES" not in os.environ
 if mode == "startcrash":
     sys.stderr.write("boom: unknown argument\n"); sys.exit(3)
@@ -147,10 +149,11 @@ fn a_gpu_load_uses_the_gpu_engine_and_falls_back_to_the_processor() {
     let gpu = Some(e.binary.clone());
     assert_eq!(load_gpu(&e, "ok", gpu.clone(), None), Some(Device::Gpu(0)));
     assert_eq!(load_gpu(&e, "ok", gpu.clone(), Some("1")), Some(Device::Gpu(0)));
-    // the card does not take the model, the host allows no card, or there is no GPU engine
+    // the card does not take the model, or the host allows no card
     assert_eq!(load_gpu(&e, "nogpu", gpu.clone(), None), Some(Device::Cpu));
     assert_eq!(load_gpu(&e, "ok", gpu, Some("")), Some(Device::Cpu));
-    assert_eq!(load_gpu(&e, "ok", None, None), Some(Device::Cpu));
+    // without a Vulkan engine the card goes to the CUDA path
+    assert_eq!(load_gpu(&e, "ok", None, None), Some(Device::Gpu(0)));
 }
 
 fn load(e: &Env, mode: &str) -> Result<Box<dyn cfa4_llm_worker::Model>, LoadError> {

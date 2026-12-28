@@ -511,6 +511,41 @@ ALTER TABLE ai.model DROP CONSTRAINT model_model_key_check;
 ALTER TABLE ai.model ADD CONSTRAINT model_model_key_check CHECK (length(model_key) BETWEEN 1 AND 128);
 "#,
     },
+    Step {
+        version: 8,
+        // CFA4-MODEL-RUNTIME-MANAGER-001 MR-01 (plan 1.1 §4, decision N1, NAI-1 Backend Registry):
+        // the one registry of AI runtime providers. `ai.provider_*` stays the NVIDIA Build catalogue
+        // (metadata of models); this table is about the programs that run the models. A provider
+        // is stored here (`runtime_registry`, `runtime_versions`, `runtime_adapters` and
+        // `runtime_capabilities` of the plan in one row); a status becomes `validated` only with
+        // evidence in a later table. Values the source does not state are NULL or empty
+        // ("unknown"), never a guess. No foreign key leaves the schema.
+        up: r#"
+CREATE TABLE ai.runtime_provider (
+    provider_id text PRIMARY KEY CHECK (provider_id ~ '^[a-z][a-z0-9_-]{0,63}$'),
+    display_name text NOT NULL CHECK (length(display_name) BETWEEN 1 AND 128),
+    kind text NOT NULL CHECK (length(kind) BETWEEN 1 AND 64),
+    crate_name text CHECK (length(crate_name) <= 128),
+    -- `binary` is a keyword in PostgreSQL: the column has a longer name, the field stays `binary`
+    binary_path text CHECK (length(binary_path) <= 4096),
+    process_command text CHECK (length(process_command) <= 2048),
+    -- '' = the version is unknown
+    version text NOT NULL DEFAULT '' CHECK (length(version) <= 128),
+    manifest_sha256 text CHECK (manifest_sha256 ~ '^[0-9a-f]{64}$'),
+    tasks text[] NOT NULL DEFAULT '{}',
+    formats text[] NOT NULL DEFAULT '{}',
+    devices text[] NOT NULL DEFAULT '{}',
+    license_id text CHECK (length(license_id) <= 256),
+    limitations text NOT NULL DEFAULT '' CHECK (length(limitations) <= 1024),
+    status text NOT NULL DEFAULT 'discovered'
+        CHECK (status IN ('discovered', 'validation_pending', 'validated', 'experimental', 'hold', 'disabled')),
+    enabled boolean NOT NULL DEFAULT false,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX runtime_provider_enabled ON ai.runtime_provider (status, enabled);
+"#,
+        down: "DROP TABLE ai.runtime_provider;",
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

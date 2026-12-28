@@ -2,6 +2,9 @@
 //!
 //! Settings come from the environment the host sets (nothing is searched or guessed):
 //! `CFA4_LLAMA_SERVER` (absolute path of the engine binary, required to load a model),
+//! `CFA4_LLAMA_SERVER_VULKAN` (the engine built with Vulkan, optional; used when the host asks for a GPU,
+//! without it a GPU load starts `CFA4_LLAMA_SERVER` for CUDA),
+//! `GGML_VK_VISIBLE_DEVICES` (the cards the host allows; its GPU numbers count within this list),
 //! `CFA4_LLAMA_SERVER_VULKAN` (the engine built with Vulkan, optional; used when the host asks for a GPU),
 //! `GGML_VK_VISIBLE_DEVICES` (the cards the host allows; its GPU numbers count within this list),
 //! `CFA4_LLM_THREADS` (CPU threads from the host's reservation, default 4),
@@ -55,6 +58,8 @@ fn main() -> ExitCode {
     let config = LlamaServerConfig {
         binary: std::env::var_os("CFA4_LLAMA_SERVER").map(PathBuf::from).unwrap_or_default(),
         launcher: Some(launcher),
+        gpu_binary: std::env::var_os("CFA4_LLAMA_SERVER_VULKAN").map(PathBuf::from),
+        vulkan_visible: std::env::var("GGML_VK_VISIBLE_DEVICES").ok(),
         gpu_binary: std::env::var_os("CFA4_LLAMA_SERVER_VULKAN").map(PathBuf::from),
         vulkan_visible: std::env::var("GGML_VK_VISIBLE_DEVICES").ok(),
         runtime_dir: std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from),

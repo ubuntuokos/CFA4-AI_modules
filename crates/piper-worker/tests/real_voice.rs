@@ -63,6 +63,11 @@ fn finnish_text_to_audio() {
     synthesize("fi-fi-harri-medium", r#"{"text":"5. joulukuuta kello 14:30 se maksaa 3 euroa."}"#, 2.0);
 }
 
+#[test]
+fn greek_text_to_audio() {
+    synthesize("el-gr-rapunzelina-medium", r#"{"text":"Στις 5 Δεκεμβρίου και ώρα 14:30 κοστίζει 3 ευρώ, δηλαδή 25%."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");

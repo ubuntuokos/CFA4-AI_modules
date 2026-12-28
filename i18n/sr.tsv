@@ -5183,7 +5183,7 @@ export.summary	Low	низак
 	Production Intelligence	Продукцијска интелигенција
 	Capability	Способност
 	Enable AI model path	Омогући путању АИ модела
-	CPU fallback is always available. Models are never downloaded automatically.	CPU резервни пут је увек доступан. Модели се никада не преузимају аутоматски.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	АИ захтева локални модел и GPU. Класична анализа ради само када је АИ искључен. Модели се никада не преузимају аутоматски.
 	Rationale	Образложење
 	Approve	Одобри
 	Suggestion pending approval ({path}).	Предлог чека одобрење ({path}).
@@ -5274,3 +5274,30 @@ skills.error	SKILL_LIMIT_EXCEEDED	Скил прекорачује дозвоље
 skills.error	SKILL_NOT_FOUND	Скил није пронађен.
 skills.error	SKILL_PATH_ESCAPE	Скил би изашао из сопственог директоријума (забрањена путања или симболичка веза).
 skills.error	SKILL_UNKNOWN_ID	У регистру нема скила са тим идентификатором.
+	Feature Selector	Бирач функција
+	Feature Selector…	Бирач функција…
+	Language tag (empty: any):	Језичка ознака (празно: било која):
+	Pin	Закачи
+	Exclude	Искључи
+	Clear choices	Обриши изборе
+	Manifest files left out: {n}	Изостављене датотеке манифеста: {n}
+	No features are installed yet.	Још нема инсталираних функција.
+	Would run: {name}	Покренуло би се: {name}
+	Nothing can run now; the list says why.	Тренутно ништа не може да се покрене; списак каже зашто.
+	Can run now	Може да се покрене сада
+	Excluded by you	Искључили сте
+	Does not cover the language	Не покрива језик
+	Another one is pinned	Закачена је друга
+	The model is blocked	Модел је блокиран
+	The model terms are not accepted yet	Услови модела још нису прихваћени
+	The model is not downloaded	Модел није преузет
+	No validated way to run it	Нема провереног начина покретања
+	The run settings in its manifest are invalid	Подешавања покретања у манифесту нису исправна
+	Does not fit this machine	Не стаје на овај рачунар
+	Would wait for free resources	Чекало би слободне ресурсе
+	Needs your approval	Потребно је ваше одобрење
+	Needs your approval after a failure	Потребно је ваше одобрење после грешке
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Лиценца модела је непозната или нејасна. Можете је прихватити једном; ово је упозорење, не забрана.
+	Accept model licence	Прихвати лиценцу модела
+	Model licence accepted. Analysis continues with a warning.	Лиценца модела је прихваћена. Анализа се наставља уз упозорење.
+	Suggestion pending approval ({path}). Licence warning remains.	Предлог чека одобрење ({path}). Упозорење о лиценци остаје.

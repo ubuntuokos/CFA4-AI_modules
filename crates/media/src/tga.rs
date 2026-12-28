@@ -86,6 +86,97 @@ impl Layout {
     }
 }
 
+fn metadata_offset(body: &[u8], offset: usize, first_pixel: usize) -> Option<usize> {
+    // Optional metadata cannot replace the header, image ID, or colour map.
+    (offset >= first_pixel && offset < body.len()).then_some(offset)
+}
+
+/// The start of every developer-directory payload with a nonzero length, from the directory at
+/// `directory` in `body` (none when that offset holds no readable directory).
+fn developer_payload_starts(body: &[u8], directory: usize) -> Vec<usize> {
+    let Some(count) = body.get(directory..directory.saturating_add(2)).and_then(|v| v.first_chunk::<2>()).map(|v| usize::from(u16::from_le_bytes(*v))) else {
+        return Vec::new();
+    };
+    let Some(fields) = body.get(directory.saturating_add(2)..) else { return Vec::new() };
+    fields
+        .chunks(10)
+        .take(count)
+        .filter_map(|field| {
+            let start = field.get(2..6).and_then(|v| v.first_chunk::<4>()).map(|v| u32::from_le_bytes(*v) as usize)?;
+            let length = field.get(6..10).and_then(|v| v.first_chunk::<4>()).map(|v| u32::from_le_bytes(*v))?;
+            (length != 0).then_some(start)
+        })
+        .collect()
+}
+
+fn image_data_end(name: &str, bytes: &[u8], first_pixel: usize) -> Result<usize> {
+    if !bytes.ends_with(FOOTER) {
+        return Ok(bytes.len());
+    }
+    // A TGA 2.0 footer cannot begin inside the mandatory header. A legacy image
+    // may end with the same signature as pixel bytes.
+    let Some(footer) = bytes.len().checked_sub(FOOTER.len() + 8).filter(|&at| at >= HEADER) else {
+        return Ok(bytes.len());
+    };
+    let offsets = bytes.get(footer..footer + 8).and_then(|b| b.first_chunk::<8>()).ok_or(err(name, "truncated footer"))?;
+    let extension = offsets.first_chunk::<4>().map(|v| u32::from_le_bytes(*v) as usize).ok_or(err(name, "truncated footer"))?;
+    let directory = offsets.get(4..).and_then(|v| v.first_chunk::<4>()).map(|v| u32::from_le_bytes(*v) as usize).ok_or(err(name, "truncated footer"))?;
+    let body = bytes.get(..footer).ok_or(err(name, "truncated footer"))?;
+    let mut end = footer;
+
+    if let Some(offset) = metadata_offset(body, extension, first_pixel) {
+        // An in-body reference is a conservative image boundary, even if it overlaps
+        // required pixels. Those bytes cannot be distinguished from a truncated image
+        // whose missing pixels are supplied by metadata.
+        end = end.min(offset);
+        // TGA 2.0 extension fields at byte offsets 482, 486 and 490 point to the colour
+        // correction, postage-stamp and scan-line tables. The record's first two bytes give
+        // its size (495 in TGA 2.0); a shorter record has no such fields, and a record never
+        // reaches into a developer directory that follows it, so those bytes are not read as
+        // table offsets. Tables may precede the record.
+        let declared = body.get(offset..offset.saturating_add(2)).and_then(|v| v.first_chunk::<2>()).map_or(0, |v| usize::from(u16::from_le_bytes(*v)));
+        let mut record_end = offset.saturating_add(declared.min(495));
+        // The developer directory and its payloads may sit anywhere after the pixels, a payload
+        // before its directory included; whichever starts first after the extension ends it.
+        // A directory offset of zero means there is none: the header is not read as one.
+        let payloads = metadata_offset(body, directory, first_pixel).map(|d| developer_payload_starts(body, d)).unwrap_or_default();
+        for next in std::iter::once(directory).chain(payloads) {
+            if next > offset {
+                record_end = record_end.min(next);
+            }
+        }
+        if let Some(area) = body.get(offset..record_end.min(body.len())) {
+            for field in [482, 486, 490] {
+                if let Some(value) = area.get(field..field + 4).and_then(|v| v.first_chunk::<4>())
+                    && let Some(table) = metadata_offset(body, u32::from_le_bytes(*value) as usize, first_pixel)
+                {
+                    end = end.min(table);
+                }
+            }
+        }
+    }
+
+    if let Some(offset) = metadata_offset(body, directory, first_pixel) {
+        end = end.min(offset);
+        if let Some(count) = body.get(offset..offset.saturating_add(2)).and_then(|v| v.first_chunk::<2>()).map(|v| usize::from(u16::from_le_bytes(*v)))
+            && let Some(fields) = body.get(offset.saturating_add(2)..)
+        {
+            // A corrupt count or final entry does not hide earlier payload offsets. Each
+            // entry has a 2-byte tag followed by a 4-byte offset and 4-byte length.
+            for field in fields.chunks(10).take(count) {
+                if let Some(value) = field.get(2..6).and_then(|v| v.first_chunk::<4>())
+                    && let Some(length) = field.get(6..10).and_then(|v| v.first_chunk::<4>())
+                    && u32::from_le_bytes(*length) != 0
+                    && let Some(payload) = metadata_offset(body, u32::from_le_bytes(*value) as usize, first_pixel)
+                {
+                    end = end.min(payload);
+                }
+            }
+        }
+    }
+    Ok(end)
+}
+
 /// Decode a Targa file to straight-alpha RGBA8, top row first.
 pub fn decode(name: &str, bytes: &[u8]) -> Result<Raster> {
     let h = bytes.first_chunk::<HEADER>().ok_or_else(|| err(name, "truncated header"))?;
@@ -109,13 +200,17 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Raster> {
     } else {
         None
     };
-    let mut at = HEADER.checked_add(id_len).ok_or_else(|| err(name, "header"))?;
+    let map_start = HEADER.checked_add(id_len).ok_or_else(|| err(name, "header"))?;
+    let at = match map_entry_layout {
+        Some(l) => map_len.checked_mul(l.bytes()).and_then(|size| map_start.checked_add(size)).ok_or_else(|| err(name, "colour map"))?,
+        None => map_start,
+    };
+    // optional TGA 2.0 metadata after the pixels must not stand in for missing ones
+    let end = image_data_end(name, bytes, at)?;
+    let bytes = bytes.get(..end).ok_or_else(|| err(name, "truncated image data"))?;
     if let Some(l) = map_entry_layout {
-        let size = map_len.checked_mul(l.bytes()).ok_or_else(|| err(name, "colour map"))?;
-        let end = at.checked_add(size).ok_or_else(|| err(name, "colour map"))?;
-        let map = bytes.get(at..end).ok_or_else(|| err(name, "truncated colour map"))?;
+        let map = bytes.get(map_start..at).ok_or_else(|| err(name, "truncated colour map"))?;
         palette = map.chunks_exact(l.bytes()).map(|e| l.rgba(e)).collect();
-        at = end;
     }
     let (layout, mapped) = match kind & 7 {
         1 => {
@@ -139,9 +234,15 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Raster> {
         unpack_rle(name, data, pixels, bpp)?
     } else {
         let n = pixels.checked_mul(bpp).ok_or_else(|| err(name, "picture too large"))?;
-        data.get(..n).ok_or_else(|| err(name, "truncated pixel data"))?.to_vec()
+        let source = data.get(..n).ok_or_else(|| err(name, "truncated pixel data"))?;
+        let mut values = Vec::new();
+        values.try_reserve_exact(n).map_err(|_| err(name, "out of memory"))?;
+        values.extend_from_slice(source);
+        values
     };
-    let mut rgba = vec![0u8; pixels * 4];
+    let mut rgba = Vec::new();
+    rgba.try_reserve_exact(pixels * 4).map_err(|_| err(name, "out of memory"))?;
+    rgba.resize(pixels * 4, 0u8);
     for (i, v) in stored.chunks_exact(bpp).enumerate().take(pixels) {
         let (x, y) = (i % w, i / w);
         let x = if right_to_left { w - 1 - x } else { x };
@@ -180,7 +281,8 @@ fn unpack_rle(name: &str, mut data: &[u8], pixels: usize, bpp: usize) -> Result<
         return Err(err(name, "truncated run-length data"));
     }
     let total = pixels.checked_mul(bpp).ok_or_else(|| err(name, "picture too large"))?;
-    let mut out = Vec::with_capacity(total);
+    let mut out = Vec::new();
+    out.try_reserve_exact(total).map_err(|_| err(name, "out of memory"))?;
     while out.len() < total {
         let (&head, rest) = data.split_first().ok_or_else(|| err(name, "truncated run-length data"))?;
         let count = usize::from(head & 0x7F) + 1;
@@ -297,3 +399,6 @@ mod tests {
         assert!(!sniff("x.tga", b"\x89PNG\r\n\x1a\n0000000000"));
     }
 }
+
+#[cfg(test)]
+mod metadata_tests;

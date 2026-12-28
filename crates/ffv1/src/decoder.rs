@@ -9,6 +9,22 @@ use crate::{Format, Picture};
 
 /// Largest picture accepted (pixels), so a hostile size cannot allocate unbounded memory.
 const MAX_PIXELS: u64 = 1 << 28;
+/// The line buffers of a slice grow with its width, so one extreme side is bounded too.
+const MAX_SIDE: u32 = 1 << 16;
+/// Upper bound of the adaptive context states kept for all slice positions of a stream.
+const MAX_STATE_BYTES: u64 = 2 << 30;
+
+/// Every slice position keeps its context states from frame to frame, so their total is a
+/// product of header fields: checked before any of them is allocated.
+fn check_state_memory(p: &Parameters) -> Result<()> {
+    let contexts = p.quant_table_sets.iter().map(|s| s.context_count as u64).max().unwrap_or(0);
+    let per_context = (CONTEXT_SIZE + std::mem::size_of::<VlcState>()) as u64;
+    let total = [u64::from(p.num_h_slices), u64::from(p.num_v_slices), p.quant_table_set_index_count() as u64, contexts, per_context]
+        .into_iter()
+        .try_fold(1u64, u64::checked_mul);
+    ensure!(total.is_some_and(|t| t <= MAX_STATE_BYTES), "context states of {}x{} slices exceed the decoder memory limit", p.num_h_slices, p.num_v_slices);
+    Ok(())
+}
 
 /// Section 3.8.2.5: one Golomb Rice context state.
 #[derive(Clone, Copy, Debug)]
@@ -274,7 +290,7 @@ impl Decoder {
     /// the configuration record for version 3 (empty for versions 0 and 1).
     pub fn new(width: u32, height: u32, config: &[u8]) -> Result<Decoder> {
         ensure!(width > 0 && height > 0, "frame size {width}x{height}");
-        ensure!(u64::from(width) * u64::from(height) <= MAX_PIXELS, "frame size {width}x{height} too large");
+        ensure!(width <= MAX_SIDE && height <= MAX_SIDE && u64::from(width) * u64::from(height) <= MAX_PIXELS, "frame size {width}x{height} too large");
         let (params, record) = if config.len() > 4 { (Some(read_configuration_record(config)?), true) } else { (None, false) };
         Ok(Decoder { width, height, params, record, slices: Vec::new(), have_key: false })
     }
@@ -299,6 +315,7 @@ impl Decoder {
         }
         let p = self.params.clone().ok_or(Error::MissingKeyframe)?;
         if key {
+            check_state_memory(&p)?;
             self.slices = vec![None; (p.num_h_slices * p.num_v_slices) as usize];
             self.have_key = true;
         } else if !self.have_key {
@@ -564,4 +581,45 @@ pub fn is_keyframe(data: &[u8]) -> bool {
     let t = StateTables::default_tables();
     let mut s = 128u8;
     !data.is_empty() && RangeDecoder::new(data).get_rac(&t, &mut s)
+}
+
+#[cfg(test)]
+mod limit_tests {
+    use super::*;
+    use crate::header::QuantTableSet;
+
+    #[test]
+    fn extreme_sides_are_refused() {
+        assert!(Decoder::new(1 << 20, 1, &[]).is_err());
+        assert!(Decoder::new(1, 1 << 20, &[]).is_err());
+        assert!(Decoder::new(1 << 16, 16, &[]).is_ok());
+    }
+
+    #[test]
+    fn context_states_beyond_the_memory_limit_are_refused() {
+        let set = QuantTableSet { tables: [[0; 256]; MAX_CONTEXT_INPUTS], context_count: 32768, initial_states: None };
+        let params = Parameters {
+            version: 3,
+            micro_version: 4,
+            coder_type: 1,
+            states: StateTables::default_tables(),
+            colorspace_type: 0,
+            bits_per_raw_sample: 8,
+            chroma_planes: true,
+            log2_h_chroma_subsample: 1,
+            log2_v_chroma_subsample: 1,
+            extra_plane: false,
+            num_h_slices: 256,
+            num_v_slices: 256,
+            quant_table_sets: vec![set],
+            ec: 0,
+            intra: 0,
+        };
+        let mut d = Decoder::new(256, 256, &[]).unwrap();
+        (d.params, d.record) = (Some(params), true);
+        let data = [0xfe, 0, 0, 0, 0, 0, 0, 0];
+        assert!(is_keyframe(&data));
+        let e = d.decode(&data).unwrap_err().to_string();
+        assert!(e.contains("memory limit"), "{e}");
+    }
 }

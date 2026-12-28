@@ -15,7 +15,9 @@ use std::sync::{Arc, Condvar, Mutex};
 use crate::bits::{BitReader, leb128};
 use crate::cdf::Cdfs;
 use crate::frame::FrameBuf;
-use crate::header::{FilmGrainParams, FrameHeader, HeaderState, LoopFilterDeltas, RefInfo, SegmentationFeatures, SequenceHeader, default_gm_params};
+use crate::header::{
+    ColorConfig, FilmGrainParams, FrameHeader, HeaderState, LoopFilterDeltas, RefInfo, SegmentationFeatures, SequenceHeader, default_gm_params,
+};
 use crate::par::Pool;
 use crate::spec_tables::*;
 use crate::state::{FrameShared, FrameState, TileState};
@@ -112,16 +114,21 @@ struct FrameJob {
     apply_film_grain: bool,
     /// Draft mode: the frame refreshes no reference slot, so its in-loop filters are skipped.
     draft: bool,
+    #[cfg(test)]
+    force_panic: bool,
 }
 
 /// A shown picture in output order.
 #[allow(clippy::large_enum_variant)]
 enum Output {
-    Decoded(Arc<Slot<Arc<Picture>>>),
+    /// The picture and the bytes of its `u16` sample planes.
+    Decoded(Arc<Slot<Arc<Picture>>>, usize),
     /// show_existing_frame: built from the reference slot when it is finished.
     Existing {
         slot: Arc<FrameSlot>,
         seq: SequenceHeader,
+        /// Plane layout of the reference frame shown.
+        color: ColorConfig,
         width: usize,
         height: usize,
         grain: FilmGrainParams,
@@ -133,15 +140,23 @@ enum Output {
 impl Output {
     fn is_ready(&self) -> bool {
         match self {
-            Output::Decoded(s) => s.is_set(),
+            Output::Decoded(s, _) => s.is_set(),
             Output::Existing { slot, .. } => slot.is_set(),
+        }
+    }
+
+    /// Bytes the picture holds once handed out.
+    fn bytes(&self) -> usize {
+        match self {
+            Output::Decoded(_, n) => *n,
+            Output::Existing { width, height, color, .. } => picture_bytes(*width, *height, color),
         }
     }
 
     fn take(self) -> Result<Picture> {
         match self {
-            Output::Decoded(s) => s.wait().map(|p| Arc::try_unwrap(p).unwrap_or_else(|p| (*p).clone())),
-            Output::Existing { slot, seq, width, height, grain, apply_film_grain, pts } => {
+            Output::Decoded(s, _) => s.wait().map(|p| Arc::try_unwrap(p).unwrap_or_else(|p| (*p).clone())),
+            Output::Existing { slot, seq, color: _, width, height, grain, apply_film_grain, pts } => {
                 let rf = slot.wait()?;
                 Ok(output_picture(&seq, &rf, width, height, &grain, apply_film_grain, pts))
             }
@@ -223,6 +238,15 @@ pub struct Decoder {
     out: VecDeque<Output>,
     /// pts of the temporal unit being decoded.
     pts: i64,
+    /// The plane layout each slot's frame was decoded with: a new sequence header can change it.
+    ref_color: [Option<ColorConfig>; NUM_REF_FRAMES],
+    /// Bytes of the pictures the chunk being parsed has shown so far.
+    shown_bytes: usize,
+    /// Bytes the picture store may take ([`cfa4_bitstream::budget`]).
+    memory_budget: u64,
+    /// Make every frame job panic (tests of the worker panic handling).
+    #[cfg(test)]
+    force_panic: bool,
 }
 
 fn default_threads() -> usize {
@@ -240,6 +264,51 @@ fn default_threads() -> usize {
 /// tens of MB of state).
 fn frame_threads(threads: usize) -> usize {
     if threads <= 1 { 1 } else { threads.div_ceil(2).clamp(2, 8) }
+}
+
+/// Most pictures one `decode` chunk may show (a temporal unit shows one per spatial layer).
+const MAX_SHOWN_PER_CHUNK: usize = 256;
+
+/// Most bytes of pictures one `decode` chunk may show together. The count limit alone allows 256
+/// copies of one 4K reference (about 6.4 GB) from a few hundred bytes of show_existing_frame headers.
+const MAX_SHOWN_BYTES_PER_CHUNK: usize = 1 << 30;
+
+/// Bytes of the `u16` sample planes of a `w` x `h` picture.
+fn picture_bytes(w: usize, h: usize, c: &ColorConfig) -> usize {
+    let plane = |n: usize, shift: u8| n.saturating_add(usize::from(shift)) >> shift;
+    let chroma = if c.num_planes > 1 { plane(w, c.subsampling_x).saturating_mul(plane(h, c.subsampling_y)).saturating_mul(2) } else { 0 };
+    w.saturating_mul(h).saturating_add(chroma).saturating_mul(2)
+}
+
+/// Add a shown picture to a chunk's outputs, refusing the chunk (and dropping everything it showed)
+/// before the list can grow past [`MAX_SHOWN_PER_CHUNK`] or its pictures past the byte limit.
+fn push_shown(out: &mut Vec<(Output, usize, u32)>, shown_bytes: &mut usize, item: (Output, usize, u32)) -> Result<()> {
+    if out.len() >= MAX_SHOWN_PER_CHUNK {
+        out.clear();
+        return Err(Error::Invalid("too many pictures shown by one chunk"));
+    }
+    let bytes = shown_bytes.saturating_add(item.0.bytes());
+    if bytes > MAX_SHOWN_BYTES_PER_CHUNK {
+        out.clear();
+        return Err(Error::Invalid("pictures shown by one chunk are too large"));
+    }
+    *shown_bytes = bytes;
+    out.push(item);
+    Ok(())
+}
+
+/// Whether `pictures` frames of `width` x `height`, padded as `FrameBuf::new` pads them, fit in
+/// `budget` bytes.
+fn store_fits(width: u32, height: u32, color: &ColorConfig, pictures: usize, budget: u64) -> bool {
+    let shape = cfa4_bitstream::budget::PictureShape {
+        width: u64::from(width).div_ceil(128) * 128 + 160,
+        height: u64::from(height).div_ceil(128) * 128 + 160,
+        shift_x: u32::from(color.subsampling_x),
+        shift_y: u32::from(color.subsampling_y),
+        chroma_planes: if color.num_planes > 1 { 2 } else { 0 },
+        bytes_per_sample: 2,
+    };
+    shape.fits(pictures as u64, budget)
 }
 
 impl Default for Decoder {
@@ -283,6 +352,11 @@ impl Decoder {
             max_in_flight: fthreads + 2,
             out: VecDeque::new(),
             pts: 0,
+            ref_color: Default::default(),
+            shown_bytes: 0,
+            memory_budget: cfa4_bitstream::budget::DECODE_MEMORY_BUDGET,
+            #[cfg(test)]
+            force_panic: false,
         }
     }
 
@@ -360,6 +434,9 @@ impl Decoder {
     fn parse(&mut self, data: &[u8]) -> Result<()> {
         // (output, temporal unit, spatial_id)
         let mut out: Vec<(Output, usize, u32)> = Vec::new();
+        // Each show_existing_frame costs a few bytes but a full picture copy once it is taken: one
+        // chunk may not ask for more displays than any real temporal unit holds.
+        self.shown_bytes = 0;
         let r = self.parse_obus(data, &mut out);
         // Output policy (7.18.1 note): with scalability, show one frame per temporal unit, the
         // highest spatial layer present.
@@ -451,20 +528,20 @@ impl Decoder {
                     let mut r = BitReader::new(payload);
                     let shown = self.frame_header(&mut r, temporal_id, spatial_id)?;
                     if let Some(o) = shown {
-                        out.push((o, tu, spatial_id));
+                        push_shown(out, &mut self.shown_bytes, (o, tu, spatial_id))?;
                         continue;
                     }
                     if obu_type == OBU_FRAME_T {
                         r.byte_align();
                         let rest = payload.get(r.byte_pos()..).ok_or(Error::Truncated)?;
                         if let Some(o) = self.tile_group(rest)? {
-                            out.push((o, tu, spatial_id));
+                            push_shown(out, &mut self.shown_bytes, (o, tu, spatial_id))?;
                         }
                     }
                 }
                 OBU_TILE_GROUP_T => {
                     if let Some(o) = self.tile_group(payload)? {
-                        out.push((o, tu, spatial_id));
+                        push_shown(out, &mut self.shown_bytes, (o, tu, spatial_id))?;
                     }
                 }
                 OBU_METADATA_T | OBU_TILE_LIST_T => {}
@@ -499,6 +576,7 @@ impl Decoder {
             let o = Output::Existing {
                 slot: slot.clone(),
                 seq: seq.clone(),
+                color: self.ref_color[idx].clone().unwrap_or_else(|| seq.color.clone()),
                 width: info.upscaled_width as usize,
                 height: info.frame_height as usize,
                 grain: fh.film_grain.clone(),
@@ -512,6 +590,7 @@ impl Decoder {
                 for i in 0..NUM_REF_FRAMES {
                     self.refs[i] = info.clone();
                     self.ref_frames[i] = Some(slot.clone());
+                    self.ref_color[i] = self.ref_color[idx].clone();
                 }
             }
             return Ok(Some(o));
@@ -531,6 +610,12 @@ impl Decoder {
         if fh.primary_ref_frame != PRIMARY_REF_NONE && self.ref_frames[fh.ref_frame_idx[fh.primary_ref_frame]].is_none() {
             return Err(Error::Invalid("primary reference frame missing"));
         }
+        // The size cap bounds one picture: check the whole store (every reference slot, the new
+        // frame and those in flight, as `FrameBuf::new` pads them) before allocating.
+        let width = fh.upscaled_width.max(fh.frame_width);
+        if !store_fits(width, fh.frame_height, &seq.color, NUM_REF_FRAMES + 1 + self.max_in_flight, self.memory_budget) {
+            return Err(Error::Invalid("frame size exceeds the decoder memory budget"));
+        }
         let picture = fh.show_frame.then(Slot::new);
         let draft = self.draft && fh.show_frame && fh.refresh_frame_flags == 0;
         let tile_count = fh.tile_info.cols.checked_mul(fh.tile_info.rows).ok_or(Error::Invalid("tile count overflows"))?;
@@ -546,6 +631,8 @@ impl Decoder {
             pts: self.pts,
             apply_film_grain: self.apply_film_grain,
             draft,
+            #[cfg(test)]
+            force_panic: self.force_panic,
         }));
         Ok(None)
     }
@@ -605,7 +692,8 @@ impl Decoder {
     /// frame worker when there are any).
     fn submit(&mut self, job: Box<FrameJob>) -> Option<Output> {
         self.refresh(&job);
-        let output = job.picture.clone().map(Output::Decoded);
+        let bytes = picture_bytes(job.fh.upscaled_width as usize, job.fh.frame_height as usize, &job.seq.color);
+        let output = job.picture.clone().map(|p| Output::Decoded(p, bytes));
         #[cfg(all(feature = "threads", not(target_arch = "wasm32")))]
         if let Some(w) = &self.workers
             && let Some(tx) = &w.tx
@@ -652,6 +740,7 @@ impl Decoder {
                 ri.seg_features = fh.seg.features;
                 ri.grain = fh.film_grain.clone();
                 self.ref_frames[i] = Some(job.slot.clone());
+                self.ref_color[i] = Some(job.seq.color.clone());
             }
         }
     }
@@ -713,10 +802,13 @@ fn encode_frame_job(
     Ok((rf, pic, tiles, filters))
 }
 
-/// Decode a frame job and publish its results.
+/// Decode a frame job and publish its results. A panic while decoding (a decoder bug hit by
+/// hostile input) becomes an error in both slots: otherwise a frame worker would die with its
+/// slots unset and every later `wait` on them would block forever.
 fn run_job(job: FrameJob, pool: &Pool, stats: &Mutex<DecodeStats>) {
     let mut st = DecodeStats::default();
-    match decode_frame(&job, pool, &mut st) {
+    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decode_frame(&job, pool, &mut st)));
+    match res.unwrap_or(Err(Error::Invalid("decoder panicked"))) {
         Ok((rf, pic)) => {
             if let Some(ps) = &job.picture {
                 ps.set(pic.map(Arc::new).ok_or(Error::Invalid("shown frame without picture")));
@@ -738,6 +830,13 @@ fn run_job(job: FrameJob, pool: &Pool, stats: &Mutex<DecodeStats>) {
 /// The whole decoding process of one frame: setup, tiles, post-filters, motion vector storage
 /// and the output picture.
 fn decode_frame(job: &FrameJob, pool: &Pool, stats: &mut DecodeStats) -> Result<(Arc<RefFrame>, Option<Picture>)> {
+    #[cfg(test)]
+    {
+        #[allow(clippy::panic)]
+        if job.force_panic {
+            panic!("forced frame job panic");
+        }
+    }
     run_frame(job, pool, stats, None)
 }
 
@@ -763,6 +862,16 @@ fn run_frame(job: &FrameJob, pool: &Pool, stats: &mut DecodeStats, encode: Optio
         if used[i] {
             let slot = job.refs[i].as_ref().ok_or(Error::Invalid("missing reference frame"))?;
             refs[i] = Some(slot.wait()?);
+        }
+    }
+    // Prediction reads the reference planes with this frame's chroma format.
+    if !fh.frame_is_intra {
+        let c = &seq.color;
+        for i in 0..REFS_PER_FRAME {
+            let rf = refs[fh.ref_frame_idx[i]].as_ref().ok_or(Error::Invalid("missing reference frame"))?;
+            if rf.buf.num_planes != c.num_planes || rf.subsampling_x != c.subsampling_x || rf.subsampling_y != c.subsampling_y {
+                return Err(Error::Invalid("reference frame has another chroma format"));
+            }
         }
     }
     let t = Timer::start();
@@ -846,6 +955,14 @@ fn run_frame(job: &FrameJob, pool: &Pool, stats: &mut DecodeStats, encode: Optio
     Ok((rf, pic))
 }
 
+/// Bytes all parallel tile states may hold of whole-frame CDEF and restoration metadata; past it
+/// the tiles decode one after another on the frame's own metadata.
+const TILE_METADATA_BUDGET: usize = 256 << 20;
+
+fn tile_metadata_fits(tiles: usize, per_tile: usize) -> bool {
+    tiles.checked_mul(per_tile).is_some_and(|n| n <= TILE_METADATA_BUDGET)
+}
+
 /// Decode the tiles of a frame (tile number, data), in parallel when several; returns the final
 /// CDFs of tile context_update_tile_id.
 fn decode_tiles(pool: &Pool, fs: &mut FrameState, cdfs: &Cdfs, tiles: &[(usize, Vec<u8>)]) -> Result<Option<Box<Cdfs>>> {
@@ -859,7 +976,7 @@ fn decode_tiles(pool: &Pool, fs: &mut FrameState, cdfs: &Cdfs, tiles: &[(usize, 
     };
     // Intra block copy reads the current frame through the tile's own buffer: keep whole-frame
     // buffers (tiles one after another) for it.
-    if tiles.len() > 1 && pool.is_parallel() && !fs.fh.allow_intrabc {
+    if tiles.len() > 1 && pool.is_parallel() && !fs.fh.allow_intrabc && tile_metadata_fits(tiles.len(), fs.tile_metadata_bytes()) {
         let mut states: Vec<TileState> = tiles
             .iter()
             .map(|(num, _)| {
@@ -1054,7 +1171,82 @@ fn project(fs: &mut FrameState, src: usize, dst_sign: i32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::frame_size_allowed;
+    use super::*;
+
+    /// A 16x16 libaom key frame: temporal delimiter, sequence header, frame OBU.
+    const KEY_FRAME_16X16: &[u8] = &[
+        0x12, 0x00, 0x0a, 0x0a, 0x00, 0x00, 0x00, 0x01, 0x9f, 0xf9, 0xf5, 0xf3, 0x00, 0x80, 0x32, 0x0b, 0x10, 0x00, 0xc0, 0x00, 0x00, 0x02, 0x80, 0x00, 0x00,
+        0x00, 0x9c,
+    ];
+
+    fn decode_key_frame(threads: usize, force_panic: bool) -> Result<usize> {
+        let mut dec = Decoder::with_threads(threads);
+        dec.force_panic = force_panic;
+        let mut n = dec.decode(KEY_FRAME_16X16)?.len();
+        n += dec.flush_result()?.len();
+        Ok(n)
+    }
+
+    #[test]
+    fn a_panicking_frame_job_is_an_error_not_a_hang() {
+        for threads in [1, 3] {
+            assert!(matches!(decode_key_frame(threads, false), Ok(1)), "threads {threads}");
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(matches!(decode_key_frame(threads, true), Err(Error::Invalid("decoder panicked"))));
+            });
+            assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(60)), Ok(true), "threads {threads}");
+        }
+    }
+
+    #[test]
+    fn an_unterminated_obu_size_is_refused() {
+        let mut data = [0x80; 9];
+        data[0] = 0x7a; // padding OBU with eight unterminated size bytes
+        assert!(matches!(Decoder::with_threads(1).decode(&data), Err(Error::Truncated)));
+        data[8] = 0; // a terminated eight-byte encoding of zero remains valid
+        assert!(Decoder::with_threads(1).decode(&data).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_frame_beyond_the_memory_budget_is_refused() {
+        let mut dec = Decoder::with_threads(1);
+        dec.memory_budget = 1 << 16;
+        assert!(dec.decode(KEY_FRAME_16X16).is_err());
+    }
+
+    #[test]
+    fn a_chunk_showing_too_many_pictures_is_refused() {
+        let mut dec = Decoder::with_threads(1);
+        dec.decode(KEY_FRAME_16X16).unwrap();
+        // temporal delimiter, then show_existing_frame of slot 0 over and over
+        let shows = |n: usize| {
+            let mut data = vec![0x12, 0x00];
+            for _ in 0..n {
+                data.extend_from_slice(&[0x1a, 0x01, 0x88]);
+            }
+            data
+        };
+        assert_eq!(dec.decode(&shows(MAX_SHOWN_PER_CHUNK)).unwrap().len() + dec.flush().len(), MAX_SHOWN_PER_CHUNK);
+        assert!(dec.decode(&shows(MAX_SHOWN_PER_CHUNK + 1)).is_err());
+        assert!(dec.flush().is_empty());
+    }
+
+    #[test]
+    fn shown_pictures_are_bounded_in_bytes() {
+        let color = ColorConfig { num_planes: 3, subsampling_x: 1, subsampling_y: 1, ..Default::default() };
+        assert_eq!(picture_bytes(4, 4, &color), 48);
+        let mut out = Vec::new();
+        let mut shown = MAX_SHOWN_BYTES_PER_CHUNK;
+        assert!(push_shown(&mut out, &mut shown, (Output::Decoded(Slot::new(), 1), 0, 0)).is_err());
+    }
+
+    #[test]
+    fn tile_metadata_copies_are_budgeted() {
+        assert!(tile_metadata_fits(64, 1 << 20));
+        assert!(!tile_metadata_fits(4096, 1 << 20));
+        assert!(!tile_metadata_fits(usize::MAX, 2));
+    }
 
     #[test]
     fn frames_up_to_the_level_6_3_limits_are_allowed() {

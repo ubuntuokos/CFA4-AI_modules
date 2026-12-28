@@ -31,7 +31,7 @@ pub struct LlamaServerConfig {
     /// The worker's own program, used as the confining launcher. `None` starts the engine
     /// unconfined and is only for tests with a script engine; the worker always sets it.
     pub launcher: Option<PathBuf>,
-    /// The engine built with Vulkan. `None`: every load runs on the processor.
+    /// The engine built with Vulkan, for any vendor's card. `None`: a GPU load starts `binary` for CUDA.
     pub gpu_binary: Option<PathBuf>,
     /// The host's `GGML_VK_VISIBLE_DEVICES`: which cards this worker may use.
     pub vulkan_visible: Option<String>,
@@ -43,6 +43,19 @@ pub struct LlamaServerConfig {
     pub context: u32,
     /// How long the engine may take to load and answer `/health`.
     pub load_timeout: Duration,
+}
+
+/// Where one engine process computes.
+#[derive(Debug, Clone, Copy)]
+enum Target {
+    Cpu,
+    /// The host's number of the card, for a CUDA build of the engine.
+    Cuda(u8),
+    /// The host's number of the card and its Vulkan number.
+    Vulkan {
+        index: u8,
+        vulkan: u32,
+    },
 }
 
 /// Starts [`LlamaServerModel`]s.
@@ -134,16 +147,22 @@ impl Backend for LlamaServerBackend {
         if cpu_path().is_none() {
             return Err(LoadError::Unsupported("this processor has no AVX2: the local language model needs it".into()));
         }
-        if let Device::Gpu(i) = device {
+        let target = match device {
+            Device::Cpu => Target::Cpu,
+            // Without a Vulkan engine the card is the user's own CUDA build of `binary` (MR-04).
+            Device::Gpu(i) if c.gpu_binary.is_none() => Target::Cuda(i),
             // A card that cannot be used is not the end of the job: the processor answers instead, and the
             // host sees it in the reported residency.
-            match self.start_gpu(&model, i, abort) {
+            Device::Gpu(i) => match self.start_gpu(&model, i, abort) {
                 Ok(m) => return Ok(Box::new(m)),
                 Err(e @ (LoadError::Aborted | LoadError::Missing(_) | LoadError::Invalid(_))) => return Err(e),
-                Err(e) => eprintln!("cfa4-llm-worker: GPU {i} cannot run the model, using the processor: {e:?}"),
-            }
-        }
-        Ok(Box::new(self.start(&c.binary, &model, None, abort)?))
+                Err(e) => {
+                    eprintln!("cfa4-llm-worker: GPU {i} cannot run the model, using the processor: {e:?}");
+                    Target::Cpu
+                }
+            },
+        };
+        Ok(Box::new(self.start(&c.binary, &model, target, abort)?))
     }
 }
 
@@ -171,25 +190,20 @@ impl LlamaServerBackend {
         };
         check_binary(binary)?;
         let vulkan = vulkan_index(c.vulkan_visible.as_deref(), index).ok_or_else(|| LoadError::Unsupported(format!("the host made no GPU {index} visible")))?;
-        self.start(binary, model, Some((index, vulkan)), abort)
+        self.start(binary, model, Target::Vulkan { index, vulkan }, abort)
     }
 
-    /// `gpu` is the host's number of the card and its Vulkan number.
-    fn start(&self, binary: &Path, model: &Path, gpu: Option<(u8, u32)>, abort: &dyn Fn() -> bool) -> Result<LlamaServerModel, LoadError> {
+    fn start(&self, binary: &Path, model: &Path, target: Target, abort: &dyn Fn() -> bool) -> Result<LlamaServerModel, LoadError> {
         let c = &self.config;
         let key = random_hex().map_err(|e| LoadError::Failed(format!("no random numbers: {e}")))?;
         let dir = c.runtime_dir.join(format!("cfa4-llm-{}-{}", std::process::id(), random_hex().map_err(|e| LoadError::Failed(e.to_string()))?));
         fs::DirBuilder::new().mode(0o700).create(&dir).map_err(|e| LoadError::Failed(format!("cannot create {}: {e}", dir.display())))?;
         let socket = dir.join("engine.sock");
+        let gpu = !matches!(target, Target::Cpu);
         let mut cmd = match &c.launcher {
             Some(launcher) => {
                 let mut cmd = Command::new(launcher);
-                cmd.args(confine::launcher_args(&EnginePaths {
-                    model: model.to_path_buf(),
-                    socket_dir: dir.clone(),
-                    binary: binary.to_path_buf(),
-                    gpu: gpu.is_some(),
-                }));
+                cmd.args(confine::launcher_args(&EnginePaths { model: model.to_path_buf(), socket_dir: dir.clone(), binary: binary.to_path_buf(), gpu }));
                 cmd
             }
             None => Command::new(binary),
@@ -197,17 +211,22 @@ impl LlamaServerBackend {
         cmd.arg("-m").arg(model);
         cmd.arg("--host").arg(&socket);
         cmd.arg("--no-webui");
-        match gpu {
-            None => cmd.args(["-ngl", "0"]),
+        match target {
+            Target::Cpu => cmd.args(["-ngl", "0"]),
+            Target::Cuda(_) => cmd.args(["-ngl", "999"]),
             // no `-ngl`: the engine puts as many layers on the card as its free memory holds, the rest stays
             // on the processor. Naming the device makes a missing card an error instead of a silent CPU run.
-            Some(_) => cmd.args(["--device", "Vulkan0"]),
+            Target::Vulkan { .. } => cmd.args(["--device", "Vulkan0"]),
         };
         cmd.args(["-c", &c.context.to_string(), "-t", &c.threads.to_string()]);
         // no host-memory prompt cache (the engine's default may take 8 GiB)
         cmd.args(["--cache-ram", "0"]);
-        cmd.env_clear().env("LLAMA_API_KEY", &key).env("CUDA_VISIBLE_DEVICES", "");
-        if let Some((_, vulkan)) = gpu {
+        let cuda = match target {
+            Target::Cuda(index) => index.to_string(),
+            Target::Cpu | Target::Vulkan { .. } => String::new(),
+        };
+        cmd.env_clear().env("LLAMA_API_KEY", &key).env("CUDA_VISIBLE_DEVICES", cuda);
+        if let Target::Vulkan { vulkan, .. } = target {
             cmd.env("GGML_VK_VISIBLE_DEVICES", vulkan.to_string());
         }
         // the OpenSet patches resume earlier conversations by default: keep no such state
@@ -236,7 +255,10 @@ impl LlamaServerBackend {
                 }
             });
         }
-        let device = gpu.map_or(Device::Cpu, |(index, _)| Device::Gpu(index));
+        let device = match target {
+            Target::Cpu => Device::Cpu,
+            Target::Cuda(index) | Target::Vulkan { index, .. } => Device::Gpu(index),
+        };
         let mut m = LlamaServerModel { child, dir, socket, key, stderr, device };
         m.wait_ready(c.load_timeout, abort)?;
         Ok(m)

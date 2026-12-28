@@ -5183,7 +5183,7 @@ export.summary	Low	thấp
 	Production Intelligence	Trí tuệ sản xuất
 	Capability	Khả năng
 	Enable AI model path	Bật đường dẫn mô hình AI
-	CPU fallback is always available. Models are never downloaded automatically.	Đường dự phòng CPU luôn sẵn sàng. Mô hình không bao giờ được tải xuống tự động.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI cần mô hình cục bộ và GPU. Phân tích cổ điển chỉ chạy khi tắt AI. Mô hình không bao giờ được tải xuống tự động.
 	Rationale	Lý do
 	Approve	Phê duyệt
 	Suggestion pending approval ({path}).	Đề xuất đang chờ phê duyệt ({path}).
@@ -5274,3 +5274,30 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skill vượt quá giới hạn kích thước
 skills.error	SKILL_NOT_FOUND	Không tìm thấy skill.
 skills.error	SKILL_PATH_ESCAPE	Skill sẽ thoát khỏi thư mục của chính nó (đường dẫn bị cấm hoặc liên kết tượng trưng).
 skills.error	SKILL_UNKNOWN_ID	Không có skill nào với mã định danh này trong sổ đăng ký.
+	Feature Selector	Bộ chọn tính năng
+	Feature Selector…	Bộ chọn tính năng…
+	Language tag (empty: any):	Thẻ ngôn ngữ (trống: bất kỳ):
+	Pin	Ghim
+	Exclude	Loại trừ
+	Clear choices	Xóa lựa chọn
+	Manifest files left out: {n}	Tệp manifest bị bỏ qua: {n}
+	No features are installed yet.	Chưa cài tính năng nào.
+	Would run: {name}	Sẽ chạy: {name}
+	Nothing can run now; the list says why.	Hiện không gì chạy được; danh sách cho biết lý do.
+	Can run now	Có thể chạy ngay
+	Excluded by you	Bạn đã loại trừ
+	Does not cover the language	Không hỗ trợ ngôn ngữ này
+	Another one is pinned	Mục khác đang được ghim
+	The model is blocked	Mô hình bị chặn
+	The model terms are not accepted yet	Chưa chấp nhận điều khoản của mô hình
+	The model is not downloaded	Mô hình chưa được tải xuống
+	No validated way to run it	Không có cách chạy đã kiểm chứng
+	The run settings in its manifest are invalid	Thiết lập chạy trong manifest không hợp lệ
+	Does not fit this machine	Không vừa với máy này
+	Would wait for free resources	Sẽ chờ tài nguyên trống
+	Needs your approval	Cần bạn phê duyệt
+	Needs your approval after a failure	Cần bạn phê duyệt sau khi lỗi
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Giấy phép mô hình không rõ hoặc chưa xác định. Bạn có thể chấp nhận một lần; đây là cảnh báo, không phải lệnh cấm.
+	Accept model licence	Chấp nhận giấy phép mô hình
+	Model licence accepted. Analysis continues with a warning.	Đã chấp nhận giấy phép mô hình. Phân tích tiếp tục kèm cảnh báo.
+	Suggestion pending approval ({path}). Licence warning remains.	Đề xuất đang chờ phê duyệt ({path}). Cảnh báo giấy phép vẫn còn.

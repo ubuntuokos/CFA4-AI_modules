@@ -44,6 +44,20 @@ impl ByteReader for MemReader {
     }
 }
 
+/// Open `path` for reading without blocking on a FIFO swapped in after the metadata check. The
+/// flag changes nothing for a regular file, and the callers check the handle's type. It is
+/// `O_NONBLOCK` as Linux x86_64 defines it (std has no constant, and `libc` is not a dependency).
+#[cfg(unix)]
+fn open_nonblocking(path: &std::path::Path) -> io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().read(true).custom_flags(0o4000).open(path)
+}
+
+#[cfg(unix)]
+fn not_a_file(path: &std::path::Path) -> io::Error {
+    io::Error::new(io::ErrorKind::NotFound, format!("{} is not a file", path.display()))
+}
+
 /// Files [`FileReader`]s keep open at most, together (#67). Each open media source used to hold
 /// its own descriptor, so a project with hundreds of sources hit the soft descriptor limit (1024 on
 /// Linux) and the rest showed as failed or offline. Past this many, the least
@@ -162,14 +176,21 @@ impl FileReader {
     }
 
     pub(crate) fn open_in(path: &std::path::Path, pool: &Arc<FilePool>) -> io::Result<Self> {
-        let file = std::fs::File::open(path)?;
+        // Resolved once, so a later change of working directory cannot make a reopen after
+        // eviction read a different file.
+        let path = std::path::absolute(path)?;
+        // checked before opening: opening a named pipe with no writer blocks the caller for good
+        if !std::fs::metadata(&path)?.is_file() {
+            return Err(not_a_file(&path));
+        }
+        let file = open_nonblocking(&path)?;
         let m = file.metadata()?;
         if !m.is_file() {
-            return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} is not a file", path.display())));
+            return Err(not_a_file(&path));
         }
         let id = pool.next_id();
         pool.insert(id, file);
-        Ok(Self { path: path.to_path_buf(), len: m.len(), id, pool: pool.clone() })
+        Ok(Self { path, len: m.len(), id, pool: pool.clone() })
     }
 
     /// The open file, reopened when the pool closed it. A file now shorter than when it was opened
@@ -177,9 +198,14 @@ impl FileReader {
     /// being written) is read up to the opened length, as before.
     fn file(&self) -> io::Result<Arc<std::fs::File>> {
         if let Some(file) = self.pool.get(self.id) {
-            return Ok(file);
+            let m = file.metadata()?;
+            if m.is_file() && m.len() >= self.len {
+                return Ok(file);
+            }
+            self.pool.remove(self.id);
+            return Err(io::Error::other(format!("{} changed since it was opened", self.path.display())));
         }
-        let file = std::fs::File::open(&self.path)?;
+        let file = open_nonblocking(&self.path)?;
         let m = file.metadata()?;
         if !m.is_file() || m.len() < self.len {
             return Err(io::Error::other(format!("{} changed since it was opened", self.path.display())));
@@ -347,6 +373,65 @@ mod tests {
             self.1.fetch_add(buf.len() as u64, std::sync::atomic::Ordering::SeqCst);
             self.0.read_at(offset, buf)
         }
+    }
+
+    /// A file truncated while its handle is still in the pool is refused, as after eviction.
+    #[cfg(unix)]
+    #[test]
+    fn a_truncated_file_is_refused_while_still_pooled() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clip.bin");
+        std::fs::write(&path, b"0123456789").unwrap();
+        let pool = Arc::new(FilePool::new(2));
+        let reader = FileReader::open_in(&path, &pool).unwrap();
+        let mut b = [0u8; 5];
+        reader.read_at(0, &mut b).unwrap();
+        std::fs::write(&path, b"short").unwrap();
+        assert!(reader.read_at(0, &mut b).is_err(), "truncation must be refused on a cache hit too");
+        assert_eq!(pool.open_count(), 0);
+    }
+
+    /// After eviction a reader opened with a relative path still reads the original file when the
+    /// working directory has changed. Runs in a subprocess so this process's cwd stays put.
+    #[cfg(unix)]
+    #[test]
+    fn reopening_a_relative_path_stays_on_the_original_file() {
+        const ROOT: &str = "CFA4_FILE_READER_CWD_ROOT";
+        const NAME: &str = "reader::tests::reopening_a_relative_path_stays_on_the_original_file";
+        if let Some(root) = std::env::var_os(ROOT) {
+            let root = std::path::PathBuf::from(root);
+            std::env::set_current_dir(root.join("a")).unwrap();
+            let pool = Arc::new(FilePool::new(1));
+            let reader = FileReader::open_in(std::path::Path::new("clip.bin"), &pool).unwrap();
+            let _evict = FileReader::open_in(std::path::Path::new("other.bin"), &pool).unwrap();
+            std::env::set_current_dir(root.join("b")).unwrap();
+            let mut buf = [0u8; 4];
+            reader.read_at(0, &mut buf).unwrap();
+            assert_eq!(&buf, b"AAAA", "reopen must not follow the new cwd");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        for (sub, name, body) in [("a", "clip.bin", b"AAAA"), ("a", "other.bin", b"XXXX"), ("b", "clip.bin", b"BBBB")] {
+            std::fs::create_dir_all(dir.path().join(sub)).unwrap();
+            std::fs::write(dir.path().join(sub).join(name), body).unwrap();
+        }
+        let out = std::process::Command::new(std::env::current_exe().unwrap()).env(ROOT, dir.path()).args(["--exact", NAME]).output().unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success() && stdout.contains("1 passed"), "subprocess failed\n{stdout}\n{}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    /// Opening a named pipe with no writer blocks for good: it is refused first, and the open
+    /// itself does not block on one swapped in after the check.
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_is_refused_without_blocking() {
+        let dir = tempfile::tempdir().unwrap();
+        let fifo = dir.path().join("pipe");
+        if !std::process::Command::new("mkfifo").arg(&fifo).status().is_ok_and(|s| s.success()) {
+            return; // no mkfifo here
+        }
+        assert!(FileReader::open(&fifo).is_err());
+        assert!(!open_nonblocking(&fifo).unwrap().metadata().unwrap().is_file());
     }
 
     /// #157: looking at a file no streaming reader takes (an AVI) read all of it. Within a limit

@@ -5191,7 +5191,7 @@
 	Production Intelligence	Kecerdasan produksi
 	Capability	Kemampuan
 	Enable AI model path	Aktifkan jalur model AI
-	CPU fallback is always available. Models are never downloaded automatically.	Cadangan CPU selalu tersedia. Model tidak pernah diunduh secara otomatis.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	AI memerlukan model lokal dan GPU. Analisis klasik hanya berjalan jika AI dinonaktifkan. Model tidak pernah diunduh secara otomatis.
 	Rationale	Alasan
 	Approve	Setujui
 	Suggestion pending approval ({path}).	Saran menunggu persetujuan ({path}).
@@ -5285,3 +5285,30 @@ skills.error	SKILL_LIMIT_EXCEEDED	Skill melampaui batas ukuran atau jumlah berka
 skills.error	SKILL_NOT_FOUND	Skill tidak ditemukan.
 skills.error	SKILL_PATH_ESCAPE	Skill akan keluar dari direktorinya sendiri (jalur terlarang atau tautan simbolis).
 skills.error	SKILL_UNKNOWN_ID	Tidak ada skill dengan ID itu di registri.
+	Feature Selector	Pemilih Fitur
+	Feature Selector…	Pemilih Fitur…
+	Language tag (empty: any):	Tag bahasa (kosong: apa saja):
+	Pin	Sematkan
+	Exclude	Kecualikan
+	Clear choices	Hapus pilihan
+	Manifest files left out: {n}	Berkas manifes yang dilewati: {n}
+	No features are installed yet.	Belum ada fitur yang terpasang.
+	Would run: {name}	Akan dijalankan: {name}
+	Nothing can run now; the list says why.	Saat ini tidak ada yang bisa dijalankan; daftar menjelaskan alasannya.
+	Can run now	Bisa dijalankan sekarang
+	Excluded by you	Anda kecualikan
+	Does not cover the language	Tidak mencakup bahasa ini
+	Another one is pinned	Yang lain sedang disematkan
+	The model is blocked	Model diblokir
+	The model terms are not accepted yet	Ketentuan model belum disetujui
+	The model is not downloaded	Model belum diunduh
+	No validated way to run it	Tidak ada cara menjalankan yang tervalidasi
+	The run settings in its manifest are invalid	Pengaturan jalan dalam manifes tidak valid
+	Does not fit this machine	Tidak muat di komputer ini
+	Would wait for free resources	Akan menunggu sumber daya kosong
+	Needs your approval	Perlu persetujuan Anda
+	Needs your approval after a failure	Perlu persetujuan Anda setelah gagal
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	Lisensi model tidak diketahui atau tidak jelas. Anda dapat menerimanya sekali; ini peringatan, bukan larangan.
+	Accept model licence	Terima lisensi model
+	Model licence accepted. Analysis continues with a warning.	Lisensi model diterima. Analisis berlanjut dengan peringatan.
+	Suggestion pending approval ({path}). Licence warning remains.	Saran menunggu persetujuan ({path}). Peringatan lisensi tetap ada.

@@ -25,6 +25,7 @@ from PySide6.QtWidgets import QMenu
 from .atrac_converter import open_atrac_converter
 from .i18n import N_, tr
 from .model_dialog import open_model_manager
+from .route_dialog import open_feature_selector
 from .panels.camera_ai import open_camera_ai
 from .silence_dialog import open_remove_silence
 
@@ -120,6 +121,11 @@ def build_tools_menu(win: MainWindow, menu: QMenu) -> None:
         models = menu.addAction(tr("Model Manager…"))
         models.setObjectName("tools.modelManager")
         models.triggered.connect(lambda _c=False: open_model_manager(win))
+
+    if "ai.route.explain" in getattr(win.registry, "commands", {"ai.route.explain": None}):
+        features = menu.addAction(tr("Feature Selector…"))
+        features.setObjectName("tools.featureSelector")
+        features.triggered.connect(lambda _c=False: open_feature_selector(win))
 
     if "cameraAi.analyze" in getattr(win.registry, "commands", {"cameraAi.analyze": None}):
         camera_ai = menu.addAction(tr("Camera AI Intelligence…"))
