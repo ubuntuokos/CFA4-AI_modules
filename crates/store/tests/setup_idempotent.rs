@@ -1,4 +1,4 @@
-//! `cfa4-db-setup` twice on a real PostgreSQL 18 cluster (plan §5.2 step 7, gate 3).
+//! `cfa4-db-setup` twice on a real PostgreSQL cluster (major 18 or newer) (plan §5.2 step 7, gate 3).
 //!
 //! Local runs skip unless `CFA4_DB_SETUP=1`. The PG-1 CI job sets `CFA4_PG_REQUIRE=1` as well,
 //! and a skip is then a failure. The test refuses to adopt a cfa4 cluster it did not create.
@@ -65,7 +65,10 @@ fn setup_twice_leaves_the_same_state() {
     assert_eq!(extensions.trim(), "pg_trgm,unaccent", "cfa4-db-setup did not create the ctx search extensions");
     let version = psql(state.port, "postgres", "postgres", "postgres", "SELECT current_setting('server_version_num')");
     let version_num: i64 = version.trim().parse().expect("server version");
-    assert!((180000..190000).contains(&version_num), "PostgreSQL 18 required, got {version}");
+    assert!(version_num >= 180000, "PostgreSQL 18 or newer required, got {version}");
+    let major: i64 = capture_major(&second.stdout);
+    assert_eq!(version_num / 10000, major, "the server version does not match the major the setup reported");
+    eprintln!("cfa4-db-setup idempotence ran on PostgreSQL major version {major}");
     let _ = std::fs::remove_dir_all(&config_dir);
 }
 
@@ -95,17 +98,23 @@ struct State {
     database: String,
 }
 
+fn capture_major(stdout: &str) -> i64 {
+    stdout.lines().find_map(|line| line.strip_prefix("major=")).and_then(|v| v.trim().parse().ok()).expect("the setup output has a major= line")
+}
+
 fn capture(stdout: &str) -> State {
     let port = stdout.lines().find_map(|line| line.strip_prefix("port=")).and_then(|v| v.parse().ok()).unwrap_or(0);
+    let major = capture_major(stdout);
     let paths = [
-        "/etc/postgresql/18/cfa4/pg_hba.conf",
-        "/etc/postgresql/18/cfa4/pg_ident.conf",
-        "/etc/postgresql/18/cfa4/conf.d/cfa4.conf",
-        "/etc/postgresql/18/cfa4/start.conf",
+        format!("/etc/postgresql/{major}/cfa4/pg_hba.conf"),
+        format!("/etc/postgresql/{major}/cfa4/pg_ident.conf"),
+        format!("/etc/postgresql/{major}/cfa4/conf.d/cfa4.conf"),
+        format!("/etc/postgresql/{major}/cfa4/start.conf"),
     ];
     let mut files = Vec::new();
     for path in paths {
-        files.push((path.to_owned(), read_as_root(path)));
+        let body = read_as_root(&path);
+        files.push((path, body));
     }
     if let Some(config) = stdout.lines().find_map(|line| line.strip_prefix("config=")) {
         files.push((config.to_owned(), read_as_root(config)));
@@ -160,9 +169,14 @@ fn psql(port: u16, os_user: &str, db_user: &str, db: &str, sql: &str) -> String 
 }
 
 fn snapshot_main() -> Vec<(String, String)> {
-    ["/etc/postgresql/18/main/pg_hba.conf", "/etc/postgresql/18/main/pg_ident.conf", "/etc/postgresql/18/main/postgresql.conf"]
+    let Some(major) = cluster_major("main") else { return Vec::new() };
+    ["pg_hba.conf", "pg_ident.conf", "postgresql.conf"]
         .into_iter()
-        .map(|path| (path.to_owned(), read_as_root(path)))
+        .map(|name| {
+            let path = format!("/etc/postgresql/{major}/main/{name}");
+            let body = read_as_root(&path);
+            (path, body)
+        })
         .collect()
 }
 
@@ -180,6 +194,11 @@ fn pg_lsclusters() -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
+/// The major version of the named cluster in `pg_lsclusters`.
+fn cluster_major(name: &str) -> Option<String> {
+    pg_lsclusters().lines().find(|line| line.split_whitespace().nth(1) == Some(name)).and_then(|line| line.split_whitespace().next()).map(str::to_owned)
+}
+
 fn current_user() -> String {
     let out = Command::new("id").arg("-un").output().expect("id");
     String::from_utf8_lossy(&out.stdout).trim().to_owned()
@@ -191,8 +210,8 @@ struct DropCluster {
 
 impl Drop for DropCluster {
     fn drop(&mut self) {
-        if self.armed {
-            let _ = Command::new("sudo").args(["-n", "pg_dropcluster", "--stop", "18", "cfa4"]).status();
+        if let (true, Some(major)) = (self.armed, cluster_major("cfa4")) {
+            let _ = Command::new("sudo").args(["-n", "pg_dropcluster", "--stop", &major, "cfa4"]).status();
         }
     }
 }
