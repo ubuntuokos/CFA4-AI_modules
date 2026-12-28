@@ -60,7 +60,7 @@ fn projects_the_worker_and_the_supplement_into_a_pending_role() {
     let role = project(&w, &supplement(&w, ""), CAPABILITY_MAP).expect("projection");
     assert_eq!(role.provider_id, "align-wav2vec2");
     assert_eq!(role.version, "0.2.1");
-    assert_eq!(role.capabilities, ["audio.align.en", "audio.align.hu", "align.english"]);
+    assert_eq!(role.capabilities, ["AU-037"]);
     assert_eq!(role.languages, ["en-gb", "hu"], "lower-cased, supported only, sorted, unique");
     assert_eq!(role.resource_profile.ram_bytes, 2048 * 1024 * 1024, "the reference (cpu) path, not the first path");
     assert_eq!(role.resource_profile.vram_bytes, 0);
@@ -91,7 +91,7 @@ fn a_worker_without_languages_projects_language_independent() {
     let w = worker("", "AU-024", 1024);
     let role = project(&w, &supplement(&w, ""), CAPABILITY_MAP).expect("projection");
     assert!(role.languages.is_empty());
-    assert_eq!(role.capabilities, ["audio.cleanup", "audio.clean"]);
+    assert_eq!(role.capabilities, ["AU-024"]);
 }
 
 #[test]
