@@ -17,7 +17,6 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
-pub mod capability;
 pub mod condition;
 pub mod decision;
 pub mod digest;
@@ -38,7 +37,6 @@ pub mod snapshot;
 pub mod state;
 pub mod workplan;
 
-pub use capability::{CAPABILITY_MAP, canonical_capability_id, is_mapped_capability};
 pub use condition::{ALLOWED_OPERATORS, Condition};
 pub use decision::{
     AutoPolicyRule, DECISION_KIND, DecisionRecord, ExclusionRecord, FallbackTrace, HardFilterStage, ProposalDifference, RankedAlternative, RoutingMode,

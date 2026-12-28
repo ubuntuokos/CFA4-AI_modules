@@ -70,12 +70,6 @@ pub struct DirectorIntent {
     pub requested_domains: Vec<String>,
     #[serde(default)]
     pub requested_capabilities: Vec<String>,
-    /// Languages the task needs. Empty = language-independent task. Copied onto every routing request.
-    #[serde(default)]
-    pub languages: Vec<String>,
-    /// True when the steps need model eligibility (FINAL 1.3 §7.1 step 8).
-    #[serde(default)]
-    pub model_backed: bool,
     #[serde(default = "default_recommend")]
     pub routing_mode: RoutingMode,
     #[serde(default = "default_policy")]
@@ -239,15 +233,6 @@ impl DirectorIntent {
         for cap in &self.requested_capabilities {
             check_id("requested_capability", cap)?;
         }
-        if self.languages.len() > MAX_LIST {
-            return Err(WorkforceError::Limit("languages"));
-        }
-        for language in &self.languages {
-            check_id("language", language)?;
-            if !crate::language::is_supported_language(language) {
-                return Err(WorkforceError::Field("languages"));
-            }
-        }
         for authority in &self.requested_authorities {
             check_id("requested_authority", authority)?;
             if FORBIDDEN_AUTHORITIES.contains(&authority.as_str()) || is_forbidden_scope(authority) {
@@ -308,8 +293,6 @@ impl OrchestrationDirector {
             request.routing_mode = intent.routing_mode;
             request.quality_floor = intent.quality_floor;
             request.quality_downgrade_accepted = intent.quality_downgrade_accepted;
-            request.languages = intent.languages.clone();
-            request.model_backed = intent.model_backed;
             if let Some(role) = &subtask.role {
                 request.task_tags.push(role.clone());
             }

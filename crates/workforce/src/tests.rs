@@ -214,11 +214,10 @@ fn correlation_mismatch_is_rejected() {
 }
 
 #[test]
-fn retry_matrix_covers_operation_types_including_ai_job() {
+fn retry_matrix_covers_six_operation_types() {
     assert!(retry_rule(OperationType::ReadOnly).automatic_retry);
     assert!(retry_rule(OperationType::Deterministic).requires_idempotency);
     assert!(retry_rule(OperationType::ModelCall).requires_resource_check);
-    assert!(!retry_rule(OperationType::AiJob).automatic_retry);
     assert!(!retry_rule(OperationType::ProjectMutation).automatic_retry);
     assert!(retry_rule(OperationType::ProjectMutation).preview_then_apply);
     assert!(retry_rule(OperationType::ExternalWrite).reconcile_on_timeout);
@@ -239,10 +238,6 @@ fn retry_matrix_covers_operation_types_including_ai_job() {
     let err =
         admit_retry(RetryRequest { operation: OperationType::ProjectMutation, attempt: 1, has_idempotency_key: true, resource_ok: true, timed_out: false })
             .expect_err("retry");
-    assert_eq!(err.code(), "WF_RETRY_FORBIDDEN");
-
-    let err = admit_retry(RetryRequest { operation: OperationType::AiJob, attempt: 1, has_idempotency_key: true, resource_ok: true, timed_out: false })
-        .expect_err("ai-job");
     assert_eq!(err.code(), "WF_RETRY_FORBIDDEN");
 }
 

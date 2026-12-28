@@ -5,7 +5,6 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::capability::canonical_capability_id;
 use crate::decision::{
     AutoPolicyRule, DECISION_KIND, DecisionRecord, ExclusionRecord, FallbackTrace, HardFilterStage, ProposalDifference, RankedAlternative, RoutingMode,
     RoutingOutcome, SelectedRef, SpecialistProposal, UserOverrideRecord, UserOverrideRequest,
@@ -162,12 +161,6 @@ impl RoutingRequest {
             return Err(WorkforceError::Field("workplan_version"));
         }
         check_list("required_capabilities", &self.required_capabilities, false)?;
-        check_list("languages", &self.languages, false)?;
-        for language in &self.languages {
-            if !crate::language::is_supported_language(language) {
-                return Err(WorkforceError::Field("languages"));
-            }
-        }
         check_list("task_tags", &self.task_tags, false)?;
         check_list("requested_authorities", &self.requested_authorities, false)?;
         check_id("outputs.kind", &self.output_contract.kind)?;
@@ -251,7 +244,6 @@ impl CompetencyRouter {
         let mut waiting = Vec::new();
         let mut eligible_primary = Vec::new();
         let mut eligible_fallback = Vec::new();
-        let mut suggestion_only = Vec::new();
 
         for candidate in &ordered {
             if !in_selection_pool(request, candidate, &fallback_ids) {
@@ -266,9 +258,7 @@ impl CompetencyRouter {
             let is_fallback_only = fallback_ids.contains(&candidate.candidate_id) && !is_primary(request, candidate, &fallback_ids);
             match evaluate_hard_filters(request, candidate) {
                 HardResult::Pass => {
-                    if request.model_backed && matches!(candidate.model, ModelEligibility::NeedsAcceptance { .. }) {
-                        suggestion_only.push(candidate);
-                    } else if is_fallback_only {
+                    if is_fallback_only {
                         eligible_fallback.push(candidate);
                     } else {
                         eligible_primary.push(candidate);
@@ -376,26 +366,6 @@ impl CompetencyRouter {
                     );
                 }
             }
-        }
-
-        if selected.is_none() && eligible_primary.is_empty() && eligible_fallback.is_empty() && !suggestion_only.is_empty() {
-            let ranked_suggestions = rank_candidates(&self.policy, &suggestion_only);
-            let proposed = ranked_suggestions.first().and_then(|row| selected_from_rank(row, &ordered));
-            return seal_record(
-                request,
-                mode,
-                auto_refused,
-                &self.policy,
-                RoutingOutcome::HumanApprovalRequired {
-                    reason: "model licence needs the user's one-time human_only acceptance before execution".to_owned(),
-                    proposed: proposed.clone(),
-                },
-                proposed,
-                excluded,
-                ranked_suggestions,
-                fallback_used,
-                override_out,
-            );
         }
 
         if selected.is_none() {
@@ -560,41 +530,23 @@ fn evaluate_hard_filters(request: &RoutingRequest, candidate: &RoutingCandidate)
             "task domain is not in the candidate declared domains",
         ));
     }
-    let mut required_canonical = Vec::new();
     for cap in &request.required_capabilities {
-        let Some(canonical) = canonical_capability_id(cap) else {
-            return HardResult::Exclude(exclusion(
-                candidate,
-                HardFilterStage::CapabilityMatch,
-                "WF_ROUTE_CAPABILITY",
-                "a required capability name is not mapped to a canonical capability.id",
-            ));
-        };
-        required_canonical.push(canonical);
-    }
-    let candidate_canonical: Vec<String> = candidate.manifest.capabilities.iter().filter_map(|item| canonical_capability_id(item)).collect();
-    for cap in &required_canonical {
-        if !candidate_canonical.iter().any(|item| item == cap) {
+        if !candidate.manifest.capabilities.iter().any(|item| item == cap) {
             return HardResult::Exclude(exclusion(candidate, HardFilterStage::CapabilityMatch, "WF_ROUTE_CAPABILITY", "a required capability is missing"));
         }
     }
-    if !candidate.manifest.languages.is_empty() {
-        for language in &request.languages {
-            if !candidate.manifest.languages.iter().any(|item| item == language) {
-                return HardResult::Exclude(exclusion(
-                    candidate,
-                    HardFilterStage::CapabilityMatch,
-                    LANGUAGE_REASON,
-                    "a required language is not declared by the candidate (no silent fallback to another language)",
-                ));
-            }
+    for language in &request.languages {
+        if !candidate.manifest.languages.iter().any(|item| item == language) {
+            return HardResult::Exclude(exclusion(
+                candidate,
+                HardFilterStage::CapabilityMatch,
+                LANGUAGE_REASON,
+                "a required language is not declared by the candidate (no silent fallback to another language)",
+            ));
         }
     }
     for anti in &candidate.manifest.anti_capabilities {
-        let anti_canonical = canonical_capability_id(anti);
-        let required_hit = request.required_capabilities.iter().any(|cap| cap == anti)
-            || anti_canonical.as_ref().is_some_and(|anti_id| required_canonical.iter().any(|cap| cap == anti_id));
-        if required_hit || anti == &request.domain || request.task_tags.iter().any(|tag| tag == anti) {
+        if request.required_capabilities.iter().any(|cap| cap == anti) || anti == &request.domain || request.task_tags.iter().any(|tag| tag == anti) {
             return HardResult::Exclude(exclusion(
                 candidate,
                 HardFilterStage::AntiCapabilityFilter,
@@ -629,7 +581,7 @@ fn evaluate_hard_filters(request: &RoutingRequest, candidate: &RoutingCandidate)
     }
     if request.model_backed {
         match &candidate.model {
-            ModelEligibility::Eligible { .. } | ModelEligibility::NeedsAcceptance { .. } => {}
+            ModelEligibility::Eligible { .. } => {}
             ModelEligibility::NotRequired => {
                 return HardResult::Exclude(exclusion(
                     candidate,
@@ -852,9 +804,6 @@ fn apply_override<'a>(
         return Err(format!("user_override refused: candidate failed {} ({})", record.stage.name(), record.reason_code));
     }
     match evaluate_hard_filters(request, candidate) {
-        HardResult::Pass if request.model_backed && matches!(candidate.model, ModelEligibility::NeedsAcceptance { .. }) => {
-            Err("user_override refused: model licence needs human_only acceptance before execution".to_owned())
-        }
         HardResult::Pass => Ok(candidate),
         HardResult::Wait { .. } => Err("user_override refused: candidate is waiting for resource admission".to_owned()),
         HardResult::Exclude(record) => Err(format!("user_override refused: {} ({})", record.stage.name(), record.reason_code)),
@@ -894,7 +843,7 @@ fn selected_ref(candidate: &RoutingCandidate) -> SelectedRef {
 
 fn model_ref(candidate: &RoutingCandidate) -> Option<String> {
     match &candidate.model {
-        ModelEligibility::Eligible { model_ref } | ModelEligibility::NeedsAcceptance { model_ref } => Some(model_ref.clone()),
+        ModelEligibility::Eligible { model_ref } => Some(model_ref.clone()),
         _ => None,
     }
 }

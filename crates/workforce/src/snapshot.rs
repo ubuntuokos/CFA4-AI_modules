@@ -72,17 +72,8 @@ pub enum AdmissionDecision {
 #[serde(rename_all = "snake_case")]
 pub enum ModelEligibility {
     NotRequired,
-    Eligible {
-        model_ref: String,
-    },
-    /// The model may stay among suggestions, but it is not executable until the
-    /// one-time `human_only` licence acceptance (FINAL 1.3 §7.1/8, decisions 11 and 22).
-    NeedsAcceptance {
-        model_ref: String,
-    },
-    Ineligible {
-        reason: String,
-    },
+    Eligible { model_ref: String },
+    Ineligible { reason: String },
     Uncertain,
 }
 

@@ -74,8 +74,6 @@ fn intent(domains: &[&str], caps: &[&str]) -> DirectorIntent {
         correlation_id: "corr-1".into(),
         requested_domains: domains.iter().map(|d| (*d).to_owned()).collect(),
         requested_capabilities: caps.iter().map(|c| (*c).to_owned()).collect(),
-        languages: Vec::new(),
-        model_backed: false,
         routing_mode: RoutingMode::Recommend,
         policy_version: "cfa4.competency-router.policy/v1".into(),
         occurred_at: "2026-12-22T06:00:00Z".into(),
@@ -173,9 +171,9 @@ fn multi_domain_intent_builds_immutable_workplan_with_decision_records() {
 
 #[test]
 fn dispatch_delegates_ready_steps_waits_and_emits_secret_free_events() {
-    let registry = registry_for(&[("au-1", "audio", "audio.cleanup", "audio.clean")]);
+    let registry = registry_for(&[("edit-1", "editorial", "editorial.plan", "editorial.plan")]);
     let director = OrchestrationDirector::new();
-    let bundle = director.plan(&intent(&["audio"], &["audio.cleanup"]), &registry, &DirectorSnapshots::default()).expect("plan");
+    let bundle = director.plan(&intent(&["editorial"], &["editorial.plan"]), &registry, &DirectorSnapshots::default()).expect("plan");
     let run = director.start_run(&bundle, "corr-1").expect("run");
     let mut tasks = MockTaskDelegationPort::default();
     let mut ai = MockAiJobDelegationPort::default();
@@ -202,9 +200,9 @@ fn dispatch_delegates_ready_steps_waits_and_emits_secret_free_events() {
 
 #[test]
 fn completion_resume_is_idempotent_and_summarize_collects_evidence() {
-    let registry = registry_for(&[("au-1", "audio", "audio.cleanup", "audio.clean")]);
+    let registry = registry_for(&[("edit-1", "editorial", "editorial.plan", "editorial.plan")]);
     let director = OrchestrationDirector::new();
-    let bundle = director.plan(&intent(&["audio"], &["audio.cleanup"]), &registry, &DirectorSnapshots::default()).expect("plan");
+    let bundle = director.plan(&intent(&["editorial"], &["editorial.plan"]), &registry, &DirectorSnapshots::default()).expect("plan");
     let run = director.start_run(&bundle, "corr-1").expect("run");
     let mut tasks = MockTaskDelegationPort::default();
     let mut ai = MockAiJobDelegationPort::default();
@@ -238,11 +236,11 @@ fn completion_resume_is_idempotent_and_summarize_collects_evidence() {
 #[test]
 fn ai_specialist_step_uses_ai_job_port_with_manifest_id_only() {
     let mut registry = WorkforceRegistry::new();
-    let mut cand = candidate("ai-1", "audio", "audio.cleanup", "audio.clean");
+    let mut cand = candidate("ai-1", "editorial", "editorial.plan", "editorial.plan");
     cand.manifest.agent_manifest_id = Some("assistant".into());
     registry.insert(cand).expect("insert");
     let director = OrchestrationDirector::new();
-    let bundle = director.plan(&intent(&["audio"], &["audio.cleanup"]), &registry, &DirectorSnapshots::default()).expect("plan");
+    let bundle = director.plan(&intent(&["editorial"], &["editorial.plan"]), &registry, &DirectorSnapshots::default()).expect("plan");
     let run = director.start_run(&bundle, "corr-1").expect("run");
     let mut tasks = MockTaskDelegationPort::default();
     let mut ai = MockAiJobDelegationPort::default();
@@ -253,28 +251,4 @@ fn ai_specialist_step_uses_ai_job_port_with_manifest_id_only() {
     assert_eq!(ai.submitted[0].agent_manifest_id, "assistant");
     assert_eq!(ai.submitted[0].handoff_depth, 1);
     assert!(!ai.submitted[0].human_only);
-}
-
-#[test]
-fn director_routing_request_carries_language_and_model_backed() {
-    let registry = registry_for(&[("au-1", "audio", "audio.cleanup", "audio.clean")]);
-    let mut intent = intent(&["audio"], &["audio.cleanup"]);
-    intent.languages = vec!["hu".into()];
-    intent.model_backed = true;
-    let bundle = OrchestrationDirector::new().plan(&intent, &registry, &DirectorSnapshots::default()).expect("plan");
-    let decision = &bundle.bindings.iter().find(|b| b.subtask_id == "domain-step").expect("step").decision;
-    // The fixture candidate is not model-eligible, so step 8 must run and block.
-    assert!(matches!(decision.outcome, cfa4_workforce::RoutingOutcome::Blocked { .. }));
-    assert!(decision.excluded_candidates.iter().any(|item| item.stage == cfa4_workforce::HardFilterStage::ModelEligibility));
-
-    let english_only = registry_for(&[("au-1", "audio", "audio.cleanup", "audio.clean")]);
-    let mut cand = english_only.candidates()[0].clone();
-    cand.manifest.languages = vec!["en".into()];
-    cand.model = ModelEligibility::Eligible { model_ref: "clean-1".into() };
-    let mut registry = WorkforceRegistry::new();
-    registry.insert(cand).expect("insert");
-    let bundle = OrchestrationDirector::new().plan(&intent, &registry, &DirectorSnapshots::default()).expect("plan");
-    let decision = &bundle.bindings.iter().find(|b| b.subtask_id == "domain-step").expect("step").decision;
-    assert!(matches!(decision.outcome, cfa4_workforce::RoutingOutcome::Blocked { .. }));
-    assert!(decision.excluded_candidates.iter().any(|item| item.reason_code == "WF_ROUTE_LANGUAGE"));
 }

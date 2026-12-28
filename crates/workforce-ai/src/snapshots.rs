@@ -26,15 +26,15 @@ fn reason(text: &str) -> String {
 
 /// Model eligibility and admission of one route candidate (J11 `route_decision`).
 ///
-/// A model that only needs the user's acceptance stays a suggestion (`NeedsAcceptance`) and is not
-/// executable until the one-time `human_only` acceptance. A missing or blocked model is ineligible; a missing
-/// model is never downloaded automatically. Waiting for resources or for an approval is `Wait`, not a rejection.
+/// A model that only needs the user's acceptance is eligible: the licence of a model never blocks, the acceptance
+/// runs through the `human_only` J11 path. A missing or blocked model is ineligible; a missing model is never
+/// downloaded automatically. Waiting for resources or for an approval is `Wait`, not a rejection.
 pub fn route_snapshots(candidate: &Candidate) -> RouteSnapshots {
     let model_ref = || candidate.implementation.clone();
     let name = candidate.code.name();
     let (model, admission, acceptance) = match candidate.code {
         Code::Runnable => (ModelEligibility::Eligible { model_ref: model_ref() }, AdmissionDecision::Accept, Some(false)),
-        Code::ModelNeedsAcceptance => (ModelEligibility::NeedsAcceptance { model_ref: model_ref() }, AdmissionDecision::Accept, Some(true)),
+        Code::ModelNeedsAcceptance => (ModelEligibility::Eligible { model_ref: model_ref() }, AdmissionDecision::Accept, Some(true)),
         Code::Waiting | Code::NeedsApproval | Code::NeedsApprovalAfterFailure => (
             ModelEligibility::Eligible { model_ref: model_ref() },
             AdmissionDecision::Wait { reason: reason(&format!("{name}: {}", candidate.detail)) },

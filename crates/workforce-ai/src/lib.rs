@@ -93,7 +93,6 @@ struct CapabilityMap {
 struct MapEntry {
     id: String,
     #[serde(default)]
-    #[allow(dead_code)]
     aliases: Vec<String>,
 }
 
@@ -129,7 +128,7 @@ pub fn project(worker_manifest_text: &str, supplement_text: &str, capability_map
         provider_id: supplement.provider_id,
         version: worker.capability.version.clone(),
         domains: supplement.domains,
-        capabilities: vec![entry.id.clone()],
+        capabilities: entry.aliases.clone(),
         languages: supported_languages(&worker),
         anti_capabilities: supplement.anti_capabilities,
         authority_scope: supplement.authority_scope,
