@@ -68,6 +68,7 @@ pub mod models_catalog;
 pub mod models_license;
 pub mod models_resources;
 pub mod models_route;
+pub mod models_run;
 pub mod multicam;
 pub mod narration;
 pub mod objects_track;
@@ -1617,6 +1618,8 @@ mod models_catalog_tests;
 mod models_journal_tests;
 #[cfg(test)]
 mod models_route_tests;
+#[cfg(test)]
+mod models_run_tests;
 #[cfg(test)]
 mod models_tests;
 #[cfg(test)]
