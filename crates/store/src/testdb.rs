@@ -1,7 +1,7 @@
 //! A throw-away PostgreSQL cluster for the tests (PG-001 §10): `initdb` and `pg_ctl` in a
 //! temporary directory, reachable only over a Unix socket in that directory. When the machine
 //! has no PostgreSQL binaries the tests say so and skip. `CFA4_PG_REQUIRE=1` (the PG-1 CI job)
-//! turns that skip into a failure and requires major version 18. Run as root (containers), the
+//! turns that skip into a failure and requires major version 18 or newer (CFA4-DATA-PG-001 2.3). Run as root (containers), the
 //! server runs as the `postgres` user through `runuser`, because PostgreSQL refuses to run as root.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)] // test support: a failed fixture must fail the test
@@ -62,9 +62,9 @@ impl TestDb {
             return Start::Skip("cfa4-store tests: no PostgreSQL binaries (set CFA4_PG_BIN); skipped".into());
         };
         match server_major(&bin) {
-            Ok(18) => {}
+            Ok(major) if major_is_supported(major) => eprintln!("cfa4-store tests: using PostgreSQL major version {major}"),
             Ok(major) if required() => {
-                return Start::Skip(format!("cfa4-store tests: CFA4_PG_REQUIRE=1 needs PostgreSQL 18, found {major}"));
+                return Start::Skip(format!("cfa4-store tests: CFA4_PG_REQUIRE=1 needs PostgreSQL {MIN_MAJOR} or newer, found {major}"));
             }
             Ok(_) => {}
             Err(detail) if required() => return Start::Skip(format!("cfa4-store tests: {detail}")),
@@ -136,6 +136,13 @@ impl TestDb {
             .ok()
             .is_some_and(|o| o.status.success())
     }
+}
+
+/// The oldest PostgreSQL major version CFA4 supports. Newer majors are accepted (CFA4-DATA-PG-001 2.3).
+const MIN_MAJOR: u32 = 18;
+
+fn major_is_supported(major: u32) -> bool {
+    major >= MIN_MAJOR
 }
 
 fn server_major(bin: &Path) -> Result<u32, String> {
@@ -227,7 +234,7 @@ GRANT CREATE ON DATABASE postgres TO cfa4_owner_ctx;
 
 pub fn skip_or_fail(reason: impl std::fmt::Display) -> Option<(TestDb, Store)> {
     if required() {
-        panic!("PostgreSQL 18 test cluster required but not usable: {reason}");
+        panic!("PostgreSQL {MIN_MAJOR} or newer test cluster required but not usable: {reason}");
     }
     eprintln!("{reason}");
     None
@@ -268,7 +275,7 @@ pub async fn count(store: &Store, sql: &str) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::major_from_version;
+    use super::{major_from_version, major_is_supported};
 
     #[test]
     fn the_major_version_is_read_from_the_ubuntu_build_line_too() {
@@ -276,5 +283,13 @@ mod tests {
         assert_eq!(major_from_version("postgres (PostgreSQL) 16.4\n"), Some(16));
         assert_eq!(major_from_version("postgres (PostgreSQL) 19.0 (Ubuntu 19.0-2.pgdg26.04+1)\n"), Some(19));
         assert_eq!(major_from_version("no version here"), None);
+    }
+
+    #[test]
+    fn eighteen_and_newer_pass_the_gate_older_do_not() {
+        assert!(!major_is_supported(17));
+        assert!(major_is_supported(18));
+        assert!(major_is_supported(19));
+        assert!(major_is_supported(20));
     }
 }

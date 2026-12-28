@@ -35,4 +35,4 @@ socket operating-system I/O: a Unix-domain socket to PostgreSQL.
 Tests start a throw-away cluster (`initdb` / `pg_ctl` in a temporary directory, Unix socket only;
 as root through `runuser -u postgres`). Without PostgreSQL binaries they print a note and skip
 (`CFA4_PG_BIN` points at another `bin` directory). `CFA4_PG_REQUIRE=1` makes that skip a failure
-and requires PostgreSQL 18. `CFA4_DB_SETUP=1` runs `cfa4-db-setup` twice against a real cluster.
+and requires PostgreSQL 18 or newer (the version used is printed). `CFA4_DB_SETUP=1` runs `cfa4-db-setup` twice against a real cluster.
