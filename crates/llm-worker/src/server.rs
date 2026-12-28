@@ -157,6 +157,9 @@ impl Backend for LlamaServerBackend {
         cmd.env_clear().env("LLAMA_API_KEY", &key).env("CUDA_VISIBLE_DEVICES", visible);
         // the OpenSet patches resume earlier conversations by default: keep no such state
         cmd.env("LLAMA_RESUME", "0");
+        // the engine's OpenMP threads sleep while they wait: spinning, a busy machine took 8 threads from
+        // about 5.5 tokens per second to 0.5 (measured on the reference machine with 4 busy processes)
+        cmd.env("OMP_WAIT_POLICY", "PASSIVE");
         if let Some(v) = std::env::var_os("LD_LIBRARY_PATH") {
             cmd.env("LD_LIBRARY_PATH", v);
         }
