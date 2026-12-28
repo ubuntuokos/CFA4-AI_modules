@@ -17,6 +17,9 @@ path = "src/main.rs"
 cfa4-ai-runtime-api = { workspace = true }
 cfa4-ai-model-registry = { workspace = true }
 cfa4-magnitude-adapter = { workspace = true }
+# The local language model provider (CFA4-DEV-OPENSET-LLM-002 H6).
+cfa4-llm-worker = { workspace = true }
+async-trait = "0.1.92"
 serde = { workspace = true }
 serde_json = { workspace = true }
 subtle = "2"
@@ -24,5 +27,6 @@ tokio = { version = "1.54.1", features = ["sync", "rt", "rt-multi-thread", "time
 tokio-util = { version = "0.7.19", default-features = false }
 
 [dev-dependencies]
+tempfile = "3.27"
 tokio = { version = "1.54.1", features = ["sync", "rt", "rt-multi-thread", "time", "macros"] }
 cfa4-ai-runtime-api = { workspace = true, features = ["mock"] }
