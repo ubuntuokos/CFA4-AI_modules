@@ -51,11 +51,8 @@ enum Target {
     Cpu,
     /// The host's number of the card, for a CUDA build of the engine.
     Cuda(u8),
-    /// The host's number of the card and its Vulkan number.
-    Vulkan {
-        index: u8,
-        vulkan: u32,
-    },
+    /// The card's Vulkan number.
+    Vulkan(u32),
 }
 
 /// Starts [`LlamaServerModel`]s.
@@ -96,7 +93,6 @@ pub struct LlamaServerModel {
     socket: PathBuf,
     key: String,
     stderr: Tail,
-    device: Device,
 }
 
 fn random_hex() -> Result<String, std::io::Error> {
@@ -147,22 +143,20 @@ impl Backend for LlamaServerBackend {
         if cpu_path().is_none() {
             return Err(LoadError::Unsupported("this processor has no AVX2: the local language model needs it".into()));
         }
-        let target = match device {
-            Device::Cpu => Target::Cpu,
+        // The host names the device, so there is no fallback: a card that cannot run the model is an error
+        // the user sees, never a silent run on the processor (CFA4-DEV-OPENSET-LLM-002 D30).
+        let (binary, target) = match (device, &c.gpu_binary) {
+            (Device::Cpu, _) => (&c.binary, Target::Cpu),
             // Without a Vulkan engine the card is the user's own CUDA build of `binary` (MR-04).
-            Device::Gpu(i) if c.gpu_binary.is_none() => Target::Cuda(i),
-            // A card that cannot be used is not the end of the job: the processor answers instead, and the
-            // host sees it in the reported residency.
-            Device::Gpu(i) => match self.start_gpu(&model, i, abort) {
-                Ok(m) => return Ok(Box::new(m)),
-                Err(e @ (LoadError::Aborted | LoadError::Missing(_) | LoadError::Invalid(_))) => return Err(e),
-                Err(e) => {
-                    eprintln!("cfa4-llm-worker: GPU {i} cannot run the model, using the processor: {e:?}");
-                    Target::Cpu
-                }
-            },
+            (Device::Gpu(i), None) => (&c.binary, Target::Cuda(i)),
+            (Device::Gpu(index), Some(gpu)) => {
+                check_binary(gpu)?;
+                let vulkan =
+                    vulkan_index(c.vulkan_visible.as_deref(), index).ok_or_else(|| LoadError::Unsupported(format!("the host made no GPU {index} visible")))?;
+                (gpu, Target::Vulkan(vulkan))
+            }
         };
-        Ok(Box::new(self.start(&c.binary, &model, target, abort)?))
+        Ok(Box::new(self.start(binary, &model, target, abort)?))
     }
 }
 
@@ -183,16 +177,6 @@ fn vulkan_index(visible: Option<&str>, index: u8) -> Option<u32> {
 }
 
 impl LlamaServerBackend {
-    fn start_gpu(&self, model: &Path, index: u8, abort: &dyn Fn() -> bool) -> Result<LlamaServerModel, LoadError> {
-        let c = &self.config;
-        let Some(binary) = &c.gpu_binary else {
-            return Err(LoadError::Unsupported("no GPU engine is installed".into()));
-        };
-        check_binary(binary)?;
-        let vulkan = vulkan_index(c.vulkan_visible.as_deref(), index).ok_or_else(|| LoadError::Unsupported(format!("the host made no GPU {index} visible")))?;
-        self.start(binary, model, Target::Vulkan { index, vulkan }, abort)
-    }
-
     fn start(&self, binary: &Path, model: &Path, target: Target, abort: &dyn Fn() -> bool) -> Result<LlamaServerModel, LoadError> {
         let c = &self.config;
         let key = random_hex().map_err(|e| LoadError::Failed(format!("no random numbers: {e}")))?;
@@ -216,17 +200,17 @@ impl LlamaServerBackend {
             Target::Cuda(_) => cmd.args(["-ngl", "999"]),
             // no `-ngl`: the engine puts as many layers on the card as its free memory holds, the rest stays
             // on the processor. Naming the device makes a missing card an error instead of a silent CPU run.
-            Target::Vulkan { .. } => cmd.args(["--device", "Vulkan0"]),
+            Target::Vulkan(_) => cmd.args(["--device", "Vulkan0"]),
         };
         cmd.args(["-c", &c.context.to_string(), "-t", &c.threads.to_string()]);
         // no host-memory prompt cache (the engine's default may take 8 GiB)
         cmd.args(["--cache-ram", "0"]);
         let cuda = match target {
             Target::Cuda(index) => index.to_string(),
-            Target::Cpu | Target::Vulkan { .. } => String::new(),
+            Target::Cpu | Target::Vulkan(_) => String::new(),
         };
         cmd.env_clear().env("LLAMA_API_KEY", &key).env("CUDA_VISIBLE_DEVICES", cuda);
-        if let Target::Vulkan { vulkan, .. } = target {
+        if let Target::Vulkan(vulkan) = target {
             cmd.env("GGML_VK_VISIBLE_DEVICES", vulkan.to_string());
         }
         // the OpenSet patches resume earlier conversations by default: keep no such state
@@ -255,11 +239,7 @@ impl LlamaServerBackend {
                 }
             });
         }
-        let device = match target {
-            Target::Cpu => Device::Cpu,
-            Target::Cuda(index) | Target::Vulkan { index, .. } => Device::Gpu(index),
-        };
-        let mut m = LlamaServerModel { child, dir, socket, key, stderr, device };
+        let mut m = LlamaServerModel { child, dir, socket, key, stderr };
         m.wait_ready(c.load_timeout, abort)?;
         Ok(m)
     }
@@ -353,10 +333,6 @@ impl Drop for LlamaServerModel {
 }
 
 impl Model for LlamaServerModel {
-    fn device(&self) -> Option<Device> {
-        Some(self.device)
-    }
-
     fn generate(&mut self, body: &Value, deadline: Instant, sink: &mut dyn FnMut(Chunk<'_>) -> bool) -> Result<Finish, GenError> {
         let payload = serde_json::to_vec(body).map_err(|e| GenError::Model(e.to_string()))?;
         let broken = |m: &mut Self, e: HttpError| m.exited_soon().unwrap_or_else(|| GenError::Crash(format!("connection to the engine failed: {e}")));
