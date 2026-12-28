@@ -9,9 +9,9 @@ fn candidate(code: Code, detail: &str) -> Candidate {
 }
 
 #[test]
-fn a_model_that_only_needs_acceptance_is_eligible_and_flagged() {
+fn a_model_that_only_needs_acceptance_is_a_suggestion_not_executable() {
     let s = route_snapshots(&candidate(Code::ModelNeedsAcceptance, ""));
-    assert_eq!(s.model, ModelEligibility::Eligible { model_ref: "align-wav2vec2".into() });
+    assert_eq!(s.model, ModelEligibility::NeedsAcceptance { model_ref: "align-wav2vec2".into() });
     assert_eq!(s.admission, AdmissionDecision::Accept);
     assert_eq!(s.model_licence_needs_acceptance, Some(true));
 }
