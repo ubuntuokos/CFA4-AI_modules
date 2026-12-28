@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# cfa4-usd-probe: the G-USD-1 probe worker (docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md, S5, SB-G6).
+# cfa4-usd-probe: the G-USD-1 probe worker (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md, S5, SB-G6).
 # Optional: not part of `cargo` builds or CI. It links the minimal OpenUSD core built by scripts/dev/build-usd.sh
 # (oneTBB is the only external library) and nothing else. It is NOT the U2 worker: it only answers the questions the
 # sandbox and fuzz gate need (inspect, write small test files).

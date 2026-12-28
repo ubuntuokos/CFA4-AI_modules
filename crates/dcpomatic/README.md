@@ -2,7 +2,7 @@
 
 DCP mastering backend that runs [DCP-o-matic](https://dcpomatic.com)'s command-line tools
 (GPL-2.0-or-later, C++) as separate processes (plan
-[CFA4-DCPOMATIC-001](../../docs/plans/CFA4-DCPOMATIC-001-FINAL-1.0.md), [ADR 0011](../../docs/adr/ADR-0011-dcpomatic-external-mastering.md)).
+[CFA4-DCPOMATIC-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DCPOMATIC-001-FINAL-1.0.md), [ADR 0011](../../docs/adr/ADR-0011-dcpomatic-external-mastering.md)).
 DCP-o-matic is never linked or vendored. CFA4 ships its own pinned, command-line-only build (2.18.51) in
 `/usr/lib/cfa4/dcpomatic/` (`PRIVATE_DIR`), off `PATH`; a DCP-o-matic the user installed is never used. Without
 the build the backend is unavailable and the rest of CFA4 is unaffected. CFA4's own DCP export

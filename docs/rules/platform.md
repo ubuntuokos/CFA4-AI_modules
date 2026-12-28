@@ -99,7 +99,7 @@ attribution and original copyright/licence requirements remain in force.
   `cfa4-restricted-extras` model for patent-encumbered components
   ([docs/licensing.md](../../docs/licensing.md) §7).
 - **Conditionally excluded technologies: the performance gate** (owner decision, 2026-11-28;
-  [CFA4-RULE-PERF-GATE-001](../../docs/plans/CFA4-RULE-PERF-GATE-001.md)). A technology CFA4
+  [CFA4-RULE-PERF-GATE-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-RULE-PERF-GATE-001.md)). A technology CFA4
   excludes or does not prefer is not banned outright: it may be used if it provably does not degrade CFA4's operation, performance,
   stability or user experience. An excluded technology is not an automatically rejected donor:
   the agent must examine whether integration, optimisation, isolation or optional background

@@ -8,7 +8,7 @@
 //!
 //! [`sdt_section`] builds the SDT section and [`sdt_packets`] splits it into 188-byte packets
 //! on PID 0x0011. Nothing here touches the muxer yet; it is wired in by the second slice of P2a
-//! ([`docs/plans/CFA4-SCE-001-P2A-PROFILE-SDT-2026-11-27.md`]).
+//! ([`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SCE-001-P2A-PROFILE-SDT-2026-11-27.md`]).
 
 use crate::ts::crc32_mpeg;
 

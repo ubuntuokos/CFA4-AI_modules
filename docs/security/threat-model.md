@@ -2,7 +2,7 @@
 
 **Verzió:** 1.1 (a tulajdonos jóváhagyta 2026-11-12-én; a mérés lefutott, a B0 lezárult)
 **Dátum:** 2026-11-11, jóváhagyva 2026-11-12
-**Terv:** [`CFA4-SECURITY-001`](../plans/CFA4-SECURITY-001.md) V. fejezet, B0 fázis
+**Terv:** [`CFA4-SECURITY-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SECURITY-001.md) V. fejezet, B0 fázis
 **Kész, ha:** a tulajdonos jóváhagyja ezt a dokumentumot, és a többletterhelés mérése lefutott
 (`scripts/dev/security-overhead.sh`, lásd 6. pont). **Teljesült 2026-11-12-én.**
 

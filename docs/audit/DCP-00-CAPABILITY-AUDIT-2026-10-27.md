@@ -2,7 +2,7 @@
 
 **Dátum:** 2026-10-27  
 **Státusz:** audit kész, **tulajdonosi jóváhagyásra vár** (7. pont döntései); frissítve 2026-11-05 (0. pont)  
-**Terv:** [CFA4-DCP-VALIDATION-001](../plans/DCP-VALIDATION-2026-10-27.md), DCP-00 munkacsomag  
+**Terv:** [CFA4-DCP-VALIDATION-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/DCP-VALIDATION-2026-10-27.md), DCP-00 munkacsomag  
 **Vizsgált állapot:** `main` @ `16debf92d85430d7bbf43687c35ab1b043b2a9ca` (2026-10-27 16:29 CET), és a 2026-10-27 17:00 UTC-kor nyitott PR-ok  
 **Párdokumentum:** [DCP-01 forrás- és licencaudit](DCP-01-SOURCE-LICENSE-AUDIT-2026-10-27.md)
 

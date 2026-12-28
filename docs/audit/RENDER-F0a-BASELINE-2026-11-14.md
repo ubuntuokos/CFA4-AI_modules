@@ -1,6 +1,6 @@
 # CFA4-RENDER-INTEGRATION-PLAN-001 – F0a: gépi tényfeltárás (render baseline)
 
-**Dátum:** 2026-11-14 · **Terv:** [`CFA4-RENDER-INTEGRATION-PLAN-001`](../plans/CFA4-RENDER-INTEGRATION-PLAN-001.md) v1.1, 6. fejezet, F0a ·
+**Dátum:** 2026-11-14 · **Terv:** [`CFA4-RENDER-INTEGRATION-PLAN-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-RENDER-INTEGRATION-PLAN-001.md) v1.1, 6. fejezet, F0a ·
 **Forrás:** `main` @ `b76870906438ffc3503c36f2210528dd9ab7fab0` (2026-11-14 17:55 UTC, a #1258 köteg-beolvasztás) ·
 **Jelleg:** csak olvasó művelet; nem épít, nem telepít, nem módosít terméket.
 
@@ -135,10 +135,10 @@ Ezeken a pontokon a render-projekt **nem lép tovább**, amíg a tulajdonos és 
 
 | Terület | Másik projekt / dokumentum | A render-terv érintett pontja |
 |---|---|---|
-| DCP-mesterelés, DCP-validálás | [`CFA4-DCPOMATIC-001`](../plans/CFA4-DCPOMATIC-001-FINAL-1.0.md), [ADR 0011](../adr/ADR-0011-dcpomatic-external-mastering.md) (javasolt), [`CFA4-DCPVAL-LIBDCP-001`](../plans/CFA4-DCPVAL-LIBDCP-001-FINAL-1.0.md), [`DCP-VALIDATION-2026-10-27`](../plans/DCP-VALIDATION-2026-10-27.md) | MQ „mozi kimenet”, 14. fejezet „DCP-csomagolás nyitott döntés”, J2K-orákulum |
-| Job-sor, ütemezés, események | [`CFA4-TASKSTORE-PG-001`](../plans/CFA4-TASKSTORE-PG-001.md), [`CFA4-EVENT-FABRIC-001`](../plans/CFA4-EVENT-FABRIC-001-1.0.md), [ADR 0007](../adr/ADR-0007-media-services.md) | C0 `cfa4-render-job-service`, F8 Qt6 job API |
-| Smart Render, render-terv | [`CFA4-SMART-CUT-RENDER-R1`](../plans/CFA4-SMART-CUT-RENDER-R1.md), [`SMART-RENDER-2026-10-27`](../plans/SMART-RENDER-2026-10-27.md) | F3 render graph, dirty-region/cache (ReelForge-jelölt) |
-| Médiaminőség-ellenőrzés | [`MEDIA-QC-2026-10-27`](../plans/MEDIA-QC-2026-10-27.md), `cfa4-qc` | F0V riportséma, küszöbök |
+| DCP-mesterelés, DCP-validálás | [`CFA4-DCPOMATIC-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DCPOMATIC-001-FINAL-1.0.md), [ADR 0011](../adr/ADR-0011-dcpomatic-external-mastering.md) (javasolt), [`CFA4-DCPVAL-LIBDCP-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DCPVAL-LIBDCP-001-FINAL-1.0.md), [`DCP-VALIDATION-2026-10-27`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/DCP-VALIDATION-2026-10-27.md) | MQ „mozi kimenet”, 14. fejezet „DCP-csomagolás nyitott döntés”, J2K-orákulum |
+| Job-sor, ütemezés, események | [`CFA4-TASKSTORE-PG-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-TASKSTORE-PG-001.md), [`CFA4-EVENT-FABRIC-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-EVENT-FABRIC-001-1.0.md), [ADR 0007](../adr/ADR-0007-media-services.md) | C0 `cfa4-render-job-service`, F8 Qt6 job API |
+| Smart Render, render-terv | [`CFA4-SMART-CUT-RENDER-R1`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R1.md), [`SMART-RENDER-2026-10-27`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/SMART-RENDER-2026-10-27.md) | F3 render graph, dirty-region/cache (ReelForge-jelölt) |
+| Médiaminőség-ellenőrzés | [`MEDIA-QC-2026-10-27`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/MEDIA-QC-2026-10-27.md), `cfa4-qc` | F0V riportséma, küszöbök |
 | OxiMedia | `cfa4-metrics` CIEDE2000/SSIM az OxiMedia 0.2.1 kódjából átírva (Apache-2.0, [`licensing.md`](../licensing.md) §5) | A terv „Kizárva: OxiMedia” sora jelöltként zárja ki; a már beépített, nyilvántartott metrika-átírás ezzel **nem** ütközik, de a tulajdonosnak érdemes megerősítenie |
 
 ## 8. Kilépési feltételek
@@ -148,7 +148,7 @@ Ezeken a pontokon a render-projekt **nem lép tovább**, amíg a tulajdonos és 
 | A 2. fejezet minden PENDING sorához igazolt érték vagy indokolt PENDING | **PASS**: 2. pont; a maradék PENDING-ek indokolva (F0b-feladat vagy gépspecifikus adat) |
 | A call graph újragenerálható egy paranccsal | **PASS**: `python3 python/cfa4_devtools/render_inventory.py`; `--check` és a `python/tests/test_render_inventory.py` teszt jelzi, ha elavult |
 | Másik gépen ugyanaz a SHA ugyanazt a lockfile-hash-t adja | **PASS**: a lockfile-ok git-követettek, a hash a `render_environment.py` kimenetében (2. pont) |
-| A hivatkozott rögzítési terv és kodeksorrend dokumentum-ID-ja | **Feltételezett azonosítás, tulajdonosi megerősítésre:** kodeksorrend = [`CODEC-BACKLOG-PLAN-2026-10-27`](../plans/CODEC-BACKLOG-PLAN-2026-10-27.md) (+ [`CODEC-BACKLOG-2026-10-27`](../plans/CODEC-BACKLOG-2026-10-27.md)); rögzítés (capture/stream) = [`CFA4-LIVE-STUDIO-001`](../plans/CFA4-LIVE-STUDIO-001.md) (GStreamer/libobs, felvétel) |
+| A hivatkozott rögzítési terv és kodeksorrend dokumentum-ID-ja | **Feltételezett azonosítás, tulajdonosi megerősítésre:** kodeksorrend = [`CODEC-BACKLOG-PLAN-2026-10-27`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md) (+ [`CODEC-BACKLOG-2026-10-27`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-2026-10-27.md)); rögzítés (capture/stream) = [`CFA4-LIVE-STUDIO-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-LIVE-STUDIO-001.md) (GStreamer/libobs, felvétel) |
 | Környezet (kernel, driver, Vulkan/CUDA, display-szerver, rendszer-Python) | **Részben:** a referenciagép ismert adatai a [`reference-machine.md`](../development/reference-machine.md)-ből; a többi a gyűjtő referenciagépes futtatásáig indokolt PENDING ([`RENDER-F0a-ENVIRONMENT-2026-11-14.md`](RENDER-F0a-ENVIRONMENT-2026-11-14.md)) |
 
 ## 9. A terv helyesbítései (F0a alapján, a tulajdonos jóváhagyására)

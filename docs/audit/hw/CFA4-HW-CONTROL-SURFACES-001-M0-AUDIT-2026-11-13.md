@@ -2,7 +2,7 @@
 
 **Dátum:** 2026-11-13 · **Alap:** `main` `5baa2fe` · **Terv:** CFA4-HW-CONTROL-SURFACES-001 FINAL 1.1
 (jóváhagyva 2026-10-31, kiegészítve és újra jóváhagyva 2026-11-13; <https://claude.ai/artifact/2YNfVud77rJovdg7C1RLvb>) ·
-**Illesztés:** [`CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md`](../../plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md)
+**Illesztés:** [`CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md)
 
 Ez az M0 fázis jelentése. Az M0 a terv 9. fejezete szerint hat témát néz meg: a CFA4-parancsokat,
 a MIDI-helyzetet, a crate-ek helyét, a licenceket, az eszközlistát és a rendszerszintű utakat.

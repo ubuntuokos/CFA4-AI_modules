@@ -2,7 +2,7 @@
 //!
 //! Checks media files before and after a render and records the result as a portable,
 //! versioned report: input, integrity, audio and picture checks (plan:
-//! `docs/plans/MEDIA-QC-2026-10-27.md`).
+//! `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/MEDIA-QC-2026-10-27.md`).
 //!
 //! - [`catalog`]: every check CFA4 knows, with its stable id and unit.
 //! - [`profile`]: QC profiles (`cfa4-qc-profile/1`, TOML): which checks run, which are

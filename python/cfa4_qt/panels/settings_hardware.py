@@ -1,4 +1,4 @@
-"""The Qt-only Settings pages of CFA4-SETTINGS-HW-002 (``docs/plans/CFA4-SETTINGS-HW-002.md``).
+"""The Qt-only Settings pages of CFA4-SETTINGS-HW-002 (``https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SETTINGS-HW-002.md``).
 
 ``arrange`` lays the engine's categories out under the groups of ``prefs.schema``
 (``crates/engine/src/settings.rs`` ``groups()``) and adds two pages the engine schema does not

@@ -1,7 +1,7 @@
 # cfa4-cfx
 
 CFX, the CFA4 restricted spatial expression language (plan
-[`CFA4-AX-INTERPRETER-001`](../../docs/plans/CFA4-AX-INTERPRETER-001-0.1.md), phase X1; language
+[`CFA4-AX-INTERPRETER-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-AX-INTERPRETER-001-0.1.md), phase X1; language
 reference [`docs/expr-language.md`](../../docs/expr-language.md)).
 
 A tiny typed, deterministic language that gives a value to one voxel or one point. Pure Rust, no

@@ -3,7 +3,7 @@
 Pure-Rust (no `unsafe`) support for **Nintendo MobiClip** movies (`.moflex`): the MOFLEX container,
 the MobiClip video decoder and the FastAudio, IMA ADPCM (MOFLEX) and PCM sound decoders. It is an
 L0 crate: it depends only on `thiserror`. Codec backlog item CB-28.2
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

@@ -1,6 +1,6 @@
 # CFA4-SMART-CUT-RENDER-R1 – WP-09 validációs jelentés (2026-11-10)
 
-A [terv](../plans/CFA4-SMART-CUT-RENDER-R1.md) 13. fejezetének tesztmátrixa és 24 kötelező
+A [terv](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R1.md) 13. fejezetének tesztmátrixa és 24 kötelező
 szélső esete, összevetve a `main` ág (WP-00 … WP-08, #215 … #851) automatizált tesztjeivel.
 Az állapot a jelentés napjára vonatkozik.
 

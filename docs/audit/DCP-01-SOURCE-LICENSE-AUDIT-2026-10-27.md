@@ -2,7 +2,7 @@
 
 **Dátum:** 2026-10-27  
 **Státusz:** audit kész, **tulajdonosi jóváhagyásra vár** (7. pont)  
-**Terv:** [CFA4-DCP-VALIDATION-001](../plans/DCP-VALIDATION-2026-10-27.md), DCP-01 munkacsomag  
+**Terv:** [CFA4-DCP-VALIDATION-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/DCP-VALIDATION-2026-10-27.md), DCP-01 munkacsomag  
 **Párdokumentum:** [DCP-00 képességaudit](DCP-00-CAPABILITY-AUDIT-2026-10-27.md)
 
 A vizsgálat csak olvasásos volt: a `wolfgangw/backports` tárolóból **semmi nem került a CFA4-be**.

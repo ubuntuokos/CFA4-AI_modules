@@ -1,6 +1,6 @@
 name: CFA4 OpenUSD source build (manual)
 
-# docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md, S3. Manual only: nothing in CFA4's normal CI calls it.
+# https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md, S3. Manual only: nothing in CFA4's normal CI calls it.
 # Fetches the pinned OpenUSD and oneTBB sources (scripts/dev/fetch-usd-source.sh, which checks the pinned
 # commit, the SHA-256 of the git archive and the tag signature against packaging/usd-allowed-signers),
 # builds them twice with scripts/dev/build-usd.sh --check-repro (SB-G3: identical file hashes), and keeps

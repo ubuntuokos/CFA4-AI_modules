@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """CFA4 F5: non-invasive staged runtime audit on Ubuntu 26.04 AMD64.
 
-Smart Cut (WP-10, docs/plans/CFA4-SMART-CUT-RENDER-R1.md): every format's packaged CLI cuts an
+Smart Cut (WP-10, https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R1.md): every format's packaged CLI cuts an
 MPEG-2 transport stream on its GOP boundaries with CFA4's own Rust code, verifies the copy and
 reads the result back; no package carries or depends on GOPchop.
 
-Media QC (stage G, docs/plans/MEDIA-QC-2026-10-27.md): every format's packaged CLI checks an MP4
+Media QC (stage G, https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/MEDIA-QC-2026-10-27.md): every format's packaged CLI checks an MP4
 with the built-in `delivery-web` profile (`cfa4-cli qc`). A sound file decodes, a truncated one
 and one that misses its render plan FAIL, and no file passes without a human review.
 

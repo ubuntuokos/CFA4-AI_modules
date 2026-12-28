@@ -1,6 +1,6 @@
 # cfa4-skills
 
-The engine side of agent skills (SKILLEVALUATOR P1; plan `docs/plans/CFA4-DEV-NVIDIA-SKILLEVALUATOR-001-HATRALEVO-TELJES-TERV-1.0.md`, P-Q1). A thin façade over the
+The engine side of agent skills (SKILLEVALUATOR P1; plan `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DEV-NVIDIA-SKILLEVALUATOR-001-HATRALEVO-TELJES-TERV-1.0.md`, P-Q1). A thin façade over the
 Python entry point `python -m cfa4_devtools.skillqa <verb> … --json`: the policy and the gate logic live only there.
 
 - `runner`: starts the entry point in its own process group, cleared environment, no stdin/stderr, time and output limits; a hang, crash, garbage or oversized answer is a `SkillsError`.

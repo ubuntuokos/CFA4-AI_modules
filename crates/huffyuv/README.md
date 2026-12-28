@@ -3,7 +3,7 @@
 Pure-Rust (no `unsafe`) Huffyuv (`HFYU`) decoder, clean-room except for the Huffyuv MT (`HYMT`) slice
 layout (below). It is an L0 crate: it depends only
 on `thiserror`, and builds for `wasm32-unknown-unknown`. Codec backlog item CB-1.2
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources
 

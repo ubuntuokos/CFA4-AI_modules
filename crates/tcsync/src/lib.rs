@@ -1,4 +1,4 @@
-//! External timecode sync for CFA4 (plan: `docs/plans/TIMECODE-SYNC-LTC-MTC-2026-11-11.md`).
+//! External timecode sync for CFA4 (plan: `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/TIMECODE-SYNC-LTC-MTC-2026-11-11.md`).
 //!
 //! Pure logic, no device I/O: the devices (cpal for LTC audio, the ALSA sequencer for MIDI
 //! Timecode) live in a higher layer and feed samples and bytes in here.

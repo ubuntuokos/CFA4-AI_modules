@@ -1,7 +1,7 @@
 # cfa4-store
 
 CFA4's PostgreSQL client (CFA4-TASKSTORE-PG-001, phases PG-1 and PG-2; plan:
-[`docs/plans/CFA4-TASKSTORE-PG-001.md`](../../docs/plans/CFA4-TASKSTORE-PG-001.md)). Layer L5 because it does
+[`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-TASKSTORE-PG-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-TASKSTORE-PG-001.md)). Layer L5 because it does
 socket operating-system I/O: a Unix-domain socket to PostgreSQL.
 
 - **Driver:** `tokio-postgres` with the `deadpool-postgres` pool (owner decision 2026-11-11, shared

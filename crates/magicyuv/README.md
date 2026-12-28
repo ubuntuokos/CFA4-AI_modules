@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for **MagicYUV** (`MAGY` and the per-format `M8..` / `M0..` /
 `M2..` / `M4..` FourCCs), a lossless VfW video codec. It is an L0 crate: it depends only on
-`thiserror`. Codec backlog item CB-2.2 ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+`thiserror`. Codec backlog item CB-2.2 ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 
