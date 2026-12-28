@@ -200,6 +200,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("ai-admission", 3),
     ("ai-service", 4),
     ("interchange", 2),
+    ("screenplay", 1),
     ("rawadapter", 2),
     ("skills", 2),
     ("render", 3),

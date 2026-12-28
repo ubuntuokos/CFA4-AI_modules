@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Ports the codec, branch and limit cases of FA3 `tests/test_screenplay.py`
+// (ubuntuokos/Final-Architecture-v3.0, commit 2476ee7d, Apache-2.0, Copyright István Horváth).
+
+use std::collections::BTreeSet;
+
+use cfa4_screenplay::{Document, Element, ElementKind, Error, Origin, Profile, Span, Style, edit, fdx, fountain, json};
+use proptest::prelude::*;
+
+const FOUNTAIN: &str = "Title: Árvizek
+Author: Egy Szerző
+
+INT. KONYHA - DAY #12A#
+
+PROP: kék bögre; WARDROBE: szürke kabát; CLOSE ON the coffee.
+
+@ANNA
+(halkan)
+Szép idő van!
+
+EXT. KERT - NIGHT #12B#
+
+@BÉLA
+Elment a vihar.
+";
+
+const FDX: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<FinalDraft DocumentType="Script" Version="1" Template="No"><TitlePage><Content>
+<Paragraph><Text>Title: Árvizek</Text></Paragraph><Paragraph><Text>Author: Egy Szerző</Text></Paragraph>
+</Content></TitlePage><Content>
+<Paragraph Type="Scene Heading" Number="12A"><Text>INT. KONYHA - DAY</Text></Paragraph>
+<Paragraph Type="Action"><Text Style="Bold">PROP: kék bögre;</Text><Text> CLOSE ON.</Text></Paragraph>
+<Paragraph Type="Character"><Text>ANNA</Text></Paragraph>
+<Paragraph Type="Parenthetical"><Text>halkan</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>Szép idő van!</Text></Paragraph>
+</Content></FinalDraft>"#;
+
+fn sample() -> Document {
+    fountain::import(FOUNTAIN, Profile::Episodic, false).unwrap().0
+}
+
+fn kinds(doc: &Document) -> Vec<(ElementKind, &str)> {
+    doc.elements().map(|e| (e.kind, e.text.as_str())).collect()
+}
+
+fn element(n: usize, kind: ElementKind, text: &str) -> Element {
+    Element { id: format!("t-{n}"), kind, text: text.to_owned(), spans: Vec::new(), origin: Origin::User }
+}
+
+#[test]
+fn fountain_import_and_round_trip() {
+    let doc = sample();
+    assert_eq!(doc.scenes.len(), 2);
+    assert_eq!(doc.scenes[0].number.as_deref(), Some("12A"));
+    assert_eq!(doc.title_lines[0], "Title: Árvizek");
+    assert_eq!(doc.scenes[0].elements[2].kind, ElementKind::Parenthetical);
+    let (out, receipt) = fountain::export(&doc, false).unwrap();
+    assert!(!receipt.is_lossy());
+    let (again, _) = fountain::import(&out, Profile::Episodic, false).unwrap();
+    assert_eq!(again, doc);
+}
+
+#[test]
+fn fdx_import_and_round_trip_keeps_styles() {
+    let (doc, receipt) = fdx::import(FDX, Profile::TvMovie, false).unwrap();
+    assert!(!receipt.is_lossy());
+    assert!(doc.scenes[0].elements[0].spans[0].styles.contains(&Style::Bold));
+    let (out, _) = fdx::export(&doc, false).unwrap();
+    let (again, _) = fdx::import(&out, Profile::TvMovie, false).unwrap();
+    assert_eq!(again, doc);
+}
+
+#[test]
+fn mixed_styles_need_opt_in_for_fountain() {
+    let (doc, _) = fdx::import(FDX, Profile::Feature, false).unwrap();
+    assert!(matches!(fountain::export(&doc, false), Err(Error::Fidelity { .. })));
+    let (text, receipt) = fountain::export(&doc, true).unwrap();
+    assert!(receipt.is_lossy());
+    assert!(text.contains("\nANNA\n(halkan)\n"));
+}
+
+#[test]
+fn text_before_the_first_scene_is_preserved() {
+    let (doc, _) = fountain::import("FADE IN:\n\nINT. SZOBA - DAY\n\nCsend.\n", Profile::Feature, false).unwrap();
+    assert_eq!(doc.preamble[0].text, "FADE IN:");
+    let (out, _) = fountain::export(&doc, false).unwrap();
+    assert_eq!(fountain::import(&out, Profile::Feature, false).unwrap().0, doc);
+}
+
+#[test]
+fn ambiguous_lines_are_forced_and_survive() {
+    let mut doc = Document::new("s", Profile::Feature).unwrap();
+    let elements = vec![
+        element(1, ElementKind::Action, "INT. nem fejléc"),
+        element(2, ElementKind::Action, "BUMM"),
+        element(3, ElementKind::Action, "Title: nem címoldal"),
+        element(4, ElementKind::Action, "> nem váltás"),
+        element(5, ElementKind::Character, "Kis Pista"),
+        element(6, ElementKind::Dialogue, "INT. ez is szöveg"),
+        element(7, ElementKind::Transition, "Lassú átúszás"),
+        element(8, ElementKind::Transition, "CUT TO:"),
+        element(9, ElementKind::Character, "NÉMA"),
+    ];
+    doc.preamble = elements;
+    doc.scenes.push(cfa4_screenplay::Scene { id: "sc".into(), heading: "BELSŐ. KONYHA - NAPPAL".into(), number: None, elements: Vec::new() });
+    let (out, _) = fountain::export(&doc, false).unwrap();
+    let (again, _) = fountain::import(&out, Profile::Feature, false).unwrap();
+    assert_eq!(kinds(&again), kinds(&doc), "{out}");
+    assert_eq!(again.scenes[0].heading, "BELSŐ. KONYHA - NAPPAL");
+    fdx::export(&doc, false).unwrap();
+}
+
+#[test]
+fn unsupported_fountain_features_need_opt_in_and_stay_out() {
+    let bad = FOUNTAIN.replace("EXT. KERT", "/* titkos\n\nEZT SEM\n*/\n\n[[megjegyzés]]\n\nEXT. KERT");
+    assert!(matches!(fountain::import(&bad, Profile::Feature, false), Err(Error::Fidelity { .. })));
+    let (doc, receipt) = fountain::import(&bad, Profile::Feature, true).unwrap();
+    assert!(receipt.is_lossy());
+    assert_eq!(kinds(&doc), kinds(&sample()));
+}
+
+#[test]
+fn fdx_unknown_sections_need_opt_in() {
+    let bad = FDX.replace("</TitlePage><Content>", "</TitlePage><Revisions/><Content>");
+    assert!(matches!(fdx::import(&bad, Profile::Feature, false), Err(Error::Fidelity { .. })));
+    assert!(fdx::import(&bad, Profile::Feature, true).unwrap().1.is_lossy());
+}
+
+#[test]
+fn hostile_fdx_is_rejected() {
+    let dtd = format!("<!DOCTYPE x [<!ENTITY leak SYSTEM \"file:///etc/passwd\">]>{}", FDX.split_once('\n').unwrap().1);
+    assert!(fdx::import(&dtd, Profile::Feature, true).is_err());
+    assert!(fdx::import("<FinalDraft>", Profile::Feature, true).is_err());
+    assert!(fdx::import("<script><Content/></script>", Profile::Feature, true).is_err());
+    let deep = format!("<FinalDraft><Content>{}{}</Content></FinalDraft>", "<a>".repeat(100_000), "</a>".repeat(100_000));
+    assert!(fdx::import(&deep, Profile::Feature, false).is_err());
+}
+
+#[test]
+fn oversized_input_and_nul_are_rejected() {
+    let big = "x".repeat(cfa4_screenplay::MAX_SOURCE_BYTES + 1);
+    assert!(matches!(fountain::import(&big, Profile::Feature, true), Err(Error::Limit(_))));
+    assert!(fountain::import("INT. A\n\n\0\n", Profile::Feature, true).is_err());
+    let many = "a\n\n".repeat(cfa4_screenplay::MAX_ELEMENTS + 1);
+    assert!(matches!(fountain::import(&many, Profile::Feature, true), Err(Error::Limit(_))));
+}
+
+#[test]
+fn json_is_lossless_and_strict() {
+    let mut doc = sample();
+    doc.scenes[0].elements[0].spans = vec![Span { text: doc.scenes[0].elements[0].text.clone(), styles: BTreeSet::from([Style::Bold, Style::Underline]) }];
+    doc.scenes[0].elements[0].origin = Origin::Ai;
+    let text = json::to_string(&doc).unwrap();
+    assert_eq!(json::from_str(&text).unwrap(), doc);
+    assert!(json::from_str(&text.replacen("\"revision\"", "\"extra\": 1, \"revision\"", 1)).is_err());
+    let mut tampered = doc.clone();
+    tampered.scenes[0].elements[0].spans[0].text.push('!');
+    assert!(json::to_string(&tampered).is_err());
+    doc.scenes[1].id = doc.scenes[0].id.clone();
+    assert!(doc.validate().is_err());
+}
+
+#[test]
+fn branches_and_scene_edits_are_independent() {
+    let doc = sample();
+    let branch = edit::fork_branch(&doc, "alternate-ending").unwrap();
+    assert_eq!(branch.provenance.parent_sha256, Some(doc.digest().unwrap()));
+    let id = branch.scenes[1].id.clone();
+    let edited = edit::edit_scene(&branch, &id, Some("EXT. VÁROS - NIGHT"), None).unwrap();
+    assert_eq!(edited.revision, 2);
+    assert_eq!(branch.scenes[1].heading, doc.scenes[1].heading);
+    assert_ne!(edited.scenes[1].heading, doc.scenes[1].heading);
+    for bad in ["../escape", "main", "bad name", ""] {
+        assert!(edit::fork_branch(&doc, bad).is_err(), "{bad}");
+    }
+    assert!(edit::edit_scene(&doc, "scene-404", Some("EXT. A"), None).is_err());
+}
+
+fn screenplay_line() -> impl Strategy<Value = String> {
+    prop::sample::select(vec![
+        "INT.", "EXT. ", "CUT TO:", "ANNA", "(halkan)", "@", "!", ">", "<", ".", "..", "#1#", " ", "*", "**", "_", "^", "~", "=", "[[", "]]", "/*", "*/",
+        "Title: x", "szó", "Á", "&", "\"", "\t",
+    ])
+    .prop_map(str::to_owned)
+    .prop_flat_map(|a| prop::collection::vec(Just(a), 1..2))
+    .prop_map(|v| v.concat())
+}
+
+fn source() -> impl Strategy<Value = String> {
+    prop::collection::vec(prop_oneof![prop::collection::vec(screenplay_line(), 0..4).prop_map(|v| v.concat()), Just(String::new())], 0..30)
+        .prop_map(|lines| lines.join("\n"))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(3000))]
+
+    /// Import never panics, and an export that reports no loss reads back unchanged.
+    #[test]
+    fn lossless_exports_read_back(text in source()) {
+        if let Ok((doc, _)) = fountain::import(&text, Profile::Feature, true) {
+            for (export, import) in [
+                (fountain::export as fn(&Document, bool) -> _, fountain::import as fn(&str, Profile, bool) -> _),
+                (fdx::export, fdx::import),
+            ] {
+                if let Ok((out, _)) = export(&doc, false) {
+                    let (again, _) = import(&out, Profile::Feature, false).unwrap();
+                    prop_assert_eq!(kinds(&again), kinds(&doc), "{}", out);
+                }
+            }
+        }
+    }
+
+    /// Whatever Fountain imports without a loss, it also writes back without one (CAD-02).
+    #[test]
+    fn a_cleanly_imported_script_exports_cleanly(text in source()) {
+        if let Ok((doc, _)) = fountain::import(&text, Profile::Feature, false) {
+            let exported = fountain::export(&doc, false);
+            prop_assert!(exported.is_ok(), "{:?}", exported.err());
+        }
+    }
+
+    #[test]
+    fn arbitrary_input_never_panics(text in any::<String>()) {
+        let _ = fountain::import(&text, Profile::Feature, true);
+        let _ = fdx::import(&text, Profile::Feature, true);
+        let _ = json::from_str(&text);
+    }
+}
