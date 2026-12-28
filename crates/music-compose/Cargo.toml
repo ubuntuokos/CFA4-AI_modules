@@ -1,0 +1,19 @@
+[package]
+name = "cfa4-music-compose"
+description = "CFA4 Music Studio core (CFA4-CREATIVE-AI-WORKFLOW-001 29.4): music project model and the .cfamusic package; no database, no model, no network (layer L1)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-time = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tempfile = "3.27"
+thiserror = { workspace = true }
+zip = { version = "9", default-features = false }
