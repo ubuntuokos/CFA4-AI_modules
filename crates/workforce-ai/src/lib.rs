@@ -18,6 +18,7 @@
 
 pub mod ai_job;
 pub mod snapshots;
+pub mod task_job;
 
 use std::collections::BTreeSet;
 
