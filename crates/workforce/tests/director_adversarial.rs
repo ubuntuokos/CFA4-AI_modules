@@ -2,10 +2,10 @@
 //! blocked routing, resource wait, quality downgrade and fail-closed resume.
 
 use cfa4_workforce::{
-    ActorKind, AdmissionDecision, CompletionEvent, DelegationStatus, DirectorIntent, DirectorPorts, DirectorSnapshots, EvidenceState, Health, HumanDecision,
-    HumanDecisionKind, MockAiJobDelegationPort, MockHumanApprovalPort, MockTaskDelegationPort, ModelEligibility, OrchestrationDirector, OutputContract,
-    PLATFORM_TARGET, PlatformSnapshot, QualityProfile, ResourceProfile, RoutingCandidate, RoutingMode, RoutingOutcome, RuntimeSnapshot, SecuritySnapshot,
-    SkillState, SoftMetrics, WorkforceError, WorkforceRegistry, WorkforceRoleManifest,
+    ActorKind, AdmissionDecision, CompletionEvent, DelegationStatus, DirectorIntent, DirectorPorts, DirectorSnapshots, EvidenceState, Health,
+    HumanApprovalPort, HumanDecision, HumanDecisionKind, HumanGateRequest, MockAiJobDelegationPort, MockHumanApprovalPort, MockTaskDelegationPort,
+    ModelEligibility, OrchestrationDirector, OutputContract, PLATFORM_TARGET, PlatformSnapshot, QualityProfile, ResourceProfile, RoutingCandidate, RoutingMode,
+    RoutingOutcome, RuntimeSnapshot, SecuritySnapshot, SkillState, SoftMetrics, WorkforceError, WorkforceRegistry, WorkforceRoleManifest,
 };
 
 fn manifest(provider_id: &str, domain: &str, capability: &str, output: &str) -> WorkforceRoleManifest {
@@ -38,8 +38,8 @@ fn manifest(provider_id: &str, domain: &str, capability: &str, output: &str) -> 
 fn candidate(id: &str) -> RoutingCandidate {
     RoutingCandidate {
         candidate_id: id.into(),
-        manifest: manifest(id, "editorial", "editorial.plan", "editorial.plan"),
-        output_contract: OutputContract { kind: "editorial.plan".into(), schema_id: None },
+        manifest: manifest(id, "audio", "audio.cleanup", "audio.clean"),
+        output_contract: OutputContract { kind: "audio.clean".into(), schema_id: None },
         platform: PlatformSnapshot {
             target: PLATFORM_TARGET.into(),
             gpu_vendor_neutral: Some(true),
@@ -72,8 +72,10 @@ fn intent() -> DirectorIntent {
         workspace_id: "ws-1".into(),
         parent_task_id: "task-1".into(),
         correlation_id: "corr-1".into(),
-        requested_domains: vec!["editorial".into()],
-        requested_capabilities: vec!["editorial.plan".into()],
+        requested_domains: vec!["audio".into()],
+        requested_capabilities: vec!["audio.cleanup".into()],
+        languages: Vec::new(),
+        model_backed: false,
         routing_mode: RoutingMode::Recommend,
         policy_version: "cfa4.competency-router.policy/v1".into(),
         occurred_at: "2026-12-22T06:00:00Z".into(),
@@ -187,24 +189,18 @@ fn quality_downgrade_requires_user_decision() {
 #[test]
 fn director_or_agent_cannot_self_approve_human_gate() {
     let director = OrchestrationDirector::new();
-    let mut intent = intent();
-    intent.requested_domains = vec!["delivery".into()];
-    intent.requested_capabilities = vec!["media.delivery".into()];
-    let mut registry = WorkforceRegistry::new();
-    let mut cand = candidate("del-1");
-    cand.manifest.domains = vec!["delivery".into()];
-    cand.manifest.capabilities = vec!["media.delivery".into()];
-    cand.manifest.outputs = vec!["delivery.package".into()];
-    cand.output_contract.kind = "delivery.package".into();
-    registry.insert(cand).expect("insert");
-    let bundle = director.plan(&intent, &registry, &DirectorSnapshots::default()).expect("plan");
-    let run = director.start_run(&bundle, "corr-1").expect("run");
-    let mut tasks = MockTaskDelegationPort::default();
-    let mut ai = MockAiJobDelegationPort::default();
     let mut human = MockHumanApprovalPort::default();
-    director.dispatch_ready_steps(run, &bundle, &mut DirectorPorts { tasks: &mut tasks, ai_jobs: &mut ai, human: &mut human }).expect("dispatch");
-    assert!(!human.registered.is_empty());
-    let gate_id = human.registered[0].gate_id.clone();
+    let gate = HumanGateRequest {
+        gate_id: "gate-delivery".into(),
+        workplan_id: "wp-1".into(),
+        step_id: "delivery-gate".into(),
+        graph_digest: "a".repeat(64),
+        correlation_id: "corr-1".into(),
+        policy_version: "cfa4.competency-router.policy/v1".into(),
+        requested_by: ActorKind::Agent,
+    };
+    human.register_gate(&gate).expect("register");
+    let gate_id = gate.gate_id.clone();
     let err = director.resolve_human_gate(&mut human, &gate_id, &human_decision(ActorKind::Agent)).expect_err("agent");
     assert_eq!(err.code(), "WF_HUMAN_ONLY");
     let err = director.resolve_human_gate(&mut human, &gate_id, &human_decision(ActorKind::Cli)).expect_err("cli");

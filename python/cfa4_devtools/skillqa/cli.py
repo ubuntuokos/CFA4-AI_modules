@@ -82,6 +82,10 @@ def _build_parser() -> _Parser:
         hin.add_argument("--confirm", action="store_true")
         hin.add_argument("--overwrite", action="store_true")
         hin.add_argument("--json", action="store_true")
+    ins = verbs.add_parser("installs", add_help=False)
+    ins.add_argument("target")
+    ins.add_argument("--registry", default=None)
+    ins.add_argument("--json", action="store_true")
     rep = verbs.add_parser("report", add_help=False)
     rep.add_argument("target")
     rep.add_argument("--format", choices=("json", "md"), default="json")
@@ -206,6 +210,9 @@ def run(argv: list[str]) -> dict[str, Any]:
             directory = registry.resolve_id(root, args.target)
             entry = registry.record_review(directory, args.reviewer, args.verdict, args.note)
             return _envelope(True, {"review": entry, "registry_path": str(directory)})
+        if args.verb == "installs":
+            directory = registry.resolve_id(root, args.target)
+            return _envelope(True, {"installs": harness_install.install_status(directory)})
         if args.verb == "report":
             directory = registry.resolve_id(root, args.target)
             doc = report.build_report(directory, load_policy(Path(args.policy) if args.policy else None))

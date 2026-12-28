@@ -15,6 +15,10 @@
 #   CFA4_REF_VENDOR  nvidia | amd | intel (alap: nvidia)
 #   CFA4_REF_GPU     a kártya indexe az adott gyártó saját számozásában.
 #                    NVIDIA-n elhagyható: az első RTX 3060 legalább 12 GB-tal (nvidia-smi index).
+#                    Ha nincs ilyen, a script a RTX A4000 16 GB-ot választja ideiglenes, "helyettesítő
+#                    referenciaként" (István, 2026-12-28), amíg a 3060 meg nem érkezik; ezt a naplóba írja.
+#                    A 3060 mindig elsőbbséget élvez. Az RTX A1000 csak kijelző, soha nem választható
+#                    automatikusan.
 #                    AMD-n és Intelen kötelező (AMD: rocm-smi, Intel: Level Zero szerinti fizikai index).
 #   CFA4_REF_VK_DEVICE  a kártya PCI-azonosítója (vendor:device, pl. 1002:73df) a Vulkan/wgpu
 #                    szűréshez. NVIDIA-n az nvidia-smi adja; AMD-n és Intelen add meg (lspci -nn).
@@ -53,8 +57,27 @@ case "$VENDOR" in
       echo "Nincs nvidia-smi: add meg kézzel a kártyát (CFA4_REF_GPU=<index>)" >&2
       exit 2
     fi
+    REF_NOTE=""
     if [[ -z "$REF_GPU" ]]; then
       REF_GPU=$(awk -F', *' '$2 ~ /3060/ && $3 >= 12000 { print $1; exit }' <<<"$NV_ROWS")
+      if [[ -n "$REF_GPU" ]]; then
+        REF_NOTE="referencia: RTX 3060 12 GB"
+      else
+        # Ideiglenes helyettesítő referencia: RTX A4000 16 GB (az A1000 kijelző, kihagyjuk).
+        REF_GPU=$(awk -F', *' '$2 ~ /A4000/ && $3 >= 15000 { print $1; exit }' <<<"$NV_ROWS")
+        if [[ -n "$REF_GPU" ]]; then
+          REF_NOTE="HELYETTESÍTŐ referencia: RTX A4000 16 GB (nincs RTX 3060 12 GB; a VRAM nagyobb a 12 GB-os minimumnál, ezért a VRAM-eredmény nem minimum-bizonyíték)"
+        fi
+      fi
+    else
+      REF_NOTE="kézzel megadott kártya (CFA4_REF_GPU=$REF_GPU)"
+    fi
+    if [[ -n "$REF_GPU" ]]; then
+      GPU_NAME=$(awk -F', *' -v i="$REF_GPU" '$1 == i { print $2 " " $3 " MiB"; exit }' <<<"$NV_ROWS")
+      if [[ "$GPU_NAME" == *A1000* ]]; then
+        echo "[minspec] FIGYELEM: az RTX A1000 csak kijelző, nem referenciakártya" >&2
+      fi
+      echo "[minspec] NVIDIA-kártya: index ${REF_GPU} (${GPU_NAME:-ismeretlen}); ${REF_NOTE}" >&2
     fi
     # pci.device_id alakja 0xDDDDVVVV (eszköz, gyártó), ebből vendor:device lesz.
     if [[ -z "$VK_DEVICE" && -n "$REF_GPU" ]]; then
@@ -81,7 +104,7 @@ case "$VENDOR" in
 esac
 
 if [[ -z "$REF_GPU" ]]; then
-  echo "Nincs megadva vagy nem található a referencia-GPU. Add meg: CFA4_REF_GPU=<index>" >&2
+  echo "Nincs megadva vagy nem található a referencia-GPU (nincs RTX 3060 12 GB, sem RTX A4000 16 GB). Nincs csendes tartalék: add meg kézzel: CFA4_REF_GPU=<index>" >&2
   exit 2
 fi
 

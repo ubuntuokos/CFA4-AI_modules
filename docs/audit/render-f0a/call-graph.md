@@ -191,6 +191,7 @@ graph LR
 | `cfa4-engine/beat_markers.rs` | `cfa4-project` | `ClipId`, `TrackItem` |
 | `cfa4-engine/beat_markers.rs` | `cfa4-render` | `remix` |
 | `cfa4-engine/beat_markers.rs` | `cfa4-time` | `Tick` |
+| `cfa4-engine/camera_ai.rs` | `cfa4-route` | `probe` |
 | `cfa4-engine/captions.rs` | `cfa4-geom` | `Vec2` |
 | `cfa4-engine/captions.rs` | `cfa4-media` | `SharedReader` |
 | `cfa4-engine/captions.rs` | `cfa4-project` | `Caption`, `CaptionAlign`, `ItemId`, `Keyframe`, `Track`, `TrackId`, `resolve_auto_points` |

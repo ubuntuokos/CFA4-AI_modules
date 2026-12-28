@@ -19,7 +19,7 @@ fn manifest(provider_id: &str, domain: &str, capability: &str) -> WorkforceRoleM
         authority_scope: vec!["editorial.recommend".into()],
         forbidden_authority: vec!["approve".into(), "human_only".into(), "model_select".into(), "resource_allocate".into(), "media_backend_select".into()],
         inputs: vec!["analysis.report".into()],
-        outputs: vec!["editorial.plan".into()],
+        outputs: vec!["audio.clean".into()],
         resource_profile: ResourceProfile { cpu_milli: 1000, ram_bytes: 1_073_741_824, gpu: false, vram_bytes: 0 },
         durability: "durable".into(),
         latency_class: "interactive".into(),
@@ -41,8 +41,8 @@ fn quality() -> QualityProfile {
 fn candidate(id: &str, latency_ms: u64, performance: u32) -> RoutingCandidate {
     RoutingCandidate {
         candidate_id: id.into(),
-        manifest: manifest(id, "editorial", "editorial.plan"),
-        output_contract: OutputContract { kind: "editorial.plan".into(), schema_id: None },
+        manifest: manifest(id, "audio", "audio.cleanup"),
+        output_contract: OutputContract { kind: "audio.clean".into(), schema_id: None },
         platform: PlatformSnapshot {
             target: PLATFORM_TARGET.into(),
             gpu_vendor_neutral: Some(true),
@@ -72,12 +72,12 @@ fn request() -> RoutingRequest {
         workplan_id: "wp-doc-1".into(),
         workplan_version: 1,
         subtask_id: "edit-plan".into(),
-        domain: "editorial".into(),
-        required_capabilities: vec!["editorial.plan".into()],
+        domain: "audio".into(),
+        required_capabilities: vec!["audio.cleanup".into()],
         languages: vec![],
         task_tags: Vec::new(),
         requested_authorities: vec!["editorial.recommend".into()],
-        output_contract: OutputContract { kind: "editorial.plan".into(), schema_id: None },
+        output_contract: OutputContract { kind: "audio.clean".into(), schema_id: None },
         model_backed: false,
         required_sandbox: "agent-host".into(),
         required_access: "local".into(),
@@ -100,11 +100,11 @@ fn route(req: &RoutingRequest, candidates: &[RoutingCandidate]) -> DecisionRecor
 #[test]
 fn hard_filters_run_in_order_and_soft_ranking_is_deterministic() {
     let mut domain_fail = candidate("aaa-domain", 10, 1000);
-    domain_fail.manifest.domains = vec!["audio".into()];
-    domain_fail.manifest.capabilities = vec!["other.cap".into()];
+    domain_fail.manifest.domains = vec!["editorial".into()];
+    domain_fail.manifest.capabilities = vec!["audio.tts".into()];
 
     let mut cap_fail = candidate("bbb-cap", 10, 1000);
-    cap_fail.manifest.capabilities = vec!["other.cap".into()];
+    cap_fail.manifest.capabilities = vec!["audio.tts".into()];
 
     let slow = candidate("ccc-slow", 400, 700);
     let fast = candidate("ddd-fast", 20, 950);
@@ -141,7 +141,7 @@ fn hard_filters_run_in_order_and_soft_ranking_is_deterministic() {
 #[test]
 fn anti_capability_and_forbidden_authority_always_exclude() {
     let mut anti = candidate("anti-role", 10, 1000);
-    anti.manifest.anti_capabilities = vec!["editorial".into()];
+    anti.manifest.anti_capabilities = vec!["audio".into()];
 
     let record = route(&request(), &[anti, candidate("ok-role", 30, 800)]);
     let excluded = record.excluded_candidates.iter().find(|item| item.candidate_id == "anti-role").expect("anti");
@@ -150,7 +150,7 @@ fn anti_capability_and_forbidden_authority_always_exclude() {
     let mut req = request();
     req.user_override = Some(UserOverrideRequest { requested_candidate_id: "anti-role".into(), actor: "user-1".into(), reason: "prefer anti".into() });
     let mut anti = candidate("anti-role", 10, 1000);
-    anti.manifest.anti_capabilities = vec!["editorial".into()];
+    anti.manifest.anti_capabilities = vec!["audio".into()];
     let overridden = route(&req, &[anti, candidate("ok-role", 30, 800)]);
     assert!(matches!(overridden.outcome, RoutingOutcome::Blocked { .. }));
     let recorded = overridden.user_override.expect("override");
@@ -283,13 +283,22 @@ fn language_filter_keeps_only_candidates_that_cover_every_requested_language() {
 fn missing_language_is_a_card_never_a_silent_switch_to_english() {
     let mut req = request();
     req.languages = vec!["hu".into()];
-    // An English-only candidate and a language-independent one (no declared languages): both are excluded.
-    let decision = route(&req, &[language_candidate("en-only", &["en"]), language_candidate("undeclared", &[])]);
+    // An English-only candidate is excluded. An empty language list is language-independent.
+    let decision = route(&req, &[language_candidate("en-only", &["en"])]);
     match decision.outcome {
         RoutingOutcome::Blocked { reason_code, .. } => assert_eq!(reason_code, "WF_ROUTE_LANGUAGE"),
         other => panic!("expected the language-not-covered block, got {other:?}"),
     }
-    assert_eq!(decision.excluded_candidates.len(), 2);
+    assert_eq!(decision.excluded_candidates.len(), 1);
+}
+
+#[test]
+fn empty_or_missing_languages_are_language_independent() {
+    let mut req = request();
+    req.languages = vec!["hu".into()];
+    let decision = route(&req, &[language_candidate("undeclared", &[])]);
+    assert!(matches!(decision.outcome, RoutingOutcome::Selected { .. }));
+    assert!(decision.excluded_candidates.is_empty());
 }
 
 #[test]
@@ -297,6 +306,39 @@ fn a_task_without_a_language_is_unaffected_by_candidate_languages() {
     let decision = route(&request(), &[language_candidate("hu-only", &["hu"]), language_candidate("none", &[])]);
     assert!(matches!(decision.outcome, RoutingOutcome::Selected { .. }));
     assert!(decision.excluded_candidates.is_empty());
+}
+
+#[test]
+fn routing_matches_canonical_capability_id_and_mapped_aliases() {
+    let mut req = request();
+    req.required_capabilities = vec!["AU-024".into()];
+    let alias = candidate("alias-role", 10, 900);
+    let decision = route(&req, &[alias]);
+    assert!(matches!(decision.outcome, RoutingOutcome::Selected { .. }));
+
+    let mut unmapped = request();
+    unmapped.required_capabilities = vec!["editorial.plan".into()];
+    let mut cand = candidate("unmapped-role", 10, 900);
+    cand.manifest.capabilities = vec!["editorial.plan".into()];
+    let blocked = route(&unmapped, &[cand]);
+    assert!(matches!(blocked.outcome, RoutingOutcome::Blocked { .. }));
+    assert_eq!(blocked.excluded_candidates[0].reason_code, "WF_ROUTE_CAPABILITY");
+}
+
+#[test]
+fn model_needs_acceptance_stays_a_suggestion_and_is_not_selected_for_execution() {
+    let mut req = request();
+    req.model_backed = true;
+    let mut cand = candidate("needs-accept", 10, 900);
+    cand.model = ModelEligibility::NeedsAcceptance { model_ref: "align-wav2vec2".into() };
+    let decision = route(&req, &[cand]);
+    match decision.outcome {
+        RoutingOutcome::HumanApprovalRequired { ref proposed, .. } => {
+            assert_eq!(proposed.as_ref().expect("proposed").candidate_id, "needs-accept");
+        }
+        other => panic!("expected human approval before execution, got {other:?}"),
+    }
+    assert!(!matches!(decision.outcome, RoutingOutcome::Selected { .. }));
 }
 
 #[test]

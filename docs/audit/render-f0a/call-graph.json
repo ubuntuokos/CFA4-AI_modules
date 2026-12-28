@@ -8028,6 +8028,11 @@
    "to": "cfa4-time"
   },
   {
+   "from": "cfa4-engine/camera_ai.rs",
+   "item": "probe",
+   "to": "cfa4-route"
+  },
+  {
    "from": "cfa4-engine/captions.rs",
    "item": "Vec2",
    "to": "cfa4-geom"

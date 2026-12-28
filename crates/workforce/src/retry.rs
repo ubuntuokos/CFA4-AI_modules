@@ -4,13 +4,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::WorkforceError;
 
-/// The six operation types of the retry matrix.
+/// The operation types of the retry matrix, including the AI-job row (FINAL 1.3 §6.2.1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OperationType {
     ReadOnly,
     Deterministic,
     ModelCall,
+    /// An AI job is retried only by the `ai-runner` (`MAX_ATTEMPTS = 3`). The outer
+    /// layer, including the Director and the WorkPlan, must not retry it.
+    AiJob,
     ProjectMutation,
     ExternalWrite,
     Irreversible,
@@ -53,6 +56,14 @@ pub fn retry_rule(op: OperationType) -> RetryRule {
             preview_then_apply: false,
             reconcile_on_timeout: true,
             max_attempts: 2,
+        },
+        OperationType::AiJob => RetryRule {
+            automatic_retry: false,
+            requires_idempotency: true,
+            requires_resource_check: true,
+            preview_then_apply: false,
+            reconcile_on_timeout: true,
+            max_attempts: 1,
         },
         OperationType::ProjectMutation => RetryRule {
             automatic_retry: false,

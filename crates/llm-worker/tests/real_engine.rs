@@ -19,12 +19,16 @@ fn the_confined_engine_loads_a_model_and_generates() {
     let backend = LlamaServerBackend::new(LlamaServerConfig {
         binary: std::fs::canonicalize(PathBuf::from(binary)).unwrap(),
         launcher: Some(PathBuf::from(env!("CARGO_BIN_EXE_cfa4-llm-worker"))),
+        // optional: a `build.sh --vulkan` engine, to run the same load on GPU 0 under the GPU sandbox
+        gpu_binary: std::env::var_os("CFA4_TEST_LLAMA_SERVER_VULKAN").and_then(|p| std::fs::canonicalize(p).ok()),
+        vulkan_visible: std::env::var("GGML_VK_VISIBLE_DEVICES").ok(),
         runtime_dir: runtime.path().to_path_buf(),
         threads: 2,
         context: 512,
         load_timeout: Duration::from_secs(120),
     });
-    let mut model = backend.load(&PathBuf::from(models), Device::Cpu, &|| false).unwrap_or_else(|e| panic!("load: {e:?}"));
+    let device = if backend.config.gpu_binary.is_some() { Device::Gpu(0) } else { Device::Cpu };
+    let mut model = backend.load(&PathBuf::from(models), device, &|| false).unwrap_or_else(|e| panic!("load: {e:?}"));
     let body = json!({"messages": [{"role": "user", "content": "Árvíztűrő tükörfúrógép"}], "max_tokens": 8, "stream": true,
                       "temperature": 0, "logit_bias": [[97, 100]], "stream_options": {"include_usage": true}});
     let mut answer = String::new();

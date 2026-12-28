@@ -69,8 +69,9 @@ pub struct WorkforceRoleManifest {
     pub version: String,
     pub domains: Vec<String>,
     pub capabilities: Vec<String>,
-    /// Languages the candidate serves (supported codes, N8). Empty means the candidate is language-independent:
-    /// it is excluded for a request that names a language (fail-closed, never a silent fallback to English).
+    /// Languages the candidate serves (supported codes, N8). Missing or empty means the candidate is
+    /// language-independent: the language filter does not exclude it (FINAL 1.3 decision 12). A listed
+    /// language set must contain every requested language; there is no silent fallback to English.
     #[serde(default)]
     pub languages: Vec<String>,
     #[serde(default)]

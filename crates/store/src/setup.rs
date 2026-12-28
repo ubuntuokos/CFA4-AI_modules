@@ -1,6 +1,8 @@
 //! Idempotent `cfa4-db-setup` (plan §5.2, D-1, D-2, D-4).
 //!
-//! Creates the PostgreSQL 18 cluster named `cfa4` when it is missing, never the default cluster.
+//! Creates the PostgreSQL cluster named `cfa4` when it is missing, never the default cluster. It uses
+//! the newest installed major version that is 18 or newer (CFA4-DATA-PG-001 chapter 2, 2.4); an
+//! existing `cfa4` cluster on any major from 18 up is reused and never upgraded.
 //! The cluster listens on a Unix socket only (`listen_addresses = ''`), peer authentication goes
 //! through the `cfa4map` identity map (OS user → `cfa4_login`, plus the `postgres` OS account so
 //! the setup can run again), and the assigned port is written to `<config dir>/cfa4/db.toml`.
@@ -15,7 +17,9 @@ use std::process::{Command, Output};
 use crate::dbtoml::{self, is_pg_ident};
 use crate::{ErrorCode, LOGIN_ROLE, StoreConfig};
 
-pub const PG_MAJOR: u32 = 18;
+/// The oldest PostgreSQL major version CFA4 supports; newer majors are accepted.
+pub const PG_MIN_MAJOR: u32 = 18;
+const PG_LIB_DIR: &str = "/usr/lib/postgresql";
 pub const CLUSTER: &str = "cfa4";
 pub const DATABASE: &str = "cfa4";
 pub const MAP_NAME: &str = "cfa4map";
@@ -35,6 +39,10 @@ pub struct SetupOptions {
 }
 
 pub struct SetupReport {
+    /// The PostgreSQL major version of the `cfa4` cluster.
+    pub major: u32,
+    /// A newer installed major than the cluster's, if any. Reported only, never upgraded (2.4/4).
+    pub newer_installed: Option<u32>,
     pub port: u16,
     pub changed: bool,
     pub config_path: PathBuf,
@@ -75,25 +83,27 @@ pub fn run(options: &SetupOptions) -> Result<SetupReport, SetupError> {
             "cfa4-db-setup needs root (package postinst, or pkexec on first launch). The default cluster is never modified.",
         ));
     }
-    require_postgres_18()?;
+    let installed = installed_majors();
+    require_tools(&installed)?;
     if !user_exists(&options.os_user) {
         return Err(SetupError::new(ErrorCode::DbConfigInvalid, format!("OS user {} does not exist", options.os_user)));
     }
 
     let before = list_clusters()?;
-    reject_foreign_cfa4(&before)?;
+    let target = plan_target(&installed, &before)?;
+    let major = target.major;
     let mut changed = false;
-    if !before.iter().any(|c| c.version == PG_MAJOR && c.name == CLUSTER) {
-        run_ok("pg_createcluster", &[&PG_MAJOR.to_string(), CLUSTER, "--start-conf=auto"])?;
+    if target.create {
+        run_ok("pg_createcluster", &[&major.to_string(), CLUSTER, "--start-conf=auto"])?;
         changed = true;
     }
 
     let listed = list_clusters()?;
-    let Some(cluster) = listed.into_iter().find(|c| c.version == PG_MAJOR && c.name == CLUSTER) else {
-        return Err(SetupError::new(ErrorCode::DbSetupFailed, "pg_createcluster did not leave an 18/cfa4 cluster"));
+    let Some(cluster) = listed.into_iter().find(|c| c.version == major && c.name == CLUSTER) else {
+        return Err(SetupError::new(ErrorCode::DbSetupFailed, format!("pg_createcluster did not leave a {major}/cfa4 cluster")));
     };
 
-    let conf_dir = PathBuf::from(format!("/etc/postgresql/{PG_MAJOR}/{CLUSTER}"));
+    let conf_dir = PathBuf::from(format!("/etc/postgresql/{major}/{CLUSTER}"));
     let include_changed = ensure_include_dir(&conf_dir.join("postgresql.conf"))?;
     let listen_changed = write_if_changed(&conf_dir.join("conf.d").join("cfa4.conf"), &render_listen())?;
     let hba_changed = write_if_changed(&conf_dir.join("pg_hba.conf"), &render_hba())?;
@@ -102,10 +112,10 @@ pub fn run(options: &SetupOptions) -> Result<SetupReport, SetupError> {
 
     if !cluster.online || listen_changed || include_changed {
         let action = if cluster.online { "restart" } else { "start" };
-        run_ok("pg_ctlcluster", &[&PG_MAJOR.to_string(), CLUSTER, action])?;
+        run_ok("pg_ctlcluster", &[&major.to_string(), CLUSTER, action])?;
         changed = true;
     } else if hba_changed || ident_changed {
-        run_ok("pg_ctlcluster", &[&PG_MAJOR.to_string(), CLUSTER, "reload"])?;
+        run_ok("pg_ctlcluster", &[&major.to_string(), CLUSTER, "reload"])?;
         changed = true;
     }
 
@@ -126,7 +136,7 @@ pub fn run(options: &SetupOptions) -> Result<SetupReport, SetupError> {
     chown_config(&options.config_dir.join("cfa4"), &options.os_user)?;
     changed |= wrote;
 
-    Ok(SetupReport { port: cluster.port, changed, config_path })
+    Ok(SetupReport { major, newer_installed: target.newer_installed, port: cluster.port, changed, config_path })
 }
 
 fn check_os_user(name: &str) -> Result<(), SetupError> {
@@ -142,16 +152,65 @@ pub(crate) fn is_os_user(name: &str) -> bool {
     bytes.len() <= 32 && (first.is_ascii_alphabetic() || first == b'_') && bytes.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
 }
 
-fn require_postgres_18() -> Result<(), SetupError> {
-    let initdb = PathBuf::from(format!("/usr/lib/postgresql/{PG_MAJOR}/bin/initdb"));
+/// Major versions with an `initdb` under `/usr/lib/postgresql`, ascending.
+fn installed_majors() -> Vec<u32> {
+    let mut out: Vec<u32> = fs::read_dir(PG_LIB_DIR)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let major: u32 = entry.file_name().to_str()?.parse().ok()?;
+            entry.path().join("bin").join("initdb").is_file().then_some(major)
+        })
+        .collect();
+    out.sort_unstable();
+    out
+}
+
+fn require_tools(installed: &[u32]) -> Result<(), SetupError> {
     let tools = ["/usr/bin/pg_lsclusters", "/usr/bin/pg_createcluster", "/usr/bin/pg_ctlcluster"];
-    if !initdb.is_file() || tools.iter().any(|p| !Path::new(p).is_file()) {
+    if installed.is_empty() || tools.iter().any(|p| !Path::new(p).is_file()) {
         return Err(SetupError::new(
             ErrorCode::DbServerMissing,
-            "PostgreSQL 18 or postgresql-common is not installed. Editing, playback and saving work without it; the task queue and AI stay off until this command can create the cfa4 cluster.",
+            format!(
+                "PostgreSQL {PG_MIN_MAJOR} or newer, or postgresql-common, is not installed. Editing, playback and saving work without it; the task queue and AI stay off until this command can create the cfa4 cluster."
+            ),
         ));
     }
     Ok(())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Target {
+    pub major: u32,
+    pub create: bool,
+    pub newer_installed: Option<u32>,
+}
+
+/// Choose the major version of the `cfa4` cluster (CFA4-DATA-PG-001 2.4).
+pub(crate) fn plan_target(installed: &[u32], clusters: &[Cluster]) -> Result<Target, SetupError> {
+    let newest = installed.iter().copied().filter(|v| *v >= PG_MIN_MAJOR).max();
+    if let Some(existing) = clusters.iter().find(|c| c.name == CLUSTER) {
+        if existing.version < PG_MIN_MAJOR {
+            return Err(SetupError::new(
+                ErrorCode::DbClusterOldMajor,
+                format!(
+                    "the cfa4 cluster is PostgreSQL {}; CFA4 requires {PG_MIN_MAJOR} or newer. It was not modified and was not upgraded.",
+                    existing.version
+                ),
+            ));
+        }
+        let newer_installed = newest.filter(|n| *n > existing.version);
+        return Ok(Target { major: existing.version, create: false, newer_installed });
+    }
+    match newest {
+        Some(major) => Ok(Target { major, create: true, newer_installed: None }),
+        None if installed.is_empty() => Err(SetupError::new(ErrorCode::DbServerMissing, format!("PostgreSQL {PG_MIN_MAJOR} or newer is not installed."))),
+        None => Err(SetupError::new(
+            ErrorCode::DbServerTooOld,
+            format!("only PostgreSQL {installed:?} is installed; CFA4 requires {PG_MIN_MAJOR} or newer. The server was not touched."),
+        )),
+    }
 }
 
 fn list_clusters() -> Result<Vec<Cluster>, SetupError> {
@@ -191,16 +250,6 @@ pub(crate) fn parse_clusters(text: &str) -> Result<Vec<Cluster>, SetupError> {
         }
     }
     Ok(out)
-}
-
-fn reject_foreign_cfa4(rows: &[Cluster]) -> Result<(), SetupError> {
-    if let Some(other) = rows.iter().find(|c| c.name == CLUSTER && c.version != PG_MAJOR) {
-        return Err(SetupError::new(
-            ErrorCode::DbClusterOldMajor,
-            format!("the cfa4 cluster is PostgreSQL {}; CFA4 requires {PG_MAJOR}. It was not modified and was not upgraded.", other.version),
-        ));
-    }
-    Ok(())
 }
 
 pub(crate) fn render_hba() -> String {
@@ -444,11 +493,35 @@ Ver Cluster Port Status Owner    Data directory              Log file
         assert_eq!(rows[0].name, "main");
         assert!(rows[0].online);
         assert_eq!((rows[1].name.as_str(), rows[1].port, rows[1].online), ("cfa4", 5433, false));
-        let old = "16  cfa4    5434 online postgres /var/lib/postgresql/16/cfa4 /var/log/x\n";
-        let rows = parse_clusters(old).unwrap();
-        let err = reject_foreign_cfa4(&rows).unwrap_err();
-        assert_eq!(err.code, ErrorCode::DbClusterOldMajor);
         assert!(parse_clusters("18  cfa4    0 online postgres /x /y\n").is_err());
         assert!(parse_clusters("nope\n").is_err());
+    }
+
+    fn cluster(version: u32, name: &str) -> Cluster {
+        Cluster { version, name: name.to_owned(), port: 5433, online: true }
+    }
+
+    #[test]
+    fn the_newest_major_from_18_up_is_chosen_for_a_new_cluster() {
+        let target = plan_target(&[16, 18, 19], &[cluster(16, "main")]).unwrap();
+        assert_eq!(target, Target { major: 19, create: true, newer_installed: None });
+        let target = plan_target(&[18], &[]).unwrap();
+        assert_eq!((target.major, target.create), (18, true));
+    }
+
+    #[test]
+    fn an_existing_cfa4_cluster_on_any_major_from_18_up_is_reused_and_not_upgraded() {
+        let target = plan_target(&[18, 19], &[cluster(18, "cfa4")]).unwrap();
+        assert_eq!(target, Target { major: 18, create: false, newer_installed: Some(19) });
+        let target = plan_target(&[19], &[cluster(19, "cfa4")]).unwrap();
+        assert_eq!(target, Target { major: 19, create: false, newer_installed: None });
+    }
+
+    #[test]
+    fn too_old_or_missing_servers_are_reported_without_touching_anything() {
+        assert_eq!(plan_target(&[16, 17], &[]).unwrap_err().code, ErrorCode::DbServerTooOld);
+        assert_eq!(plan_target(&[], &[]).unwrap_err().code, ErrorCode::DbServerMissing);
+        let err = plan_target(&[18], &[cluster(16, "cfa4")]).unwrap_err();
+        assert_eq!(err.code, ErrorCode::DbClusterOldMajor);
     }
 }
