@@ -1302,6 +1302,7 @@ version = "0.10.0"
 dependencies = [
  "llmfit-core",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
