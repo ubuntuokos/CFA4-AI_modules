@@ -1,0 +1,21 @@
+[package]
+name = "cfa4-spatial"
+description = "CFA4 spatial operations (layer L2): detection filtering, NMS, tiling, zones and lines, and accuracy metrics on the cfa4-spatial-model contract; deterministic, no I/O"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-geom = { workspace = true }
+cfa4-objtrack = { workspace = true }
+cfa4-spatial-model = { workspace = true }
+cfa4-time = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
