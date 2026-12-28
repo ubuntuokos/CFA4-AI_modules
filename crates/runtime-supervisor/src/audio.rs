@@ -14,11 +14,8 @@ use std::{
 use serde_json::{Value, json};
 
 use crate::SupervisorError;
+use crate::floor::AiHardwareFloor;
 
-/// 12 GiB VRAM floor (U5).
-pub const AI_VRAM_FLOOR_BYTES: u64 = 12 * 1024 * 1024 * 1024;
-/// 16 GiB RAM floor (U5).
-pub const AI_RAM_FLOOR_BYTES: u64 = 16 * 1024 * 1024 * 1024;
 const PROTOCOL: u32 = 1;
 const MAX_LINE: usize = 1024 * 1024;
 
@@ -30,16 +27,14 @@ pub struct HardwareFloor {
 }
 
 impl HardwareFloor {
-    /// Refuses AI below the floor. Tests inject a snapshot.
+    /// Refuses AI below the live floor. Tests inject a snapshot.
     pub fn admit(self) -> Result<(), SupervisorError> {
-        if self.ram_bytes < AI_RAM_FLOOR_BYTES {
-            return Err(SupervisorError::Config(format!("AI hardware floor: RAM {} < {}", self.ram_bytes, AI_RAM_FLOOR_BYTES)));
-        }
-        match self.vram_bytes {
-            Some(v) if v >= AI_VRAM_FLOOR_BYTES => Ok(()),
-            Some(v) => Err(SupervisorError::Config(format!("AI hardware floor: VRAM {v} < {AI_VRAM_FLOOR_BYTES}"))),
-            None => Err(SupervisorError::Config("AI hardware floor: VRAM is not measurable".into())),
-        }
+        self.admit_with(AiHardwareFloor::current()?)
+    }
+
+    /// Refuses AI below `floor`. Tests inject both the snapshot and the floor.
+    pub fn admit_with(self, floor: AiHardwareFloor) -> Result<(), SupervisorError> {
+        floor.check(self.ram_bytes, self.vram_bytes)
     }
 }
 

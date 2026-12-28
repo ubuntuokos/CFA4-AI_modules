@@ -756,7 +756,14 @@ mod tests {
     /// menus-only.
     fn core_menu_labels() -> Vec<String> {
         let (entries, _) = catalog::parse_entries(catalog_file!("uk"));
-        entries.into_iter().map(|(_, en, _)| en).collect()
+        // context rows are Qt-only strings (`skills.error`, `export.summary`), not menu labels
+        entries.into_iter().filter(|(ctx, _, _)| ctx.is_empty()).map(|(_, en, _)| en).collect()
+    }
+
+    /// Does the Spanish catalog have the same row? A plain row needs a plain Spanish one; a row with a
+    /// context (Qt-only strings) needs the Spanish row with that context.
+    fn has_spanish_counterpart(ctx: &str, en: &str) -> bool {
+        if ctx.is_empty() { Language::Es.has(en) } else { Language::Es.catalog().and_then(|c| c.contextual(ctx, en)).is_some() }
     }
 
     /// Brazilian Portuguese covers the whole interface (the Spanish catalog's entries), but, like Japanese and French, the tests require only the menus, so
@@ -767,7 +774,7 @@ mod tests {
         let (entries, errors) = catalog::parse_entries(catalog_file!("pt-br"));
         assert!(errors.is_empty(), "{errors:?}");
         for (ctx, en, _) in &entries {
-            assert!(ctx.is_empty() && Language::Es.has(en), "Portuguese entry without a Spanish one: {ctx:?} {en:?}");
+            assert!(has_spanish_counterpart(ctx, en), "Portuguese entry without a Spanish one: {ctx:?} {en:?}");
         }
         let app = crate::Cfa4App::new(cfa4_engine::Session::default());
         let mut missing: Vec<String> = Vec::new();
@@ -1429,7 +1436,7 @@ mod tests {
         let (entries, errors) = catalog::parse_entries(catalog_file!("de"));
         assert!(errors.is_empty(), "{errors:?}");
         for (ctx, en, _) in &entries {
-            assert!(ctx.is_empty() && Language::Es.has(en), "German entry without a Spanish one: {ctx:?} {en:?}");
+            assert!(has_spanish_counterpart(ctx, en), "German entry without a Spanish one: {ctx:?} {en:?}");
         }
         for en in core_menu_labels() {
             assert!(Language::De.has(&en), "missing German menu label: {en}");
@@ -1465,7 +1472,7 @@ mod tests {
         let (entries, errors) = catalog::parse_entries(catalog_file!("fr"));
         assert!(errors.is_empty(), "{errors:?}");
         for (ctx, en, _) in &entries {
-            assert!(ctx.is_empty() && Language::Es.has(en), "French entry without a Spanish one: {ctx:?} {en:?}");
+            assert!(has_spanish_counterpart(ctx, en), "French entry without a Spanish one: {ctx:?} {en:?}");
         }
         for en in core_menu_labels() {
             assert!(Language::Fr.has(&en), "missing French menu label: {en}");
@@ -1491,7 +1498,7 @@ mod tests {
         let (entries, errors) = catalog::parse_entries(catalog_file!("ko"));
         assert!(errors.is_empty(), "{errors:?}");
         for (ctx, en, _) in &entries {
-            assert!(ctx.is_empty() && Language::Es.has(en), "Korean entry without a Spanish one: {ctx:?} {en:?}");
+            assert!(has_spanish_counterpart(ctx, en), "Korean entry without a Spanish one: {ctx:?} {en:?}");
         }
         for en in core_menu_labels() {
             assert!(Language::Ko.has(&en), "missing Korean menu label: {en}");
@@ -1541,10 +1548,9 @@ mod tests {
         let (entries, errors) = catalog::parse_entries(catalog_file!("id"));
         assert!(errors.is_empty(), "{errors:?}");
         for (ctx, en, _) in &entries {
-            assert!(ctx.is_empty() && Language::Es.has(en), "Indonesian entry without a Spanish one: {ctx:?} {en:?}");
+            assert!(has_spanish_counterpart(ctx, en), "Indonesian entry without a Spanish one: {ctx:?} {en:?}");
         }
-        let (core, _) = catalog::parse_entries(catalog_file!("uk"));
-        for (_, en, _) in core {
+        for en in core_menu_labels() {
             assert!(Language::Id.has(&en), "missing Indonesian menu label: {en}");
         }
         for en in crate::menus::MENUS.into_iter().chain(["Audio"]) {
@@ -1570,10 +1576,9 @@ mod tests {
         let (entries, errors) = catalog::parse_entries(catalog_file!("it"));
         assert!(errors.is_empty(), "{errors:?}");
         for (ctx, en, _) in &entries {
-            assert!(ctx.is_empty() && Language::Es.has(en), "Italian entry without a Spanish one: {ctx:?} {en:?}");
+            assert!(has_spanish_counterpart(ctx, en), "Italian entry without a Spanish one: {ctx:?} {en:?}");
         }
-        let (core, _) = catalog::parse_entries(catalog_file!("uk"));
-        for (_, en, _) in core {
+        for en in core_menu_labels() {
             assert!(Language::It.has(&en), "missing Italian menu label: {en}");
         }
         for en in crate::menus::MENUS.into_iter().chain(["Audio"]) {
@@ -1637,7 +1642,7 @@ mod tests {
         assert!(errors.is_empty(), "{errors:?}");
         assert!(entries.len() > 100, "{}", entries.len());
         for (ctx, en, gb) in &entries {
-            assert!(ctx.is_empty() && Language::Es.has(en), "British entry for a string the interface does not have: {en:?}");
+            assert!(has_spanish_counterpart(ctx, en), "British entry for a string the interface does not have: {en:?}");
             assert_ne!(en, gb, "a British entry that changes nothing");
         }
         let (australian, errors) = catalog::parse_entries(catalog_file!("en-au"));

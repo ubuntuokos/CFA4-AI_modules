@@ -33,6 +33,7 @@ pub const HUMAN_ONLY: &[&str] = &[
     "expr.revoke",
     "cameraAi.approve",
     "cameraAi.reject",
+    "cameraAi.acceptLicense",
     "models.license.accept",
     "models.license.revoke",
     // editor ADR 0017, amendment 1: what widens, or erases the record of, the skills an agent may load
@@ -148,8 +149,16 @@ mod tests {
     #[test]
     fn unknown_and_human_only_tools_are_refused() {
         let mut s = Session::default();
-        for tool in ["no.such.command", "expr.approve", "expr.revoke", "cameraAi.approve", "cameraAi.reject", "models.license.accept", "models.license.revoke"]
-        {
+        for tool in [
+            "no.such.command",
+            "expr.approve",
+            "expr.revoke",
+            "cameraAi.approve",
+            "cameraAi.reject",
+            "cameraAi.acceptLicense",
+            "models.license.accept",
+            "models.license.revoke",
+        ] {
             let r = run(&mut s, tool, &json!({}), true);
             assert!(!r.ok, "{tool}");
             assert!(r.error.as_deref().is_some_and(|e| e.starts_with(TOOL_DENIED)), "{tool}: {r:?}");
@@ -159,6 +168,7 @@ mod tests {
             is_human_only("expr.approve")
                 && is_human_only("expr.revoke")
                 && is_human_only("cameraAi.approve")
+                && is_human_only("cameraAi.acceptLicense")
                 && is_human_only("models.license.accept")
                 && is_human_only("models.license.revoke")
                 && !is_human_only("models.license.status")

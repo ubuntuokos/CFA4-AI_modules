@@ -31,7 +31,7 @@
 ## FFmpeg
 
 - **Minimális verzió:** a `packaging/ffmpeg-version.env` `CFA4_FFMPEG_MIN_VERSION` értéke (a verzió egyetlen helye,
-  [CFA4-FFMPEG-9.1-001](../plans/CFA4-FFMPEG-9.1-001.md) R1). Régebbi FFmpeg-et a háttér nem fogad el; a `probe()` ezt
+  [CFA4-FFMPEG-9.1-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FFMPEG-9.1-001.md) R1). Régebbi FFmpeg-et a háttér nem fogad el; a `probe()` ezt
   futáskor ellenőrzi és jelenti.
 - **Licenc:** csak GPL-3-mal kompatibilis build (`--enable-gpl --enable-version3`), **soha**
   `--enable-nonfree`, és nem kerülhet bele GPL-3-mal össze nem férő külső könyvtár (pl.

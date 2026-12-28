@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MAP = ROOT / "docs" / "ai" / "capability-map.toml"
 CSV_FILE = ROOT / "docs" / "ai" / "hang-besorolas.csv"
 ID = re.compile(r"^AU-\d{3}$")
-ALIAS = re.compile(r"^[a-z][a-z0-9]*(\.[a-z0-9]+)+$")
+ALIAS = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
 LITERAL = re.compile(r'capability: "([a-z0-9_.]+)"')
 
 
@@ -67,6 +67,12 @@ def test_every_capability_has_an_alias_and_a_note() -> None:
 def _unmapped(source: str) -> list[str]:
     known = set(_all_aliases())
     return sorted(set(LITERAL.findall(source)) - known)
+
+
+def test_camera_aliases_are_listed_as_non_audio() -> None:
+    aliases = set(_map()["non_audio"]["aliases"])
+    for name in ("camera.motion", "camera.lens", "camera.virtual_match", "camera.scene", "camera.production"):
+        assert name in aliases, f"{name} is missing from capability-map.toml [non_audio]"
 
 
 def test_every_capability_name_used_in_ai_jobs_is_mapped() -> None:

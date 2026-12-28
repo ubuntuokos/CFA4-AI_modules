@@ -107,6 +107,7 @@ impl<S: crate::deblock::Lanes> SliceDecoder<'_, S> {
         let mut bottom_skip = None;
         loop {
             ensure!(addr < total, "macroblock address {addr} out of range");
+            self.pic.reserve_mbs(1)?;
             let top = mbaff && addr.is_multiple_of(2);
             if top {
                 // until mb_field_decoding_flag is decoded, the inferred value applies (7.4.4)

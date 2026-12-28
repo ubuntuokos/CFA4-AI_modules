@@ -26,4 +26,4 @@ note = "Beszédgenerálás (Piper); a hangonkénti és nyelvenkénti változat a
 # Nem hangfunkció: a médiaelemző és -szállító feladatok neve. Ezeknek nincs AU-azonosítójuk;
 # az SDK-azonosító hozzárendelése külön döntés, addig itt vannak nyilvántartva.
 [non_audio]
-aliases = ["media.summary", "media.delivery", "media.asset.analyze", "media.asset.inspect"]
+aliases = ["media.summary", "media.delivery", "media.asset.analyze", "media.asset.inspect", "camera.motion", "camera.lens", "camera.virtual_match", "camera.scene", "camera.production"]

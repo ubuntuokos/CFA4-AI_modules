@@ -5251,7 +5251,7 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Production Intelligence	Gyártási intelligencia
 	Capability	Képesség
 	Enable AI model path	MI-modellút engedélyezése
-	CPU fallback is always available. Models are never downloaded automatically.	A CPU-tartalék mindig elérhető. A modellek soha nem töltődnek le automatikusan.
+	AI requires a local model and a GPU. Classical analysis runs only with AI disabled. Models are never downloaded automatically.	A MI helyi modellt és GPU-t igényel. A klasszikus elemzés csak kikapcsolt MI mellett fut. A modellek soha nem töltődnek le automatikusan.
 	Rationale	Indoklás
 	Approve	Jóváhagyás
 	Suggestion pending approval ({path}).	A javaslat jóváhagyásra vár ({path}).
@@ -5263,3 +5263,32 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Update available	Frissítés érhető el
 	Incompatible	Nem kompatibilis
 	Retired	Kivezetve
+# H-23 gap fill (machine pre-translation, no native review yet; see deferred-physical-tests.md)
+	An exact copy of this package is kept first, in {snapshot}, with a hash manifest and a repair log. 	Először ennek a csomagnak egy pontos másolata kerül a {snapshot} mappába, hash-jegyzékkel és javítási naplóval. 
+	Feature Selector	Funkcióválasztó
+	Feature Selector…	Funkcióválasztó…
+	Language tag (empty: any):	Nyelvi címke (üres: bármelyik):
+	Pin	Rögzítés
+	Exclude	Tiltás
+	Clear choices	Választások törlése
+	Manifest files left out: {n}	Kihagyott manifestfájlok: {n}
+	No features are installed yet.	Még nincs telepített funkció.
+	Would run: {name}	Ez futna: {name}
+	Nothing can run now; the list says why.	Most semmi nem tud futni; a lista megmondja, miért.
+	Can run now	Most futtatható
+	Excluded by you	Ön letiltotta
+	Does not cover the language	Nem fedi a nyelvet
+	Another one is pinned	Másik van rögzítve
+	The model is blocked	A modell zárolva van
+	The model terms are not accepted yet	A modell feltételei még nincsenek elfogadva
+	The model is not downloaded	A modell nincs letöltve
+	No validated way to run it	Nincs ellenőrzött futtatási útja
+	The run settings in its manifest are invalid	A manifest futtatási beállításai érvénytelenek
+	Does not fit this machine	Nem fér el ezen a gépen
+	Would wait for free resources	Szabad erőforrásra várna
+	Needs your approval	Az Ön jóváhagyása szükséges
+	Needs your approval after a failure	Hiba után az Ön jóváhagyása szükséges
+	The model licence is unknown or unclear. You can accept it once; this is a warning, not a prohibition.	A modell licence ismeretlen vagy nem egyértelmű. Egyszer elfogadhatod; ez figyelmeztetés, nem tiltás.
+	Accept model licence	Modell-licenc elfogadása
+	Model licence accepted. Analysis continues with a warning.	A modell licence elfogadva. Az elemzés figyelmeztetéssel folytatódik.
+	Suggestion pending approval ({path}). Licence warning remains.	A javaslat jóváhagyásra vár ({path}). A licencfigyelmeztetés megmarad.

@@ -2,7 +2,10 @@
 
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, time::Duration};
 
-use cfa4_runtime_supervisor::{AudioWorkerConfig, HardwareFloor, RunningAudioWorker, SupervisorError, restart_audio_worker, start_audio_worker as start_once};
+use cfa4_runtime_supervisor::{
+    AI_RAM_FLOOR_BYTES, AI_VRAM_FLOOR_BYTES, AudioWorkerConfig, HardwareFloor, RunningAudioWorker, SupervisorError, restart_audio_worker,
+    start_audio_worker as start_once,
+};
 
 /// Retries a spawn that lost the ETXTBSY race ("Text file busy") against a freshly written mock script.
 fn start_audio_worker(cfg: &AudioWorkerConfig) -> Result<RunningAudioWorker, SupervisorError> {
@@ -60,7 +63,7 @@ for line in sys.stdin:
 }
 
 fn floor_ok() -> HardwareFloor {
-    HardwareFloor { ram_bytes: 16 * 1024 * 1024 * 1024, vram_bytes: Some(12 * 1024 * 1024 * 1024) }
+    HardwareFloor { ram_bytes: AI_RAM_FLOOR_BYTES, vram_bytes: Some(AI_VRAM_FLOOR_BYTES) }
 }
 
 fn config(d: &std::path::Path) -> AudioWorkerConfig {
@@ -93,7 +96,7 @@ fn starts_runs_and_cancels() {
 fn floor_below_u5_is_refused() {
     let d = dir("floor");
     let mut cfg = config(&d);
-    cfg.hardware = HardwareFloor { ram_bytes: 8 * 1024 * 1024 * 1024, vram_bytes: Some(12 * 1024 * 1024 * 1024) };
+    cfg.hardware = HardwareFloor { ram_bytes: 8 * 1024 * 1024 * 1024, vram_bytes: Some(AI_VRAM_FLOOR_BYTES) };
     assert!(start_audio_worker(&cfg).is_err());
 }
 

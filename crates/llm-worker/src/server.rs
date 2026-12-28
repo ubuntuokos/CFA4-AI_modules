@@ -139,10 +139,11 @@ impl Backend for LlamaServerBackend {
             Device::Cpu => ("0", String::new()),
             Device::Gpu(i) => ("999", i.to_string()),
         };
+        let gpu = matches!(device, Device::Gpu(_));
         let mut cmd = match &c.launcher {
             Some(launcher) => {
                 let mut cmd = Command::new(launcher);
-                cmd.args(confine::launcher_args(&EnginePaths { model: model.clone(), socket_dir: dir.clone(), binary: c.binary.clone() }));
+                cmd.args(confine::launcher_args(&EnginePaths { model: model.clone(), socket_dir: dir.clone(), binary: c.binary.clone(), gpu }));
                 cmd
             }
             None => Command::new(&c.binary),

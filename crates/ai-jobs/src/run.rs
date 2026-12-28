@@ -30,6 +30,7 @@ use tokio_util::sync::CancellationToken;
 use crate::agent::{AgentManifest, AgentStage};
 use crate::approval::{ApprovalDecision, ApprovalPort, ApprovalRequest, ApprovalStatus};
 use crate::audit::AuditChain;
+use crate::cpu_policy::{Admission, CpuDecision, TaskClassPolicy};
 use crate::error::AiJobsError;
 use crate::job::AiJobSpec;
 use crate::step::{Step, ToolCall, ToolResult};
@@ -67,12 +68,15 @@ pub enum RunOutcome {
     Finished { steps: u64, output: InferenceOutput },
     /// Cancelled at a step boundary; the last finished step's checkpoint stays.
     Cancelled { steps: u64 },
+    /// GPU-bound operation class without an eligible accelerator (AC-08): the job waits in the
+    /// queue, nothing ran and no checkpoint was written. `reason` names the class.
+    Queued { reason: String },
 }
 
 /// Runs one AI job to its end (or to its limit or cancellation), writing every finished step,
-/// checkpoint and audit event to `journal`.
-///
-/// `now_ms` is the caller's clock in UTC milliseconds; `start_ms` came from the same clock.
+/// checkpoint and audit event to `journal`, under the default class policy (text is allowed on
+/// the CPU: D4). `now_ms` is the caller's clock in UTC milliseconds; `start_ms` came from the
+/// same clock.
 pub async fn run_job(
     runtime: &dyn InferenceRuntime,
     tools: &dyn ToolHost,
@@ -81,6 +85,35 @@ pub async fn run_job(
     cancel: CancellationToken,
     now_ms: &(dyn Fn() -> u64 + Send + Sync),
 ) -> Result<RunOutcome, AiJobsError> {
+    run_job_with_policy(runtime, &TaskClassPolicy::default_policy(), tools, journal, input, true, cancel, now_ms).await
+}
+
+/// Runs one AI job under `policy` (CFA4-MODEL-RUNTIME-MANAGER-001 MR-04, AC-08). The CPU-policy
+/// gate runs before any checkpoint and before any runtime submit:
+/// - [`Admission::Queued`]: the job waits in the queue ([`RunOutcome::Queued`] with the reason),
+///   no checkpoint is written and nothing is submitted,
+/// - refusal: [`AiJobsError::CpuProhibited`] (`AIJOB_CPU_PROHIBITED`), nothing is submitted,
+/// - CPU decision: the requests go with `DevicePreference::CpuOnly`; accelerator: as given.
+///
+/// `now_ms` is the caller's clock in UTC milliseconds; `start_ms` came from the same clock.
+pub async fn run_job_with_policy(
+    runtime: &dyn InferenceRuntime,
+    policy: &TaskClassPolicy,
+    tools: &dyn ToolHost,
+    journal: &mut dyn JobJournal,
+    input: RunInput<'_>,
+    queue_allowed: bool,
+    cancel: CancellationToken,
+    now_ms: &(dyn Fn() -> u64 + Send + Sync),
+) -> Result<RunOutcome, AiJobsError> {
+    if cancel.is_cancelled() {
+        return Ok(RunOutcome::Cancelled { steps: 0 });
+    }
+    let device_preference = match policy.admit(runtime, &InferenceTask::ChatCompletion, queue_allowed).await? {
+        Admission::Queued { reason } => return Ok(RunOutcome::Queued { reason }),
+        Admission::Run { decision: CpuDecision::Cpu { .. } } => DevicePreference::CpuOnly,
+        Admission::Run { .. } => DevicePreference::Auto,
+    };
     let task_id = input.job.task_id.as_str();
     let manifest = input.manifest;
     let limits = &manifest.limits;
@@ -117,7 +150,7 @@ pub async fn run_job(
         if remaining == 0 {
             return Err(AiJobsError::OutputBudget);
         }
-        let request = inference_request(task_id, manifest, &observation, input.stream, remaining, deadline);
+        let request = inference_request(task_id, manifest, &observation, input.stream, remaining, deadline, device_preference.clone());
         let response = match call_runtime(runtime, request, input.stream, &cancel).await {
             Ok(response) => response,
             Err(_) if cancel.is_cancelled() => return Ok(RunOutcome::Cancelled { steps }),
@@ -209,7 +242,15 @@ pub async fn run_job(
     }
 }
 
-fn inference_request(task_id: &str, manifest: &AgentManifest, observation: &str, stream: bool, remaining_tokens: u64, deadline: u64) -> InferenceRequest {
+fn inference_request(
+    task_id: &str,
+    manifest: &AgentManifest,
+    observation: &str,
+    stream: bool,
+    remaining_tokens: u64,
+    deadline: u64,
+    device_preference: DevicePreference,
+) -> InferenceRequest {
     InferenceRequest {
         job_id: task_id.to_owned(),
         model_id: manifest.model.clone(),
@@ -229,7 +270,7 @@ fn inference_request(task_id: &str, manifest: &AgentManifest, observation: &str,
             stream,
             structured_output_schema: None,
         },
-        device_preference: DevicePreference::Auto,
+        device_preference,
         resource_policy: ResourcePolicy::Background,
         deadline_ms: Some(deadline),
         trace_id: task_id.to_owned(),
@@ -372,6 +413,7 @@ mod tests {
         script: Mutex<VecDeque<Result<InferenceResponse, RuntimeError>>>,
         submits: AtomicUsize,
         streams: AtomicUsize,
+        preferences: Mutex<Vec<DevicePreference>>,
         cancelled_jobs: Mutex<Vec<JobId>>,
         cancel_during_submit: Option<CancellationToken>,
         cancel_after: usize,
@@ -384,6 +426,7 @@ mod tests {
                 script: Mutex::new(script.into()),
                 submits: AtomicUsize::new(0),
                 streams: AtomicUsize::new(0),
+                preferences: Mutex::new(Vec::new()),
                 cancelled_jobs: Mutex::new(Vec::new()),
                 cancel_during_submit: None,
                 cancel_after: 1,
@@ -391,7 +434,10 @@ mod tests {
             }
         }
 
-        fn next(&self, stream: bool) -> Result<InferenceResponse, RuntimeError> {
+        fn next(&self, stream: bool, request: &InferenceRequest) -> Result<InferenceResponse, RuntimeError> {
+            if let Ok(mut preferences) = self.preferences.lock() {
+                preferences.push(request.device_preference.clone());
+            }
             if stream {
                 self.streams.fetch_add(1, Ordering::SeqCst);
             } else {
@@ -444,12 +490,12 @@ mod tests {
         async fn unload_model(&self, _model_id: &ModelId) -> Result<(), RuntimeError> {
             Ok(())
         }
-        async fn submit(&self, _request: InferenceRequest, _cancel: CancellationToken) -> Result<InferenceResponse, RuntimeError> {
-            self.next(false)
+        async fn submit(&self, request: InferenceRequest, _cancel: CancellationToken) -> Result<InferenceResponse, RuntimeError> {
+            self.next(false, &request)
         }
-        async fn submit_stream(&self, _request: InferenceRequest, _cancel: CancellationToken) -> Result<InferenceStream, RuntimeError> {
+        async fn submit_stream(&self, request: InferenceRequest, _cancel: CancellationToken) -> Result<InferenceStream, RuntimeError> {
             let (tx, rx) = tokio::sync::mpsc::channel(8);
-            match self.next(true) {
+            match self.next(true, &request) {
                 Ok(response) => {
                     let content = output_text(&response.output);
                     let _ = tx.try_send(Ok(InferenceChunk::Text { delta: content }));
@@ -921,6 +967,47 @@ mod tests {
         assert_eq!(outcome, RunOutcome::Cancelled { steps: 0 });
         assert!(tools.calls.lock().unwrap_or_else(|e| e.into_inner()).is_empty());
         assert!(journal.events.is_empty());
+    }
+
+    /// AC-08 on the run_job path: a class prohibited from CPU use, with a CPU-only runtime
+    /// (ScriptRuntime reports no accelerator), is queued or refused and never submits anything.
+    #[tokio::test]
+    async fn a_prohibited_class_is_queued_or_refused_on_the_run_job_path() {
+        use crate::cpu_policy::{CpuInference, OperationClass};
+        let job = job();
+        let manifest = make_manifest(&[], 5, 60_000, 0, 1_000);
+        let clock = Clock::fixed(1_000);
+        let now = || clock.now();
+        let mut policy = TaskClassPolicy::default_policy();
+        policy.set(OperationClass::Text, CpuInference::Prohibited);
+        // Background job: it waits in the queue, no checkpoint, nothing submitted.
+        let rt = ScriptRuntime::new(vec![Ok(text("done", FinishReason::Completed, Some(1)))]);
+        let tools = FakeTools::ok();
+        let mut journal = RecordingJournal::default();
+        let outcome =
+            run_job_with_policy(&rt, &policy, &tools, &mut journal, input(&job, &manifest, false), true, CancellationToken::new(), &now).await.unwrap();
+        match outcome {
+            RunOutcome::Queued { reason } => assert!(reason.contains("text") && reason.contains("GPU-bound"), "{reason}"),
+            other => panic!("expected queued, got {other:?}"),
+        }
+        assert!(journal.checkpoints.is_empty(), "a queued job writes no checkpoint");
+        assert!(journal.steps.is_empty());
+        assert_eq!(rt.submits.load(Ordering::SeqCst), 0, "nothing was submitted");
+        // Not allowed to wait: refused with the stable code, nothing submitted, no checkpoint.
+        let rt = ScriptRuntime::new(vec![Ok(text("done", FinishReason::Completed, Some(1)))]);
+        let mut journal = RecordingJournal::default();
+        let error =
+            run_job_with_policy(&rt, &policy, &tools, &mut journal, input(&job, &manifest, false), false, CancellationToken::new(), &now).await.unwrap_err();
+        assert_eq!(error.code(), "AIJOB_CPU_PROHIBITED", "{error}");
+        assert!(error.to_string().contains("text"), "{error}");
+        assert!(journal.checkpoints.is_empty());
+        assert_eq!(rt.submits.load(Ordering::SeqCst), 0);
+        // Default policy: the text class is allowed on the CPU, the request asks for CpuOnly.
+        let rt = ScriptRuntime::new(vec![Ok(text("done", FinishReason::Completed, Some(1)))]);
+        let mut journal = RecordingJournal::default();
+        let outcome = run(&rt, &tools, &mut journal, &job, &manifest, false, CancellationToken::new(), &now).await.unwrap();
+        assert!(matches!(outcome, RunOutcome::Finished { steps: 1, .. }), "{outcome:?}");
+        assert_eq!(*rt.preferences.lock().unwrap_or_else(|e| e.into_inner()), vec![DevicePreference::CpuOnly]);
     }
 
     #[tokio::test]

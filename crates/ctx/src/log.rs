@@ -309,6 +309,20 @@ impl CtxBackend for MemoryCtxLog {
     }
 }
 
+/// A UUIDv7 string: 48 bits of `ts_ms`, the low 12 bits of `counter` (so entries of one millisecond
+/// keep their order), and 62 bits taken from a hash of all three inputs. The caller keeps `counter`
+/// rising within a process and picks a `salt` that differs between processes.
+pub fn uuid_v7(ts_ms: u64, counter: u64, salt: u64) -> String {
+    let mut h = Sha256::new();
+    h.update(ts_ms.to_be_bytes());
+    h.update(counter.to_be_bytes());
+    h.update(salt.to_be_bytes());
+    let d = h.finalize();
+    let tail = d.first_chunk::<8>().map_or(0, |b| u64::from_be_bytes(*b)) & 0x3fff_ffff_ffff_ffff | 0x8000_0000_0000_0000;
+    let (time, rand_a) = (ts_ms & 0xffff_ffff_ffff, counter & 0xfff);
+    format!("{:08x}-{:04x}-7{:03x}-{:04x}-{:012x}", time >> 16, time & 0xffff, rand_a, tail >> 48, tail & 0xffff_ffff_ffff)
+}
+
 /// Lowercase and without accents, like the PostgreSQL `ctx.fold` (`lower(unaccent(..))`).
 pub fn fold(s: &str) -> String {
     s.chars()
@@ -526,6 +540,21 @@ mod tests {
         assert_eq!(log.record(entry("c", 3, "t", "b")), Err(LogError::Full));
         let s = log.stats("/p/a.fcproj").expect("stats");
         assert_eq!((s.entries, s.dropped), (2, 1));
+    }
+
+    #[test]
+    fn a_uuid_v7_has_its_version_and_variant_and_sorts_by_time_then_counter() {
+        let a = uuid_v7(1_700_000_000_000, 1, 9);
+        let b = uuid_v7(1_700_000_000_000, 2, 9);
+        let c = uuid_v7(1_700_000_000_001, 0, 9);
+        for u in [&a, &b, &c] {
+            assert_eq!(u.len(), 36);
+            assert_eq!(u.as_bytes().get(14), Some(&b'7'), "{u}");
+            assert!(matches!(u.as_bytes().get(19), Some(b'8' | b'9' | b'a' | b'b')), "{u}");
+        }
+        assert!(a < b && b < c);
+        assert_ne!(uuid_v7(5, 1, 1), uuid_v7(5, 1, 2), "another process, another id");
+        assert_eq!(uuid_v7(u64::MAX, u64::MAX, u64::MAX).len(), 36, "any input is fine");
     }
 
     #[test]

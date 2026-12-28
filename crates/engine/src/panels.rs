@@ -70,11 +70,26 @@ pub struct EventLog {
     next: u64,
     /// Jobs already reported: id → finished.
     jobs: BTreeMap<u64, bool>,
+    /// Whether new entries are also queued for the work log ([`Session::flush_ctx`](crate::Session)).
+    pub(crate) collect: bool,
+    pending: Vec<Pending>,
+}
+
+/// A new entry on its way to the work log.
+#[derive(Clone, Debug)]
+pub struct Pending {
+    pub level: Level,
+    pub source: String,
+    pub message: String,
+    pub time_ms: u64,
 }
 
 fn now_ms() -> u64 {
     web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
+
+/// Entries held for the work log between two flushes; more are dropped.
+const PENDING_LIMIT: usize = 256;
 
 impl EventLog {
     pub const LIMIT: usize = 1000;
@@ -92,6 +107,9 @@ impl EventLog {
             return;
         }
         self.next += 1;
+        if self.collect && self.pending.len() < PENDING_LIMIT {
+            self.pending.push(Pending { level, source: source.to_string(), message: message.clone(), time_ms: t });
+        }
         self.entries.push_back(LogEntry { id: self.next, level, source: source.to_string(), message, count: 1, time_ms: t });
         while self.entries.len() > Self::LIMIT {
             self.entries.pop_front();
@@ -99,6 +117,10 @@ impl EventLog {
     }
     pub fn clear(&mut self) {
         self.entries.clear();
+    }
+    /// The entries made since the last call that the work log has not seen yet.
+    pub(crate) fn take_pending(&mut self) -> Vec<Pending> {
+        std::mem::take(&mut self.pending)
     }
     pub fn count(&self, level: Level) -> usize {
         self.entries.iter().filter(|e| e.level == level).count()

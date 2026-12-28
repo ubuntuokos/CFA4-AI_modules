@@ -1,7 +1,7 @@
 # ADR 0010 – AV2 külső dekóder bekötése (A vonal)
 
 **Dátum:** 2026-11-11 · **Állapot:** elfogadva (a tulajdonos, `ubuntuokos` jóváhagyta 2026-11-11) ·
-**Kapcsolódik:** [AV2 terv v1.2](../plans/AV2-CODEC-PLAN-2026-10-29.md) III. fejezet és X. fejezet 2. PR,
+**Kapcsolódik:** [AV2 terv v1.2](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/AV2-CODEC-PLAN-2026-10-29.md) III. fejezet és X. fejezet 2. PR,
 [AV2-00 audit](../audit/AV2-00-AUDIT-2026-10-30.md),
 [ADR 0001](0001-platform-ffi.md) (FFI), [ADR 0004](ADR-0004-compute-routing.md) (`cfa4-route`),
 [ADR 0005](ADR-0005-media-backends.md) (kiegészítő médiahátterek)

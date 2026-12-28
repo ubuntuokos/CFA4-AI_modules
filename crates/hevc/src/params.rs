@@ -273,7 +273,7 @@ impl ScalingList {
             while m < 6 {
                 let coef_num = if size == 0 { 16 } else { 64 };
                 if !r.read_flag()? {
-                    let delta = r.read_ue()? as usize * step;
+                    let delta = (r.read_ue()? as usize).saturating_mul(step);
                     ensure!(delta <= m, "scaling_list_pred_matrix_id_delta out of range");
                     if delta == 0 {
                         // default list
@@ -363,12 +363,13 @@ impl StRps {
     pub fn parse(r: &mut BitReader<'_>, idx: usize, sets: &[StRps], num_sets: usize) -> Result<StRps> {
         let inter = if idx != 0 { r.read_flag()? } else { false };
         if inter {
-            let delta_idx = if idx == num_sets { r.read_ue()? as usize + 1 } else { 1 };
+            let delta_idx = if idx == num_sets { (r.read_ue()? as usize).saturating_add(1) } else { 1 };
             ensure!(delta_idx <= idx, "delta_idx_minus1 out of range");
             let rf = &sets[idx - delta_idx];
             let sign = r.read_flag()?;
-            let abs = r.read_ue()? as i32 + 1;
+            let abs = r.read_ue()?.saturating_add(1);
             ensure!(abs <= 1 << 15, "abs_delta_rps_minus1 out of range");
+            let abs = abs as i32;
             let delta_rps = if sign { -abs } else { abs };
             let n = rf.num_delta_pocs();
             let mut used = vec![false; n + 1];
@@ -420,15 +421,17 @@ impl StRps {
             let mut out = StRps::default();
             let mut poc = 0i32;
             for _ in 0..nneg {
-                let d = r.read_ue()? as i32 + 1;
+                let d = r.read_ue()?.saturating_add(1);
                 ensure!(d <= 1 << 15, "delta_poc_s0_minus1 out of range");
+                let d = d as i32;
                 poc -= d;
                 out.s0.push((poc, r.read_flag()?));
             }
             poc = 0;
             for _ in 0..npos {
-                let d = r.read_ue()? as i32 + 1;
+                let d = r.read_ue()?.saturating_add(1);
                 ensure!(d <= 1 << 15, "delta_poc_s1_minus1 out of range");
+                let d = d as i32;
                 poc += d;
                 out.s1.push((poc, r.read_flag()?));
             }
@@ -828,7 +831,9 @@ impl Pps {
         let num_ref_idx_l0_default = r.read_ue()? + 1;
         let num_ref_idx_l1_default = r.read_ue()? + 1;
         ensure!(num_ref_idx_l0_default <= 15 && num_ref_idx_l1_default <= 15, "num_ref_idx_default_active out of range");
-        let init_qp = 26 + r.read_se()?;
+        let init_qp_minus26 = r.read_se()?;
+        ensure!((-74..=25).contains(&init_qp_minus26), "init_qp_minus26 out of range");
+        let init_qp = 26 + init_qp_minus26;
         let constrained_intra_pred = r.read_flag()?;
         let transform_skip = r.read_flag()?;
         let cu_qp_delta_enabled = r.read_flag()?;
@@ -1068,6 +1073,20 @@ impl Layout {
 mod tests {
     use super::*;
     use cfa4_bitstream::BitWriter;
+
+    #[test]
+    fn huge_rps_values_are_errors_not_wrapped_to_valid_ones() {
+        for v in [0x7fff_ffff, u32::MAX - 1] {
+            let mut w = BitWriter::new();
+            w.write_ue(1); // num_negative_pics
+            w.write_ue(0); // num_positive_pics
+            w.write_ue(v); // delta_poc_s0_minus1
+            w.write_bit(true);
+            w.rbsp_trailing();
+            let b = w.finish();
+            assert!(StRps::parse(&mut BitReader::new(&b), 0, &[], 1).is_err(), "{v}");
+        }
+    }
 
     /// A minimal SPS RBSP: 64x64, one sub-layer, no optional tools.
     fn sps(chroma_format_idc: u32, bd_luma_minus8: u32, bd_chroma_minus8: u32) -> Vec<u8> {

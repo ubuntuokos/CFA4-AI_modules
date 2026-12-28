@@ -181,6 +181,10 @@ fn read_rate(br: &mut BitReader<'_>) -> Result<(u8, u32)> {
     let i = br.read_bits(4)? as u8;
     if i == 15 {
         let r = br.read_bits(24)?;
+        if r == 0 {
+            // a rate of 0 would be divided by (durations, resampling) by every caller
+            return Err(Error::InvalidConfig("sampling rate of 0"));
+        }
         return Ok((table_index_for_rate(r), r));
     }
     let r = *SAMPLE_RATES.get(i as usize).ok_or(Error::InvalidConfig("reserved sampling frequency index"))?;
@@ -188,11 +192,12 @@ fn read_rate(br: &mut BitReader<'_>) -> Result<(u8, u32)> {
 }
 
 impl AudioSpecificConfig {
-    /// A plain AAC-LC configuration.
+    /// A plain AAC-LC configuration. A sampling frequency index with no rate (13 and above) gives a
+    /// sample rate of 0, which [`crate::Decoder`] refuses.
     pub fn lc(sf_index: u8, channel_config: u8) -> AudioSpecificConfig {
         AudioSpecificConfig {
             object_type: 2,
-            sample_rate: SAMPLE_RATES[sf_index as usize],
+            sample_rate: SAMPLE_RATES.get(usize::from(sf_index)).copied().unwrap_or(0),
             sf_index,
             channel_config,
             frame_length_flag: false,
@@ -273,6 +278,21 @@ impl AudioSpecificConfig {
 
     pub fn channels(&self) -> usize {
         self.layout().iter().map(|e| e.0.channels()).sum()
+    }
+
+    /// The channel configuration whose speakers the stream has: its own, or for configuration 0 the
+    /// configuration 3–6 that its program config element spells out. An element list that opens
+    /// with a centre and a front pair and goes on with exactly the elements of a configuration has
+    /// that configuration's speakers. Any other list has no speaker order that can be told: 0.
+    pub fn speaker_config(&self) -> u8 {
+        if self.channel_config != 0 {
+            return self.channel_config;
+        }
+        if !self.pce.as_ref().is_some_and(|p| p.front.iter().map(|e| e.0).eq([false, true])) {
+            return 0;
+        }
+        let elements = self.layout();
+        (3..=6).find(|&c| config_layout(c).is_some_and(|l| l.iter().map(|e| e.0).eq(elements.iter().map(|e| e.0)))).unwrap_or(0)
     }
 }
 

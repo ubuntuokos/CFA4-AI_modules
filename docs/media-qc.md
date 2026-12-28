@@ -1,7 +1,7 @@
 # Media QC
 
 Local quality control of media files before and after a render (`crates/qc`, `cfa4-qc`, layer
-L3). Plan and owner decisions: [plans/MEDIA-QC-2026-10-27.md](plans/MEDIA-QC-2026-10-27.md).
+L3). Plan and owner decisions: [plans/MEDIA-QC-2026-10-27.md](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/MEDIA-QC-2026-10-27.md).
 
 QC reads media and writes its own report. It never changes a project, a timeline or render
 settings, needs no cloud service, and runs on the CPU (a GPU path is optional). Measurements

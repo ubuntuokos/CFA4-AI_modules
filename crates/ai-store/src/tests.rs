@@ -157,6 +157,8 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    assert_eq!(count(&store, tables).await, 16);
+    assert_eq!(store.rollback("ai").await.expect("down to v7"), Some(8));
     assert_eq!(count(&store, tables).await, 15);
     assert_eq!(store.rollback("ai").await.expect("down to v6"), Some(7));
     assert_eq!(count(&store, tables).await, 12);
@@ -181,10 +183,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 4),
             ("ai".to_owned(), 5),
             ("ai".to_owned(), 6),
-            ("ai".to_owned(), 7)
+            ("ai".to_owned(), 7),
+            ("ai".to_owned(), 8)
         ]
     );
-    assert_eq!(count(&store, tables).await, 15);
+    assert_eq!(count(&store, tables).await, 16);
 }
 
 #[tokio::test]
@@ -483,4 +486,89 @@ async fn revisions_are_rows_of_their_own_and_a_state_change_follows_the_machine_
     );
     assert_eq!(ev[0].reason, "user looked");
     assert!(ai.model_events("m@r2").await.expect("events").is_empty(), "a refused change leaves no event");
+}
+
+fn runtime_provider(id: &str) -> NewRuntimeProvider {
+    NewRuntimeProvider {
+        provider_id: id.into(),
+        display_name: "llama.cpp worker".into(),
+        kind: "llama_cpp".into(),
+        crate_name: Some("cfa4-llm-worker".into()),
+        binary: None,
+        process_command: None,
+        version: String::new(),
+        manifest_sha256: None,
+        tasks: vec!["text_generation".into()],
+        formats: vec!["gguf".into()],
+        devices: vec!["cuda".into(), "cpu".into()],
+        license_id: Some("MIT".into()),
+        limitations: String::new(),
+        status: "discovered".into(),
+        enabled: false,
+    }
+}
+
+#[tokio::test]
+async fn a_runtime_provider_is_one_row_per_id_and_unknowns_stay_empty() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    assert!(ai.runtime_provider("llm-llamacpp").await.expect("get").is_none());
+    assert!(ai.runtime_providers().await.expect("list").is_empty());
+    let first = ai.put_runtime_provider(&runtime_provider("llm-llamacpp")).await.expect("put");
+    assert_eq!(first.provider.status, "discovered");
+    assert!(!first.provider.enabled);
+    assert_eq!(first.provider.version, "", "unknown version stays empty");
+    assert!(first.provider.binary.is_none() && first.provider.manifest_sha256.is_none());
+    assert!(first.updated_at > 1_700_000_000_000, "{}", first.updated_at);
+    let mut update = runtime_provider("llm-llamacpp");
+    update.status = "validated".into();
+    update.enabled = true;
+    update.version = "b4567".into();
+    let second = ai.put_runtime_provider(&update).await.expect("update");
+    assert_eq!(second.provider, update, "the same id is one row, replaced");
+    ai.put_runtime_provider(&runtime_provider("mock")).await.expect("second");
+    let all = ai.runtime_providers().await.expect("list");
+    assert_eq!(all.iter().map(|p| p.provider.provider_id.as_str()).collect::<Vec<_>>(), vec!["llm-llamacpp", "mock"]);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.runtime_provider").await, 2);
+    assert!(ai.set_runtime_provider_state("mock", "experimental", true).await.expect("state"));
+    let mock = ai.runtime_provider("mock").await.expect("get").expect("there");
+    assert_eq!((mock.provider.status.as_str(), mock.provider.enabled), ("experimental", true));
+    assert!(!ai.set_runtime_provider_state("nope", "experimental", true).await.expect("unknown"));
+    assert!(ai.set_runtime_provider_state("mock", "running", true).await.is_err(), "an unknown status is refused");
+    // the catalogue of models is a separate table: a runtime provider is not a catalogue entry
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.provider_catalog").await, 0);
+    // the column behind the `binary` field is `binary_path`: `binary` is a keyword in PostgreSQL
+    let mut with_binary = runtime_provider("llm-binary");
+    with_binary.binary = Some("/usr/local/bin/llama-server".into());
+    let stored = ai.put_runtime_provider(&with_binary).await.expect("with binary");
+    assert_eq!(stored.provider.binary.as_deref(), Some("/usr/local/bin/llama-server"));
+}
+
+#[tokio::test]
+async fn runtime_provider_inputs_are_checked_before_the_database() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let mut bad = runtime_provider("Upper");
+    assert!(ai.put_runtime_provider(&bad).await.is_err(), "an id is lowercase");
+    bad = runtime_provider("-dash");
+    assert!(ai.put_runtime_provider(&bad).await.is_err(), "an id starts with a letter");
+    bad = runtime_provider(&"a".repeat(65));
+    assert!(ai.put_runtime_provider(&bad).await.is_err(), "an id is at most 64 characters");
+    let mut bad = runtime_provider("llm-llamacpp");
+    bad.status = "running".into();
+    assert!(ai.put_runtime_provider(&bad).await.is_err(), "an unknown status is refused");
+    let mut bad = runtime_provider("llm-llamacpp");
+    bad.manifest_sha256 = Some("nope".into());
+    assert!(ai.put_runtime_provider(&bad).await.is_err());
+    let mut bad = runtime_provider("llm-llamacpp");
+    bad.tasks = vec!["x".repeat(65)];
+    assert!(ai.put_runtime_provider(&bad).await.is_err());
+    let mut bad = runtime_provider("llm-llamacpp");
+    bad.formats = vec!["gguf".into(); 65];
+    assert!(ai.put_runtime_provider(&bad).await.is_err(), "at most 64 names");
+    let mut bad = runtime_provider("llm-llamacpp");
+    bad.display_name = String::new();
+    assert!(ai.put_runtime_provider(&bad).await.is_err());
+    assert!(ai.runtime_providers().await.expect("list").is_empty(), "nothing was written");
+    assert!(ai.runtime_provider("Upper").await.is_err());
 }

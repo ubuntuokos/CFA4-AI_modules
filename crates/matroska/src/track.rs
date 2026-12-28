@@ -169,6 +169,7 @@ pub enum ContentEncoding {
     /// `ContentCompAlgo` 3: the given bytes were stripped from the start of every frame.
     HeaderStripping { bytes: Vec<u8>, scope: u64 },
     /// Other compression (0 zlib, 1 bzlib, 2 lzo1x): not supported for reading frame data.
+    /// `algo` is `u64::MAX` for a chain of more encodings than a reader checks.
     Compression { algo: u64, settings: Vec<u8>, scope: u64 },
     /// Encryption (not supported for reading frame data).
     Encryption { scope: u64 },
@@ -265,10 +266,16 @@ impl Track {
         p
     }
 
+    /// Length of [`frame_prefix`](Self::frame_prefix), without building it.
+    pub fn frame_prefix_len(&self) -> u64 {
+        let stripped = self.stripped_header().map_or(0, <[u8]>::len) as u64;
+        if matches!(self.codec, Codec::ProRes { .. }) { stripped.saturating_add(8) } else { stripped }
+    }
+
     /// Frame size of sample `i` as returned by `read_sample` / packets (stored size plus prefix).
     pub fn sample_size(&self, i: usize) -> Option<u64> {
         let s = self.samples.get(i)?;
-        Some(s.size as u64 + self.frame_prefix(s.size as u64).len() as u64)
+        Some(u64::from(s.size).saturating_add(self.frame_prefix_len()))
     }
 
     /// Indices of keyframe samples, ascending by file order.

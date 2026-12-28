@@ -1,8 +1,8 @@
 # ADR 0013 – H.266/VVC bekötése: VVdeC külön folyamatban, kódolás FFmpeg `libvvenc`-kel
 
 **Dátum:** 2026-11-14 · **Állapot:** elfogadva (VVC-01; a tulajdonos jóváhagyta 2026-11-14-én, G1 kapu teljesült) ·
-**Kapcsolódik:** [VVC terv v1.2](../plans/CFA4-VVC-PLAN-001-2026-11-07.md) 3., 4. és 7. fejezet,
-[VVC-00 jelentés](../plans/CFA4-VVC-00-REPORT-2026-11-14.md),
+**Kapcsolódik:** [VVC terv v1.2](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-VVC-PLAN-001-2026-11-07.md) 3., 4. és 7. fejezet,
+[VVC-00 jelentés](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-VVC-00-REPORT-2026-11-14.md),
 [ADR 0001](0001-platform-ffi.md) (FFI, 2026-11-07-i kiegészítés), [ADR 0004](ADR-0004-compute-routing.md) (`cfa4-route`),
 [ADR 0005](ADR-0005-media-backends.md) (kiegészítő hátterek), [ADR 0010](ADR-0010-av2-external-decoder.md)
 (külső AV2-dekóder, ennek a mintája), [`docs/licensing.md`](../licensing.md) §7

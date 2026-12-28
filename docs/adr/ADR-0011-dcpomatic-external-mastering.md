@@ -41,7 +41,7 @@ a licenc egyik bekötési módot sem zárja ki.
    (csak `PATH`, `LD_LIBRARY_PATH`, locale), privát `HOME` / `TMPDIR` / munkakönyvtárral fut;
    a kimenet fájlba megy. Megszakítás: `SIGINT` a csoportnak, 5 s után `SIGKILL`; időtúllépés
    (alapból 48 óra): `SIGKILL`. A konzolos haladás (`NN%`) a hívóhoz jut.
-2. **A DCP-o-matic kizárólag a CFA4 része** (a [CFA4-DCPOMATIC-001 v1.0](../plans/CFA4-DCPOMATIC-001-FINAL-1.0.md) terv
+2. **A DCP-o-matic kizárólag a CFA4 része** (a [CFA4-DCPOMATIC-001 v1.0](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DCPOMATIC-001-FINAL-1.0.md) terv
    D2/D9 döntése, a tulajdonos 2026-11-13-án hagyta jóvá; ez váltja ki ennek a pontnak a korábbi, „a felhasználó telepíti”
    változatát). A CFA4 `.deb` a DCP-o-matic parancssori eszközeinek egy rögzített változatát (**2.18.51**, a
    [DCPOM-01 audit](../audit/DCPOM-01-DCPOMATIC-SURVEY-2026-11-13.md) szerint) és saját könyvtárait egy privát
@@ -66,7 +66,7 @@ a licenc egyik bekötési módot sem zárja ki.
      választható, és a törvényszéki jelölés kikapcsolható. A CFA4 a kulcsokat nem olvassa és nem
      tárolja, a KDM-eket nem küldi el (a DCP-o-matic e-mail funkciója nincs bekötve). A kész KDM-et
      a CFA4 saját `dcp.loadKdm`-je le tudja játszani.
-   - **Qt GUI: igen**, a [terv](../plans/CFA4-DCPOMATIC-001-FINAL-1.0.md) D6 döntése szerint: a CFA4
+   - **Qt GUI: igen**, a [terv](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DCPOMATIC-001-FINAL-1.0.md) D6 döntése szerint: a CFA4
      designját követi, csak Qt6-ban készül, és nincs külön DCP-o-matic-ablak. A DCP-o-matic az Export ablak
      DCP-formátumának egyik motorja. Két helyről érhető el: Eszközök ▸ Videoeszközök ▸ Publikálás (bármely
      videofájl) és Fájl ▸ Export (az aktuális szekvencia). A KDM-készítés is ezekből a menükből indul.

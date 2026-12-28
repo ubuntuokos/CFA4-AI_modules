@@ -3,7 +3,7 @@
 //! one (`set_backend`) whose reads and writes never run on the playback or render path. The engine
 //! depends on `cfa4-ctx` only, never on the database crate.
 
-use cfa4_ctx::{CtxBackend, Level, LogEntry, MAX_HITS, MemoryCtxLog, Query, Source};
+use cfa4_ctx::{CtxBackend, Level, LogEntry, MAX_HITS, MemoryCtxLog, Query, Source, uuid_v7};
 use serde_json::{Value, json};
 
 use crate::commands::{bad, str_p, u64_p};
@@ -13,16 +13,21 @@ const DAY_MS: u64 = 86_400_000;
 /// Characters of the body a search hit carries; the whole text is `ctx.get`.
 const EXCERPT: usize = 200;
 /// Shown for a project that has no file yet.
-const UNSAVED: &str = "(unsaved)";
+pub(crate) const UNSAVED: &str = "(unsaved)";
 
 pub struct CtxHost {
     log: Box<dyn CtxBackend>,
     durable: bool,
+    /// Off until the application turns it on: nothing is written to the log by default.
+    recording: bool,
+    seq: u64,
+    salt: u64,
 }
 
 impl Default for CtxHost {
     fn default() -> Self {
-        Self { log: Box::new(MemoryCtxLog::default()), durable: false }
+        let salt = (u64::from(std::process::id()) << 32) ^ now_ms();
+        Self { log: Box::new(MemoryCtxLog::default()), durable: false, recording: false, seq: 0, salt }
     }
 }
 
@@ -35,6 +40,35 @@ impl CtxHost {
 
     pub fn durable(&self) -> bool {
         self.durable
+    }
+
+    pub fn set_recording(&mut self, on: bool) {
+        self.recording = on;
+    }
+
+    pub fn recording(&self) -> bool {
+        self.recording
+    }
+
+    /// One event-log entry into the log, as an `event` (a `job` for job reports).
+    pub(crate) fn record_event(&mut self, project: &str, p: crate::panels::Pending) {
+        if !self.recording {
+            return;
+        }
+        let source = if p.source == "job" { Source::Job } else { Source::Event };
+        let level = match p.level {
+            crate::panels::Level::Info => Level::Info,
+            crate::panels::Level::Warning => Level::Warning,
+            crate::panels::Level::Error => Level::Error,
+        };
+        self.seq = self.seq.wrapping_add(1);
+        let id = uuid_v7(p.time_ms, self.seq, self.salt);
+        let first: String = p.message.lines().next().unwrap_or_default().chars().take(120).collect();
+        let ts = i64::try_from(p.time_ms).unwrap_or(i64::MAX);
+        // an entry the redactor refuses is not stored
+        if let Ok(e) = LogEntry::new(id, project, ts, source, level, &format!("{}: {first}", p.source), &p.message) {
+            self.record(e);
+        }
     }
 
     /// Add an entry. A refused one (the log is full) is dropped and counted by the log.
@@ -193,6 +227,30 @@ mod tests {
         assert_eq!(s.execute("ctx.purge", json!({"olderThanDays": 30})).expect("purge old")["deleted"], 1);
         assert_eq!(s.execute("ctx.purge", json!({})).expect("purge all")["deleted"], 1);
         assert_eq!(s.execute("ctx.stats", json!({})).expect("stats")["entries"], 0);
+    }
+
+    #[test]
+    fn nothing_is_recorded_until_the_application_turns_it_on_and_secrets_are_masked() {
+        let mut s = Session::default();
+        let _ = s.execute("ctx.get", json!({"id": "before"}));
+        assert_eq!(s.execute("ctx.stats", json!({})).expect("stats")["entries"], 0, "off by default");
+
+        s.set_ctx_recording(true);
+        let _ = s.execute("ctx.get", json!({"id": "after"}));
+        s.error_toast("tool", "login failed: password=hunter2 for kovacs.anna@example.hu");
+        s.flush_ctx();
+        let r = s.execute("ctx.search", json!({"text": "ctx.get"})).expect("search");
+        assert_eq!(r["hits"].as_array().map(Vec::len), Some(1), "{r}");
+        assert_eq!((r["hits"][0]["level"].as_str(), r["hits"][0]["source"].as_str()), (Some("error"), Some("event")));
+        let id = r["hits"][0]["id"].as_str().expect("id");
+        assert_eq!(id.len(), 36);
+        assert_eq!(id.as_bytes().get(14), Some(&b'7'), "a UUIDv7");
+        let all = s.execute("ctx.search", json!({"text": "login"})).expect("search").to_string();
+        assert!(!all.contains("hunter2") && !all.contains("kovacs.anna"), "{all}");
+
+        s.set_ctx_recording(false);
+        let _ = s.execute("ctx.get", json!({"id": "later"}));
+        assert_eq!(s.execute("ctx.stats", json!({})).expect("stats")["entries"], 2, "turned off again");
     }
 
     #[test]

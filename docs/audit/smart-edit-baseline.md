@@ -1,6 +1,6 @@
 # CFA4 Smart Cut / Smart Render – kiindulási audit (WP-00)
 
-**Specifikáció:** [`CFA4-SMART-CUT-RENDER-R1`](../plans/CFA4-SMART-CUT-RENDER-R1.md) · **Munkacsomag:** WP-00
+**Specifikáció:** [`CFA4-SMART-CUT-RENDER-R1`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R1.md) · **Munkacsomag:** WP-00
 **Dátum:** 2026-10-27 · **Bázis:** `main` @ `f49a5def4d16d04d217b604d388c8eece834d48a`
 („Merge pull request #205 from ubuntuokos/qt/f8-timeline-port”, 2026-10-27 03:43 +0100)
 **Fejlesztési ág:** `feature/native-smart-cut-render`

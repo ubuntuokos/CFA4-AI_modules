@@ -356,6 +356,41 @@ fn audio_task_input_matching() {
 }
 
 #[test]
+fn runtime_metrics_unknown_stays_none_and_round_trips() {
+    let unknown = RuntimeMetrics::default();
+    assert!(unknown.model_load_ms.is_none() && unknown.vram_bytes.is_none() && unknown.ram_bytes.is_none() && unknown.npu_bytes.is_none());
+    assert!(unknown.cpu_percent.is_none() && unknown.gpu_percent.is_none() && unknown.tokens_per_s.is_none() && unknown.frames_per_s.is_none());
+    assert!(unknown.audio_latency_ms.is_none() && unknown.queue_wait_ms.is_none() && unknown.error_rate.is_none());
+    assert_eq!(unknown.restarts, 0, "a count is zero, not unknown");
+    let measured = RuntimeMetrics {
+        model_load_ms: Some(120),
+        vram_bytes: Some(4 << 30),
+        ram_bytes: Some(1 << 30),
+        npu_bytes: None,
+        cpu_percent: Some(12.5),
+        gpu_percent: Some(80.0),
+        tokens_per_s: Some(42.5),
+        frames_per_s: None,
+        audio_latency_ms: Some(35),
+        queue_wait_ms: Some(5),
+        error_rate: Some(0.01),
+        restarts: 2,
+    };
+    let j = serde_json::to_string(&measured).unwrap();
+    assert_eq!(serde_json::from_str::<RuntimeMetrics>(&j).unwrap(), measured);
+    // an older payload without the new fields still loads: unknown stays unknown
+    let old = serde_json::from_str::<RuntimeMetrics>("{\"restarts\":1}").unwrap();
+    assert_eq!(old, RuntimeMetrics { restarts: 1, ..RuntimeMetrics::default() });
+}
+
+#[tokio::test]
+async fn the_mock_metrics_answer_has_no_guessed_value() {
+    use crate::mock::{MockRuntime, StreamScript};
+    let mock = MockRuntime::new(StreamScript::Complete);
+    assert_eq!(mock.metrics().await.unwrap(), RuntimeMetrics::default());
+}
+
+#[test]
 fn capability_descriptor_round_trips() {
     let d = CapabilityDescriptor {
         task: InferenceTask::AudioTts,
