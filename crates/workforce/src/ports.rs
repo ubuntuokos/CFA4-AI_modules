@@ -64,6 +64,21 @@ pub struct DelegatedAiJobRequest {
     pub agent_manifest_id: String,
     pub handoff_depth: u32,
     pub human_only: bool,
+    /// The capability asked for: the subtask's capability name (an id or an alias of `docs/ai/capability-map.toml`).
+    pub capability: String,
+    /// The implementation that serves it: the selected provider id.
+    pub implementation: String,
+    /// `cfa4-tasks` class of the job (`interactive`, `background`, `speculative`, `finalRender`); the WorkPlan does not carry it yet.
+    #[serde(default)]
+    pub job_class: Option<String>,
+    #[serde(default)]
+    pub seed: Option<u64>,
+    /// GPU index; the WorkPlan does not carry it yet.
+    #[serde(default)]
+    pub device: Option<u32>,
+    /// Supported language code of the job, when it has one.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 /// Registration of a `human_only` (R5.12) gate. Agents cannot resolve it.
@@ -136,6 +151,14 @@ impl DelegatedAiJobRequest {
         check_digest("decision_digest", &self.decision_digest)?;
         check_id("payload_ref", &self.payload_ref)?;
         check_id("agent_manifest_id", &self.agent_manifest_id)?;
+        check_id("capability", &self.capability)?;
+        check_id("implementation", &self.implementation)?;
+        if self.job_class.as_deref().is_some_and(|class| !matches!(class, "interactive" | "background" | "speculative" | "finalRender")) {
+            return Err(WorkforceError::Field("job_class"));
+        }
+        if self.language.as_deref().is_some_and(|language| !crate::language::is_supported_language(language)) {
+            return Err(WorkforceError::Field("language"));
+        }
         if self.handoff_depth > MAX_HANDOFF_DEPTH {
             return Err(WorkforceError::HandoffDepth(self.handoff_depth));
         }
