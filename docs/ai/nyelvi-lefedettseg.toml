@@ -325,8 +325,8 @@ translation = "partial"
 translation_note = "MADLAD sr; cirill-latin átírás kell"
 tts_voice = "partial"
 tts_voice_note = "sr_RS hang + átírás"
-tts_text = "planned"
-tts_text_note = "a tts-text csak angolul tud (NY-2)"
+tts_text = "partial"
+tts_text_note = "szövegnormalizálás kész (sr.rs, NY-2b-3, latin és cirill írás); az espeak-ng szerb hangja mindkét írást egyformán olvassa, így a latin szöveghez nem kell külön átírás; a számnevek ragozása más főnevek előtt, a sorszámos évek és a mértékegységek még hiányoznak"
 
 [[language]]
 code = "bg"
@@ -456,8 +456,8 @@ forced_align = "planned"
 forced_align_note = "MMS aligner jelölt; első körben Whisper-DTW (D4)"
 translation = "full"
 tts_voice = "full"
-tts_text = "planned"
-tts_text_note = "a tts-text csak angolul tud (NY-2)"
+tts_text = "partial"
+tts_text_note = "szövegnormalizálás kész (sr.rs, NY-2b-3, latin és cirill írás) és kiejtés (espeak-ng + Piper-worker); a számnevek ragozása más főnevek előtt, a sorszámos évek és a mértékegységek még hiányoznak"
 
 [[language]]
 code = "te"
