@@ -5314,3 +5314,13 @@ skills.error	SKILL_UNKNOWN_ID	Não há skill com esse identificador no registro.
 	Accept model licence	Aceitar a licença do modelo
 	Model licence accepted. Analysis continues with a warning.	Licença do modelo aceita. A análise continua com um aviso.
 	Suggestion pending approval ({path}). Licence warning remains.	Sugestão aguardando aprovação ({path}). O aviso de licença permanece.
+	This computer	Este computador
+	unknown	desconhecido
+	{total} GB, free amount unknown	{total} GB, quantidade livre desconhecida
+	{total} GB, {free} GB free	{total} GB, {free} GB livres
+	{n} threads	{n} threads
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	Memória da GPU: {memory}
+	shared system memory: {total} GB	memória compartilhada do sistema: {total} GB
+	No device could be detected.	Nenhum dispositivo pôde ser detectado.
+	Some hardware could not be read: the list may be incomplete.	Parte do hardware não pôde ser lida: a lista pode estar incompleta.

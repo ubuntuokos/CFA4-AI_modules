@@ -5302,3 +5302,13 @@ skills.error	SKILL_UNKNOWN_ID	注册表中没有此标识符的技能。
 	Accept model licence	接受模型许可证
 	Model licence accepted. Analysis continues with a warning.	已接受模型许可证。分析将在警告下继续。
 	Suggestion pending approval ({path}). Licence warning remains.	建议等待批准（{path}）。许可证警告仍然有效。
+	This computer	这台计算机
+	unknown	未知
+	{total} GB, free amount unknown	{total} GB，可用量未知
+	{total} GB, {free} GB free	{total} GB，可用 {free} GB
+	{n} threads	{n} 个线程
+	RAM: {memory}	内存：{memory}
+	GPU memory: {memory}	GPU 内存：{memory}
+	shared system memory: {total} GB	共享系统内存：{total} GB
+	No device could be detected.	未能检测到任何设备。
+	Some hardware could not be read: the list may be incomplete.	部分硬件无法读取：列表可能不完整。

@@ -5303,3 +5303,13 @@ skills.error	SKILL_UNKNOWN_ID	Registris pole selle tunnusega skilli.
 	Accept model licence	Nõustu mudeli litsentsiga
 	Model licence accepted. Analysis continues with a warning.	Mudeli litsents on vastu võetud. Analüüs jätkub hoiatusega.
 	Suggestion pending approval ({path}). Licence warning remains.	Ettepanek ootab kinnitamist ({path}). Litsentsihoiatus jääb alles.
+	This computer	See arvuti
+	unknown	teadmata
+	{total} GB, free amount unknown	{total} GB, vaba maht teadmata
+	{total} GB, {free} GB free	{total} GB, vaba {free} GB
+	{n} threads	{n} lõime
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU mälu: {memory}
+	shared system memory: {total} GB	jagatud süsteemimälu: {total} GB
+	No device could be detected.	Ühtegi seadet ei tuvastatud.
+	Some hardware could not be read: the list may be incomplete.	Osa riistvarast ei õnnestunud lugeda: loend võib olla puudulik.

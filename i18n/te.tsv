@@ -5307,3 +5307,13 @@ skills.error	SKILL_UNKNOWN_ID	రిజిస్ట్రీలో ఈ ఐడె
 	Accept model licence	మోడల్ లైసెన్స్‌ను అంగీకరించు
 	Model licence accepted. Analysis continues with a warning.	మోడల్ లైసెన్స్ అంగీకరించబడింది. విశ్లేషణ హెచ్చరికతో కొనసాగుతుంది.
 	Suggestion pending approval ({path}). Licence warning remains.	సూచన ఆమోదం కోసం వేచి ఉంది ({path}). లైసెన్స్ హెచ్చరిక అలాగే ఉంటుంది.
+	This computer	ఈ కంప్యూటర్
+	unknown	తెలియదు
+	{total} GB, free amount unknown	{total} GB, ఖాళీ పరిమాణం తెలియదు
+	{total} GB, {free} GB free	{total} GB, {free} GB ఖాళీ
+	{n} threads	{n} థ్రెడ్‌లు
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU మెమరీ: {memory}
+	shared system memory: {total} GB	భాగస్వామ్య సిస్టమ్ మెమరీ: {total} GB
+	No device could be detected.	ఏ పరికరాన్నీ గుర్తించలేకపోయింది.
+	Some hardware could not be read: the list may be incomplete.	కొంత హార్డ్‌వేర్‌ను చదవలేకపోయింది: జాబితా అసంపూర్ణంగా ఉండవచ్చు.

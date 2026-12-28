@@ -5301,3 +5301,13 @@ skills.error	SKILL_UNKNOWN_ID	Không có skill nào với mã định danh này 
 	Accept model licence	Chấp nhận giấy phép mô hình
 	Model licence accepted. Analysis continues with a warning.	Đã chấp nhận giấy phép mô hình. Phân tích tiếp tục kèm cảnh báo.
 	Suggestion pending approval ({path}). Licence warning remains.	Đề xuất đang chờ phê duyệt ({path}). Cảnh báo giấy phép vẫn còn.
+	This computer	Máy tính này
+	unknown	không rõ
+	{total} GB, free amount unknown	{total} GB, không rõ dung lượng trống
+	{total} GB, {free} GB free	{total} GB, còn trống {free} GB
+	{n} threads	{n} luồng
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	Bộ nhớ GPU: {memory}
+	shared system memory: {total} GB	bộ nhớ hệ thống dùng chung: {total} GB
+	No device could be detected.	Không phát hiện được thiết bị nào.
+	Some hardware could not be read: the list may be incomplete.	Không đọc được một phần phần cứng: danh sách có thể chưa đầy đủ.

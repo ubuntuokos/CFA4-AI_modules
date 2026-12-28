@@ -5304,3 +5304,13 @@ skills.error	SKILL_UNKNOWN_ID	V registru ni skilla s tem identifikatorjem.
 	Accept model licence	Sprejmi licenco modela
 	Model licence accepted. Analysis continues with a warning.	Licenca modela je sprejeta. Analiza se nadaljuje z opozorilom.
 	Suggestion pending approval ({path}). Licence warning remains.	Predlog čaka na odobritev ({path}). Opozorilo o licenci ostaja.
+	This computer	Ta računalnik
+	unknown	neznano
+	{total} GB, free amount unknown	{total} GB, prosta količina neznana
+	{total} GB, {free} GB free	{total} GB, {free} GB prosto
+	{n} threads	{n} niti
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	Pomnilnik GPE: {memory}
+	shared system memory: {total} GB	sistemski pomnilnik v skupni rabi: {total} GB
+	No device could be detected.	Nobene naprave ni bilo mogoče zaznati.
+	Some hardware could not be read: the list may be incomplete.	Dela strojne opreme ni bilo mogoče prebrati: seznam je morda nepopoln.
