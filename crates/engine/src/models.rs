@@ -69,6 +69,17 @@ pub struct InstalledModel {
     pub files: Vec<InstalledFile>,
 }
 
+/// One state change of a model (`ai.model_event`, append-only).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelEventRow {
+    pub from_state: Option<String>,
+    pub to_state: String,
+    pub reason: String,
+    /// Unix seconds.
+    pub at: i64,
+}
+
 /// The persistent copy of the model manager's state (plan §12.3). The application wires in
 /// PostgreSQL (`cfa4-ai-store`, L5). The preferences stay the fallback: a failed write is reported
 /// by the implementation and never fails the user's command.
@@ -90,6 +101,11 @@ pub trait ModelJournal: Send + Sync {
     /// (not the removed ones). Default: the database cannot answer.
     fn for_capability(&self, _capability: &str) -> std::result::Result<Vec<InstalledModel>, String> {
         Err("this model journal cannot list models by capability".to_owned())
+    }
+    /// The state history of one stored model key (`<id>@<revision>`), oldest first. Default: the
+    /// database cannot answer.
+    fn events(&self, _key: &str) -> std::result::Result<Vec<ModelEventRow>, String> {
+        Err("this model journal cannot list model events".to_owned())
     }
 }
 
@@ -187,6 +203,41 @@ fn installed(s: &mut Session, _: &Value) -> Result<Value> {
     };
     let models = j.list().map_err(|e| bad("models.installed", e))?;
     Ok(json!({"database": true, "models": models}))
+}
+
+/// The state history of one recorded model (plan 1.8, E2d): what changed, when and why. Only the
+/// database keeps it (`ai.model_event`), so without it the list is empty and says so.
+fn history(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "models.history";
+    let key = str_p(p, "key")
+        .filter(|k| !k.is_empty() && k.chars().count() <= 257 && !k.chars().any(char::is_control))
+        .ok_or_else(|| bad(C, "`key` (1 to 257 characters, as `models.installed` gives it) is required"))?;
+    let Some(j) = &s.model_journal else {
+        return Ok(json!({"database": false, "key": key, "events": []}));
+    };
+    let events = j.events(key).map_err(|e| bad(C, e))?;
+    Ok(json!({"database": true, "key": key, "events": events}))
+}
+
+/// What the user has set for the model manager, read only (plan 1.8, E2e): the stores, the accepted
+/// terms and the model chosen per capability. Changing them stays with the
+/// commands that own them (`models.chooseStore`, `models.license.*`,
+/// `models.capability.choose`).
+fn settings(s: &mut Session, _: &Value) -> Result<Value> {
+    let acceptances: Vec<Value> = s
+        .prefs
+        .model_acceptances
+        .iter()
+        .map(|(m, h, sc, a)| {
+            let scope = match sc {
+                Scope::Everywhere => json!("everywhere"),
+                Scope::Project(r) => json!({"project": r}),
+            };
+            json!({"model": m, "weightSha256": h, "scope": scope, "acceptedAt": a.accepted_at})
+        })
+        .collect();
+    let choices: Vec<Value> = s.prefs.model_choices.iter().map(|(c, m)| json!({"capability": c, "model": m.model, "revision": m.revision})).collect();
+    Ok(json!({"stores": s.prefs.model_stores, "acceptances": acceptances, "choices": choices}))
 }
 
 fn choose(s: &mut Session, p: &Value) -> Result<Value> {
@@ -395,6 +446,8 @@ pub fn commands() -> Vec<CommandSpec> {
     vec![
         q("models.stores", "Model Stores", "{}", list),
         q("models.installed", "Installed Models", "{}", installed),
+        q("models.history", "Model State History", r#"{"key":string}"#, history),
+        q("models.settings", "Model Manager Settings", "{}", settings),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),
         q("models.moveModel", "Move Model Between Stores", r#"{"hash":sha256,"from":int,"to":int}"#, move_cmd),
         q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"wait":bool=false}"#, download),

@@ -29,6 +29,8 @@ class FakeEngine:
         self.stores: list[dict[str, Any]] = []
         self.installed: dict[str, Any] = {"database": False, "models": []}
         self.resources: Any = {}
+        self.history: dict[str, Any] = {"database": False, "events": []}
+        self.settings: dict[str, Any] = {"stores": [], "acceptances": [], "choices": []}
 
     def execute(
         self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
@@ -43,6 +45,10 @@ class FakeEngine:
             reply = self.installed
         elif command == "models.resources":
             reply = self.resources
+        elif command == "models.history":
+            reply = self.history
+        elif command == "models.settings":
+            reply = self.settings
         elif command == "models.fit":
             if (params or {}).get("model") == "bad":
                 if on_error:
@@ -140,11 +146,11 @@ def test_ui_state_round_trip(app: Any) -> None:
     assert Path("python/cfa4_qt/model_dialog.py").read_text().count('setObjectName("modelManager.') >= 10
 
 
-def test_the_tabs_keep_catalog_downloads_installed_compatibility_and_storage_apart(app: Any) -> None:
+def test_the_tabs_keep_catalog_downloads_installed_history_compatibility_storage_and_settings_apart(app: Any) -> None:
     w = FakeWindow()
     d = ModelManagerDialog(w, w)
-    assert d.tabs.count() == 5
-    storage = d.tabs.widget(4)
+    assert d.tabs.count() == 7
+    storage = d.tabs.widget(5)
     assert storage is not None
     assert storage.findChild(QtWidgets.QListWidget, "modelManager.stores") is d.stores
 
@@ -341,3 +347,53 @@ def test_a_fully_read_machine_without_a_gpu_sets_gpu_memory_to_zero(app: Any) ->
     assert ModelManagerDialog(w, w).vram.value() == 0.0
     w.engine.resources = {**reply, "partial": True}
     assert ModelManagerDialog(w, w).vram.value() == 12.0  # an incomplete list proves nothing
+
+
+def test_history_lists_the_state_changes_of_the_chosen_model(app: Any) -> None:
+    w = FakeWindow()
+    w.engine.installed = {
+        "database": True,
+        "models": [{"id": "a/b@v1", "family": "f", "revision": "v1", "state": "installed", "files": []}],
+    }
+    w.engine.history = {
+        "database": True,
+        "key": "a/b@v1",
+        "events": [
+            {"fromState": None, "toState": "discovered", "reason": "catalogue", "at": 1_800_000_000},
+            {"fromState": "discovered", "toState": "installed", "reason": "imported", "at": 1_800_000_060},
+        ],
+    }
+    d = ModelManagerDialog(w, w)
+    d.run_installed()
+    assert ("models.history", {"key": "a/b@v1"}) in w.engine.calls
+    assert d.history_list.count() == 2
+    assert d.history_list.item(1).text().endswith("imported")
+    assert d.ui_state()["history"] == [">discovered", "discovered>installed"]
+    assert d.history_info.text() == ""
+
+
+def test_history_says_when_there_is_no_database_or_no_event(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    d._got_history({"database": False, "events": []}, None)
+    assert "PostgreSQL" in d.history_info.text()
+    d._got_history({"database": True, "events": []}, None)
+    assert d.history_info.text() != "" and "PostgreSQL" not in d.history_info.text()
+
+
+def test_settings_show_what_the_user_set_and_say_when_nothing_is(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    assert ("models.settings", {}) in w.engine.calls
+    assert d.settings_list.count() == 0 and d.settings_info.text() != ""
+    d._got_settings(
+        {
+            "stores": ["/m"],
+            "acceptances": [{"model": "a/b", "scope": {"project": "p1"}}, {"model": "c/d", "scope": "everywhere"}],
+            "choices": [{"capability": "transcript.generate", "model": "a/b", "revision": "v1"}],
+        },
+        None,
+    )
+    assert d.settings_list.count() == 4
+    assert d.settings_info.text() == ""
+    assert d.ui_state()["settings"][-1] == "transcript.generate: a/b v1"

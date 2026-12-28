@@ -5304,3 +5304,9 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	shared system memory: {total} GB	megosztott rendszermemória: {total} GB
 	No device could be detected.	Nem sikerült eszközt észlelni.
 	Some hardware could not be read: the list may be incomplete.	A hardver egy része nem olvasható: a lista hiányos lehet.
+	Accepted terms	Elfogadott feltételek
+	everywhere	mindenhol
+	project {p}	{p} projekt
+	Nothing set yet.	Még nincs beállítva semmi.
+	The history needs the PostgreSQL database.	Az előzményekhez a PostgreSQL adatbázis kell.
+	No state changes recorded yet.	Még nincs rögzített állapotváltozás.
