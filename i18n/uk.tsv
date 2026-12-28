@@ -5297,3 +5297,13 @@ skills.error	SKILL_UNKNOWN_ID	У реєстрі немає навички з т�
 	shared system memory: {total} GB	спільна системна пам'ять: {total} ГБ
 	No device could be detected.	Не вдалося виявити жодного пристрою.
 	Some hardware could not be read: the list may be incomplete.	Частину обладнання не вдалося прочитати: список може бути неповним.
+	Licences waiting for acceptance	Ліцензії, що очікують прийняття
+	These details come from the download request. CFA4 has not verified them.	Ці відомості взято із запиту на завантаження. CFA4 їх не перевіряв.
+	I accept	Приймаю
+	Accept the terms of {model}?	Прийняти умови {model}?
+	Accepted. Send the download request again.	Прийнято. Надішліть запит на завантаження ще раз.
+	Weights	Ваги
+	Dataset	Набір даних
+	Code	Код
+	Dependencies	Залежності
+	Files	Файли

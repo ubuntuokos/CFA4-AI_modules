@@ -15,6 +15,8 @@ pytest.importorskip("PySide6")
 
 from PySide6 import QtWidgets  # noqa: E402
 
+from cfa4_qt.control import ControlError, refuse_human_only  # noqa: E402
+from cfa4_qt.human_only import HUMAN_ONLY  # noqa: E402
 from cfa4_qt.model_dialog import ModelManagerDialog, open_model_manager, verdict_text  # noqa: E402
 
 
@@ -31,6 +33,17 @@ class FakeEngine:
         self.resources: Any = {}
         self.history: dict[str, Any] = {"database": False, "events": []}
         self.settings: dict[str, Any] = {"stores": [], "acceptances": [], "choices": []}
+        self.pending: list[dict[str, Any]] = []
+        self.human: list[tuple[str, dict[str, Any]]] = []
+
+    def execute_human(
+        self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
+    ) -> int:
+        self.human.append((command, params or {}))
+        self.pending = []
+        if on_reply:
+            on_reply({}, None)
+        return 0
 
     def execute(
         self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
@@ -41,6 +54,8 @@ class FakeEngine:
             reply = {"stores": self.stores, "chosen": bool(self.stores), "suggested": "/home/u/.local/share/cfa4"}
         elif command == "models.chooseStore":
             self.stores.append({"index": len(self.stores), "root": (params or {})["path"], "freeBytes": 5 * 1024**3})
+        elif command == "models.license.pending":
+            reply = {"entries": self.pending}
         elif command == "models.installed":
             reply = self.installed
         elif command == "models.resources":
@@ -399,3 +414,41 @@ def test_settings_show_what_the_user_set_and_say_when_nothing_is(app: Any) -> No
     assert d.settings_info.text() == ""
     assert d.ui_state()["settings"][-2] == "transcript.generate: a/b v1"
     assert d.ui_state()["settings"][-1].endswith("a/b (transcript.generate)")
+
+
+def test_a_waiting_licence_is_accepted_only_after_the_user_confirms(app: Any, monkeypatch: Any) -> None:
+    w = FakeWindow()
+    record = {
+        "id": "test/model",
+        "revision": "v1.0",
+        "license": {"weights": "unknown", "dataset": "MIT", "code": "MIT", "dependencies": "MIT"},
+        "source": {"url": "https://example.org/m"},
+        "artifacts": [{"file_name": "model.onnx", "sha256": "a" * 64}],
+    }
+    w.engine.pending = [{"record": record, "project": "p1", "warnings": ["UnclearWeights"]}]
+    d = ModelManagerDialog(w, w)
+    d.run_licenses()
+    assert d.license_list.count() == 1 and not d.license_accept.isEnabled()
+    d.license_list.setCurrentRow(0)
+    text = d.license_details.toPlainText()
+    assert "test/model@v1.0" in text and "https://example.org/m" in text and "a" * 64 in text
+    answers = [False, True]
+    monkeypatch.setattr(d, "_confirm_license", lambda _title: answers.pop(0))
+    d.license_accept.click()
+    assert w.engine.human == []
+    d.license_accept.click()
+    assert w.engine.human == [("models.license.accept", {"record": record, "project": "p1"})]
+    assert d.license_list.count() == 0 and not d.license_accept.isEnabled()
+
+
+def test_the_accept_button_is_closed_to_automation(app: Any) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    assert d.license_accept.objectName() == ""
+    with pytest.raises(ControlError, match="human only"):
+        refuse_human_only(d.license_accept)
+    box = QtWidgets.QWidget()
+    box.setProperty(HUMAN_ONLY, True)
+    with pytest.raises(ControlError, match="human only"):
+        refuse_human_only(QtWidgets.QPushButton(box))
+    refuse_human_only(d.download_refresh)

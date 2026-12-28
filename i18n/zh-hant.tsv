@@ -5310,3 +5310,13 @@ skills.error	SKILL_UNKNOWN_ID	登錄檔中沒有此識別符號的技能。
 	shared system memory: {total} GB	共用系統記憶體：{total} GB
 	No device could be detected.	無法偵測到任何裝置。
 	Some hardware could not be read: the list may be incomplete.	部分硬體無法讀取：清單可能不完整。
+	Licences waiting for acceptance	等待接受的授權
+	These details come from the download request. CFA4 has not verified them.	這些資訊來自下載要求，CFA4 尚未查證。
+	I accept	我接受
+	Accept the terms of {model}?	接受 {model} 的條款嗎？
+	Accepted. Send the download request again.	已接受。請重新傳送下載要求。
+	Weights	權重
+	Dataset	資料集
+	Code	程式碼
+	Dependencies	相依項目
+	Files	檔案

@@ -311,7 +311,12 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
         // E5a (plan 1.7, R5.12): accepting terms is a human decision, not a flag any caller can pass.
         return Err(bad(C, "`acceptTerms` was removed: the user accepts with the human_only command `models.license.accept`"));
     }
-    let plan = plan_download(&rec, &store, &s.prefs.model_acceptances, project).map_err(|e| model_err(C, e))?;
+    let plan = plan_download(&rec, &store, &s.prefs.model_acceptances, project).map_err(|e| {
+        if matches!(e, cfa4_ai_models::ModelError::NotAccepted(_)) {
+            crate::models_license::remember(s, &rec, project);
+        }
+        model_err(C, e)
+    })?;
     if plan.files.is_empty() {
         // already in this store: make sure the database knows it too
         if let Some(j) = &s.model_journal {

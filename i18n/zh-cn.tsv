@@ -5312,3 +5312,13 @@ skills.error	SKILL_UNKNOWN_ID	注册表中没有此标识符的技能。
 	shared system memory: {total} GB	共享系统内存：{total} GB
 	No device could be detected.	未能检测到任何设备。
 	Some hardware could not be read: the list may be incomplete.	部分硬件无法读取：列表可能不完整。
+	Licences waiting for acceptance	等待接受的许可
+	These details come from the download request. CFA4 has not verified them.	这些信息来自下载请求，CFA4 尚未核实。
+	I accept	我接受
+	Accept the terms of {model}?	接受 {model} 的条款吗？
+	Accepted. Send the download request again.	已接受。请重新发送下载请求。
+	Weights	权重
+	Dataset	数据集
+	Code	代码
+	Dependencies	依赖项
+	Files	文件

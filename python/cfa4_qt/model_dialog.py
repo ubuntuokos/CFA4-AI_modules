@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -26,6 +26,8 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QSpinBox,
     QTabWidget,
@@ -33,12 +35,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .human_only import HUMAN_ONLY
 from .i18n import decimal, fmt, tr
 
 GIB = 1024**3
 # the label the engine gives a ``models.download`` job
 DOWNLOAD_PREFIX = "Download model "
 MAX_DEVICES = 64  # what an engine sends is untrusted
+# the engine keeps at most this many refused downloads
+MAX_PENDING = 100
 
 
 def verdict_text(verdict: Any) -> str:
@@ -104,6 +109,43 @@ def device_text(device: dict[str, Any]) -> str:
     if device.get("available") is False:
         parts.append(tr("not available"))
     return "  \u00b7  ".join(parts)
+
+
+def _record(entry: dict[str, Any]) -> dict[str, Any]:
+    record = entry.get("record")
+    return record if isinstance(record, dict) else {}
+
+
+def pending_title(entry: dict[str, Any]) -> str:
+    """``id@revision`` of a download that waits for a licence decision."""
+    record = _record(entry)
+    return f"{record.get('id', '?')}@{record.get('revision', '?')}"
+
+
+def pending_details(entry: dict[str, Any]) -> str:
+    """Everything the user decides on, as plain text: the values are the caller's, not verified."""
+    record = _record(entry)
+    lic = record.get("license")
+    lic = lic if isinstance(lic, dict) else {}
+    source = record.get("source")
+    source = source if isinstance(source, dict) else {}
+    lines = [f"{tr('Model')}: {pending_title(entry)}"]
+    for label, key in (
+        (tr("Weights"), "weights"),
+        (tr("Dataset"), "dataset"),
+        (tr("Code"), "code"),
+        (tr("Dependencies"), "dependencies"),
+    ):
+        lines.append(f"{label}: {lic.get(key, '?')}")
+    lines.append(f"{tr('Source')}: {source.get('url', '?')}")
+    files = record.get("artifacts")
+    for f in files if isinstance(files, list) else []:
+        if isinstance(f, dict):
+            lines.append(f"{f.get('file_name', '?')}  SHA-256 {f.get('sha256', '?')}")
+    warnings = entry.get("warnings")
+    if isinstance(warnings, list) and warnings:
+        lines.append(f"{tr('Warnings')}: {', '.join(str(w) for w in warnings)}")
+    return "\n".join(lines)
 
 
 def state_text(state: Any) -> str:
@@ -516,9 +558,87 @@ class ModelManagerDialog(QDialog):
         row.addStretch(1)
         v.addLayout(row)
         self._downloads: list[dict[str, Any]] = []
+        self._build_licenses(v)
         self._timer = QTimer(self)
         self._timer.setInterval(2000)
         self._timer.timeout.connect(self.run_downloads_refresh)
+
+    def _build_licenses(self, v: QVBoxLayout) -> None:
+        """Downloads refused for want of a licence acceptance (plan 6j, E5e).
+
+        Accepting is a human decision (R5.12): the button has no automation id and the control
+        channel refuses to click or type into it and into its confirmation.
+        """
+        box = QGroupBox(tr("Licences waiting for acceptance"))
+        lv = QVBoxLayout(box)
+        self.license_list = QListWidget()
+        self.license_list.setObjectName("modelManager.licenses.list")
+        self.license_list.currentRowChanged.connect(self._show_license)
+        lv.addWidget(self.license_list)
+        self.license_details = QPlainTextEdit()
+        self.license_details.setObjectName("modelManager.licenses.details")
+        self.license_details.setReadOnly(True)
+        lv.addWidget(self.license_details)
+        note = QLabel(tr("These details come from the download request. CFA4 has not verified them."))
+        note.setWordWrap(True)
+        lv.addWidget(note)
+        self.license_accept = QPushButton(tr("I accept"))
+        self.license_accept.setProperty(HUMAN_ONLY, True)
+        self.license_accept.setAutoDefault(False)
+        self.license_accept.setEnabled(False)
+        self.license_accept.clicked.connect(self._accept_license)
+        lv.addWidget(self.license_accept)
+        v.addWidget(box, 2)
+        self._pending: list[dict[str, Any]] = []
+
+    def run_licenses(self) -> None:
+        self.engine.execute("models.license.pending", {}, on_reply=self._got_licenses, on_error=self._failed)
+
+    def _got_licenses(self, reply: Any, _blob: bytes | None) -> None:
+        entries = reply.get("entries") if isinstance(reply, dict) else None
+        entries = [e for e in entries[:MAX_PENDING] if isinstance(e, dict)] if isinstance(entries, list) else []
+        if entries == self._pending:
+            return  # keep the selection and the scroll position of the text
+        row = self.license_list.currentRow()
+        keep = self._pending[row] if 0 <= row < len(self._pending) else None
+        self._pending = entries
+        self.license_list.clear()
+        self.license_list.addItems([pending_title(e) for e in entries])
+        if keep in entries:
+            self.license_list.setCurrentRow(entries.index(keep))
+        self._show_license(self.license_list.currentRow())
+
+    def _show_license(self, row: int) -> None:
+        known = 0 <= row < len(self._pending)
+        self.license_details.setPlainText(pending_details(self._pending[row]) if known else "")
+        self.license_accept.setEnabled(known)
+
+    def _confirm_license(self, title: str) -> bool:
+        box = QMessageBox(self)
+        box.setProperty(HUMAN_ONLY, True)
+        box.setWindowTitle(tr("Model Manager"))
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(fmt("Accept the terms of {model}?", model=title))
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
+    def _accept_license(self) -> None:
+        row = self.license_list.currentRow()
+        if not 0 <= row < len(self._pending):
+            return
+        entry = self._pending[row]  # what the user read; the list may refresh while the question is open
+        if not self._confirm_license(pending_title(entry)):
+            return
+        params: dict[str, Any] = {"record": _record(entry)}
+        if isinstance(entry.get("project"), str):
+            params["project"] = entry["project"]
+
+        def done(_reply: Any, _b: bytes | None) -> None:
+            self.status.setText(tr("Accepted. Send the download request again."))
+            self.run_licenses()
+
+        self.engine.execute_human("models.license.accept", params, on_reply=done, on_error=self._failed)
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 (Qt override)
         super().showEvent(event)
@@ -530,6 +650,7 @@ class ModelManagerDialog(QDialog):
 
     def run_downloads_refresh(self) -> None:
         self.engine.execute("jobs.list", {}, on_reply=self._got_downloads, on_error=self._failed)
+        self.run_licenses()
 
     def _got_downloads(self, reply: Any, _blob: bytes | None) -> None:
         jobs = [j for j in (reply if isinstance(reply, list) else []) if isinstance(j, dict)]
@@ -707,6 +828,7 @@ class ModelManagerDialog(QDialog):
             "resources": [self.resources_list.item(i).text() for i in range(self.resources_list.count())],
             "verdict": self.verdict.text(),
             "tab": self.tabs.currentIndex(),
+            "pendingLicences": [pending_title(e) for e in self._pending],
             "downloads": [str(j.get("label", ""))[len(DOWNLOAD_PREFIX) :] for j in self._downloads],
             "catalogPath": self.catalog_path.text(),
             "catalogSearch": self.catalog_text.text(),

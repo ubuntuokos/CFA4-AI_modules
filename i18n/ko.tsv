@@ -5308,3 +5308,13 @@ skills.error	SKILL_UNKNOWN_ID	레지스트리에 이 식별자의 스킬이 없�
 	shared system memory: {total} GB	공유 시스템 메모리: {total} GB
 	No device could be detected.	장치를 감지할 수 없습니다.
 	Some hardware could not be read: the list may be incomplete.	일부 하드웨어를 읽을 수 없어 목록이 불완전할 수 있습니다.
+	Licences waiting for acceptance	동의를 기다리는 라이선스
+	These details come from the download request. CFA4 has not verified them.	이 정보는 다운로드 요청에 포함된 것입니다. CFA4는 확인하지 않았습니다.
+	I accept	동의합니다
+	Accept the terms of {model}?	{model}의 조건에 동의하시겠습니까?
+	Accepted. Send the download request again.	동의했습니다. 다운로드 요청을 다시 보내세요.
+	Weights	가중치
+	Dataset	데이터 세트
+	Code	코드
+	Dependencies	종속 항목
+	Files	파일
