@@ -122,11 +122,6 @@ pub trait Model: Send {
     /// See [`GenError`].
     fn generate(&mut self, body: &Value, deadline: Instant, sink: &mut dyn FnMut(Chunk<'_>) -> bool) -> Result<Finish, GenError>;
 
-    /// Where the model really runs, if that can differ from what was asked.
-    fn device(&self) -> Option<Device> {
-        None
-    }
-
     /// Resident set of the engine process in MiB, if known.
     fn rss_mb(&self) -> Option<u64> {
         None
@@ -342,7 +337,7 @@ impl<W: Write> Session<W> {
         };
         match outcome {
             Ok(m) => {
-                self.model = Some((m.device().unwrap_or(l.device), m));
+                self.model = Some((l.device, m));
                 let id = self.id();
                 self.send(&Message::Loaded(Loaded { id, reply_to: l.id, implementation: l.implementation.clone(), vram_mb: 0 }))
             }

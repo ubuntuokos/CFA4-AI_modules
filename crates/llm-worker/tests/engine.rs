@@ -126,8 +126,8 @@ fn model_dir(e: &Env, mode: &str) -> PathBuf {
     d
 }
 
-/// Loads on GPU 0 with `gpu_binary` (the same fake engine) and says where the model ended up.
-fn load_gpu(e: &Env, mode: &str, gpu_binary: Option<PathBuf>, visible: Option<&str>) -> Option<Device> {
+/// Loads on GPU 0 with `gpu_binary` (the same fake engine).
+fn load_gpu(e: &Env, mode: &str, gpu_binary: Option<PathBuf>, visible: Option<&str>) -> Result<(), LoadError> {
     let mut b = backend(e, Duration::from_secs(20));
     b.config.gpu_binary = gpu_binary;
     b.config.vulkan_visible = visible.map(String::from);
@@ -141,20 +141,20 @@ fn load_gpu(e: &Env, mode: &str, gpu_binary: Option<PathBuf>, visible: Option<&s
             _ => break,
         }
     }
-    r.unwrap_or_else(|err| panic!("load: {err:?}")).device()
+    r.map(drop)
 }
 
 #[test]
-fn a_gpu_load_uses_the_gpu_engine_and_falls_back_to_the_processor() {
+fn a_gpu_load_uses_the_gpu_engine_and_never_falls_back() {
     let e = env();
     let gpu = Some(e.binary.clone());
-    assert_eq!(load_gpu(&e, "ok", gpu.clone(), None), Some(Device::Gpu(0)));
-    assert_eq!(load_gpu(&e, "ok", gpu.clone(), Some("1")), Some(Device::Gpu(0)));
-    // the card does not take the model, or the host allows no card
-    assert_eq!(load_gpu(&e, "nogpu", gpu.clone(), None), Some(Device::Cpu));
-    assert_eq!(load_gpu(&e, "ok", gpu, Some("")), Some(Device::Cpu));
+    load_gpu(&e, "ok", gpu.clone(), None).unwrap();
+    load_gpu(&e, "ok", gpu.clone(), Some("1")).unwrap();
+    // the card does not take the model, or the host allows no card: an error, not a run on the processor
+    assert!(load_gpu(&e, "nogpu", gpu.clone(), None).is_err());
+    assert!(matches!(load_gpu(&e, "ok", gpu, Some("")), Err(LoadError::Unsupported(_))));
     // without a Vulkan engine the card goes to the CUDA path
-    assert_eq!(load_gpu(&e, "ok", None, None), Some(Device::Gpu(0)));
+    load_gpu(&e, "ok", None, None).unwrap();
 }
 
 fn load(e: &Env, mode: &str) -> Result<Box<dyn cfa4_llm_worker::Model>, LoadError> {
