@@ -20,6 +20,7 @@ use crate::{EngineError, Result, Session};
 
 const MODES: [&str; 5] = ["quick", "full", "security", "compat", "revalidate"];
 const MAX_TEXT: usize = 2000;
+const MAX_INSTALL_ROWS: usize = 200;
 
 fn fail(e: &SkillsError) -> EngineError {
     EngineError::Other(e.to_string())
@@ -197,12 +198,32 @@ fn report(_: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, "format: json or md"));
     }
     let dir = root()?.join(&id);
+    // the installed copies are looked at now, not taken from the stored report: they change on disk
+    let installs = if dir.join("installs.jsonl").is_file() { Some(installs_of(&id)) } else { None };
+    let mut out = report_body(&id, &dir, format)?;
+    match installs {
+        Some(Ok(rows)) => out["installs"] = rows,
+        Some(Err(e)) => out["installs_error"] = Value::String(e.to_string()),
+        None => {}
+    }
+    Ok(out)
+}
+
+/// `[{target, status}]` of the entry's installed copies, `status`: intact, changed, missing or replaced.
+fn installs_of(id: &str) -> Result<Value> {
+    let data = call(a(&["installs", id]))?;
+    let rows = data.get("installs").and_then(Value::as_array).ok_or_else(|| EngineError::Other("SKILLQA_OUTPUT_INVALID: no installs in the answer".into()))?;
+    let field = |row: &Value, key: &str| Value::String(cfa4_skills::envelope::clean_text(row.get(key).and_then(Value::as_str).unwrap_or_default(), MAX_TEXT));
+    Ok(Value::Array(rows.iter().take(MAX_INSTALL_ROWS).map(|r| json!({"target": field(r, "target"), "status": field(r, "status")})).collect()))
+}
+
+fn report_body(id: &str, dir: &std::path::Path, format: &str) -> Result<Value> {
     if format == "json"
-        && let Some(stored) = registry::latest_report(&dir)
+        && let Some(stored) = registry::latest_report(dir)
     {
         return Ok(json!({"input_sha256": id, "report": stored.map_err(|e| fail(&e))?, "stored": true}));
     }
-    let data = call(vec!["report".into(), id, "--format".into(), format.into()])?;
+    let data = call(vec!["report".into(), id.into(), "--format".into(), format.into()])?;
     let report = data.get("report").ok_or_else(|| EngineError::Other("SKILLQA_OUTPUT_INVALID: no report in the answer".into()))?;
     let checked = registry::check_report(report).map_err(|e| fail(&e))?;
     let mut out = json!({"report": checked, "stored": false});
