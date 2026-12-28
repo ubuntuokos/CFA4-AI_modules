@@ -20,14 +20,8 @@ note = "Beszédzaj-csökkentés; az `audio.cleanup` a Director részfeladat-neve
 [[capability]]
 id = "AU-010"
 family = "M13"
-aliases = ["audio.tts", "audio.tts.synthesize"]
+aliases = ["audio.tts"]
 note = "Beszédgenerálás (Piper); a hangonkénti és nyelvenkénti változat a nyelvi lefedettségi táblából jön."
-
-[[capability]]
-id = "AU-035"
-family = "M10"
-aliases = ["speech.transcribe"]
-note = "Beszédfelismerés / átirat; a hang-besorolas.csv 35. sora."
 
 # Nem hangfunkció: a médiaelemző és -szállító feladatok neve. Ezeknek nincs AU-azonosítójuk;
 # az SDK-azonosító hozzárendelése külön döntés, addig itt vannak nyilvántartva.
