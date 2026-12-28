@@ -13,7 +13,10 @@ import pytest
 
 from cfa4_devtools import render_fixtures as rf
 
-PLAN = rf.ROOT / "docs" / "plans" / "CFA4-RENDER-INTEGRATION-PLAN-001.md"
+# The plan lives only in CFA4-Plans (R1.14d); no copy may be kept in this repository.
+# Point CFA4_PLANS_DIR at a CFA4-Plans checkout to also check the ids against its AC table.
+PLAN_NAME = "CFA4-RENDER-INTEGRATION-PLAN-001.md"
+AC_ID = re.compile(r"AC-\d\d[abc]?")
 
 
 def test_committed_manifest_is_current() -> None:
@@ -27,11 +30,17 @@ def test_names_and_outputs_are_unique() -> None:
 
 
 def test_every_fixture_names_a_defined_acceptance_criterion() -> None:
-    defined = set(re.findall(r"\| (AC-\d\d[abc]?) \|", PLAN.read_text(encoding="utf-8")))
-    assert defined, "plan copy has no AC table"
+    plans_dir = os.environ.get("CFA4_PLANS_DIR")
+    plan = Path(plans_dir) / PLAN_NAME if plans_dir else None
+    defined: set[str] | None = None
+    if plan is not None and plan.is_file():
+        defined = set(re.findall(r"\| (AC-\d\d[abc]?) \|", plan.read_text(encoding="utf-8")))
+        assert defined, "plan has no AC table"
     for fx in rf.FIXTURES:
         assert fx.acs, fx.name
-        assert set(fx.acs) <= defined, (fx.name, set(fx.acs) - defined)
+        assert all(AC_ID.fullmatch(ac) for ac in fx.acs), (fx.name, fx.acs)
+        if defined is not None:
+            assert set(fx.acs) <= defined, (fx.name, set(fx.acs) - defined)
 
 
 def test_no_media_is_committed() -> None:
