@@ -126,7 +126,7 @@ async fn migrations_go_up_once_and_back_one_step() {
     );
     let version: i64 = count(&store, "SELECT current_setting('server_version_num')::bigint").await;
     if testdb::required() {
-        assert!((180000..190000).contains(&version), "CI requires PostgreSQL 18, server_version_num={version}");
+        assert!(version >= 180000, "CI requires PostgreSQL 18 or newer, server_version_num={version}");
     }
     assert_eq!(count(&store, "SELECT count(*) FROM tasks.task").await, 0);
     assert_eq!(store.rollback("tasks").await.unwrap(), Some(6));
