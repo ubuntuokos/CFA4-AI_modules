@@ -56,7 +56,20 @@ mod tests {
         let kinds: Vec<&str> = v["processes"].as_array().unwrap().iter().filter_map(|p| p["kind"].as_str()).collect();
         assert_eq!(
             kinds,
-            ["qtGui", "engine", "mediaHost", "studioHost", "ioHost", "browserSource", "fetch", "pluginHost", "modelConverter", "agentHost", "llmEngine"]
+            [
+                "qtGui",
+                "engine",
+                "mediaHost",
+                "studioHost",
+                "ioHost",
+                "browserSource",
+                "fetch",
+                "pluginHost",
+                "modelConverter",
+                "agentHost",
+                "llmEngine",
+                "providerHost"
+            ]
         );
         // the engine process itself is not confined yet (phase B3)
         assert!(v["self"]["kind"].is_null());

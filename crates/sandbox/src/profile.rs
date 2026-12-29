@@ -33,11 +33,14 @@ pub enum ProcessKind {
     /// The local LLM engine (`llama-server`, CFA4-DEV-OPENSET-LLM-002 4.2): reads one model file
     /// and its own program files, writes only its private socket directory, no network.
     LlmEngine,
+    /// `cfa4-provider-host` (CFA4-AG-UI-INTEGRATION-001 F5): talks to the user's local AI servers;
+    /// TCP to the configured ports, its private socket directory, no user file, no program start.
+    ProviderHost,
 }
 
 impl ProcessKind {
     /// Every kind, in the order of plan IV.2.
-    pub const ALL: [ProcessKind; 11] = [
+    pub const ALL: [ProcessKind; 12] = [
         ProcessKind::QtGui,
         ProcessKind::Engine,
         ProcessKind::MediaHost,
@@ -49,6 +52,7 @@ impl ProcessKind {
         ProcessKind::ModelConverter,
         ProcessKind::AgentHost,
         ProcessKind::LlmEngine,
+        ProcessKind::ProviderHost,
     ];
 
     /// Stable id (serde name), for `security.status` and logs.
@@ -65,6 +69,7 @@ impl ProcessKind {
             ProcessKind::ModelConverter => "modelConverter",
             ProcessKind::AgentHost => "agentHost",
             ProcessKind::LlmEngine => "llmEngine",
+            ProcessKind::ProviderHost => "providerHost",
         }
     }
 
@@ -82,6 +87,7 @@ impl ProcessKind {
             ProcessKind::ModelConverter => "Model converter",
             ProcessKind::AgentHost => "Agent host (AI job tools)",
             ProcessKind::LlmEngine => "Local language model engine",
+            ProcessKind::ProviderHost => "AI provider host",
         }
     }
 
@@ -302,6 +308,11 @@ impl Profile {
                 write.extend(some(&ctx.runtime_dir));
                 exec.extend(ctx.helper_exes.iter().cloned());
                 (Network::None, ctx.gpu)
+            }
+            ProcessKind::ProviderHost => {
+                // `runtime_dir` is the engine's private socket directory, not `$XDG_RUNTIME_DIR`
+                write.extend(some(&ctx.runtime_dir));
+                (Network::Loopback { ports: ctx.loopback_ports.clone() }, false)
             }
         };
         Profile { kind, read, write, outputs, exec, network, devices, gpu }

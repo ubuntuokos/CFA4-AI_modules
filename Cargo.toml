@@ -34,6 +34,8 @@ cfa4-ai-runner = { path = "crates/ai-runner" }
 cfa4-agent-host = { path = "crates/agent-host" }
 cfa4-ai-onnx-worker = { path = "crates/ai-onnx-worker" }
 cfa4-llm-worker = { path = "crates/llm-worker" }
+cfa4-provider = { path = "crates/provider" }
+cfa4-provider-host = { path = "crates/provider-host" }
 cfa4-ai-align = { path = "crates/ai-align" }
 cfa4-ai-train = { path = "crates/ai-train" }
 cfa4-ai-train-store = { path = "crates/ai-train-store" }

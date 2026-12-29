@@ -1,0 +1,30 @@
+[package]
+name = "cfa4-provider-host"
+description = "CFA4 AI provider host (CFA4-AG-UI-INTEGRATION-001 F5): the confined process that talks to declared local OpenAI-compatible servers, and its InferenceRuntime client; loopback only, no retry, no redirect"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-provider = { workspace = true }
+cfa4-ai-runtime-api = { workspace = true }
+# The bounded HTTP/1.1 response reader of the LLM worker.
+cfa4-llm-worker = { workspace = true }
+cfa4-runtime-supervisor = { workspace = true }
+cfa4-sandbox = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+async-trait = "0.1.92"
+tokio = { version = "1.54.1", features = ["sync", "rt"] }
+tokio-util = { version = "0.7.19", default-features = false }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time"] }
+
+[[bin]]
+name = "cfa4-provider-host"
+path = "src/main.rs"

@@ -234,3 +234,13 @@ fn socket_rules_follow_the_network() {
     assert_eq!(n(Network::Outbound { ports: vec![443] }), 1 + 2, "packet + IPv4/IPv6 raw");
     assert_eq!(n(Network::Any), 0);
 }
+
+#[test]
+fn the_provider_host_gets_its_ports_and_its_socket_directory_only() {
+    let ctx =
+        Context { runtime_dir: Some("/run/cfa4-provider".into()), loopback_ports: vec![11434], project_dirs: vec!["/home/u/p".into()], ..Context::default() };
+    let p = Profile::for_process(ProcessKind::ProviderHost, &ctx);
+    assert_eq!(p.network, Network::Loopback { ports: vec![11434] });
+    assert_eq!(p.write, vec![std::path::PathBuf::from("/run/cfa4-provider")]);
+    assert!(p.read.is_empty() && p.outputs.is_empty() && p.exec.is_empty() && p.devices.is_empty() && !p.gpu);
+}
