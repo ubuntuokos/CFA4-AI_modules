@@ -13,8 +13,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use cfa4_ai_runtime_api::{
-    BackendKind, BuildDependency, CompatibilityMatrixRow, DriverAccessMode, GpuArchitecture, MaintenanceStatus, SecurityStatus, TechnologyManifest,
-    TechnologyStatus, ValidationEvidence, ValidationLevel, validation_binding_error,
+    BackendKind, BlockerKind, BuildDependency, CompatibilityMatrixRow, ComponentRole, DriverAccessMode, GpuArchitecture, MaintenanceStatus, SecurityStatus,
+    TechnologyBlocker, TechnologyManifest, TechnologyStatus, ValidationEvidence, ValidationLevel, validation_binding_error,
 };
 use cfa4_store::StoreError;
 use cfa4_store::ext::{check_text, query_error};
@@ -32,7 +32,7 @@ const MAX_REASON_CHARS: usize = 1024;
 const MANIFEST_COLS: &str = "technology_id, technology_version, name, build_id, backend_kind, backend_other_name, \
     supported_architectures, supported_model_formats, supported_tasks, supported_features, supported_precisions, \
     min_driver_version, min_runtime_version, supported_driver_access_modes, license, blocked_reason, known_limitations, \
-    project_url, attribution, source_commit, source_tag, integration_mode, security_status, maintenance_status";
+    project_url, attribution, source_commit, source_tag, integration_mode, security_status, maintenance_status, role, blocker_kind, blocker_evidence";
 const EVIDENCE_COLS: &str = "technology_id, technology_version, build_id, device_id, driver_version, runtime_version, \
     model_id, quantization, level, status, verified_at_ms, notes";
 
@@ -81,6 +81,42 @@ fn parse_backend(kind: &str, other: Option<String>) -> Result<BackendKind, Strin
         "metal" => Ok(BackendKind::Metal),
         "other" => other.map(|name| BackendKind::Other { name }).ok_or_else(|| "other backend needs its name".into()),
         other => Err(format!("unknown backend kind `{other}`")),
+    }
+}
+
+fn role_text(role: ComponentRole) -> &'static str {
+    match role {
+        ComponentRole::Engine => "engine",
+        ComponentRole::Library => "library",
+        ComponentRole::CachePolicy => "cache_policy",
+        ComponentRole::Reference => "reference",
+    }
+}
+
+fn parse_role(value: &str) -> Option<ComponentRole> {
+    match value {
+        "engine" => Some(ComponentRole::Engine),
+        "library" => Some(ComponentRole::Library),
+        "cache_policy" => Some(ComponentRole::CachePolicy),
+        "reference" => Some(ComponentRole::Reference),
+        _ => None,
+    }
+}
+
+fn blocker_kind_text(kind: BlockerKind) -> &'static str {
+    match kind {
+        BlockerKind::License => "license",
+        BlockerKind::Security => "security",
+        BlockerKind::Safety => "safety",
+    }
+}
+
+fn parse_blocker_kind(value: &str) -> Option<BlockerKind> {
+    match value {
+        "license" => Some(BlockerKind::License),
+        "security" => Some(BlockerKind::Security),
+        "safety" => Some(BlockerKind::Safety),
+        _ => None,
     }
 }
 
@@ -135,10 +171,13 @@ fn validate_manifest(manifest: &TechnologyManifest) -> Result<(), StoreError> {
     check_opt("minimum driver version", &d.min_driver_version, 1, 64)?;
     check_opt("minimum runtime version", &d.min_runtime_version, 1, 64)?;
     check_opt("license", &d.license, 1, 256)?;
-    check_opt("blocked reason", &d.blocked_reason, 1, 1024)?;
+    if let Some(blocker) = &d.blocker {
+        check_text("blocker reason", &blocker.reason, 1, 1024)?;
+        check_optional_list("blocker evidence", &blocker.evidence, MAX_LIST_ITEM_CHARS)?;
+    }
     check_optional_list("known limitation", &d.known_limitations, MAX_LIST_ITEM_CHARS)?;
-    if matches!(manifest.security_status, SecurityStatus::Blocked) && d.blocked_reason.is_none() {
-        return Err(StoreError::Query { detail: "security status `blocked` needs a blocked reason".into() });
+    if matches!(manifest.security_status, SecurityStatus::Blocked) && d.blocker.is_none() {
+        return Err(StoreError::Query { detail: "security status `blocked` needs a blocker".into() });
     }
     check_text("project url", &manifest.project_url, 1, 2048)?;
     check_text("attribution", &manifest.attribution, 1, 2048)?;
@@ -208,6 +247,10 @@ fn manifest_from_row(row: &Row) -> Result<TechnologyManifest, StoreError> {
             version: technology_version,
             build_id: row.try_get("build_id").map_err(get)?,
             backend,
+            role: {
+                let text: String = row.try_get("role").map_err(get)?;
+                parse_role(&text).ok_or_else(|| corrupt("ai.technology_manifest", format!("unknown component role `{text}`")))?
+            },
             supported_architectures,
             supported_model_formats: row.try_get("supported_model_formats").map_err(get)?,
             supported_tasks: row.try_get("supported_tasks").map_err(get)?,
@@ -223,7 +266,19 @@ fn manifest_from_row(row: &Row) -> Result<TechnologyManifest, StoreError> {
                     .collect::<Result<Vec<_>, StoreError>>()?
             },
             license: row.try_get("license").map_err(get)?,
-            blocked_reason: row.try_get("blocked_reason").map_err(get)?,
+            blocker: {
+                let reason: Option<String> = row.try_get("blocked_reason").map_err(get)?;
+                let kind: Option<String> = row.try_get("blocker_kind").map_err(get)?;
+                match (reason, kind) {
+                    (None, None) => None,
+                    (Some(reason), Some(kind)) => Some(TechnologyBlocker {
+                        kind: parse_blocker_kind(&kind).ok_or_else(|| corrupt("ai.technology_manifest", format!("unknown blocker kind `{kind}`")))?,
+                        reason,
+                        evidence: row.try_get("blocker_evidence").map_err(get)?,
+                    }),
+                    _ => return Err(corrupt("ai.technology_manifest", "blocker kind and reason must both be set or both be empty")),
+                }
+            },
             known_limitations: row.try_get("known_limitations").map_err(get)?,
             validation_evidence: Vec::new(),
         },
@@ -430,6 +485,9 @@ impl AiStore {
         let architectures = serde_json::to_value(&d.supported_architectures).map_err(query_error)?;
         let driver_modes: Vec<String> = d.supported_driver_access_modes.iter().map(|mode| driver_mode_text(*mode).to_owned()).collect();
         let integration_mode = manifest.integration_mode.as_str();
+        let role = role_text(d.role);
+        let blocker_kind = d.blocker.as_ref().map(|b| blocker_kind_text(b.kind));
+        let blocker_evidence: Vec<String> = d.blocker.as_ref().map(|b| b.evidence.clone()).unwrap_or_default();
         let security_status = manifest.security_status.as_str();
         let maintenance_status = manifest.maintenance_status.as_str();
         let mut client = cfa4_store::ext::client(&self.store).await?;
@@ -475,8 +533,9 @@ impl AiStore {
         let sql = "INSERT INTO ai.technology_manifest (technology_id, technology_version, name, build_id, backend_kind, backend_other_name, \
             supported_architectures, supported_model_formats, supported_tasks, supported_features, supported_precisions, \
             min_driver_version, min_runtime_version, supported_driver_access_modes, license, blocked_reason, known_limitations, \
-            project_url, attribution, source_commit, source_tag, integration_mode, security_status, maintenance_status) \
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24) \
+            project_url, attribution, source_commit, source_tag, integration_mode, security_status, maintenance_status, \
+            role, blocker_kind, blocker_evidence) \
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27) \
             ON CONFLICT (technology_id, technology_version) DO UPDATE SET name = EXCLUDED.name, build_id = EXCLUDED.build_id, \
             backend_kind = EXCLUDED.backend_kind, backend_other_name = EXCLUDED.backend_other_name, \
             supported_architectures = EXCLUDED.supported_architectures, supported_model_formats = EXCLUDED.supported_model_formats, \
@@ -486,7 +545,8 @@ impl AiStore {
             license = EXCLUDED.license, blocked_reason = EXCLUDED.blocked_reason, known_limitations = EXCLUDED.known_limitations, \
             project_url = EXCLUDED.project_url, attribution = EXCLUDED.attribution, source_commit = EXCLUDED.source_commit, \
             source_tag = EXCLUDED.source_tag, integration_mode = EXCLUDED.integration_mode, security_status = EXCLUDED.security_status, \
-            maintenance_status = EXCLUDED.maintenance_status, updated_at = now()";
+            maintenance_status = EXCLUDED.maintenance_status, role = EXCLUDED.role, blocker_kind = EXCLUDED.blocker_kind, \
+            blocker_evidence = EXCLUDED.blocker_evidence, updated_at = now()";
         tx.execute(
             sql,
             &[
@@ -505,7 +565,7 @@ impl AiStore {
                 &d.min_runtime_version,
                 &driver_modes,
                 &d.license,
-                &d.blocked_reason,
+                &d.blocker.as_ref().map(|b| b.reason.as_str()),
                 &d.known_limitations,
                 &manifest.project_url,
                 &manifest.attribution,
@@ -514,6 +574,9 @@ impl AiStore {
                 &integration_mode,
                 &security_status,
                 &maintenance_status,
+                &role,
+                &blocker_kind,
+                &blocker_evidence,
             ],
         )
         .await

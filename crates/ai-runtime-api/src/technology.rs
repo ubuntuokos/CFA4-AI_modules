@@ -334,7 +334,7 @@ impl CompatibilityMatrixRow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{BackendKind, DriverAccessMode, GpuArchitecture};
+    use crate::{BackendKind, ComponentRole, DriverAccessMode, GpuArchitecture};
 
     fn manifest() -> TechnologyManifest {
         TechnologyManifest {
@@ -344,6 +344,7 @@ mod tests {
                 version: "0.1.0".into(),
                 build_id: Some("build-1".into()),
                 backend: BackendKind::Cuda,
+                role: ComponentRole::Engine,
                 supported_architectures: vec![GpuArchitecture::NvidiaSm { major: 8, minor: 6 }],
                 supported_model_formats: vec!["basalt".into()],
                 supported_tasks: vec!["text_generation".into()],
@@ -353,7 +354,7 @@ mod tests {
                 min_runtime_version: Some("13.0".into()),
                 supported_driver_access_modes: vec![DriverAccessMode::Native],
                 license: Some("MIT".into()),
-                blocked_reason: None,
+                blocker: None,
                 known_limitations: vec!["sm_86 only".into()],
                 validation_evidence: Vec::new(),
             },

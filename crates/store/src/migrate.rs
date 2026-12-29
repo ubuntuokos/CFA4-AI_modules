@@ -572,6 +572,11 @@ CREATE TABLE ai.technology_manifest (
     supported_driver_access_modes text[] NOT NULL DEFAULT '{}',
     license text CHECK (license IS NULL OR length(license) BETWEEN 1 AND 256),
     blocked_reason text CHECK (blocked_reason IS NULL OR length(blocked_reason) BETWEEN 1 AND 1024),
+    -- the structured `TechnologyBlocker` of `ahto.rs` (kind, reason, evidence): `blocked_reason` is its reason
+    blocker_kind text CHECK (blocker_kind IS NULL OR blocker_kind IN ('license', 'security', 'safety')),
+    blocker_evidence text[] NOT NULL DEFAULT '{}',
+    -- `ComponentRole` of `ahto.rs`: only an `engine` can be planned to run a task
+    role text NOT NULL DEFAULT 'engine' CHECK (role IN ('engine', 'library', 'cache_policy', 'reference')),
     known_limitations text[] NOT NULL DEFAULT '{}',
     project_url text NOT NULL CHECK (length(project_url) BETWEEN 1 AND 2048),
     attribution text NOT NULL CHECK (length(attribution) BETWEEN 1 AND 2048),
@@ -584,7 +589,8 @@ CREATE TABLE ai.technology_manifest (
     updated_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (technology_id, technology_version),
     CHECK ((backend_kind = 'other') = (backend_other_name IS NOT NULL)),
-    CHECK (security_status <> 'blocked' OR blocked_reason IS NOT NULL)
+    CHECK (security_status <> 'blocked' OR blocked_reason IS NOT NULL),
+    CHECK ((blocker_kind IS NULL) = (blocked_reason IS NULL))
 );
 CREATE TABLE ai.technology_dependency (
     technology_id text NOT NULL,

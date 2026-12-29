@@ -1,6 +1,6 @@
 use cfa4_ai_runtime_api::{
-    BackendKind, BuildDependency, DriverAccessMode, GpuArchitecture, IntegrationMode, MaintenanceStatus, SecurityStatus, TechnologyDescriptor,
-    TechnologyManifest, TechnologyStatus, ValidationEvidence, ValidationLevel,
+    BackendKind, BlockerKind, BuildDependency, ComponentRole, DriverAccessMode, GpuArchitecture, IntegrationMode, MaintenanceStatus, SecurityStatus,
+    TechnologyBlocker, TechnologyDescriptor, TechnologyManifest, TechnologyStatus, ValidationEvidence, ValidationLevel,
 };
 use serde_json::json;
 
@@ -594,6 +594,7 @@ fn technology_manifest_fixture() -> TechnologyManifest {
             version: "0.1.0".into(),
             build_id: Some("build-1".into()),
             backend: BackendKind::Cuda,
+            role: ComponentRole::Engine,
             supported_architectures: vec![GpuArchitecture::NvidiaSm { major: 8, minor: 6 }],
             supported_model_formats: vec!["basalt".into()],
             supported_tasks: vec!["text_generation".into()],
@@ -603,7 +604,7 @@ fn technology_manifest_fixture() -> TechnologyManifest {
             min_runtime_version: Some("13.0".into()),
             supported_driver_access_modes: vec![DriverAccessMode::Native],
             license: Some("MIT".into()),
-            blocked_reason: None,
+            blocker: None,
             known_limitations: vec!["sm_86 only".into()],
             validation_evidence: Vec::new(),
         },
@@ -700,7 +701,8 @@ async fn a_technology_manifest_round_trips_updates_keep_evidence_and_refuse_inli
 
     let mut blocked_manifest = saved.clone();
     blocked_manifest.security_status = SecurityStatus::Blocked;
-    blocked_manifest.descriptor.blocked_reason = Some("licence review failed".into());
+    blocked_manifest.descriptor.blocker =
+        Some(TechnologyBlocker { kind: BlockerKind::License, reason: "licence review failed".into(), evidence: vec!["audit §3".into()] });
     ai.put_technology_manifest(&blocked_manifest).await.expect("block manifest");
     let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
     assert_eq!(matrix.len(), 1);
@@ -709,7 +711,7 @@ async fn a_technology_manifest_round_trips_updates_keep_evidence_and_refuse_inli
     assert!(!matrix[0].is_auto_selectable());
     assert!(matrix[0].reason.contains("manifest blocked"));
     let mut unblocked_manifest = saved.clone();
-    unblocked_manifest.descriptor.blocked_reason = None;
+    unblocked_manifest.descriptor.blocker = None;
     ai.put_technology_manifest(&unblocked_manifest).await.expect("unblock manifest");
     let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
     assert_eq!(matrix[0].status, TechnologyStatus::Discovered);
