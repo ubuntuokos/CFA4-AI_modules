@@ -27,6 +27,7 @@ from .i18n import N_, tr
 from .model_dialog import open_model_manager
 from .route_dialog import open_feature_selector
 from .panels.camera_ai import open_camera_ai
+from .panels.skills import open_skills
 from .silence_dialog import open_remove_silence
 
 if TYPE_CHECKING:
@@ -131,6 +132,10 @@ def build_tools_menu(win: MainWindow, menu: QMenu) -> None:
         camera_ai = menu.addAction(tr("Camera AI Intelligence…"))
         camera_ai.setObjectName("tools.cameraAi")
         camera_ai.triggered.connect(lambda _c=False: open_camera_ai(win, win.engine))
+    if "skill.list" in getattr(win.registry, "commands", {"skill.list": None}):
+        skills = menu.addAction(tr("Skill Manager…"))
+        skills.setObjectName("tools.skills")
+        skills.triggered.connect(lambda _c=False: open_skills(win, win.engine))
 
     publication = menu.addMenu(tr("Publication Tools"))
     publication.setObjectName("menu.Tools.Publication")

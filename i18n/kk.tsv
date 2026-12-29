@@ -5324,3 +5324,58 @@ skills.error	SKILL_UNKNOWN_ID	Тізілімде мұндай идентифик
 	Code	Код
 	Dependencies	Тәуелділіктер
 	Files	Файлдар
+	Imported	Импортталды
+	Validated	Тексерілді
+	Reviewed	Қарап шығылды
+	Review queue	Қарау кезегі
+	Approved	Мақұлданды
+	Released	Босатылды
+	Skill Manager	Скилл менеджері
+	Import File…	Файлды импорттау…
+	Import Folder…	Қалтаны импорттау…
+	Finding	Табылған мәселе
+	Harness	Harness
+	Uninstall…	Жою (орнатуды)…
+	Overview	Шолу
+	Installs	Орнатулар
+	Scan	Сканерлеу
+	Evaluate gate	Сапа шлюзін бағалау
+	Deactivate	Өшіру
+	Quarantine…	Карантинге қою…
+	Activate…	Белсендіру…
+	Release…	Босату…
+	Release this skill from quarantine?	Бұл скиллді карантиннен босату керек пе?
+	Delete this skill and its reports? This cannot be undone.	Бұл скилл мен оның есептерін жою керек пе? Бұл әрекетті қайтару мүмкін емес.
+	Working…	Орындалуда…
+	No skills. Import a skill file or folder.	Скиллдер жоқ. Скилл файлын немесе қалтасын импорттаңыз.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Есеп скиллдің есеп жасалған кездегі күйін көрсетеді; шлюзді бағалау жаңасын жасайды.
+	Changes since the previous version:	Алдыңғы нұсқадан өзгерістер:
+	Allowed tools	Рұқсат етілген құралдар
+	Reason for quarantine:	Карантин себебі:
+	The gate did not pass. Give the reason for overriding it:	Шлюзден өтпеді. Елемеу себебін жазыңыз:
+	Activate this skill?	Бұл скиллді белсендіру керек пе?
+	User folder	Пайдаланушы қалтасы
+	Project folder	Жоба қалтасы
+	Install for Claude Code into:	Claude Code үшін мында орнату:
+	Skill Manager…	Скилл менеджері…
+skills.error	INSTALL_NOT_APPROVED	Скилл сапа шлюзінен өтпеді, сондықтан орнатылмайды.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Бұл harness үшін тексерілген орнату жолы жоқ; тек Claude Code скилл қалтасына қолдау бар.
+skills.error	INSTALL_EXISTS	Осы атаумен скилл орнатылып қойған; тек анық сұралса ғана қайта жазылады.
+skills.error	INSTALL_PATH_ESCAPE	Орнату орны рұқсат етілген скилл қалтасынан шығып кетер еді.
+skills.error	INSTALL_HASH_MISMATCH	Мазмұны тексерілген күйден өзгеше, әрекет тоқтатылды.
+skills.error	UNINSTALL_NOT_OURS	Бұл скиллді CFA4 орнатпаған, сондықтан жойылмайды.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Орнатылған көшірме қалды, себебі ол өзгертілген немесе жойылмайды. Қолмен тексеріңіз.
+skills.error	SKILL_STILL_INSTALLED	Скилл әлі орнатулы, оны жою мүмкін емес. Алдымен орнатуды жойыңыз, өшіріңіз немесе карантинге қойыңыз.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Сынақ: {name} скиллі {target} орнына орнатылар еді ({count} файл, {bytes} байт). Ештеңе жазылмады.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Сынақ: {target} орнында скилл бар; тек анық сұралса ғана ауыстырылады.
+skills.install	Install the skill {name} into {target}?	{name} скиллін {target} орнына орнату керек пе?
+skills.install	Installed the skill {name} into {target}.	{name} скиллі {target} орнына орнатылды.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Сынақ: {name} скиллі {target} орнынан жойылар еді. Ештеңе жазылмады.
+skills.install	Remove the skill {name} from {target}?	{name} скиллін {target} орнынан жою керек пе?
+skills.install	Removed the skill {name} from {target}.	{name} скиллі {target} орнынан жойылды.
+	Exact name	Дәл атауы
+	Quality gate	Сапа шлюзі
+	Policy version	Саясат нұсқасы
+	Origin	Шығу тегі
+	Coverage	Қамту
+	New executables	Жаңа орындалатын файлдар

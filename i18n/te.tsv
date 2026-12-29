@@ -5328,3 +5328,58 @@ skills.error	SKILL_UNKNOWN_ID	రిజిస్ట్రీలో ఈ ఐడె
 	Code	కోడ్
 	Dependencies	డిపెండెన్సీలు
 	Files	ఫైళ్లు
+	Imported	దిగుమతి చేయబడింది
+	Validated	ధృవీకరించబడింది
+	Reviewed	సమీక్షించబడింది
+	Review queue	సమీక్ష వరుస
+	Approved	ఆమోదించబడింది
+	Released	విడుదల చేయబడింది
+	Skill Manager	స్కిల్ మేనేజర్
+	Import File…	ఫైల్ దిగుమతి…
+	Import Folder…	ఫోల్డర్ దిగుమతి…
+	Finding	గుర్తింపు
+	Harness	Harness
+	Uninstall…	అన్‌ఇన్‌స్టాల్…
+	Overview	అవలోకనం
+	Installs	ఇన్‌స్టాలేషన్‌లు
+	Scan	స్కాన్
+	Evaluate gate	నాణ్యత గేట్‌ను అంచనా వేయి
+	Deactivate	నిష్క్రియం చేయి
+	Quarantine…	క్వారంటైన్…
+	Activate…	సక్రియం చేయి…
+	Release…	విడుదల…
+	Release this skill from quarantine?	ఈ స్కిల్‌ను క్వారంటైన్ నుండి విడుదల చేయాలా?
+	Delete this skill and its reports? This cannot be undone.	ఈ స్కిల్‌ను, దాని నివేదికలను తొలగించాలా? దీన్ని వెనక్కి తీసుకోలేరు.
+	Working…	పని జరుగుతోంది…
+	No skills. Import a skill file or folder.	స్కిల్‌లు లేవు. స్కిల్ ఫైల్ లేదా ఫోల్డర్‌ను దిగుమతి చేయండి.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	నివేదిక తయారైనప్పటి స్కిల్‌ను చూపుతుంది; గేట్ అంచనా కొత్త నివేదికను తయారు చేస్తుంది.
+	Changes since the previous version:	మునుపటి వెర్షన్ నుండి మార్పులు:
+	Allowed tools	అనుమతించిన సాధనాలు
+	Reason for quarantine:	క్వారంటైన్ కారణం:
+	The gate did not pass. Give the reason for overriding it:	గేట్ ఉత్తీర్ణం కాలేదు. అధిగమించడానికి కారణం ఇవ్వండి:
+	Activate this skill?	ఈ స్కిల్‌ను సక్రియం చేయాలా?
+	User folder	వినియోగదారు ఫోల్డర్
+	Project folder	ప్రాజెక్ట్ ఫోల్డర్
+	Install for Claude Code into:	Claude Code కోసం ఇక్కడ ఇన్‌స్టాల్ చేయి:
+	Skill Manager…	స్కిల్ మేనేజర్…
+skills.error	INSTALL_NOT_APPROVED	స్కిల్ నాణ్యత గేట్‌ను దాటలేదు, ఇన్‌స్టాల్ చేయలేరు.
+skills.error	INSTALL_TARGET_UNSUPPORTED	ఈ harness కు పరీక్షించిన ఇన్‌స్టాల్ మార్గం లేదు; Claude Code స్కిల్ ఫోల్డర్‌కు మాత్రమే మద్దతు ఉంది.
+skills.error	INSTALL_EXISTS	ఆ పేరుతో స్కిల్ ఇప్పటికే ఉంది; స్పష్టంగా కోరితేనే పైన రాస్తుంది.
+skills.error	INSTALL_PATH_ESCAPE	ఇన్‌స్టాల్ లక్ష్యం అనుమతించిన ఫోల్డర్ బయటకు వెళ్తుంది.
+skills.error	INSTALL_HASH_MISMATCH	విషయం తనిఖీ చేసిన స్థితికి భిన్నంగా ఉంది, చర్య ఆపబడింది.
+skills.error	UNINSTALL_NOT_OURS	ఈ స్కిల్‌ను CFA4 ఇన్‌స్టాల్ చేయలేదు, కాబట్టి తొలగించదు.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	మార్చినందున లేదా తొలగించలేనందున ఇన్‌స్టాల్ చేసిన ప్రతి మిగిలింది. చేతితో తనిఖీ చేయండి.
+skills.error	SKILL_STILL_INSTALLED	స్కిల్ ఇంకా ఇన్‌స్టాల్ అయి ఉంది, తొలగించలేరు. ముందు అన్‌ఇన్‌స్టాల్, నిష్క్రియం లేదా క్వారంటైన్ చేయండి.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	ప్రయోగం: స్కిల్ {name} {target} లో ఇన్‌స్టాల్ అవుతుంది ({count} ఫైల్‌లు, {bytes} బైట్లు). ఏమీ రాయలేదు.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	ప్రయోగం: {target} లో ఇప్పటికే స్కిల్ ఉంది; స్పష్టంగా కోరితేనే మారుస్తుంది.
+skills.install	Install the skill {name} into {target}?	స్కిల్ {name} ను {target} లో ఇన్‌స్టాల్ చేయాలా?
+skills.install	Installed the skill {name} into {target}.	స్కిల్ {name} {target} లో ఇన్‌స్టాల్ అయింది.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	ప్రయోగం: స్కిల్ {name} {target} నుండి తొలగుతుంది. ఏమీ రాయలేదు.
+skills.install	Remove the skill {name} from {target}?	స్కిల్ {name} ను {target} నుండి తొలగించాలా?
+skills.install	Removed the skill {name} from {target}.	స్కిల్ {name} {target} నుండి తొలగించబడింది.
+	Exact name	ఖచ్చితమైన పేరు
+	Quality gate	నాణ్యత గేట్
+	Policy version	విధాన వెర్షన్
+	Origin	మూలం
+	Coverage	పరిధి
+	New executables	కొత్త ఎగ్జిక్యూటబుల్‌లు

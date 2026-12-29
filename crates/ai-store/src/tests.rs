@@ -996,3 +996,28 @@ async fn registry_hostile_input_is_refused_without_writes() {
     assert!(ai.compatibility_matrix("", "0.1.0").await.is_err());
     assert!(ai.technology_manifest("", "0.1.0").await.is_err());
 }
+
+#[tokio::test]
+async fn discovered_runtimes_are_recorded_once_and_never_selectable() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let mut gpu = cfa4_ai_runtime_api::DeviceProfile::empty(
+        "gpu:nvidia:0".into(),
+        cfa4_ai_runtime_api::DeviceKind::Gpu,
+        cfa4_ai_runtime_api::Vendor::Nvidia,
+        "RTX".into(),
+    );
+    gpu.compute.architecture = GpuArchitecture::NvidiaSm { major: 8, minor: 6 };
+    gpu.driver_version = Some("580.65".into());
+    gpu.runtime_version = Some("13.0".into());
+    let devices = [gpu];
+    assert_eq!(ai.record_discovered_runtimes(&devices).await.expect("first"), 2, "one manifest and one evidence");
+    assert_eq!(ai.record_discovered_runtimes(&devices).await.expect("again"), 0, "a second probe writes nothing");
+    let manifest = ai.technology_manifest("cuda-runtime", "13.0").await.expect("get").expect("known");
+    assert_eq!(manifest.descriptor.role, cfa4_ai_runtime_api::ComponentRole::Library);
+    assert!(ai.technology_manifest("rocm-runtime", "13.0").await.expect("get").is_none(), "no ROCm row on an NVIDIA-only machine");
+    let matrix = ai.compatibility_matrix("cuda-runtime", "13.0").await.expect("matrix");
+    assert_eq!(matrix.len(), 1);
+    assert_eq!(matrix[0].status, TechnologyStatus::Discovered);
+    assert!(!matrix[0].is_auto_selectable());
+}

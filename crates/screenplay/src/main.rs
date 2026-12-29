@@ -7,6 +7,8 @@
 //! cfa4-screenplay import --format fountain|fdx [--story-id ID] [--profile PROFILE] [--allow-loss]
 //! cfa4-screenplay export --format fountain|fdx [--allow-loss]     (stdin: CFA4 JSON)
 //! cfa4-screenplay check                                            (stdin: CFA4 JSON)
+//! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
+//! cfa4-screenplay fork   --branch-id NAME                          (stdin: CFA4 JSON)
 //! ```
 //!
 //! Success: `{"ok":true,...}`, exit 0. Failure: `{"ok":false,"error":{"code","message","losses"}}`,
@@ -17,7 +19,7 @@
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
-use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, fdx, fountain, json};
+use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, edit, fdx, fountain, json};
 use serde_json::{Value, json as object};
 
 #[derive(Default)]
@@ -25,17 +27,19 @@ struct Args {
     command: String,
     format: Option<String>,
     story_id: Option<String>,
+    branch_id: Option<String>,
     profile: Profile,
     allow_loss: bool,
 }
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut args = Args { command: raw.next().ok_or("missing command: new, import, export or check")?, ..Args::default() };
+    let mut args = Args { command: raw.next().ok_or("missing command: new, import, export, check, revise or fork")?, ..Args::default() };
     while let Some(flag) = raw.next() {
         let mut value = || raw.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
             "--format" => args.format = Some(value()?),
             "--story-id" => args.story_id = Some(value()?),
+            "--branch-id" => args.branch_id = Some(value()?),
             "--profile" => {
                 let name = value()?;
                 args.profile = serde_json::from_value(Value::String(name.clone())).map_err(|_| format!("unknown profile: {name}"))?;
@@ -56,6 +60,13 @@ impl From<Error> for Failure {
     fn from(error: Error) -> Self {
         Self::Screenplay(error)
     }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Revise {
+    base: Value,
+    fountain: String,
 }
 
 fn document_reply(doc: &Document) -> Result<Value, Failure> {
@@ -96,6 +107,20 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             };
             let (text, receipt) = export(&json::from_str(input)?, args.allow_loss)?;
             Ok(object!({"ok": true, "text": text, "receipt": receipt}))
+        }
+        "revise" => {
+            let request: Revise = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid revise request: {e}")))?;
+            let base = json::from_str(&request.base.to_string())?;
+            let (text, receipt) = fountain::import(&request.fountain, base.profile, args.allow_loss)?;
+            let mut reply = document_reply(&edit::revise(&base, &text)?)?;
+            if let Some(map) = reply.as_object_mut() {
+                map.insert("receipt".to_owned(), object!(receipt));
+            }
+            Ok(reply)
+        }
+        "fork" => {
+            let branch = args.branch_id.as_deref().ok_or_else(|| usage("fork needs --branch-id"))?;
+            document_reply(&edit::fork_branch(&json::from_str(input)?, branch)?)
         }
         other => Err(Failure::Usage(format!("unknown command: {other}"))),
     }

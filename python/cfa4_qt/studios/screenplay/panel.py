@@ -1,0 +1,451 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Screenplay panel. The text is edited as Fountain; the stored document is CFA4 JSON
+(``story.*`` engine methods, which keep every revision), and ``cfa4-screenplay`` converts.
+
+Screenplays made here belong to no creative project yet (``projectId`` is not sent).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtCore import QIODevice, QSaveFile
+from PySide6.QtGui import QFontDatabase
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ...i18n import tr
+from . import program
+
+MAX_SOURCE_BYTES = 5 * 1024 * 1024  # cfa4-screenplay's own limit
+MAX_LISTED_LOSSES = 12
+PROFILES = (
+    ("FEATURE", "Feature film"),
+    ("TV_MOVIE", "TV movie"),
+    ("EPISODIC", "Series episode"),
+    ("COMMERCIAL", "Commercial"),
+    ("LIVE_BROADCAST", "Live broadcast"),
+    ("OTHER", "Other"),
+)
+
+
+def story_id(name: str) -> str:
+    """A story id (``[A-Za-z0-9._-]``, at most 80 characters) from the name the user typed."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^A-Za-z0-9._]+", "-", plain).strip("-.")[:80] or "screenplay"
+
+
+def read_source(path: Path) -> str:
+    """A Fountain or FDX file, bounded. Raises OSError or ValueError."""
+    with path.open("rb") as file:
+        data = file.read(MAX_SOURCE_BYTES + 1)
+    if len(data) > MAX_SOURCE_BYTES:
+        raise ValueError(tr("The file is larger than 5 MiB."))
+    return data.decode("utf-8-sig")
+
+
+def write_file(path: str, text: str) -> None:
+    """Atomic: a failed write leaves the old file."""
+    file = QSaveFile(path)
+    if not file.open(QIODevice.OpenModeFlag.WriteOnly):
+        raise OSError(file.errorString())
+    file.write(text.encode("utf-8"))
+    if not file.commit():
+        raise OSError(file.errorString())
+
+
+class NewScreenplayDialog(QDialog):
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("studio.screenplay.dialog")
+        self.setWindowTitle(tr("New screenplay"))
+        self.name = QLineEdit()
+        self.name.setObjectName("studio.screenplay.dialog.name")
+        self.name.setMaxLength(120)
+        self.profile = QComboBox()
+        self.profile.setObjectName("studio.screenplay.dialog.profile")
+        for value, label in PROFILES:
+            self.profile.addItem(tr(label), value)
+        self.source = QLineEdit()
+        self.source.setObjectName("studio.screenplay.dialog.source")
+        self.source.setPlaceholderText(tr("Empty screenplay"))
+        browse = QPushButton(tr("Browse…"))
+        browse.clicked.connect(self._browse)
+        row = QHBoxLayout()
+        row.addWidget(self.source)
+        row.addWidget(browse)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        ok.setEnabled(False)
+        self.name.textChanged.connect(lambda text: ok.setEnabled(bool(text.strip())))
+        form = QFormLayout(self)
+        form.addRow(tr("Name"), self.name)
+        form.addRow(tr("Type"), self.profile)
+        form.addRow(tr("Import file"), row)
+        form.addRow(buttons)
+
+    def _browse(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, tr("Import file"), "", "Fountain, FDX (*.fountain *.txt *.fdx)")
+        if path:
+            self.source.setText(path)
+            if not self.name.text():
+                self.name.setText(Path(path).stem)
+
+
+class ScreenplayPanel(QWidget):
+    def __init__(self, host: Any) -> None:
+        super().__init__()
+        self._host = host
+        self.story = ""
+        self.branch = ""
+        self.head = 0
+        self.doc: dict[str, Any] | None = None
+        self.content_hash = ""
+        self._saved_text = ""
+        self._generation = 0  # replies for an earlier selection are dropped
+        self._loaded_list = False
+        self.setObjectName("studio.screenplay.panel")
+
+        self.stories = self._combo("studio.screenplay.list", self._story_chosen)
+        self.branches = self._combo("studio.screenplay.branch", self._branch_chosen)
+        top = QHBoxLayout()
+        top.addWidget(self.stories, 2)
+        top.addWidget(self.branches, 1)
+
+        buttons = QHBoxLayout()
+        self.new_button = self._button(buttons, "studio.screenplay.new_button", "New…", self.new_screenplay)
+        self.refresh_button = self._button(buttons, "studio.screenplay.refresh", "Refresh", self.refresh)
+        self.branch_button = self._button(buttons, "studio.screenplay.fork", "New branch…", self.new_branch)
+        self.export_button = self._button(buttons, "studio.screenplay.export", "Export…", self.export)
+        self.save_button = self._button(buttons, "studio.screenplay.save", "Save", self.save)
+
+        self.editor = QPlainTextEdit()
+        self.editor.setObjectName("studio.screenplay.text")
+        self.editor.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        self.editor.textChanged.connect(self._update_buttons)
+        self.status = QLabel()
+        self.status.setObjectName("studio.screenplay.status")
+        self.status.setWordWrap(True)
+
+        layout = QVBoxLayout(self)
+        layout.addLayout(top)
+        layout.addWidget(self.editor, 1)
+        layout.addWidget(self.status)
+        layout.addLayout(buttons)
+        self._update_buttons()
+
+    def _combo(self, name: str, slot: Callable[[int], None]) -> QComboBox:
+        combo = QComboBox()
+        combo.setObjectName(name)
+        combo.activated.connect(slot)
+        return combo
+
+    def _button(self, row: QHBoxLayout, name: str, label: str, slot: Callable[[], None]) -> QPushButton:
+        button = QPushButton(tr(label))
+        button.setObjectName(name)
+        button.clicked.connect(lambda _checked=False: slot())
+        row.addWidget(button)
+        return button
+
+    # ----- state -----
+    @property
+    def dirty(self) -> bool:
+        return self.doc is not None and self.editor.toPlainText() != self._saved_text
+
+    def _update_buttons(self) -> None:
+        loaded = self.doc is not None
+        self.editor.setEnabled(loaded)
+        self.save_button.setEnabled(self.dirty)
+        self.branch_button.setEnabled(loaded and not self.dirty)
+        self.export_button.setEnabled(loaded and not self.dirty)
+
+    def _show(self, message: str, error: bool = False) -> None:
+        self.status.setText(message)
+        if error:
+            self._host.log(message, error=True)
+
+    def _may_discard(self) -> bool:
+        if not self.dirty:
+            return True
+        answer = QMessageBox.question(
+            self,
+            tr("Unsaved changes"),
+            tr("Discard the unsaved changes of the screenplay?"),
+            QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        return answer == QMessageBox.StandardButton.Discard
+
+    def _confirm_losses(self, losses: list[dict[str, str]]) -> bool:
+        lines = [f"{loss.get('at', '')}: {loss.get('reason', '')}" for loss in losses[:MAX_LISTED_LOSSES]]
+        if len(losses) > MAX_LISTED_LOSSES:
+            lines.append("…")
+        text = tr("Some content cannot be carried over completely:") + "\n\n" + "\n".join(lines)
+        answer = QMessageBox.question(
+            self,
+            tr("Lossy conversion"),
+            text + "\n\n" + tr("Continue anyway?"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    # ----- engine and program -----
+    def _call(
+        self,
+        method: str,
+        params: dict[str, Any],
+        done: Callable[[dict[str, Any]], None],
+        *,
+        any_selection: bool = False,
+    ) -> None:
+        """``any_selection``: the reply is used even if another screenplay was opened meanwhile."""
+        generation = None if any_selection else self._generation
+
+        def reply(result: Any, _binary: bytes | None = None) -> None:
+            if generation in (None, self._generation) and isinstance(result, dict):
+                done(result)
+
+        def failed(message: str) -> None:
+            if generation in (None, self._generation):
+                self._show(message, error=True)
+
+        self._host.engine.call(method, params, reply, failed)
+
+    def _convert(
+        self,
+        args: list[str],
+        stdin: str,
+        done: Callable[[dict[str, Any]], None],
+        allow_loss: bool = False,
+    ) -> None:
+        """Run the program; a lossy conversion is repeated only if the user agrees."""
+        generation = self._generation
+
+        def reply(result: dict[str, Any]) -> None:
+            if generation == self._generation:
+                done(result)
+
+        def failed(code: str, message: str, losses: list[dict[str, str]]) -> None:
+            if generation != self._generation:
+                return
+            if code == "FIDELITY" and not allow_loss:
+                if self._confirm_losses(losses):
+                    self._convert(args, stdin, done, allow_loss=True)
+                return
+            self._show(message, error=True)
+
+        program.run(self, [*args, *(["--allow-loss"] if allow_loss else [])], stdin, reply, failed)
+
+    # ----- loading -----
+    def shown(self, visible: bool) -> None:
+        if visible and not self._loaded_list:
+            self.refresh()
+
+    def refresh(self) -> None:
+        def listed(result: dict[str, Any]) -> None:
+            self._loaded_list = True
+            self.stories.clear()
+            for row in result.get("screenplays") or []:
+                self.stories.addItem(str(row.get("storyId", "")))
+            self.stories.setCurrentIndex(self.stories.findText(self.story))
+
+        self._call("story.screenplay.list", {}, listed, any_selection=True)
+
+    def _story_chosen(self, _index: int) -> None:
+        chosen = self.stories.currentText()
+        if chosen != self.story and self._may_discard():
+            self.open(chosen)
+        else:
+            self.stories.setCurrentIndex(self.stories.findText(self.story))
+
+    def _branch_chosen(self, _index: int) -> None:
+        chosen = self.branches.currentText()
+        if chosen != self.branch and self._may_discard():
+            self.open(self.story, chosen)
+        else:
+            self.branches.setCurrentIndex(self.branches.findText(self.branch))
+
+    def open(self, story: str, branch: str = "") -> None:
+        """Load the head of ``branch`` (default: ``main``, else the first one)."""
+        self._generation += 1
+        self.story, self.branch, self.doc = story, "", None
+        self._saved_text = ""
+        self.editor.clear()
+        self.branches.clear()
+        self._update_buttons()
+        self.stories.setCurrentIndex(self.stories.findText(story))
+
+        def branches(result: dict[str, Any]) -> None:
+            names = [str(row.get("branchId", "")) for row in result.get("branches") or []]
+            if not names:
+                return
+            self.branches.addItems(names)
+            name = branch if branch in names else ("main" if "main" in names else names[0])
+            self.branches.setCurrentText(name)
+            self._load(name)
+
+        self._call("story.branch.list", {"storyId": story}, branches)
+
+    def _load(self, branch: str) -> None:
+        def loaded(result: dict[str, Any]) -> None:
+            doc = result.get("doc")
+            if not isinstance(doc, dict):
+                return
+
+            def exported(reply: dict[str, Any]) -> None:
+                self.branch, self.doc = branch, doc
+                self.head = int(result.get("revision", 0))
+                self.content_hash = str(result.get("contentHash", ""))
+                self.editor.setPlainText(str(reply.get("text", "")))
+                self._saved_text = self.editor.toPlainText()
+                self._update_buttons()
+                message = tr("Revision {number}").replace("{number}", str(self.head))
+                losses = (reply.get("receipt") or {}).get("losses") or []
+                if losses:
+                    message += " – " + tr("some formatting is not visible in the text")
+                self._show(message)
+
+            # showing the text loses nothing: what it cannot express is kept on save
+            self._convert(["export", "--format", "fountain"], json.dumps(doc), exported, allow_loss=True)
+
+        self._call("story.revision.load", {"storyId": self.story, "branchId": branch}, loaded)
+
+    # ----- changes -----
+    def new_screenplay(self) -> None:
+        if not self._may_discard():
+            return
+        dialog = NewScreenplayDialog(self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = dialog.name.text().strip()
+        source = dialog.source.text().strip()
+        self.create_screenplay(name, str(dialog.profile.currentData()), Path(source) if source else None)
+
+    def create_screenplay(self, name: str, profile: str, source: Path | None = None) -> None:
+        new_id = story_id(name)
+        args = ["--story-id", new_id, "--profile", profile]
+        stdin = ""
+        if source is None:
+            args = ["new", *args]
+        else:
+            try:
+                stdin = read_source(source)
+            except (OSError, ValueError) as error:
+                self._show(str(error), error=True)
+                return
+            form = "fdx" if source.suffix.lower() == ".fdx" else "fountain"
+            args = ["import", "--format", form, *args]
+
+        def stored(reply: dict[str, Any]) -> None:
+            def created(_result: dict[str, Any]) -> None:
+                self.refresh()
+                self.open(new_id)
+
+            params = {"storyId": new_id, "doc": reply["document"], "contentHash": reply["contentHash"]}
+            self._call("story.screenplay.create", params, created)
+
+        def converted(reply: dict[str, Any]) -> None:
+            doc = reply["document"]
+            if doc.get("title_lines"):
+                stored(reply)
+                return
+            doc["title_lines"] = ["Title: " + " ".join(name.split())]
+            self._convert(["check"], json.dumps(doc), stored)
+
+        self._convert(args, stdin, converted)
+
+    def save(self) -> None:
+        if not self.dirty:
+            return
+        text = self.editor.toPlainText()
+        head, branch = self.head, self.branch
+
+        def revised(reply: dict[str, Any]) -> None:
+            def saved(result: dict[str, Any]) -> None:
+                self.doc, self.content_hash = reply["document"], str(reply["contentHash"])
+                self.head = int(result.get("revision", head + 1))
+                self._saved_text = text
+                self._update_buttons()
+                self._show(tr("Revision {number}").replace("{number}", str(self.head)))
+
+            params = {
+                "storyId": self.story,
+                "branchId": branch,
+                "expectedHead": head,
+                "doc": reply["document"],
+                "contentHash": reply["contentHash"],
+            }
+            self._call("story.revision.save", params, saved)
+
+        self._convert(["revise"], json.dumps({"base": self.doc, "fountain": text}), revised)
+
+    def new_branch(self) -> None:
+        if self.doc is None or self.dirty:
+            return
+        name, ok = QInputDialog.getText(self, tr("New branch"), tr("Name"))
+        if ok and name.strip():
+            self.fork(story_id(name.strip()))
+
+    def fork(self, name: str) -> None:
+        parent, parent_hash = self.branch, self.content_hash
+
+        def forked(reply: dict[str, Any]) -> None:
+            params = {
+                "storyId": self.story,
+                "branchId": name,
+                "parentBranch": parent,
+                "parentSha256": parent_hash,
+                "doc": reply["document"],
+                "contentHash": reply["contentHash"],
+            }
+            self._call("story.branch.fork", params, lambda _result: self.open(self.story, name))
+
+        self._convert(["fork", "--branch-id", name], json.dumps(self.doc), forked)
+
+    def export(self) -> None:
+        if self.doc is None or self.dirty:
+            return
+        filters = {"Fountain (*.fountain)": "fountain", "FDX (*.fdx)": "fdx", "CFA4 JSON (*.json)": "json"}
+        path, chosen = QFileDialog.getSaveFileName(self, tr("Export…"), self.story, ";;".join(filters))
+        if not path:
+            return
+        form = filters.get(chosen, "fountain")
+        if not path.lower().endswith(f".{form}"):
+            path = f"{path}.{form}"
+        self.export_to(path, form)
+
+    def export_to(self, path: str, form: str) -> None:
+        def write(text: str) -> None:
+            try:
+                write_file(path, text)
+            except OSError as error:
+                self._show(str(error), error=True)
+                return
+            self._show(tr("Exported to {path}").replace("{path}", path))
+
+        if form == "json":
+            write(json.dumps(self.doc, ensure_ascii=False, indent=2) + "\n")
+        else:
+            self._convert(["export", "--format", form], json.dumps(self.doc), lambda reply: write(str(reply["text"])))

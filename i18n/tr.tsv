@@ -5323,3 +5323,58 @@ skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.
 	Code	Kod
 	Dependencies	Bağımlılıklar
 	Files	Dosyalar
+	Imported	İçe aktarıldı
+	Validated	Doğrulandı
+	Reviewed	İncelendi
+	Review queue	İnceleme kuyruğu
+	Approved	Onaylandı
+	Released	Serbest bırakıldı
+	Skill Manager	Skill yöneticisi
+	Import File…	Dosya içe aktar…
+	Import Folder…	Klasör içe aktar…
+	Finding	Bulgu
+	Harness	Harness
+	Uninstall…	Kaldır…
+	Overview	Genel bakış
+	Installs	Kurulumlar
+	Scan	Tara
+	Evaluate gate	Kalite kapısını değerlendir
+	Deactivate	Devre dışı bırak
+	Quarantine…	Karantinaya al…
+	Activate…	Etkinleştir…
+	Release…	Serbest bırak…
+	Release this skill from quarantine?	Bu skill karantinadan çıkarılsın mı?
+	Delete this skill and its reports? This cannot be undone.	Bu skill ve raporları silinsin mi? Bu işlem geri alınamaz.
+	Working…	Çalışıyor…
+	No skills. Import a skill file or folder.	Skill yok. Bir skill dosyası veya klasörü içe aktarın.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Rapor, oluşturulduğu andaki skill durumunu gösterir; kapıyı değerlendirmek yenisini oluşturur.
+	Changes since the previous version:	Önceki sürüme göre değişiklikler:
+	Allowed tools	İzin verilen araçlar
+	Reason for quarantine:	Karantina nedeni:
+	The gate did not pass. Give the reason for overriding it:	Kapı geçilemedi. Geçersiz kılma nedenini yazın:
+	Activate this skill?	Bu skill etkinleştirilsin mi?
+	User folder	Kullanıcı klasörü
+	Project folder	Proje klasörü
+	Install for Claude Code into:	Claude Code için şuraya kur:
+	Skill Manager…	Skill yöneticisi…
+skills.error	INSTALL_NOT_APPROVED	Skill kalite kapısını geçemedi ve kurulamaz.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Bu harness için denenmiş bir kurulum yolu yok; yalnızca Claude Code skill klasörü desteklenir.
+skills.error	INSTALL_EXISTS	Bu adda bir skill zaten kurulu; yalnızca açıkça istenirse üzerine yazılır.
+skills.error	INSTALL_PATH_ESCAPE	Kurulum hedefi izin verilen skill klasörünün dışına çıkardı.
+skills.error	INSTALL_HASH_MISMATCH	İçerik doğrulanan durumdan farklı, işlem durduruldu.
+skills.error	UNINSTALL_NOT_OURS	Bu skill CFA4 tarafından kurulmadığı için kaldırılmaz.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Kurulu bir kopya kaldı, çünkü değiştirilmiş veya kaldırılamıyor. Elle kontrol edin.
+skills.error	SKILL_STILL_INSTALLED	Skill hâlâ kurulu ve silinemez. Önce kaldırın, devre dışı bırakın veya karantinaya alın.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Deneme: {name} skill, {target} konumuna kurulacaktı ({count} dosya, {bytes} bayt). Hiçbir şey yazılmadı.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Deneme: {target} konumunda zaten bir skill var; yalnızca açıkça istenirse değiştirilir.
+skills.install	Install the skill {name} into {target}?	{name} skill {target} konumuna kurulsun mu?
+skills.install	Installed the skill {name} into {target}.	{name} skill {target} konumuna kuruldu.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Deneme: {name} skill {target} konumundan kaldırılacaktı. Hiçbir şey yazılmadı.
+skills.install	Remove the skill {name} from {target}?	{name} skill {target} konumundan kaldırılsın mı?
+skills.install	Removed the skill {name} from {target}.	{name} skill {target} konumundan kaldırıldı.
+	Exact name	Tam ad
+	Quality gate	Kalite kapısı
+	Policy version	Kural sürümü
+	Origin	Kaynak
+	Coverage	Kapsam
+	New executables	Yeni yürütülebilir dosyalar

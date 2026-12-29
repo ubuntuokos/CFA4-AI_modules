@@ -206,10 +206,19 @@ impl TaskStore {
 
     /// Add a task (`scheduled` or `queued`) and wake the scheduler.
     pub async fn submit(&self, new: NewTask, now: UtcMs) -> Result<Task, StoreError> {
-        let mut queue = Queue::new(self.config.clone());
-        let task = queue.submit(new, now)?.clone();
         let mut client = self.store.client().await?;
         let tx = client.transaction().await.map_err(StoreError::query)?;
+        let task = self.submit_in(&tx, new, now).await?;
+        tx.commit().await.map_err(StoreError::query)?;
+        Ok(task)
+    }
+
+    /// [`TaskStore::submit`] inside the caller's transaction, for a schema that must record the
+    /// job and its own rows atomically. An id the queue already holds is
+    /// [`QueueError::DuplicateId`] and leaves the transaction usable.
+    pub async fn submit_in(&self, tx: &Transaction<'_>, new: NewTask, now: UtcMs) -> Result<Task, StoreError> {
+        let mut queue = Queue::new(self.config.clone());
+        let task = queue.submit(new, now)?.clone();
         let open: i64 = tx.query_one("SELECT count(*) FROM tasks.task", &[]).await.and_then(|r| r.try_get(0)).map_err(StoreError::query)?;
         if open >= MAX_LOCKED {
             return Err(QueueError::Full.into());
@@ -225,14 +234,13 @@ impl TaskStore {
         if n != 1 {
             return Err(QueueError::DuplicateId { id: task.id }.into());
         }
-        Self::write_schedule(&tx, &task).await?;
+        Self::write_schedule(tx, &task).await?;
         // the job exists: `created` goes out with the commit (the task's own sequence starts at 0)
         let state = state_name(task.state);
         let payload =
             json!({ "taskId": task.id, "state": state, "from": Value::Null, "to": state, "entity_seq": 0, "at": task.submitted_at, "version": task.version });
-        crate::outbox::emit(&tx, &task.id, crate::outbox::subject_for(&state), &payload).await?;
+        crate::outbox::emit(tx, &task.id, crate::outbox::subject_for(&state), &payload).await?;
         tx.execute("SELECT pg_notify($1, $2)", &[&CHANNEL, &task.id]).await.map_err(StoreError::query)?;
-        tx.commit().await.map_err(StoreError::query)?;
         Ok(task)
     }
 

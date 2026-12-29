@@ -68,6 +68,7 @@ mod tests {
                 "modelConverter",
                 "agentHost",
                 "llmEngine",
+                "reconEngine",
                 "providerHost"
             ]
         );

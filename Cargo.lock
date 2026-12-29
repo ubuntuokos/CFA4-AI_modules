@@ -2978,9 +2978,13 @@ dependencies = [
 name = "cfa4-recon"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-workers",
+ "cfa4-sandbox",
  "cfa4-spatial-model",
  "cfa4-time",
+ "image",
  "proptest",
+ "rustix 1.1.7",
  "serde",
  "serde_json",
  "sha2",
@@ -3574,6 +3578,22 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.27",
  "toml",
+]
+
+[[package]]
+name = "cfa4-workforce-store"
+version = "0.10.0"
+dependencies = [
+ "cfa4-store",
+ "cfa4-tasks",
+ "cfa4-workforce",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.27",
+ "tokio",
+ "tokio-postgres",
 ]
 
 [[package]]
