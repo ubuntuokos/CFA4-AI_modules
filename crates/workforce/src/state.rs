@@ -139,6 +139,17 @@ impl WorkPlanInstance {
         Ok(())
     }
 
+    /// Takes a finished run back to `RUNNING` because a person asked for steps to run again
+    /// (plan 5.2). A cancelled run stays cancelled.
+    pub fn reopen(&mut self) -> Result<(), WorkforceError> {
+        match self.state {
+            WorkPlanState::Succeeded | WorkPlanState::Failed | WorkPlanState::RequiresReconciliation => self.state = WorkPlanState::Running,
+            WorkPlanState::Running | WorkPlanState::Waiting { .. } | WorkPlanState::Ready => {}
+            _ => return Err(WorkforceError::InvalidTransition),
+        }
+        Ok(())
+    }
+
     /// Enters `WAITING` with a mandatory reason.
     pub fn wait(&mut self, reason: WaitReason) -> Result<(), WorkforceError> {
         self.transition(WorkPlanState::Waiting { reason })
