@@ -2946,6 +2946,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-recon"
+version = "0.10.0"
+dependencies = [
+ "cfa4-spatial-model",
+ "cfa4-time",
+ "proptest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "cfa4-render"
 version = "0.10.0"
 dependencies = [
