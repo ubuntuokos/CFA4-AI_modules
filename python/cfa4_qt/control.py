@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .human_only import HUMAN_ONLY
 from .panels.clip_dialogs import ClipDialog
 from .panels.export_effects import SECTION_KEYS
 from .panels.monitor_view import RESOLUTIONS, MonitorView
@@ -179,6 +180,14 @@ def label_of(w: QWidget) -> str:
     else:
         text = ""
     return text or w.toolTip() or w.accessibleName()
+
+
+def refuse_human_only(widget: QWidget | None) -> None:
+    w = widget
+    while w is not None:
+        if w.property(HUMAN_ONLY):
+            raise ControlError("this needs the user's own action (human only)")
+        w = w.parentWidget()
 
 
 def _number(p: dict[str, Any], key: str, lo: float, hi: float) -> float:
@@ -637,6 +646,7 @@ class ControlServer(QObject):
         if not click:
             QTest.mouseMove(w, at)
             return
+        refuse_human_only(w)
         button = BUTTONS.get(str(p.get("button") or "left"))
         if button is None:
             raise ControlError("button must be left, right or middle")
@@ -658,6 +668,8 @@ class ControlServer(QObject):
     def drag(self, p: dict[str, Any]) -> None:
         w, start = self._at(p.get("from"))
         target, end = self._at(p.get("to"))
+        refuse_human_only(w)
+        refuse_human_only(target)
         end = w.mapFromGlobal(target.mapToGlobal(end))
         steps = p.get("steps")
         steps = 8 if steps is None else steps  # null (the MCP bridge's omitted steps) is the default
@@ -694,6 +706,7 @@ class ControlServer(QObject):
     def type_text(target: QWidget, text: str) -> None:
         """Type ``text``: ASCII as key clicks (so keys mean what they mean there), any other
         character as a key event carrying it (``QTest.keyClicks`` would pass it through Latin-1)."""
+        refuse_human_only(target)
         for ch in text:
             if ord(ch) < 128:
                 QTest.keyClicks(target, ch)
@@ -710,6 +723,7 @@ class ControlServer(QObject):
             raise ControlError(f"unknown key {name!r}")
         combo = seq[0]
         target = self._keyboard_target()
+        refuse_human_only(target)
         if QApplication.activeWindow() is not target.window():
             # as egui's, the channel's keys reach the window without the native keyboard focus (a
             # window in the background, or Wayland, where a client cannot take the focus itself):

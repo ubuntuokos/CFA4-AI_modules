@@ -5311,3 +5311,13 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	The history needs the PostgreSQL database.	Az előzményekhez a PostgreSQL adatbázis kell.
 	No state changes recorded yet.	Még nincs rögzített állapotváltozás.
 	Run approved	Futtatás jóváhagyva
+	Licences waiting for acceptance	Elfogadásra váró licencek
+	These details come from the download request. CFA4 has not verified them.	Ezek az adatok a letöltési kérésből származnak. A CFA4 nem ellenőrizte őket.
+	I accept	Elfogadom
+	Accept the terms of {model}?	Elfogadja a(z) {model} feltételeit?
+	Accepted. Send the download request again.	Elfogadva. Küldje el újra a letöltési kérést.
+	Weights	Súlyok
+	Dataset	Adatkészlet
+	Code	Kód
+	Dependencies	Függőségek
+	Files	Fájlok

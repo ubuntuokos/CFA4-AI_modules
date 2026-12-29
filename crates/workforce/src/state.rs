@@ -1,6 +1,6 @@
 //! Durable WorkPlan / subtask state machine, wait reasons and idempotent resume.
 
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
@@ -121,7 +121,7 @@ pub struct WorkPlanInstance {
     pub workplan_version: u32,
     pub correlation_id: String,
     pub state: WorkPlanState,
-    seen_events: HashSet<String>,
+    seen_events: BTreeSet<String>,
 }
 
 impl WorkPlanInstance {
@@ -130,7 +130,7 @@ impl WorkPlanInstance {
         if !is_id(&workplan_id) || !is_id(&correlation_id) {
             return Err(WorkforceError::Field("instance.id"));
         }
-        Ok(Self { workplan_id, workplan_version, correlation_id, state: WorkPlanState::Draft, seen_events: HashSet::new() })
+        Ok(Self { workplan_id, workplan_version, correlation_id, state: WorkPlanState::Draft, seen_events: BTreeSet::new() })
     }
 
     /// Moves to `next` when the guard table allows it.

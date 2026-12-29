@@ -5313,3 +5313,13 @@ skills.error	SKILL_UNKNOWN_ID	Det finns ingen skill med det id:t i registret.
 	shared system memory: {total} GB	delat systemminne: {total} GB
 	No device could be detected.	Ingen enhet kunde hittas.
 	Some hardware could not be read: the list may be incomplete.	En del av maskinvaran kunde inte läsas: listan kan vara ofullständig.
+	Licences waiting for acceptance	Licenser som väntar på godkännande
+	These details come from the download request. CFA4 has not verified them.	Uppgifterna kommer från nedladdningsbegäran. CFA4 har inte kontrollerat dem.
+	I accept	Jag godkänner
+	Accept the terms of {model}?	Godkänna villkoren för {model}?
+	Accepted. Send the download request again.	Godkänt. Skicka nedladdningsbegäran igen.
+	Weights	Vikter
+	Dataset	Datamängd
+	Code	Kod
+	Dependencies	Beroenden
+	Files	Filer

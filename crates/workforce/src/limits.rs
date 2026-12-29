@@ -28,3 +28,5 @@ pub const MAX_JSON_DEPTH: usize = 16;
 pub const MAX_JSON_KEYS: usize = 256;
 /// SHA-256 hex digest length.
 pub const DIGEST_HEX_LEN: usize = 64;
+/// Persisted run state (all steps and their events; no media).
+pub const MAX_RUN_STATE_BYTES: usize = 1024 * 1024;

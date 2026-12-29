@@ -5317,3 +5317,13 @@ skills.error	SKILL_UNKNOWN_ID	రిజిస్ట్రీలో ఈ ఐడె
 	shared system memory: {total} GB	భాగస్వామ్య సిస్టమ్ మెమరీ: {total} GB
 	No device could be detected.	ఏ పరికరాన్నీ గుర్తించలేకపోయింది.
 	Some hardware could not be read: the list may be incomplete.	కొంత హార్డ్‌వేర్‌ను చదవలేకపోయింది: జాబితా అసంపూర్ణంగా ఉండవచ్చు.
+	Licences waiting for acceptance	అంగీకారం కోసం వేచి ఉన్న లైసెన్సులు
+	These details come from the download request. CFA4 has not verified them.	ఈ వివరాలు డౌన్‌లోడ్ అభ్యర్థన నుండి వచ్చాయి. CFA4 వాటిని ధృవీకరించలేదు.
+	I accept	నేను అంగీకరిస్తున్నాను
+	Accept the terms of {model}?	{model} నిబంధనలను అంగీకరిస్తారా?
+	Accepted. Send the download request again.	అంగీకరించబడింది. డౌన్‌లోడ్ అభ్యర్థనను మళ్లీ పంపండి.
+	Weights	వెయిట్స్
+	Dataset	డేటాసెట్
+	Code	కోడ్
+	Dependencies	డిపెండెన్సీలు
+	Files	ఫైళ్లు

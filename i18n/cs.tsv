@@ -5311,3 +5311,13 @@ skills.error	SKILL_UNKNOWN_ID	V registru není skill s tímto identifikátorem.
 	shared system memory: {total} GB	sdílená systémová paměť: {total} GB
 	No device could be detected.	Nebylo zjištěno žádné zařízení.
 	Some hardware could not be read: the list may be incomplete.	Část hardwaru nebylo možné načíst: seznam může být neúplný.
+	Licences waiting for acceptance	Licence čekající na přijetí
+	These details come from the download request. CFA4 has not verified them.	Tyto údaje pocházejí z požadavku na stažení. CFA4 je neověřil.
+	I accept	Přijímám
+	Accept the terms of {model}?	Přijmout podmínky modelu {model}?
+	Accepted. Send the download request again.	Přijato. Odešlete požadavek na stažení znovu.
+	Weights	Váhy
+	Dataset	Datová sada
+	Code	Kód
+	Dependencies	Závislosti
+	Files	Soubory
