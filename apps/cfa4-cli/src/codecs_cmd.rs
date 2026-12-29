@@ -207,6 +207,7 @@ const NOT_CODECS: &[&str] = &[
     "workforce-store",
     "ai-jobs",
     "agent-host",
+    "agent-ui",
     "camera-ai",
     "spatial-model",
     "spatial",
