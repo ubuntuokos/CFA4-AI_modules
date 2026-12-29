@@ -1,0 +1,609 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The run and step rows, and the one transaction that moves a run forward.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use cfa4_store::tasks::TaskStore;
+use cfa4_store::{Store, StoreError, ext};
+use cfa4_tasks::{MissedStart, NewTask, QueueConfig, QueueError, StartMode, UtcMs};
+use cfa4_workforce::{
+    CompletionEvent, DelegationClass, DirectorBlocker, DirectorPlanBundle, DirectorPorts, DirectorRunState, FrozenWorkPlan, HumanGateRequest,
+    OrchestrationDirector, RunProfile, RunStateDocument, StepBinding, Subtask, SubtaskState, WorkPlan, WorkPlanState, WorkforceError, digest_of, retry_rule,
+    sha256_hex,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use tokio_postgres::Transaction;
+
+use crate::ports::{Collect, Delegated, Gates, StepPlanner};
+use crate::{MAX_ATTEMPTS, OutputRef, OutputVerifier, RunError, SCHEMA_ID, SUBJECT_PREFIX};
+
+const MAX_ASSET_CHARS: usize = 4096;
+/// Most open runs one [`WorkforceStore::open_runs`] call returns.
+const MAX_OPEN_RUNS: i64 = 1000;
+
+/// A run to create.
+pub struct NewRun<'a> {
+    /// Client-generated UUID; creating the same run again does nothing.
+    pub run_id: &'a str,
+    pub bundle: &'a DirectorPlanBundle,
+    pub profile: &'a RunProfile,
+    pub project_id: &'a str,
+    pub created_by: &'a str,
+    pub correlation_id: &'a str,
+}
+
+/// What one advance did.
+#[derive(Debug)]
+pub struct RunReport {
+    pub state: WorkPlanState,
+    /// Tasks submitted by this call.
+    pub submitted: Vec<String>,
+    /// Gates that became pending: a person has to decide.
+    pub gates: Vec<HumanGateRequest>,
+    /// Steps whose earlier result no longer counts.
+    pub invalidated: Vec<String>,
+    pub blockers: Vec<DirectorBlocker>,
+}
+
+/// One attempt of one step.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StepRecord {
+    pub step_id: String,
+    pub attempt: u32,
+    pub task_id: String,
+    pub state: String,
+    pub step_digest: String,
+    pub input_digest: String,
+    pub output: Option<OutputRef>,
+    pub superseded_by: Option<u32>,
+}
+
+/// The parts of a [`DirectorPlanBundle`] that the WorkPlan does not hold.
+#[derive(Serialize, Deserialize)]
+struct StoredBundle {
+    classification: DelegationClass,
+    bindings: Vec<StepBinding>,
+    blockers: Vec<DirectorBlocker>,
+}
+
+struct Loaded {
+    bundle: DirectorPlanBundle,
+    run: DirectorRunState,
+    profile: RunProfile,
+    project_id: String,
+}
+
+/// Durable WorkPlan runs of a store.
+pub struct WorkforceStore {
+    store: Store,
+    tasks: TaskStore,
+    director: OrchestrationDirector,
+}
+
+impl WorkforceStore {
+    pub fn new(store: Store, queue: QueueConfig) -> Self {
+        let tasks = store.tasks(queue);
+        Self { store, tasks, director: OrchestrationDirector::new() }
+    }
+
+    /// Persist a planned run in `READY`; nothing is submitted until [`WorkforceStore::advance`].
+    pub async fn create_run(&self, new: &NewRun<'_>) -> Result<(), RunError> {
+        ext::check_uuid("run_id", new.run_id)?;
+        ext::check_text("project_id", new.project_id, 1, 256)?;
+        ext::check_text("created_by", new.created_by, 1, 256)?;
+        let frozen = new.bundle.frozen.as_ref().ok_or(WorkforceError::Field("frozen"))?;
+        let plan = frozen.plan();
+        new.profile.validate_against(plan)?;
+        let run = self.director.start_run(new.bundle, new.correlation_id)?;
+        let stored =
+            StoredBundle { classification: new.bundle.classification.clone(), bindings: new.bundle.bindings.clone(), blockers: new.bundle.blockers.clone() };
+        let profile_digest = new.profile.digest()?;
+        let (state, wait_reason) = state_columns(&run.instance.state)?;
+        let mut client = ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(ext::postgres_error)?;
+        let inserted = tx
+            .execute(
+                "INSERT INTO tasks.workplan_run (run_id, workplan_id, workplan_version, graph_digest, capability_digest, policy_digest, plan, bindings, \
+                 profile, profile_digest, state_schema, state, wait_reason, state_doc, project_uuid, created_by, version) \
+                 VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 0) ON CONFLICT (run_id) DO NOTHING",
+                &[
+                    &new.run_id,
+                    &plan.workplan_id,
+                    &i64::from(plan.workplan_version),
+                    &frozen.graph_digest(),
+                    &frozen.capability_digest(),
+                    &frozen.policy_digest(),
+                    &to_json(plan)?,
+                    &to_json(&stored)?,
+                    &to_json(new.profile)?,
+                    &profile_digest,
+                    &i32::try_from(cfa4_workforce::RUN_STATE_SCHEMA).unwrap_or(i32::MAX),
+                    &state,
+                    &wait_reason,
+                    &state_doc(&run)?,
+                    &new.project_id,
+                    &new.created_by,
+                ],
+            )
+            .await
+            .map_err(ext::postgres_error)?;
+        if inserted == 0 {
+            let row = tx
+                .query_one("SELECT graph_digest, profile_digest FROM tasks.workplan_run WHERE run_id = $1::text::uuid", &[&new.run_id])
+                .await
+                .map_err(ext::postgres_error)?;
+            let graph: String = row.try_get(0).map_err(ext::query_error)?;
+            let profile: String = row.try_get(1).map_err(ext::query_error)?;
+            return if graph == frozen.graph_digest() && profile == profile_digest { Ok(()) } else { Err(RunError::Conflict(new.run_id.to_owned())) };
+        }
+        emit_state(&tx, new.run_id, &run.instance.state).await?;
+        tx.commit().await.map_err(ext::postgres_error)?;
+        Ok(())
+    }
+
+    /// A new run of the same frozen plan and profile: every step runs again.
+    pub async fn restart(&self, run_id: &str, new_run_id: &str, created_by: &str, correlation_id: &str) -> Result<(), RunError> {
+        ext::check_uuid("run_id", run_id)?;
+        let mut client = ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(ext::postgres_error)?;
+        let old = load(&tx, run_id).await?;
+        drop(tx);
+        drop(client);
+        self.create_run(&NewRun { run_id: new_run_id, bundle: &old.bundle, profile: &old.profile, project_id: &old.project_id, created_by, correlation_id })
+            .await
+    }
+
+    /// Runs that are not finished, oldest first: what to resume after a start.
+    pub async fn open_runs(&self) -> Result<Vec<String>, RunError> {
+        let client = ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT run_id::text FROM tasks.workplan_run WHERE state NOT IN ('SUCCEEDED', 'FAILED', 'CANCELLED') ORDER BY created_at LIMIT $1",
+                &[&MAX_OPEN_RUNS],
+            )
+            .await
+            .map_err(ext::postgres_error)?;
+        rows.iter().map(|r| r.try_get(0).map_err(|e| ext::query_error(e).into())).collect()
+    }
+
+    /// The stored state of a run.
+    pub async fn run_state(&self, run_id: &str) -> Result<DirectorRunState, RunError> {
+        ext::check_uuid("run_id", run_id)?;
+        let mut client = ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(ext::postgres_error)?;
+        Ok(load(&tx, run_id).await?.run)
+    }
+
+    /// Every attempt of every step, superseded ones included.
+    pub async fn steps(&self, run_id: &str) -> Result<Vec<StepRecord>, RunError> {
+        ext::check_uuid("run_id", run_id)?;
+        let mut client = ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(ext::postgres_error)?;
+        step_rows(&tx, run_id).await
+    }
+
+    /// Record the result of a running attempt; the executor calls this before its task succeeds.
+    /// Recording the same result again does nothing, another one is refused.
+    pub async fn record_output(&self, run_id: &str, step_id: &str, attempt: u32, output: &OutputRef) -> Result<(), RunError> {
+        ext::check_uuid("run_id", run_id)?;
+        ext::check_text("step_id", step_id, 1, 256)?;
+        ext::check_text("asset", &output.asset, 1, MAX_ASSET_CHARS)?;
+        ext::check_sha256("sha256", &output.sha256)?;
+        let attempt_column = i32::try_from(attempt).unwrap_or(i32::MAX);
+        let client = ext::client(&self.store).await?;
+        let updated = client
+            .execute(
+                "UPDATE tasks.workplan_step SET output_ref = $4 WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3 \
+                 AND superseded_by IS NULL AND state = 'WAITING' AND (output_ref IS NULL OR output_ref = $4)",
+                &[&run_id, &step_id, &attempt_column, &to_json(output)?],
+            )
+            .await
+            .map_err(ext::postgres_error)?;
+        if updated == 1 {
+            Ok(())
+        } else {
+            Err(RunError::OutputRefused { step: step_id.to_owned(), attempt, reason: "not the running attempt, or it already has another result" })
+        }
+    }
+
+    /// Apply finished tasks and submit what became ready. Safe to call at any time and repeatedly.
+    pub async fn advance(&self, run_id: &str, planner: &dyn StepPlanner, verifier: &dyn OutputVerifier, now: UtcMs) -> Result<RunReport, RunError> {
+        self.step(run_id, planner, verifier, now, false).await
+    }
+
+    /// [`WorkforceStore::advance`] after a restart: the results of finished steps are checked again.
+    pub async fn resume(&self, run_id: &str, planner: &dyn StepPlanner, verifier: &dyn OutputVerifier, now: UtcMs) -> Result<RunReport, RunError> {
+        self.step(run_id, planner, verifier, now, true).await
+    }
+
+    async fn step(&self, run_id: &str, planner: &dyn StepPlanner, verifier: &dyn OutputVerifier, now: UtcMs, recheck: bool) -> Result<RunReport, RunError> {
+        ext::check_uuid("run_id", run_id)?;
+        let mut client = ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(ext::postgres_error)?;
+        let Loaded { bundle, mut run, .. } = load(&tx, run_id).await?;
+        let mut report =
+            RunReport { state: run.instance.state.clone(), submitted: Vec::new(), gates: Vec::new(), invalidated: Vec::new(), blockers: Vec::new() };
+        if !is_active(&run.instance.state) {
+            return Ok(report);
+        }
+        let before = run.clone();
+        let frozen = bundle.frozen.as_ref().ok_or(WorkforceError::Field("frozen"))?;
+        let plan = frozen.plan();
+        let current: Vec<StepRecord> = step_rows(&tx, run_id).await?.into_iter().filter(|r| r.superseded_by.is_none()).collect();
+
+        // what happened to the tasks
+        let mut broken = BTreeSet::new();
+        let mut finished = Vec::new();
+        let mut lost = Vec::new();
+        for row in &current {
+            let intact = || row.output.as_ref().is_some_and(|o| verifier.matches(o));
+            match row.state.as_str() {
+                "SUCCEEDED" if recheck && !intact() => {
+                    broken.insert(row.step_id.clone());
+                }
+                "WAITING" => match task_state(&tx, &row.task_id).await?.as_deref() {
+                    Some("succeeded") if intact() => finished.push((row, true)),
+                    Some("succeeded") => {
+                        broken.insert(row.step_id.clone());
+                    }
+                    Some("failed" | "cancelled") => finished.push((row, false)),
+                    Some(_) => {}
+                    None => lost.push(row),
+                },
+                _ => {}
+            }
+        }
+
+        // a lost task of a repeatable step is submitted again under the same id
+        for row in lost {
+            let step = find(plan, &row.step_id)?;
+            match planner.plan(step).filter(|_| repeatable(planner, step)) {
+                Some(task) => {
+                    self.submit(&tx, &row.task_id, task, now).await?;
+                    report.submitted.push(row.task_id.clone());
+                }
+                None => reconcile(&mut run)?,
+            }
+        }
+
+        let mut cancel = Vec::new();
+        if !broken.is_empty() && is_active(&run.instance.state) {
+            let affected = with_dependents(plan, broken);
+            let rows: Vec<&StepRecord> = current.iter().filter(|r| affected.contains(&r.step_id)).collect();
+            let mut safe = true;
+            for row in &rows {
+                safe &= repeatable(planner, find(plan, &row.step_id)?) && row.attempt < MAX_ATTEMPTS;
+            }
+            if safe {
+                for row in rows {
+                    supersede(&tx, run_id, row).await?;
+                    if row.state == "WAITING" {
+                        cancel.push(row.task_id.clone());
+                    }
+                }
+                for step_id in &affected {
+                    if let Some(state) = run.subtasks.get_mut(step_id) {
+                        *state = SubtaskState::Pending;
+                    }
+                    if let Some(key) = &find(plan, step_id)?.idempotency_key {
+                        run.dispatched_keys.remove(key);
+                    }
+                }
+                finished.retain(|(row, _)| !affected.contains(&row.step_id));
+                report.invalidated = affected.into_iter().collect();
+            } else {
+                reconcile(&mut run)?;
+            }
+        }
+
+        for (row, succeeded) in finished {
+            if !is_active(&run.instance.state) {
+                break;
+            }
+            run = self.complete(run, &bundle, row, succeeded)?;
+            finish_row(&tx, run_id, row, succeeded).await?;
+        }
+
+        if matches!(run.instance.state, WorkPlanState::Ready | WorkPlanState::Running | WorkPlanState::Waiting { .. }) {
+            let mut task_port = Collect { plan, planner, delegated: Vec::new() };
+            let mut ai_port = Collect { plan, planner, delegated: Vec::new() };
+            let mut gates = Gates::default();
+            let dispatched =
+                self.director.dispatch_ready_steps(run, &bundle, &mut DirectorPorts { tasks: &mut task_port, ai_jobs: &mut ai_port, human: &mut gates })?;
+            run = dispatched.state;
+            report.blockers = dispatched.blockers;
+            report.gates = gates.0;
+            for delegated in task_port.delegated.into_iter().chain(ai_port.delegated) {
+                report.submitted.push(self.start_attempt(&tx, run_id, plan, &bundle, delegated, now).await?);
+            }
+        }
+
+        report.state = run.instance.state.clone();
+        if run != before || !report.submitted.is_empty() {
+            let (state, wait_reason) = state_columns(&run.instance.state)?;
+            tx.execute(
+                "UPDATE tasks.workplan_run SET state = $2, wait_reason = $3, state_doc = $4, version = version + 1, updated_at = now() \
+                 WHERE run_id = $1::text::uuid",
+                &[&run_id, &state, &wait_reason, &state_doc(&run)?],
+            )
+            .await
+            .map_err(ext::postgres_error)?;
+            if run.instance.state != before.instance.state {
+                emit_state(&tx, run_id, &run.instance.state).await?;
+            }
+            tx.commit().await.map_err(ext::postgres_error)?;
+        }
+        // best effort: a superseded attempt's result is refused whether or not it stops
+        for task_id in cancel {
+            if let Err(error) = self.cancel_task(&task_id, now).await {
+                log::warn!("could not cancel superseded task {task_id}: {error}");
+            }
+        }
+        Ok(report)
+    }
+
+    fn complete(&self, run: DirectorRunState, bundle: &DirectorPlanBundle, row: &StepRecord, succeeded: bool) -> Result<DirectorRunState, RunError> {
+        let digest = sha256_hex(format!("{}\n{}", row.task_id, row.attempt).as_bytes());
+        let event = CompletionEvent {
+            event_id: format!("evt-{}", digest.get(..32).unwrap_or(&digest)),
+            correlation_id: run.instance.correlation_id.clone(),
+            causation_id: row.task_id.clone(),
+            workplan_id: run.instance.workplan_id.clone(),
+            subtask_id: row.step_id.clone(),
+            graph_digest: run.graph_digest.clone(),
+            succeeded,
+            timed_out: false,
+            evidence_refs: row.output.iter().map(|o| format!("sha256:{}", o.sha256)).collect(),
+        };
+        use cfa4_workforce::ResumeOutcome as Outcome;
+        Ok(match self.director.handle_completion(run, bundle, &event)? {
+            Outcome::DuplicateIgnored { state }
+            | Outcome::Resumed { state, .. }
+            | Outcome::Completed { state }
+            | Outcome::Failed { state }
+            | Outcome::RequiresReconciliation { state } => state,
+        })
+    }
+
+    async fn submit(&self, tx: &Transaction<'_>, task_id: &str, plan: crate::TaskPlan, now: UtcMs) -> Result<(), RunError> {
+        let new = NewTask {
+            id: task_id.to_owned(),
+            request: plan.request,
+            priority: plan.priority,
+            start: StartMode::WhenResources,
+            missed: MissedStart::RunLate,
+            resumable: plan.resumable,
+            time_zone: None,
+            batch_key: None,
+        };
+        match self.tasks.submit_in(tx, new, now).await {
+            // the id names run, step and attempt, so an existing task is this very request
+            Ok(_) | Err(StoreError::Queue { error: QueueError::DuplicateId { .. } }) => Ok(()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    async fn start_attempt(
+        &self,
+        tx: &Transaction<'_>,
+        run_id: &str,
+        plan: &WorkPlan,
+        bundle: &DirectorPlanBundle,
+        delegated: Delegated,
+        now: UtcMs,
+    ) -> Result<String, RunError> {
+        let Delegated { step_id, plan: task } = delegated;
+        let step = find(plan, &step_id)?;
+        let key = step.idempotency_key.clone().ok_or(WorkforceError::Idempotency)?;
+        let row = tx
+            .query_one("SELECT COALESCE(MAX(attempt), 0) FROM tasks.workplan_step WHERE run_id = $1::text::uuid AND step_id = $2", &[&run_id, &step_id])
+            .await
+            .map_err(ext::postgres_error)?;
+        let last: i32 = row.try_get(0).map_err(ext::query_error)?;
+        let attempt = last.saturating_add(1);
+        if u32::try_from(attempt).unwrap_or(u32::MAX) > MAX_ATTEMPTS {
+            return Err(WorkforceError::Limit("step.attempts").into());
+        }
+        let digest = sha256_hex(format!("{key}\n{run_id}\n{attempt}").as_bytes());
+        let task_id = format!("wf-{}", digest.get(..32).unwrap_or(&digest));
+
+        let mut upstream = BTreeMap::new();
+        for dependency in &step.depends_on {
+            let row = tx
+                .query_opt(
+                    "SELECT output_ref->>'sha256' FROM tasks.workplan_step WHERE run_id = $1::text::uuid AND step_id = $2 AND superseded_by IS NULL \
+                     ORDER BY attempt DESC LIMIT 1",
+                    &[&run_id, dependency],
+                )
+                .await
+                .map_err(ext::postgres_error)?;
+            let sha: Option<String> = match row {
+                Some(row) => row.try_get(0).map_err(ext::query_error)?,
+                None => None,
+            };
+            upstream.insert(dependency.clone(), sha);
+        }
+        let input_digest = digest_of(&(&step.inputs, &upstream))?;
+        let selected = bundle.bindings.iter().find(|b| b.subtask_id == step_id).map(|b| b.decision.decision_digest.clone());
+        let step_digest = digest_of(&(step, selected))?;
+
+        self.submit(tx, &task_id, task, now).await?;
+        tx.execute(
+            "INSERT INTO tasks.workplan_step (run_id, step_id, attempt, step_digest, input_digest, idempotency_key, task_id, state) \
+             VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, 'WAITING')",
+            &[&run_id, &step_id, &attempt, &step_digest, &input_digest, &key, &task_id],
+        )
+        .await
+        .map_err(ext::postgres_error)?;
+        Ok(task_id)
+    }
+
+    async fn cancel_task(&self, task_id: &str, now: UtcMs) -> Result<(), StoreError> {
+        match self.tasks.get(task_id).await? {
+            Some(task) if !task.state.is_terminal() => self.tasks.cancel(task_id, task.version, now).await.map(drop),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// States in which a run moves without a person's decision.
+fn is_active(state: &WorkPlanState) -> bool {
+    matches!(state, WorkPlanState::Ready | WorkPlanState::Running | WorkPlanState::Waiting { .. })
+}
+
+/// Something may have happened outside CFA4: stop and let a person decide.
+fn reconcile(run: &mut DirectorRunState) -> Result<(), WorkforceError> {
+    if is_active(&run.instance.state) {
+        run.instance.transition(WorkPlanState::RequiresReconciliation)?;
+    }
+    Ok(())
+}
+
+fn repeatable(planner: &dyn StepPlanner, step: &Subtask) -> bool {
+    retry_rule(planner.operation(step)).automatic_retry
+}
+
+fn find<'a>(plan: &'a WorkPlan, step_id: &str) -> Result<&'a Subtask, WorkforceError> {
+    plan.subtasks.iter().find(|s| s.id == step_id).ok_or_else(|| WorkforceError::MissingRef(step_id.to_owned()))
+}
+
+/// `steps` and everything that depends on them, directly or not.
+fn with_dependents(plan: &WorkPlan, mut steps: BTreeSet<String>) -> BTreeSet<String> {
+    loop {
+        let more: Vec<String> =
+            plan.subtasks.iter().filter(|s| !steps.contains(&s.id) && s.depends_on.iter().any(|d| steps.contains(d))).map(|s| s.id.clone()).collect();
+        if more.is_empty() {
+            return steps;
+        }
+        steps.extend(more);
+    }
+}
+
+fn to_json(value: &impl Serialize) -> Result<Value, WorkforceError> {
+    serde_json::to_value(value).map_err(|e| WorkforceError::Parse(e.to_string()))
+}
+
+/// The run state as stored, refused when over its bound.
+fn state_doc(run: &DirectorRunState) -> Result<Value, WorkforceError> {
+    let bytes = RunStateDocument::new(run.clone()).to_bytes()?;
+    serde_json::from_slice(&bytes).map_err(|e| WorkforceError::Parse(e.to_string()))
+}
+
+fn state_columns(state: &WorkPlanState) -> Result<(String, Option<String>), WorkforceError> {
+    let value = to_json(state)?;
+    let name = value.get("state").and_then(Value::as_str).ok_or(WorkforceError::Field("state"))?.to_owned();
+    Ok((name, value.get("reason").and_then(Value::as_str).map(str::to_owned)))
+}
+
+async fn emit_state(tx: &Transaction<'_>, run_id: &str, state: &WorkPlanState) -> Result<(), RunError> {
+    let (name, reason) = state_columns(state)?;
+    let subject = format!("{SUBJECT_PREFIX}.{}", name.to_ascii_lowercase());
+    ext::emit_event(tx, run_id, &subject, SCHEMA_ID, &json!({ "runId": run_id, "state": name, "waitReason": reason })).await?;
+    Ok(())
+}
+
+/// Load and lock a run; everything read from the database is checked again.
+async fn load(tx: &Transaction<'_>, run_id: &str) -> Result<Loaded, RunError> {
+    let row = tx
+        .query_opt(
+            "SELECT plan, bindings, profile, profile_digest, state_doc, graph_digest, project_uuid FROM tasks.workplan_run \
+             WHERE run_id = $1::text::uuid FOR UPDATE",
+            &[&run_id],
+        )
+        .await
+        .map_err(ext::postgres_error)?
+        .ok_or_else(|| RunError::NotFound(run_id.to_owned()))?;
+    let corrupt = |detail: String| RunError::Corrupt { run_id: run_id.to_owned(), detail };
+    let json_column = |index: usize| row.try_get::<_, Value>(index).map_err(|e| corrupt(e.to_string()));
+    let text_column = |index: usize| row.try_get::<_, String>(index).map_err(|e| corrupt(e.to_string()));
+
+    let plan: WorkPlan = serde_json::from_value(json_column(0)?).map_err(|e| corrupt(e.to_string()))?;
+    let stored: StoredBundle = serde_json::from_value(json_column(1)?).map_err(|e| corrupt(e.to_string()))?;
+    let profile: RunProfile = serde_json::from_value(json_column(2)?).map_err(|e| corrupt(e.to_string()))?;
+    profile.validate_against(&plan).map_err(|e| corrupt(e.to_string()))?;
+    if profile.digest()? != text_column(3)? {
+        return Err(corrupt("profile digest mismatch".to_owned()));
+    }
+    let bytes = serde_json::to_vec(&json_column(4)?).map_err(|e| corrupt(e.to_string()))?;
+    // an unknown state schema keeps its own error: it is a version problem, not damage
+    let run = RunStateDocument::from_slice(&bytes)?.run;
+    let frozen = FrozenWorkPlan::freeze(plan).map_err(|e| corrupt(e.to_string()))?;
+    let graph = text_column(5)?;
+    if frozen.graph_digest() != graph || run.graph_digest != graph {
+        return Err(corrupt("graph digest mismatch".to_owned()));
+    }
+    for binding in &stored.bindings {
+        binding.decision.verify_digest().map_err(|e| corrupt(e.to_string()))?;
+    }
+    let bundle = DirectorPlanBundle {
+        classification: stored.classification,
+        graph_digest: Some(graph),
+        capability_digest: Some(frozen.capability_digest().to_owned()),
+        policy_digest: Some(frozen.policy_digest().to_owned()),
+        frozen: Some(frozen),
+        bindings: stored.bindings,
+        blockers: stored.blockers,
+    };
+    Ok(Loaded { bundle, run, profile, project_id: text_column(6)? })
+}
+
+async fn task_state(tx: &Transaction<'_>, task_id: &str) -> Result<Option<String>, RunError> {
+    let row = tx.query_opt("SELECT state FROM tasks.task WHERE id = $1", &[&task_id]).await.map_err(ext::postgres_error)?;
+    Ok(match row {
+        Some(row) => Some(row.try_get(0).map_err(ext::query_error)?),
+        None => None,
+    })
+}
+
+async fn step_rows(tx: &Transaction<'_>, run_id: &str) -> Result<Vec<StepRecord>, RunError> {
+    let rows = tx
+        .query(
+            "SELECT step_id, attempt, task_id, state, step_digest, input_digest, output_ref, superseded_by FROM tasks.workplan_step \
+             WHERE run_id = $1::text::uuid ORDER BY step_id, attempt",
+            &[&run_id],
+        )
+        .await
+        .map_err(ext::postgres_error)?;
+    let mut steps = Vec::with_capacity(rows.len());
+    for row in rows {
+        let attempt: i32 = row.try_get(1).map_err(ext::query_error)?;
+        let superseded: Option<i32> = row.try_get(7).map_err(ext::query_error)?;
+        let output: Option<Value> = row.try_get(6).map_err(ext::query_error)?;
+        steps.push(StepRecord {
+            step_id: row.try_get(0).map_err(ext::query_error)?,
+            attempt: u32::try_from(attempt).unwrap_or(0),
+            task_id: row.try_get(2).map_err(ext::query_error)?,
+            state: row.try_get(3).map_err(ext::query_error)?,
+            step_digest: row.try_get(4).map_err(ext::query_error)?,
+            input_digest: row.try_get(5).map_err(ext::query_error)?,
+            output: output.map(serde_json::from_value).transpose().map_err(|e| RunError::Corrupt { run_id: run_id.to_owned(), detail: e.to_string() })?,
+            superseded_by: superseded.and_then(|v| u32::try_from(v).ok()),
+        });
+    }
+    Ok(steps)
+}
+
+async fn supersede(tx: &Transaction<'_>, run_id: &str, row: &StepRecord) -> Result<(), RunError> {
+    let attempt = i32::try_from(row.attempt).unwrap_or(i32::MAX);
+    tx.execute(
+        "UPDATE tasks.workplan_step SET superseded_by = $4, recovery = $5, finished_at = COALESCE(finished_at, now()) \
+         WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
+        &[&run_id, &row.step_id, &attempt, &attempt.saturating_add(1), &json!({ "reason": "result missing or changed" })],
+    )
+    .await
+    .map_err(ext::postgres_error)?;
+    Ok(())
+}
+
+async fn finish_row(tx: &Transaction<'_>, run_id: &str, row: &StepRecord, succeeded: bool) -> Result<(), RunError> {
+    let attempt = i32::try_from(row.attempt).unwrap_or(i32::MAX);
+    let (state, code) = if succeeded { ("SUCCEEDED", None) } else { ("FAILED", Some("task_failed")) };
+    tx.execute(
+        "UPDATE tasks.workplan_step SET state = $4, failure_code = $5, finished_at = now() WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
+        &[&run_id, &row.step_id, &attempt, &state, &code],
+    )
+    .await
+    .map_err(ext::postgres_error)?;
+    Ok(())
+}

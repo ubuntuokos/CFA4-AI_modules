@@ -1,0 +1,422 @@
+//! W1 of `CFA4-DONOR-UPSTASH-WORKFLOW-001`: the durable run against a real PostgreSQL (V1–V5, V19, V20).
+
+use std::path::{Path, PathBuf};
+
+use cfa4_store::testdb::{TestDb, count, setup};
+use cfa4_store::{Store, StoreError, ext};
+use cfa4_tasks::{Class, Priority, QueueConfig, Request};
+use cfa4_workforce::{
+    AdmissionDecision, DirectorIntent, DirectorPlanBundle, DirectorSnapshots, EvidenceState, FrozenWorkPlan, Health, ModelEligibility, OperationType,
+    OrchestrationDirector, OutputContract, PLATFORM_TARGET, PlatformSnapshot, QualityProfile, ResourceProfile, RoutingCandidate, RoutingMode, RunProfile,
+    RuntimeSnapshot, SecuritySnapshot, SkillState, SoftMetrics, Subtask, WorkPlanState, WorkforceRegistry, WorkforceRoleManifest, sha256_hex,
+};
+use cfa4_workforce_store::{FileVerifier, NewRun, OutputRef, RunError, StepPlanner, TaskPlan, WorkforceStore};
+
+const RUN: &str = "0190a000-0000-7000-8000-000000000001";
+const SECOND: &str = "0190a000-0000-7000-8000-000000000002";
+const NOW: u64 = 1_800_000_000_000;
+
+fn manifest(provider_id: &str, domain: &str, capability: &str, output: &str) -> WorkforceRoleManifest {
+    WorkforceRoleManifest {
+        kind: "cfa4.workforce-role/v1".into(),
+        provider_id: provider_id.into(),
+        version: "1.0.0".into(),
+        domains: vec![domain.into()],
+        capabilities: vec![capability.into(), "policy.check".into()],
+        languages: vec![],
+        anti_capabilities: vec!["model.select".into()],
+        authority_scope: vec!["editorial.recommend".into()],
+        forbidden_authority: vec!["approve".into(), "human_only".into(), "model_select".into(), "resource_allocate".into(), "media_backend_select".into()],
+        inputs: vec!["analysis.report".into()],
+        outputs: vec![output.into(), "policy.result".into()],
+        resource_profile: ResourceProfile { cpu_milli: 1000, ram_bytes: 1_073_741_824, gpu: false, vram_bytes: 0 },
+        durability: "durable".into(),
+        latency_class: "interactive".into(),
+        local_only: true,
+        network_policy: "none".into(),
+        sandbox_profile: "agent-host".into(),
+        approval_policy: "none".into(),
+        fallbacks: Vec::new(),
+        evidence_state: EvidenceState::Verified,
+        health: Health::Healthy,
+        agent_manifest_id: None,
+    }
+}
+
+fn candidate(id: &str, domain: &str, capability: &str, output: &str) -> RoutingCandidate {
+    RoutingCandidate {
+        candidate_id: id.into(),
+        manifest: manifest(id, domain, capability, output),
+        output_contract: OutputContract { kind: output.into(), schema_id: None },
+        platform: PlatformSnapshot {
+            target: PLATFORM_TARGET.into(),
+            gpu_vendor_neutral: Some(true),
+            local_only: Some(true),
+            licence_ok: Some(true),
+            licence_id: Some("GPL-3.0-or-later".into()),
+            model_licence_needs_acceptance: None,
+        },
+        security: SecuritySnapshot {
+            sandbox_available: Some(true),
+            access_granted: Some(true),
+            sandbox_profile: "agent-host".into(),
+            access_level: "local".into(),
+        },
+        admission: AdmissionDecision::Accept,
+        model: ModelEligibility::NotRequired,
+        skill_state: SkillState::NotApplicable,
+        runtime: RuntimeSnapshot { available: Some(true), compatible: Some(true) },
+        metrics: SoftMetrics { latency_ms: 20, performance_milli: 900, success_rate_milli: 900, load_milli: 100 },
+        quality: QualityProfile { precision_milli: 1000, resolution: 1080, quality_milli: 1000, model_tier: 3 },
+        compute_path: cfa4_workforce::ComputePath::Native,
+    }
+}
+
+fn intent(domains: &[&str], caps: &[&str]) -> DirectorIntent {
+    DirectorIntent {
+        goal: "prepare a short documentary plan".into(),
+        project_id: "proj-1".into(),
+        project_revision: "rev-1".into(),
+        workspace_id: "ws-1".into(),
+        parent_task_id: "task-1".into(),
+        correlation_id: "corr-1".into(),
+        requested_domains: domains.iter().map(|d| (*d).to_owned()).collect(),
+        requested_capabilities: caps.iter().map(|c| (*c).to_owned()).collect(),
+        languages: Vec::new(),
+        model_backed: false,
+        routing_mode: RoutingMode::Recommend,
+        policy_version: "cfa4.competency-router.policy/v1".into(),
+        occurred_at: "2026-12-22T06:00:00Z".into(),
+        manual_editing: false,
+        handoff_depth: 0,
+        nested_agent_spawn: false,
+        requested_authorities: Vec::new(),
+        quality_floor: QualityProfile { precision_milli: 0, resolution: 0, quality_milli: 0, model_tier: 0 },
+        quality_downgrade_accepted: false,
+    }
+}
+
+fn registry_for(entries: &[(&str, &str, &str, &str)]) -> WorkforceRegistry {
+    let mut registry = WorkforceRegistry::new();
+    for (id, domain, cap, output) in entries {
+        registry.insert(candidate(id, domain, cap, output)).expect("insert");
+    }
+    registry
+}
+
+/// Two action steps in a chain: `domain-step`, then `second` on the same specialist.
+fn bundle() -> DirectorPlanBundle {
+    let registry = registry_for(&[("au-1", "audio", "audio.cleanup", "audio.clean")]);
+    let mut bundle = OrchestrationDirector::new().plan(&intent(&["audio"], &["audio.cleanup"]), &registry, &DirectorSnapshots::default()).expect("plan");
+    let mut plan = bundle.frozen.as_ref().expect("frozen").plan().clone();
+    let mut second = plan.subtasks.iter().find(|s| s.id == "domain-step").expect("step").clone();
+    second.id = "second".into();
+    second.depends_on = vec!["domain-step".into()];
+    second.idempotency_key = Some(sha256_hex(b"second"));
+    plan.subtasks.push(second);
+    plan.pin_digests().expect("pin");
+    let frozen = FrozenWorkPlan::freeze(plan).expect("freeze");
+    let mut binding = bundle.bindings.iter().find(|b| b.subtask_id == "domain-step").expect("binding").clone();
+    binding.subtask_id = "second".into();
+    binding.decision.subtask_id = "second".into();
+    binding.decision = binding.decision.seal().expect("seal");
+    bundle.bindings.push(binding);
+    bundle.graph_digest = Some(frozen.graph_digest().to_owned());
+    bundle.capability_digest = Some(frozen.capability_digest().to_owned());
+    bundle.policy_digest = Some(frozen.policy_digest().to_owned());
+    bundle.frozen = Some(frozen);
+    bundle
+}
+
+struct Planner(OperationType);
+
+impl StepPlanner for Planner {
+    fn plan(&self, _: &Subtask) -> Option<TaskPlan> {
+        Some(TaskPlan {
+            request: Request { class: Class::FinalRender, ram_bytes: 1024, cpu_milli: 1000, gpu: None },
+            priority: Priority::Normal,
+            resumable: true,
+        })
+    }
+
+    fn operation(&self, _: &Subtask) -> OperationType {
+        self.0
+    }
+}
+
+const SAFE: Planner = Planner(OperationType::Deterministic);
+
+struct Files(PathBuf);
+
+impl Files {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("cfa4-wfs-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        Self(dir)
+    }
+
+    fn write(&self, asset: &str, content: &str) -> OutputRef {
+        std::fs::write(self.0.join(asset), content).expect("write");
+        OutputRef { asset: asset.into(), sha256: sha256_hex(content.as_bytes()), size: content.len() as u64 }
+    }
+
+    fn verifier(&self) -> FileVerifier {
+        FileVerifier::new(&self.0)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Files {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn workforce(store: &Store) -> WorkforceStore {
+    WorkforceStore::new(store.clone(), QueueConfig::default())
+}
+
+async fn create(wf: &WorkforceStore, run_id: &str) {
+    let bundle = bundle();
+    let profile = RunProfile::default();
+    wf.create_run(&NewRun { run_id, bundle: &bundle, profile: &profile, project_id: "proj-1", created_by: "tester", correlation_id: "corr-1" })
+        .await
+        .expect("create");
+}
+
+async fn sql(store: &Store, statement: &str) {
+    ext::client(store).await.expect("client").execute(statement, &[]).await.expect("sql");
+}
+
+async fn set_task(store: &Store, task_id: &str, state: &str) {
+    sql(store, &format!("UPDATE tasks.task SET state = '{state}' WHERE id = '{task_id}'")).await;
+}
+
+/// What the executor does: write the file, record it, then finish the task.
+async fn execute(wf: &WorkforceStore, store: &Store, files: &Files, run_id: &str) -> Vec<String> {
+    let mut done = Vec::new();
+    for step in wf.steps(run_id).await.expect("steps") {
+        if step.superseded_by.is_none() && step.state == "WAITING" {
+            let output = files.write(&format!("{}-{}.out", step.step_id, step.attempt), &step.step_id);
+            wf.record_output(run_id, &step.step_id, step.attempt, &output).await.expect("record");
+            set_task(store, &step.task_id, "succeeded").await;
+            done.push(step.step_id);
+        }
+    }
+    done
+}
+
+/// Drive the run to its end; returns how many tasks were submitted on the way.
+async fn finish(wf: &WorkforceStore, store: &Store, files: &Files, run_id: &str) -> usize {
+    let mut submitted = 0;
+    for _ in 0..32 {
+        let report = wf.advance(run_id, &SAFE, &files.verifier(), NOW).await.expect("advance");
+        submitted += report.submitted.len();
+        if report.state == WorkPlanState::Succeeded {
+            return submitted;
+        }
+        execute(wf, store, files, run_id).await;
+    }
+    panic!("the run did not finish: {:?}", wf.run_state(run_id).await);
+}
+
+async fn tasks(store: &Store) -> i64 {
+    count(store, "SELECT count(*) FROM tasks.task").await
+}
+
+async fn reconnect(db: &TestDb) -> Store {
+    Store::connect(&db.config()).await.expect("reconnect")
+}
+
+#[tokio::test]
+async fn v1_a_run_executes_to_the_end_with_every_result_recorded() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v1");
+    let wf = workforce(&store);
+    create(&wf, RUN).await;
+    assert_eq!(wf.open_runs().await.expect("open"), vec![RUN.to_owned()]);
+    let submitted = finish(&wf, &store, &files, RUN).await;
+    let steps = wf.steps(RUN).await.expect("steps");
+    assert!(steps.len() >= 2, "{steps:?}");
+    assert_eq!(steps.len(), submitted);
+    assert!(steps.iter().all(|s| s.state == "SUCCEEDED" && s.attempt == 1 && s.output.is_some()), "{steps:?}");
+    assert_eq!(tasks(&store).await, i64::try_from(steps.len()).expect("count"));
+    assert!(wf.open_runs().await.expect("open").is_empty());
+    assert_eq!(count(&store, "SELECT count(*) FROM tasks.outbox WHERE subject = 'cfa4.execution.workplan.succeeded'").await, 1);
+}
+
+#[tokio::test]
+async fn v2_v5_an_interrupted_step_stays_and_finished_steps_are_not_run_again() {
+    let Some((db, store)) = setup().await else { return };
+    let files = Files::new("v2");
+    let wf = workforce(&store);
+    create(&wf, RUN).await;
+    wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("start");
+    execute(&wf, &store, &files, RUN).await;
+    let report = wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("second step");
+    assert_eq!(report.submitted.len(), 1, "{report:?}");
+    let running = report.submitted[0].clone();
+    set_task(&store, &running, "running").await;
+    let before = wf.steps(RUN).await.expect("steps");
+    drop((wf, store));
+
+    let store = reconnect(&db).await;
+    let wf = workforce(&store);
+    let report = wf.resume(RUN, &SAFE, &files.verifier(), NOW).await.expect("resume");
+    assert!(report.submitted.is_empty() && report.invalidated.is_empty(), "{report:?}");
+    assert_eq!(wf.steps(RUN).await.expect("steps"), before, "the lease rules of cfa4-tasks decide about the running task");
+    finish(&wf, &store, &files, RUN).await;
+    assert!(wf.steps(RUN).await.expect("steps").iter().all(|s| s.attempt == 1));
+}
+
+#[tokio::test]
+async fn v3_v4_a_crash_at_every_point_of_the_step_write_order_recovers() {
+    let Some((db, mut store)) = setup().await else { return };
+    let files = Files::new("v3");
+    create(&workforce(&store), RUN).await;
+    workforce(&store).advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("start");
+    let step = workforce(&store).steps(RUN).await.expect("steps").remove(0);
+    let output = files.write("first.out", "first");
+
+    // file written; file recorded; task succeeded: a crash after each of them
+    for point in 0..3 {
+        match point {
+            1 => workforce(&store).record_output(RUN, &step.step_id, 1, &output).await.expect("record"),
+            2 => set_task(&store, &step.task_id, "succeeded").await,
+            _ => {}
+        }
+        drop(store);
+        db.stop_with("immediate");
+        db.start_again();
+        store = reconnect(&db).await;
+        if point < 2 {
+            let report = workforce(&store).resume(RUN, &SAFE, &files.verifier(), NOW).await.expect("resume");
+            assert!(report.submitted.is_empty() && report.invalidated.is_empty(), "{point}: {report:?}");
+        }
+    }
+    let wf = workforce(&store);
+    let report = wf.resume(RUN, &SAFE, &files.verifier(), NOW).await.expect("resume");
+    assert_eq!(report.submitted.len(), 1, "only the next step: {report:?}");
+    finish(&wf, &store, &files, RUN).await;
+    assert!(wf.steps(RUN).await.expect("steps").iter().all(|s| s.attempt == 1 && s.state == "SUCCEEDED"));
+}
+
+#[tokio::test]
+async fn v19_without_the_database_nothing_starts_and_the_run_is_reconciled_after() {
+    let Some((db, store)) = setup().await else { return };
+    let files = Files::new("v19");
+    let wf = workforce(&store);
+    create(&wf, RUN).await;
+    wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("start");
+    execute(&wf, &store, &files, RUN).await;
+    db.stop_with("immediate");
+    let error = wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect_err("no database");
+    assert!(matches!(error, RunError::Store(StoreError::Unavailable { .. })), "{error:?}");
+    db.start_again();
+    let store = reconnect(&db).await;
+    assert_eq!(tasks(&store).await, 1);
+    finish(&workforce(&store), &store, &files, RUN).await;
+}
+
+#[tokio::test]
+async fn v20_repeating_every_call_creates_nothing_twice() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v20");
+    let wf = workforce(&store);
+    create(&wf, RUN).await;
+    create(&wf, RUN).await;
+    let other = workforce(&store);
+    let verifier = files.verifier();
+    let (a, b) = tokio::join!(wf.advance(RUN, &SAFE, &verifier, NOW), other.advance(RUN, &SAFE, &verifier, NOW));
+    assert_eq!(a.expect("a").submitted.len() + b.expect("b").submitted.len(), 1);
+    let state = wf.run_state(RUN).await.expect("state");
+    let again = wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("again");
+    assert!(again.submitted.is_empty());
+    assert_eq!(wf.run_state(RUN).await.expect("state"), state, "an advance with nothing to do changes nothing");
+    let step = wf.steps(RUN).await.expect("steps").remove(0);
+    let output = files.write("one.out", "one");
+    wf.record_output(RUN, &step.step_id, 1, &output).await.expect("record");
+    wf.record_output(RUN, &step.step_id, 1, &output).await.expect("record again");
+    let changed = files.write("two.out", "two");
+    assert!(matches!(wf.record_output(RUN, &step.step_id, 1, &changed).await, Err(RunError::OutputRefused { .. })));
+    set_task(&store, &step.task_id, "succeeded").await;
+    finish(&wf, &store, &files, RUN).await;
+    let total = tasks(&store).await;
+    wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("after the end");
+    wf.resume(RUN, &SAFE, &files.verifier(), NOW).await.expect("after the end");
+    assert_eq!(tasks(&store).await, total);
+    assert_eq!(count(&store, "SELECT count(*) FROM tasks.outbox WHERE subject = 'cfa4.execution.workplan.succeeded'").await, 1);
+}
+
+#[tokio::test]
+async fn a_changed_result_invalidates_the_step_and_what_depends_on_it() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("changed");
+    let wf = workforce(&store);
+    create(&wf, RUN).await;
+    wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("start");
+    let first = execute(&wf, &store, &files, RUN).await.remove(0);
+    wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("second step");
+    std::fs::write(files.path().join(format!("{first}-1.out")), "tampered").expect("tamper");
+    let report = wf.resume(RUN, &SAFE, &files.verifier(), NOW).await.expect("resume");
+    assert!(report.invalidated.contains(&first) && report.invalidated.len() >= 2, "{report:?}");
+    assert_eq!(report.submitted.len(), 1, "the first step runs again: {report:?}");
+    finish(&wf, &store, &files, RUN).await;
+    let steps = wf.steps(RUN).await.expect("steps");
+    assert!(steps.iter().any(|s| s.step_id == first && s.attempt == 1 && s.superseded_by == Some(2)), "{steps:?}");
+    assert!(steps.iter().any(|s| s.step_id == first && s.attempt == 2 && s.state == "SUCCEEDED"), "{steps:?}");
+}
+
+#[tokio::test]
+async fn a_lost_task_is_resubmitted_only_when_repeating_it_is_safe() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("lost");
+    let wf = workforce(&store);
+    create(&wf, RUN).await;
+    create(&wf, SECOND).await;
+    wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("start");
+    wf.advance(SECOND, &SAFE, &files.verifier(), NOW).await.expect("start");
+    sql(&store, "DELETE FROM tasks.task").await;
+    let report = wf.resume(RUN, &SAFE, &files.verifier(), NOW).await.expect("resume");
+    assert_eq!(report.submitted, vec![wf.steps(RUN).await.expect("steps")[0].task_id.clone()], "same id");
+    let report = wf.resume(SECOND, &Planner(OperationType::ExternalWrite), &files.verifier(), NOW).await.expect("resume");
+    assert_eq!(report.state, WorkPlanState::RequiresReconciliation);
+    assert!(report.submitted.is_empty());
+    assert_eq!(tasks(&store).await, 1);
+}
+
+#[tokio::test]
+async fn a_failed_task_fails_the_run_and_restart_runs_every_step_again() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("restart");
+    let wf = workforce(&store);
+    create(&wf, RUN).await;
+    let report = wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("start");
+    set_task(&store, &report.submitted[0], "failed").await;
+    let report = wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("failed");
+    assert_eq!(report.state, WorkPlanState::Failed);
+    wf.restart(RUN, SECOND, "tester", "corr-2").await.expect("restart");
+    finish(&wf, &store, &files, SECOND).await;
+    assert!(wf.steps(SECOND).await.expect("steps").iter().all(|s| s.attempt == 1));
+}
+
+#[test]
+fn the_file_verifier_stays_inside_its_root() {
+    let files = Files::new("verify");
+    let output = files.write("a.out", "data");
+    let verifier = files.verifier();
+    use cfa4_workforce_store::OutputVerifier;
+    assert!(verifier.matches(&output));
+    for bad in [
+        OutputRef { size: 5, ..output.clone() },
+        OutputRef { asset: "../a.out".into(), ..output.clone() },
+        OutputRef { asset: files.path().join("a.out").display().to_string(), ..output.clone() },
+        OutputRef { asset: "missing".into(), ..output.clone() },
+        OutputRef { sha256: sha256_hex(b"other"), ..output },
+    ] {
+        assert!(!verifier.matches(&bad), "{bad:?}");
+    }
+}
