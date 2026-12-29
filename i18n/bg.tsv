@@ -5325,3 +5325,58 @@ skills.error	SKILL_UNKNOWN_ID	В регистъра няма умение с т�
 	Code	Код
 	Dependencies	Зависимости
 	Files	Файлове
+	Imported	Импортиран
+	Validated	Валидиран
+	Reviewed	Прегледан
+	Review queue	Опашка за преглед
+	Approved	Одобрен
+	Released	Освободен
+	Skill Manager	Мениджър на скилове
+	Import File…	Импортиране на файл…
+	Import Folder…	Импортиране на папка…
+	Finding	Находка
+	Harness	Harness
+	Uninstall…	Деинсталиране…
+	Overview	Преглед
+	Installs	Инсталации
+	Scan	Сканиране
+	Evaluate gate	Оценяване на качествената бариера
+	Deactivate	Деактивиране
+	Quarantine…	Поставяне под карантина…
+	Activate…	Активиране…
+	Release…	Освобождаване…
+	Release this skill from quarantine?	Да се освободи ли този скил от карантина?
+	Delete this skill and its reports? This cannot be undone.	Да се изтрие ли този скил и докладите му? Това не може да се отмени.
+	Working…	Работи се…
+	No skills. Import a skill file or folder.	Няма скилове. Импортирайте файл или папка на скил.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Докладът показва скила към момента на създаването му; оценяването на бариерата създава нов.
+	Changes since the previous version:	Промени спрямо предишната версия:
+	Allowed tools	Разрешени инструменти
+	Reason for quarantine:	Причина за карантината:
+	The gate did not pass. Give the reason for overriding it:	Бариерата не е премината. Посочете причина за заобикалянето ѝ:
+	Activate this skill?	Да се активира ли този скил?
+	User folder	Потребителска папка
+	Project folder	Папка на проекта
+	Install for Claude Code into:	Инсталиране за Claude Code в:
+	Skill Manager…	Мениджър на скилове…
+skills.error	INSTALL_NOT_APPROVED	Скилът не премина качествената бариера и не може да се инсталира.
+skills.error	INSTALL_TARGET_UNSUPPORTED	За този harness няма изпитан път за инсталиране; поддържа се само папката със скилове на Claude Code.
+skills.error	INSTALL_EXISTS	Вече е инсталиран скил с това име; презаписва се само при изрично искане.
+skills.error	INSTALL_PATH_ESCAPE	Целта на инсталацията би излязла извън разрешената папка.
+skills.error	INSTALL_HASH_MISMATCH	Съдържанието се различава от проверенoто състояние, операцията е спряна.
+skills.error	UNINSTALL_NOT_OURS	CFA4 не е инсталирал този скил и затова не го премахва.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Остана инсталирано копие, защото е променено или не може да се премахне. Проверете ръчно.
+skills.error	SKILL_STILL_INSTALLED	Скилът все още е инсталиран и не може да се изтрие. Първо го деинсталирайте, деактивирайте или поставете под карантина.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Проба: скилът {name} би се инсталирал в {target} (файлове: {count}, байтове: {bytes}). Нищо не е записано.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Проба: в {target} вече има скил; заменя се само при изрично искане.
+skills.install	Install the skill {name} into {target}?	Да се инсталира ли скилът {name} в {target}?
+skills.install	Installed the skill {name} into {target}.	Скилът {name} е инсталиран в {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Проба: скилът {name} би се премахнал от {target}. Нищо не е записано.
+skills.install	Remove the skill {name} from {target}?	Да се премахне ли скилът {name} от {target}?
+skills.install	Removed the skill {name} from {target}.	Скилът {name} е премахнат от {target}.
+	Exact name	Точно име
+	Quality gate	Качествена бариера
+	Policy version	Версия на правилата
+	Origin	Произход
+	Coverage	Покритие
+	New executables	Нови изпълними файлове

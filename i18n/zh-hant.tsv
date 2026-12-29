@@ -5321,3 +5321,58 @@ skills.error	SKILL_UNKNOWN_ID	登錄檔中沒有此識別符號的技能。
 	Code	程式碼
 	Dependencies	相依項目
 	Files	檔案
+	Imported	已匯入
+	Validated	已驗證
+	Reviewed	已審閱
+	Review queue	待審閱佇列
+	Approved	已核准
+	Released	已解除隔離
+	Skill Manager	技能管理員
+	Import File…	匯入檔案…
+	Import Folder…	匯入資料夾…
+	Finding	發現項目
+	Harness	執行框架
+	Uninstall…	解除安裝…
+	Overview	概覽
+	Installs	安裝位置
+	Scan	掃描
+	Evaluate gate	評估品質關卡
+	Deactivate	停用
+	Quarantine…	隔離…
+	Activate…	啟用…
+	Release…	解除隔離…
+	Release this skill from quarantine?	要將此技能解除隔離嗎？
+	Delete this skill and its reports? This cannot be undone.	要刪除此技能及其報告嗎？此操作無法復原。
+	Working…	處理中…
+	No skills. Import a skill file or folder.	沒有技能。請匯入技能檔案或資料夾。
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	報告顯示產生報告時的技能狀態；評估關卡會產生新報告。
+	Changes since the previous version:	與上一版本的差異：
+	Allowed tools	允許的工具
+	Reason for quarantine:	隔離原因：
+	The gate did not pass. Give the reason for overriding it:	未通過關卡。請輸入覆寫原因：
+	Activate this skill?	要啟用此技能嗎？
+	User folder	使用者資料夾
+	Project folder	專案資料夾
+	Install for Claude Code into:	為 Claude Code 安裝到：
+	Skill Manager…	技能管理員…
+skills.error	INSTALL_NOT_APPROVED	此技能未通過品質關卡，無法安裝。
+skills.error	INSTALL_TARGET_UNSUPPORTED	此執行框架沒有經過測試的安裝路徑；僅支援 Claude Code 的技能資料夾。
+skills.error	INSTALL_EXISTS	已安裝同名技能；僅在明確要求時覆寫。
+skills.error	INSTALL_PATH_ESCAPE	安裝目標會超出允許的技能資料夾。
+skills.error	INSTALL_HASH_MISMATCH	內容與已檢查的狀態不同，操作已停止。
+skills.error	UNINSTALL_NOT_OURS	此技能並非由 CFA4 安裝，因此不會移除。
+skills.error	SKILL_INSTALL_LEFT_BEHIND	已安裝的副本被保留，因為已遭修改或無法移除。請手動檢查。
+skills.error	SKILL_STILL_INSTALLED	此技能仍在安裝中，無法刪除。請先解除安裝、停用或隔離。
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	試執行：技能 {name} 將安裝到 {target}（{count} 個檔案，{bytes} 位元組）。未寫入任何內容。
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	試執行：{target} 已有技能；僅在明確要求時取代。
+skills.install	Install the skill {name} into {target}?	要將技能 {name} 安裝到 {target} 嗎？
+skills.install	Installed the skill {name} into {target}.	已將技能 {name} 安裝到 {target}。
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	試執行：將從 {target} 移除技能 {name}。未寫入任何內容。
+skills.install	Remove the skill {name} from {target}?	要從 {target} 移除技能 {name} 嗎？
+skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技能 {name}。
+	Exact name	精確名稱
+	Quality gate	品質關卡
+	Policy version	政策版本
+	Origin	來源
+	Coverage	涵蓋範圍
+	New executables	新增的可執行檔

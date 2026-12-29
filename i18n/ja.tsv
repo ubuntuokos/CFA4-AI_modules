@@ -5334,3 +5334,58 @@ skills.error	SKILL_UNKNOWN_ID	この ID のスキルはレジストリにあり�
 	Code	コード
 	Dependencies	依存関係
 	Files	ファイル
+	Imported	インポート済み
+	Validated	検証済み
+	Reviewed	レビュー済み
+	Review queue	レビュー待ち
+	Approved	承認済み
+	Released	解放済み
+	Skill Manager	スキルマネージャー
+	Import File…	ファイルをインポート…
+	Import Folder…	フォルダーをインポート…
+	Finding	検出項目
+	Harness	ハーネス
+	Uninstall…	アンインストール…
+	Overview	概要
+	Installs	インストール先
+	Scan	スキャン
+	Evaluate gate	品質ゲートを評価
+	Deactivate	無効化
+	Quarantine…	隔離…
+	Activate…	有効化…
+	Release…	解放…
+	Release this skill from quarantine?	このスキルを隔離から解放しますか？
+	Delete this skill and its reports? This cannot be undone.	このスキルとレポートを削除しますか？元に戻せません。
+	Working…	処理中…
+	No skills. Import a skill file or folder.	スキルがありません。スキルのファイルかフォルダーをインポートしてください。
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	レポートは作成時点のスキルを示します。ゲートを評価すると新しいレポートが作られます。
+	Changes since the previous version:	前のバージョンからの変更点:
+	Allowed tools	許可されたツール
+	Reason for quarantine:	隔離の理由:
+	The gate did not pass. Give the reason for overriding it:	ゲートに合格していません。上書きする理由を入力してください:
+	Activate this skill?	このスキルを有効化しますか？
+	User folder	ユーザーフォルダー
+	Project folder	プロジェクトフォルダー
+	Install for Claude Code into:	Claude Code 用のインストール先:
+	Skill Manager…	スキルマネージャー…
+skills.error	INSTALL_NOT_APPROVED	スキルは品質ゲートに合格していないため、インストールできません。
+skills.error	INSTALL_TARGET_UNSUPPORTED	このハーネスには検証済みのインストール先がありません。対応しているのは Claude Code のスキルフォルダーのみです。
+skills.error	INSTALL_EXISTS	同じ名前のスキルが既にインストールされています。明示的に指定した場合のみ上書きします。
+skills.error	INSTALL_PATH_ESCAPE	インストール先が許可されたスキルフォルダーの外になります。
+skills.error	INSTALL_HASH_MISMATCH	内容が検証時の状態と異なるため、操作を中止しました。
+skills.error	UNINSTALL_NOT_OURS	このスキルは CFA4 がインストールしたものではないため、削除しません。
+skills.error	SKILL_INSTALL_LEFT_BEHIND	変更されたか削除できないため、インストール済みのコピーが残っています。手動で確認してください。
+skills.error	SKILL_STILL_INSTALLED	スキルはまだインストールされているため削除できません。先にアンインストール、無効化、または隔離してください。
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	試行: スキル {name} を {target} にインストールします（{count} ファイル、{bytes} バイト）。何も書き込んでいません。
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	試行: {target} には既にスキルがあります。明示的に指定した場合のみ置き換えます。
+skills.install	Install the skill {name} into {target}?	スキル {name} を {target} にインストールしますか？
+skills.install	Installed the skill {name} into {target}.	スキル {name} を {target} にインストールしました。
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	試行: スキル {name} を {target} から削除します。何も書き込んでいません。
+skills.install	Remove the skill {name} from {target}?	スキル {name} を {target} から削除しますか？
+skills.install	Removed the skill {name} from {target}.	スキル {name} を {target} から削除しました。
+	Exact name	正確な名前
+	Quality gate	品質ゲート
+	Policy version	ポリシーのバージョン
+	Origin	入手元
+	Coverage	カバレッジ
+	New executables	新しい実行ファイル

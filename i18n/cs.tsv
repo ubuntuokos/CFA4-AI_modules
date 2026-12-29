@@ -5322,3 +5322,58 @@ skills.error	SKILL_UNKNOWN_ID	V registru není skill s tímto identifikátorem.
 	Code	Kód
 	Dependencies	Závislosti
 	Files	Soubory
+	Imported	Importováno
+	Validated	Ověřeno
+	Reviewed	Zkontrolováno
+	Review queue	Fronta ke kontrole
+	Approved	Schváleno
+	Released	Uvolněno
+	Skill Manager	Správce skillů
+	Import File…	Importovat soubor…
+	Import Folder…	Importovat složku…
+	Finding	Nález
+	Harness	Harness
+	Uninstall…	Odinstalovat…
+	Overview	Přehled
+	Installs	Instalace
+	Scan	Skenovat
+	Evaluate gate	Vyhodnotit bránu kvality
+	Deactivate	Deaktivovat
+	Quarantine…	Dát do karantény…
+	Activate…	Aktivovat…
+	Release…	Uvolnit…
+	Release this skill from quarantine?	Uvolnit tento skill z karantény?
+	Delete this skill and its reports? This cannot be undone.	Smazat tento skill a jeho zprávy? Tuto akci nelze vrátit.
+	Working…	Probíhá…
+	No skills. Import a skill file or folder.	Žádné skilly. Importujte soubor nebo složku skillu.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Zpráva ukazuje skill v době jejího vytvoření; vyhodnocení brány vytvoří novou.
+	Changes since the previous version:	Změny oproti předchozí verzi:
+	Allowed tools	Povolené nástroje
+	Reason for quarantine:	Důvod karantény:
+	The gate did not pass. Give the reason for overriding it:	Brána neprošla. Uveďte důvod jejího obejití:
+	Activate this skill?	Aktivovat tento skill?
+	User folder	Složka uživatele
+	Project folder	Složka projektu
+	Install for Claude Code into:	Nainstalovat pro Claude Code do:
+	Skill Manager…	Správce skillů…
+skills.error	INSTALL_NOT_APPROVED	Skill neprošel bránou kvality a nelze jej nainstalovat.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Tento harness nemá ověřenou instalační cestu; podporována je jen složka skillů Claude Code.
+skills.error	INSTALL_EXISTS	Skill s tímto názvem je už nainstalován; přepíše se jen na výslovnou žádost.
+skills.error	INSTALL_PATH_ESCAPE	Cíl instalace by vedl mimo povolenou složku skillů.
+skills.error	INSTALL_HASH_MISMATCH	Obsah se liší od ověřeného stavu, operace byla zastavena.
+skills.error	UNINSTALL_NOT_OURS	CFA4 tento skill neinstalovalo, proto jej neodstraní.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Zůstala nainstalovaná kopie, protože byla změněna nebo ji nelze odstranit. Zkontrolujte ručně.
+skills.error	SKILL_STILL_INSTALLED	Skill je stále nainstalován a nelze jej smazat. Nejprve odinstalujte, deaktivujte nebo dejte do karantény.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Zkouška: skill {name} by se nainstaloval do {target} (souborů: {count}, bajtů: {bytes}). Nic se nezapsalo.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Zkouška: v {target} už skill je; nahradí se jen na výslovnou žádost.
+skills.install	Install the skill {name} into {target}?	Nainstalovat skill {name} do {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} nainstalován do {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Zkouška: skill {name} by se odstranil z {target}. Nic se nezapsalo.
+skills.install	Remove the skill {name} from {target}?	Odstranit skill {name} z {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z {target}.
+	Exact name	Přesný název
+	Quality gate	Brána kvality
+	Policy version	Verze pravidel
+	Origin	Původ
+	Coverage	Pokrytí
+	New executables	Nové spustitelné soubory
