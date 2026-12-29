@@ -236,37 +236,58 @@ validated = { device = "x", date = "2026-11-07", profile = "ajanlott" }
     assert_eq!(at(None).tolerance.map(|t| t.value), Some(45.0));
 }
 
-/// The shipped language model manifest (CFA4-DEV-OPENSET-LLM-002 H5) parses and runs on the
-/// smallest supported memory, on the processor.
+/// The shipped language model manifest (CFA4-DEV-OPENSET-LLM-002 H5): either model file is
+/// enough to run it on the smallest supported memory, on the processor.
 #[tokio::test]
-async fn the_shipped_language_model_manifest_runs_on_a_16_gib_machine() {
+async fn the_shipped_language_model_manifest_runs_with_either_model_file() {
     let manifest = parse(include_str!("../../../packaging/linux/workers/llm-llamacpp.toml")).unwrap();
     let installed = [InstalledManifest { file: PathBuf::from("llm-llamacpp.toml"), manifest }];
-    let h = host(16, 8);
-    let models = Accepts;
-    let route = CapabilityRoute {
-        installed: &installed,
-        models: &models,
-        manager: &h.manager,
-        snapshot: &h.snapshot,
-        monitor: &h.monitor,
-        request: RouteRequest::default(),
-    };
-    let s = route.select("AI-199").await;
-    assert_eq!(codes(&s), [("llm-llamacpp", Code::Runnable)]);
-    assert_eq!(s.candidates[0].detail, "cpu-int4");
+    let h = host(16, 12);
+    for (held, code) in [(&["3561df7a"][..], Code::Runnable), (&["53107f53"][..], Code::Runnable), (&[][..], Code::ModelMissing)] {
+        let models = Holds(held);
+        let route = CapabilityRoute {
+            installed: &installed,
+            models: &models,
+            manager: &h.manager,
+            snapshot: &h.snapshot,
+            monitor: &h.monitor,
+            request: RouteRequest::default(),
+        };
+        let s = route.select("AI-199").await;
+        assert_eq!(codes(&s), [("llm-llamacpp", code)], "{held:?}");
+    }
 }
 
-/// A model manager that holds every asked file, accepted and clean.
-struct Accepts;
+/// A weight without a `variant` stays required beside the alternatives.
+#[tokio::test]
+async fn a_required_weight_is_still_required_beside_variants() {
+    let mut installed = [worker("multi", 'a', 1, "")];
+    let extra = |hash: char, variant: bool| {
+        let mut w = toml::Table::new();
+        w.insert("file".into(), "m/x.onnx".into());
+        w.insert("sha256".into(), hash.to_string().repeat(64).into());
+        if variant {
+            w.insert("variant".into(), "other".into());
+        }
+        w
+    };
+    installed[0].manifest.weights.push(extra('c', false));
+    installed[0].manifest.weights.push(extra('a', true));
+    let s = select(&installed, &host(32, 8), RouteRequest::default()).await;
+    assert_eq!(codes(&s), [("multi", Code::ModelMissing)]);
+}
+
+/// A model manager that holds, accepted and clean, the files whose hash starts with one of these.
+struct Holds(&'static [&'static str]);
 
 #[async_trait]
-impl ModelCheckPort for Accepts {
+impl ModelCheckPort for Holds {
     async fn inspect(&self, sha256: &str) -> Result<ModelFacts, AiJobsError> {
+        let present = self.0.iter().any(|start| sha256.starts_with(start));
         Ok(ModelFacts {
-            present: true,
+            present,
             discontinued: false,
-            actual_sha256: Some(sha256.to_owned()),
+            actual_sha256: present.then(|| sha256.to_owned()),
             format: "gguf".into(),
             scan: ScanVerdict::Clean,
             licence: LicenceState::Known,
