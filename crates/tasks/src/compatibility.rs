@@ -24,11 +24,10 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use cfa4_ai_runtime_api::{
-    BackendKind, BlockerKind, CompatibilityEvaluator, CompatibilityGate, CompatibilityReport, CompatibilityResult, ComponentRole, DecisionRecord,
-    DeviceKind, DeviceProfile,
-    DeviceRoleAssignment, DriverAccessMode, EstimateConfidence, ExecutionMode, ExecutionPlan, ExecutionPlanner, FallbackPlan, GateEvaluation, GateStatus,
-    GpuRole, IoStorageStrategy, KernelSelection, RoleSource, RuntimeError, SelectedDeviceRole, TaskRequirements, TechnologyDescriptor, TechnologyStatus,
-    UserDeviceSelection, ValidationContext, ValidationEvidence, ValidationLevel, resolve_gpu_role,
+    BackendKind, BlockerKind, CompatibilityEvaluator, CompatibilityGate, CompatibilityReport, CompatibilityResult, ComponentRole, DecisionRecord, DeviceKind,
+    DeviceProfile, DeviceRoleAssignment, DriverAccessMode, EstimateConfidence, ExecutionMode, ExecutionPlan, ExecutionPlanner, FallbackPlan, GateEvaluation,
+    GateStatus, GpuRole, IoStorageStrategy, KernelSelection, RoleSource, RuntimeError, SelectedDeviceRole, TaskRequirements, TechnologyDescriptor,
+    TechnologyStatus, UserDeviceSelection, ValidationContext, ValidationEvidence, ValidationLevel, resolve_gpu_role,
 };
 
 /// Maximum length of the persisted plan/decision rationale (hostile inputs).
@@ -1459,7 +1458,7 @@ mod tests {
         tech.validation_evidence.push(evidence(&a4000));
         let mut blocked = descriptor(sm86());
         blocked.id = "blocked-tech".into();
-        blocked.blocked_reason = Some("security policy".into());
+        blocked.blocker = Some(blocker(BlockerKind::Security, "security policy"));
 
         let req = requirements(Some(8 << 30));
         let candidates = [tech.clone(), blocked];
