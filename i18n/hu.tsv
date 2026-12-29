@@ -5386,3 +5386,12 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Origin	Eredet
 	Coverage	Lefedettség
 	New executables	Új futtatható fájlok
+# Story & Screenplay studio: characters, locations, props (CFA4-CREATIVE-AI-WORKFLOW-001 B)
+	Characters	Karakterek
+	Locations	Helyszínek
+	Props	Kellékek
+	Add…	Hozzáadás…
+	Profile saved	Adatlap elmentve
+	Clothing	Ruházat
+	Scenes: {list}	Jelenetek: {list}
+	Discard the unsaved changes of the profile?	Elveti az adatlap nem mentett módosításait?

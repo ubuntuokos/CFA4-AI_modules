@@ -18,6 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
 from cfa4_qt.studios.screenplay import program  # noqa: E402
+from cfa4_qt.studios.screenplay.entities import entity_id  # noqa: E402
 from cfa4_qt.studios.screenplay.panel import ScreenplayPanel, story_id  # noqa: E402
 from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
@@ -36,7 +37,7 @@ class Engine:
 
     def __init__(self) -> None:
         self.stories: dict[str, dict[str, list[dict[str, Any]]]] = {}
-        self.parents: dict[tuple[str, str], str] = {}
+        self.entities: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
     def call(
         self, method: str, params: dict[str, Any], on_reply: Callable[..., None], on_error: Callable[[str], None]
@@ -70,6 +71,18 @@ class Engine:
                 return on_error("STORY_CONFLICT")
             revisions.append({**rev, "revision": len(revisions) + 1})
             on_reply({"revision": len(revisions)}, None)
+        elif method == "story.entity.list":
+            rows = [{"entityId": e, "kind": v[-1]["kind"]} for (st, e), v in self.entities.items() if st == story]
+            on_reply({"entities": rows}, None)
+        elif method == "story.entity.load":
+            versions = self.entities[story, p["entityId"]]
+            on_reply({**copy.deepcopy(versions[-1]), "version": len(versions)}, None)
+        elif method == "story.entity.save":
+            versions = self.entities.setdefault((story, p["entityId"]), [])
+            if p["expectedVersion"] != len(versions):
+                return on_error("STORY_CONFLICT")
+            versions.append({"kind": p["kind"], "doc": p["doc"]})
+            on_reply({"version": len(versions)}, None)
         else:
             on_error(f"unknown method {method}")
 
@@ -158,3 +171,43 @@ def test_unsupported_syntax_needs_consent(app: QApplication, monkeypatch: pytest
     panel.save()
     wait(app, lambda: bool(asked))
     assert panel.head == 1 and panel.dirty
+
+
+def test_character_and_location_profiles(app: QApplication, tmp_path: Any) -> None:
+    host = Host()
+    panel = ScreenplayPanel(host)
+    source = tmp_path / "in.fountain"
+    source.write_text("INT. KONYHA - NAP\n\nÉVA (V.O.)\nSzia.\n", encoding="utf-8")
+    panel.create_screenplay("p", "FEATURE", source)
+    characters, locations = panel.entities["CHARACTER"], panel.entities["LOCATION"]
+    wait(app, lambda: characters.list.count() == 1 and locations.list.count() == 1)
+    assert locations.list.item(0).text() == "KONYHA"
+
+    characters.select("ÉVA")
+    assert characters.current == entity_id("CHARACTER", "ÉVA") and "INT. KONYHA" in characters.scenes.text()
+    characters.fields["clothing"].setPlainText("kék kabát")
+    characters.save()
+    wait(app, lambda: characters.version == 1 and not characters.dirty)
+    characters.fields["clothing"].setPlainText("piros kabát")
+    characters.save()
+    wait(app, lambda: characters.version == 2)
+
+    props = panel.entities["PROP"]
+    props.add("régi  kulcs")
+    props.fields["description"].setPlainText("rozsdás")
+    props.save()
+    wait(app, lambda: props.version == 1)
+
+    panel.open("p")
+    wait(app, lambda: characters.list.count() == 1 and props.list.count() == 1)
+    assert props.list.item(0).text() == "RÉGI KULCS"
+    characters.select("ÉVA")
+    wait(app, lambda: characters.version == 2)
+    assert characters.fields["clothing"].toPlainText() == "piros kabát"
+    assert host.errors == []
+
+
+def test_entity_id() -> None:
+    assert entity_id("LOCATION", "KONYHA") == "L:KONYHA"
+    long = entity_id("PROP", "A" * 200)
+    assert len(long) == 80 and long != entity_id("PROP", "A" * 201)
