@@ -5325,3 +5325,20 @@ skills.error	SKILL_UNKNOWN_ID	В регистъра няма умение с т�
 	Code	Код
 	Dependencies	Зависимости
 	Files	Файлове
+	Import a model file	Импортиране на файл с модел
+	File:	Файл:
+	Store:	Хранилище:
+	Model id:	Идентификатор на модела:
+	Revision:	Ревизия:
+	Family:	Семейство:
+	Source URL:	URL на източника:
+	Capability:	Способност:
+	Expected SHA-256 (optional):	Очакван SHA-256 (по желание):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL адресът на източника е това, което вие посочвате: моделът се записва като непроверен. Празно поле за лиценз означава неизвестен.
+	Import file	Импортиране на файла
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Първо попълнете файла, хранилището, идентификатора, ревизията, семейството, URL адреса на източника и способността.
+	Copying and checking the file…	Файлът се копира и проверява…
+	Already in the store.	Вече е в хранилището.
+	Quarantined: {why}	Под карантина: {why}
+	Refused: {why}	Отхвърлен: {why}
+	Import failed: {why}	Импортирането не успя: {why}

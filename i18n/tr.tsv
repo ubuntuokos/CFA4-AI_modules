@@ -5323,3 +5323,20 @@ skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.
 	Code	Kod
 	Dependencies	Bağımlılıklar
 	Files	Dosyalar
+	Import a model file	Model dosyası içe aktar
+	File:	Dosya:
+	Store:	Depo:
+	Model id:	Model kimliği:
+	Revision:	Sürüm:
+	Family:	Aile:
+	Source URL:	Kaynak URL’si:
+	Capability:	Yetenek:
+	Expected SHA-256 (optional):	Beklenen SHA-256 (isteğe bağlı):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Kaynak URL’si sizin beyanınızdır: model doğrulanmamış olarak kaydedilir. Boş lisans alanı bilinmiyor demektir.
+	Import file	Dosyayı içe aktar
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Önce dosyayı, depoyu, kimliği, sürümü, aileyi, kaynak URL’sini ve yeteneği doldurun.
+	Copying and checking the file…	Dosya kopyalanıp denetleniyor…
+	Already in the store.	Zaten depoda.
+	Quarantined: {why}	Karantinada: {why}
+	Refused: {why}	Reddedildi: {why}
+	Import failed: {why}	İçe aktarma başarısız: {why}

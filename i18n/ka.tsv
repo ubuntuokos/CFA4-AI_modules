@@ -5325,3 +5325,20 @@ skills.error	SKILL_UNKNOWN_ID	რეესტრში ამ იდენტი
 	Code	კოდი
 	Dependencies	დამოკიდებულებები
 	Files	ფაილები
+	Import a model file	მოდელის ფაილის იმპორტი
+	File:	ფაილი:
+	Store:	საცავი:
+	Model id:	მოდელის ID:
+	Revision:	რევიზია:
+	Family:	ოჯახი:
+	Source URL:	წყაროს URL:
+	Capability:	შესაძლებლობა:
+	Expected SHA-256 (optional):	მოსალოდნელი SHA-256 (არასავალდებულო):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	წყაროს URL არის ის, რასაც თქვენ უთითებთ: მოდელი აღირიცხება როგორც გადაუმოწმებელი. ლიცენზიის ცარიელი ველი ნიშნავს უცნობს.
+	Import file	ფაილის იმპორტი
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	ჯერ შეავსეთ ფაილი, საცავი, ID, რევიზია, ოჯახი, წყაროს URL და შესაძლებლობა.
+	Copying and checking the file…	ფაილი კოპირდება და მოწმდება…
+	Already in the store.	უკვე არის საცავში.
+	Quarantined: {why}	კარანტინშია: {why}
+	Refused: {why}	უარყოფილია: {why}
+	Import failed: {why}	იმპორტი ვერ მოხერხდა: {why}

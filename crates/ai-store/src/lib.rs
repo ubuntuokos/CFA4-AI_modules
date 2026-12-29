@@ -985,6 +985,52 @@ impl AiStore {
         Ok(true)
     }
 
+    /// Keep what one check of a model's file found. `false`: unknown model.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn add_verification(
+        &self,
+        key: &str,
+        sha256: &str,
+        kind: &str,
+        result: &str,
+        claimed: Option<&str>,
+        measured: Option<&str>,
+        detail: &str,
+    ) -> Result<bool, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        check_sha256("verification sha256", sha256)?;
+        one_of("check kind", kind, &["hash", "format", "manifest", "license", "compatibility"])?;
+        one_of("check result", result, &["pass", "fail", "unknown"])?;
+        for v in [claimed, measured].into_iter().flatten() {
+            check_text("check value", v, 0, 4096)?;
+        }
+        check_text("check detail", detail, 0, 4096)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let n = client
+            .execute(
+                "INSERT INTO ai.verification (model_id, sha256, kind, result, claimed, measured, detail) \
+                 SELECT id, $2, $3, $4, left($5, 1024), left($6, 1024), left($7, 1024) FROM ai.model WHERE model_key = $1",
+                &[&key, &sha256, &kind, &result, &claimed, &measured, &detail],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(n == 1)
+    }
+
+    /// The `(kind, result)` of every kept check of a model key, oldest first (at most 1000).
+    pub async fn verifications(&self, key: &str) -> Result<Vec<(String, String)>, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT v.kind, v.result FROM ai.verification v JOIN ai.model m ON m.id = v.model_id WHERE m.model_key = $1 ORDER BY v.id LIMIT $2",
+                &[&key, &MAX_ROWS],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter().map(|r| Ok((r.try_get(0).map_err(cfa4_store::ext::postgres_error)?, r.try_get(1).map_err(cfa4_store::ext::postgres_error)?))).collect()
+    }
+
     /// The state history of a model key, oldest first (at most 1000).
     pub async fn model_events(&self, key: &str) -> Result<Vec<ModelEvent>, StoreError> {
         check_text("model key", key, 1, MAX_MODEL_KEY)?;

@@ -5325,3 +5325,20 @@ skills.error	SKILL_UNKNOWN_ID	V registru ni skilla s tem identifikatorjem.
 	Code	Koda
 	Dependencies	Odvisnosti
 	Files	Datoteke
+	Import a model file	Uvozi datoteko modela
+	File:	Datoteka:
+	Store:	Shramba:
+	Model id:	ID modela:
+	Revision:	Revizija:
+	Family:	Družina:
+	Source URL:	URL vira:
+	Capability:	Zmožnost:
+	Expected SHA-256 (optional):	Pričakovani SHA-256 (neobvezno):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL vira je to, kar navedete vi: model se zabeleži kot nepreverjen. Prazno polje licence pomeni neznano.
+	Import file	Uvozi datoteko
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Najprej izpolnite datoteko, shrambo, ID, revizijo, družino, URL vira in zmožnost.
+	Copying and checking the file…	Datoteka se kopira in preverja…
+	Already in the store.	Je že v shrambi.
+	Quarantined: {why}	V karanteni: {why}
+	Refused: {why}	Zavrnjeno: {why}
+	Import failed: {why}	Uvoz ni uspel: {why}

@@ -5324,3 +5324,20 @@ skills.error	SKILL_UNKNOWN_ID	Rekisterissä ei ole skilliä tällä tunnisteella
 	Code	Koodi
 	Dependencies	Riippuvuudet
 	Files	Tiedostot
+	Import a model file	Tuo mallitiedosto
+	File:	Tiedosto:
+	Store:	Varasto:
+	Model id:	Mallin tunnus:
+	Revision:	Versio:
+	Family:	Perhe:
+	Source URL:	Lähteen URL:
+	Capability:	Kyvykkyys:
+	Expected SHA-256 (optional):	Odotettu SHA-256 (valinnainen):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Lähteen URL on itse ilmoittamasi: malli kirjataan vahvistamattomaksi. Tyhjä lisenssikenttä tarkoittaa tuntematonta.
+	Import file	Tuo tiedosto
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Täytä ensin tiedosto, varasto, tunnus, versio, perhe, lähteen URL ja kyvykkyys.
+	Copying and checking the file…	Tiedostoa kopioidaan ja tarkistetaan…
+	Already in the store.	On jo varastossa.
+	Quarantined: {why}	Karanteenissa: {why}
+	Refused: {why}	Hylätty: {why}
+	Import failed: {why}	Tuonti epäonnistui: {why}

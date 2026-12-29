@@ -5330,3 +5330,20 @@ skills.error	SKILL_UNKNOWN_ID	Aucun skill avec cet identifiant dans le registre.
 	Code	Code
 	Dependencies	Dépendances
 	Files	Fichiers
+	Import a model file	Importer un fichier de modèle
+	File:	Fichier :
+	Store:	Dépôt :
+	Model id:	Identifiant du modèle :
+	Revision:	Révision :
+	Family:	Famille :
+	Source URL:	URL de la source :
+	Capability:	Capacité :
+	Expected SHA-256 (optional):	SHA-256 attendu (facultatif) :
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	L’URL de la source est celle que vous déclarez : le modèle est enregistré comme non vérifié. Un champ de licence vide signifie inconnue.
+	Import file	Importer le fichier
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Renseignez d’abord le fichier, le dépôt, l’identifiant, la révision, la famille, l’URL de la source et la capacité.
+	Copying and checking the file…	Copie et vérification du fichier…
+	Already in the store.	Déjà dans le dépôt.
+	Quarantined: {why}	En quarantaine : {why}
+	Refused: {why}	Refusé : {why}
+	Import failed: {why}	Échec de l’importation : {why}

@@ -5308,3 +5308,20 @@ skills.error	SKILL_UNKNOWN_ID	У реєстрі немає навички з т�
 	Code	Код
 	Dependencies	Залежності
 	Files	Файли
+	Import a model file	Імпортувати файл моделі
+	File:	Файл:
+	Store:	Сховище:
+	Model id:	Ідентифікатор моделі:
+	Revision:	Ревізія:
+	Family:	Сімейство:
+	Source URL:	URL джерела:
+	Capability:	Можливість:
+	Expected SHA-256 (optional):	Очікуваний SHA-256 (необов’язково):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL джерела зазначаєте ви: модель записується як неперевірена. Порожнє поле ліцензії означає «невідома».
+	Import file	Імпортувати файл
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Спершу вкажіть файл, сховище, ідентифікатор, ревізію, сімейство, URL джерела та можливість.
+	Copying and checking the file…	Файл копіюється та перевіряється…
+	Already in the store.	Уже є у сховищі.
+	Quarantined: {why}	У карантині: {why}
+	Refused: {why}	Відхилено: {why}
+	Import failed: {why}	Не вдалося імпортувати: {why}

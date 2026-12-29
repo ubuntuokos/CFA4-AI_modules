@@ -5319,3 +5319,20 @@ skills.error	SKILL_UNKNOWN_ID	레지스트리에 이 식별자의 스킬이 없�
 	Code	코드
 	Dependencies	종속 항목
 	Files	파일
+	Import a model file	모델 파일 가져오기
+	File:	파일:
+	Store:	저장소:
+	Model id:	모델 ID:
+	Revision:	리비전:
+	Family:	계열:
+	Source URL:	소스 URL:
+	Capability:	기능:
+	Expected SHA-256 (optional):	예상 SHA-256(선택 사항):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	소스 URL은 사용자가 밝힌 값입니다. 모델은 확인되지 않음으로 기록됩니다. 라이선스 칸을 비우면 알 수 없음이 됩니다.
+	Import file	파일 가져오기
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	먼저 파일, 저장소, ID, 리비전, 계열, 소스 URL, 기능을 입력하세요.
+	Copying and checking the file…	파일을 복사하고 검사하는 중…
+	Already in the store.	이미 저장소에 있습니다.
+	Quarantined: {why}	격리됨: {why}
+	Refused: {why}	거부됨: {why}
+	Import failed: {why}	가져오기 실패: {why}

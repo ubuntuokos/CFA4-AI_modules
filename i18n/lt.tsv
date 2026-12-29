@@ -5325,3 +5325,20 @@ skills.error	SKILL_UNKNOWN_ID	Registre nėra skillo su šiuo identifikatoriumi.
 	Code	Kodas
 	Dependencies	Priklausomybės
 	Files	Failai
+	Import a model file	Importuoti modelio failą
+	File:	Failas:
+	Store:	Saugykla:
+	Model id:	Modelio ID:
+	Revision:	Redakcija:
+	Family:	Šeima:
+	Source URL:	Šaltinio URL:
+	Capability:	Gebėjimas:
+	Expected SHA-256 (optional):	Laukiamas SHA-256 (neprivaloma):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Šaltinio URL nurodote jūs: modelis įrašomas kaip nepatikrintas. Tuščias licencijos laukas reiškia nežinomą.
+	Import file	Importuoti failą
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Pirmiausia nurodykite failą, saugyklą, ID, redakciją, šeimą, šaltinio URL ir gebėjimą.
+	Copying and checking the file…	Failas kopijuojamas ir tikrinamas…
+	Already in the store.	Jau yra saugykloje.
+	Quarantined: {why}	Karantine: {why}
+	Refused: {why}	Atmesta: {why}
+	Import failed: {why}	Importuoti nepavyko: {why}

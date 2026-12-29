@@ -5322,3 +5322,20 @@ skills.error	SKILL_UNKNOWN_ID	Không có skill nào với mã định danh này 
 	Code	Mã nguồn
 	Dependencies	Thành phần phụ thuộc
 	Files	Tệp
+	Import a model file	Nhập tệp mô hình
+	File:	Tệp:
+	Store:	Kho:
+	Model id:	ID mô hình:
+	Revision:	Bản sửa đổi:
+	Family:	Họ:
+	Source URL:	URL nguồn:
+	Capability:	Khả năng:
+	Expected SHA-256 (optional):	SHA-256 mong đợi (không bắt buộc):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL nguồn là do bạn khai báo: mô hình được ghi nhận là chưa xác minh. Ô giấy phép để trống nghĩa là không rõ.
+	Import file	Nhập tệp
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Trước tiên hãy điền tệp, kho, ID, bản sửa đổi, họ, URL nguồn và khả năng.
+	Copying and checking the file…	Đang sao chép và kiểm tra tệp…
+	Already in the store.	Đã có trong kho.
+	Quarantined: {why}	Đã cách ly: {why}
+	Refused: {why}	Bị từ chối: {why}
+	Import failed: {why}	Nhập thất bại: {why}

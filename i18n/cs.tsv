@@ -5322,3 +5322,20 @@ skills.error	SKILL_UNKNOWN_ID	V registru není skill s tímto identifikátorem.
 	Code	Kód
 	Dependencies	Závislosti
 	Files	Soubory
+	Import a model file	Importovat soubor modelu
+	File:	Soubor:
+	Store:	Úložiště:
+	Model id:	ID modelu:
+	Revision:	Revize:
+	Family:	Rodina:
+	Source URL:	URL zdroje:
+	Capability:	Schopnost:
+	Expected SHA-256 (optional):	Očekávané SHA-256 (nepovinné):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL zdroje je to, co uvedete vy: model se zaznamená jako neověřený. Prázdné pole licence znamená neznámou.
+	Import file	Importovat soubor
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Nejprve vyplňte soubor, úložiště, ID, revizi, rodinu, URL zdroje a schopnost.
+	Copying and checking the file…	Soubor se kopíruje a kontroluje…
+	Already in the store.	Už je v úložišti.
+	Quarantined: {why}	V karanténě: {why}
+	Refused: {why}	Odmítnuto: {why}
+	Import failed: {why}	Import se nezdařil: {why}

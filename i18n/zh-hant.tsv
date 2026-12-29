@@ -5321,3 +5321,20 @@ skills.error	SKILL_UNKNOWN_ID	登錄檔中沒有此識別符號的技能。
 	Code	程式碼
 	Dependencies	相依項目
 	Files	檔案
+	Import a model file	匯入模型檔案
+	File:	檔案：
+	Store:	儲存庫：
+	Model id:	模型 ID：
+	Revision:	修訂版：
+	Family:	系列：
+	Source URL:	來源 URL：
+	Capability:	能力：
+	Expected SHA-256 (optional):	預期的 SHA-256（選填）：
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	來源 URL 由您自行填寫：該模型記錄為未經驗證。授權欄位留空表示未知。
+	Import file	匯入檔案
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	請先填寫檔案、儲存庫、ID、修訂版、系列、來源 URL 與能力。
+	Copying and checking the file…	正在複製並檢查檔案…
+	Already in the store.	儲存庫中已有。
+	Quarantined: {why}	已隔離：{why}
+	Refused: {why}	已拒絕：{why}
+	Import failed: {why}	匯入失敗：{why}

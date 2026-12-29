@@ -5324,3 +5324,20 @@ skills.error	SKILL_UNKNOWN_ID	Der er ingen skill med det id i registret.
 	Code	Kode
 	Dependencies	Afhængigheder
 	Files	Filer
+	Import a model file	Importér en modelfil
+	File:	Fil:
+	Store:	Lager:
+	Model id:	Model-id:
+	Revision:	Revision:
+	Family:	Familie:
+	Source URL:	Kildens URL:
+	Capability:	Evne:
+	Expected SHA-256 (optional):	Forventet SHA-256 (valgfrit):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Kildens URL er det, du selv angiver: modellen registreres som ikke verificeret. Et tomt licensfelt betyder ukendt.
+	Import file	Importér fil
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Udfyld først fil, lager, id, revision, familie, kildens URL og evne.
+	Copying and checking the file…	Filen kopieres og kontrolleres…
+	Already in the store.	Findes allerede i lageret.
+	Quarantined: {why}	Sat i karantæne: {why}
+	Refused: {why}	Afvist: {why}
+	Import failed: {why}	Import mislykkedes: {why}

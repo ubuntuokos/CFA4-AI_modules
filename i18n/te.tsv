@@ -5328,3 +5328,20 @@ skills.error	SKILL_UNKNOWN_ID	రిజిస్ట్రీలో ఈ ఐడె
 	Code	కోడ్
 	Dependencies	డిపెండెన్సీలు
 	Files	ఫైళ్లు
+	Import a model file	మోడల్ ఫైల్‌ను దిగుమతి చేయండి
+	File:	ఫైల్:
+	Store:	నిల్వ:
+	Model id:	మోడల్ ID:
+	Revision:	సవరణ:
+	Family:	కుటుంబం:
+	Source URL:	మూల URL:
+	Capability:	సామర్థ్యం:
+	Expected SHA-256 (optional):	ఆశించిన SHA-256 (ఐచ్ఛికం):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	మూల URL మీరు తెలిపినదే: మోడల్ ధృవీకరించనిదిగా నమోదవుతుంది. ఖాళీ లైసెన్స్ ఫీల్డ్ అంటే తెలియదు.
+	Import file	ఫైల్ దిగుమతి
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	ముందుగా ఫైల్, నిల్వ, ID, సవరణ, కుటుంబం, మూల URL మరియు సామర్థ్యాన్ని నింపండి.
+	Copying and checking the file…	ఫైల్ కాపీ చేసి తనిఖీ చేస్తోంది…
+	Already in the store.	ఇప్పటికే నిల్వలో ఉంది.
+	Quarantined: {why}	క్వారంటైన్‌లో ఉంది: {why}
+	Refused: {why}	తిరస్కరించబడింది: {why}
+	Import failed: {why}	దిగుమతి విఫలమైంది: {why}
