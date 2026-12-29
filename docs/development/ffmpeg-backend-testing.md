@@ -41,7 +41,7 @@ readelf -d target/release/cfa4-cli | grep RUNPATH
 ```
 
 **Elvárt:** `RUNPATH … [/opt/cfa4/ffmpeg-$CFA4_FFMPEG_VERSION-restricted/lib:/opt/cfa4/ffmpeg-$CFA4_FFMPEG_VERSION/lib:$ORIGIN/../lib/cfa4/ffmpeg-$CFA4_FFMPEG_VERSION/lib]`
-(a harmadik a hordozható csomagok – tarball, AppImage, Flatpak – saját másolata).
+(a harmadik a hordozható csomag – a tarball – saját másolata).
 
 ## 4. A hátterek állapota
 

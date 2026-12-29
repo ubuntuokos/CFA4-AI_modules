@@ -4,7 +4,7 @@
 # Stages the runtime part of an install made by scripts/dev/build-usd.sh (shared libraries and plugin resources, no
 # headers, no CMake files) with the licence files, a generated THIRD-PARTY-NOTICES.txt, BUILDINFO.json and SHA256SUMS,
 # then writes a deterministic tar.gz and a .deb ("cfa4-usd-worker": USD runtime only, the worker itself comes in U2).
-# Nothing in CFA4's cargo, test or release steps calls it. AppImage and Flatpak are NOT done here (see the plan).
+# Nothing in CFA4's cargo, test or release steps calls it.
 #
 #   packaging/linux/stage-usd.sh [--prefix DIR] [--src DIR] [--out DIR] [--env FILE]
 #

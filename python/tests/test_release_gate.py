@@ -39,7 +39,7 @@ class ReleaseDecisionTests(unittest.TestCase):
     def test_does_not_accept_unsupported_format(self) -> None:
         data = deepcopy(self.inventory)
         data["artifact_formats"] = ["deb", "rpm", "flatpak", "tar.gz"]
-        with self.assertRaisesRegex(release_gate.ReleaseGateError, "four formats"):
+        with self.assertRaisesRegex(release_gate.ReleaseGateError, "two formats"):
             release_gate.evaluate(data)
 
     def test_does_not_accept_non_cfa4_repository(self) -> None:

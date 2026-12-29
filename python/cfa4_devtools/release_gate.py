@@ -32,7 +32,7 @@ REQUIRED = frozenset({
     "patent_review_recorded",
 })
 PATENT_GATE = "patent_review_recorded"
-FORMATS = {"deb", "AppImage", "flatpak", "tar.gz"}
+FORMATS = {"deb", "tar.gz"}
 
 
 class ReleaseGateError(ValueError):
@@ -51,7 +51,7 @@ def evaluate(data: Any) -> dict[str, Any]:
         if data.get(field) != expected:
             raise ReleaseGateError(f"invalid CFA4 {field}")
     if set(data.get("artifact_formats", [])) != FORMATS:
-        raise ReleaseGateError("CFA4 must require exactly four formats")
+        raise ReleaseGateError("CFA4 must require exactly two formats (deb, tar.gz)")
     items = data.get("gates")
     if not isinstance(items, list) or len(items) != len(REQUIRED):
         raise ReleaseGateError("missing or duplicated required release gates")
