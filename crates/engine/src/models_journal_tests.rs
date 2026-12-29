@@ -120,4 +120,13 @@ fn history_lists_the_state_changes_of_a_key_and_settings_reads_what_the_user_set
     assert_eq!(set["stores"], json!(["/m"]));
     assert_eq!(set["acceptances"][0]["scope"], json!({"project": "p"}));
     assert_eq!(set["choices"], json!([]));
+    assert_eq!(set["runApprovals"], json!([]));
+    let mut prefs = s.prefs.clone();
+    prefs.model_run_approvals =
+        serde_json::from_value(json!({"entries": [{"model": "a/local", "weight_sha256": "a".repeat(64), "module": "transcript.generate", "approved_at": 5}]}))
+            .unwrap();
+    s.set_prefs(prefs).unwrap();
+    let set = s.execute("models.settings", json!({})).unwrap();
+    assert_eq!(set["runApprovals"][0]["module"], "transcript.generate");
+    assert_eq!(set["runApprovals"][0]["model"], "a/local");
 }

@@ -5310,3 +5310,4 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Nothing set yet.	Még nincs beállítva semmi.
 	The history needs the PostgreSQL database.	Az előzményekhez a PostgreSQL adatbázis kell.
 	No state changes recorded yet.	Még nincs rögzített állapotváltozás.
+	Run approved	Futtatás jóváhagyva
