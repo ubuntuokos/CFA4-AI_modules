@@ -113,6 +113,11 @@ fn indonesian_text_to_audio() {
     synthesize("id-id-news-tts-medium", r#"{"text":"Pada 5 Desember pukul 14:30, harganya 3 euro, yaitu 25%."}"#, 2.0);
 }
 
+#[test]
+fn telugu_text_to_audio() {
+    synthesize("te-in-padmavathi-medium", r#"{"text":"డిసెంబర్ 5న 14:30కు ధర 3 యూరో, అంటే 25%."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
