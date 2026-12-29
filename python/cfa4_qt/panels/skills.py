@@ -399,7 +399,7 @@ class SkillsDialog(QDialog):
             button.setEnabled(chosen)
         self.deactivate_button.setEnabled(chosen and state == "active")
         self.release_button.setEnabled(chosen and state == "quarantined")
-        self.activate_button.setEnabled(chosen and bool(self._report) and state in ("approved", "disabled", "review", "blocked"))
+        self.activate_button.setEnabled(chosen and bool(self._report) and state in ("approved", "blocked"))  # what lifecycle.activate accepts
         self.uninstall_button.setEnabled(chosen and bool(self._installs))
 
     # ----- actions -----

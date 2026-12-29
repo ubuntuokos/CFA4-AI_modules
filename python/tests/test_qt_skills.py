@@ -150,3 +150,10 @@ def test_an_engine_error_is_shown_and_the_window_stays_usable(app: Any) -> None:
     d._run("skill.scan")
     assert "GATE_BLOCKED" in d.status.text() and "\u202e" not in d.status.text()
     assert d.scan_button.isEnabled()
+
+
+@pytest.mark.parametrize(("state", "offered"), [("approved", True), ("blocked", True), ("review", False), ("disabled", False), ("active", False)])
+def test_activate_is_offered_only_where_the_engine_accepts_it(app: Any, state: str, offered: bool) -> None:
+    engine = FakeEngine()
+    engine.state = state
+    assert opened(engine).activate_button.isEnabled() is offered
