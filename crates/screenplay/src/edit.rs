@@ -3,8 +3,85 @@
 // commit 2476ee7d8844a4964fabbd4e565dabfcd4cb982e, Apache-2.0, Copyright István Horváth).
 //! Revisions and branches. The input document is never changed.
 
+use std::collections::{HashMap, HashSet, VecDeque};
+
 use crate::model::invalid;
-use crate::{Document, Element, Result};
+use crate::{Document, Element, ElementKind, Origin, Result, Scene, SourceFormat};
+
+/// The next revision of `base` with the content of `text` (the same script re-imported after
+/// editing). Unchanged scenes and elements keep their ids, origin and what the text format cannot
+/// express (shots, mixed inline styles); new or changed ones are the user's.
+pub fn revise(base: &Document, text: &Document) -> Result<Document> {
+    base.validate()?;
+    text.validate()?;
+    let mut scenes: HashMap<(&str, Option<&str>), VecDeque<&str>> = HashMap::new();
+    for scene in &base.scenes {
+        scenes.entry((scene.heading.as_str(), scene.number.as_deref())).or_default().push_back(&scene.id);
+    }
+    let mut elements: HashMap<(ElementKind, String), VecDeque<&Element>> = HashMap::new();
+    for element in base.elements() {
+        elements.entry((text_kind(element.kind), element.text.clone())).or_default().push_back(element);
+    }
+    let mut scene_ids = Ids::new("scene", base.scenes.iter().map(|s| s.id.as_str()));
+    let mut element_ids = Ids::new("el", base.elements().map(|e| e.id.as_str()));
+    let mut keep = |new: &Element| match elements.get_mut(&(text_kind(new.kind), new.text.clone())).and_then(VecDeque::pop_front) {
+        Some(old) if new.spans.is_empty() && old.spans.windows(2).any(|w| matches!(w, [a, b] if a.styles != b.styles)) => old.clone(),
+        Some(old) if old.spans == new.spans => old.clone(),
+        Some(old) => Element { kind: old.kind, spans: new.spans.clone(), origin: Origin::User, ..old.clone() },
+        None => Element { id: element_ids.next(), origin: Origin::User, ..new.clone() },
+    };
+
+    let mut out = base.clone();
+    out.title_lines.clone_from(&text.title_lines);
+    out.preamble = text.preamble.iter().map(&mut keep).collect();
+    out.scenes = text
+        .scenes
+        .iter()
+        .map(|scene| Scene {
+            id: scenes
+                .get_mut(&(scene.heading.as_str(), scene.number.as_deref()))
+                .and_then(VecDeque::pop_front)
+                .map_or_else(|| scene_ids.next(), str::to_owned),
+            heading: scene.heading.clone(),
+            number: scene.number.clone(),
+            elements: scene.elements.iter().map(&mut keep).collect(),
+        })
+        .collect();
+    out.revision = base.revision.checked_add(1).ok_or_else(|| invalid("revision overflow"))?;
+    out.provenance.source_format = SourceFormat::Native;
+    out.provenance.parent_sha256 = Some(base.digest()?);
+    out.provenance.last_changed_scene = None;
+    out.validate()?;
+    Ok(out)
+}
+
+/// Text formats have no shot element: it comes back as action.
+fn text_kind(kind: ElementKind) -> ElementKind {
+    if kind == ElementKind::Shot { ElementKind::Action } else { kind }
+}
+
+/// Fresh ids that never repeat one of the base document.
+struct Ids {
+    prefix: &'static str,
+    used: HashSet<String>,
+    number: u64,
+}
+
+impl Ids {
+    fn new<'a>(prefix: &'static str, used: impl Iterator<Item = &'a str>) -> Self {
+        Self { prefix, used: used.map(str::to_owned).collect(), number: 0 }
+    }
+
+    fn next(&mut self) -> String {
+        loop {
+            self.number = self.number.saturating_add(1);
+            let id = format!("{}-{:06}", self.prefix, self.number);
+            if !self.used.contains(&id) {
+                return id;
+            }
+        }
+    }
+}
 
 /// An independent alternative continuation of `doc`.
 pub fn fork_branch(doc: &Document, branch_id: &str) -> Result<Document> {

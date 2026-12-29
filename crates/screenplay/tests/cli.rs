@@ -49,3 +49,27 @@ fn failures_are_json() {
         assert_eq!((code, reply["error"]["code"].as_str()), (2, Some("USAGE")), "{args:?}");
     }
 }
+
+#[test]
+fn revise_keeps_what_did_not_change() {
+    let (imported, _) = run(&["import", "--format", "fountain"], b"INT. A - DAY\n\nFirst.\n\nSecond.\n");
+    let base = imported["document"].clone();
+    let request = serde_json::json!({"base": base, "fountain": "INT. A - DAY\n\nSecond.\n\nThird.\n\nEXT. B - DAY\n"});
+    let (revised, code) = run(&["revise"], request.to_string().as_bytes());
+    assert_eq!(code, 0, "{revised}");
+    let doc = &revised["document"];
+    assert_eq!(doc["revision"], 2);
+    assert_eq!(doc["provenance"]["parent_sha256"], imported["contentHash"]);
+    assert_eq!(doc["scenes"][0]["id"], base["scenes"][0]["id"]);
+    assert_eq!(doc["scenes"][1]["id"], "scene-000002");
+    let (second, third) = (&doc["scenes"][0]["elements"][0], &doc["scenes"][0]["elements"][1]);
+    assert_eq!(*second, base["scenes"][0]["elements"][1]);
+    assert_eq!(third["origin"], "USER");
+    assert_eq!(third["id"], "el-000003");
+
+    let (forked, code) = run(&["fork", "--branch-id", "alt"], doc.to_string().as_bytes());
+    assert_eq!(code, 0, "{forked}");
+    assert_eq!(forked["document"]["branch_id"], "alt");
+    assert_eq!(forked["document"]["revision"], 1);
+    assert_eq!(forked["document"]["provenance"]["parent_sha256"], revised["contentHash"]);
+}
