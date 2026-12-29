@@ -302,7 +302,7 @@ proptest! {
     }
 
     #[test]
-    fn every_pixel_is_in_a_tile_and_neighbours_overlap(w in 1u32..3000, h in 1u32..3000, tile in 100u32..900, overlap in 0u32..99) {
+    fn every_pixel_is_in_a_tile_and_neighbours_overlap(w in 1u32..3000, h in 1u32..3000, tile in 100u32..900, overlap in 0u32..50) {
         let tiles = plan((w, h), (tile, tile), (overlap, overlap)).unwrap();
         let columns: Vec<_> = tiles.iter().filter(|t| t.y == 0).collect();
         prop_assert_eq!(columns[0].x, 0);

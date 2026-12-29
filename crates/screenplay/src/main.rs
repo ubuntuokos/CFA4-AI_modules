@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `cfa4-screenplay`: the process boundary of the screenplay crate for the Qt6 studio panel
+//! (ADR 0025 point 3). One command per run: input on stdin, one JSON object on stdout.
+//!
+//! ```text
+//! cfa4-screenplay new    --story-id ID [--profile PROFILE]
+//! cfa4-screenplay import --format fountain|fdx [--story-id ID] [--profile PROFILE] [--allow-loss]
+//! cfa4-screenplay export --format fountain|fdx [--allow-loss]     (stdin: CFA4 JSON)
+//! cfa4-screenplay check                                            (stdin: CFA4 JSON)
+//! ```
+//!
+//! Success: `{"ok":true,...}`, exit 0. Failure: `{"ok":false,"error":{"code","message","losses"}}`,
+//! exit 1 (2 for wrong arguments). `contentHash` is what `story.revision.save` expects.
+
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
+
+use std::io::{Read, Write};
+use std::process::ExitCode;
+
+use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, fdx, fountain, json};
+use serde_json::{Value, json as object};
+
+#[derive(Default)]
+struct Args {
+    command: String,
+    format: Option<String>,
+    story_id: Option<String>,
+    profile: Profile,
+    allow_loss: bool,
+}
+
+fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
+    let mut args = Args { command: raw.next().ok_or("missing command: new, import, export or check")?, ..Args::default() };
+    while let Some(flag) = raw.next() {
+        let mut value = || raw.next().ok_or_else(|| format!("{flag} needs a value"));
+        match flag.as_str() {
+            "--format" => args.format = Some(value()?),
+            "--story-id" => args.story_id = Some(value()?),
+            "--profile" => {
+                let name = value()?;
+                args.profile = serde_json::from_value(Value::String(name.clone())).map_err(|_| format!("unknown profile: {name}"))?;
+            }
+            "--allow-loss" => args.allow_loss = true,
+            _ => return Err(format!("unknown argument: {flag}")),
+        }
+    }
+    Ok(args)
+}
+
+enum Failure {
+    Usage(String),
+    Screenplay(Error),
+}
+
+impl From<Error> for Failure {
+    fn from(error: Error) -> Self {
+        Self::Screenplay(error)
+    }
+}
+
+fn document_reply(doc: &Document) -> Result<Value, Failure> {
+    Ok(object!({"ok": true, "document": doc, "contentHash": doc.digest()?}))
+}
+
+fn run(args: &Args, input: &str) -> Result<Value, Failure> {
+    let usage = |message: &str| Failure::Usage(message.to_owned());
+    match args.command.as_str() {
+        "new" => {
+            let story_id = args.story_id.as_deref().ok_or_else(|| usage("new needs --story-id"))?;
+            document_reply(&Document::new(story_id, args.profile)?)
+        }
+        "check" => document_reply(&json::from_str(input)?),
+        "import" => {
+            let import = match args.format.as_deref() {
+                Some("fountain") => fountain::import,
+                Some("fdx") => fdx::import,
+                _ => return Err(usage("import needs --format fountain or fdx")),
+            };
+            let (mut doc, receipt) = import(input, args.profile, args.allow_loss)?;
+            // The derived story id repeats for identical scripts; a project supplies its own.
+            if let Some(story_id) = &args.story_id {
+                doc.story_id.clone_from(story_id);
+                doc.validate()?;
+            }
+            let mut reply = document_reply(&doc)?;
+            if let Some(map) = reply.as_object_mut() {
+                map.insert("receipt".to_owned(), object!(receipt));
+            }
+            Ok(reply)
+        }
+        "export" => {
+            let export = match args.format.as_deref() {
+                Some("fountain") => fountain::export,
+                Some("fdx") => fdx::export,
+                _ => return Err(usage("export needs --format fountain or fdx")),
+            };
+            let (text, receipt) = export(&json::from_str(input)?, args.allow_loss)?;
+            Ok(object!({"ok": true, "text": text, "receipt": receipt}))
+        }
+        other => Err(Failure::Usage(format!("unknown command: {other}"))),
+    }
+}
+
+fn failure_reply(failure: &Failure) -> (Value, u8) {
+    let (code, message, losses, exit) = match failure {
+        Failure::Usage(message) => ("USAGE", message.clone(), None, 2),
+        Failure::Screenplay(error @ Error::Invalid(_)) => ("INVALID", error.to_string(), None, 1),
+        Failure::Screenplay(error @ Error::Limit(_)) => ("LIMIT", error.to_string(), None, 1),
+        Failure::Screenplay(error @ Error::Fidelity { losses, .. }) => ("FIDELITY", error.to_string(), Some(losses), 1),
+    };
+    (object!({"ok": false, "error": {"code": code, "message": message, "losses": losses}}), exit)
+}
+
+/// Reads at most one byte more than the largest accepted input.
+fn read_input(source: impl Read) -> Result<String, Failure> {
+    let mut input = String::new();
+    let cap = u64::try_from(MAX_JSON_BYTES).unwrap_or(u64::MAX).saturating_add(1);
+    source.take(cap).read_to_string(&mut input).map_err(|e| Failure::Screenplay(Error::Invalid(format!("unreadable input (UTF-8 expected): {e}"))))?;
+    if input.len() > MAX_JSON_BYTES {
+        return Err(Error::Limit("input larger than 32 MiB").into());
+    }
+    Ok(input)
+}
+
+fn main() -> ExitCode {
+    let result = parse_args(std::env::args().skip(1)).map_err(Failure::Usage).and_then(|args| {
+        let input = if args.command == "new" { String::new() } else { read_input(std::io::stdin().lock())? };
+        run(&args, &input)
+    });
+    let (reply, exit) = match result {
+        Ok(reply) => (reply, 0),
+        Err(failure) => failure_reply(&failure),
+    };
+    if writeln!(std::io::stdout().lock(), "{reply}").is_err() {
+        return ExitCode::FAILURE;
+    }
+    ExitCode::from(exit)
+}

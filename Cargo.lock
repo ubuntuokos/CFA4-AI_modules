@@ -2713,6 +2713,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-music-compose"
+version = "0.10.0"
+dependencies = [
+ "cfa4-time",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.27",
+ "zip",
+]
+
+[[package]]
 name = "cfa4-mve"
 version = "0.10.0"
 dependencies = [

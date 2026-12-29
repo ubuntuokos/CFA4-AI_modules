@@ -2,8 +2,8 @@
 
 Deterministic operations on the [spatial data contract](../spatial-model/README.md) (layer L2,
 [`CFA4-SPATIAL-MOTION-INTELLIGENCE-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-SPATIAL-MOTION-INTELLIGENCE-001.md)
-chapter 5.2, step SMI-3). Status: **`ops` is done as a library; no command, panel or model uses it yet** (the editor side
-is SMI-4 and later; motion, relations and joining tracks are SMI-6). No file access, model, GPU or network.
+chapter 5.2, steps SMI-3 and SMI-6). Status: **done as a library; no command, panel or model uses it yet** (the editor
+side is SMI-4, 5 and 7). No file access, model, GPU or network.
 
 | Module | What it does |
 |---|---|
@@ -12,6 +12,10 @@ is SMI-4 and later; motion, relations and joining tracks are SMI-6). No file acc
 | `ops::zone` | enter, exit, stay and line crossing events of tracks, on the exact frame; totals per zone |
 | `ops::metrics` | COCO average precision, precision / recall / F1, confusion matrix |
 | `ops::coco` | reads the boxes of a COCO annotation file as the reference |
+| `motion` | a smooth trajectory with speed and error, stretches of one kind of motion, and removing the camera's motion |
+| `relations` | left, right, overlapping, in front, behind, approaching and receding, for every pair of tracks |
+| `scene_events` | an object appears, disappears, stops or nears another one |
+| `join` | proposes which tracks are one object that was hidden for a while; it changes nothing |
 
 Rules worth knowing:
 
@@ -21,6 +25,13 @@ Rules worth knowing:
 - **Zones** use one point of the box (the middle of the lower edge by default). The edge is inside. A track first seen
   inside a zone gives a stay but no entry, and after a gap longer than `max_gap` nothing is claimed about the time between.
 - **Lines** are crossed where the path meets the line, between its ends.
+- **Motion** is fitted to the real sample times, so a variable frame rate is fine. A speed or a turn within twice its own
+  error counts as none. The uncertainty comes from the scatter of the samples, never below an assumed half pixel.
+- **Camera motion** can be removed exactly while the camera only turns or zooms. If it moves, the object's distance is
+  needed too; without it the answer is `None`, and the motion stays "on the picture". The camera is a pinhole without lens
+  distortion.
+- **In front and behind** need distances; approaching and receding are about the picture, not the depth.
+- **Joining tracks** compares motion and size only, never the look of the object or a person's identity.
 - **Unknown is `None`**, not 0: the precision of a class nobody predicted, or the mAP without a reference.
 
 ## Checked against
