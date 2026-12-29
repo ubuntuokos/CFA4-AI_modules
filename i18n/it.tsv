@@ -5314,3 +5314,18 @@ skills.error	SKILL_UNKNOWN_ID	Nessuno skill con questo identificatore nel regist
 	shared system memory: {total} GB	memoria di sistema condivisa: {total} GB
 	No device could be detected.	Non è stato possibile rilevare alcun dispositivo.
 	Some hardware could not be read: the list may be incomplete.	Non è stato possibile leggere parte dell’hardware: l’elenco potrebbe essere incompleto.
+	Ticked attributes are removed.	Gli attributi selezionati vengono rimossi.
+	Three-Way Color Corrector	Correttore colore a tre vie
+	Tonal Range	Intervallo tonale
+	Shadow Hue	Ombre: Tonalità
+	Shadow Balance	Ombre: Bilanciamento
+	Shadow Level	Ombre: Livello
+	Shadow Softness	Ombre: Morbidezza
+	Midtone Hue	Toni medi: Tonalità
+	Midtone Balance	Toni medi: Bilanciamento
+	Midtone Level	Toni medi: Livello
+	Highlight Hue	Luci: Tonalità
+	Highlight Balance	Luci: Bilanciamento
+	Highlight Level	Luci: Livello
+	Highlight Softness	Luci: Morbidezza
+	Maintain Audio Pitch	Mantieni intonazione audio

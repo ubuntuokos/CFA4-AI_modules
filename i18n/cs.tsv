@@ -5311,3 +5311,18 @@ skills.error	SKILL_UNKNOWN_ID	V registru není skill s tímto identifikátorem.
 	shared system memory: {total} GB	sdílená systémová paměť: {total} GB
 	No device could be detected.	Nebylo zjištěno žádné zařízení.
 	Some hardware could not be read: the list may be incomplete.	Část hardwaru nebylo možné načíst: seznam může být neúplný.
+	Ticked attributes are removed.	Zaškrtnuté atributy se odstraní.
+	Three-Way Color Corrector	Třícestná korekce barev
+	Tonal Range	Tónový rozsah
+	Shadow Hue	Stíny: Odstín
+	Shadow Balance	Stíny: Vyvážení
+	Shadow Level	Stíny: Úroveň
+	Shadow Softness	Stíny: Měkkost
+	Midtone Hue	Střední tóny: Odstín
+	Midtone Balance	Střední tóny: Vyvážení
+	Midtone Level	Střední tóny: Úroveň
+	Highlight Hue	Světla: Odstín
+	Highlight Balance	Světla: Vyvážení
+	Highlight Level	Světla: Úroveň
+	Highlight Softness	Světla: Měkkost
+	Maintain Audio Pitch	Zachovat výšku tónu

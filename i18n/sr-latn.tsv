@@ -5313,3 +5313,18 @@ skills.error	SKILL_UNKNOWN_ID	U registru nema skila sa tim identifikatorom.
 	shared system memory: {total} GB	deljena sistemska memorija: {total} GB
 	No device could be detected.	Nije otkriven nijedan uređaj.
 	Some hardware could not be read: the list may be incomplete.	Deo hardvera nije mogao da se očita: spisak je možda nepotpun.
+	Ticked attributes are removed.	Označeni atributi se uklanjaju.
+	Three-Way Color Corrector	Trosmerni korektor boja
+	Tonal Range	Tonski opseg
+	Shadow Hue	Senke: Nijansa
+	Shadow Balance	Senke: Balans
+	Shadow Level	Senke: Nivo
+	Shadow Softness	Senke: Mekoća
+	Midtone Hue	Srednji tonovi: Nijansa
+	Midtone Balance	Srednji tonovi: Balans
+	Midtone Level	Srednji tonovi: Nivo
+	Highlight Hue	Svetli tonovi: Nijansa
+	Highlight Balance	Svetli tonovi: Balans
+	Highlight Level	Svetli tonovi: Nivo
+	Highlight Softness	Svetli tonovi: Mekoća
+	Maintain Audio Pitch	Zadrži visinu tona

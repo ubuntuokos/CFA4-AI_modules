@@ -5321,3 +5321,18 @@ skills.error	SKILL_UNKNOWN_ID	Im Register gibt es keinen Skill mit dieser Kennun
 	shared system memory: {total} GB	gemeinsam genutzter Systemspeicher: {total} GB
 	No device could be detected.	Es konnte kein Gerät erkannt werden.
 	Some hardware could not be read: the list may be incomplete.	Ein Teil der Hardware konnte nicht gelesen werden: Die Liste ist möglicherweise unvollständig.
+	Ticked attributes are removed.	Angehakte Attribute werden entfernt.
+	Three-Way Color Corrector	Dreiwege-Farbkorrektur
+	Tonal Range	Tonwertbereich
+	Shadow Hue	Tiefen: Farbton
+	Shadow Balance	Tiefen: Balance
+	Shadow Level	Tiefen: Pegel
+	Shadow Softness	Tiefen: Weichheit
+	Midtone Hue	Mitteltöne: Farbton
+	Midtone Balance	Mitteltöne: Balance
+	Midtone Level	Mitteltöne: Pegel
+	Highlight Hue	Lichter: Farbton
+	Highlight Balance	Lichter: Balance
+	Highlight Level	Lichter: Pegel
+	Highlight Softness	Lichter: Weichheit
+	Maintain Audio Pitch	Tonhöhe beibehalten

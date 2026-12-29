@@ -5312,3 +5312,18 @@ skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.
 	shared system memory: {total} GB	paylaşılan sistem belleği: {total} GB
 	No device could be detected.	Hiçbir aygıt algılanamadı.
 	Some hardware could not be read: the list may be incomplete.	Donanımın bir bölümü okunamadı: liste eksik olabilir.
+	Ticked attributes are removed.	İşaretli öznitelikler kaldırılır.
+	Three-Way Color Corrector	Üç Yönlü Renk Düzeltici
+	Tonal Range	Ton Aralığı
+	Shadow Hue	Gölgeler: Renk Tonu
+	Shadow Balance	Gölgeler: Denge
+	Shadow Level	Gölgeler: Seviye
+	Shadow Softness	Gölgeler: Yumuşaklık
+	Midtone Hue	Orta tonlar: Renk Tonu
+	Midtone Balance	Orta tonlar: Denge
+	Midtone Level	Orta tonlar: Seviye
+	Highlight Hue	Parlak Tonlar: Renk Tonu
+	Highlight Balance	Parlak Tonlar: Denge
+	Highlight Level	Parlak Tonlar: Seviye
+	Highlight Softness	Parlak Tonlar: Yumuşaklık
+	Maintain Audio Pitch	Ses Perdesini Koru

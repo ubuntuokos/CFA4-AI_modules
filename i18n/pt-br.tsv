@@ -5324,3 +5324,18 @@ skills.error	SKILL_UNKNOWN_ID	Não há skill com esse identificador no registro.
 	shared system memory: {total} GB	memória compartilhada do sistema: {total} GB
 	No device could be detected.	Nenhum dispositivo pôde ser detectado.
 	Some hardware could not be read: the list may be incomplete.	Parte do hardware não pôde ser lida: a lista pode estar incompleta.
+	Ticked attributes are removed.	Os atributos marcados são removidos.
+	Three-Way Color Corrector	Corretor de cores de três vias
+	Tonal Range	Faixa tonal
+	Shadow Hue	Sombras: Matiz
+	Shadow Balance	Sombras: Balanço
+	Shadow Level	Sombras: Nível
+	Shadow Softness	Sombras: Suavidade
+	Midtone Hue	Meios-tons: Matiz
+	Midtone Balance	Meios-tons: Balanço
+	Midtone Level	Meios-tons: Nível
+	Highlight Hue	Realces: Matiz
+	Highlight Balance	Realces: Balanço
+	Highlight Level	Realces: Nível
+	Highlight Softness	Realces: Suavidade
+	Maintain Audio Pitch	Manter o tom do áudio

@@ -1,0 +1,20 @@
+# Required interface strings of CFA4-UPSTREAM-SYNC-001 (upstream UI items rewritten for Qt6).
+# One American-English source string per line; every key must be in ALL 32 full catalogs.
+# Do not reorder or reformat existing lines (R1.10).
+Ticked attributes are removed.
+Three-Way Color Corrector
+Tonal Range
+Shadow Hue
+Shadow Balance
+Shadow Level
+Midtone Hue
+Midtone Balance
+Midtone Level
+Highlight Hue
+Highlight Balance
+Highlight Level
+Shadow Softness
+Shadow Threshold
+Highlight Softness
+Highlight Threshold
+Maintain Audio Pitch

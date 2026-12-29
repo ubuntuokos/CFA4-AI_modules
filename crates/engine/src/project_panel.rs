@@ -811,6 +811,13 @@ fn arrangement_names(p: &Project, bin: Option<BinId>) -> Vec<String> {
 fn arrangement_save(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_p(p, "name").map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| bad("project.freeform.saveArrangement", "need `name`"))?.to_string();
     let bin = bin_p(p);
+    // the layout falls back to the root bin for an unknown one, which would overwrite a root
+    // arrangement of the same name (a scripted call, or a bin deleted while the dialog was open)
+    if let Some(b) = bin
+        && s.project.root.find_bin(b).is_none()
+    {
+        return Err(bad("project.freeform.saveArrangement", format!("no bin {}", b.0)));
+    }
     let opts = s.prefs.project_panel.freeform.clone();
     let cards = freeform_layout(&s.project, bin, &opts, f64_p(p, "width").unwrap_or(800.0) as f32);
     let key = format!("{ARRANGEMENT_PREFIX}{name}");

@@ -5317,3 +5317,19 @@ skills.error	SKILL_UNKNOWN_ID	రిజిస్ట్రీలో ఈ ఐడె
 	shared system memory: {total} GB	భాగస్వామ్య సిస్టమ్ మెమరీ: {total} GB
 	No device could be detected.	ఏ పరికరాన్నీ గుర్తించలేకపోయింది.
 	Some hardware could not be read: the list may be incomplete.	కొంత హార్డ్‌వేర్‌ను చదవలేకపోయింది: జాబితా అసంపూర్ణంగా ఉండవచ్చు.
+	Ticked attributes are removed.	టిక్ చేసిన లక్షణాలు తీసివేయబడతాయి.
+	Three-Way Color Corrector	మూడు-మార్గాల రంగు సవరణ
+	Tonal Range	టోనల్ పరిధి
+	Shadow Hue	నీడలు: హ్యూ
+	Shadow Balance	నీడలు: బ్యాలెన్స్
+	Shadow Level	నీడలు: స్థాయి
+	Shadow Softness	నీడలు: మెత్తదనం
+	Shadow Threshold	నీడలు: థ్రెషోల్డ్
+	Midtone Hue	మిడ్‌టోన్స్: హ్యూ
+	Midtone Balance	మిడ్‌టోన్స్: బ్యాలెన్స్
+	Midtone Level	మిడ్‌టోన్స్: స్థాయి
+	Highlight Hue	హైలైట్స్: హ్యూ
+	Highlight Balance	హైలైట్స్: బ్యాలెన్స్
+	Highlight Level	హైలైట్స్: స్థాయి
+	Highlight Softness	హైలైట్స్: మెత్తదనం
+	Maintain Audio Pitch	ఆడియో పిచ్‌ను నిలిపి ఉంచు

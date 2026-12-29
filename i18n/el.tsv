@@ -5313,3 +5313,18 @@ skills.error	SKILL_UNKNOWN_ID	Δεν υπάρχει skill με αυτό το α�
 	shared system memory: {total} GB	κοινόχρηστη μνήμη συστήματος: {total} GB
 	No device could be detected.	Δεν ήταν δυνατή η ανίχνευση συσκευής.
 	Some hardware could not be read: the list may be incomplete.	Δεν ήταν δυνατή η ανάγνωση μέρους του υλικού: η λίστα μπορεί να είναι ελλιπής.
+	Ticked attributes are removed.	Τα επιλεγμένα χαρακτηριστικά αφαιρούνται.
+	Three-Way Color Corrector	Διορθωτής χρώματος τριών κατευθύνσεων
+	Tonal Range	Τονικό εύρος
+	Shadow Hue	Σκιές: Απόχρωση
+	Shadow Balance	Σκιές: Ισορροπία
+	Shadow Level	Σκιές: Στάθμη
+	Shadow Softness	Σκιές: Απαλότητα
+	Midtone Hue	Μεσαίοι τόνοι: Απόχρωση
+	Midtone Balance	Μεσαίοι τόνοι: Ισορροπία
+	Midtone Level	Μεσαίοι τόνοι: Στάθμη
+	Highlight Hue	Φωτεινές περιοχές: Απόχρωση
+	Highlight Balance	Φωτεινές περιοχές: Ισορροπία
+	Highlight Level	Φωτεινές περιοχές: Στάθμη
+	Highlight Softness	Φωτεινές περιοχές: Απαλότητα
+	Maintain Audio Pitch	Διατήρηση τονικού ύψους ήχου

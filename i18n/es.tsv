@@ -5336,3 +5336,18 @@ export.summary	Medium	Media
 	shared system memory: {total} GB	memoria compartida del sistema: {total} GB
 	No device could be detected.	No se pudo detectar ningún dispositivo.
 	Some hardware could not be read: the list may be incomplete.	No se pudo leer parte del hardware: la lista puede estar incompleta.
+	Ticked attributes are removed.	Los atributos marcados se eliminan.
+	Three-Way Color Corrector	Corrector de color de tres vías
+	Tonal Range	Rango tonal
+	Shadow Hue	Sombras: Tono
+	Shadow Balance	Sombras: Balance
+	Shadow Level	Sombras: Nivel
+	Shadow Softness	Sombras: Suavidad
+	Midtone Hue	Medios tonos: Tono
+	Midtone Balance	Medios tonos: Balance
+	Midtone Level	Medios tonos: Nivel
+	Highlight Hue	Iluminaciones: Tono
+	Highlight Balance	Iluminaciones: Balance
+	Highlight Level	Iluminaciones: Nivel
+	Highlight Softness	Iluminaciones: Suavidad
+	Maintain Audio Pitch	Mantener el tono del audio

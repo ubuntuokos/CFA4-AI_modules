@@ -5314,3 +5314,18 @@ skills.error	SKILL_UNKNOWN_ID	V registru ni skilla s tem identifikatorjem.
 	shared system memory: {total} GB	sistemski pomnilnik v skupni rabi: {total} GB
 	No device could be detected.	Nobene naprave ni bilo mogoče zaznati.
 	Some hardware could not be read: the list may be incomplete.	Dela strojne opreme ni bilo mogoče prebrati: seznam je morda nepopoln.
+	Ticked attributes are removed.	Označeni atributi se odstranijo.
+	Three-Way Color Corrector	Tripotni barvni korektor
+	Tonal Range	Tonski razpon
+	Shadow Hue	Sence: Odtenek
+	Shadow Balance	Sence: Ravnovesje
+	Shadow Level	Sence: Raven
+	Shadow Softness	Sence: Mehkoba
+	Midtone Hue	Srednji toni: Odtenek
+	Midtone Balance	Srednji toni: Ravnovesje
+	Midtone Level	Srednji toni: Raven
+	Highlight Hue	Svetli deli: Odtenek
+	Highlight Balance	Svetli deli: Ravnovesje
+	Highlight Level	Svetli deli: Raven
+	Highlight Softness	Svetli deli: Mehkoba
+	Maintain Audio Pitch	Ohrani višino tona

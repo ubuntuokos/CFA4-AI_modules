@@ -5313,3 +5313,18 @@ skills.error	SKILL_UNKNOWN_ID	Rekisterissä ei ole skilliä tällä tunnisteella
 	shared system memory: {total} GB	jaettu järjestelmämuisti: {total} Gt
 	No device could be detected.	Laitetta ei havaittu.
 	Some hardware could not be read: the list may be incomplete.	Osaa laitteistosta ei voitu lukea: luettelo voi olla puutteellinen.
+	Ticked attributes are removed.	Valitut määritteet poistetaan.
+	Three-Way Color Corrector	Kolmitievärikorjain
+	Tonal Range	Sävyalue
+	Shadow Hue	Varjot: Sävy
+	Shadow Balance	Varjot: Tasapaino
+	Shadow Level	Varjot: Taso
+	Shadow Softness	Varjot: Pehmeys
+	Midtone Hue	Keskisävyt: Sävy
+	Midtone Balance	Keskisävyt: Tasapaino
+	Midtone Level	Keskisävyt: Taso
+	Highlight Hue	Kohokohdat: Sävy
+	Highlight Balance	Kohokohdat: Tasapaino
+	Highlight Level	Kohokohdat: Taso
+	Highlight Softness	Kohokohdat: Pehmeys
+	Maintain Audio Pitch	Säilytä äänenkorkeus

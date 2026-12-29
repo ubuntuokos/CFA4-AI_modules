@@ -5311,3 +5311,18 @@ skills.error	SKILL_UNKNOWN_ID	Không có skill nào với mã định danh này 
 	shared system memory: {total} GB	bộ nhớ hệ thống dùng chung: {total} GB
 	No device could be detected.	Không phát hiện được thiết bị nào.
 	Some hardware could not be read: the list may be incomplete.	Không đọc được một phần phần cứng: danh sách có thể chưa đầy đủ.
+	Ticked attributes are removed.	Các thuộc tính được đánh dấu sẽ bị xóa.
+	Three-Way Color Corrector	Trình chỉnh màu ba hướng
+	Tonal Range	Dải tông màu
+	Shadow Hue	Vùng tối: Sắc độ
+	Shadow Balance	Vùng tối: Cân bằng
+	Shadow Level	Vùng tối: Mức
+	Shadow Softness	Vùng tối: Độ mềm
+	Midtone Hue	Tông trung gian: Sắc độ
+	Midtone Balance	Tông trung gian: Cân bằng
+	Midtone Level	Tông trung gian: Mức
+	Highlight Hue	Vùng sáng: Sắc độ
+	Highlight Balance	Vùng sáng: Cân bằng
+	Highlight Level	Vùng sáng: Mức
+	Highlight Softness	Vùng sáng: Độ mềm
+	Maintain Audio Pitch	Giữ nguyên cao độ âm thanh

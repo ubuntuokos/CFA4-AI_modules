@@ -5308,3 +5308,18 @@ skills.error	SKILL_UNKNOWN_ID	레지스트리에 이 식별자의 스킬이 없�
 	shared system memory: {total} GB	공유 시스템 메모리: {total} GB
 	No device could be detected.	장치를 감지할 수 없습니다.
 	Some hardware could not be read: the list may be incomplete.	일부 하드웨어를 읽을 수 없어 목록이 불완전할 수 있습니다.
+	Ticked attributes are removed.	선택한 속성은 제거됩니다.
+	Three-Way Color Corrector	3방향 색상 교정
+	Tonal Range	톤 범위
+	Shadow Hue	어두운 영역: 색조
+	Shadow Balance	어두운 영역: 밸런스
+	Shadow Level	어두운 영역: 레벨
+	Shadow Softness	어두운 영역: 부드러움
+	Midtone Hue	중간 톤: 색조
+	Midtone Balance	중간 톤: 밸런스
+	Midtone Level	중간 톤: 레벨
+	Highlight Hue	밝은 영역: 색조
+	Highlight Balance	밝은 영역: 밸런스
+	Highlight Level	밝은 영역: 레벨
+	Highlight Softness	밝은 영역: 부드러움
+	Maintain Audio Pitch	오디오 피치 유지

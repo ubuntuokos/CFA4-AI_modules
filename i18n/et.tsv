@@ -5313,3 +5313,18 @@ skills.error	SKILL_UNKNOWN_ID	Registris pole selle tunnusega skilli.
 	shared system memory: {total} GB	jagatud süsteemimälu: {total} GB
 	No device could be detected.	Ühtegi seadet ei tuvastatud.
 	Some hardware could not be read: the list may be incomplete.	Osa riistvarast ei õnnestunud lugeda: loend võib olla puudulik.
+	Ticked attributes are removed.	Märgitud atribuudid eemaldatakse.
+	Three-Way Color Corrector	Kolmesuunaline värvikorrektor
+	Tonal Range	Toonivahemik
+	Shadow Hue	Varjud: Toon
+	Shadow Balance	Varjud: Tasakaal
+	Shadow Level	Varjud: Tase
+	Shadow Softness	Varjud: Pehmus
+	Midtone Hue	Keskmised toonid: Toon
+	Midtone Balance	Keskmised toonid: Tasakaal
+	Midtone Level	Keskmised toonid: Tase
+	Highlight Hue	Heledad alad: Toon
+	Highlight Balance	Heledad alad: Tasakaal
+	Highlight Level	Heledad alad: Tase
+	Highlight Softness	Heledad alad: Pehmus
+	Maintain Audio Pitch	Säilita heli helikõrgus

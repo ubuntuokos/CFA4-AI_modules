@@ -5314,3 +5314,18 @@ skills.error	SKILL_UNKNOWN_ID	Registre nėra skillo su šiuo identifikatoriumi.
 	shared system memory: {total} GB	bendra sistemos atmintis: {total} GB
 	No device could be detected.	Nepavyko aptikti jokio įrenginio.
 	Some hardware could not be read: the list may be incomplete.	Dalies aparatinės įrangos nepavyko nuskaityti: sąrašas gali būti neišsamus.
+	Ticked attributes are removed.	Pažymėti atributai pašalinami.
+	Three-Way Color Corrector	Trijų krypčių spalvų korektorius
+	Tonal Range	Tonų diapazonas
+	Shadow Hue	Šešėliai: Atspalvis
+	Shadow Balance	Šešėliai: Balansas
+	Shadow Level	Šešėliai: Lygis
+	Shadow Softness	Šešėliai: Švelnumas
+	Midtone Hue	Vidutiniai tonai: Atspalvis
+	Midtone Balance	Vidutiniai tonai: Balansas
+	Midtone Level	Vidutiniai tonai: Lygis
+	Highlight Hue	Šviesiosios sritys: Atspalvis
+	Highlight Balance	Šviesiosios sritys: Balansas
+	Highlight Level	Šviesiosios sritys: Lygis
+	Highlight Softness	Šviesiosios sritys: Švelnumas
+	Maintain Audio Pitch	Išlaikyti garso aukštį

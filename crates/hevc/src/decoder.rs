@@ -256,6 +256,12 @@ impl Decoder {
         Ok(pics)
     }
 
+    /// A caller that keeps feeding data after errors never drains the queue: keep the newest few.
+    fn trim_queue_after_error(&mut self) {
+        let excess = self.out_queue.len().saturating_sub(MAX_QUEUED_AFTER_ERROR);
+        self.out_queue.drain(..excess);
+    }
+
     /// Output all remaining pictures (end of stream).
     pub fn flush(&mut self) -> Vec<Picture> {
         self.submit_pending();
@@ -422,12 +428,6 @@ impl Decoder {
             s.long_term_slices += lt as u64;
         });
         Ok(())
-    }
-
-    /// A caller that keeps feeding data after errors never drains the queue: keep the newest few.
-    fn trim_queue_after_error(&mut self) {
-        let excess = self.out_queue.len().saturating_sub(MAX_QUEUED_AFTER_ERROR);
-        self.out_queue.drain(..excess);
     }
 
     /// Refuse an SPS whose pictures would not fit the memory budget, before anything is allocated.

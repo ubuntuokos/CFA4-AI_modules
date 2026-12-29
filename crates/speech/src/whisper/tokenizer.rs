@@ -178,6 +178,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn byte_table_covers_every_byte_once() {
+        let t = unicode_to_byte();
+        assert_eq!(t.len(), 256);
+        let mut seen: Vec<u8> = t.values().copied().collect();
+        seen.sort_unstable();
+        assert!(seen.iter().copied().eq(0..=255u8));
+        assert_eq!(t.get(&'!'), Some(&b'!'));
+        assert_eq!(t.get(&'\u{120}'), Some(&b' '));
+    }
+
+    #[test]
     fn sparse_huge_vocab_id_is_rejected_before_allocation() {
         let json = format!(r#"{{"model":{{"vocab":{{"x":{}}}}},"added_tokens":[]}}"#, MAX_VOCAB_ID + 1);
         let error = match Tokenizer::from_json(&json) {

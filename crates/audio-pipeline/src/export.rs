@@ -18,7 +18,7 @@ pub fn caption_document(segments: &[SpeechSegment]) -> Document {
         }
         cues.push(Cue { start: seg.start(), end: seg.end(), text: seg.text.clone(), speaker: None, id: Some(seg.id.clone()), settings: String::new() });
     }
-    let mut doc = Document { cues, blocks: Vec::new(), warnings: Vec::new() };
+    let mut doc = Document { cues, blocks: Vec::new(), warnings: Vec::new(), language: None };
     doc.normalize();
     doc
 }

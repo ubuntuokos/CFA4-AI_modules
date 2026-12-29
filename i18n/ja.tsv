@@ -5323,3 +5323,18 @@ skills.error	SKILL_UNKNOWN_ID	この ID のスキルはレジストリにあり�
 	shared system memory: {total} GB	共有システムメモリ: {total} GB
 	No device could be detected.	デバイスを検出できませんでした。
 	Some hardware could not be read: the list may be incomplete.	一部のハードウェアを読み取れませんでした。一覧が不完全な可能性があります。
+	Ticked attributes are removed.	チェックした属性は削除されます。
+	Three-Way Color Corrector	3ウェイカラー補正
+	Tonal Range	階調範囲
+	Shadow Hue	シャドウ：色相
+	Shadow Balance	シャドウ：バランス
+	Shadow Level	シャドウ：レベル
+	Shadow Softness	シャドウ：柔らかさ
+	Midtone Hue	中間調：色相
+	Midtone Balance	中間調：バランス
+	Midtone Level	中間調：レベル
+	Highlight Hue	ハイライト：色相
+	Highlight Balance	ハイライト：バランス
+	Highlight Level	ハイライト：レベル
+	Highlight Softness	ハイライト：柔らかさ
+	Maintain Audio Pitch	オーディオのピッチを維持

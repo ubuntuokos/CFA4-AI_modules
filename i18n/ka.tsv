@@ -5314,3 +5314,18 @@ skills.error	SKILL_UNKNOWN_ID	რეესტრში ამ იდენტი
 	shared system memory: {total} GB	საერთო სისტემური მეხსიერება: {total} GB
 	No device could be detected.	მოწყობილობა ვერ აღმოჩნდა.
 	Some hardware could not be read: the list may be incomplete.	აპარატურის ნაწილის წაკითხვა ვერ მოხერხდა: სია შესაძლოა არასრული იყოს.
+	Ticked attributes are removed.	მონიშნული ატრიბუტები წაიშლება.
+	Three-Way Color Corrector	სამმხრივი ფერის კორექტორი
+	Tonal Range	ტონალური დიაპაზონი
+	Shadow Hue	ჩრდილები: ფერის ტონი
+	Shadow Balance	ჩრდილები: ბალანსი
+	Shadow Level	ჩრდილები: დონე
+	Shadow Softness	ჩრდილები: სირბილე
+	Midtone Hue	შუა ტონები: ფერის ტონი
+	Midtone Balance	შუა ტონები: ბალანსი
+	Midtone Level	შუა ტონები: დონე
+	Highlight Hue	ნათელი ტონები: ფერის ტონი
+	Highlight Balance	ნათელი ტონები: ბალანსი
+	Highlight Level	ნათელი ტონები: დონე
+	Highlight Softness	ნათელი ტონები: სირბილე
+	Maintain Audio Pitch	აუდიოს ტონის შენარჩუნება

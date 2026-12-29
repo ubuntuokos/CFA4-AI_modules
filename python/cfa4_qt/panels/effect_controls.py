@@ -288,6 +288,7 @@ class EffectHeader(LinedRow):
 
     def mousePressEvent(self, e: QMouseEvent) -> None:
         if e.button() == Qt.MouseButton.LeftButton:
+            self.panel.setFocus(Qt.FocusReason.MouseFocusReason)  # Clear now means this effect
             self.panel.send("effects.select", {"clip": self.clip, "effect": self.index})
         super().mousePressEvent(e)
 
@@ -837,6 +838,7 @@ class MaskHeader(LinedRow):
 
     def mousePressEvent(self, e: QMouseEvent) -> None:
         if e.button() == Qt.MouseButton.LeftButton:
+            self.panel.setFocus(Qt.FocusReason.MouseFocusReason)
             self.panel.send("masks.select", {"none": True} if self.selected else self.target())
         super().mousePressEvent(e)
 
@@ -1869,6 +1871,23 @@ class EffectControlsPanel(QWidget):
     def selected_effect(self) -> tuple[int, int] | None:
         """(clip, index) of the effect selected in the panel (what Clip ▸ Remove Effect removes)."""
         return next(((cid, idx) for (cid, idx), h in self.headers.items() if h.highlight), None)
+
+    def clear_selected(self) -> bool:
+        """Edit ▸ Clear or Ripple Delete with the panel focused: the selected effect (or, with
+        none, the selected mask) goes. Motion and the other fixed effects stay. The key never
+        reaches the clip, so True whenever the panel is focused."""
+        if not self.has_focus():
+            return False
+        for (clip, index), header in self.headers.items():
+            if header.highlight:
+                if not header.intrinsic:
+                    self.send("effects.remove", {"clip": clip, "index": index})
+                return True
+        for mask, _params, _inverted in self.masks.values():
+            if mask.selected:
+                self.send("masks.remove", mask.target())
+                break
+        return True
 
     def selected_clips(self) -> list[int]:
         """The selected clip ids (what the bulk buttons and Recent effects act on)."""

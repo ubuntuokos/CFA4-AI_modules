@@ -5311,3 +5311,18 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	The history needs the PostgreSQL database.	Az előzményekhez a PostgreSQL adatbázis kell.
 	No state changes recorded yet.	Még nincs rögzített állapotváltozás.
 	Run approved	Futtatás jóváhagyva
+	Ticked attributes are removed.	A bejelölt attribútumok törlődnek.
+	Three-Way Color Corrector	Háromutas színkorrektor
+	Tonal Range	Tónustartomány
+	Shadow Hue	Árnyékok: Színárnyalat
+	Shadow Balance	Árnyékok: Egyensúly
+	Shadow Level	Árnyékok: Szint
+	Shadow Softness	Árnyékok: Lágyság
+	Midtone Hue	Középtónusok: Színárnyalat
+	Midtone Balance	Középtónusok: Egyensúly
+	Midtone Level	Középtónusok: Szint
+	Highlight Hue	Csúcsfények: Színárnyalat
+	Highlight Balance	Csúcsfények: Egyensúly
+	Highlight Level	Csúcsfények: Szint
+	Highlight Softness	Csúcsfények: Lágyság
+	Maintain Audio Pitch	Hangmagasság megtartása
