@@ -51,6 +51,8 @@ pub enum Lang {
     Id,
     /// Telugu (`te.rs`).
     Te,
+    /// Croatian (`hr.rs`); no Piper voice exists yet.
+    Hr,
 }
 
 /// A piece of a normalized script.
@@ -147,6 +149,9 @@ pub fn normalize(text: &str, lang: Lang) -> Result<Vec<Token>, NormalizeError> {
     }
     if lang == Lang::Te {
         return crate::te::normalize(text);
+    }
+    if lang == Lang::Hr {
+        return crate::hr::normalize(text);
     }
     if lang == Lang::Tr {
         return crate::tr::normalize(text);
@@ -620,7 +625,8 @@ fn parse_date(rest: &str, lang: Lang) -> Option<(Vec<Token>, usize)> {
         | Lang::Kk
         | Lang::Vi
         | Lang::Id
-        | Lang::Te => (b, a),
+        | Lang::Te
+        | Lang::Hr => (b, a),
     };
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
@@ -672,7 +678,8 @@ fn date_words(month: u64, day: u64, lang: Lang) -> Vec<Token> {
         | Lang::Kk
         | Lang::Vi
         | Lang::Id
-        | Lang::Te => {
+        | Lang::Te
+        | Lang::Hr => {
             out.push(Token::Word("the".into()));
             out.push(Token::Word(english_ordinal(day)));
             out.push(Token::Word("of".into()));
