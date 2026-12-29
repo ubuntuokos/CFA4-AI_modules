@@ -1253,3 +1253,8 @@ pub fn truespeech(data: &[u8]) {
         let _ = d.decode(pkt);
     }
 }
+
+/// The GGUF inspection (CFA4-AGENTIC-INTELLIGENCE-001 E3): any bytes give a report, never a panic.
+pub fn gguf(data: &[u8]) {
+    let _ = cfa4_ai_models::gguf::inspect_reader(data, data.len() as u64);
+}
