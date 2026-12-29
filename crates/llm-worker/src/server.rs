@@ -16,6 +16,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use cfa4_ai_models::{Verdict, gguf};
 use cfa4_ai_protocol::Device;
 use serde_json::Value;
 
@@ -130,6 +131,18 @@ fn find_gguf(dir: &Path) -> Result<PathBuf, LoadError> {
     }
 }
 
+/// The last check before the engine reads the file: content that attacks the reader, or that is
+/// not GGUF at all, is never loaded. The import already quarantines everything else that is not
+/// clean (with the user's per-hash approval for suspicious files), so those are not judged again.
+fn inspect(model: &Path) -> Result<(), LoadError> {
+    let report = gguf::inspect(model).map_err(|e| LoadError::Missing(format!("cannot read {}: {e}", model.display())))?;
+    if matches!(report.verdict, Verdict::Malicious | Verdict::Error) {
+        let why: Vec<&str> = report.findings.iter().map(|f| f.description.as_str()).collect();
+        return Err(LoadError::Invalid(format!("{} is refused: {}", model.display(), why.join("; "))));
+    }
+    Ok(())
+}
+
 impl Backend for LlamaServerBackend {
     fn load(&self, weights_dir: &Path, device: Device, abort: &dyn Fn() -> bool) -> Result<Box<dyn Model>, LoadError> {
         let c = &self.config;
@@ -140,6 +153,7 @@ impl Backend for LlamaServerBackend {
         // resolved, so the sandbox rule names the file that is really read
         let model = find_gguf(weights_dir)?;
         let model = fs::canonicalize(&model).map_err(|e| LoadError::Missing(format!("cannot read {}: {e}", model.display())))?;
+        inspect(&model)?;
         if cpu_path().is_none() {
             return Err(LoadError::Unsupported("this processor has no AVX2: the local language model needs it".into()));
         }
