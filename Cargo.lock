@@ -3551,6 +3551,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-workforce-store"
+version = "0.10.0"
+dependencies = [
+ "cfa4-store",
+ "cfa4-tasks",
+ "cfa4-workforce",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.27",
+ "tokio",
+ "tokio-postgres",
+]
+
+[[package]]
 name = "cfa4-yamaha-oki"
 version = "0.10.0"
 dependencies = [

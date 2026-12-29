@@ -176,6 +176,62 @@ CREATE INDEX session_task_updated ON tasks.session_task (updated_at);
 "#,
         down: "DROP TABLE tasks.session_task;",
     },
+    Step {
+        version: 7,
+        // CFA4-DONOR-UPSTASH-WORKFLOW-001 W1: the durable WorkPlan run (`cfa4-workforce-store`);
+        // one row per run and one per step attempt, results by reference only
+        up: r#"
+CREATE TABLE tasks.workplan_run (
+    run_id uuid PRIMARY KEY,
+    workplan_id text NOT NULL CHECK (length(workplan_id) BETWEEN 1 AND 256),
+    workplan_version bigint NOT NULL CHECK (workplan_version >= 0),
+    graph_digest text NOT NULL CHECK (length(graph_digest) = 64),
+    capability_digest text NOT NULL CHECK (length(capability_digest) = 64),
+    policy_digest text NOT NULL CHECK (length(policy_digest) = 64),
+    plan jsonb NOT NULL,
+    bindings jsonb NOT NULL,
+    profile jsonb NOT NULL,
+    profile_digest text NOT NULL CHECK (length(profile_digest) = 64),
+    state_schema integer NOT NULL,
+    state text NOT NULL CHECK (length(state) BETWEEN 1 AND 32),
+    wait_reason text,
+    state_doc jsonb NOT NULL,
+    hold text CHECK (hold IN ('pause', 'stop')),
+    parent_run_id uuid REFERENCES tasks.workplan_run (run_id),
+    parent_step_id text,
+    depth smallint NOT NULL DEFAULT 0 CHECK (depth BETWEEN 0 AND 2),
+    project_uuid text NOT NULL CHECK (length(project_uuid) BETWEEN 1 AND 256),
+    created_by text NOT NULL CHECK (length(created_by) BETWEEN 1 AND 256),
+    version bigint NOT NULL CHECK (version >= 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX workplan_run_open ON tasks.workplan_run (created_at)
+    WHERE state NOT IN ('SUCCEEDED', 'FAILED', 'CANCELLED');
+CREATE TABLE tasks.workplan_step (
+    run_id uuid NOT NULL REFERENCES tasks.workplan_run (run_id) ON DELETE CASCADE,
+    step_id text NOT NULL CHECK (length(step_id) BETWEEN 1 AND 256),
+    attempt integer NOT NULL CHECK (attempt BETWEEN 1 AND 16),
+    step_digest text NOT NULL CHECK (length(step_digest) = 64),
+    input_digest text NOT NULL CHECK (length(input_digest) = 64),
+    idempotency_key text NOT NULL CHECK (length(idempotency_key) BETWEEN 1 AND 256),
+    task_id text NOT NULL CHECK (length(task_id) BETWEEN 1 AND 256),
+    state text NOT NULL CHECK (length(state) BETWEEN 1 AND 32),
+    output_ref jsonb,
+    "override" jsonb,
+    failure_class text,
+    failure_code text CHECK (length(failure_code) <= 128),
+    failure_detail text CHECK (octet_length(failure_detail) <= 4096),
+    recovery jsonb,
+    superseded_by integer,
+    started_at timestamptz NOT NULL DEFAULT now(),
+    finished_at timestamptz,
+    PRIMARY KEY (run_id, step_id, attempt)
+);
+CREATE UNIQUE INDEX workplan_step_task ON tasks.workplan_step (task_id);
+"#,
+        down: "DROP TABLE tasks.workplan_step, tasks.workplan_run;",
+    },
 ];
 
 const AI: &[Step] = &[
