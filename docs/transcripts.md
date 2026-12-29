@@ -56,7 +56,7 @@ Both are **optional features**, off by default and never built for the web:
   `CFA4_FETCH`), which confines itself with the `fetch` profile of `cfa4-sandbox` (writes only the
   model directory, connects out only to port 443 or the configured HTTPS proxy, starts no
   programs) and downloads over HTTPS with rustls and the operating system's certificate verifier
-  ([CFA4-SECURITY-001](plans/CFA4-SECURITY-001.md) D5). Build it with `cargo build -p cfa4-fetch`
+  ([CFA4-SECURITY-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SECURITY-001.md) D5). Build it with `cargo build -p cfa4-fetch`
   next to `cfa4-cli`; without the kernel protections it refuses to download (plan D4).
 
 Without `whisper`, and with no recogniser installed, `transcript.generate` and Transcribe Sequence

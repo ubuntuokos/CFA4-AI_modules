@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for Sorenson Video 1 (`SVQ1`). L0 crate, depends only on
 `thiserror`. Codec backlog item CB-34.1
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)); Sorenson Video 3 is a separate crate.
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)); Sorenson Video 3 is a separate crate.
 
 ## Sources and licences
 

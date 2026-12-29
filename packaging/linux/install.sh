@@ -50,7 +50,7 @@ done
 [ -f "$source_dir/lib/cfa4/python/cfa4_qt/__main__.py" ] \
   || fail 'missing lib/cfa4/python/cfa4_qt; extract the complete tarball first'
 # No egui is installed or started (owner decisions 2026-11-12 and 2026-11-14,
-# docs/plans/CFA4-QT6-FINISH-001.md Q4.3): bin/cfa4 is the Qt GUI's launcher, never a native program.
+# https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md Q4.3): bin/cfa4 is the Qt GUI's launcher, never a native program.
 if [ "$(head -c 4 -- "$source_dir/bin/cfa4" | od -An -c | tr -d ' ')" = '177ELF' ]; then
   fail 'bin/cfa4 is a native program (the egui editor), not the Qt GUI launcher; use a current CFA4 tarball'
 fi

@@ -3,7 +3,7 @@
 //! Confines itself (Landlock + seccomp, `cfa4-sandbox`, strict mode) and then replaces itself with the OpenUSD probe
 //! worker. The confinement is inherited through `exec`: the worker reads only the `--read` paths (plus the
 //! system libraries), writes only the `--out` files, opens no network socket and starts no other program
-//! (docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md, S5, SB-G6). If confinement is not possible, nothing starts: the error is
+//! (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md, S5, SB-G6). If confinement is not possible, nothing starts: the error is
 //! printed as `{"error": ...}` and the exit code is 2.
 
 use std::os::unix::process::CommandExt;

@@ -1,5 +1,5 @@
 //! External timecode sync: settings, chase configuration and commands (plan TC-4,
-//! `docs/plans/TIMECODE-SYNC-LTC-MTC-2026-11-11.md`).
+//! `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/TIMECODE-SYNC-LTC-MTC-2026-11-11.md`).
 //!
 //! The settings live in Settings ▸ Timecode Sync (`timecodeSync.*` preference keys). The devices
 //! (LTC audio in/out, MTC MIDI ports) run in the host process, which reports the chase state back

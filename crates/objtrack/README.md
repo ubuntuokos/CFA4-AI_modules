@@ -1,6 +1,6 @@
 # cfa4-objtrack
 
-Multi-object box tracking for Object Mask (layer L2, [`OBJECT-MASK-PLAN-001`](../../docs/plans/OBJECT-MASK-PLAN-001-2026-11-03.md) OM-A4).
+Multi-object box tracking for Object Mask (layer L2, [`OBJECT-MASK-PLAN-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OBJECT-MASK-PLAN-001-2026-11-03.md) OM-A4).
 
 Pure Rust, no `unsafe`, no dependency beyond `cfa4-geom`; it knows nothing of projects, models or time: a
 caller feeds the detections (or user boxes) of one frame at a time and gets tracked boxes with stable ids

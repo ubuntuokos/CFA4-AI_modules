@@ -1,7 +1,7 @@
 # cfa4-mi
 
 Media Intelligence core (layer L2): pure logic with no database. Plan:
-`CFA4-MEDIA-INTELLIGENCE-001` (FINAL 2.0, [`docs/plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md`](../../docs/plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md)).
+`CFA4-MEDIA-INTELLIGENCE-001` (FINAL 2.0, [`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-MEDIA-INTELLIGENCE-001-FINAL-2.0.md)).
 
 - `hash`: the media identity of the index. The default is the **sampled SHA-256** `sha256s1`
   (whole file up to 16 MiB, otherwise 16 blocks of 1 MiB: first, last and 14 spread evenly; rule

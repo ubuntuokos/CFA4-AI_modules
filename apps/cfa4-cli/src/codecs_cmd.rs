@@ -207,6 +207,7 @@ const NOT_CODECS: &[&str] = &[
     "ai-jobs",
     "agent-host",
     "camera-ai",
+    "spatial-model",
     "audio-runtime-worker",
     "audiocpp-adapter",
     "speech-worker",
@@ -309,6 +310,8 @@ const NOT_CODECS: &[&str] = &[
     "tts",
     "tts-text",
     "ui-egui",
+    "pmem",
+    "screenplay",
 ];
 
 /// The report: the hardware decoder found, the GStreamer backend, and one row per codec.

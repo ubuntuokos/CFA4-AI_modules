@@ -185,7 +185,7 @@ fn disk_shortfall_defers() {
 
 #[test]
 fn llmfit_too_tight_rejects_marginal_warns_unknown_is_ignored() {
-    let fit = |f| Verdict::Fit { fit: f, mode: cfa4_ai_llmfit::Mode::CpuOnly, best_quant: "Q4".into(), est_tokens_per_s: 1.0, memory_required_gb: 1.0 };
+    let fit = |f| Verdict::Fit { fit: f, mode: cfa4_ai_llmfit::Mode::CpuOnly, best_quant: "Q4".into(), est_tokens_per_s: Some(1.0), memory_required_gb: 1.0 };
     let (c, _) = ctl_with(snap(), fit(Fit::TooTight), no_reserve());
     assert!(matches!(c.admit(&req("a", est(1), ResourcePolicy::Balanced, false)).unwrap(), Decision::Reject { .. }));
     let (c, _) = ctl_with(snap(), fit(Fit::Marginal), no_reserve());

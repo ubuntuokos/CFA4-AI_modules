@@ -5303,3 +5303,13 @@ skills.error	SKILL_UNKNOWN_ID	Rekisterissä ei ole skilliä tällä tunnisteella
 	Accept model licence	Hyväksy mallin lisenssi
 	Model licence accepted. Analysis continues with a warning.	Mallin lisenssi hyväksytty. Analyysi jatkuu varoituksella.
 	Suggestion pending approval ({path}). Licence warning remains.	Ehdotus odottaa hyväksyntää ({path}). Lisenssivaroitus säilyy.
+	This computer	Tämä tietokone
+	unknown	tuntematon
+	{total} GB, free amount unknown	{total} Gt, vapaa määrä tuntematon
+	{total} GB, {free} GB free	{total} Gt, {free} Gt vapaana
+	{n} threads	{n} säiettä
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU-muisti: {memory}
+	shared system memory: {total} GB	jaettu järjestelmämuisti: {total} Gt
+	No device could be detected.	Laitetta ei havaittu.
+	Some hardware could not be read: the list may be incomplete.	Osaa laitteistosta ei voitu lukea: luettelo voi olla puutteellinen.

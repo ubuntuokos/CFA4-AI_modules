@@ -16,7 +16,7 @@
 
 ## Az AI-dokumentáció egyetlen helye (AI-MOVE 7. fázis)
 
-Az AI-tervek és az AI-táblák (ez a mappa) **forrása ez a tároló** ([`CFA4-AI-MODULES-ATHELYEZES-001`](../plans/CFA4-AI-MODULES-ATHELYEZES-001.md) 4. és 6. fejezet, 7. fázis). A `CFA4-editor`-ban nincs `docs/ai`; a kódjegyzetek ide hivatkoznak (`docs/ai/acs-adaptiv-eroforras.md`, `docs/ai/postgresql-adatreteg.md`). A `docs/plans` AI-tervei mindkét tárolóban jelen vannak (tulajdonosi szabály, 2026-12-12: minden terv minden tároló `docs/plans` mappájában); eltérés esetén ennek a tárolónak a szövege az AI-tervek mérvadó változata, a tárolóra vonatkozó „AI_modules ADR 0008”/„ADR 0008” írásmód különbsége nem tartalmi eltérés.
+Az AI-tervek és az AI-táblák (ez a mappa) **forrása ez a tároló** ([`CFA4-AI-MODULES-ATHELYEZES-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-AI-MODULES-ATHELYEZES-001.md) 4. és 6. fejezet, 7. fázis). A `CFA4-editor`-ban nincs `docs/ai`; a kódjegyzetek ide hivatkoznak (`docs/ai/acs-adaptiv-eroforras.md`, `docs/ai/postgresql-adatreteg.md`). A `docs/plans` AI-tervei mindkét tárolóban jelen vannak (tulajdonosi szabály, 2026-12-12: minden terv minden tároló `docs/plans` mappájában); eltérés esetén ennek a tárolónak a szövege az AI-tervek mérvadó változata, a tárolóra vonatkozó „AI_modules ADR 0008”/„ADR 0008” írásmód különbsége nem tartalmi eltérés.
 
 A licenc- és VRAM-adatok becslések, és egyetlen projekt sincs még kipróbálva. Mielőtt egy projekt
 bekerül, ellenőrizni kell a repójában a licencét, és le kell mérni a

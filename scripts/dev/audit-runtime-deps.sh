@@ -2,7 +2,7 @@
 # F2-01 #22: measure the runtime dependencies of the CFA4 release binaries on the
 # Ubuntu 26.04 AMD64 reference machine (objdump/ldd/dpkg-query; installs nothing).
 # The packages' only native program is the engine, cfa4-cli: they carry no egui editor
-# (docs/plans/CFA4-QT6-FINISH-001.md Q4.3), so it is the only binary measured.
+# (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md Q4.3), so it is the only binary measured.
 # Usage: scripts/dev/audit-runtime-deps.sh [--build]
 #   --build  run `cargo build --release --locked -p cfa4-cli` first
 set -euo pipefail

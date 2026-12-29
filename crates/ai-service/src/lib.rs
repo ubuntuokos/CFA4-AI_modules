@@ -4,4 +4,5 @@
 //! licence acceptance is deliberately absent from this API (R5.12).
 
 pub mod api;
+pub mod local;
 pub mod server;

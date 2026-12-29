@@ -49,7 +49,7 @@ projektre:
 ## Új verzió vagy új build kiadása
 
 1. Előbb a terv: új verzióhoz vagy buildhez a tulajdonos jóváhagyott terve kell
-   ([`plans/CFA4-FFMPEG-9.1-001.md`](plans/CFA4-FFMPEG-9.1-001.md) mintájára, R1.1); addig semmi nem változik.
+   ([`plans/CFA4-FFMPEG-9.1-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FFMPEG-9.1-001.md) mintájára, R1.1); addig semmi nem változik.
 2. Kiadott archívumot **soha nem cserélünk le**: változás esetén új címke (`ffmpeg-9.1-cfa4-2`,
    `ffmpeg-9.2-cfa4-1`).
 3. A kiadást csak a CFA4-editorban lehet elkészíteni: ott a `packaging/ffmpeg-version.env`-ben állítsd be az új

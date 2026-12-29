@@ -1,6 +1,6 @@
 # Qt6 GUI – kézi asztali ellenőrzőlista (KDE Plasma)
 
-**Terv:** [CFA4-QT6-FINISH-001](../plans/CFA4-QT6-FINISH-001.md) Q2 · **qt-parity sor:** 1.9 ·
+**Terv:** [CFA4-QT6-FINISH-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md) Q2 · **qt-parity sor:** 1.9 ·
 **Első kör (D3, tulajdonosi döntés 2026-11-14): csak KDE Plasma (Kubuntu 26.04)**, Wayland- és
 X11-munkamenetben is, mert az X11-kompatibilitás egyelőre marad. A többi asztal (GNOME, Xfce, LXQt,
 MATE, Budgie, Cinnamon; a lista a 26.04 kiadási jegyzéke szerint ellenőrizendő) csak a KDE sikeres

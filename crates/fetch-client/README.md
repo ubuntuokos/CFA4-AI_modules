@@ -1,6 +1,6 @@
 # cfa4-fetch-client
 
-The engine's side of downloads ([CFA4-SECURITY-001](../../docs/plans/CFA4-SECURITY-001.md),
+The engine's side of downloads ([CFA4-SECURITY-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SECURITY-001.md),
 decision D5). The engine opens no connection to the internet: a download the user asked for (a
 speech model, the natural voices) runs in the `cfa4-fetch` program (`apps/cfa4-fetch`), which
 confines itself with the `fetch` profile of `cfa4-sandbox` before it touches the network.

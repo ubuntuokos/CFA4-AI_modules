@@ -458,6 +458,12 @@ impl OrchestrationDirector {
                                 agent_manifest_id: manifest.clone(),
                                 handoff_depth: 1,
                                 human_only: false,
+                                capability: subtask.capability.clone().ok_or(WorkforceError::Field("capability"))?,
+                                implementation: selected.provider_id.clone(),
+                                job_class: None,
+                                seed: None,
+                                device: None,
+                                language: None,
                             };
                             request.validate()?;
                             ports.ai_jobs.submit_ai_job(&request)?

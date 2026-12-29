@@ -5301,3 +5301,13 @@ skills.error	SKILL_UNKNOWN_ID	V registru není skill s tímto identifikátorem.
 	Accept model licence	Přijmout licenci modelu
 	Model licence accepted. Analysis continues with a warning.	Licence modelu přijata. Analýza pokračuje s varováním.
 	Suggestion pending approval ({path}). Licence warning remains.	Návrh čeká na schválení ({path}). Varování k licenci zůstává.
+	This computer	Tento počítač
+	unknown	neznámé
+	{total} GB, free amount unknown	{total} GB, volné množství neznámé
+	{total} GB, {free} GB free	{total} GB, {free} GB volných
+	{n} threads	{n} vláken
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	Paměť GPU: {memory}
+	shared system memory: {total} GB	sdílená systémová paměť: {total} GB
+	No device could be detected.	Nebylo zjištěno žádné zařízení.
+	Some hardware could not be read: the list may be incomplete.	Část hardwaru nebylo možné načíst: seznam může být neúplný.

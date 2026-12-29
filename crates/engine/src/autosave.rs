@@ -190,6 +190,8 @@ pub struct Preferences {
     pub model_stores: Vec<String>,
     /// Model Manager: the terms the user accepted (one time per model and weights hash).
     pub model_acceptances: cfa4_ai_models::Acceptances,
+    /// Model Manager: the models the user approved to run, per module and weights hash (`models.run.approve`, `human_only`).
+    pub model_run_approvals: cfa4_ai_models::RunApprovals,
     /// Model route: the pinned and excluded implementations, per capability id (`ai.route.prefer`).
     pub model_routes: std::collections::BTreeMap<String, crate::models_route::RoutePref>,
     /// Model Manager: the model the user chose for a capability (`models.capability.choose`), as
@@ -229,6 +231,7 @@ impl Default for Preferences {
             model_acceptances: Default::default(),
             model_routes: Default::default(),
             model_choices: Default::default(),
+            model_run_approvals: Default::default(),
         }
     }
 }

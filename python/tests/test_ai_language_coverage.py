@@ -1,6 +1,6 @@
 """Every CFA4-supported language has an entry for every language-dependent AI module.
 
-The data file is the machine copy of docs/plans/CFA4-AI-NYELVI-LEFEDETTSEG-TERV-2026-12-12.md (section 3).
+The data file is the machine copy of https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-AI-NYELVI-LEFEDETTSEG-TERV-2026-12-12.md (section 3).
 The language list is CFA4-editor's ``python/cfa4_qt/i18n.py`` ``LANGUAGES`` (2026-12-12); when the editor adds a
 language, add it here and in the data file (the test then fails until every module has an entry).
 """

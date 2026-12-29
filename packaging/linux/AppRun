@@ -3,7 +3,7 @@
 # The CFA4 AppImage's entry point. It starts the Qt 6 GUI (bin/cfa4-qt, with the PySide6 and Qt
 # the AppImage carries in lib/cfa4/pyside6; docs/qt-parity.md 1.10), and nothing else: the AppImage
 # starts no egui by any path (owner decisions 2026-11-12 and 2026-11-14,
-# docs/plans/CFA4-QT6-FINISH-001.md Q4.3), and carries no egui binary.
+# https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md Q4.3), and carries no egui binary.
 #
 #   ./cfa4-<version>-linux-x86_64.AppImage [cfa4-qt options]
 #

@@ -3,7 +3,7 @@
 > **Állapot:** a tulajdonos 2026-10-27-én jóváhagyta (V1–V10, a 5. pont javaslataival) · **Készült:** 2026-10-27 ·
 > **Forrás:** [VenturiVideo/Venturi](https://github.com/VenturiVideo/Venturi) `main` @ `cdc1c0f`
 > (2026-10-26, v0.8.1, alfa) · **CFA4:** `main` @ `16debf9` · **Kapcsolódik:**
-> [`CFA4-KDENLIVE-PLAN-001`](plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md) (KDN-1–KDN-62), [`gaps.md`](gaps.md) (G-számok),
+> [`CFA4-KDENLIVE-PLAN-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md) (KDN-1–KDN-62), [`gaps.md`](gaps.md) (G-számok),
 > [ADR 0004](adr/ADR-0004-compute-routing.md), [ADR 0005](adr/ADR-0005-media-backends.md)
 
 Ez a dokumentum a Kdenlive-terv mintájára veti össze a Venturi képességeit és működési elveit a
@@ -89,8 +89,8 @@ szűkíti. Szünettörlés csak átirattal van (`transcript.removePauses`), ehhe
    csökkenti a csendben „hallucinált” szöveget. **Kiegészíti a KDN-31–KDN-35-öt** (nagyobb
    modellek, élő mikrofonos felirat: ott a VAD dönti el, mikor zárul egy mondat).
 4. Teszt: generált beszéd+zaj fixture (`target/fixtures/`), a VAD-határok tűrése ±1 ablak (32 ms).
-5. **Elfogadási feltételek bővítése** (tulajdonos, 2026-11-20; a megvalósítási terv: [`CFA4-V1-SILENCE-REMOVAL-001`](plans/CFA4-V1-SILENCE-REMOVAL-001.md); forrás:
-   [`CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001`](plans/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001.md) 5.2):
+5. **Elfogadási feltételek bővítése** (tulajdonos, 2026-11-20; a megvalósítási terv: [`CFA4-V1-SILENCE-REMOVAL-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-V1-SILENCE-REMOVAL-001.md); forrás:
+   [`CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-SHOTCUT-CAPABILITY-ADAPTATION-001.md) 5.2):
    - **Régióelőnézet:** az észlelt csendes régiók előnézete és markerként megjelenítése, mielőtt bármi törlődne.
    - **Szerkeszthető kijelölés:** a régiók törlés előtt szerkeszthetők és kijelölhetők; nincs automatikus romboló törlés.
    - **Kötegelt elemzés:** több klip elemzése egy lépésben.
@@ -249,7 +249,7 @@ kódrészhez sor a [`licensing.md` §5](licensing.md) nyilvántartásban.
 
 - Venturi: `README.md`, `ARCHITECTURE.md`, `TODO.md`, `plans/*.md`, `docs/MCP.md`,
   `crates/vv-vad`, `crates/vv-media/src/encode.rs` (`check_colors`) @ `cdc1c0f`.
-- CFA4: [`CFA4-KDENLIVE-PLAN-001`](plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md), [`gaps.md`](gaps.md) G11,
+- CFA4: [`CFA4-KDENLIVE-PLAN-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-KDENLIVE-PLAN-001-FINAL-1.0.md), [`gaps.md`](gaps.md) G11,
   [`control-protocol.md`](control-protocol.md), `crates/route`, `crates/speech`, `crates/automation`.
 
 ## Változásnapló
@@ -258,6 +258,6 @@ kódrészhez sor a [`licensing.md` §5](licensing.md) nyilvántartásban.
 - 2026-10-27: a tulajdonos jóváhagyta; 5. pont döntésekké alakítva.
 - 2026-10-27: MI-réteg szabály: V1 és V7 az MI-réteg után; javasolt kezdés V2, V3.
 - 2026-11-21: V1-A (energiaalapú csend-eltávolítás, `CFA4-V1-SILENCE-REMOVAL-001`) megvalósítva: `audio.detectSpeech`, `silence.regions`, `silence.keep`, `silence.clear`, `clip.removeSilence`, Qt6 párbeszéd; az elfogadási teszt `v1_silence_removal_acceptance` (`crates/engine/src/silence_tests.rs`). A V1-B (Silero) az MI-réteg után marad.
-- 2026-11-23: V1-B GUI-független része (István felmentette az F0 alól): `crates/speech` `vad::silero` (feature `silero`), `audio.detectSpeech {detector: "silero"}`, `speech.vadModel`, `speech.downloadVadModel`; a Qt6 „Speech model” érték és a Whisper-előszűrő (`transcript.generate {vadFilter}`) kész (2026-11-23, második szál); a ±1 ablakos igazolás valódi beszéddel és a `silero` acceptance a modellel hátra van ([`CFA4-V1-SILENCE-REMOVAL-001`](plans/CFA4-V1-SILENCE-REMOVAL-001.md) 13. pont).
+- 2026-11-23: V1-B GUI-független része (István felmentette az F0 alól): `crates/speech` `vad::silero` (feature `silero`), `audio.detectSpeech {detector: "silero"}`, `speech.vadModel`, `speech.downloadVadModel`; a Qt6 „Speech model” érték és a Whisper-előszűrő (`transcript.generate {vadFilter}`) kész (2026-11-23, második szál); a ±1 ablakos igazolás valódi beszéddel és a `silero` acceptance a modellel hátra van ([`CFA4-V1-SILENCE-REMOVAL-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-V1-SILENCE-REMOVAL-001.md) 13. pont).
 - 2026-12-18: V1-B, F5-1 (AI #224): a Silero VAD licenc-elfogadását a motor tartósan, modellenként és súly-hash szerint a beállításokban (`model_acceptances`) tárolja; a `speech.vadModel` `accepted` mezőt ad, a Qt6 párbeszéd elfogadott modellnél nem kér újra jelölést. Hátra: ±1 ablakos igazolás valódi beszéddel és a `silero` acceptance a modellel (F5-3).
 - 2026-12-19: V1-B, F5-3 részben: a rögzített modell (`silero_vad_op18_ifless.onnx`, `v6.2.3`) a raw.githubusercontent.com-ról letöltve, a SHA-256 egyezik a rögzítettel (7671cd04…); a `v1_silence_removal_acceptance_with_the_speech_model` (a), (b), (c) ellenőrzése a `silero` észlelővel zöld (`CFA4_DATA_DIR=<…> cargo test -p cfa4-engine --features silero silence_tests`, 20 teszt). Hátra: a ±1 ablakos (32 ms) igazolás valódi emberi beszéddel és kézi címkékkel (`real_speech_bounds_are_within_one_window`).

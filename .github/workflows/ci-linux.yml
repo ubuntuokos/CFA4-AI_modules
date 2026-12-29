@@ -342,7 +342,7 @@ jobs:
           CFA4_REQUIRE_ORACLES: "1"
         run: cargo test --workspace --exclude cfa4-ui --release --locked --timings
 
-  # P15 (docs/plans/CFA4-DATA-PG-001-1.0.md §10, PG-1/PG-2): the store's tests need a real
+  # P15 (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DATA-PG-001-1.0.md §10, PG-1/PG-2): the store's tests need a real
   # PostgreSQL 18, the reference machine's major version (P11). Until this job existed every
   # `cfa4-store` test skipped for want of a server, so the migrations (both ways), the queue's
   # start and lease rules, the outbox relay, LISTEN/NOTIFY and the engine's write-behind mirror
@@ -461,7 +461,7 @@ jobs:
           python -m unittest discover -s packaging/linux -p 'test_*.py' -v
           python -m cfa4_devtools.dependency_audit
 
-  # OTIO-1.3 (docs/plans/OTIO-INTEGRATION-2026-10-24.md): the official OpenTimelineIO package checks
+  # OTIO-1.3 (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OTIO-INTEGRATION-2026-10-24.md): the official OpenTimelineIO package checks
   # the .otio files CFA4 writes. Full validation only, so the fast PR gate stays as it is. The oracle
   # comes from its own hash-pinned lock: a development tool, never imported or shipped by the product.
   otio-oracle:
@@ -592,7 +592,7 @@ jobs:
           python -m unittest discover -s packaging/linux -p 'test_*.py' -v
           python -m cfa4_devtools.dependency_audit
 
-  # Measured parity (docs/plans/CFA4-PARITY-G7-2026-11-20.md, G7.10): the Qt 6 GUI's menus and
+  # Measured parity (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-PARITY-G7-2026-11-20.md, G7.10): the Qt 6 GUI's menus and
   # panels against the committed references and xtask/parity/thresholds.json. The ratchet fails when
   # a threshold is lowered or removed compared with the base; `--ci` fails below a threshold. The
   # Qt dump needs the built engine and the Python environment (.venv, which `cargo xtask parity`

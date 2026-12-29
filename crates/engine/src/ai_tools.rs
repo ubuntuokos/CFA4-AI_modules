@@ -36,6 +36,8 @@ pub const HUMAN_ONLY: &[&str] = &[
     "cameraAi.acceptLicense",
     "models.license.accept",
     "models.license.revoke",
+    "models.run.approve",
+    "models.run.revoke",
     // editor ADR 0017, amendment 1: what widens, or erases the record of, the skills an agent may load
     "skill.activate",
     "skill.release",
@@ -158,6 +160,8 @@ mod tests {
             "cameraAi.acceptLicense",
             "models.license.accept",
             "models.license.revoke",
+            "models.run.approve",
+            "models.run.revoke",
         ] {
             let r = run(&mut s, tool, &json!({}), true);
             assert!(!r.ok, "{tool}");
@@ -172,6 +176,9 @@ mod tests {
                 && is_human_only("models.license.accept")
                 && is_human_only("models.license.revoke")
                 && !is_human_only("models.license.status")
+                && is_human_only("models.run.approve")
+                && is_human_only("models.run.revoke")
+                && !is_human_only("models.run.status")
         );
     }
 

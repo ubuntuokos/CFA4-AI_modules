@@ -113,7 +113,7 @@ Status as of 2026-11-08 (`main`, `docs/qt-parity.md`: 59 of 63 rows ✅, 4 🟡,
    starts egui; `cfa4` is the Qt GUI's launcher, only `cfa4-cli` is compiled.
 
 The remaining work (parity 1.9, 1.10, 4.2, 5.5) and the egui removal
-steps are planned in `docs/plans/CFA4-QT6-FINISH-001.md`. That plan does
+steps are planned in `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md`. That plan does
 not decide anything recorded here: it lists the open decisions for the owner.
 
 **Result:** Qt6 is the chosen future UI, Rust owns media and project data.

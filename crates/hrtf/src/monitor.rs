@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the CFA4 contributors
 
 //! A channel mix heard through headphones block after block, as a monitor plays it
-//! (`docs/plans/CFA4-BINAURAL-MONITOR-001.md` §3.3, work package B-03).
+//! (`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-BINAURAL-MONITOR-001.md` §3.3, work package B-03).
 //!
 //! [`ChannelMonitor`] takes the blocks a monitor plays, each a mix in one of the mixer's layouts
 //! (1, 2, 6, 8, 10 or 12 channels, [`SpeakerLayout::for_channels`]), and renders every channel as

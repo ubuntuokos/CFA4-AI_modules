@@ -3,7 +3,7 @@
 **Status:** empty. Nothing in this table was measured. Do not treat a blank cell as a pass.
 Fill it on the reference machine (Ubuntu Studio 26.04, see `docs/development/reference-machine.md`)
 with a Contour ShuttlePRO or ShuttleXpress plugged in. The contract is
-`docs/plans/CFA4-CONTROL-SURFACE-HID-EVALUATION.md` §4. If M4 does not show position 0, that is an
+`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CONTROL-SURFACE-HID-EVALUATION.md` §4. If M4 does not show position 0, that is an
 ADR change, not a guess.
 
 ## Header (copy the command output; do not invent it)

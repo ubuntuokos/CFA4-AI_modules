@@ -27,7 +27,7 @@ fn main() -> Result<(), String> {
 }
 
 /// `packaging/ffmpeg-version.env`, the one place CFA4's pinned FFmpeg is set
-/// (docs/plans/CFA4-FFMPEG-9.1-001.md, R1).
+/// (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FFMPEG-9.1-001.md, R1).
 fn read_version_file() -> Result<String, String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging/ffmpeg-version.env");
     println!("cargo:rerun-if-changed={}", path.display());

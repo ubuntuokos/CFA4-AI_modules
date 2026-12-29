@@ -1,7 +1,7 @@
 # cfa4-usd-probe (G-USD-1 probe worker, S5)
 
 Separate-process OpenUSD probe (C++, TOST-1.0 library) for the sandbox and fuzz gate SB-G6 of
-`docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md`. It is **not** the U2 worker: it only inspects a stage (up axis, units, time
+`https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-OPENUSD-SOURCEBUILD-001-0.1.md`. It is **not** the U2 worker: it only inspects a stage (up axis, units, time
 range, prim count and depth, root prims, layer count) and writes small test scenes. The Rust side is `crates/usd-probe`
 (`cfa4-usd-probe`): it runs one command per process, bounds time, memory and output, and turns every worker failure into an `Err`.
 

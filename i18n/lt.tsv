@@ -5304,3 +5304,13 @@ skills.error	SKILL_UNKNOWN_ID	Registre nėra skillo su šiuo identifikatoriumi.
 	Accept model licence	Priimti modelio licenciją
 	Model licence accepted. Analysis continues with a warning.	Modelio licencija priimta. Analizė tęsiama su įspėjimu.
 	Suggestion pending approval ({path}). Licence warning remains.	Pasiūlymas laukia patvirtinimo ({path}). Licencijos įspėjimas lieka.
+	This computer	Šis kompiuteris
+	unknown	nežinoma
+	{total} GB, free amount unknown	{total} GB, laisvas kiekis nežinomas
+	{total} GB, {free} GB free	{total} GB, laisva {free} GB
+	{n} threads	{n} gijų
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU atmintis: {memory}
+	shared system memory: {total} GB	bendra sistemos atmintis: {total} GB
+	No device could be detected.	Nepavyko aptikti jokio įrenginio.
+	Some hardware could not be read: the list may be incomplete.	Dalies aparatinės įrangos nepavyko nuskaityti: sąrašas gali būti neišsamus.

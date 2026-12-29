@@ -33,6 +33,8 @@ fn fake_worker() {
     let mut r = MessageReader::new(BufReader::new(stream.try_clone().expect("clone")));
     let mut w = BufWriter::new(stream);
     let mut loaded = false;
+    // the run id of a job that waits for `cancel` (prompt "wait")
+    let mut waiting = None;
     while let Ok(Some(msg)) = r.next_message() {
         match msg {
             Message::Hello(h) => {
@@ -70,6 +72,13 @@ fn fake_worker() {
                 let prompt = run.inputs.get("prompt").expect("prompt buffer");
                 let body: Value = serde_json::from_slice(&std::fs::read(shm_path(&prompt.shm)).expect("read prompt")).expect("prompt json");
                 let content = body["messages"][0]["content"].as_str().unwrap_or_default().to_owned();
+                if content == "wait" {
+                    let p = Partial { id: 9, reply_to: run.id, job: run.job.clone(), seq: 0, text: content, channel: Some(PartialChannel::Answer) };
+                    write_message(&mut w, &Message::Partial(p)).expect("partial");
+                    w.flush().expect("flush");
+                    waiting = Some(run.id);
+                    continue;
+                }
                 for (seq, piece) in [content.clone(), "!".to_owned()].into_iter().enumerate() {
                     let p = Partial {
                         id: 10 + seq as u64,
@@ -102,6 +111,20 @@ fn fake_worker() {
                     state: None,
                 };
                 write_message(&mut w, &Message::Result(result)).expect("result");
+            }
+            Message::Cancel(c) => {
+                if let Some(run_id) = waiting.take() {
+                    let e = cfa4_ai_protocol::ErrorMessage {
+                        id: 25,
+                        reply_to: Some(run_id),
+                        job: Some(c.job),
+                        code: cfa4_ai_protocol::ErrorCode::Cancelled,
+                        message: "cancelled".into(),
+                        retryable: None,
+                        subcode: None,
+                    };
+                    write_message(&mut w, &Message::Error(e)).expect("cancelled");
+                }
             }
             Message::Unload(u) => {
                 loaded = false;
@@ -240,6 +263,44 @@ async fn the_provider_drives_the_worker_through_load_submit_stream_unload_and_sh
 
     runtime.shutdown().await.expect("shutdown");
     assert_eq!(runtime.health().await.expect("health").state, RuntimeState::Stopped);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&model);
+}
+
+/// A running stream must not block `health`, `metrics` or `cancel_job` (AC-05, AC-13).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_running_stream_can_be_observed_and_cancelled() {
+    let dir = private_dir("cancel");
+    let script = fake_worker_script(&dir);
+    let model = private_dir("cancel-model");
+    let factory = LlamaCppFactory::new(LlamaCppConfig::new(&script, &script, &dir));
+    let runtime = std::sync::Arc::new(factory.create(runtime_config()).await.expect("create"));
+    runtime.start(runtime_config()).await.expect("start");
+    let model_id = model.to_string_lossy().into_owned();
+    runtime.load_model(&model_id, Some("cpu0".into()), CancellationToken::new()).await.expect("load");
+
+    let mut stream = runtime.submit_stream(text_request("wait"), CancellationToken::new()).await.expect("stream");
+    assert!(matches!(stream.recv().await, Some(Ok(InferenceChunk::Text { .. }))));
+
+    let r = runtime.clone();
+    let observed = tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::spawn(async move {
+            let health = r.health().await.expect("health");
+            r.metrics().await.expect("metrics");
+            r.cancel_job(&"job-1".into()).await.expect("cancel");
+            health
+        }),
+    )
+    .await;
+    let health = observed.expect("health, metrics and cancel must not wait for the run").expect("task");
+    assert_eq!((health.state, health.resident_models), (RuntimeState::Ready, 1));
+    let end = tokio::time::timeout(Duration::from_secs(5), stream.recv()).await.expect("the stream ends");
+    assert!(matches!(end, Some(Err(cfa4_ai_runtime_api::RuntimeError::Cancelled))), "{end:?}");
+
+    // the connection is usable again
+    runtime.submit(text_request("hello"), CancellationToken::new()).await.expect("submit after cancel");
+    runtime.shutdown().await.expect("shutdown");
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&model);
 }

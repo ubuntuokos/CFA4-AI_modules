@@ -1,7 +1,7 @@
 # CFA4 fuzz targets
 
 Coverage-guided fuzzing of every parser that reads untrusted bytes
-([CFA4-SECURITY-001](../docs/plans/CFA4-SECURITY-001.md) B2): each L0 container and codec crate, and
+([CFA4-SECURITY-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SECURITY-001.md) B2): each L0 container and codec crate, and
 the project, interchange (EDL, FCP XML, FCPXML, OTIO, AAF, OMF), caption, credits and graphics-template
 readers. One harness per target in [`src/lib.rs`](src/lib.rs) (`TARGETS`), one libFuzzer entry point
 per target in [`fuzz_targets/`](fuzz_targets/).

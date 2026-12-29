@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for the **Canopus** intra video codecs: **HQ** and **HQA** (AVI
 FourCC `CUVC`) and **HQX** (`CHQX`). It is an L0 crate: it depends only on `thiserror`. Codec
-backlog item CB-8.2 ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+backlog item CB-8.2 ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

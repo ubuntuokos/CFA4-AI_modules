@@ -1,6 +1,6 @@
 # DCP validation – development dependencies
 
-Plan: [CFA4-DCP-VALIDATION-001](../plans/DCP-VALIDATION-2026-10-27.md). Audits:
+Plan: [CFA4-DCP-VALIDATION-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/DCP-VALIDATION-2026-10-27.md). Audits:
 [DCP-00 capability audit](../audit/DCP-00-CAPABILITY-AUDIT-2026-10-27.md),
 [DCP-01 source and licence audit](../audit/DCP-01-SOURCE-LICENSE-AUDIT-2026-10-27.md).
 

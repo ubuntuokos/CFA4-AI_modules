@@ -5302,3 +5302,13 @@ skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.
 	Accept model licence	Model lisansını kabul et
 	Model licence accepted. Analysis continues with a warning.	Model lisansı kabul edildi. Analiz bir uyarıyla devam eder.
 	Suggestion pending approval ({path}). Licence warning remains.	Öneri onay bekliyor ({path}). Lisans uyarısı duruyor.
+	This computer	Bu bilgisayar
+	unknown	bilinmiyor
+	{total} GB, free amount unknown	{total} GB, boş miktar bilinmiyor
+	{total} GB, {free} GB free	{total} GB, {free} GB boş
+	{n} threads	{n} iş parçacığı
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU belleği: {memory}
+	shared system memory: {total} GB	paylaşılan sistem belleği: {total} GB
+	No device could be detected.	Hiçbir aygıt algılanamadı.
+	Some hardware could not be read: the list may be incomplete.	Donanımın bir bölümü okunamadı: liste eksik olabilir.

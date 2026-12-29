@@ -1,6 +1,6 @@
 # DCP-o-matic – the DCP mastering backend (part of CFA4 only)
 
-Plan: [CFA4-DCPOMATIC-001 v1.0](../plans/CFA4-DCPOMATIC-001-FINAL-1.0.md) · [ADR 0011](../adr/ADR-0011-dcpomatic-external-mastering.md) ·
+Plan: [CFA4-DCPOMATIC-001 v1.0](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DCPOMATIC-001-FINAL-1.0.md) · [ADR 0011](../adr/ADR-0011-dcpomatic-external-mastering.md) ·
 crate: [`cfa4-dcpomatic`](../../crates/dcpomatic/README.md) · commands: `dcpomatic.status`, `dcpomatic.makeDcp`, `dcpomatic.makeKdm`.
 
 > **Status (2026-11-14, phase DCPOM-3):** the engine and its commands are in, with encrypted DCPs, KDMs and

@@ -2,7 +2,7 @@
 
 The official ``opentimelineio`` Python package is used as a black-box test oracle, the way
 ffmpeg/ffprobe are used for media: it is never linked into or shipped with CFA4
-(docs/plans/OTIO-INTEGRATION-2026-10-24.md).
+(https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OTIO-INTEGRATION-2026-10-24.md).
 
 Input is a directory written by the Rust test ``oracle_fixtures``::
 

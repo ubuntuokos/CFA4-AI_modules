@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import lifecycle, registry
+from . import lifecycle, previous, registry
 from .errors import SKILL_IO_ERROR, SkillQaError
 from .gate import Policy, evaluate
 from .scan import SCANNER_VERSION
@@ -92,6 +92,7 @@ def build_report(directory: Path, policy: Policy) -> dict[str, Any]:
         "gate": verdict["gate"],
         "state": lifecycle.current_state(directory),
         "notes": notes,
+        "previous": previous.compare(directory),
     }
 
 
@@ -171,4 +172,12 @@ def render_markdown(report: dict[str, Any]) -> str:
             lines.append(f"  - fix: {_code(f['fix'])}")
     if report["notes"]:
         lines += ["", "## Notes", ""] + [f"- {_code(n)}" for n in report["notes"]]
+    old = report.get("previous")
+    if old:
+        lines += ["", "## Compared with the previous version", "", f"- Content: {_code(old['input_sha256'])}, state: {_code(old['state'])}"]
+        rows = [(f"files {k}", v) for k, v in old["files"].items()]
+        rows += [(f"allowed tools {k}", v) for k, v in old["allowed_tools"].items()]
+        rows += [("new executables", old["new_executables"])]
+        rows += [(f"findings {k}", [f"{f['severity']} {f['id']} {f['file']}" for f in v]) for k, v in old["findings"].items()]
+        lines += [f"- {label}: {', '.join(_code(x) for x in values)}" for label, values in rows if values]
     return "\n".join(lines) + "\n"
