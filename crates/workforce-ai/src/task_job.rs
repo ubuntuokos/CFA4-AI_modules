@@ -12,7 +12,7 @@
 
 use std::collections::HashSet;
 
-use cfa4_tasks::{MissedStart, NewTask, Priority, Request, StartMode};
+use cfa4_tasks::{MissedStart, NewTask, Priority, Queue, QueueError, Request, StartMode, UtcMs};
 use cfa4_workforce::{DelegatedTaskRequest, DelegationAck, DelegationStatus, TaskDelegationPort, WorkforceError};
 
 use crate::ai_job::{MAX_REMEMBERED_KEYS, SinkOutcome, TASK_PREFIX};
@@ -99,5 +99,31 @@ impl<P: TaskPlanner, S: TaskSink> TaskDelegationPort for TaskDelegation<P, S> {
             }
             SinkOutcome::Rejected { reason } => ack(DelegationStatus::Rejected, Some(reason)),
         })
+    }
+}
+
+/// The live task sink: submits to a `cfa4-tasks` [`Queue`] at the time the clock gives.
+///
+/// A task id the queue already holds is the same request again, so it counts as accepted and is not run twice.
+/// A full queue or an invalid task is rejected (not remembered by the adapter, so the step can be sent again).
+pub struct QueueSink<'a> {
+    queue: &'a mut Queue,
+    now: UtcMs,
+}
+
+impl<'a> QueueSink<'a> {
+    /// `now` is the submit time in UTC milliseconds, read once by the caller.
+    pub fn new(queue: &'a mut Queue, now: UtcMs) -> Self {
+        Self { queue, now }
+    }
+}
+
+impl TaskSink for QueueSink<'_> {
+    fn submit(&mut self, task: NewTask) -> SinkOutcome {
+        match self.queue.submit(task, self.now) {
+            Ok(_) | Err(QueueError::DuplicateId { .. }) => SinkOutcome::Accepted,
+            Err(QueueError::Full) => SinkOutcome::Rejected { reason: "task queue is full".to_owned() },
+            Err(other) => SinkOutcome::Rejected { reason: format!("task refused: {other:?}") },
+        }
     }
 }

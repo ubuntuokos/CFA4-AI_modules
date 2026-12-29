@@ -92,3 +92,20 @@ fn an_invalid_request_is_an_error() {
     assert!(d.submit_task(&r).is_err());
     assert!(d.sink().tasks.is_empty());
 }
+
+#[test]
+fn the_queue_sink_puts_the_task_in_the_real_queue_once() {
+    use cfa4_tasks::{Queue, QueueConfig, State};
+    use cfa4_workforce_ai::task_job::QueueSink;
+    let mut queue = Queue::new(QueueConfig::default());
+    let r = request("k1");
+    let id = task_id_for(&r).expect("id");
+    {
+        let mut d = TaskDelegation::new(Planner(true), QueueSink::new(&mut queue, 1_000));
+        assert_eq!(d.submit_task(&r).expect("ack").status, DelegationStatus::Accepted);
+    }
+    assert_eq!(queue.get(&id).map(|t| t.state), Some(State::Queued));
+    // A new adapter (for example after a restart) sends the same request: the queue already holds it.
+    let mut d = TaskDelegation::new(Planner(true), QueueSink::new(&mut queue, 2_000));
+    assert_eq!(d.submit_task(&r).expect("ack").status, DelegationStatus::Accepted);
+}
