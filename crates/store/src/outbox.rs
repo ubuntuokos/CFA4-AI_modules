@@ -45,6 +45,11 @@ pub fn subject_for(to_state: &str) -> &'static str {
 
 /// Write one event, enveloped, in the caller's transaction.
 pub(crate) async fn emit(tx: &Transaction<'_>, task_id: &str, subject: &str, payload: &Value) -> Result<(), StoreError> {
+    emit_with_schema(tx, task_id, subject, SCHEMA_ID, payload).await
+}
+
+/// [`emit`] for a payload of another schema.
+pub(crate) async fn emit_with_schema(tx: &Transaction<'_>, task_id: &str, subject: &str, schema_id: &str, payload: &Value) -> Result<(), StoreError> {
     tx.execute(
         "WITH new AS (SELECT tasks.uuid7() AS id) \
          INSERT INTO tasks.outbox (task_id, subject, event_id, event) \
@@ -55,7 +60,7 @@ pub(crate) async fn emit(tx: &Transaction<'_>, task_id: &str, subject: &str, pay
              'correlation_id', md5($1)::uuid, 'causation_id', NULL, 'trace_id', $1::text, \
              'schema_id', $4::text, 'content_type', 'application/json', 'classification', 'internal', \
              'payload', $3::jsonb, 'metadata', '{}'::jsonb) FROM new",
-        &[&task_id, &subject, payload, &SCHEMA_ID],
+        &[&task_id, &subject, payload, &schema_id],
     )
     .await
     .map_err(StoreError::postgres)?;

@@ -78,11 +78,21 @@ fn profiles_follow_plan_table() {
     assert_eq!(llm.write, vec![PathBuf::from("/run/user/1000/llm")]);
     assert!(!llm.covers(&PathBuf::from("/work/film/a.fcproj")), "no project access");
     // CUDA: the same engine profile with the GPU device nodes; network stays off
-    let llm_gpu = Profile::for_process(ProcessKind::LlmEngine, &Context { gpu: true, ..c3 });
+    let llm_gpu = Profile::for_process(ProcessKind::LlmEngine, &Context { gpu: true, ..c3.clone() });
     assert!(llm_gpu.gpu, "the CUDA engine needs the GPU device nodes");
     assert_eq!(llm_gpu.network, Network::None);
     assert_eq!(llm_gpu.read, llm.read);
     assert_eq!(llm_gpu.write, llm.write);
+
+    // reconstruction engine: one dataset, its own folder, only the named card, no network
+    let c4 = Context { gpu_devices: vec![PathBuf::from("/dev/nvidia1")], helper_exes: vec![PathBuf::from("/opt/brush_app")], app_dirs: vec![], ..c3.clone() };
+    let recon = Profile::for_process(ProcessKind::ReconEngine, &c4);
+    assert_eq!((&recon.network, recon.gpu, recon.outputs.len()), (&Network::None, false, 0));
+    assert_eq!(recon.write, vec![PathBuf::from("/run/user/1000/llm")]);
+    assert_eq!(recon.exec, vec![PathBuf::from("/opt/brush_app")]);
+    assert!(recon.covers(&PathBuf::from("/dev/nvidia1")) && recon.covers(&PathBuf::from("/dev/nvidiactl")));
+    assert!(!recon.covers(&PathBuf::from("/dev/nvidia0")) && !recon.covers(&PathBuf::from("/dev/dri/renderD128")), "another card stays closed");
+    assert!(!recon.covers(&PathBuf::from("/work/film/a.fcproj")), "no project access");
 
     // agent host (AI job tools): no network, no program start, reads the project, writes cache and
     // runtime only (D5)

@@ -34,3 +34,14 @@ pub fn check_sha256(field: &str, value: &str) -> Result<(), StoreError> {
 pub fn check_uuid(field: &str, value: &str) -> Result<(), StoreError> {
     crate::check_uuid(field, value)
 }
+
+/// Write one enveloped outbox event in the caller's transaction.
+pub async fn emit_event(
+    tx: &tokio_postgres::Transaction<'_>,
+    entity_id: &str,
+    subject: &str,
+    schema_id: &str,
+    payload: &serde_json::Value,
+) -> Result<(), StoreError> {
+    crate::outbox::emit_with_schema(tx, entity_id, subject, schema_id, payload).await
+}
