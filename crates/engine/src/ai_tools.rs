@@ -148,6 +148,21 @@ mod tests {
         assert!(!s.journal.is_empty(), "the writing command ran");
     }
 
+    /// A command that writes a file is a writing command, even if it leaves the project alone.
+    #[test]
+    fn a_file_export_needs_approval() {
+        let path = std::env::temp_dir().join(format!("cfa4-ai-tools-{}.cube", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let input = json!({"lut": "builtin:slog3-sgamut3cine-to-rec709", "path": path.to_string_lossy()});
+        let mut s = Session::default();
+        let r = run(&mut s, "lut.export", &input, false);
+        assert!(!r.ok && r.error.as_deref().is_some_and(|e| e.starts_with(TOOL_DENIED)), "{r:?}");
+        assert!(!path.exists(), "nothing was written");
+        let r = run(&mut s, "lut.export", &input, true);
+        assert!(r.ok, "{r:?}");
+        std::fs::remove_file(&path).unwrap();
+    }
+
     #[test]
     fn unknown_and_human_only_tools_are_refused() {
         let mut s = Session::default();

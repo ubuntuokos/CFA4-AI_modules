@@ -28,6 +28,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 pub mod journal;
+pub mod live_sink;
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;

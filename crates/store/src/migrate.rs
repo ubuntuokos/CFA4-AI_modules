@@ -1,6 +1,6 @@
 //! Migrations: one way in every mode, one step back (PG-001 §9).
 //!
-//! Each component (`tasks`, `ai`, `cache`, `mi`, `train`, `ctx`) has an ordered list of steps; a step is
+//! Each component (`tasks`, `ai`, `cache`, `mi`, `train`, `ctx`, `pmem`) has an ordered list of steps; a step is
 //! an `up` and a `down` SQL text applied in one transaction together with its row in
 //! `cfa4_store.migration`. The steps are embedded in the binary, never read from disk.
 
@@ -17,7 +17,7 @@ pub struct Step {
 
 /// Every component and its steps, in the order they are applied.
 pub fn components() -> &'static [(&'static str, &'static [Step])] {
-    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE), ("mi", MI), ("train", TRAIN), ("ctx", CTX)]
+    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE), ("mi", MI), ("train", TRAIN), ("ctx", CTX), ("pmem", PMEM)]
 }
 
 const TASKS: &[Step] = &[
@@ -833,6 +833,184 @@ CREATE TABLE ctx.retention (
     down: "DROP SCHEMA ctx CASCADE;",
 }];
 
+/// Project memory (CFA4-AGENTIC-INTELLIGENCE-001 6.3 and 6.5, E1 store part and E2). This is primary
+/// data, not derived. Every table has a project column and forced row-level security on the
+/// transaction setting `cfa4.project_uuid`: without a valid setting there is no row and no write.
+/// Composite keys make a relation across two memory spaces impossible. No foreign key leaves the
+/// schema. The vector index waits for the pgvector gate (PG-4); search is text until then.
+const PMEM: &[Step] = &[Step {
+    version: 1,
+    up: r#"
+CREATE SCHEMA pmem;
+CREATE FUNCTION pmem.uuid7() RETURNS uuid LANGUAGE sql VOLATILE AS $f$
+    SELECT encode(
+        set_bit(set_bit(
+            overlay(uuid_send(gen_random_uuid()) PLACING substring(int8send((extract(epoch FROM clock_timestamp()) * 1000)::bigint) FROM 3) FROM 1 FOR 6),
+            52, 1), 53, 1),
+        'hex')::uuid
+$f$;
+-- NULL for a missing or malformed setting: every policy then matches nothing
+CREATE FUNCTION pmem.current_project() RETURNS uuid LANGUAGE sql STABLE AS $f$
+    SELECT CASE WHEN current_setting('cfa4.project_uuid', true) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        THEN current_setting('cfa4.project_uuid', true)::uuid END
+$f$;
+CREATE TABLE pmem.registry (
+    memory_space_uuid uuid PRIMARY KEY DEFAULT pmem.uuid7(),
+    project_uuid uuid NOT NULL UNIQUE,
+    state text NOT NULL DEFAULT 'active' CHECK (state IN ('active', 'awaiting_user')),
+    -- where the project file was last seen, and the second place while the user has not answered
+    project_path text NOT NULL CHECK (length(project_path) BETWEEN 1 AND 4096),
+    pending_path text CHECK (length(pending_path) BETWEEN 1 AND 4096),
+    storage_root text NOT NULL CHECK (length(storage_root) BETWEEN 1 AND 4096),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (memory_space_uuid, project_uuid),
+    CHECK ((state = 'awaiting_user') = (pending_path IS NOT NULL))
+);
+CREATE TABLE pmem.records (
+    memory_space_uuid uuid NOT NULL,
+    record_id uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    category text NOT NULL CHECK (category IN ('identity', 'requirement', 'architecture', 'decision', 'progress', 'technology_choice',
+        'asset', 'workflow', 'validation_result', 'blocker', 'history', 'origin')),
+    knowledge text NOT NULL CHECK (knowledge IN ('source_data', 'observation', 'inference', 'verified_fact', 'user_decision')),
+    state text NOT NULL CHECK (state IN ('GENERATED', 'PENDING_VALIDATION', 'VALIDATED', 'USER_CONFIRMED', 'REJECTED', 'CONFLICTED', 'SUPERSEDED')),
+    content text NOT NULL CHECK (octet_length(content) BETWEEN 1 AND 65536),
+    source text NOT NULL CHECK (octet_length(source) BETWEEN 1 AND 4096),
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    valid_from timestamptz,
+    valid_to timestamptz,
+    superseded_by uuid,
+    version integer NOT NULL CHECK (version >= 1),
+    PRIMARY KEY (memory_space_uuid, record_id),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (memory_space_uuid, superseded_by) REFERENCES pmem.records (memory_space_uuid, record_id),
+    CHECK (knowledge <> 'verified_fact' OR state IN ('VALIDATED', 'USER_CONFIRMED', 'SUPERSEDED')),
+    CHECK ((state = 'SUPERSEDED') = (superseded_by IS NOT NULL)),
+    CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_from <= valid_to)
+);
+CREATE INDEX records_recent ON pmem.records (memory_space_uuid, updated_at DESC);
+CREATE TABLE pmem.links (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    from_id uuid NOT NULL,
+    to_id uuid NOT NULL,
+    PRIMARY KEY (memory_space_uuid, from_id, to_id),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (memory_space_uuid, from_id) REFERENCES pmem.records (memory_space_uuid, record_id),
+    FOREIGN KEY (memory_space_uuid, to_id) REFERENCES pmem.records (memory_space_uuid, record_id),
+    CHECK (from_id <> to_id)
+);
+CREATE TABLE pmem.provenance (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    record_id uuid NOT NULL,
+    source_file text CHECK (octet_length(source_file) <= 4096),
+    source_hash text CHECK (octet_length(source_hash) <= 4096),
+    tool text CHECK (octet_length(tool) <= 4096),
+    model text CHECK (octet_length(model) <= 4096),
+    model_version text CHECK (octet_length(model_version) <= 4096),
+    run_id text CHECK (octet_length(run_id) <= 4096),
+    -- NULL when nothing calibrated it
+    confidence_milli integer CHECK (confidence_milli BETWEEN 0 AND 1000),
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (memory_space_uuid, record_id),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (memory_space_uuid, record_id) REFERENCES pmem.records (memory_space_uuid, record_id)
+);
+-- every previous state of a record; append-only for the application role
+CREATE TABLE pmem.versions (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    record_id uuid NOT NULL,
+    version integer NOT NULL CHECK (version >= 1),
+    doc jsonb NOT NULL,
+    replaced_by_actor text NOT NULL CHECK (replaced_by_actor IN ('agent', 'system', 'validator', 'user')),
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (memory_space_uuid, record_id, version),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (memory_space_uuid, record_id) REFERENCES pmem.records (memory_space_uuid, record_id)
+);
+CREATE TABLE pmem.index_state (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    embedding_model text NOT NULL CHECK (length(embedding_model) BETWEEN 1 AND 256),
+    dims integer NOT NULL CHECK (dims >= 1),
+    generation bigint NOT NULL CHECK (generation >= 1),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (memory_space_uuid, embedding_model),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid)
+);
+-- the operation and the reference to the common hash-chained audit entry; not a second audit
+CREATE TABLE pmem.audit (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    operation text NOT NULL CHECK (length(operation) BETWEEN 1 AND 64),
+    record_id uuid,
+    audit_ref text CHECK (length(audit_ref) <= 256),
+    at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid)
+);
+CREATE TABLE pmem.agent_memory (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    agent text NOT NULL CHECK (length(agent) BETWEEN 1 AND 256),
+    version integer NOT NULL CHECK (version >= 1),
+    content text NOT NULL CHECK (octet_length(content) BETWEEN 1 AND 65536),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (memory_space_uuid, agent, version),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid)
+);
+-- an approved transfer: visible to both sides, written by the target
+CREATE TABLE pmem.transfer (
+    id uuid PRIMARY KEY DEFAULT pmem.uuid7(),
+    source_space_uuid uuid NOT NULL,
+    source_project_uuid uuid NOT NULL,
+    target_space_uuid uuid NOT NULL,
+    target_project_uuid uuid NOT NULL,
+    record_ids uuid[] NOT NULL CHECK (cardinality(record_ids) BETWEEN 1 AND 10000),
+    preview_hash bytea NOT NULL CHECK (octet_length(preview_hash) = 32),
+    approved_by text NOT NULL CHECK (approved_by = 'user'),
+    at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (source_space_uuid, source_project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (target_space_uuid, target_project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    CHECK (source_project_uuid <> target_project_uuid)
+);
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['registry', 'records', 'links', 'provenance', 'versions', 'index_state', 'audit', 'agent_memory', 'transfer'] LOOP
+        EXECUTE format('ALTER TABLE pmem.%I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE pmem.%I FORCE ROW LEVEL SECURITY', t);
+        IF t <> 'transfer' THEN
+            EXECUTE format('CREATE POLICY project ON pmem.%I USING (project_uuid = pmem.current_project()) WITH CHECK (project_uuid = pmem.current_project())', t);
+        END IF;
+    END LOOP;
+END $$;
+CREATE POLICY project_read ON pmem.transfer FOR SELECT
+    USING (pmem.current_project() IN (source_project_uuid, target_project_uuid));
+CREATE POLICY project_write ON pmem.transfer FOR INSERT
+    WITH CHECK (target_project_uuid = pmem.current_project());
+"#,
+    down: "DROP SCHEMA pmem CASCADE;",
+}];
+
+/// What the application role may do in `pmem`: history, audit, transfers and agent experience are
+/// append-only, and nothing of a memory is ever deleted by the application except an index state.
+const PMEM_GRANTS: &str = "GRANT USAGE ON SCHEMA pmem TO cfa4_app_pmem;
+GRANT SELECT, INSERT ON ALL TABLES IN SCHEMA pmem TO cfa4_app_pmem;
+GRANT UPDATE ON pmem.registry, pmem.records, pmem.index_state TO cfa4_app_pmem;
+GRANT DELETE ON pmem.index_state TO cfa4_app_pmem;";
+
+/// Like [`CTX_SEARCH`], for the memory text search; the same two extensions.
+const PMEM_SEARCH: &str = r#"
+CREATE OR REPLACE FUNCTION pmem.fold(t text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+    AS $f$ SELECT lower(public.unaccent('public.unaccent'::regdictionary, t)) $f$;
+CREATE INDEX IF NOT EXISTS records_trgm ON pmem.records USING gin (pmem.fold(content) public.gin_trgm_ops);
+"#;
+
 /// Case- and accent-insensitive search needs a function an index may use. `unaccent` is not
 /// `IMMUTABLE`, so the migration wraps it with a named dictionary (the documented pattern) and the
 /// trigram index is built on the wrapper. Both extensions must be there, created by
@@ -870,6 +1048,11 @@ pub(crate) async fn up(store: &Store) -> Result<Vec<(String, u32)>, StoreError> 
     let mut client = store.client().await?;
     let mut done = Vec::new();
     for (component, steps) in components() {
+        // A cluster set up before `pmem` existed: without its roles the schema would belong to the
+        // login and row-level security could not be trusted. It waits for `cfa4-db-setup`.
+        if *component == "pmem" && !pmem_roles_ready(&client).await? {
+            continue;
+        }
         for step in *steps {
             let tx = client.transaction().await.map_err(StoreError::postgres)?;
             role::assume(&tx, LEDGER_OWNER).await?;
@@ -892,22 +1075,38 @@ pub(crate) async fn up(store: &Store) -> Result<Vec<(String, u32)>, StoreError> 
         }
         ensure_app_privileges(&mut client, component).await?;
         if *component == "ctx" {
-            ensure_ctx_search(&mut client).await?;
+            ensure_search(&mut client, "ctx", CTX_SEARCH).await?;
+        }
+        if *component == "pmem" {
+            ensure_search(&mut client, "pmem", PMEM_SEARCH).await?;
         }
     }
     Ok(done)
 }
 
-/// `ctx.fold` and the trigram index, once the schema, `pg_trgm` and `unaccent` exist. Idempotent
+/// False only when the role model is installed and the `pmem` roles are missing from it.
+async fn pmem_roles_ready(client: &Object) -> Result<bool, StoreError> {
+    let row = client
+        .query_one(
+            "SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cfa4_owner_cfa4_store') \
+                OR (SELECT count(*) FROM pg_roles WHERE rolname IN ('cfa4_owner_pmem', 'cfa4_app_pmem')) = 2",
+            &[],
+        )
+        .await
+        .map_err(StoreError::postgres)?;
+    row.try_get(0).map_err(StoreError::postgres)
+}
+
+/// `ctx.fold` or `pmem.fold` and its trigram index, once the schema, `pg_trgm` and `unaccent` exist. Idempotent
 /// and not a migration version: a cluster without the extensions skips it and the search uses
 /// `ILIKE` (plan CFA4-APP-CONTEXT-MODE-001, D-L4). `ctx.stats` reports the degraded state.
-async fn ensure_ctx_search(client: &mut Object) -> Result<(), StoreError> {
+async fn ensure_search(client: &mut Object, component: &str, sql: &str) -> Result<(), StoreError> {
     let tx = client.transaction().await.map_err(StoreError::postgres)?;
     let row = tx
         .query_one(
-            "SELECT (SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'ctx')) \
+            "SELECT (SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1)) \
                 AND (SELECT count(*) FROM pg_extension WHERE extname IN ('pg_trgm', 'unaccent') AND extnamespace = 'public'::regnamespace) = 2",
-            &[],
+            &[&component],
         )
         .await
         .map_err(StoreError::postgres)?;
@@ -916,9 +1115,9 @@ async fn ensure_ctx_search(client: &mut Object) -> Result<(), StoreError> {
         tx.rollback().await.map_err(StoreError::postgres)?;
         return Ok(());
     }
-    role::assume(&tx, "cfa4_owner_ctx").await?;
-    let fail = |e: tokio_postgres::Error| StoreError::Migration { component: "ctx".into(), version: 1, detail: crate::postgres_detail(&e) };
-    tx.batch_execute(CTX_SEARCH).await.map_err(fail)?;
+    role::assume(&tx, &format!("cfa4_owner_{component}")).await?;
+    let fail = |e: tokio_postgres::Error| StoreError::Migration { component: component.into(), version: 1, detail: crate::postgres_detail(&e) };
+    tx.batch_execute(sql).await.map_err(fail)?;
     tx.commit().await.map_err(fail)?;
     Ok(())
 }
@@ -942,6 +1141,10 @@ async fn ensure_app_privileges(client: &mut Object, component: &str) -> Result<(
         return Ok(());
     }
     role::assume(&tx, &owner).await?;
+    if component == "pmem" {
+        tx.batch_execute(PMEM_GRANTS).await.map_err(StoreError::postgres)?;
+        return tx.commit().await.map_err(StoreError::postgres);
+    }
     let row = tx
         .query_one(
             "SELECT format('GRANT USAGE ON SCHEMA %I TO %I; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I;', $1::text, $2::text, $1::text, $2::text, $1::text, $2::text)",
