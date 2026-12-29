@@ -246,6 +246,30 @@ pub fn agent_agui(data: &[u8]) {
     }
 }
 
+/// `cfa4-workforce` untrusted contracts (CFA4-ORCHESTRATION-WORKFORCE-001 AC-14): the first byte
+/// picks the parser (WorkPlan JSON, condition JSON, role manifest TOML), the rest is the text. A
+/// parsed plan is also frozen, so the digest and validation paths see hostile but parseable input.
+/// Any error is fine; a panic, hang or overflow is a finding.
+pub fn workforce_contracts(data: &[u8]) {
+    use cfa4_workforce::{Condition, FrozenWorkPlan, WorkPlan, WorkforceRoleManifest};
+    let Some((&pick, rest)) = data.split_first() else { return };
+    let Ok(text) = std::str::from_utf8(rest) else { return };
+    match pick % 3 {
+        0 => {
+            if let Ok(plan) = WorkPlan::parse_json(text) {
+                let _ = plan.compute_graph_digest();
+                let _ = FrozenWorkPlan::freeze(plan);
+            }
+        }
+        1 => {
+            let _ = Condition::parse_json(text);
+        }
+        _ => {
+            let _ = WorkforceRoleManifest::from_toml(text);
+        }
+    }
+}
+
 /// A2UI messages of `cfa4-agent-ui`, one per line, into one surface store.
 pub fn agent_a2ui(data: &[u8]) {
     use cfa4_agent_ui::{Limits, a2ui, surface};
@@ -1180,6 +1204,7 @@ pub const TARGETS: &[(&str, &str, Target)] = &[
     ("ai_service_request", "cfa4-ai-service", ai_service_request),
     ("agent_agui", "cfa4-agent-ui", agent_agui),
     ("agent_a2ui", "cfa4-agent-ui", agent_a2ui),
+    ("workforce_contracts", "cfa4-workforce", workforce_contracts),
     ("heif", "cfa4-heif", heif),
     ("dcp", "cfa4-dcp", dcp),
     ("iab", "cfa4-iab", iab),
