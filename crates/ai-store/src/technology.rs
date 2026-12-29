@@ -838,3 +838,32 @@ impl AiStore {
         rows.iter().map(matrix_from_row).collect()
     }
 }
+
+impl AiStore {
+    /// Record the vendor runtimes a hardware probe found (MR-16): a manifest per runtime version, kept as it is when it
+    /// already exists (a curated manifest is never overwritten by a probe), and one `Discovered` evidence record per
+    /// device, skipped when that device and driver were recorded before. Returns the number of rows written
+    /// (manifests plus evidence). Probes validate nothing: see [`cfa4_ai_runtime_api::discovered_runtimes`].
+    pub async fn record_discovered_runtimes(&self, devices: &[cfa4_ai_runtime_api::DeviceProfile]) -> Result<usize, StoreError> {
+        let mut written = 0;
+        for runtime in cfa4_ai_runtime_api::discovered_runtimes(devices) {
+            let d = &runtime.manifest.descriptor;
+            if self.technology_manifest(&d.id, &d.version).await?.is_none() {
+                self.put_technology_manifest(&runtime.manifest).await?;
+                written += 1;
+            }
+            let known = self.validation_evidence(&d.id, &d.version).await?;
+            for evidence in &runtime.evidence {
+                if known
+                    .iter()
+                    .any(|e| e.device_id == evidence.device_id && e.driver_version == evidence.driver_version && e.runtime_version == evidence.runtime_version)
+                {
+                    continue;
+                }
+                self.put_validation_evidence(evidence).await?;
+                written += 1;
+            }
+        }
+        Ok(written)
+    }
+}
