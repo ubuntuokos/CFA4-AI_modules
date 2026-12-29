@@ -5324,3 +5324,58 @@ skills.error	SKILL_UNKNOWN_ID	Det finns ingen skill med det id:t i registret.
 	Code	Kod
 	Dependencies	Beroenden
 	Files	Filer
+	Imported	Importerad
+	Validated	Validerad
+	Reviewed	Granskad
+	Review queue	Granskningskö
+	Approved	Godkänd
+	Released	Frisläppt
+	Skill Manager	Skillhanteraren
+	Import File…	Importera fil…
+	Import Folder…	Importera mapp…
+	Finding	Fynd
+	Harness	Harness
+	Uninstall…	Avinstallera…
+	Overview	Översikt
+	Installs	Installationer
+	Scan	Skanna
+	Evaluate gate	Utvärdera kvalitetsspärren
+	Deactivate	Inaktivera
+	Quarantine…	Sätt i karantän…
+	Activate…	Aktivera…
+	Release…	Släpp fri…
+	Release this skill from quarantine?	Släppa denna skill ur karantänen?
+	Delete this skill and its reports? This cannot be undone.	Ta bort denna skill och dess rapporter? Det går inte att ångra.
+	Working…	Arbetar…
+	No skills. Import a skill file or folder.	Inga skills. Importera en skillfil eller mapp.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Rapporten visar skillen som den var när rapporten skapades; en utvärdering av spärren skapar en ny.
+	Changes since the previous version:	Ändringar sedan förra versionen:
+	Allowed tools	Tillåtna verktyg
+	Reason for quarantine:	Skäl till karantän:
+	The gate did not pass. Give the reason for overriding it:	Spärren godkändes inte. Ange skälet till att gå förbi den:
+	Activate this skill?	Aktivera denna skill?
+	User folder	Användarmapp
+	Project folder	Projektmapp
+	Install for Claude Code into:	Installera för Claude Code i:
+	Skill Manager…	Skillhanteraren…
+skills.error	INSTALL_NOT_APPROVED	Skillen klarade inte kvalitetsspärren och kan inte installeras.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Denna harness har ingen testad installationssökväg; endast Claude Codes skillmapp stöds.
+skills.error	INSTALL_EXISTS	En skill med det namnet är redan installerad; den skrivs bara över på uttrycklig begäran.
+skills.error	INSTALL_PATH_ESCAPE	Installationsmålet skulle hamna utanför den tillåtna skillmappen.
+skills.error	INSTALL_HASH_MISMATCH	Innehållet skiljer sig från det kontrollerade läget, åtgärden avbröts.
+skills.error	UNINSTALL_NOT_OURS	CFA4 installerade inte denna skill och tar därför inte bort den.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	En installerad kopia finns kvar eftersom den ändrats eller inte kan tas bort. Kontrollera manuellt.
+skills.error	SKILL_STILL_INSTALLED	Skillen är fortfarande installerad och kan inte raderas. Avinstallera, inaktivera eller sätt i karantän först.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Testkörning: skill {name} skulle installeras i {target} ({count} filer, {bytes} byte). Inget skrevs.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Testkörning: det finns redan en skill i {target}; den ersätts bara på uttrycklig begäran.
+skills.install	Install the skill {name} into {target}?	Installera skill {name} i {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} installerad i {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Testkörning: skill {name} skulle tas bort från {target}. Inget skrevs.
+skills.install	Remove the skill {name} from {target}?	Ta bort skill {name} från {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen från {target}.
+	Exact name	Exakt namn
+	Quality gate	Kvalitetsspärr
+	Policy version	Regelversion
+	Origin	Ursprung
+	Coverage	Täckning
+	New executables	Nya körbara filer

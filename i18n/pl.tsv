@@ -5322,3 +5322,58 @@ skills.error	SKILL_UNKNOWN_ID	W rejestrze nie ma skilla o takim identyfikatorze.
 	Code	Kod
 	Dependencies	Zależności
 	Files	Pliki
+	Imported	Zaimportowany
+	Validated	Zwalidowany
+	Reviewed	Przejrzany
+	Review queue	Kolejka przeglądu
+	Approved	Zatwierdzony
+	Released	Zwolniony
+	Skill Manager	Menedżer skilli
+	Import File…	Importuj plik…
+	Import Folder…	Importuj folder…
+	Finding	Znalezisko
+	Harness	Harness
+	Uninstall…	Odinstaluj…
+	Overview	Przegląd
+	Installs	Instalacje
+	Scan	Skanuj
+	Evaluate gate	Oceń bramkę jakości
+	Deactivate	Dezaktywuj
+	Quarantine…	Poddaj kwarantannie…
+	Activate…	Aktywuj…
+	Release…	Zwolnij…
+	Release this skill from quarantine?	Zwolnić ten skill z kwarantanny?
+	Delete this skill and its reports? This cannot be undone.	Usunąć ten skill i jego raporty? Tej operacji nie można cofnąć.
+	Working…	Trwa praca…
+	No skills. Import a skill file or folder.	Brak skilli. Zaimportuj plik lub folder skilla.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Raport pokazuje skill z chwili utworzenia raportu; ocena bramki tworzy nowy.
+	Changes since the previous version:	Zmiany względem poprzedniej wersji:
+	Allowed tools	Dozwolone narzędzia
+	Reason for quarantine:	Powód kwarantanny:
+	The gate did not pass. Give the reason for overriding it:	Bramka nie została zaliczona. Podaj powód jej pominięcia:
+	Activate this skill?	Aktywować ten skill?
+	User folder	Folder użytkownika
+	Project folder	Folder projektu
+	Install for Claude Code into:	Zainstaluj dla Claude Code w:
+	Skill Manager…	Menedżer skilli…
+skills.error	INSTALL_NOT_APPROVED	Skill nie przeszedł bramki jakości i nie można go zainstalować.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Ten harness nie ma sprawdzonej ścieżki instalacji; obsługiwany jest tylko folder skilli Claude Code.
+skills.error	INSTALL_EXISTS	Skill o tej nazwie jest już zainstalowany; zostanie nadpisany tylko na wyraźne żądanie.
+skills.error	INSTALL_PATH_ESCAPE	Cel instalacji wyszedłby poza dozwolony folder skilli.
+skills.error	INSTALL_HASH_MISMATCH	Zawartość różni się od sprawdzonego stanu, operację przerwano.
+skills.error	UNINSTALL_NOT_OURS	CFA4 nie instalował tego skilla, więc go nie usuwa.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Została zainstalowana kopia, bo ją zmieniono lub nie da się jej usunąć. Sprawdź ręcznie.
+skills.error	SKILL_STILL_INSTALLED	Skill jest nadal zainstalowany i nie można go usunąć. Najpierw odinstaluj, dezaktywuj lub poddaj kwarantannie.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Próba: skill {name} zostałby zainstalowany w {target} (pliki: {count}, bajty: {bytes}). Nic nie zapisano.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Próba: w {target} jest już skill; zostanie zastąpiony tylko na wyraźne żądanie.
+skills.install	Install the skill {name} into {target}?	Zainstalować skill {name} w {target}?
+skills.install	Installed the skill {name} into {target}.	Zainstalowano skill {name} w {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Próba: skill {name} zostałby usunięty z {target}. Nic nie zapisano.
+skills.install	Remove the skill {name} from {target}?	Usunąć skill {name} z {target}?
+skills.install	Removed the skill {name} from {target}.	Usunięto skill {name} z {target}.
+	Exact name	Dokładna nazwa
+	Quality gate	Bramka jakości
+	Policy version	Wersja zasad
+	Origin	Pochodzenie
+	Coverage	Pokrycie
+	New executables	Nowe pliki wykonywalne

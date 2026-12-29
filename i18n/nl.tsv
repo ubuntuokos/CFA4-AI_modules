@@ -5322,3 +5322,58 @@ skills.error	SKILL_UNKNOWN_ID	Er is geen skill met deze id in het register.
 	Code	Code
 	Dependencies	Afhankelijkheden
 	Files	Bestanden
+	Imported	Geïmporteerd
+	Validated	Gevalideerd
+	Reviewed	Beoordeeld
+	Review queue	Beoordelingswachtrij
+	Approved	Goedgekeurd
+	Released	Vrijgegeven
+	Skill Manager	Skillbeheer
+	Import File…	Bestand importeren…
+	Import Folder…	Map importeren…
+	Finding	Bevinding
+	Harness	Harness
+	Uninstall…	Verwijderen van installatie…
+	Overview	Overzicht
+	Installs	Installaties
+	Scan	Scannen
+	Evaluate gate	Kwaliteitspoort beoordelen
+	Deactivate	Deactiveren
+	Quarantine…	In quarantaine…
+	Activate…	Activeren…
+	Release…	Vrijgeven…
+	Release this skill from quarantine?	Deze skill uit quarantaine vrijgeven?
+	Delete this skill and its reports? This cannot be undone.	Deze skill en de rapporten verwijderen? Dit kan niet ongedaan worden gemaakt.
+	Working…	Bezig…
+	No skills. Import a skill file or folder.	Geen skills. Importeer een skillbestand of -map.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Het rapport toont de skill zoals die was bij het maken ervan; het beoordelen van de kwaliteitspoort maakt een nieuw rapport.
+	Changes since the previous version:	Wijzigingen ten opzichte van de vorige versie:
+	Allowed tools	Toegestane hulpmiddelen
+	Reason for quarantine:	Reden voor quarantaine:
+	The gate did not pass. Give the reason for overriding it:	De kwaliteitspoort is niet gehaald. Geef de reden om dit te negeren:
+	Activate this skill?	Deze skill activeren?
+	User folder	Gebruikersmap
+	Project folder	Projectmap
+	Install for Claude Code into:	Installeren voor Claude Code in:
+	Skill Manager…	Skillbeheer…
+skills.error	INSTALL_NOT_APPROVED	De skill heeft de kwaliteitspoort niet gehaald en kan niet worden geïnstalleerd.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Deze harness heeft geen getest installatiepad; alleen de skillmap van Claude Code wordt ondersteund.
+skills.error	INSTALL_EXISTS	Er is al een skill met die naam geïnstalleerd; die wordt alleen op uitdrukkelijk verzoek overschreven.
+skills.error	INSTALL_PATH_ESCAPE	Het installatiedoel zou buiten de toegestane skillmap vallen.
+skills.error	INSTALL_HASH_MISMATCH	De inhoud wijkt af van de gecontroleerde toestand, de bewerking is gestopt.
+skills.error	UNINSTALL_NOT_OURS	CFA4 heeft deze skill niet geïnstalleerd en verwijdert hem daarom niet.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Een geïnstalleerde kopie is blijven staan omdat die is gewijzigd of niet kan worden verwijderd. Controleer handmatig.
+skills.error	SKILL_STILL_INSTALLED	De skill is nog geïnstalleerd en kan niet worden gewist. Verwijder de installatie, deactiveer of zet in quarantaine.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Proefrun: skill {name} zou in {target} worden geïnstalleerd ({count} bestanden, {bytes} bytes). Er is niets geschreven.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Proefrun: er staat al een skill in {target}; die wordt alleen op uitdrukkelijk verzoek vervangen.
+skills.install	Install the skill {name} into {target}?	Skill {name} in {target} installeren?
+skills.install	Installed the skill {name} into {target}.	Skill {name} geïnstalleerd in {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Proefrun: skill {name} zou uit {target} worden verwijderd. Er is niets geschreven.
+skills.install	Remove the skill {name} from {target}?	Skill {name} uit {target} verwijderen?
+skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd uit {target}.
+	Exact name	Exacte naam
+	Quality gate	Kwaliteitspoort
+	Policy version	Beleidsversie
+	Origin	Herkomst
+	Coverage	Dekking
+	New executables	Nieuwe uitvoerbare bestanden

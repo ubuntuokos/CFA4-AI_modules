@@ -5322,3 +5322,43 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Code	Kód
 	Dependencies	Függőségek
 	Files	Fájlok
+	Imported	Importálva
+	Validated	Ellenőrizve
+	Reviewed	Átnézve
+	Review queue	Átnézésre vár
+	Approved	Jóváhagyva
+	Released	Kiengedve
+	Skill Manager	Skillkezelő
+	Import File…	Fájl importálása…
+	Import Folder…	Mappa importálása…
+	Finding	Találat
+	Harness	Harness
+	Uninstall…	Eltávolítás…
+	Overview	Áttekintés
+	Installs	Telepítések
+	Scan	Biztonsági vizsgálat
+	Evaluate gate	Kapu kiértékelése
+	Deactivate	Kikapcsolás
+	Quarantine…	Karanténba…
+	Activate…	Aktiválás…
+	Release…	Kiengedés…
+	Release this skill from quarantine?	Kiengeded ezt a skillt a karanténból?
+	Delete this skill and its reports? This cannot be undone.	Törlöd ezt a skillt és a jelentéseit? Ez nem vonható vissza.
+	Working…	Folyamatban…
+	No skills. Import a skill file or folder.	Nincs skill. Importálj egy skillfájlt vagy -mappát.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	A jelentés a skillnek a jelentés készítésekor fennálló állapotát mutatja; a kapu kiértékelése újat készít.
+	Changes since the previous version:	Változások az előző változathoz képest:
+	Allowed tools	Engedélyezett eszközök
+	Reason for quarantine:	A karantén oka:
+	The gate did not pass. Give the reason for overriding it:	A kapu nem ment át. Add meg, miért bírálod felül:
+	Activate this skill?	Aktiválod ezt a skillt?
+	User folder	Felhasználói mappa
+	Project folder	Projektmappa
+	Install for Claude Code into:	Telepítés a Claude Code-hoz ide:
+	Skill Manager…	Skillkezelő…
+	Exact name	Pontos név
+	Quality gate	Minőségi kapu
+	Policy version	Szabályverzió
+	Origin	Eredet
+	Coverage	Lefedettség
+	New executables	Új futtatható fájlok

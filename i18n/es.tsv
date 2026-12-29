@@ -5347,3 +5347,43 @@ export.summary	Medium	Media
 	Code	Código
 	Dependencies	Dependencias
 	Files	Archivos
+	Imported	Importado
+	Validated	Validado
+	Reviewed	Revisado
+	Review queue	Cola de revisión
+	Approved	Aprobado
+	Released	Liberado
+	Skill Manager	Gestor de skills
+	Import File…	Importar archivo…
+	Import Folder…	Importar carpeta…
+	Finding	Hallazgo
+	Harness	Harness
+	Uninstall…	Desinstalar…
+	Overview	Resumen
+	Installs	Instalaciones
+	Scan	Analizar
+	Evaluate gate	Evaluar la puerta de calidad
+	Deactivate	Desactivar
+	Quarantine…	Poner en cuarentena…
+	Activate…	Activar…
+	Release…	Liberar…
+	Release this skill from quarantine?	¿Liberar este skill de la cuarentena?
+	Delete this skill and its reports? This cannot be undone.	¿Eliminar este skill y sus informes? Esta acción no se puede deshacer.
+	Working…	Trabajando…
+	No skills. Import a skill file or folder.	No hay skills. Importe un archivo o una carpeta de skill.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	El informe muestra el skill tal como era al crearse el informe; al evaluar la puerta de calidad se crea uno nuevo.
+	Changes since the previous version:	Cambios respecto a la versión anterior:
+	Allowed tools	Herramientas permitidas
+	Reason for quarantine:	Motivo de la cuarentena:
+	The gate did not pass. Give the reason for overriding it:	La puerta de calidad no se ha superado. Indique el motivo para anularla:
+	Activate this skill?	¿Activar este skill?
+	User folder	Carpeta del usuario
+	Project folder	Carpeta del proyecto
+	Install for Claude Code into:	Instalar para Claude Code en:
+	Skill Manager…	Gestor de skills…
+	Exact name	Nombre exacto
+	Quality gate	Puerta de calidad
+	Policy version	Versión de las reglas
+	Origin	Origen
+	Coverage	Cobertura
+	New executables	Nuevos ejecutables

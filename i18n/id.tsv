@@ -5333,3 +5333,58 @@ skills.error	SKILL_UNKNOWN_ID	Tidak ada skill dengan ID itu di registri.
 	Code	Kode
 	Dependencies	Dependensi
 	Files	Berkas
+	Imported	Diimpor
+	Validated	Tervalidasi
+	Reviewed	Sudah ditinjau
+	Review queue	Antrean tinjauan
+	Approved	Disetujui
+	Released	Dilepas
+	Skill Manager	Pengelola skill
+	Import File…	Impor berkas…
+	Import Folder…	Impor folder…
+	Finding	Temuan
+	Harness	Harness
+	Uninstall…	Copot…
+	Overview	Ringkasan
+	Installs	Pemasangan
+	Scan	Pindai
+	Evaluate gate	Nilai gerbang mutu
+	Deactivate	Nonaktifkan
+	Quarantine…	Karantina…
+	Activate…	Aktifkan…
+	Release…	Lepaskan…
+	Release this skill from quarantine?	Lepaskan skill ini dari karantina?
+	Delete this skill and its reports? This cannot be undone.	Hapus skill ini beserta laporannya? Tindakan ini tidak dapat dibatalkan.
+	Working…	Sedang diproses…
+	No skills. Import a skill file or folder.	Tidak ada skill. Impor berkas atau folder skill.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Laporan menunjukkan skill seperti saat laporan dibuat; menilai gerbang mutu membuat laporan baru.
+	Changes since the previous version:	Perubahan sejak versi sebelumnya:
+	Allowed tools	Alat yang diizinkan
+	Reason for quarantine:	Alasan karantina:
+	The gate did not pass. Give the reason for overriding it:	Gerbang mutu tidak lolos. Berikan alasan untuk mengabaikannya:
+	Activate this skill?	Aktifkan skill ini?
+	User folder	Folder pengguna
+	Project folder	Folder proyek
+	Install for Claude Code into:	Pasang untuk Claude Code ke:
+	Skill Manager…	Pengelola skill…
+skills.error	INSTALL_NOT_APPROVED	Skill tidak lolos gerbang mutu sehingga tidak dapat dipasang.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Harness ini belum memiliki lokasi pemasangan yang teruji; hanya folder skill Claude Code yang didukung.
+skills.error	INSTALL_EXISTS	Skill dengan nama itu sudah terpasang; hanya ditimpa bila diminta secara tegas.
+skills.error	INSTALL_PATH_ESCAPE	Tujuan pemasangan akan keluar dari folder skill yang diizinkan.
+skills.error	INSTALL_HASH_MISMATCH	Isinya berbeda dari keadaan yang telah diperiksa, operasi dihentikan.
+skills.error	UNINSTALL_NOT_OURS	CFA4 tidak memasang skill ini sehingga tidak dihapus.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Salinan terpasang masih ada karena telah diubah atau tidak dapat dihapus. Periksa secara manual.
+skills.error	SKILL_STILL_INSTALLED	Skill masih terpasang dan tidak dapat dihapus. Copot, nonaktifkan, atau karantina dahulu.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Uji coba: skill {name} akan dipasang ke {target} ({count} berkas, {bytes} bita). Tidak ada yang ditulis.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Uji coba: sudah ada skill di {target}; hanya diganti bila diminta secara tegas.
+skills.install	Install the skill {name} into {target}?	Pasang skill {name} ke {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} dipasang ke {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Uji coba: skill {name} akan dihapus dari {target}. Tidak ada yang ditulis.
+skills.install	Remove the skill {name} from {target}?	Hapus skill {name} dari {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari {target}.
+	Exact name	Nama persis
+	Quality gate	Gerbang mutu
+	Policy version	Versi kebijakan
+	Origin	Asal
+	Coverage	Cakupan
+	New executables	Berkas eksekusi baru

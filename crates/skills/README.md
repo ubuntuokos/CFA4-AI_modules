@@ -14,3 +14,5 @@ The engine commands (`crates/engine/src/skills.rs`): `skill.import`, `validate`,
 
 The test `tests/real_entry_point.rs` runs the real entry point when those variables are set, and says "skipped" otherwise.
 No `unsafe`, no network, no skill is ever executed.
+
+The Qt window (Tools ▸ Skill Manager…, `python/cfa4_qt/panels/skills.py`) uses only these `skill.*` commands. Its activate, release, delete and install buttons are `human_only`.

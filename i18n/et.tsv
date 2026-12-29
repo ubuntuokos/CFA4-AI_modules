@@ -5324,3 +5324,58 @@ skills.error	SKILL_UNKNOWN_ID	Registris pole selle tunnusega skilli.
 	Code	Kood
 	Dependencies	Sõltuvused
 	Files	Failid
+	Imported	Imporditud
+	Validated	Valideeritud
+	Reviewed	Üle vaadatud
+	Review queue	Ülevaatuse järjekord
+	Approved	Heaks kiidetud
+	Released	Vabastatud
+	Skill Manager	Skillide haldur
+	Import File…	Impordi fail…
+	Import Folder…	Impordi kaust…
+	Finding	Leid
+	Harness	Harness
+	Uninstall…	Desinstalli…
+	Overview	Ülevaade
+	Installs	Installid
+	Scan	Skanni
+	Evaluate gate	Hinda kvaliteediväravat
+	Deactivate	Lülita välja
+	Quarantine…	Pane karantiini…
+	Activate…	Aktiveeri…
+	Release…	Vabasta…
+	Release this skill from quarantine?	Kas vabastada see skill karantiinist?
+	Delete this skill and its reports? This cannot be undone.	Kas kustutada see skill ja selle aruanded? Seda ei saa tagasi võtta.
+	Working…	Töötan…
+	No skills. Import a skill file or folder.	Skille pole. Importige skilli fail või kaust.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Aruanne näitab skilli sellisena, nagu see oli aruande loomise ajal; värava hindamine loob uue.
+	Changes since the previous version:	Muutused eelmise versiooniga võrreldes:
+	Allowed tools	Lubatud tööriistad
+	Reason for quarantine:	Karantiini põhjus:
+	The gate did not pass. Give the reason for overriding it:	Väravat ei läbitud. Märkige, miks selle eirate:
+	Activate this skill?	Kas aktiveerida see skill?
+	User folder	Kasutaja kaust
+	Project folder	Projekti kaust
+	Install for Claude Code into:	Installi Claude Code’ile asukohta:
+	Skill Manager…	Skillide haldur…
+skills.error	INSTALL_NOT_APPROVED	Skill ei läbinud kvaliteediväravat ja seda ei saa installida.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Sellel harnessil pole testitud installiteed; toetatud on ainult Claude Code’i skillide kaust.
+skills.error	INSTALL_EXISTS	Sama nimega skill on juba installitud; see kirjutatakse üle ainult selgel soovil.
+skills.error	INSTALL_PATH_ESCAPE	Installisiht jääks lubatud skillide kaustast välja.
+skills.error	INSTALL_HASH_MISMATCH	Sisu erineb kontrollitud seisust, toiming peatati.
+skills.error	UNINSTALL_NOT_OURS	CFA4 ei installinud seda skilli, seetõttu seda ei eemaldata.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Installitud koopia jäi alles, sest seda on muudetud või ei saa eemaldada. Kontrollige käsitsi.
+skills.error	SKILL_STILL_INSTALLED	Skill on endiselt installitud ja seda ei saa kustutada. Desinstallige, lülitage välja või pange enne karantiini.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Proovikäivitus: skill {name} installitaks asukohta {target} ({count} faili, {bytes} baiti). Midagi ei kirjutatud.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Proovikäivitus: asukohas {target} on juba skill; see asendatakse ainult selgel soovil.
+skills.install	Install the skill {name} into {target}?	Kas installida skill {name} asukohta {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} installiti asukohta {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Proovikäivitus: skill {name} eemaldataks asukohast {target}. Midagi ei kirjutatud.
+skills.install	Remove the skill {name} from {target}?	Kas eemaldada skill {name} asukohast {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati asukohast {target}.
+	Exact name	Täpne nimi
+	Quality gate	Kvaliteedivärav
+	Policy version	Reeglite versioon
+	Origin	Päritolu
+	Coverage	Kaetus
+	New executables	Uued käivitatavad failid

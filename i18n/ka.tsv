@@ -5325,3 +5325,58 @@ skills.error	SKILL_UNKNOWN_ID	რეესტრში ამ იდენტი
 	Code	კოდი
 	Dependencies	დამოკიდებულებები
 	Files	ფაილები
+	Imported	იმპორტირებული
+	Validated	დადასტურებული
+	Reviewed	განხილული
+	Review queue	განხილვის რიგი
+	Approved	მოწონებული
+	Released	გათავისუფლებული
+	Skill Manager	სქილების მმართველი
+	Import File…	ფაილის იმპორტი…
+	Import Folder…	საქაღალდის იმპორტი…
+	Finding	მიგნება
+	Harness	Harness
+	Uninstall…	დეინსტალაცია…
+	Overview	მიმოხილვა
+	Installs	ინსტალაციები
+	Scan	სკანირება
+	Evaluate gate	ხარისხის ბარიერის შეფასება
+	Deactivate	გამორთვა
+	Quarantine…	კარანტინში მოთავსება…
+	Activate…	გააქტიურება…
+	Release…	გათავისუფლება…
+	Release this skill from quarantine?	გათავისუფლდეს ეს სქილი კარანტინიდან?
+	Delete this skill and its reports? This cannot be undone.	წაიშალოს ეს სქილი და მისი ანგარიშები? ეს ვერ გაუქმდება.
+	Working…	მუშავდება…
+	No skills. Import a skill file or folder.	სქილები არ არის. შემოიტანეთ სქილის ფაილი ან საქაღალდე.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	ანგარიში აჩვენებს სქილს მისი შექმნის დროს; ბარიერის შეფასება ახალს ქმნის.
+	Changes since the previous version:	ცვლილებები წინა ვერსიასთან შედარებით:
+	Allowed tools	ნებადართული ხელსაწყოები
+	Reason for quarantine:	კარანტინის მიზეზი:
+	The gate did not pass. Give the reason for overriding it:	ბარიერი ვერ გაიარა. მიუთითეთ უგულებელყოფის მიზეზი:
+	Activate this skill?	გააქტიურდეს ეს სქილი?
+	User folder	მომხმარებლის საქაღალდე
+	Project folder	პროექტის საქაღალდე
+	Install for Claude Code into:	Claude Code-ისთვის ინსტალაცია აქ:
+	Skill Manager…	სქილების მმართველი…
+skills.error	INSTALL_NOT_APPROVED	სქილმა ხარისხის ბარიერი ვერ გაიარა და ვერ დაინსტალირდება.
+skills.error	INSTALL_TARGET_UNSUPPORTED	ამ harness-ს არ აქვს შემოწმებული საინსტალაციო გზა; მხარდაჭერილია მხოლოდ Claude Code-ის სქილების საქაღალდე.
+skills.error	INSTALL_EXISTS	ამ სახელის სქილი უკვე დაინსტალირებულია; გადაიწერება მხოლოდ მკაფიო მოთხოვნით.
+skills.error	INSTALL_PATH_ESCAPE	საინსტალაციო ადგილი ნებადართულ საქაღალდეს გასცდებოდა.
+skills.error	INSTALL_HASH_MISMATCH	შიგთავსი შემოწმებული მდგომარეობისგან განსხვავდება, ოპერაცია შეჩერდა.
+skills.error	UNINSTALL_NOT_OURS	ეს სქილი CFA4-ს არ დაუინსტალირებია, ამიტომ არ იშლება.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	დაინსტალირებული ასლი დარჩა, რადგან შეიცვალა ან ვერ იშლება. შეამოწმეთ ხელით.
+skills.error	SKILL_STILL_INSTALLED	სქილი ჯერ კიდევ დაინსტალირებულია და ვერ წაიშლება. ჯერ გააუქმეთ ინსტალაცია, გამორთეთ ან კარანტინში მოათავსეთ.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	საცდელი გაშვება: სქილი {name} დაინსტალირდებოდა აქ: {target} ({count} ფაილი, {bytes} ბაიტი). არაფერი ჩაწერილა.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	საცდელი გაშვება: აქ {target} უკვე არის სქილი; შეიცვლება მხოლოდ მკაფიო მოთხოვნით.
+skills.install	Install the skill {name} into {target}?	დაინსტალირდეს სქილი {name} აქ: {target}?
+skills.install	Installed the skill {name} into {target}.	სქილი {name} დაინსტალირდა აქ: {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	საცდელი გაშვება: სქილი {name} წაიშლებოდა აქედან: {target}. არაფერი ჩაწერილა.
+skills.install	Remove the skill {name} from {target}?	წაიშალოს სქილი {name} აქედან: {target}?
+skills.install	Removed the skill {name} from {target}.	სქილი {name} წაიშალა აქედან: {target}.
+	Exact name	ზუსტი სახელი
+	Quality gate	ხარისხის ბარიერი
+	Policy version	წესების ვერსია
+	Origin	წარმომავლობა
+	Coverage	დაფარვა
+	New executables	ახალი გამშვები ფაილები

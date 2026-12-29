@@ -5308,3 +5308,58 @@ skills.error	SKILL_UNKNOWN_ID	У реєстрі немає навички з т�
 	Code	Код
 	Dependencies	Залежності
 	Files	Файли
+	Imported	Імпортовано
+	Validated	Перевірено
+	Reviewed	Переглянуто
+	Review queue	Черга на перегляд
+	Approved	Схвалено
+	Released	Випущено
+	Skill Manager	Менеджер скілів
+	Import File…	Імпортувати файл…
+	Import Folder…	Імпортувати теку…
+	Finding	Знахідка
+	Harness	Harness
+	Uninstall…	Видалити встановлення…
+	Overview	Огляд
+	Installs	Встановлення
+	Scan	Сканувати
+	Evaluate gate	Оцінити контроль якості
+	Deactivate	Вимкнути
+	Quarantine…	У карантин…
+	Activate…	Активувати…
+	Release…	Випустити…
+	Release this skill from quarantine?	Випустити цей скіл із карантину?
+	Delete this skill and its reports? This cannot be undone.	Видалити цей скіл і його звіти? Цю дію не можна скасувати.
+	Working…	Виконується…
+	No skills. Import a skill file or folder.	Скілів немає. Імпортуйте файл або теку скіла.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Звіт показує скіл на момент створення звіту; оцінка контролю якості створює новий.
+	Changes since the previous version:	Зміни порівняно з попередньою версією:
+	Allowed tools	Дозволені інструменти
+	Reason for quarantine:	Причина карантину:
+	The gate did not pass. Give the reason for overriding it:	Контроль якості не пройдено. Вкажіть причину обходу:
+	Activate this skill?	Активувати цей скіл?
+	User folder	Тека користувача
+	Project folder	Тека проєкту
+	Install for Claude Code into:	Встановити для Claude Code в:
+	Skill Manager…	Менеджер скілів…
+skills.error	INSTALL_NOT_APPROVED	Скіл не пройшов контроль якості й не може бути встановлений.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Для цього harness немає перевіреного шляху встановлення; підтримується лише тека скілів Claude Code.
+skills.error	INSTALL_EXISTS	Скіл із такою назвою вже встановлено; він перезаписується лише на явний запит.
+skills.error	INSTALL_PATH_ESCAPE	Ціль встановлення вийшла б за межі дозволеної теки скілів.
+skills.error	INSTALL_HASH_MISMATCH	Вміст відрізняється від перевіреного стану, операцію зупинено.
+skills.error	UNINSTALL_NOT_OURS	CFA4 не встановлював цей скіл, тому не видаляє його.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Встановлена копія залишилася, бо її змінено або неможливо видалити. Перевірте вручну.
+skills.error	SKILL_STILL_INSTALLED	Скіл досі встановлений і не може бути видалений. Спершу видаліть встановлення, вимкніть або помістіть у карантин.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Пробний запуск: скіл {name} було б встановлено в {target} (файлів: {count}, байтів: {bytes}). Нічого не записано.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Пробний запуск: у {target} вже є скіл; він замінюється лише на явний запит.
+skills.install	Install the skill {name} into {target}?	Встановити скіл {name} в {target}?
+skills.install	Installed the skill {name} into {target}.	Скіл {name} встановлено в {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Пробний запуск: скіл {name} було б видалено з {target}. Нічого не записано.
+skills.install	Remove the skill {name} from {target}?	Видалити скіл {name} з {target}?
+skills.install	Removed the skill {name} from {target}.	Скіл {name} видалено з {target}.
+	Exact name	Точна назва
+	Quality gate	Контроль якості
+	Policy version	Версія правил
+	Origin	Походження
+	Coverage	Охоплення
+	New executables	Нові виконувані файли
