@@ -6,11 +6,12 @@ use cfa4_store::testdb::{TestDb, count, setup};
 use cfa4_store::{Store, StoreError, ext};
 use cfa4_tasks::{Class, Priority, QueueConfig, Request};
 use cfa4_workforce::{
-    AdmissionDecision, DirectorIntent, DirectorPlanBundle, DirectorSnapshots, EvidenceState, FrozenWorkPlan, Health, ModelEligibility, OperationType,
-    OrchestrationDirector, OutputContract, PLATFORM_TARGET, PlatformSnapshot, QualityProfile, ResourceProfile, RoutingCandidate, RoutingMode, RunProfile,
-    RuntimeSnapshot, SecuritySnapshot, SkillState, SoftMetrics, Subtask, WorkPlanState, WorkforceRegistry, WorkforceRoleManifest, sha256_hex,
+    ActorKind, AdmissionDecision, ApprovalNeed, DirectorIntent, DirectorPlanBundle, DirectorRunState, DirectorSnapshots, EvidenceState, FailureClass,
+    FailurePolicy, FrozenWorkPlan, Health, HumanDecision, HumanDecisionKind, ModelEligibility, OperationType, OrchestrationDirector, OutputContract,
+    PLATFORM_TARGET, PlatformSnapshot, QualityProfile, ResourceProfile, RoutingCandidate, RoutingMode, RunProfile, RuntimeSnapshot, SecuritySnapshot,
+    SkillState, SoftMetrics, Subtask, SubtaskState, WorkPlanState, WorkforceError, WorkforceRegistry, WorkforceRoleManifest, sha256_hex,
 };
-use cfa4_workforce_store::{FileVerifier, NewRun, OutputRef, RunError, StepPlanner, TaskPlan, WorkforceStore};
+use cfa4_workforce_store::{FileVerifier, NewRun, OutputRef, RunError, RunReport, StepPlanner, StepRecord, TaskPlan, WorkforceStore};
 
 const RUN: &str = "0190a000-0000-7000-8000-000000000001";
 const SECOND: &str = "0190a000-0000-7000-8000-000000000002";
@@ -419,4 +420,285 @@ fn the_file_verifier_stays_inside_its_root() {
     ] {
         assert!(!verifier.matches(&bad), "{bad:?}");
     }
+}
+
+// W3: failures, independent branches, cancel, pause and a person's decisions (V6, V7, V12–V16, V21).
+
+/// A step of a hand-built plan: id, dependencies, alternate, needs approval.
+type Spec = (&'static str, &'static [&'static str], Option<&'static str>, bool);
+
+fn plan_of(specs: &[Spec]) -> DirectorPlanBundle {
+    let registry = registry_for(&[("au-1", "audio", "audio.cleanup", "audio.clean")]);
+    let mut bundle = OrchestrationDirector::new().plan(&intent(&["audio"], &["audio.cleanup"]), &registry, &DirectorSnapshots::default()).expect("plan");
+    let mut plan = bundle.frozen.as_ref().expect("frozen").plan().clone();
+    let template = plan.subtasks.iter().find(|s| s.id == "domain-step").expect("step").clone();
+    let binding = bundle.bindings.iter().find(|b| b.subtask_id == "domain-step").expect("binding").clone();
+    plan.subtasks.clear();
+    bundle.bindings.clear();
+    for (id, depends_on, alternate, approval) in specs {
+        let mut step = template.clone();
+        step.id = (*id).to_owned();
+        step.depends_on = depends_on.iter().map(|d| (*d).to_owned()).collect();
+        step.idempotency_key = Some(sha256_hex(id.as_bytes()));
+        step.failure_policy = match alternate {
+            Some(other) => FailurePolicy::Alternate { subtask_id: (*other).to_owned() },
+            None => FailurePolicy::Stop,
+        };
+        step.approval = if *approval { ApprovalNeed::Required } else { ApprovalNeed::None };
+        plan.subtasks.push(step);
+        let mut bound = binding.clone();
+        bound.subtask_id = (*id).to_owned();
+        bound.decision.subtask_id = (*id).to_owned();
+        bound.decision = bound.decision.seal().expect("seal");
+        bundle.bindings.push(bound);
+    }
+    plan.pin_digests().expect("pin");
+    let frozen = FrozenWorkPlan::freeze(plan).expect("freeze");
+    bundle.graph_digest = Some(frozen.graph_digest().to_owned());
+    bundle.capability_digest = Some(frozen.capability_digest().to_owned());
+    bundle.policy_digest = Some(frozen.policy_digest().to_owned());
+    bundle.blockers.clear();
+    bundle.frozen = Some(frozen);
+    bundle
+}
+
+/// `a` → `b`, and `c` on its own.
+const BRANCHES: &[Spec] = &[("a", &[], None, false), ("b", &["a"], None, false), ("c", &[], None, false)];
+
+async fn start(wf: &WorkforceStore, files: &Files, specs: &[Spec]) -> RunReport {
+    let bundle = plan_of(specs);
+    wf.create_run(&NewRun {
+        run_id: RUN,
+        bundle: &bundle,
+        profile: &RunProfile::default(),
+        project_id: "proj-1",
+        created_by: "tester",
+        correlation_id: "corr-1",
+    })
+    .await
+    .expect("create");
+    advance(wf, files).await
+}
+
+async fn advance(wf: &WorkforceStore, files: &Files) -> RunReport {
+    wf.advance(RUN, &SAFE, &files.verifier(), NOW).await.expect("advance")
+}
+
+/// The current attempt of a step.
+async fn current(wf: &WorkforceStore, step_id: &str) -> Option<StepRecord> {
+    wf.steps(RUN).await.expect("steps").into_iter().find(|s| s.step_id == step_id && s.superseded_by.is_none())
+}
+
+async fn succeed(wf: &WorkforceStore, store: &Store, files: &Files, step_id: &str) {
+    let step = current(wf, step_id).await.expect("attempted");
+    let output = files.write(&format!("{step_id}-{}.out", step.attempt), step_id);
+    wf.record_output(RUN, step_id, step.attempt, &output).await.expect("record");
+    set_task(store, &step.task_id, "succeeded").await;
+}
+
+async fn fail(wf: &WorkforceStore, store: &Store, step_id: &str, class: Option<FailureClass>) {
+    let step = current(wf, step_id).await.expect("attempted");
+    if let Some(class) = class {
+        wf.record_failure(RUN, step_id, step.attempt, class, "test", "").await.expect("record failure");
+    }
+    set_task(store, &step.task_id, "failed").await;
+}
+
+fn state_of(run: &DirectorRunState, id: &str) -> SubtaskState {
+    run.subtasks.get(id).cloned().expect("step")
+}
+
+fn decision(actor: ActorKind, kind: HumanDecisionKind) -> HumanDecision {
+    HumanDecision {
+        actor,
+        decision: kind,
+        decided_by: "istvan".into(),
+        reason: "test".into(),
+        decided_at: "2026-12-30T00:00:00Z".into(),
+        policy_version: "cfa4.competency-router.policy/v1".into(),
+    }
+}
+
+#[tokio::test]
+async fn v7_v21_a_failed_branch_skips_its_dependents_and_the_others_finish() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v7");
+    let wf = workforce(&store);
+    assert_eq!(start(&wf, &files, BRANCHES).await.submitted.len(), 2);
+    fail(&wf, &store, "a", None).await;
+    let report = advance(&wf, &files).await;
+    assert!(matches!(report.state, WorkPlanState::Waiting { .. }), "c still runs: {report:?}");
+    succeed(&wf, &store, &files, "c").await;
+    assert_eq!(advance(&wf, &files).await.state, WorkPlanState::Failed);
+    let run = wf.run_state(RUN).await.expect("state");
+    assert_eq!(state_of(&run, "b"), SubtaskState::Skipped);
+    assert_eq!(state_of(&run, "c"), SubtaskState::Succeeded);
+    assert!(current(&wf, "c").await.expect("c").output.is_some(), "the partial result stays");
+    assert_eq!(current(&wf, "a").await.expect("a").failure_class, Some(FailureClass::Internal));
+}
+
+#[tokio::test]
+async fn a_successful_alternate_stands_in_for_the_failed_step() {
+    const PLAN: &[Spec] = &[("a", &[], Some("spare"), false), ("b", &["a"], None, false), ("spare", &[], None, false)];
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("alternate");
+    let wf = workforce(&store);
+    assert_eq!(start(&wf, &files, PLAN).await.submitted.len(), 1, "the reserve waits");
+    fail(&wf, &store, "a", None).await;
+    assert_eq!(advance(&wf, &files).await.submitted.len(), 1);
+    succeed(&wf, &store, &files, "spare").await;
+    advance(&wf, &files).await;
+    succeed(&wf, &store, &files, "b").await;
+    assert_eq!(advance(&wf, &files).await.state, WorkPlanState::Succeeded);
+}
+
+#[tokio::test]
+async fn an_unused_alternate_is_skipped_and_the_run_succeeds() {
+    const PLAN: &[Spec] = &[("a", &[], Some("spare"), false), ("spare", &[], None, false)];
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("unused");
+    let wf = workforce(&store);
+    start(&wf, &files, PLAN).await;
+    succeed(&wf, &store, &files, "a").await;
+    assert_eq!(advance(&wf, &files).await.state, WorkPlanState::Succeeded);
+    assert_eq!(state_of(&wf.run_state(RUN).await.expect("state"), "spare"), SubtaskState::Skipped);
+}
+
+#[tokio::test]
+async fn v12_only_a_transient_failure_of_a_repeatable_step_is_retried() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v12");
+    let wf = workforce(&store);
+    start(&wf, &files, BRANCHES).await;
+    fail(&wf, &store, "a", Some(FailureClass::TransientInfra)).await;
+    fail(&wf, &store, "c", Some(FailureClass::InvalidInput)).await;
+    let report = advance(&wf, &files).await;
+    assert_eq!(report.submitted.len(), 1, "{report:?}");
+    assert_eq!(current(&wf, "a").await.expect("a").attempt, 2);
+    assert_eq!(current(&wf, "c").await.expect("c").attempt, 1);
+    let delayed = format!("SELECT count(*) FROM tasks.task WHERE id = '{}' AND doc::text LIKE '%{}%'", report.submitted[0], NOW + 2_000);
+    assert_eq!(count(&store, &delayed).await, 1, "the retry waits two seconds");
+    // the matrix gives a deterministic step three attempts
+    fail(&wf, &store, "a", Some(FailureClass::TransientInfra)).await;
+    advance(&wf, &files).await;
+    fail(&wf, &store, "a", Some(FailureClass::TransientInfra)).await;
+    assert_eq!(advance(&wf, &files).await.state, WorkPlanState::Failed);
+    assert_eq!(current(&wf, "a").await.expect("a").attempt, 3);
+}
+
+#[tokio::test]
+async fn v13_a_timeout_is_retried_without_side_effects_and_reconciled_with_them() {
+    const PLAN: &[Spec] = &[("a", &[], None, false)];
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v13");
+    let wf = workforce(&store);
+    start(&wf, &files, PLAN).await;
+    fail(&wf, &store, "a", Some(FailureClass::Timeout)).await;
+    assert_eq!(advance(&wf, &files).await.submitted.len(), 1);
+    fail(&wf, &store, "a", Some(FailureClass::Timeout)).await;
+    let report = wf.advance(RUN, &Planner(OperationType::ExternalWrite), &files.verifier(), NOW).await.expect("advance");
+    assert_eq!(report.state, WorkPlanState::RequiresReconciliation);
+    assert!(report.submitted.is_empty());
+}
+
+#[tokio::test]
+async fn v14_cancel_stops_the_tasks_keeps_the_results_and_is_final() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v14");
+    let wf = workforce(&store);
+    start(&wf, &files, BRANCHES).await;
+    succeed(&wf, &store, &files, "c").await;
+    let report = wf.cancel(RUN, &SAFE, &files.verifier(), NOW).await.expect("cancel");
+    assert_eq!(report.state, WorkPlanState::Cancelled, "{report:?}");
+    let run = wf.run_state(RUN).await.expect("state");
+    assert_eq!(state_of(&run, "a"), SubtaskState::Cancelled);
+    assert_eq!(state_of(&run, "b"), SubtaskState::Cancelled);
+    assert_eq!(state_of(&run, "c"), SubtaskState::Succeeded);
+    assert_eq!(count(&store, "SELECT count(*) FROM tasks.task WHERE state NOT IN ('cancelled', 'succeeded')").await, 0);
+    assert!(matches!(wf.unpause(RUN, NOW).await, Err(RunError::Refused(_))));
+    assert!(matches!(wf.rerun(RUN, "a", &SAFE, true, NOW).await, Err(RunError::Refused(_))));
+    assert!(advance(&wf, &files).await.submitted.is_empty());
+}
+
+#[tokio::test]
+async fn v15_a_paused_run_dispatches_nothing_until_it_is_unpaused() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v15");
+    let wf = workforce(&store);
+    start(&wf, &files, BRANCHES).await;
+    assert!(wf.pause(RUN, NOW).await.expect("pause").is_empty());
+    // a step that was already running when the pause came still finishes
+    succeed(&wf, &store, &files, "a").await;
+    let c = current(&wf, "c").await.expect("c").task_id;
+    assert_eq!(count(&store, &format!("SELECT count(*) FROM tasks.task WHERE id = '{c}' AND state = 'paused'")).await, 1);
+    let report = advance(&wf, &files).await;
+    assert!(report.submitted.is_empty(), "{report:?}");
+    assert_eq!(current(&wf, "a").await.expect("a").state, "SUCCEEDED", "finished work is still recorded");
+    wf.unpause(RUN, NOW).await.expect("unpause");
+    assert_eq!(advance(&wf, &files).await.submitted.len(), 1, "b starts now");
+    assert_eq!(count(&store, &format!("SELECT count(*) FROM tasks.task WHERE id = '{c}' AND state = 'paused'")).await, 0);
+}
+
+#[tokio::test]
+async fn v16_only_a_person_passes_an_approval() {
+    const PLAN: &[Spec] = &[("a", &[], None, true), ("b", &["a"], None, false)];
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v16");
+    let wf = workforce(&store);
+    let report = start(&wf, &files, PLAN).await;
+    assert!(report.submitted.is_empty() && report.gates.len() == 1, "{report:?}");
+    for actor in [ActorKind::Cli, ActorKind::Mcp, ActorKind::Automation, ActorKind::Agent] {
+        let refused = wf.resolve_gate(RUN, "a", &decision(actor, HumanDecisionKind::Approved)).await;
+        assert!(matches!(refused, Err(RunError::Workforce(WorkforceError::HumanOnly(_)))), "{refused:?}");
+    }
+    assert!(advance(&wf, &files).await.submitted.is_empty());
+    wf.resolve_gate(RUN, "a", &decision(ActorKind::Human, HumanDecisionKind::Approved)).await.expect("approve");
+    assert_eq!(advance(&wf, &files).await.submitted.len(), 1);
+    assert_eq!(count(&store, "SELECT count(*) FROM tasks.outbox WHERE subject = 'cfa4.execution.workplan.decision'").await, 1);
+}
+
+#[tokio::test]
+async fn a_rejected_approval_fails_the_step() {
+    const PLAN: &[Spec] = &[("a", &[], None, true), ("b", &["a"], None, false)];
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("reject");
+    let wf = workforce(&store);
+    start(&wf, &files, PLAN).await;
+    wf.resolve_gate(RUN, "a", &decision(ActorKind::Human, HumanDecisionKind::Rejected)).await.expect("reject");
+    assert_eq!(wf.run_state(RUN).await.expect("state").instance.state, WorkPlanState::Failed);
+    assert_eq!(tasks(&store).await, 0);
+}
+
+#[tokio::test]
+async fn v6_only_the_affected_steps_run_again() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v6");
+    let wf = workforce(&store);
+    start(&wf, &files, BRANCHES).await;
+    succeed(&wf, &store, &files, "a").await;
+    succeed(&wf, &store, &files, "c").await;
+    advance(&wf, &files).await;
+    succeed(&wf, &store, &files, "b").await;
+    assert_eq!(advance(&wf, &files).await.state, WorkPlanState::Succeeded);
+
+    let refused = wf.rerun(RUN, "a", &Planner(OperationType::ExternalWrite), false, NOW).await;
+    assert!(matches!(refused, Err(RunError::Refused(_))), "{refused:?}");
+    assert_eq!(wf.rerun(RUN, "a", &SAFE, false, NOW).await.expect("rerun"), vec!["a".to_owned(), "b".to_owned()]);
+    assert_eq!(advance(&wf, &files).await.submitted.len(), 1);
+    succeed(&wf, &store, &files, "a").await;
+    advance(&wf, &files).await;
+    succeed(&wf, &store, &files, "b").await;
+    assert_eq!(advance(&wf, &files).await.state, WorkPlanState::Succeeded);
+    assert_eq!(current(&wf, "a").await.expect("a").attempt, 2);
+    assert_eq!(current(&wf, "c").await.expect("c").attempt, 1, "the other branch keeps its result");
+
+    let before = current(&wf, "c").await.expect("c").input_digest;
+    let params = serde_json::json!({ "gain": 2 });
+    let by_tool = wf.override_step(RUN, "c", &params, &SAFE, &decision(ActorKind::Mcp, HumanDecisionKind::Approved), NOW).await;
+    assert!(by_tool.is_err());
+    wf.override_step(RUN, "c", &params, &SAFE, &decision(ActorKind::Human, HumanDecisionKind::Approved), NOW).await.expect("override");
+    advance(&wf, &files).await;
+    let changed = current(&wf, "c").await.expect("c");
+    assert_eq!(changed.override_params, Some(params));
+    assert_ne!(changed.input_digest, before);
 }

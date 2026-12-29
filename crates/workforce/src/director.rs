@@ -13,7 +13,7 @@ use crate::decision::{DecisionRecord, RoutingMode, RoutingOutcome};
 use crate::digest::{digest_of, sha256_hex};
 use crate::error::WorkforceError;
 use crate::event::{EVENT_SCHEMA_ID, EVENT_VERSION, WorkforceEventEnvelope};
-use crate::human::{ActorKind, FailurePolicy, HumanDecision, HumanDecisionKind};
+use crate::human::{ActorKind, FailurePolicy, HumanDecision, HumanDecisionKind, satisfy_human_gate};
 use crate::limits::{MAX_ID_CHARS, MAX_LIST, MAX_TEXT_CHARS};
 use crate::ports::{
     DelegatedAiJobRequest, DelegatedTaskRequest, DelegationAck, DelegationStatus, DirectorPorts, HumanApprovalPort, HumanGateRequest, MAX_HANDOFF_DEPTH,
@@ -157,6 +157,9 @@ pub struct DirectorRunState {
     pub evidence_refs: Vec<String>,
     pub events: Vec<WorkforceEventEnvelope>,
     pub last_causation_id: String,
+    /// Action steps whose required approval a person has given.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub approved: BTreeSet<String>,
 }
 
 /// Result of dispatching currently ready steps.
@@ -356,6 +359,7 @@ impl OrchestrationDirector {
             evidence_refs: Vec::new(),
             events: Vec::new(),
             last_causation_id: correlation_id.to_owned(),
+            approved: BTreeSet::new(),
         })
     }
 
@@ -380,10 +384,9 @@ impl OrchestrationDirector {
         let mut acks = Vec::new();
         let mut skipped = Vec::new();
         let mut blockers = plan_bundle.blockers.clone();
-        let mut wait_reason = WaitReason::ExternalEvent;
-
         let mut seen_this_dispatch = HashSet::new();
         loop {
+            settle(frozen, &mut run_state);
             let ready: Vec<String> = ready_steps(frozen, &run_state).into_iter().filter(|id| seen_this_dispatch.insert(id.clone())).collect();
             if ready.is_empty() {
                 break;
@@ -407,13 +410,11 @@ impl OrchestrationDirector {
                         };
                         ports.human.register_gate(&gate)?;
                         mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::Approval })?;
-                        wait_reason = WaitReason::Approval;
                         emit_event(&mut run_state, frozen, Some(&step_id), "workforce.human_gate.registered", json!({ "gate_id": gate.gate_id }))?;
                         continue;
                     }
                     NodeType::WaitEvent | NodeType::Condition | NodeType::Decision => {
                         mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::ExternalEvent })?;
-                        wait_reason = WaitReason::ExternalEvent;
                         continue;
                     }
                     NodeType::Action => {}
@@ -423,7 +424,7 @@ impl OrchestrationDirector {
                 let binding = plan_bundle.bindings.iter().find(|b| b.subtask_id == step_id).ok_or(WorkforceError::Field("binding"))?;
                 match &binding.decision.outcome {
                     RoutingOutcome::Selected { selected } => {
-                        if matches!(subtask.approval, ApprovalNeed::Required) || subtask.human_only {
+                        if (matches!(subtask.approval, ApprovalNeed::Required) || subtask.human_only) && !run_state.approved.contains(&step_id) {
                             let gate = HumanGateRequest {
                                 gate_id: format!("gate-{}", subtask.id),
                                 workplan_id: frozen.plan().workplan_id.clone(),
@@ -435,7 +436,6 @@ impl OrchestrationDirector {
                             };
                             ports.human.register_gate(&gate)?;
                             mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::Approval })?;
-                            wait_reason = WaitReason::Approval;
                             continue;
                         }
                         let key = subtask.idempotency_key.clone().ok_or(WorkforceError::Idempotency)?;
@@ -487,11 +487,9 @@ impl OrchestrationDirector {
                         match ack.status {
                             DelegationStatus::Accepted => {
                                 mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::ExternalEvent })?;
-                                wait_reason = WaitReason::ExternalEvent;
                             }
                             DelegationStatus::WaitingAdmission => {
                                 mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::ResourceLease })?;
-                                wait_reason = WaitReason::ResourceLease;
                             }
                             DelegationStatus::Rejected => {
                                 mark(&mut run_state, &step_id, SubtaskState::Failed)?;
@@ -517,7 +515,6 @@ impl OrchestrationDirector {
                     }
                     RoutingOutcome::WaitForResourceAdmission { reason } => {
                         mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::ResourceLease })?;
-                        wait_reason = WaitReason::ResourceLease;
                         blockers.push(DirectorBlocker {
                             subtask_id: step_id.clone(),
                             outcome: "wait_for_resource_admission".to_owned(),
@@ -526,7 +523,6 @@ impl OrchestrationDirector {
                     }
                     RoutingOutcome::UserDecisionRequired { reason, .. } => {
                         mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::UserInput })?;
-                        wait_reason = WaitReason::UserInput;
                         blockers.push(DirectorBlocker { subtask_id: step_id.clone(), outcome: "user_decision_required".to_owned(), reason: reason.clone() });
                     }
                     RoutingOutcome::HumanApprovalRequired { reason, .. } => {
@@ -541,7 +537,6 @@ impl OrchestrationDirector {
                         };
                         ports.human.register_gate(&gate)?;
                         mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::Approval })?;
-                        wait_reason = WaitReason::Approval;
                         blockers.push(DirectorBlocker { subtask_id: step_id.clone(), outcome: "human_approval_required".to_owned(), reason: reason.clone() });
                     }
                     RoutingOutcome::Blocked { reason_code, explanation } => {
@@ -553,7 +548,6 @@ impl OrchestrationDirector {
                     }
                     RoutingOutcome::Escalation { .. } => {
                         mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::UserInput })?;
-                        wait_reason = WaitReason::UserInput;
                         blockers.push(DirectorBlocker {
                             subtask_id: step_id.clone(),
                             outcome: "escalation".to_owned(),
@@ -564,12 +558,9 @@ impl OrchestrationDirector {
             }
         }
 
-        if all_succeeded(frozen, &run_state) {
-            run_state.instance.transition(WorkPlanState::Succeeded)?;
-        } else if any_failed(&run_state) {
-            run_state.instance.transition(WorkPlanState::Failed)?;
-        } else if matches!(run_state.instance.state, WorkPlanState::Running) {
-            run_state.instance.wait(wait_reason)?;
+        if !conclude(frozen, &mut run_state)? && matches!(run_state.instance.state, WorkPlanState::Running) {
+            let reason = wait_reason(&run_state);
+            run_state.instance.wait(reason)?;
         }
 
         Ok(DispatchReport { state: run_state, acks, skipped_idempotent: skipped, blockers })
@@ -618,25 +609,63 @@ impl OrchestrationDirector {
         if completion_event.succeeded {
             mark(&mut run_state, &completion_event.subtask_id, SubtaskState::Succeeded)?;
         } else {
-            let policy = find_subtask(frozen, &completion_event.subtask_id)?.failure_policy.clone();
             mark(&mut run_state, &completion_event.subtask_id, SubtaskState::Failed)?;
-            match policy {
-                FailurePolicy::Stop => {
-                    run_state.instance.transition(WorkPlanState::Failed)?;
-                    return Ok(ResumeOutcome::Failed { state: run_state });
-                }
-                FailurePolicy::Alternate { subtask_id } => {
-                    mark(&mut run_state, &subtask_id, SubtaskState::Ready)?;
-                }
-            }
         }
         emit_event(&mut run_state, frozen, Some(&completion_event.subtask_id), "workforce.step.completed", json!({ "succeeded": completion_event.succeeded }))?;
-        if all_succeeded(frozen, &run_state) {
-            run_state.instance.transition(WorkPlanState::Succeeded)?;
-            return Ok(ResumeOutcome::Completed { state: run_state });
+        if conclude(frozen, &mut run_state)? {
+            return Ok(if run_state.instance.state == WorkPlanState::Succeeded {
+                ResumeOutcome::Completed { state: run_state }
+            } else {
+                ResumeOutcome::Failed { state: run_state }
+            });
         }
         let next_ready = ready_steps(frozen, &run_state);
         Ok(ResumeOutcome::Resumed { state: run_state, next_ready })
+    }
+
+    /// Applies a person's decision to a step that waits for approval (R5.12: humans only).
+    /// Dispatching what became ready is the caller's next call.
+    pub fn apply_gate_decision(
+        &self,
+        mut run_state: DirectorRunState,
+        plan_bundle: &DirectorPlanBundle,
+        step_id: &str,
+        decision: &HumanDecision,
+    ) -> Result<DirectorRunState, WorkforceError> {
+        let kind = satisfy_human_gate(decision)?;
+        check_text("human_gate.decided_by", &decision.decided_by)?;
+        let frozen = plan_bundle.frozen.as_ref().ok_or(WorkforceError::Field("frozen"))?;
+        let subtask = find_subtask(frozen, step_id)?;
+        if !matches!(run_state.subtasks.get(step_id), Some(SubtaskState::Waiting { reason: WaitReason::Approval })) {
+            return Err(WorkforceError::InvalidTransition);
+        }
+        if matches!(run_state.instance.state, WorkPlanState::Waiting { .. }) {
+            run_state.instance.transition(WorkPlanState::Running)?;
+        } else if !matches!(run_state.instance.state, WorkPlanState::Running) {
+            return Err(WorkforceError::InvalidTransition);
+        }
+        if kind != HumanDecisionKind::Approved {
+            mark(&mut run_state, step_id, SubtaskState::Failed)?;
+        } else if matches!(subtask.node_type, NodeType::HumanGate) {
+            mark(&mut run_state, step_id, SubtaskState::Succeeded)?;
+        } else {
+            // approval cannot stand in for a provider the router did not select
+            let selected = plan_bundle.bindings.iter().any(|b| b.subtask_id == step_id && matches!(b.decision.outcome, RoutingOutcome::Selected { .. }));
+            if !selected {
+                return Err(WorkforceError::Field("binding"));
+            }
+            run_state.approved.insert(step_id.to_owned());
+            mark(&mut run_state, step_id, SubtaskState::Pending)?;
+        }
+        emit_event(
+            &mut run_state,
+            frozen,
+            Some(step_id),
+            "workforce.human_gate.resolved",
+            json!({ "decision": kind, "decided_by": decision.decided_by, "decided_at": decision.decided_at, "policy_version": decision.policy_version }),
+        )?;
+        conclude(frozen, &mut run_state)?;
+        Ok(run_state)
     }
 
     /// Resolves a registered human gate. Director/agent actors are rejected.
@@ -976,12 +1005,98 @@ fn ready_steps(frozen: &FrozenWorkPlan, run: &DirectorRunState) -> Vec<String> {
         if !matches!(state, Some(SubtaskState::Pending) | Some(SubtaskState::Ready) | None) {
             continue;
         }
-        let deps_ok = subtask.depends_on.iter().all(|dep| matches!(run.subtasks.get(dep), Some(SubtaskState::Succeeded)));
-        if deps_ok {
+        let deps_ok = subtask.depends_on.iter().all(|dep| satisfied(frozen, run, dep));
+        // a reserve step starts only when a step it stands in for has failed
+        let mut reserved_for = primaries(frozen, &subtask.id).peekable();
+        let wanted = reserved_for.peek().is_none() || reserved_for.any(|p| matches!(run.subtasks.get(&p.id), Some(SubtaskState::Failed)));
+        if deps_ok && wanted {
             ready.push(subtask.id.clone());
         }
     }
     ready
+}
+
+/// The steps that name `id` as their alternate.
+fn primaries<'a>(frozen: &'a FrozenWorkPlan, id: &'a str) -> impl Iterator<Item = &'a Subtask> {
+    frozen.plan().subtasks.iter().filter(move |s| matches!(&s.failure_policy, FailurePolicy::Alternate { subtask_id } if subtask_id == id))
+}
+
+/// The state of `id`, or of the alternate that took over after it failed. The hop bound ends a
+/// circle of alternates.
+fn effective_state<'a>(frozen: &'a FrozenWorkPlan, run: &'a DirectorRunState, id: &'a str) -> Option<&'a SubtaskState> {
+    let mut current = id;
+    for _ in 0..=frozen.plan().subtasks.len() {
+        let state = run.subtasks.get(current);
+        if !matches!(state, Some(SubtaskState::Failed)) {
+            return state;
+        }
+        match frozen.plan().subtasks.iter().find(|s| s.id == current).map(|s| &s.failure_policy) {
+            Some(FailurePolicy::Alternate { subtask_id }) => current = subtask_id,
+            _ => return state,
+        }
+    }
+    Some(&SubtaskState::Failed)
+}
+
+fn satisfied(frozen: &FrozenWorkPlan, run: &DirectorRunState, id: &str) -> bool {
+    matches!(effective_state(frozen, run, id), Some(SubtaskState::Succeeded))
+}
+
+/// Skips what can no longer run: dependents of a final failure and reserves nobody needs.
+/// Independent branches are left alone (plan 7.2).
+fn settle(frozen: &FrozenWorkPlan, run: &mut DirectorRunState) {
+    loop {
+        let skip: Vec<String> = frozen
+            .plan()
+            .subtasks
+            .iter()
+            .filter(|s| matches!(run.subtasks.get(&s.id), Some(SubtaskState::Pending | SubtaskState::Ready)))
+            .filter(|s| {
+                let dead = s
+                    .depends_on
+                    .iter()
+                    .any(|d| matches!(effective_state(frozen, run, d), Some(SubtaskState::Failed | SubtaskState::Skipped | SubtaskState::Cancelled)));
+                let mut reserved_for = primaries(frozen, &s.id).peekable();
+                let unused = reserved_for.peek().is_some()
+                    && reserved_for.all(|p| matches!(run.subtasks.get(&p.id), Some(SubtaskState::Succeeded | SubtaskState::Skipped | SubtaskState::Cancelled)));
+                dead || unused
+            })
+            .map(|s| s.id.clone())
+            .collect();
+        if skip.is_empty() {
+            return;
+        }
+        for id in skip {
+            run.subtasks.insert(id, SubtaskState::Skipped);
+        }
+    }
+}
+
+/// Ends the run once no step can start, runs or waits. True when it ended.
+fn conclude(frozen: &FrozenWorkPlan, run: &mut DirectorRunState) -> Result<bool, WorkforceError> {
+    settle(frozen, run);
+    let terminal =
+        |id: &str| matches!(run.subtasks.get(id), Some(SubtaskState::Succeeded | SubtaskState::Failed | SubtaskState::Skipped | SubtaskState::Cancelled));
+    // an untouched reserve behind a failed step is still to come
+    if !frozen.plan().subtasks.iter().all(|s| terminal(&s.id)) {
+        return Ok(false);
+    }
+    let succeeded = frozen.plan().subtasks.iter().all(|s| {
+        satisfied(frozen, run, &s.id)
+            || (matches!(run.subtasks.get(&s.id), Some(SubtaskState::Skipped))
+                && primaries(frozen, &s.id).next().is_some()
+                && primaries(frozen, &s.id).all(|p| matches!(run.subtasks.get(&p.id), Some(SubtaskState::Succeeded))))
+    });
+    run.instance.transition(if succeeded { WorkPlanState::Succeeded } else { WorkPlanState::Failed })?;
+    Ok(true)
+}
+
+/// What the run waits for, from its steps: a person first, then resources.
+fn wait_reason(run: &DirectorRunState) -> WaitReason {
+    [WaitReason::Approval, WaitReason::UserInput, WaitReason::ResourceLease]
+        .into_iter()
+        .find(|reason| run.subtasks.values().any(|s| matches!(s, SubtaskState::Waiting { reason: r } if r == reason)))
+        .unwrap_or(WaitReason::ExternalEvent)
 }
 
 fn find_subtask<'a>(frozen: &'a FrozenWorkPlan, id: &str) -> Result<&'a Subtask, WorkforceError> {
@@ -994,14 +1109,6 @@ fn mark(run: &mut DirectorRunState, id: &str, state: SubtaskState) -> Result<(),
     }
     run.subtasks.insert(id.to_owned(), state);
     Ok(())
-}
-
-fn all_succeeded(frozen: &FrozenWorkPlan, run: &DirectorRunState) -> bool {
-    frozen.plan().subtasks.iter().all(|s| matches!(run.subtasks.get(&s.id), Some(SubtaskState::Succeeded)))
-}
-
-fn any_failed(run: &DirectorRunState) -> bool {
-    run.subtasks.values().any(|s| matches!(s, SubtaskState::Failed))
 }
 
 fn emit_event(
