@@ -2952,9 +2952,13 @@ dependencies = [
 name = "cfa4-recon"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-workers",
+ "cfa4-sandbox",
  "cfa4-spatial-model",
  "cfa4-time",
+ "image",
  "proptest",
+ "rustix 1.1.7",
  "serde",
  "serde_json",
  "sha2",

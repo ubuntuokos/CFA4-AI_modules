@@ -248,7 +248,7 @@ fn each<T>(at: &str, items: &[T], check: impl Fn(&T) -> Check) -> Result<(), Rec
     items.iter().enumerate().try_for_each(|(i, item)| check(item).map_err(|why| ReconError::invalid(format!("{at}[{i}]"), why)))
 }
 
-fn text(s: &str) -> Check {
+pub(crate) fn text(s: &str) -> Check {
     if s.is_empty() || s.len() > MAX_TEXT || s.chars().any(char::is_control) { Err("a text is empty, too long or has control characters") } else { Ok(()) }
 }
 
@@ -260,7 +260,7 @@ fn sha256(s: &str) -> Check {
     if s.len() == 64 && s.bytes().all(lower_hex) { Ok(()) } else { Err("not a lowercase hex SHA-256") }
 }
 
-fn uuid(s: &str) -> Check {
+pub(crate) fn uuid(s: &str) -> Check {
     let shape = s.len() == 36 && s.bytes().enumerate().all(|(i, b)| if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { lower_hex(b) });
     if shape && s.bytes().any(|b| b != b'0' && b != b'-') { Ok(()) } else { Err("not a lowercase hyphenated UUID") }
 }
