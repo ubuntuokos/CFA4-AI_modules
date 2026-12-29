@@ -212,15 +212,23 @@ class ScreenplayPanel(QWidget):
         return answer == QMessageBox.StandardButton.Yes
 
     # ----- engine and program -----
-    def _call(self, method: str, params: dict[str, Any], done: Callable[[dict[str, Any]], None]) -> None:
-        generation = self._generation
+    def _call(
+        self,
+        method: str,
+        params: dict[str, Any],
+        done: Callable[[dict[str, Any]], None],
+        *,
+        any_selection: bool = False,
+    ) -> None:
+        """``any_selection``: the reply is used even if another screenplay was opened meanwhile."""
+        generation = None if any_selection else self._generation
 
         def reply(result: Any, _binary: bytes | None = None) -> None:
-            if generation == self._generation and isinstance(result, dict):
+            if generation in (None, self._generation) and isinstance(result, dict):
                 done(result)
 
         def failed(message: str) -> None:
-            if generation == self._generation:
+            if generation in (None, self._generation):
                 self._show(message, error=True)
 
         self._host.engine.call(method, params, reply, failed)
@@ -263,7 +271,7 @@ class ScreenplayPanel(QWidget):
                 self.stories.addItem(str(row.get("storyId", "")))
             self.stories.setCurrentIndex(self.stories.findText(self.story))
 
-        self._call("story.screenplay.list", {}, listed)
+        self._call("story.screenplay.list", {}, listed, any_selection=True)
 
     def _story_chosen(self, _index: int) -> None:
         chosen = self.stories.currentText()

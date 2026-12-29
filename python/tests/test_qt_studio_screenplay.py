@@ -19,6 +19,7 @@ pytest.importorskip("PySide6")
 
 from cfa4_qt.studios.screenplay import program  # noqa: E402
 from cfa4_qt.studios.screenplay.panel import ScreenplayPanel, story_id  # noqa: E402
+from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 pytestmark = pytest.mark.skipif(program.locate() is None, reason="cfa4-screenplay is not built")
@@ -40,7 +41,12 @@ class Engine:
     def call(
         self, method: str, params: dict[str, Any], on_reply: Callable[..., None], on_error: Callable[[str], None]
     ) -> None:
-        p = copy.deepcopy(params)
+        sent = copy.deepcopy(params)
+        QTimer.singleShot(0, lambda: self._answer(method, sent, on_reply, on_error))
+
+    def _answer(
+        self, method: str, p: dict[str, Any], on_reply: Callable[..., None], on_error: Callable[[str], None]
+    ) -> None:
         story = p.get("storyId", "")
         rev = {"revision": 1, "contentHash": p.get("contentHash"), "doc": p.get("doc")}
         if method == "story.screenplay.list":
@@ -102,6 +108,7 @@ def test_create_edit_branch_and_export(app: QApplication, tmp_path: Any) -> None
     assert (panel.story, panel.branch, panel.head) == ("Elso-proba", "main", 1)
     assert "Title: Első próba" in panel.editor.toPlainText()
     assert not panel.dirty and not panel.save_button.isEnabled()
+    assert panel.stories.currentText() == "Elso-proba"  # listed although it was opened meanwhile
 
     panel.editor.appendPlainText("\nEXT. KERT - ESTE\n\nCsend.\n")
     assert panel.save_button.isEnabled()
