@@ -83,6 +83,11 @@ fn slovenian_text_to_audio() {
     synthesize("sl-si-artur-medium", r#"{"text":"Dne 5. decembra ob 14:30 stane 3 evre, torej 25%."}"#, 2.0);
 }
 
+#[test]
+fn estonian_text_to_audio() {
+    synthesize("et-ee-news-medium", r#"{"text":"5. detsembril kell 14:30, see maksab 3 eurot, ehk 25%."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");

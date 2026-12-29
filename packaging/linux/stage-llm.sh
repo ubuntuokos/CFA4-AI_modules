@@ -61,9 +61,10 @@ export LC_ALL=C TZ=UTC SOURCE_DATE_EPOCH="$epoch"
 version="$(grep -m1 '^version *=' "$root/Cargo.toml" | sed 's/.*"\(.*\)".*/\1/')"
 [[ -n "$version" ]] || fail "cannot find the workspace version"
 stage="$out/stage"
-mkdir -p "$stage/usr/lib/cfa4/ai" "$stage/usr/share/doc/cfa4-llm" "$stage/$lib" "$stage/$doc"
+mkdir -p "$stage/usr/lib/cfa4/ai" "$stage/usr/share/cfa4/workers" "$stage/usr/share/doc/cfa4-llm" "$stage/$lib" "$stage/$doc"
 install -m755 "$worker" "$stage/usr/lib/cfa4/ai/cfa4-llm-worker"
 strip "$stage/usr/lib/cfa4/ai/cfa4-llm-worker" 2>/dev/null || true
+install -m644 "$root/packaging/linux/workers/llm-llamacpp.toml" "$stage/usr/share/cfa4/workers/"
 cp -a "$engine/$lib/." "$stage/$lib/"
 cp -a "$engine/$doc/." "$stage/$doc/"
 
