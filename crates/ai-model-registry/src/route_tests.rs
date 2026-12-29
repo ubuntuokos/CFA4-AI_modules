@@ -235,3 +235,42 @@ validated = { device = "x", date = "2026-11-07", profile = "ajanlott" }
     assert_eq!(at(None).ram_bytes, Some(3000 * MIB));
     assert_eq!(at(None).tolerance.map(|t| t.value), Some(45.0));
 }
+
+/// The shipped language model manifest (CFA4-DEV-OPENSET-LLM-002 H5) parses and runs on the
+/// smallest supported memory, on the processor.
+#[tokio::test]
+async fn the_shipped_language_model_manifest_runs_on_a_16_gib_machine() {
+    let manifest = parse(include_str!("../../../packaging/linux/workers/llm-llamacpp.toml")).unwrap();
+    let installed = [InstalledManifest { file: PathBuf::from("llm-llamacpp.toml"), manifest }];
+    let h = host(16, 8);
+    let models = Accepts;
+    let route = CapabilityRoute {
+        installed: &installed,
+        models: &models,
+        manager: &h.manager,
+        snapshot: &h.snapshot,
+        monitor: &h.monitor,
+        request: RouteRequest::default(),
+    };
+    let s = route.select("AI-199").await;
+    assert_eq!(codes(&s), [("llm-llamacpp", Code::Runnable)]);
+    assert_eq!(s.candidates[0].detail, "cpu-int4");
+}
+
+/// A model manager that holds every asked file, accepted and clean.
+struct Accepts;
+
+#[async_trait]
+impl ModelCheckPort for Accepts {
+    async fn inspect(&self, sha256: &str) -> Result<ModelFacts, AiJobsError> {
+        Ok(ModelFacts {
+            present: true,
+            discontinued: false,
+            actual_sha256: Some(sha256.to_owned()),
+            format: "gguf".into(),
+            scan: ScanVerdict::Clean,
+            licence: LicenceState::Known,
+            accepted: true,
+        })
+    }
+}

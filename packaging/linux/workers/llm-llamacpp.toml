@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The local language model of CFA4 (CFA4-DEV-OPENSET-LLM-002 H5): `cfa4-llm-worker` with CFA4's own
+# `llama-server` build (packaging/llm-engine-version.env). CFA4 neither downloads nor distributes the model
+# on its own; the user obtains and imports it (plan 6.1).
+#
+# Only the 9B file is listed. The route needs every listed weight, so a second model (the 27B, revision
+# 839bd57023c1558945afea70a74fa83c054f35f9) cannot be added here as an alternative.
+#
+# No GPU path: the measured GPU route is Vulkan, which the SDK manifest schema (8) has no provider name for.
+# The machine floor (4 GB GPU, 16 GB RAM) is plan D19.
+manifest_version = 8
+
+[capability]
+id      = "AI-199"
+impl    = "llm-llamacpp"
+version = "0.1.0"
+family  = "M8"
+name    = "Helyi nyelvi modell (CPU)"
+shape   = "text->text"
+scope   = "clip"
+
+[runtime]
+kind      = "llamacpp"
+providers = ["cpu"]
+precision = ["int4"]
+protocol  = 5
+
+[io]
+inputs  = [{ name = "prompt", type = "text" }]
+outputs = [{ name = "text", type = "text" }]
+
+[resources]
+vram_mb = { "any" = 0 }
+# Measured peak of the engine with the 9B file on the CPU (plan 6.3).
+ram_mb  = 2910
+
+# Measured on the reference machine with 8 CPUs and a 16 GiB limit
+# (CFA4-Plans docs/plans/CFA4-DEV-OPENSET-LLM-002/2026-12-25-9B-c0332e48.json). `llm-minta` is the five
+# Hungarian tasks of scripts/llm-engine/measure.py; the answers in that file are the reference outputs.
+[[paths]]
+id        = "cpu-int4"
+reference = true
+provider  = "cpu"
+precision = "int4"
+vram_mb   = { "any" = 0 }
+ram_mb    = 2910
+validated = { device = "Intel Xeon E5-2696 v4, 8 CPU, 16 GiB (reference machine)", date = "2026-12-25", profile = "minimum", golden = { set = "llm-minta", cases = 5 } }
+
+[behavior]
+deterministic = false
+seedable      = true
+cancellable   = "chunk"
+checkpoint    = false
+
+[[weights]]
+file      = "llm/Ternary-Bonsai-2-9B-PTQ1_0.gguf"
+url       = "https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf/resolve/82265ccc78ddaac4700286a35e9badcc32376dd9/Ternary-Bonsai-2-9B-PTQ1_0.gguf"
+revision  = "82265ccc78ddaac4700286a35e9badcc32376dd9"
+format    = "gguf"
+sha256    = "3561df7ac7d26a71ffa991ac2db740b10841c3a350aa2676ccd3ff5d428b4e8b"
+size_mb   = 1998
+precision = "int4"
+
+[license]
+notes = "The host shows the four parts and asks for a one-time acceptance. Weight licence as stated on the model card."
+
+[license.code]
+spdx       = "GPL-3.0-or-later"
+commercial = "yes"
+
+[license.dependencies]
+spdx       = "MIT"
+commercial = "yes"
+url        = "https://github.com/ggml-org/llama.cpp/blob/master/LICENSE"
+
+[license.weights]
+spdx       = "Apache-2.0"
+commercial = "yes"
+url        = "https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf/blob/82265ccc78ddaac4700286a35e9badcc32376dd9/LICENSE"
+
+[license.dataset]
+spdx       = "NOASSERTION"
+commercial = "unknown"
