@@ -89,7 +89,7 @@ A frissítés külön PR-ban történt (FINAL 1.2 D-Q5). Változások: hash-zár
 
 ## Csomagolt telepítés (PK-2, PK-3, PK-5)
 
-A CFA4-csomagokban (deb, tar.gz, AppImage, Flatpak) a `lib/cfa4/skills/install-scanner` telepíti a SkillSpectort **a felhasználó kérésére**; a futtatókörnyezet sosem része a csomagnak.
+A CFA4-csomagokban (deb, tar.gz) a `lib/cfa4/skills/install-scanner` telepíti a SkillSpectort **a felhasználó kérésére**; a futtatókörnyezet sosem része a csomagnak.
 
 - **Online:** `install-scanner` (a rögzített commitot tölti le, a forrás SHA-256-ját ellenőrzi, `--require-hashes` mellett telepít).
 - **Offline:** előbb `install-scanner --prepare-wheelhouse DIR` egy hálózattal rendelkező gépen, majd `install-scanner --wheelhouse DIR`; a második nem használ hálózatot és nincs tartalék letöltés.

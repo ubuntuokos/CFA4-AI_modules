@@ -9,9 +9,9 @@ Media QC (stage G, https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_mo
 with the built-in `delivery-web` profile (`cfa4-cli qc`). A sound file decodes, a truncated one
 and one that misses its render plan FAIL, and no file passes without a human review.
 
-Does NOT certify actual system .deb install, Flatpak sandbox launch, GPU/GUI,
-AppImage AppRun, legal redistribution, or complete dlopen dependency inventory.
-All extracted files, trial prefix installs and imported bundle data are temporary.
+Does NOT certify actual system .deb install, GPU/GUI,
+legal redistribution, or complete dlopen dependency inventory.
+All extracted files and trial prefix installs are temporary.
 """
 from __future__ import annotations
 
@@ -366,64 +366,6 @@ def stage_deb(package: Path, target: Path, version: str,
     }
 
 
-def stage_appimage(package: Path, target: Path, version: str,
-                   env: dict[str, str], fixture: Path, qc_fixture: Path) -> dict:
-    work = target / "appimage-unpacked"
-    work.mkdir()
-    invoke([str(package), "--appimage-extract"], cwd=work, env=env, timeout=120)
-    appdir = work / "squashfs-root"
-    if not (appdir / "AppRun").exists():
-        raise AuditError("AppImage extract has no AppRun")
-    binaries = [appdir / "usr/bin/cfa4-cli"]
-    assert_cfa4_is_the_qt_launcher(appdir / "usr/bin", "the AppImage")
-    assert_no_gopchop(appdir, "the AppImage")
-    return {
-        "scope": "APPIMAGE_EXTRACT_AND_CLI_SMOKE_NOT_APPRUN",
-        **cli_smoke(binaries[0], version, env),
-        "smart_cut": smart_cut_smoke(binaries[0], fixture, target / "appimage-smart-cut", env),
-        "qc": qc_smoke(binaries[0], qc_fixture, target / "appimage-qc", env),
-        "libraries": [library_inventory(path, env=env) for path in binaries],
-        "cleanup": "temporary AppDir extracted files removed",
-    }
-
-
-def stage_flatpak(package: Path, target: Path, env: dict[str, str]) -> dict:
-    # Import to a private temporary OSTree repo, not ~/.local/share/flatpak or
-    # the system installation. Neither app nor runtime is installed.
-    repo = target / "private-flatpak-repo"
-    invoke(["ostree", "init", f"--repo={repo}", "--mode=archive-z2"], env=env)
-    invoke(["flatpak", "build-import-bundle", str(repo), str(package)], env=env,
-           timeout=120)
-    refs = invoke(["ostree", f"--repo={repo}", "refs"], env=env).splitlines()
-    prefix = f"app/{APP_ID}/x86_64/"
-    found = sorted(ref for ref in refs if ref.startswith(prefix))
-    if len(found) != 1:
-        raise AuditError(f"Flatpak bundle unexpected app refs: {refs}")
-    return {
-        "scope": "PRIVATE_BUNDLE_IMPORT_NOT_FLATPAK_INSTALL_OR_RUNTIME",
-        "ref": found[0],
-        "cleanup": "private temporary OSTree repo removed",
-    }
-
-
-def flatpak_payload(target: Path, ref: str, version: str, env: dict[str, str],
-                    fixture: Path, qc_fixture: Path) -> dict:
-    """The bundle's /app tree, checked out of the private repo: the same CLI and Smart Cut smoke
-    on the host (not inside the Flatpak sandbox or runtime)."""
-    repo = target / "private-flatpak-repo"
-    tree = target / "flatpak-checkout"
-    invoke(["ostree", f"--repo={repo}", "checkout", "--user-mode", ref, str(tree)], env=env,
-           timeout=120)
-    cli = tree / "files/bin/cfa4-cli"
-    assert_no_gopchop(tree, "the Flatpak bundle")
-    return {
-        "scope": "CHECKOUT_AND_CLI_SMOKE_ON_HOST_NOT_FLATPAK_SANDBOX",
-        **cli_smoke(cli, version, env),
-        "smart_cut": smart_cut_smoke(cli, fixture, target / "flatpak-smart-cut", env),
-        "qc": qc_smoke(cli, qc_fixture, target / "flatpak-qc", env),
-    }
-
-
 def check_platform() -> None:
     if sys.platform != "linux" or os.uname().machine != "x86_64":
         raise AuditError("F5 requires Ubuntu 26.04 x86_64")
@@ -440,7 +382,7 @@ def check_platform() -> None:
 
 def audit(dist: Path, version: str) -> dict:
     check_platform()
-    # Verify integrity of all four artifacts before executing any CFA4 binary.
+    # Verify integrity of both artifacts before executing any CFA4 binary.
     structure = verify_package_set(dist, version)
     basename = f"cfa4-{version}-linux-x86_64"
     with tempfile.TemporaryDirectory(prefix="cfa4-f5-staging-") as tmp:
@@ -449,21 +391,15 @@ def audit(dist: Path, version: str) -> dict:
         ffmpeg = fixture_ffmpeg()
         fixture = make_smart_cut_fixture(ffmpeg, root, env)
         qc_fixture = make_qc_fixture(ffmpeg, root, env)
-        flatpak = stage_flatpak(dist / f"{basename}.flatpak", root, env)
-        flatpak["payload"] = flatpak_payload(root, flatpak["ref"], version, env, fixture, qc_fixture)
         result = {
             "schema": "CFA4_F5_STAGING_V1",
             "build_version": version,
             "structure": structure["status"],
             "tarball": stage_tarball(dist / f"{basename}.tar.gz", root, version, env, fixture, qc_fixture),
             "deb": stage_deb(dist / f"{basename}.deb", root, version, env, fixture, qc_fixture),
-            "appimage": stage_appimage(dist / f"{basename}.AppImage", root, version, env, fixture, qc_fixture),
-            "flatpak": flatpak,
             "status": "PASS_STAGING_ONLY",
             "not_proven": [
                 "clean VM .deb install and removal",
-                "Flatpak runtime install/sandbox launch/removal",
-                "AppImage AppRun GUI launch",
                 "KDE/GNOME/Cinnamon desktop integration",
                 "GPU, dynamic-loaded libraries, licensing and distribution",
             ],

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build four CFA4 *local validation* artifacts; no release publishing or apt installs.
+# Build the two CFA4 *local validation* artifacts (.deb, .tar.gz; no AppImage, no Flatpak, owner decision 2026-12-29); no release publishing or apt installs.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../packaging/env.sh"
 bash "$ROOT/scripts/ci/require-ubuntu-2604.sh"
@@ -8,14 +8,11 @@ if [[ "${CFA4_ALLOW_LOCAL_PACKAGING:-0}" != "1" ]]; then
   exit 3
 fi
 # Verify every reviewed local prerequisite BEFORE creating any package.
-bash "$ROOT/scripts/release/check-cfa4-package-prereqs.sh" --formats "deb appimage flatpak tar"
-"$ROOT/packaging/linux/package.sh" --formats "deb appimage tar"
+bash "$ROOT/scripts/release/check-cfa4-package-prereqs.sh" --formats "deb tar"
+"$ROOT/packaging/linux/package.sh" --formats "deb tar"
 BASENAME="cfa4-$VERSION-linux-x86_64"
-"$ROOT/packaging/linux/flatpak-bundle.sh" --no-test "$DIST/$BASENAME.tar.gz"
 artifacts=(
   "$DIST/$BASENAME.deb"
-  "$DIST/$BASENAME.AppImage"
-  "$DIST/$BASENAME.flatpak"
   "$DIST/$BASENAME.tar.gz"
 )
 for artifact in "${artifacts[@]}"; do

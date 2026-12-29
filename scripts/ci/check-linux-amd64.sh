@@ -11,7 +11,6 @@ fi
 for script in \
   packaging/linux/package.sh \
   scripts/ci/require-ubuntu-2604.sh \
-  packaging/linux/flatpak-bundle.sh \
   packaging/linux/install.sh \
   scripts/dev/bootstrap-ubuntu.sh \
   scripts/dev/verify-linux.sh \
@@ -27,8 +26,7 @@ for script in \
   scripts/ci/check-package-docs.sh \
   scripts/ci/install-ffmpeg-oracle-deps.sh \
   scripts/ci/install-ffmpeg.sh \
-  scripts/dev/fetch-ffmpeg.sh \
-  scripts/release/fetch-flatpak-sources.sh; do
+  scripts/dev/fetch-ffmpeg.sh; do
   bash -n "$script"
 done
 # Strict GPU hardware log parser regression (only shell + temporary logs,
@@ -127,8 +125,7 @@ assert "register_format_probe(cfa4_export::Format::Hevc, nvenc::hevc_available)"
 assert "audit-native-media-e2e.sh" not in workflow, "physical Wayland app must not run on hosted CI"
 assert "cargo test --workspace --exclude cfa4-ui --release --locked --timings" in workflow
 
-for filename in ("packaging/linux/package.sh", "packaging/linux/flatpak-bundle.sh",
-                 "packaging/linux/install.sh"):
+for filename in ("packaging/linux/package.sh", "packaging/linux/install.sh"):
     src = (root / filename).read_text()
     assert '$(uname -m)' in src and "x86_64" in src, filename
     assert not any(arch in src for arch in ("aarch64", "arm64", "riscv64", "android")), filename
@@ -136,18 +133,15 @@ for filename in ("packaging/linux/package.sh", "packaging/linux/flatpak-bundle.s
 assert 'arch: amd64' in (root / "packaging/linux/nfpm.yaml").read_text()
 assert 'rpm:' not in (root / "packaging/linux/nfpm.yaml").read_text()
 assert 'CARGO_BUILD_TARGET' in (root / "packaging/linux/package.sh").read_text()
-assert 'FORMATS="appimage deb tar"' in (root / "packaging/linux/package.sh").read_text()
+assert 'FORMATS="deb tar"' in (root / "packaging/linux/package.sh").read_text()
 assert 'unsupported CFA4 package format' in (root / "packaging/linux/package.sh").read_text()
-for path in ('packaging/linux/package.sh', 'packaging/linux/flatpak-bundle.sh',
+for path in ('packaging/linux/package.sh',
              'scripts/dev/bootstrap-ubuntu.sh', 'scripts/dev/verify-linux.sh'):
     assert 'require-ubuntu-2604.sh' in (root / path).read_text(), path
 assert 'VERSION_ID:-}' in (root / 'packaging/linux/install.sh').read_text()
-package_script = (root / "packaging/linux/package.sh").read_text()
-assert 'CFA4_APPIMAGETOOL_SHA256' in package_script
-assert 'sha256sum -- "$TOOL"' in package_script
-assert 'appimagetool SHA-256 mismatch' in package_script
-assert 'releases/download/continuous/appimagetool' not in package_script
-assert 'curl -fsSL -o "$TOOL"' not in package_script
+# owner decision 2026-12-29: no AppImage and no Flatpak packaging is left
+assert not (root / "packaging/linux/flatpak").exists() and not (root / "packaging/linux/AppRun").exists()
+assert "appimagetool" not in (root / "packaging/linux/package.sh").read_text()
 
 for filename in ("python/cfa4_devtools/health.py", "python/tests/test_devtools.py",
                  "packaging/linux/test_install.py"):

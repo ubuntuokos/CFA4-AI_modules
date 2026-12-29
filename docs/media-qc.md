@@ -210,7 +210,7 @@ disk, checks them and saves reviews, and follows each export's QC state in
 ## Installed builds
 
 `scripts/release/f5_staged_runtime.py` runs the QC with the CLI of every package format
-(tarball, .deb, AppImage, and the Flatpak's tree). Each package must:
+(tarball and .deb). Each package must:
 
 - read an MP4 fixture (MPEG-2 video and AAC, made with FFmpeg as for the Smart Cut smoke) through
   its own decoders (`probe.open` and `integrity.decode` PASS) with the built-in `delivery-web`

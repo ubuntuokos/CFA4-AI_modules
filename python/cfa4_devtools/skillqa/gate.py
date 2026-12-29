@@ -24,7 +24,7 @@ def _default_policy() -> Path:
     """The policy shipped with the installed package, else the checkout's (PK-1, plan 15.2).
 
     Installed: ``<prefix>/lib/cfa4/python/cfa4_devtools/skillqa/gate.py`` and the policy under
-    ``<prefix>/share/cfa4/skills/policy/`` (deb and tar ``/usr``, AppImage ``usr``, Flatpak ``/app``).
+    ``<prefix>/share/cfa4/skills/policy/`` (deb and tar ``/usr``).
     There is no user override: a new policy comes only with a new package (so ``policy_version`` is traceable).
     """
     here = Path(__file__).resolve()

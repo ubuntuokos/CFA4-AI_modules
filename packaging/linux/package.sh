@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 # CFA4 local Ubuntu 26.04 x86_64 (AMD64) packaging only.
-# Outputs: AppImage (+ optional .zsync), .deb and .tar.gz; Flatpak uses flatpak-bundle.sh.
+# Outputs: .deb and .tar.gz (no AppImage, no Flatpak: owner decision 2026-12-29).
 # Distribution remains blocked by the attribution/branding gate below.
 # Other distributions and architectures are not CFA4 release targets.
-# Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb tar restricted"]
+# Usage: packaging/linux/package.sh [--skip-build] [--formats "deb tar restricted"]
 #        [--without-ffmpeg].
-# Prerequisites: cargo; for deb the pinned nfpm (nfpm.lock, scripts/release/install-nfpm.sh); for AppImage: reviewed local appimagetool
-# plus CFA4_APPIMAGETOOL_SHA256, and CFA4_PYSIDE6_WHEELS (a local wheelhouse with the PySide6 6.12
-# wheels pinned in requirements/linux-amd64.txt, for the Qt GUI); optional zsyncmake. Never
+# Prerequisites: cargo; for deb the pinned nfpm (nfpm.lock, scripts/release/install-nfpm.sh). Never
 # auto-download tools.
 # FFmpeg (ADR 0005 step 4): CFA4's own FFmpeg build from scripts/dev/build-ffmpeg.sh (VERSION:
 # packaging/ffmpeg-version.env; CFA4_FFMPEG_BUILD, default /opt/cfa4/ffmpeg-VERSION) ships in every
-# format: the .deb installs it into /opt/cfa4/ffmpeg-VERSION, the tarball/AppImage/Flatpak carry it
+# format: the .deb installs it into /opt/cfa4/ffmpeg-VERSION, the tarball carries it
 # in lib/cfa4/ffmpeg-VERSION.
 # `restricted` (not a default format) builds cfa4-restricted-extras, the separate .deb with the same
 # FFmpeg plus x264/x265 (`--restricted` build) in /opt/cfa4/ffmpeg-VERSION-restricted (Ubuntu
@@ -30,7 +28,7 @@ HERE="$ROOT/packaging/linux"
 APP_ID=io.github.ubuntuokos.cfa4
 
 SKIP_BUILD=0
-FORMATS="appimage deb tar"
+FORMATS="deb tar"
 WITH_FFMPEG=1
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -44,13 +42,13 @@ done
 
 read -r -a requested_formats <<< "$FORMATS"
 if (( ${#requested_formats[@]} == 0 )); then
-  echo "error: --formats requires one or more of: appimage deb tar restricted" >&2
+  echo "error: --formats requires one or more of: deb tar restricted" >&2
   exit 2
 fi
 for format in "${requested_formats[@]}"; do
   case "$format" in
-    appimage|deb|tar|restricted) ;;
-    *) echo "error: unsupported CFA4 package format: $format (supported: appimage deb tar restricted; Flatpak uses flatpak-bundle.sh)" >&2; exit 2 ;;
+    deb|tar|restricted) ;;
+    *) echo "error: unsupported CFA4 package format: $format (supported: deb tar restricted; AppImage and Flatpak are not distributed)" >&2; exit 2 ;;
   esac
   if [[ "$WITH_FFMPEG" == 0 && "$format" != tar ]]; then
     echo "error: --without-ffmpeg is for local tarball tests only; release formats ship CFA4's FFmpeg (ADR 0005)" >&2
@@ -88,10 +86,6 @@ else
   warn "--without-ffmpeg: a local test tarball without the FFmpeg backend, not a release package"
 fi
 
-if has appimage && [[ ! -d "${CFA4_PYSIDE6_WHEELS:-}" ]]; then
-  echo "error: the AppImage carries the Qt GUI's PySide6: set CFA4_PYSIDE6_WHEELS to a local wheelhouse with the wheels pinned in requirements/linux-amd64.txt" >&2
-  exit 1
-fi
 echo "==> CFA4 $VERSION for Linux $ARCH ($FORMATS)"
 
 if [ "$SKIP_BUILD" = 0 ]; then
@@ -124,7 +118,7 @@ fi
 install -Dm755 "$BIN/cfa4-cli" "$STAGE/usr/bin/cfa4-cli"
 strip "$STAGE/usr/bin/cfa4-cli" 2>/dev/null || true
 # The optional ONNX worker, and the CPU ONNX Runtime when CFA4_ONNXRUNTIME_ARCHIVE names the pinned archive (fetched
-# beforehand; nothing is downloaded here). The tarball, the AppImage and the Flatpak bundle carry both; the .deb
+# beforehand; nothing is downloaded here). The tarball carries both; the .deb
 # recommends the separate cfa4-onnx-worker package (stage-onnx-worker.sh). GPU libraries are never packaged.
 if [[ -x "$BIN/cfa4-ai-onnx-worker" ]]; then
   bash "$HERE/stage-onnx-worker.sh" --worker "$BIN/cfa4-ai-onnx-worker" --into "$STAGE" \
@@ -133,8 +127,7 @@ else
   warn "no $BIN/cfa4-ai-onnx-worker: this package has no ONNX worker (build it, or do not pass --skip-build)"
 fi
 # The Qt 6 GUI (ADR F8 phase 7): its Python package and the cfa4-qt launcher. In the .deb and the
-# tarball PySide6 comes from Ubuntu's archive (python3-pyside6.*, LGPL-3.0); the AppImage (below) and
-# the Flatpak (flatpak-bundle.sh) carry their own (stage-pyside6.py). The top-level i18n/
+# tarball PySide6 comes from Ubuntu's archive (python3-pyside6.*, LGPL-3.0). The top-level i18n/
 # catalogs (with their attribution sidecars) go with it, so an installed GUI translates as a
 # checkout does.
 install -Dm755 "$HERE/cfa4-qt" "$STAGE/usr/bin/cfa4-qt"
@@ -219,69 +212,6 @@ if has restricted; then
   export VERSION
   bash "$HERE/nfpm-package.sh" "$HERE/nfpm-restricted.yaml" "$WORK/restricted-depends.txt" \
     "$DIST/cfa4-restricted-extras-$VERSION-linux-$ARCH.deb" RESTRICTED="$RESTRICTED" CFA4_DEB_VERSION="$deb_version"
-fi
-
-# ---- AppImage -----------------------------------------------------------------------------------
-if has appimage; then
-  APPDIR="$WORK/CFA4.AppDir"
-  cp -R "$STAGE" "$APPDIR"
-  # The Qt GUI with its own PySide6 / Qt 6 (an AppImage cannot depend on the host's
-  # python3-pyside6), from the hash-pinned wheels, with their licences and source offer.
-  python3 "$HERE/stage-pyside6.py" --wheels "${CFA4_PYSIDE6_WHEELS:?set CFA4_PYSIDE6_WHEELS to the local PySide6 wheelhouse}" \
-    --dest "$APPDIR/usr/lib/cfa4/pyside6" --doc "$APPDIR/usr/share/doc/cfa4/pyside6" --host-xcb
-  # Keep usr/share/doc: licences, NOTICE and attributions must ship inside the AppImage too.
-  # AppRun starts the Qt GUI, and nothing else (Q4.3).
-  install -m755 "$HERE/AppRun" "$APPDIR/AppRun"
-  cp "$HERE/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
-  # the CFA4 logo is raster artwork: the 256 px PNG is the AppImage icon
-  cp "$ROOT/assets/cfa4/hicolor/256x256/apps/$APP_ID.png" "$APPDIR/$APP_ID.png"
-  ln -s "$APP_ID.png" "$APPDIR/.DirIcon"
-
-  # Never download or execute a moving upstream binary automatically.
-  # Install a reviewed, version-pinned appimagetool beforehand and supply its
-  # independently verified SHA-256 via CFA4_APPIMAGETOOL_SHA256.
-  TOOL="${APPIMAGETOOL:-$(command -v appimagetool || true)}"
-  if [[ -z "$TOOL" || ! -f "$TOOL" || ! -x "$TOOL" ]]; then
-    echo "error: a trusted local appimagetool executable is required (set APPIMAGETOOL)." >&2
-    exit 2
-  fi
-  EXPECTED_SHA="${CFA4_APPIMAGETOOL_SHA256:-}"
-  if [[ ! "$EXPECTED_SHA" =~ ^[[:xdigit:]]{64}$ ]]; then
-    echo "error: set CFA4_APPIMAGETOOL_SHA256 to the approved 64-hex SHA-256 of APPIMAGETOOL." >&2
-    exit 2
-  fi
-  command -v sha256sum >/dev/null || { echo "error: sha256sum is required" >&2; exit 2; }
-  ACTUAL_SHA="$(sha256sum -- "$TOOL" | awk '{print $1}')"
-  if [[ "$ACTUAL_SHA" != "${EXPECTED_SHA,,}" ]]; then
-    echo "error: appimagetool SHA-256 mismatch; refusing to execute unverified binary." >&2
-    exit 2
-  fi
-  # Absolute, because appimagetool runs in $DIST below (APPIMAGETOOL may be relative).
-  OUT="$(cd "$DIST" && pwd)/$BASENAME.AppImage"
-  APPDIR="$(cd "$APPDIR" && pwd)"
-  TOOL="$(cd "$(dirname "$TOOL")" && pwd)/$(basename "$TOOL")"
-  # A .zsync left by an earlier run would hide a missing zsyncmake and describe another file.
-  rm -f "$OUT.zsync"
-  # Update information: AppImageUpdate, AppImageLauncher and the like read it from the file and
-  # fetch only the blocks that changed in a newer release, through the .zsync published next to
-  # each AppImage on CFA4 GitHub Releases. `latest` is the newest published release that is not a
-  # pre-release. An inherited or fork update endpoint must never be silently substituted.
-  REPO="ubuntuokos/CFA4-editor"
-  if [[ -n "${GITHUB_REPOSITORY:-}" && "$GITHUB_REPOSITORY" != "$REPO" ]]; then
-    echo "error: refusing an AppImage update feed outside the CFA4 release repository" >&2
-    exit 2
-  fi
-  UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|cfa4-*-linux-$ARCH.AppImage.zsync"
-  # Extract-and-run: works without FUSE (containers, CI). The output embeds the static runtime,
-  # so users don't need libfuse2 either. With zsyncmake on the host (CI installs the zsync
-  # package) appimagetool also writes the .zsync, into its working directory, hence the cd.
-  (cd "$DIST" && ARCH="$ARCH" APPIMAGE_EXTRACT_AND_RUN=1 "$TOOL" --no-appstream -u "$UPDATE_INFO" "$APPDIR" "$OUT")
-  echo "wrote $OUT"
-  if [ -s "$OUT.zsync" ]; then
-    echo "wrote $OUT.zsync"
-  else
-    warn "zsyncmake not found, so $OUT.zsync was not written; AppImage delta updates need it"
-  fi
 fi
 
 "$STAGE/usr/bin/cfa4-cli" --version

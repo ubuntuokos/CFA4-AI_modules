@@ -154,7 +154,7 @@ Evidence for the cross-cutting rows:
   "keeps crashing" report (#687) is open, and the full test suite runs on a pull request only when
   the `cfa4-full-validation` label is added.
 - **Platform ~60%.** CFA4 targets Ubuntu 26.04 AMD64 only, every official flavour, under Wayland
-  and X11 (packages: deb, AppImage, Flatpak, tar.gz; no RPM). Linux is something Premiere doesn't
+  and X11 (packages: deb, tar.gz; no AppImage, no Flatpak, no RPM). Linux is something Premiere doesn't
   run on at all. Routine runtime testing on every flavour is still missing (G9). macOS, Windows,
   FreeBSD, web and mobile are not targets.
 - **Plugins ~5%.** No VST3 / Audio Units, no OpenFX, no Premiere / After Effects plug-in API, no

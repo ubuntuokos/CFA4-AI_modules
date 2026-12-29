@@ -546,6 +546,165 @@ CREATE INDEX runtime_provider_enabled ON ai.runtime_provider (status, enabled);
 "#,
         down: "DROP TABLE ai.runtime_provider;",
     },
+    Step {
+        version: 9,
+        // CFA4-AMPERITE-INTEGRATION-001 F2 (plan §2.4, §12): the Capability and Technology Registry in
+        // the existing `ai` schema (no second registry, no second database engine). A manifest is one
+        // concrete technology version (optionally one concrete build); validation evidence is bound to
+        // technology version/build/device/driver/runtime/model; the compatibility matrix stores the
+        // derived per-context cell. Values are bounded and enumerated here as well as in `AiStore`:
+        // every input is hostile. The registry never downloads or installs anything.
+        up: r#"
+CREATE TABLE ai.technology_manifest (
+    technology_id text NOT NULL CHECK (length(technology_id) BETWEEN 1 AND 128),
+    technology_version text NOT NULL CHECK (length(technology_version) BETWEEN 1 AND 64),
+    name text NOT NULL CHECK (length(name) BETWEEN 1 AND 128),
+    build_id text CHECK (build_id IS NULL OR length(build_id) BETWEEN 1 AND 128),
+    backend_kind text NOT NULL CHECK (backend_kind IN ('cpu', 'cuda', 'vulkan', 'rocm', 'metal', 'other')),
+    backend_other_name text CHECK (backend_other_name IS NULL OR length(backend_other_name) BETWEEN 1 AND 128),
+    supported_architectures jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(supported_architectures) = 'array'),
+    supported_model_formats text[] NOT NULL DEFAULT '{}',
+    supported_tasks text[] NOT NULL DEFAULT '{}',
+    supported_features text[] NOT NULL DEFAULT '{}',
+    supported_precisions text[] NOT NULL DEFAULT '{}',
+    min_driver_version text CHECK (min_driver_version IS NULL OR length(min_driver_version) BETWEEN 1 AND 64),
+    min_runtime_version text CHECK (min_runtime_version IS NULL OR length(min_runtime_version) BETWEEN 1 AND 64),
+    supported_driver_access_modes text[] NOT NULL DEFAULT '{}',
+    license text CHECK (license IS NULL OR length(license) BETWEEN 1 AND 256),
+    component_role text NOT NULL DEFAULT 'engine' CHECK (component_role IN ('engine', 'library', 'cache_policy', 'reference')),
+    blocker_kind text CHECK (blocker_kind IS NULL OR blocker_kind IN ('license', 'security', 'safety')),
+    blocker_reason text CHECK (blocker_reason IS NULL OR length(blocker_reason) BETWEEN 1 AND 1024),
+    blocker_evidence text[] NOT NULL DEFAULT '{}',
+    known_limitations text[] NOT NULL DEFAULT '{}',
+    project_url text NOT NULL CHECK (length(project_url) BETWEEN 1 AND 2048),
+    attribution text NOT NULL CHECK (length(attribution) BETWEEN 1 AND 2048),
+    source_commit text CHECK (source_commit IS NULL OR length(source_commit) BETWEEN 1 AND 128),
+    source_tag text CHECK (source_tag IS NULL OR length(source_tag) BETWEEN 1 AND 128),
+    integration_mode text NOT NULL CHECK (integration_mode IN ('native_library', 'separate_process', 'adapter', 'research_reference')),
+    security_status text NOT NULL CHECK (security_status IN ('unknown', 'reviewed', 'blocked')),
+    maintenance_status text NOT NULL CHECK (maintenance_status IN ('active', 'maintenance', 'archived', 'unknown')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (technology_id, technology_version),
+    CHECK ((backend_kind = 'other') = (backend_other_name IS NOT NULL)),
+    CHECK ((blocker_kind IS NULL) = (blocker_reason IS NULL)),
+    CHECK (blocker_evidence = '{}' OR blocker_kind IS NOT NULL),
+    CHECK (security_status <> 'blocked' OR blocker_kind IS NOT NULL)
+);
+CREATE TABLE ai.technology_dependency (
+    technology_id text NOT NULL,
+    technology_version text NOT NULL,
+    name text NOT NULL CHECK (length(name) BETWEEN 1 AND 128),
+    version text CHECK (version IS NULL OR length(version) BETWEEN 1 AND 128),
+    license text CHECK (license IS NULL OR length(license) BETWEEN 1 AND 256),
+    source_url text CHECK (source_url IS NULL OR length(source_url) BETWEEN 1 AND 2048),
+    PRIMARY KEY (technology_id, technology_version, name),
+    FOREIGN KEY (technology_id, technology_version)
+        REFERENCES ai.technology_manifest (technology_id, technology_version) ON DELETE CASCADE
+);
+CREATE TABLE ai.validation_evidence (
+    id bigserial PRIMARY KEY,
+    technology_id text NOT NULL,
+    technology_version text NOT NULL,
+    build_id text CHECK (build_id IS NULL OR length(build_id) BETWEEN 1 AND 128),
+    device_id text CHECK (device_id IS NULL OR length(device_id) BETWEEN 1 AND 256),
+    driver_version text CHECK (driver_version IS NULL OR length(driver_version) BETWEEN 1 AND 64),
+    runtime_version text CHECK (runtime_version IS NULL OR length(runtime_version) BETWEEN 1 AND 64),
+    model_id text CHECK (model_id IS NULL OR length(model_id) BETWEEN 1 AND 128),
+    quantization text CHECK (quantization IS NULL OR length(quantization) BETWEEN 1 AND 64),
+    level text NOT NULL CHECK (level IN ('l0_metadata', 'l1_build', 'l2_device_smoke', 'l3_functional',
+        'l4_quality', 'l5_performance', 'l6_stability')),
+    status text NOT NULL CHECK (status IN ('discovered', 'license_reviewed', 'source_reviewed', 'build_validated',
+        'device_validated', 'function_validated', 'quality_validated', 'performance_validated',
+        'stability_validated', 'approved_for_auto_selection', 'blocked')),
+    verified_at_ms bigint CHECK (verified_at_ms IS NULL OR verified_at_ms >= 0),
+    notes text[] NOT NULL DEFAULT '{}',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (technology_id, technology_version)
+        REFERENCES ai.technology_manifest (technology_id, technology_version) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX validation_evidence_exact ON ai.validation_evidence (
+    technology_id, technology_version, COALESCE(build_id, ''), COALESCE(device_id, ''), COALESCE(driver_version, ''),
+    COALESCE(runtime_version, ''), COALESCE(model_id, ''), COALESCE(quantization, ''), level, status
+);
+CREATE TABLE ai.compatibility_matrix (
+    technology_id text NOT NULL,
+    technology_version text NOT NULL,
+    build_id text CHECK (build_id IS NULL OR length(build_id) BETWEEN 1 AND 128),
+    device_id text NOT NULL CHECK (length(device_id) BETWEEN 1 AND 256),
+    driver_version text CHECK (driver_version IS NULL OR length(driver_version) BETWEEN 1 AND 64),
+    runtime_version text CHECK (runtime_version IS NULL OR length(runtime_version) BETWEEN 1 AND 64),
+    model_id text CHECK (model_id IS NULL OR length(model_id) BETWEEN 1 AND 128),
+    quantization text CHECK (quantization IS NULL OR length(quantization) BETWEEN 1 AND 64),
+    status text NOT NULL CHECK (status IN ('discovered', 'license_reviewed', 'source_reviewed', 'build_validated',
+        'device_validated', 'function_validated', 'quality_validated', 'performance_validated',
+        'stability_validated', 'approved_for_auto_selection', 'blocked')),
+    validation_level text CHECK (validation_level IS NULL OR validation_level IN ('l0_metadata', 'l1_build', 'l2_device_smoke',
+        'l3_functional', 'l4_quality', 'l5_performance', 'l6_stability')),
+    approved_for_auto_selection boolean NOT NULL DEFAULT false,
+    matched_evidence jsonb,
+    reason text NOT NULL DEFAULT '' CHECK (length(reason) <= 1024),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (technology_id, technology_version)
+        REFERENCES ai.technology_manifest (technology_id, technology_version) ON DELETE CASCADE,
+    CHECK ((status = 'approved_for_auto_selection') = approved_for_auto_selection)
+);
+CREATE UNIQUE INDEX compatibility_matrix_cell ON ai.compatibility_matrix (
+    technology_id, technology_version, COALESCE(build_id, ''), device_id, COALESCE(driver_version, ''),
+    COALESCE(runtime_version, ''), COALESCE(model_id, ''), COALESCE(quantization, '')
+);
+"#,
+        down: r#"
+DROP TABLE ai.compatibility_matrix;
+DROP TABLE ai.validation_evidence;
+DROP TABLE ai.technology_dependency;
+DROP TABLE ai.technology_manifest;
+"#,
+    },
+    Step {
+        // 9 is reserved for the F2 registry tables (CFA4-MODEL-RUNTIME-MANAGER-001 2.3, 1A): F2 is
+        // merged first; the ledger applies by the highest applied version, so F3 keeps 10.
+        version: 10,
+        // CFA4-AMPERITE-INTEGRATION-001 FINAL 3.4 F3 (D9): immutable, versioned AHTO execution
+        // plans and the decision log. Both are append-only: no UPDATE and no DELETE (a historical
+        // decision can never be rewritten); a new plan revision is a new (plan_id, plan_version)
+        // row. The decision record holds the structured inputs, chosen backend, rejected
+        // candidates, rationale and decision time; the plan row holds the full ExecutionPlan.
+        up: r#"
+CREATE TABLE ai.execution_plan (
+    plan_id text NOT NULL CHECK (length(plan_id) BETWEEN 1 AND 256),
+    plan_version integer NOT NULL CHECK (plan_version >= 1),
+    schema_version integer NOT NULL CHECK (schema_version >= 1),
+    plan jsonb NOT NULL CHECK (pg_column_size(plan) <= 262144),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (plan_id, plan_version)
+);
+CREATE INDEX execution_plan_recorded ON ai.execution_plan (recorded_at DESC, plan_id, plan_version DESC);
+CREATE FUNCTION ai.execution_plan_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.execution_plan is append-only'; END $$;
+CREATE TRIGGER execution_plan_append_only BEFORE UPDATE OR DELETE ON ai.execution_plan
+    FOR EACH ROW EXECUTE FUNCTION ai.execution_plan_append_only();
+CREATE TABLE ai.decision_record (
+    decision_id text PRIMARY KEY CHECK (length(decision_id) BETWEEN 1 AND 256),
+    plan_id text NOT NULL CHECK (length(plan_id) BETWEEN 1 AND 256),
+    chosen_backend text NOT NULL CHECK (length(chosen_backend) BETWEEN 1 AND 256),
+    record jsonb NOT NULL CHECK (pg_column_size(record) <= 262144),
+    decided_at_ms bigint NOT NULL CHECK (decided_at_ms >= 0),
+    recorded_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX decision_record_plan ON ai.decision_record (plan_id, decided_at_ms, decision_id);
+CREATE FUNCTION ai.decision_record_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.decision_record is append-only'; END $$;
+CREATE TRIGGER decision_record_append_only BEFORE UPDATE OR DELETE ON ai.decision_record
+    FOR EACH ROW EXECUTE FUNCTION ai.decision_record_append_only();
+"#,
+        down: r#"
+DROP TABLE ai.decision_record;
+DROP FUNCTION ai.decision_record_append_only();
+DROP TABLE ai.execution_plan;
+DROP FUNCTION ai.execution_plan_append_only();
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {
