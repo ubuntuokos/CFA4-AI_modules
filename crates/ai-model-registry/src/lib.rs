@@ -141,6 +141,12 @@ fn record_of(m: &ModelManifest) -> Result<ModelRecord, RuntimeError> {
     let sha256 = Sha256Hex::parse(&hash).map_err(|e| bad("sha256", &e))?;
     let file_name = m.local_path.file_name().and_then(|n| n.to_str()).ok_or_else(|| RuntimeError::InvalidRequest("model path has no file name".into()))?;
     let revision = Revision::new(&format!("local-{}", hash.get(..12).unwrap_or(&hash))).map_err(|e| bad("revision", &e))?;
+    // What a GGUF file says about its own precision or quantization is recorded, so that
+    // validation evidence for another scheme never matches it (G2). Unreadable stays unknown.
+    let (precision, quantization) = match format {
+        ModelFormat::Gguf => cfa4_ai_models::gguf::inspect(&m.local_path).map(|r| r.declared_labels()).unwrap_or_default(),
+        _ => (None, None),
+    };
     // A missing or empty licence is "unknown": it asks for the user's acceptance and never blocks.
     let text = |s: &str| LicenseText::new(s).map_err(|e| bad("licence", &e));
     let weights = text(m.model_license.as_deref().filter(|s| !s.trim().is_empty()).unwrap_or("unknown"))?;
@@ -151,7 +157,14 @@ fn record_of(m: &ModelManifest) -> Result<ModelRecord, RuntimeError> {
         revision,
         source: Source { url: LOCAL_SOURCE_URL.into(), trust: SourceTrust::Unverified, status: SourceStatus::Ok },
         license: LicenseInfo { weights, dataset: unknown.clone(), code: unknown.clone(), dependencies: unknown },
-        artifacts: vec![Artifact { file_name: file_name.into(), format, sha256, size_bytes: m.file_size_bytes, precision: None, quantization: None }],
+        artifacts: vec![Artifact {
+            file_name: file_name.into(),
+            format,
+            sha256,
+            size_bytes: m.file_size_bytes,
+            precision: precision.map(str::to_owned),
+            quantization: quantization.map(str::to_owned),
+        }],
         capabilities: m.task_capabilities.clone(),
         state: cfa4_ai_models::ModelState::Installed,
         vram_mib: None,
