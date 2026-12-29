@@ -45,6 +45,8 @@ pub enum Lang {
     Ka,
     /// Kazakh (`kk.rs`).
     Kk,
+    /// Vietnamese (`vi.rs`).
+    Vi,
 }
 
 /// A piece of a normalized script.
@@ -132,6 +134,9 @@ pub fn normalize(text: &str, lang: Lang) -> Result<Vec<Token>, NormalizeError> {
     }
     if lang == Lang::Kk {
         return crate::kk::normalize(text);
+    }
+    if lang == Lang::Vi {
+        return crate::vi::normalize(text);
     }
     if lang == Lang::Tr {
         return crate::tr::normalize(text);
@@ -602,7 +607,8 @@ fn parse_date(rest: &str, lang: Lang) -> Option<(Vec<Token>, usize)> {
         | Lang::Et
         | Lang::Lt
         | Lang::Ka
-        | Lang::Kk => (b, a),
+        | Lang::Kk
+        | Lang::Vi => (b, a),
     };
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
@@ -651,7 +657,8 @@ fn date_words(month: u64, day: u64, lang: Lang) -> Vec<Token> {
         | Lang::Et
         | Lang::Lt
         | Lang::Ka
-        | Lang::Kk => {
+        | Lang::Kk
+        | Lang::Vi => {
             out.push(Token::Word("the".into()));
             out.push(Token::Word(english_ordinal(day)));
             out.push(Token::Word("of".into()));
