@@ -6,7 +6,7 @@
 //! It handles numbers (cardinals, ordinals, negatives, decimals), money (`$`, `€`,
 //! `£`), percent, years, clock times, dates, phone-like digit groups, common
 //! abbreviations, acronyms and the `&`/`+`/`@`/`#`/`/` symbols — English
-//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`], [`Lang::De`], [`Lang::Nl`], [`Lang::Pl`], [`Lang::Ru`], [`Lang::Uk`], [`Lang::Tr`], [`Lang::Cs`], [`Lang::Sv`], [`Lang::Da`], [`Lang::Fi`], [`Lang::El`], [`Lang::Bg`], [`Lang::Sr`], [`Lang::Sl`], [`Lang::Et`], [`Lang::Lt`], [`Lang::Ka`] and [`Lang::Kk`] have their own passes (`hu.rs`, `de.rs`, `nl.rs`, `pl.rs`, `ru.rs`, `uk.rs`, `tr.rs`, `cs.rs`, `sv.rs`, `da.rs`, `fi.rs`, `el.rs`, `bg.rs`, `sr.rs`, `sl.rs`, `et.rs`, `lt.rs`, `ka.rs`, `kk.rs`; the
+//! ([`Lang::EnUs`] / [`Lang::EnGb`]); [`Lang::Hu`], [`Lang::De`], [`Lang::Nl`], [`Lang::Pl`], [`Lang::Ru`], [`Lang::Uk`], [`Lang::Tr`], [`Lang::Cs`], [`Lang::Sv`], [`Lang::Da`], [`Lang::Fi`], [`Lang::El`], [`Lang::Bg`], [`Lang::Sr`], [`Lang::Sl`], [`Lang::Et`], [`Lang::Lt`], [`Lang::Ka`], [`Lang::Kk`] and [`Lang::Vi`] have their own passes (`hu.rs`, `de.rs`, `nl.rs`, `pl.rs`, `ru.rs`, `uk.rs`, `tr.rs`, `cs.rs`, `sv.rs`, `da.rs`, `fi.rs`, `el.rs`, `bg.rs`, `sr.rs`, `sl.rs`, `et.rs`, `lt.rs`, `ka.rs`, `kk.rs`, `vi.rs`; the
 //! Hungarian G2P is still to come, NY-2).
 //!
 //! This crate is the first stage of the text pipeline; the grapheme-to-phoneme step
@@ -42,6 +42,7 @@ mod sr;
 mod sv;
 mod tr;
 mod uk;
+mod vi;
 pub use espeak::{
     DEFAULT_TIMEOUT as ESPEAK_DEFAULT_TIMEOUT, EspeakError, MAX_SENTENCE_BYTES as ESPEAK_MAX_SENTENCE_BYTES, phonemize_sentence as espeak_phonemize_sentence,
     valid_voice as espeak_valid_voice,

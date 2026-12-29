@@ -103,6 +103,11 @@ fn kazakh_text_to_audio() {
     synthesize("kk-kz-issai-high", r#"{"text":"5. желтоқсан 14:30, құны 3 еуро, яғни 25%."}"#, 2.0);
 }
 
+#[test]
+fn vietnamese_text_to_audio() {
+    synthesize("vi-vn-vais1000-medium", r#"{"text":"Ngày 5 tháng 12 lúc 14:30, giá 3 euro, tức là 25%."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
