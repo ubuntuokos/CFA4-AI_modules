@@ -3498,6 +3498,7 @@ dependencies = [
  "cfa4-ai-admission",
  "cfa4-ai-jobs",
  "cfa4-ai-model-registry",
+ "cfa4-tasks",
  "cfa4-workforce",
  "serde",
  "serde_json",

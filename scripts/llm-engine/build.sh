@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Builds CFA4's local LLM engine (`llama-server`, CPU only) from the pinned sources in
+# Builds CFA4's local LLM engine (`llama-server`; CPU, or with --vulkan also GPU) from the pinned sources in
 # packaging/llm-engine-version.env (CFA4-DEV-OPENSET-LLM-002 4.1) and stages it with its licences, an SBOM and
-# checksums. Portable: every x86-64 kernel variant is built and chosen at run time. No web UI, no HTTPS, no GPU
-# back end, no model. The donor's installers and prebuilt binaries are not used.
+# checksums. Portable: every x86-64 kernel variant is built and chosen at run time. No web UI, no HTTPS, no
+# model. The donor's installers and prebuilt binaries are not used.
 #
 #   scripts/llm-engine/build.sh [--fork DIR] [--openset DIR] [--into DIR | --out DIR] [--env FILE] [--jobs N]
-#   scripts/llm-engine/build.sh --vulkan [...]   measurement build only (plan D21), never packaged
+#   scripts/llm-engine/build.sh --vulkan [...]   the optional GPU engine (plan H14), a package of its own
 #
 #   --fork DIR      a git checkout that has the pinned fork commit (offline build); default: fetched once
 #   --openset DIR   a git checkout that has the pinned openset-llm commit; default: fetched once
 #   --out DIR       where the staged tree goes (default: target/llm-engine-package); must not exist
-#   --vulkan        also build the Vulkan GPU back end, to compare the machine's cards with the CPU. Needs glslc,
-#                   libvulkan-dev and spirv-headers. Default --out: target/llm-engine-vulkan; no --into.
+#   --vulkan        also build the Vulkan GPU back end and stage it as llm-engine-vulkan, apart from the CPU
+#                   engine. Needs glslc, libvulkan-dev and spirv-headers. Default --out: target/llm-engine-vulkan.
 #   --into DIR      add the files to the package tree DIR (usr/lib/cfa4/llm-engine, usr/share/doc/...)
 set -euo pipefail
 
@@ -33,7 +33,6 @@ while [ $# -gt 0 ]; do
     *) fail "unknown argument: $1" ;;
   esac
 done
-[[ "$vulkan" == OFF || -z "$into" ]] || fail "a --vulkan build is for measuring only; it cannot go --into a package"
 [[ "$vulkan" == OFF ]] || command -v glslc >/dev/null || fail "glslc is required for --vulkan"
 if [[ -z "$out" ]]; then
   out="$root/target/llm-engine-package"
@@ -98,10 +97,13 @@ cmake -S "$src" -B "$work/build" \
 # `ggml` pulls in the loadable CPU variants
 cmake --build "$work/build" -j "$jobs" --target llama-server ggml
 
-lib="$stage/usr/lib/cfa4/llm-engine" doc="$stage/usr/share/doc/cfa4-llm-engine"
+name=llm-engine
+[[ "$vulkan" == OFF ]] || name=llm-engine-vulkan
+lib="$stage/usr/lib/cfa4/$name" doc="$stage/usr/share/doc/cfa4-$name"
 mkdir -p "$lib" "$doc"
 cp -P "$work/build/bin/llama-server" "$work"/build/bin/*.so* "$lib/"
 compgen -G "$lib/libggml-cpu-*.so" >/dev/null || fail "no CPU back end variant was built"
+[[ "$vulkan" == OFF || -e "$lib/libggml-vulkan.so" ]] || fail "no Vulkan back end was built"
 env -i "$lib/llama-server" --version >/dev/null 2>&1 || fail "the built engine does not start"
 
 cp "$src/LICENSE" "$doc/LICENSE-llama.cpp"
@@ -114,6 +116,7 @@ component() { printf '    {"type": "library", "name": "%s", "version": "%s", "li
 {
   printf '{\n  "bomFormat": "CycloneDX",\n  "specVersion": "1.5",\n  "version": 1,\n  "components": [\n'
   component llama.cpp-prismml "$commit" MIT; echo ,
+  if [[ "$vulkan" == ON ]]; then component Vulkan-Headers system "Apache-2.0 OR MIT"; echo ,; fi
   component openset-llm "$(pin CFA4_LLM_OPENSET_COMMIT)" MIT; echo ,
   component cpp-httplib "vendored@${commit:0:7}" MIT; echo ,
   component nlohmann-json "vendored@${commit:0:7}" MIT; echo ,
