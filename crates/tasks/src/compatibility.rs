@@ -14,10 +14,10 @@
 
 use async_trait::async_trait;
 use cfa4_ai_runtime_api::{
-    BackendKind, CompatibilityEvaluator, CompatibilityGate, CompatibilityReport, CompatibilityResult, DeviceKind, DeviceProfile, DeviceRoleAssignment,
-    DriverAccessMode, EstimateConfidence, ExecutionMode, ExecutionPlan, ExecutionPlanner, FallbackPlan, GateEvaluation, GateStatus, GpuRole, IoStorageStrategy,
-    KernelSelection, RoleSource, RuntimeError, SelectedDeviceRole, TaskRequirements, TechnologyDescriptor, TechnologyStatus, UserDeviceSelection,
-    ValidationContext, ValidationEvidence, ValidationLevel, resolve_gpu_role,
+    BackendKind, BlockerKind, CompatibilityEvaluator, CompatibilityGate, CompatibilityReport, CompatibilityResult, ComponentRole, DeviceKind, DeviceProfile,
+    DeviceRoleAssignment, DriverAccessMode, EstimateConfidence, ExecutionMode, ExecutionPlan, ExecutionPlanner, FallbackPlan, GateEvaluation, GateStatus,
+    GpuRole, IoStorageStrategy, KernelSelection, RoleSource, RuntimeError, SelectedDeviceRole, TaskRequirements, TechnologyDescriptor, TechnologyStatus,
+    UserDeviceSelection, ValidationContext, ValidationEvidence, ValidationLevel, resolve_gpu_role,
 };
 
 /// Dotted decimal version comparison (`"620.73.04"` vs `"615.71"`).
@@ -57,6 +57,7 @@ fn evidence_matches_context(evidence: &ValidationEvidence, context: &ValidationC
         && same_optional(&evidence.driver_version, &context.driver_version)
         && same_optional(&evidence.runtime_version, &context.runtime_version)
         && same_optional(&evidence.model_id, &context.model_id)
+        && same_optional(&evidence.quantization, &context.quantization)
 }
 
 /// Capability, role, dependency, memory and validation-evidence evaluator.
@@ -141,11 +142,12 @@ impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
         let mut report = ReportBuilder::new(technology.id.clone(), device.map(|d| d.id.clone()));
 
         // Mandatory gate: license and explicit blocker (plan §2.6).
-        if let Some(reason) = technology.blocked_reason.as_deref().filter(|r| !r.trim().is_empty()) {
-            let lower = reason.to_lowercase();
-            let result =
-                if lower.contains("license") || lower.contains("licence") { CompatibilityResult::BlockedLicense } else { CompatibilityResult::BlockedSecurity };
-            return Ok(report.block(result, CompatibilityGate::License, format!("technology is blocked: {reason}")));
+        if let Some(blocker) = &technology.blocker {
+            let (result, gate) = match blocker.kind {
+                BlockerKind::License => (CompatibilityResult::BlockedLicense, CompatibilityGate::License),
+                BlockerKind::Security | BlockerKind::Safety => (CompatibilityResult::BlockedSecurity, CompatibilityGate::Security),
+            };
+            return Ok(report.block(result, gate, format!("technology is blocked: {}", blocker.reason)));
         }
         match technology.license.as_deref().map(str::trim) {
             Some(license) if !license.is_empty() => report.gate(CompatibilityGate::License, GateStatus::Passed, format!("license reviewed: {license}")),
@@ -153,6 +155,15 @@ impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
                 return Ok(report.block(CompatibilityResult::BlockedLicense, CompatibilityGate::License, "license has not been reviewed"));
             }
         }
+
+        if technology.role != ComponentRole::Engine {
+            return Ok(report.block(
+                CompatibilityResult::Unsupported,
+                CompatibilityGate::ComponentRole,
+                format!("{} is registered as {:?}, not as an engine that can run a task", technology.id, technology.role),
+            ));
+        }
+        report.gate(CompatibilityGate::ComponentRole, GateStatus::Passed, "registered as an engine");
 
         let Some(device) = device else {
             return Ok(report.block(CompatibilityResult::Unsupported, CompatibilityGate::DeviceKind, "no device selected"));
@@ -481,6 +492,7 @@ impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
             driver_version: device.driver_version.clone(),
             runtime_version: device.runtime_version.clone(),
             model_id: requirements.model_id.clone(),
+            quantization: requirements.model_quantization.clone(),
         };
         let required_level = requirements.required_validation_level.unwrap_or(ValidationLevel::L3Functional);
         let evidence_pool = technology.validation_evidence.iter().chain(device.validation_evidence.iter());
@@ -510,8 +522,14 @@ impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
                 format!("no validation evidence is linked for {} on {}", technology.id, device.id)
             } else {
                 format!(
-                    "no validation evidence matches {} {} / device {} / driver {:?} / runtime {:?} / model {:?}",
-                    technology.id, technology.version, device.id, device.driver_version, device.runtime_version, requirements.model_id
+                    "no validation evidence matches {} {} / device {} / driver {:?} / runtime {:?} / model {:?} / quantization {:?}",
+                    technology.id,
+                    technology.version,
+                    device.id,
+                    device.driver_version,
+                    device.runtime_version,
+                    requirements.model_id,
+                    requirements.model_quantization
                 )
             };
             report.gate(CompatibilityGate::ValidationEvidence, GateStatus::Warning, reason);
@@ -659,7 +677,11 @@ impl ExecutionPlanner for DefaultExecutionPlanner {
             selected_device_roles: vec![SelectedDeviceRole { device_id: device.id.clone(), role, display_protected: report.display_protected }],
             display_protection_applied: report.display_protected,
             execution_mode: ExecutionMode::SingleDevice,
-            kernel_selection: KernelSelection { kernel: format!("{}-{}", technology.backend_name(), precision), precision, quantization: None },
+            kernel_selection: KernelSelection {
+                kernel: format!("{}-{}", technology.backend_name(), precision),
+                precision,
+                quantization: requirements.model_quantization.clone(),
+            },
             vram_budget_bytes: requirements.min_vram_bytes,
             ram_budget_bytes: requirements.min_ram_bytes,
             pinned_ram_budget_bytes: device.memory.pinned_ram_limit_bytes,
@@ -703,7 +725,7 @@ impl BackendName for TechnologyDescriptor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cfa4_ai_runtime_api::{ComputeCapability, GpuArchitecture, InferenceTask, MemoryModel, MemoryProfile, TopologyProfile, Vendor};
+    use cfa4_ai_runtime_api::{ComputeCapability, GpuArchitecture, InferenceTask, MemoryModel, MemoryProfile, TechnologyBlocker, TopologyProfile, Vendor};
 
     fn gpu(model: &str, vendor: Vendor, major: u8, minor: u8) -> DeviceProfile {
         let mut profile = DeviceProfile::empty(format!("gpu:uuid:{model}"), DeviceKind::Gpu, vendor, model.to_string());
@@ -748,6 +770,7 @@ mod tests {
             version: "0.1".into(),
             build_id: Some("build-1".into()),
             backend: BackendKind::Cuda,
+            role: ComponentRole::Engine,
             supported_architectures: architectures,
             supported_model_formats: vec!["basalt".into()],
             supported_tasks: vec!["text_generation".into()],
@@ -757,7 +780,7 @@ mod tests {
             min_runtime_version: Some("13.0".into()),
             supported_driver_access_modes: vec![DriverAccessMode::Native],
             license: Some("MIT".into()),
-            blocked_reason: None,
+            blocker: None,
             known_limitations: Vec::new(),
             validation_evidence: Vec::new(),
         }
@@ -773,6 +796,7 @@ mod tests {
             min_shared_memory_bytes: None,
             model_format: Some("basalt".into()),
             model_id: Some("model-a".into()),
+            model_quantization: Some("Q4".into()),
             required_precision: None,
             needs_streaming: true,
             needs_cancel: false,
@@ -782,6 +806,10 @@ mod tests {
             allow_display_gpu_compute: false,
             priority: 0,
         }
+    }
+
+    fn blocker(kind: BlockerKind, reason: &str) -> TechnologyBlocker {
+        TechnologyBlocker { kind, reason: reason.into(), evidence: vec!["audit §3.4".into()] }
     }
 
     fn sm86() -> Vec<GpuArchitecture> {
@@ -862,6 +890,15 @@ mod tests {
         let report = evaluate(&tech, Some(&a4000), &req).await;
         assert_eq!(report.result, CompatibilityResult::Experimental);
         assert!(report.requires_user_approval);
+
+        // Another or a missing quantization scheme cannot borrow evidence.
+        for scheme in [Some("Q8".to_string()), None] {
+            let mut req = requirements(Some(8 << 30));
+            req.model_quantization = scheme;
+            let report = evaluate(&tech, Some(&a4000), &req).await;
+            assert_eq!(report.result, CompatibilityResult::Experimental);
+            assert!(report.requires_user_approval);
+        }
 
         // Different driver cannot borrow evidence.
         let mut other_driver = a4000.clone();
@@ -1046,8 +1083,22 @@ mod tests {
         assert_eq!(evaluate(&no_license, Some(&a4000), &requirements(None)).await.result, CompatibilityResult::BlockedLicense);
 
         let mut blocked = descriptor(sm86());
-        blocked.blocked_reason = Some("security policy blocks this binary".into());
+        blocked.blocker = Some(blocker(BlockerKind::Security, "policy blocks this binary"));
         assert_eq!(evaluate(&blocked, Some(&a4000), &requirements(None)).await.result, CompatibilityResult::BlockedSecurity);
+        // The kind decides, not the wording of the reason.
+        blocked.blocker = Some(blocker(BlockerKind::Safety, "license-independent hazard"));
+        assert_eq!(evaluate(&blocked, Some(&a4000), &requirements(None)).await.result, CompatibilityResult::BlockedSecurity);
+        blocked.blocker = Some(blocker(BlockerKind::License, ""));
+        assert_eq!(evaluate(&blocked, Some(&a4000), &requirements(None)).await.result, CompatibilityResult::BlockedLicense);
+
+        for role in [ComponentRole::Library, ComponentRole::CachePolicy, ComponentRole::Reference] {
+            let mut not_engine = descriptor(sm86());
+            not_engine.role = role;
+            not_engine.validation_evidence.push(evidence(&a4000));
+            let report = evaluate(&not_engine, Some(&a4000), &requirements(None)).await;
+            assert_eq!(report.result, CompatibilityResult::Unsupported, "{role:?} cannot run a task");
+            assert!(!report.is_auto_selectable());
+        }
 
         let mut unavailable = a4000.clone();
         unavailable.is_available = false;
