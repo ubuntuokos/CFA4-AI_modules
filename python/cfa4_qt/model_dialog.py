@@ -490,6 +490,9 @@ class ModelManagerDialog(QDialog):
         for c in r.get("choices", []):
             if isinstance(c, dict):
                 rows.append(f"{c.get('capability', '')}: {c.get('model', '')} {c.get('revision', '')}".rstrip())
+        for ra in r.get("runApprovals", []):
+            if isinstance(ra, dict):
+                rows.append(f"{tr('Run approved')}: {ra.get('model', '')} ({ra.get('module', '')})")
         self._settings = rows
         self.settings_list.clear()
         self.settings_list.addItems(rows)

@@ -237,7 +237,13 @@ fn settings(s: &mut Session, _: &Value) -> Result<Value> {
         })
         .collect();
     let choices: Vec<Value> = s.prefs.model_choices.iter().map(|(c, m)| json!({"capability": c, "model": m.model, "revision": m.revision})).collect();
-    Ok(json!({"stores": s.prefs.model_stores, "acceptances": acceptances, "choices": choices}))
+    let run_approvals: Vec<Value> = s
+        .prefs
+        .model_run_approvals
+        .iter()
+        .map(|a| json!({"model": a.model, "weightSha256": a.weight_sha256, "module": a.module, "approvedAt": a.approved_at}))
+        .collect();
+    Ok(json!({"stores": s.prefs.model_stores, "acceptances": acceptances, "choices": choices, "runApprovals": run_approvals}))
 }
 
 fn choose(s: &mut Session, p: &Value) -> Result<Value> {
