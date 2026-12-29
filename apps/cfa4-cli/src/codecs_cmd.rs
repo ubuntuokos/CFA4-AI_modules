@@ -312,6 +312,7 @@ const NOT_CODECS: &[&str] = &[
     "ui-egui",
     "pmem",
     "screenplay",
+    "music-compose",
 ];
 
 /// The report: the hardware decoder found, the GStreamer backend, and one row per codec.
