@@ -5,6 +5,7 @@
 //! Job Manager see only these types.
 
 mod ahto;
+mod discovered;
 mod error;
 mod providers;
 mod report;
@@ -19,6 +20,7 @@ mod validate;
 pub mod mock;
 
 pub use ahto::*;
+pub use discovered::{DiscoveredRuntime, discovered_runtimes};
 pub use error::{RetryClass, RuntimeError};
 pub use providers::{ProviderListing, ProviderRecord, ProviderRegistry, ProviderStatus};
 pub use report::{CompileOutcome, ExecutionReport, Fallback};
