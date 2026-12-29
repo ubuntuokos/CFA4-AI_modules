@@ -194,3 +194,8 @@ fn file_type_becomes_precision_or_quantization_and_unknown_stays_none() {
     assert_eq!(labels(Some(15), Verdict::Malicious), (None, None));
     assert_eq!(labels(Some(15), Verdict::Error), (None, None));
 }
+
+#[test]
+fn a_directory_is_an_error_not_a_hang() {
+    assert!(inspect(&std::env::temp_dir()).is_err());
+}

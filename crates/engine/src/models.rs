@@ -442,14 +442,22 @@ fn fit(_: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => Some(v.as_f64().filter(|x| x.is_finite() && *x > 0.0).ok_or_else(|| bad(C, "`vramGb` must be a positive number"))?),
     };
     let hw = Hardware { ram_gb: ram, cpu_cores: cores, vram_gb: vram };
-    let (verdict, mismatch) = match file {
+    let (verdict, mismatch, gguf) = match file {
         Some(file) => {
             let measured = Measured { memory_gb: f64_p(p, "measuredRamGb"), tokens_per_s: f64_p(p, "measuredTokensPerS") };
-            (Engine::new().verdict_gguf(std::path::Path::new(file), measured, &hw), Vec::new())
+            let (verdict, report) = crate::models_gguf::report(std::path::Path::new(file), measured, &hw);
+            (verdict, Vec::new(), Some(report))
         }
-        None => Engine::new().verdict(model, kind, &hw),
+        None => {
+            let (verdict, mismatch) = Engine::new().verdict(model, kind, &hw);
+            (verdict, mismatch, None)
+        }
     };
-    Ok(json!({"model": model, "verdict": verdict, "differsFromDetection": mismatch}))
+    let mut out = json!({"model": model, "verdict": verdict, "differsFromDetection": mismatch});
+    if let Some(report) = gguf {
+        out["gguf"] = report;
+    }
+    Ok(out)
 }
 
 pub fn commands() -> Vec<CommandSpec> {

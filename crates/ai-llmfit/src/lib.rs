@@ -12,12 +12,23 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
-use std::path::Path;
-
 use llmfit_core::{FitLevel, LlmModel, ModelDatabase, ModelFit, RunMode, SystemSpecs, models::quant_bpp};
 use serde::{Deserialize, Serialize};
 
-pub mod gguf;
+/// The facts of a GGUF header the estimate needs. They come from the GGUF inspector
+/// (`cfa4-ai-models`, the only reader of the format); this crate reads no model file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GgufFacts {
+    pub architecture: String,
+    /// Sum of the tensor sizes.
+    pub parameters: u64,
+    pub context_length: Option<u32>,
+    pub layers: Option<u32>,
+    pub embedding_length: Option<u32>,
+    pub heads: Option<u32>,
+    pub kv_heads: Option<u32>,
+    pub file_bytes: u64,
+}
 
 /// Context the CFA4 local model runs with; llmfit sizes the key-value cache for it.
 const CONTEXT: u32 = 8192;
@@ -157,14 +168,14 @@ impl Engine {
     }
 
     /// The verdict for a GGUF file that llmfit does not list (6a.8): the memory is the file's own size plus
-    /// llmfit's key-value cache and overhead for the header's shape, or the measured value. A file whose
-    /// header cannot be read is [`Verdict::Unknown`].
-    pub fn verdict_gguf(&self, path: &Path, measured: Measured, hw: &Hardware) -> Verdict {
-        let (Ok(header), Ok(meta)) = (gguf::read(path), std::fs::metadata(path)) else {
+    /// llmfit's key-value cache and overhead for the header's shape, or the measured value. `quant` is the
+    /// label of the file's quantization. A shape without architecture or tensor is [`Verdict::Unknown`].
+    pub fn verdict_gguf(&self, facts: &GgufFacts, quant: &str, measured: Measured, hw: &Hardware) -> Verdict {
+        if facts.architecture.is_empty() || facts.parameters == 0 {
             return Verdict::Unknown;
-        };
+        }
         let positive = |v: Option<f64>| v.filter(|x| x.is_finite() && *x > 0.0);
-        let Some(need) = positive(measured.memory_gb).or_else(|| estimate_gb(&header, meta.len())) else {
+        let Some(need) = positive(measured.memory_gb).or_else(|| estimate_gb(facts)) else {
             return Verdict::Unknown;
         };
         let vram = hw.vram_gb.filter(|v| *v > 0.0);
@@ -183,8 +194,7 @@ impl Engine {
         } else {
             Fit::TooTight
         };
-        let quant = path.file_stem().and_then(|s| s.to_str()).and_then(|s| s.rsplit('-').next()).unwrap_or("gguf").to_owned();
-        Verdict::Fit { fit, mode, best_quant: quant, est_tokens_per_s: positive(measured.tokens_per_s), memory_required_gb: need }
+        Verdict::Fit { fit, mode, best_quant: quant.to_owned(), est_tokens_per_s: positive(measured.tokens_per_s), memory_required_gb: need }
     }
 
     /// The verdict for the model `query` (name or slug) on `hw`, plus the survey differences.
@@ -211,7 +221,7 @@ impl Engine {
 }
 
 /// The file's size in GiB plus llmfit's own cache and overhead for this shape.
-fn estimate_gb(h: &gguf::Header, file_bytes: u64) -> Option<f64> {
+fn estimate_gb(h: &GgufFacts) -> Option<f64> {
     // only the fields llmfit needs for the cache; the quantization is a placeholder that cancels out below
     const QUANT: &str = "Q4_K_M";
     let model: LlmModel = serde_json::from_value(serde_json::json!({
@@ -234,7 +244,7 @@ fn estimate_gb(h: &gguf::Header, file_bytes: u64) -> Option<f64> {
     .ok()?;
     let context = h.context_length.map_or(CONTEXT, |c| c.min(CONTEXT));
     let overhead = (model.estimate_memory_gb(QUANT, context) - model.params_b() * quant_bpp(QUANT)).max(0.0);
-    let gb = file_bytes as f64 / f64::from(1u32 << 30) + overhead;
+    let gb = h.file_bytes as f64 / f64::from(1u32 << 30) + overhead;
     (gb.is_finite() && gb > 0.0).then_some(gb)
 }
 
@@ -285,12 +295,18 @@ mod tests {
 
     #[test]
     fn an_unlisted_gguf_is_judged_from_its_header_and_measurement() {
-        let dir = std::env::temp_dir().join(format!("cfa4-llmfit-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("Model-9B-PTQ1_0.gguf");
-        std::fs::write(&file, gguf::tests::sample(9_000_000_000, 32)).unwrap();
+        let facts = GgufFacts {
+            architecture: "qwen".into(),
+            parameters: 9_000_000_000,
+            context_length: Some(32768),
+            layers: Some(32),
+            embedding_length: Some(4096),
+            heads: Some(32),
+            kv_heads: Some(8),
+            file_bytes: 200,
+        };
         let e = Engine::new();
-        let ask = |memory_gb, hw: &Hardware| e.verdict_gguf(&file, Measured { memory_gb, tokens_per_s: None }, hw);
+        let ask = |memory_gb, hw: &Hardware| e.verdict_gguf(&facts, "PTQ1_0", Measured { memory_gb, tokens_per_s: None }, hw);
 
         let Verdict::Fit { fit, mode, best_quant, est_tokens_per_s, memory_required_gb } = ask(None, &SMALL) else { panic!("no verdict") };
         assert_eq!((fit, mode, best_quant.as_str(), est_tokens_per_s), (Fit::Perfect, Mode::Gpu, "PTQ1_0", None));
@@ -299,9 +315,7 @@ mod tests {
         // the measured value wins, and a card that is too small leaves the processor
         assert!(matches!(ask(Some(6.5), &Hardware { vram_gb: Some(4.0), ..SMALL }), Verdict::Fit { mode: Mode::CpuOffload, fit: Fit::Good, .. }));
         assert!(matches!(ask(Some(40.0), &SMALL), Verdict::Fit { fit: Fit::TooTight, .. }));
-        std::fs::write(&file, b"GGUF").unwrap();
-        assert_eq!(ask(Some(1.0), &SMALL), Verdict::Unknown);
-        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(e.verdict_gguf(&GgufFacts::default(), "x", Measured { memory_gb: Some(1.0), tokens_per_s: None }, &SMALL), Verdict::Unknown);
     }
 
     #[test]
