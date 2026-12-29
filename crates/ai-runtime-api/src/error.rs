@@ -47,6 +47,26 @@ pub enum RetryClass {
 }
 
 impl RuntimeError {
+    /// A stable code for reports and logs; the message may change, the code does not.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::RuntimeUnavailable => "runtime_unavailable",
+            Self::StartupFailed(_) => "startup_failed",
+            Self::ModelIncompatible(_) => "model_incompatible",
+            Self::ModelIntegrity(_) => "model_integrity",
+            Self::LicenseRequired(_) => "license_required",
+            Self::ResourceRejected(_) => "resource_rejected",
+            Self::DeviceUnavailable(_) => "device_unavailable",
+            Self::InvalidRequest(_) => "invalid_request",
+            Self::Timeout => "timeout",
+            Self::Cancelled => "cancelled",
+            Self::EngineCrashed(_) => "engine_crashed",
+            Self::AdapterIncompatible(_) => "adapter_incompatible",
+            Self::SecurityRejected(_) => "security_rejected",
+            Self::Internal(_) => "internal",
+        }
+    }
+
     /// The retry class. Validation, integrity, licence, resource, security and
     /// adapter errors are never retried automatically.
     pub fn retry_class(&self) -> RetryClass {

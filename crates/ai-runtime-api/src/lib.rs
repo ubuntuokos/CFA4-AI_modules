@@ -7,6 +7,7 @@
 mod ahto;
 mod error;
 mod providers;
+mod report;
 mod state;
 mod stream;
 mod traits;
@@ -19,6 +20,7 @@ pub mod mock;
 pub use ahto::*;
 pub use error::{RetryClass, RuntimeError};
 pub use providers::{ProviderListing, ProviderRecord, ProviderRegistry, ProviderStatus};
+pub use report::{CompileOutcome, ExecutionReport, Fallback};
 pub use state::{JobState, ModelStateKind, RuntimeStateKind};
 pub use stream::collect_stream;
 pub use traits::{InferenceRuntime, ModelRegistry, RuntimeProviderFactory};
