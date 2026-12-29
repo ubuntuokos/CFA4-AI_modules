@@ -1408,5 +1408,7 @@ impl AiStore {
     }
 }
 
+mod plan;
+
 #[cfg(test)]
 mod tests;
