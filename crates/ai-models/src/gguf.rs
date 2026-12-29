@@ -68,6 +68,15 @@ pub struct GgufReport {
     pub name: Option<String>,
     pub file_type: Option<u64>,
     pub context_length: Option<u64>,
+    /// Shape of the model, for the memory estimate of the compatibility report.
+    #[serde(default)]
+    pub block_count: Option<u64>,
+    #[serde(default)]
+    pub embedding_length: Option<u64>,
+    #[serde(default)]
+    pub head_count: Option<u64>,
+    #[serde(default)]
+    pub head_count_kv: Option<u64>,
     pub parameter_count: u64,
     /// Tensors per element type, by the type's GGML name.
     pub tensor_types: BTreeMap<String, u64>,
@@ -148,6 +157,10 @@ impl GgufReport {
             name: None,
             file_type: None,
             context_length: None,
+            block_count: None,
+            embedding_length: None,
+            head_count: None,
+            head_count_kv: None,
             parameter_count: 0,
             tensor_types: BTreeMap::new(),
             chat_template_bytes: None,
@@ -338,6 +351,9 @@ fn tensor_type(id: u32) -> Option<(&'static str, u64, u64)> {
     })
 }
 
+/// The numeric metadata kept for the report, after the architecture's name.
+const SHAPE_KEYS: [&str; 5] = [".context_length", ".block_count", ".embedding_length", ".attention.head_count", ".attention.head_count_kv"];
+
 /// Template text that reaches into the interpreter (server-side template injection).
 const ESCAPE_MARKERS: [&str; 6] = ["__subclasses__", "__globals__", "__builtins__", "__import__", "__mro__", "__base__"];
 
@@ -381,7 +397,7 @@ fn parse<R: Read>(c: &mut Cursor<R>, file_len: u64, r: &mut GgufReport) -> Resul
     let mut keys = BTreeSet::new();
     let mut alignment = DEFAULT_ALIGNMENT;
     let (mut split_no, mut split_count) = (None, None);
-    let mut context_lengths = BTreeMap::new();
+    let mut shape = BTreeMap::new();
     for _ in 0..r.metadata_count {
         let key = c.bytes(MAX_NAME_BYTES)?;
         let kind = c.u32()?;
@@ -398,8 +414,8 @@ fn parse<R: Read>(c: &mut Cursor<R>, file_len: u64, r: &mut GgufReport) -> Resul
             ("split.no", Value::Unsigned(n)) => split_no = Some(n),
             ("split.count", Value::Unsigned(n)) => split_count = Some(n),
             (k, Value::Text(t)) if k == "tokenizer.chat_template" || k.starts_with("tokenizer.chat_template.") => check_template(r, &t),
-            (k, Value::Unsigned(n)) if k.ends_with(".context_length") => {
-                context_lengths.insert(k.to_owned(), n);
+            (k, Value::Unsigned(n)) if SHAPE_KEYS.iter().any(|s| k.ends_with(s)) => {
+                shape.insert(k.to_owned(), n);
             }
             _ => {}
         }
@@ -407,7 +423,10 @@ fn parse<R: Read>(c: &mut Cursor<R>, file_len: u64, r: &mut GgufReport) -> Resul
             r.flag(Verdict::Suspicious, "gguf-duplicate-key", "a metadata key occurs twice");
         }
     }
-    r.context_length = r.architecture.as_ref().and_then(|a| context_lengths.get(&format!("{a}.context_length")).copied());
+    if let Some(a) = &r.architecture {
+        let [context, blocks, embedding, heads, kv_heads] = SHAPE_KEYS.map(|s| shape.get(&format!("{a}{s}")).copied().filter(|n| *n > 0));
+        (r.context_length, r.block_count, r.embedding_length, r.head_count, r.head_count_kv) = (context, blocks, embedding, heads, kv_heads);
+    }
     if r.architecture.is_none() {
         r.flag(Verdict::Incomplete, "gguf-no-architecture", "general.architecture is missing");
     }
@@ -508,6 +527,10 @@ pub fn inspect_reader(reader: impl Read, file_len: u64) -> Result<GgufReport, Mo
 
 /// Inspects a GGUF file.
 pub fn inspect(path: &Path) -> Result<GgufReport, ModelError> {
+    // checked before the open: opening a pipe would wait for its writer
+    if !std::fs::metadata(path).map_err(|e| ModelError::Io(e.to_string()))?.is_file() {
+        return Err(ModelError::Io("not a regular file".into()));
+    }
     let file = File::open(path).map_err(|e| ModelError::Io(e.to_string()))?;
     let len = file.metadata().map_err(|e| ModelError::Io(e.to_string()))?.len();
     inspect_reader(BufReader::new(file), len)
