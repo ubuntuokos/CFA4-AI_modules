@@ -222,6 +222,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("smart-edit", 3),
     ("fetch-client", 3),
     ("format", 3),
+    ("recon", 4),
     ("engine", 4),
     ("platform", 5),
     ("gstreamer", 5),

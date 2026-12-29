@@ -4,8 +4,8 @@ use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    DeviceDescriptor, DeviceId, InferenceRequest, InferenceResponse, InferenceStream, InferenceTask, JobId, ModelId, ModelManifest, ModelStatus, ProviderProbe,
-    ResourceEstimate, RuntimeConfig, RuntimeError, RuntimeHealth, RuntimeMetrics,
+    CompileOutcome, DeviceDescriptor, DeviceId, InferenceRequest, InferenceResponse, InferenceStream, InferenceTask, JobId, ModelId, ModelManifest,
+    ModelStatus, ProviderProbe, ResourceEstimate, RuntimeConfig, RuntimeError, RuntimeHealth, RuntimeMetrics,
 };
 
 /// The model registry. `register_local` may only reference a file that already
@@ -30,6 +30,14 @@ pub trait InferenceRuntime: Send + Sync {
     async fn submit_stream(&self, request: InferenceRequest, cancel: CancellationToken) -> Result<InferenceStream, RuntimeError>;
     async fn cancel_job(&self, job_id: &JobId) -> Result<(), RuntimeError>;
     async fn shutdown(&self) -> Result<(), RuntimeError>;
+
+    /// Compiles a loaded or registered model for a device ahead of its first run
+    /// (CFA4-MODEL-RUNTIME-MANAGER-001 MR-15). A runtime with no separate compile step keeps the
+    /// default, which says so instead of pretending to have compiled.
+    async fn compile_model(&self, model_id: &ModelId, device: Option<DeviceId>, cancel: CancellationToken) -> Result<CompileOutcome, RuntimeError> {
+        let _ = (model_id, device, cancel);
+        Err(RuntimeError::AdapterIncompatible("this runtime has no model compile step".into()))
+    }
 
     /// Counters and gauges of this runtime (CFA4-MODEL-RUNTIME-MANAGER-001 MR-03).
     ///

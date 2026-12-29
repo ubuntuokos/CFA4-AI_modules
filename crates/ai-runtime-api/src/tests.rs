@@ -358,12 +358,19 @@ fn audio_task_input_matching() {
 #[test]
 fn runtime_metrics_unknown_stays_none_and_round_trips() {
     let unknown = RuntimeMetrics::default();
-    assert!(unknown.model_load_ms.is_none() && unknown.vram_bytes.is_none() && unknown.ram_bytes.is_none() && unknown.npu_bytes.is_none());
+    assert!(
+        unknown.model_load_ms.is_none()
+            && unknown.compile_ms.is_none()
+            && unknown.vram_bytes.is_none()
+            && unknown.ram_bytes.is_none()
+            && unknown.npu_bytes.is_none()
+    );
     assert!(unknown.cpu_percent.is_none() && unknown.gpu_percent.is_none() && unknown.tokens_per_s.is_none() && unknown.frames_per_s.is_none());
     assert!(unknown.audio_latency_ms.is_none() && unknown.queue_wait_ms.is_none() && unknown.error_rate.is_none());
     assert_eq!(unknown.restarts, 0, "a count is zero, not unknown");
     let measured = RuntimeMetrics {
         model_load_ms: Some(120),
+        compile_ms: Some(900),
         vram_bytes: Some(4 << 30),
         ram_bytes: Some(1 << 30),
         npu_bytes: None,
@@ -403,4 +410,21 @@ fn capability_descriptor_round_trips() {
     };
     let j = serde_json::to_string(&d).unwrap();
     assert_eq!(serde_json::from_str::<CapabilityDescriptor>(&j).unwrap(), d);
+}
+
+#[test]
+fn an_execution_report_never_hides_a_device_change() {
+    let mut report = ExecutionReport::new("onnx", "m");
+    assert!(report.validate().is_ok() && report.inference_ms.is_none() && report.compile_ms.is_none());
+    report.device_requested = Some(DevicePreference::Specific("gpu:0".into()));
+    report.device_used = Some("cpu".into());
+    assert!(report.validate().is_err(), "a silent fallback is refused");
+    report.fallback = Some(Fallback { from: "gpu:0".into(), to: "cpu".into(), reason: " ".into() });
+    assert!(report.validate().is_err(), "a fallback needs a reason");
+    report.fallback = Some(Fallback { from: "gpu:0".into(), to: "cpu".into(), reason: "not enough memory".into() });
+    report.compatibility = Some(CompatibilityResult::Experimental);
+    report.error_code = Some(RuntimeError::Timeout.code().into());
+    assert!(report.validate().is_ok());
+    let json = serde_json::to_string(&report).unwrap();
+    assert_eq!(serde_json::from_str::<ExecutionReport>(&json).unwrap(), report);
 }

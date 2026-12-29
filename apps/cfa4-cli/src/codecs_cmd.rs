@@ -209,6 +209,7 @@ const NOT_CODECS: &[&str] = &[
     "camera-ai",
     "spatial-model",
     "spatial",
+    "recon",
     "audio-runtime-worker",
     "audiocpp-adapter",
     "speech-worker",

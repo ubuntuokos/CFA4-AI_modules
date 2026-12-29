@@ -111,3 +111,11 @@ async fn factory_probe_and_create() {
     assert!(f.create(bad).await.is_err());
     let _: PathBuf = PathBuf::new();
 }
+
+#[tokio::test]
+async fn a_runtime_without_a_compile_step_says_so() {
+    let rt = MockRuntime::new(StreamScript::Complete);
+    rt.start(config()).await.unwrap();
+    let got = rt.compile_model(&"m".to_owned(), None, CancellationToken::new()).await;
+    assert!(matches!(got, Err(RuntimeError::AdapterIncompatible(_))));
+}

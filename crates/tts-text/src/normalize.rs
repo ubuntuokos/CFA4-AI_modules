@@ -39,6 +39,8 @@ pub enum Lang {
     Sl,
     /// Estonian (`et.rs`).
     Et,
+    /// Lithuanian (`lt.rs`).
+    Lt,
 }
 
 /// A piece of a normalized script.
@@ -117,6 +119,9 @@ pub fn normalize(text: &str, lang: Lang) -> Result<Vec<Token>, NormalizeError> {
     }
     if lang == Lang::Et {
         return crate::et::normalize(text);
+    }
+    if lang == Lang::Lt {
+        return crate::lt::normalize(text);
     }
     if lang == Lang::Tr {
         return crate::tr::normalize(text);
@@ -584,7 +589,8 @@ fn parse_date(rest: &str, lang: Lang) -> Option<(Vec<Token>, usize)> {
         | Lang::Bg
         | Lang::Sr
         | Lang::Sl
-        | Lang::Et => (b, a),
+        | Lang::Et
+        | Lang::Lt => (b, a),
     };
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
@@ -630,7 +636,8 @@ fn date_words(month: u64, day: u64, lang: Lang) -> Vec<Token> {
         | Lang::Bg
         | Lang::Sr
         | Lang::Sl
-        | Lang::Et => {
+        | Lang::Et
+        | Lang::Lt => {
             out.push(Token::Word("the".into()));
             out.push(Token::Word(english_ordinal(day)));
             out.push(Token::Word("of".into()));

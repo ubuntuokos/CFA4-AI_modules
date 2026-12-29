@@ -247,6 +247,8 @@ pub struct CapabilityDescriptor {
 pub struct RuntimeMetrics {
     /// Time to load the last model into memory.
     pub model_load_ms: Option<u64>,
+    /// Time to compile the last model for its device.
+    pub compile_ms: Option<u64>,
     /// Video memory in use by the runtime.
     pub vram_bytes: Option<u64>,
     /// System memory in use by the runtime.

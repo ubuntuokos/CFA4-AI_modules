@@ -192,6 +192,7 @@ cfa4-workforce-ai = { path = "crates/workforce-ai" }
 cfa4-camera-ai = { path = "crates/camera-ai" }
 cfa4-spatial-model = { path = "crates/spatial-model" }
 cfa4-spatial = { path = "crates/spatial" }
+cfa4-recon = { path = "crates/recon" }
 cfa4-ai-model-registry = { path = "crates/ai-model-registry" }
 cfa4-ai-service = { path = "crates/ai-service" }
 cfa4-testkit = { path = "crates/testkit" }
