@@ -452,3 +452,57 @@ def test_the_accept_button_is_closed_to_automation(app: Any) -> None:
     with pytest.raises(ControlError, match="human only"):
         refuse_human_only(QtWidgets.QPushButton(box))
     refuse_human_only(d.download_refresh)
+
+
+def test_import_form_sends_what_the_user_states_and_shows_the_outcome(app: Any) -> None:
+    win = FakeWindow()
+    win.engine.stores = [{"index": 0, "root": "/srv/models"}]
+    jobs: list[dict[str, Any]] = []
+    inner = win.engine.execute
+
+    def execute(command: str, params: Any = None, on_reply: Any = None, on_error: Any = None) -> int:
+        if command == "jobs.list":
+            win.engine.calls.append((command, params or {}))
+            on_reply(jobs, None)
+            return 0
+        if command == "models.import":
+            win.engine.calls.append((command, params or {}))
+            on_reply({"job": 7}, None)
+            return 0
+        return inner(command, params, on_reply, on_error)
+
+    win.engine.execute = execute  # type: ignore[method-assign]
+    d = ModelManagerDialog(win)
+    assert d.import_form.isHidden()
+    d.import_toggle.setChecked(True)
+    assert not d.import_form.isHidden()
+
+    d.run_import()  # nothing filled in: nothing is sent
+    assert not [c for c in win.engine.calls if c[0] == "models.import"]
+    d.import_path.setText("/home/u/m.safetensors")
+    for key, value in (
+        ("id", "test/local"),
+        ("revision", "v1"),
+        ("family", "test"),
+        ("sourceUrl", "https://example.org/m"),
+        ("capability", "audio.vad"),
+    ):
+        d.import_fields[key].setText(value)
+    d.run_import()
+    sent = next(p for c, p in win.engine.calls if c == "models.import")
+    assert sent == {
+        "path": "/home/u/m.safetensors",
+        "store": 0,
+        "id": "test/local",
+        "revision": "v1",
+        "family": "test",
+        "sourceUrl": "https://example.org/m",
+        "capability": "audio.vad",
+    }
+    assert not d.import_button.isEnabled()
+    status = '{"model":"test/local","results":[{"status":"quarantined","detail":"bad tensor"}]}'
+    jobs.append({"id": 7, "label": "Import model test/local", "finished": True, "result": {}, "status": status})
+    d.run_downloads_refresh()
+    assert "bad tensor" in d.import_result.text()
+    assert d.import_button.isEnabled()
+    d.close()

@@ -5379,3 +5379,20 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Origin	Προέλευση
 	Coverage	Κάλυψη
 	New executables	Νέα εκτελέσιμα
+	Import a model file	Εισαγωγή αρχείου μοντέλου
+	File:	Αρχείο:
+	Store:	Αποθήκη:
+	Model id:	Αναγνωριστικό μοντέλου:
+	Revision:	Αναθεώρηση:
+	Family:	Οικογένεια:
+	Source URL:	URL πηγής:
+	Capability:	Δυνατότητα:
+	Expected SHA-256 (optional):	Αναμενόμενο SHA-256 (προαιρετικό):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Το URL της πηγής είναι αυτό που δηλώνετε εσείς: το μοντέλο καταγράφεται ως μη επαληθευμένο. Κενό πεδίο άδειας σημαίνει άγνωστη.
+	Import file	Εισαγωγή αρχείου
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Συμπληρώστε πρώτα το αρχείο, την αποθήκη, το αναγνωριστικό, την αναθεώρηση, την οικογένεια, το URL πηγής και τη δυνατότητα.
+	Copying and checking the file…	Το αρχείο αντιγράφεται και ελέγχεται…
+	Already in the store.	Υπάρχει ήδη στην αποθήκη.
+	Quarantined: {why}	Σε καραντίνα: {why}
+	Refused: {why}	Απορρίφθηκε: {why}
+	Import failed: {why}	Η εισαγωγή απέτυχε: {why}

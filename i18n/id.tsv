@@ -5388,3 +5388,20 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Origin	Asal
 	Coverage	Cakupan
 	New executables	Berkas eksekusi baru
+	Import a model file	Impor berkas model
+	File:	Berkas:
+	Store:	Penyimpanan:
+	Model id:	ID model:
+	Revision:	Revisi:
+	Family:	Keluarga:
+	Source URL:	URL sumber:
+	Capability:	Kemampuan:
+	Expected SHA-256 (optional):	SHA-256 yang diharapkan (opsional):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL sumber adalah yang Anda nyatakan: model dicatat sebagai belum diverifikasi. Kolom lisensi kosong berarti tidak diketahui.
+	Import file	Impor berkas
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Isi dulu berkas, penyimpanan, ID, revisi, keluarga, URL sumber, dan kemampuan.
+	Copying and checking the file…	Menyalin dan memeriksa berkas…
+	Already in the store.	Sudah ada di penyimpanan.
+	Quarantined: {why}	Dikarantina: {why}
+	Refused: {why}	Ditolak: {why}
+	Import failed: {why}	Impor gagal: {why}

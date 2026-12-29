@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use cfa4_ai_models::{Acceptance, ModelRecord, ModelState, Scope};
 use cfa4_ai_store::{AiStore, Artifact, ModelLicense, NewModel};
-use cfa4_engine::models::{InstalledFile, InstalledModel, ModelEventRow, ModelJournal, SavedAcceptance, SavedModels};
+use cfa4_engine::models::{InstalledFile, InstalledModel, ModelCheck, ModelEventRow, ModelJournal, SavedAcceptance, SavedModels};
 use cfa4_store::{Store, StoreConfig};
 
 /// Longest a user's command waits for the database.
@@ -21,6 +21,7 @@ enum Change {
     Accepted(SavedAcceptance),
     Imported(Box<ModelRecord>, String),
     Moved(String, String, String),
+    Verified(String, Vec<ModelCheck>),
     List(Sender<Result<Vec<InstalledModel>, String>>),
     ForCapability(String, Sender<Result<Vec<InstalledModel>, String>>),
     Events(String, Sender<Result<Vec<ModelEventRow>, String>>),
@@ -114,6 +115,11 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
                 for a in &rec.artifacts {
                     ai.set_placement(a.sha256.as_str(), &store).await.map_err(db)?;
                 }
+            }
+        }
+        Change::Verified(key, checks) => {
+            for c in checks {
+                ai.add_verification(&key, &c.sha256, c.kind, c.result, c.claimed.as_deref(), c.measured.as_deref(), &c.detail).await.map_err(db)?;
             }
         }
         Change::Moved(sha256, from, to) => {
@@ -229,6 +235,9 @@ impl ModelJournal for ModelMirror {
     fn imported(&self, record: &ModelRecord, root: &str) {
         self.write(Change::Imported(Box::new(record.clone()), root.to_owned()));
     }
+    fn verified(&self, key: &str, checks: &[ModelCheck]) {
+        self.write(Change::Verified(key.to_owned(), checks.to_vec()));
+    }
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str) {
         self.write(Change::Moved(sha256.to_owned(), from_root.to_owned(), to_root.to_owned()));
     }
@@ -337,9 +346,14 @@ mod tests {
         mirror.accepted(&acceptance);
         mirror.imported(&record(), "/srv/a");
         mirror.moved(&"a".repeat(64), "/srv/a", "/srv/b");
+        mirror.verified(
+            "openai/whisper-tiny",
+            &[ModelCheck { sha256: "a".repeat(64), kind: "hash", result: "pass", claimed: None, measured: Some("a".repeat(64)), detail: String::new() }],
+        );
         let ai = AiStore::new(store);
         let model = rt.block_on(ai.model_by_key("openai/whisper-tiny")).expect("query").expect("the model is stored");
         assert_eq!(model.model.state, "installed");
+        assert_eq!(rt.block_on(ai.verifications("openai/whisper-tiny")).expect("checks"), [("hash".to_owned(), "pass".to_owned())]);
         let stores = rt.block_on(ai.stores()).expect("stores");
         assert_eq!(stores.iter().map(|s| s.root.as_str()).collect::<Vec<_>>(), ["/srv/a", "/srv/b"]);
         let placed = rt.block_on(ai.placements(&"a".repeat(64))).expect("placements");

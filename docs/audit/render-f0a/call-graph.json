@@ -3135,6 +3135,13 @@
    "crate": "cfa4-engine",
    "kind": "struct",
    "module": "models.rs",
+   "name": "ModelCheck"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models.rs",
    "name": "ModelEventRow"
   },
   {
@@ -3185,6 +3192,13 @@
    "kind": "struct",
    "module": "models_license.rs",
    "name": "PendingLicense"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "type",
+   "module": "models_license.rs",
+   "name": "PendingList"
   },
   {
    "class": "other",
@@ -10198,6 +10212,16 @@
   },
   {
    "from": "cfa4-engine/models.rs",
+   "item": "Report",
+   "to": "cfa4-export"
+  },
+  {
+   "from": "cfa4-engine/models_import.rs",
+   "item": "Progress",
+   "to": "cfa4-export"
+  },
+  {
+   "from": "cfa4-engine/models_import.rs",
    "item": "Report",
    "to": "cfa4-export"
   },

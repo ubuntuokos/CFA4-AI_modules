@@ -5387,3 +5387,20 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} aus {target}
 	Origin	Herkunft
 	Coverage	Abdeckung
 	New executables	Neue ausführbare Dateien
+	Import a model file	Modelldatei importieren
+	File:	Datei:
+	Store:	Speicher:
+	Model id:	Modell-ID:
+	Revision:	Revision:
+	Family:	Familie:
+	Source URL:	Quell-URL:
+	Capability:	Fähigkeit:
+	Expected SHA-256 (optional):	Erwartetes SHA-256 (optional):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Die Quell-URL ist Ihre eigene Angabe: Das Modell wird als nicht verifiziert erfasst. Ein leeres Lizenzfeld bedeutet unbekannt.
+	Import file	Datei importieren
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Füllen Sie zuerst Datei, Speicher, ID, Revision, Familie, Quell-URL und Fähigkeit aus.
+	Copying and checking the file…	Die Datei wird kopiert und geprüft…
+	Already in the store.	Bereits im Speicher.
+	Quarantined: {why}	In Quarantäne: {why}
+	Refused: {why}	Abgelehnt: {why}
+	Import failed: {why}	Import fehlgeschlagen: {why}

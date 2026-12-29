@@ -5379,3 +5379,20 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Origin	Podrijetlo
 	Coverage	Pokrivenost
 	New executables	Nove izvršne datoteke
+	Import a model file	Uvoz datoteke modela
+	File:	Datoteka:
+	Store:	Spremište:
+	Model id:	ID modela:
+	Revision:	Revizija:
+	Family:	Obitelj:
+	Source URL:	URL izvora:
+	Capability:	Sposobnost:
+	Expected SHA-256 (optional):	Očekivani SHA-256 (neobavezno):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL izvora je ono što vi navedete: model se bilježi kao neprovjeren. Prazno polje licence znači nepoznata.
+	Import file	Uvezi datoteku
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Najprije ispunite datoteku, spremište, ID, reviziju, obitelj, URL izvora i sposobnost.
+	Copying and checking the file…	Datoteka se kopira i provjerava…
+	Already in the store.	Već je u spremištu.
+	Quarantined: {why}	U karanteni: {why}
+	Refused: {why}	Odbijeno: {why}
+	Import failed: {why}	Uvoz nije uspio: {why}

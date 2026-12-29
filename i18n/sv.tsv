@@ -5379,3 +5379,20 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Origin	Ursprung
 	Coverage	Täckning
 	New executables	Nya körbara filer
+	Import a model file	Importera en modellfil
+	File:	Fil:
+	Store:	Lager:
+	Model id:	Modell-id:
+	Revision:	Revision:
+	Family:	Familj:
+	Source URL:	Källans URL:
+	Capability:	Förmåga:
+	Expected SHA-256 (optional):	Förväntad SHA-256 (valfritt):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Källans URL är den du själv anger: modellen registreras som overifierad. Ett tomt licensfält betyder okänd.
+	Import file	Importera fil
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Fyll först i fil, lager, id, revision, familj, källans URL och förmåga.
+	Copying and checking the file…	Filen kopieras och kontrolleras…
+	Already in the store.	Finns redan i lagret.
+	Quarantined: {why}	I karantän: {why}
+	Refused: {why}	Avvisad: {why}
+	Import failed: {why}	Importen misslyckades: {why}

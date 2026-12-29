@@ -5395,3 +5395,19 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Clothing	Ruházat
 	Scenes: {list}	Jelenetek: {list}
 	Discard the unsaved changes of the profile?	Elveti az adatlap nem mentett módosításait?
+	Import a model file	Modellfájl importálása
+	File:	Fájl:
+	Store:	Tár:
+	Model id:	Modellazonosító:
+	Revision:	Revízió:
+	Family:	Család:
+	Source URL:	Forrás URL:
+	Capability:	Képesség:
+	Expected SHA-256 (optional):	Várt SHA-256 (nem kötelező):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	A forrás URL-t te adod meg: a modell ellenőrizetlenként kerül nyilvántartásba. Az üres licencmező ismeretlent jelent.
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Előbb töltsd ki a fájlt, a tárat, az azonosítót, a revíziót, a családot, a forrás URL-t és a képességet.
+	Copying and checking the file…	A fájl másolása és ellenőrzése…
+	Already in the store.	Már benne van a tárban.
+	Quarantined: {why}	Karanténba került: {why}
+	Refused: {why}	Elutasítva: {why}
+	Import failed: {why}	Az importálás nem sikerült: {why}
