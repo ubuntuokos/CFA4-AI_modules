@@ -10,6 +10,7 @@ mod providers;
 mod report;
 mod state;
 mod stream;
+mod technology;
 mod traits;
 mod types;
 mod validate;
@@ -23,6 +24,7 @@ pub use providers::{ProviderListing, ProviderRecord, ProviderRegistry, ProviderS
 pub use report::{CompileOutcome, ExecutionReport, Fallback};
 pub use state::{JobState, ModelStateKind, RuntimeStateKind};
 pub use stream::collect_stream;
+pub use technology::*;
 pub use traits::{InferenceRuntime, ModelRegistry, RuntimeProviderFactory};
 pub use types::*;
 pub use validate::{PathAllowlist, RequestLimits, check_ready_preconditions, sha256_file, validate_registration};
