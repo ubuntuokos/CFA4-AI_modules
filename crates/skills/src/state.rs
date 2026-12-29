@@ -131,7 +131,13 @@ pub fn skill_state(root: &Path, skill_id: &str) -> Result<StateView, SkillsError
         view.problem = Some("SKILL_STATE_UNKNOWN");
     }
     match latest_report(&dir) {
-        None => {}
+        // No report, no acceptance: a consumer records the report id of what it relied on (SK-O4).
+        None => {
+            if accepted {
+                view.problem = Some("SKILL_REPORT_MISSING");
+                accepted = false;
+            }
+        }
         Some(Ok(report)) if text(&report, "input_sha256") == Some(skill_id) => {
             view.report_id = text(&report, "report_id").map(str::to_string);
             accepted &= passes(text(&report, "gate"));

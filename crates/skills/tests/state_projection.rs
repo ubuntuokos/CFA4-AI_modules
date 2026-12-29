@@ -40,7 +40,7 @@ fn report(dir: &Path, id: &str, gate: &str) {
 
 fn view(states: &[Value]) -> StateView {
     let t = tempfile::tempdir().unwrap();
-    skill(t.path(), states);
+    report(&skill(t.path(), states), ID, "PASS");
     skill_state(t.path(), ID).unwrap()
 }
 
@@ -83,6 +83,7 @@ fn every_other_state_is_quarantined() {
 fn a_reviewers_reject_is_rejected() {
     let t = tempfile::tempdir().unwrap();
     let d = skill(t.path(), &activated("PASS"));
+    report(&d, ID, "PASS");
     let review = |v: &str| json!({"input_sha256": ID, "verdict": v});
     std::fs::write(d.join("reviews.jsonl"), lines(&[review("APPROVE"), review("REJECT")])).unwrap();
     assert_eq!(skill_state(t.path(), ID).unwrap().state, SkillState::Rejected);
@@ -112,6 +113,14 @@ fn unreadable_or_unknown_fails_closed() {
 }
 
 #[test]
+fn an_activation_without_a_report_is_not_accepted() {
+    let t = tempfile::tempdir().unwrap();
+    skill(t.path(), &activated("PASS"));
+    let v = skill_state(t.path(), ID).unwrap();
+    assert_eq!((v.state, v.report_id, v.problem), (SkillState::Quarantined, None, Some("SKILL_REPORT_MISSING")));
+}
+
+#[test]
 fn the_newest_report_must_agree() {
     let t = tempfile::tempdir().unwrap();
     let d = skill(t.path(), &activated("PASS"));
@@ -138,6 +147,7 @@ fn the_schemas_name_the_same_states() {
     assert_eq!(state["properties"]["skillqa_state"]["enum"], Value::Array(expected));
 
     let out = view(&activated("PASS")).to_json();
+    assert_eq!(out["state"], "ACCEPTED");
     let keys: Vec<&String> = out.as_object().unwrap().keys().collect();
     assert_eq!(keys.len(), state["required"].as_array().unwrap().len());
     assert!(keys.iter().all(|k| state["properties"].get(k.as_str()).is_some()));

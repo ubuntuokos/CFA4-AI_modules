@@ -115,6 +115,9 @@ pub fn load(root: &Path, skill_id: &str) -> Result<LoadedSkill, SkillsError> {
     let data = verified_skill_md(&root.join(skill_id), skill_id);
     // The state is read again after the content: a quarantine that arrived meanwhile wins.
     let view = skill_state(root, skill_id)?;
+    if view.problem == Some("SKILL_REPORT_MISSING") {
+        return Err(refuse("SKILL_REPORT_MISSING", "no stored report; run skill.report first"));
+    }
     if view.state != SkillState::Accepted {
         return Err(refuse("SKILL_NOT_ACCEPTED", view.problem.unwrap_or(view.state.as_str())));
     }
