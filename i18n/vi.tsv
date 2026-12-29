@@ -5311,3 +5311,13 @@ skills.error	SKILL_UNKNOWN_ID	Không có skill nào với mã định danh này 
 	shared system memory: {total} GB	bộ nhớ hệ thống dùng chung: {total} GB
 	No device could be detected.	Không phát hiện được thiết bị nào.
 	Some hardware could not be read: the list may be incomplete.	Không đọc được một phần phần cứng: danh sách có thể chưa đầy đủ.
+	Licences waiting for acceptance	Giấy phép đang chờ chấp nhận
+	These details come from the download request. CFA4 has not verified them.	Các thông tin này lấy từ yêu cầu tải xuống. CFA4 chưa xác minh chúng.
+	I accept	Tôi chấp nhận
+	Accept the terms of {model}?	Chấp nhận điều khoản của {model}?
+	Accepted. Send the download request again.	Đã chấp nhận. Hãy gửi lại yêu cầu tải xuống.
+	Weights	Trọng số
+	Dataset	Bộ dữ liệu
+	Code	Mã nguồn
+	Dependencies	Thành phần phụ thuộc
+	Files	Tệp

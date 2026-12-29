@@ -5313,3 +5313,13 @@ skills.error	SKILL_UNKNOWN_ID	Тізілімде мұндай идентифик
 	shared system memory: {total} GB	ортақ жүйелік жад: {total} GB
 	No device could be detected.	Ешбір құрылғы табылмады.
 	Some hardware could not be read: the list may be incomplete.	Жабдықтың бір бөлігі оқылмады: тізім толық болмауы мүмкін.
+	Licences waiting for acceptance	Қабылдауды күтіп тұрған лицензиялар
+	These details come from the download request. CFA4 has not verified them.	Бұл мәліметтер жүктеп алу сұрауынан алынған. CFA4 оларды тексерген жоқ.
+	I accept	Қабылдаймын
+	Accept the terms of {model}?	{model} шарттарын қабылдайсыз ба?
+	Accepted. Send the download request again.	Қабылданды. Жүктеп алу сұрауын қайта жіберіңіз.
+	Weights	Салмақтар
+	Dataset	Деректер жинағы
+	Code	Код
+	Dependencies	Тәуелділіктер
+	Files	Файлдар

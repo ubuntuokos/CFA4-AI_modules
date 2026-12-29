@@ -5313,3 +5313,13 @@ skills.error	SKILL_UNKNOWN_ID	Δεν υπάρχει skill με αυτό το α�
 	shared system memory: {total} GB	κοινόχρηστη μνήμη συστήματος: {total} GB
 	No device could be detected.	Δεν ήταν δυνατή η ανίχνευση συσκευής.
 	Some hardware could not be read: the list may be incomplete.	Δεν ήταν δυνατή η ανάγνωση μέρους του υλικού: η λίστα μπορεί να είναι ελλιπής.
+	Licences waiting for acceptance	Άδειες που αναμένουν αποδοχή
+	These details come from the download request. CFA4 has not verified them.	Αυτά τα στοιχεία προέρχονται από το αίτημα λήψης. Το CFA4 δεν τα έχει επαληθεύσει.
+	I accept	Αποδέχομαι
+	Accept the terms of {model}?	Να γίνουν αποδεκτοί οι όροι του {model};
+	Accepted. Send the download request again.	Έγινε αποδοχή. Στείλτε ξανά το αίτημα λήψης.
+	Weights	Βάρη
+	Dataset	Σύνολο δεδομένων
+	Code	Κώδικας
+	Dependencies	Εξαρτήσεις
+	Files	Αρχεία

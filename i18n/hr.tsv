@@ -5313,3 +5313,13 @@ skills.error	SKILL_UNKNOWN_ID	U registru nema skilla s tim identifikatorom.
 	shared system memory: {total} GB	dijeljena sistemska memorija: {total} GB
 	No device could be detected.	Nije otkriven nijedan uređaj.
 	Some hardware could not be read: the list may be incomplete.	Dio hardvera nije se mogao očitati: popis je možda nepotpun.
+	Licences waiting for acceptance	Licence koje čekaju prihvaćanje
+	These details come from the download request. CFA4 has not verified them.	Ovi podaci dolaze iz zahtjeva za preuzimanje. CFA4 ih nije provjerio.
+	I accept	Prihvaćam
+	Accept the terms of {model}?	Prihvatiti uvjete za {model}?
+	Accepted. Send the download request again.	Prihvaćeno. Ponovno pošaljite zahtjev za preuzimanje.
+	Weights	Težine
+	Dataset	Skup podataka
+	Code	Kôd
+	Dependencies	Ovisnosti
+	Files	Datoteke

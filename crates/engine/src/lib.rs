@@ -607,6 +607,8 @@ pub struct Session {
     /// The database copy of the model stores, acceptances and installed models (plan §12.3); `None`
     /// without PostgreSQL, then only the preferences keep them.
     pub model_journal: Option<std::sync::Arc<dyn models::ModelJournal>>,
+    /// Downloads refused until the user accepts the model licence (`models.license.pending`).
+    pub license_pending: Vec<models_license::PendingLicense>,
     /// Dynamic (J/K/L) trimming and trim-mode loop playback in progress.
     pub trim_play: trim::TrimPlayback,
     /// Live graphics: cues, preview, program, the live page and the OBS link (`live.*`).
@@ -741,6 +743,7 @@ impl Session {
             tts_cache: Default::default(),
             model_catalog: Default::default(),
             model_journal: None,
+            license_pending: Vec::new(),
             trim_play: Default::default(),
             live: Default::default(),
             shortcuts: shortcuts::Shortcuts::new(),

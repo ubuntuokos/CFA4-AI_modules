@@ -5297,3 +5297,13 @@ skills.error	SKILL_UNKNOWN_ID	В реестре нет навыка с таки�
 	shared system memory: {total} GB	общая системная память: {total} ГБ
 	No device could be detected.	Не удалось обнаружить ни одного устройства.
 	Some hardware could not be read: the list may be incomplete.	Часть оборудования не удалось прочитать: список может быть неполным.
+	Licences waiting for acceptance	Лицензии, ожидающие принятия
+	These details come from the download request. CFA4 has not verified them.	Эти сведения взяты из запроса на загрузку. CFA4 их не проверял.
+	I accept	Принимаю
+	Accept the terms of {model}?	Принять условия {model}?
+	Accepted. Send the download request again.	Принято. Отправьте запрос на загрузку ещё раз.
+	Weights	Веса
+	Dataset	Набор данных
+	Code	Код
+	Dependencies	Зависимости
+	Files	Файлы

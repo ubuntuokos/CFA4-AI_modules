@@ -3183,6 +3183,13 @@
    "class": "other",
    "crate": "cfa4-engine",
    "kind": "struct",
+   "module": "models_license.rs",
+   "name": "PendingLicense"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
    "module": "models_route.rs",
    "name": "RoutePref"
   },

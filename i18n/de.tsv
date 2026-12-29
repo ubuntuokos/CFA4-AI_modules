@@ -5321,3 +5321,13 @@ skills.error	SKILL_UNKNOWN_ID	Im Register gibt es keinen Skill mit dieser Kennun
 	shared system memory: {total} GB	gemeinsam genutzter Systemspeicher: {total} GB
 	No device could be detected.	Es konnte kein Gerät erkannt werden.
 	Some hardware could not be read: the list may be incomplete.	Ein Teil der Hardware konnte nicht gelesen werden: Die Liste ist möglicherweise unvollständig.
+	Licences waiting for acceptance	Lizenzen, die auf Zustimmung warten
+	These details come from the download request. CFA4 has not verified them.	Diese Angaben stammen aus der Download-Anfrage. CFA4 hat sie nicht geprüft.
+	I accept	Ich stimme zu
+	Accept the terms of {model}?	Den Bedingungen von {model} zustimmen?
+	Accepted. Send the download request again.	Zugestimmt. Senden Sie die Download-Anfrage erneut.
+	Weights	Gewichte
+	Dataset	Datensatz
+	Code	Code
+	Dependencies	Abhängigkeiten
+	Files	Dateien

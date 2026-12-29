@@ -5311,3 +5311,13 @@ skills.error	SKILL_UNKNOWN_ID	W rejestrze nie ma skilla o takim identyfikatorze.
 	shared system memory: {total} GB	współdzielona pamięć systemowa: {total} GB
 	No device could be detected.	Nie wykryto żadnego urządzenia.
 	Some hardware could not be read: the list may be incomplete.	Nie udało się odczytać części sprzętu: lista może być niepełna.
+	Licences waiting for acceptance	Licencje oczekujące na akceptację
+	These details come from the download request. CFA4 has not verified them.	Te dane pochodzą z żądania pobrania. CFA4 ich nie zweryfikował.
+	I accept	Akceptuję
+	Accept the terms of {model}?	Zaakceptować warunki {model}?
+	Accepted. Send the download request again.	Zaakceptowano. Wyślij żądanie pobrania ponownie.
+	Weights	Wagi
+	Dataset	Zbiór danych
+	Code	Kod
+	Dependencies	Zależności
+	Files	Pliki

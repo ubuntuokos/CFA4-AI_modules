@@ -5311,3 +5311,13 @@ skills.error	SKILL_UNKNOWN_ID	Er is geen skill met deze id in het register.
 	shared system memory: {total} GB	gedeeld systeemgeheugen: {total} GB
 	No device could be detected.	Er kon geen apparaat worden gedetecteerd.
 	Some hardware could not be read: the list may be incomplete.	Een deel van de hardware kon niet worden gelezen: de lijst is mogelijk onvolledig.
+	Licences waiting for acceptance	Licenties die op acceptatie wachten
+	These details come from the download request. CFA4 has not verified them.	Deze gegevens komen uit het downloadverzoek. CFA4 heeft ze niet gecontroleerd.
+	I accept	Ik ga akkoord
+	Accept the terms of {model}?	Akkoord gaan met de voorwaarden van {model}?
+	Accepted. Send the download request again.	Geaccepteerd. Stuur het downloadverzoek opnieuw.
+	Weights	Gewichten
+	Dataset	Gegevensset
+	Code	Code
+	Dependencies	Afhankelijkheden
+	Files	Bestanden

@@ -5312,3 +5312,13 @@ skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.
 	shared system memory: {total} GB	paylaşılan sistem belleği: {total} GB
 	No device could be detected.	Hiçbir aygıt algılanamadı.
 	Some hardware could not be read: the list may be incomplete.	Donanımın bir bölümü okunamadı: liste eksik olabilir.
+	Licences waiting for acceptance	Kabul bekleyen lisanslar
+	These details come from the download request. CFA4 has not verified them.	Bu bilgiler indirme isteğinden gelir. CFA4 bunları doğrulamadı.
+	I accept	Kabul ediyorum
+	Accept the terms of {model}?	{model} koşulları kabul edilsin mi?
+	Accepted. Send the download request again.	Kabul edildi. İndirme isteğini yeniden gönderin.
+	Weights	Ağırlıklar
+	Dataset	Veri kümesi
+	Code	Kod
+	Dependencies	Bağımlılıklar
+	Files	Dosyalar

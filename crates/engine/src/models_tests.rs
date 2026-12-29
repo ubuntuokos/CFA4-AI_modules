@@ -229,3 +229,35 @@ fn resources_are_read_only_measured_apart_from_derived_and_fit_can_use_them() {
     // a hostile value is an error even with `detect`
     assert!(s.execute("models.fit", json!({"model": "x", "detect": true, "ramGb": -1})).is_err());
 }
+
+#[test]
+fn a_refused_download_waits_for_the_user_until_accepted_and_the_list_is_bounded() {
+    let mut s = Session::default();
+    let a = tmp("pending");
+    let i = s.execute("models.chooseStore", json!({"path": a})).unwrap()["index"].as_u64().unwrap();
+    let sha = "e".repeat(64);
+    let unclear = record("unknown", &sha);
+    let pending = |s: &mut Session| s.execute("models.license.pending", json!({})).unwrap()["entries"].as_array().unwrap().clone();
+    // A bad record is refused before the licence question and is not listed.
+    assert!(s.execute("models.download", json!({"record": record("unknown", "nothex"), "store": i})).is_err());
+    assert!(pending(&mut s).is_empty());
+    for _ in 0..2 {
+        assert!(s.execute("models.download", json!({"record": unclear, "store": i})).is_err());
+    }
+    let list = pending(&mut s);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0]["record"]["id"], "test/model");
+    assert_eq!(list[0]["weightSha256"], json!(sha));
+    assert_eq!(list[0]["project"], json!(null));
+    assert!(!list[0]["warnings"].as_array().unwrap().is_empty());
+    assert!(matches!(s.execute("models.license.accept", json!({"record": list[0]["record"]})), Err(crate::EngineError::HumanOnly(_))));
+    s.execute_human("models.license.accept", json!({"record": list[0]["record"]})).unwrap();
+    assert!(pending(&mut s).is_empty());
+    // The 101st refusal drops the oldest one.
+    for n in 0..101 {
+        assert!(s.execute("models.download", json!({"record": record("unknown", &format!("{n:064x}")), "store": i})).is_err());
+    }
+    let list = pending(&mut s);
+    assert_eq!(list.len(), 100);
+    assert_eq!(list[0]["weightSha256"], json!(format!("{:064x}", 1)));
+}

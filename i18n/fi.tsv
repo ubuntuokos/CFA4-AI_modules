@@ -5313,3 +5313,13 @@ skills.error	SKILL_UNKNOWN_ID	Rekisterissä ei ole skilliä tällä tunnisteella
 	shared system memory: {total} GB	jaettu järjestelmämuisti: {total} Gt
 	No device could be detected.	Laitetta ei havaittu.
 	Some hardware could not be read: the list may be incomplete.	Osaa laitteistosta ei voitu lukea: luettelo voi olla puutteellinen.
+	Licences waiting for acceptance	Hyväksyntää odottavat lisenssit
+	These details come from the download request. CFA4 has not verified them.	Nämä tiedot ovat peräisin latauspyynnöstä. CFA4 ei ole tarkistanut niitä.
+	I accept	Hyväksyn
+	Accept the terms of {model}?	Hyväksytäänkö mallin {model} ehdot?
+	Accepted. Send the download request again.	Hyväksytty. Lähetä latauspyyntö uudelleen.
+	Weights	Painot
+	Dataset	Tietoaineisto
+	Code	Koodi
+	Dependencies	Riippuvuudet
+	Files	Tiedostot
