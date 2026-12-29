@@ -18,6 +18,10 @@ use tokio_postgres::Row;
 use cfa4_store::ext::{check_sha256, check_text, check_uuid};
 use cfa4_store::{Store, StoreError};
 
+mod engine_cache;
+pub use engine_cache::{
+    DEFAULT_ENGINE_CACHE_LIMIT_BYTES, EngineCacheEntry, EngineCacheKeyInput, NewEngineCacheEntry, prepare_engine_cache_dir, verify_engine_artifact,
+};
 mod technology;
 
 /// A route decision larger than this is refused (hostile input).
