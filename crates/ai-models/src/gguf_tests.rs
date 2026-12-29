@@ -177,3 +177,20 @@ fn damaged_bytes_never_panic() {
         }
     }
 }
+
+#[test]
+fn file_type_becomes_precision_or_quantization_and_unknown_stays_none() {
+    let labels = |file_type, verdict| {
+        let mut r = run(&Builder::model().build());
+        r.file_type = file_type;
+        r.verdict = verdict;
+        r.declared_labels()
+    };
+    assert_eq!(labels(Some(15), Verdict::Clean), (None, Some("q4_k_m")));
+    assert_eq!(labels(Some(1), Verdict::Suspicious), (Some("f16"), None));
+    assert_eq!(labels(Some(4), Verdict::Clean), (None, None));
+    assert_eq!(labels(Some(u64::MAX), Verdict::Clean), (None, None));
+    assert_eq!(labels(None, Verdict::Clean), (None, None));
+    assert_eq!(labels(Some(15), Verdict::Malicious), (None, None));
+    assert_eq!(labels(Some(15), Verdict::Error), (None, None));
+}
