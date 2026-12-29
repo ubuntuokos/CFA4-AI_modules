@@ -11,6 +11,6 @@
     "state": {"enum": ["ACCEPTED", "QUARANTINED", "REJECTED"]},
     "skillqa_state": {"enum": ["imported", "validated", "reviewed", "approved", "review", "blocked", "quarantined", "active", "disabled", "released", null]},
     "report_id": {"type": ["string", "null"], "pattern": "^r[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$"},
-    "problem": {"enum": ["SKILL_NOT_FOUND", "SKILL_REGISTRY_INVALID", "SKILL_STATE_UNKNOWN", "SKILL_REPORT_INVALID", null]}
+    "problem": {"enum": ["SKILL_NOT_FOUND", "SKILL_REGISTRY_INVALID", "SKILL_STATE_UNKNOWN", "SKILL_REPORT_INVALID", "SKILL_REPORT_MISSING", null]}
   }
 }
