@@ -477,7 +477,7 @@ The same layout and graphics renderer as the editor draws the program (pictures 
 backgrounds included; videos in credits are left out on air). The live state is the session's:
 nothing is saved in the project or undone. The full live studio (OBS Studio's capabilities in
 CFA4) and the running order (rundown) follow in their own plan,
-[CFA4-LIVE-STUDIO-001](plans/CFA4-LIVE-STUDIO-001.md).
+[CFA4-LIVE-STUDIO-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-LIVE-STUDIO-001.md).
 
 | Command | Params |
 |---|---|

@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for **Theora** video (the VP3 family): the identification, comment
 and setup headers, then key and inter frames. It is an L0 crate: it depends only on `thiserror`.
-Matroska supplement ([plan](../../docs/plans/CODEC-BACKLOG-2026-10-27.md), item "Theora").
+Matroska supplement ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-2026-10-27.md), item "Theora").
 
 ```rust,ignore
 let mut dec = cfa4_theora::Decoder::new(identification, comment, setup)?;

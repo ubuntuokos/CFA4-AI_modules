@@ -1,18 +1,41 @@
-//! `cfa4-ai-service --installation <installation.json> --data-dir <dir> --revision <git> [--port N]`
+//! `cfa4-ai-service --data-dir <dir> [--provider llm-llamacpp|magnitude] [--port N]`
+//! llm-llamacpp: `[--llm-worker <file>] [--llama-server <file>]`, default the files of the `cfa4-llm` package.
+//! magnitude: `--installation <installation.json> --revision <git>`; the default provider when
+//! `--installation` is given.
 //! Token: environment `CFA4_AI_SERVICE_TOKEN` (at least 32 characters), never argv. Exits when
 //! stdin closes (the editor that started it is gone).
 
-use std::{io::Read, path::PathBuf, sync::Arc};
+use std::{
+    io::Read,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use cfa4_ai_model_registry::LocalModelRegistry;
+use cfa4_ai_runtime_api::InferenceRuntime;
 use cfa4_ai_service::{
     api::{Service, ready_line},
+    local::RegistryRuntime,
     server::{self, Handler},
 };
+use cfa4_llm_worker::provider::{LlamaCppConfig, LlamaCppRuntime};
 use cfa4_magnitude_adapter::{MagnitudeInstall, MagnitudeRuntime};
+
+/// Where the `cfa4-llm` package puts its worker and engine.
+const LLM_WORKER: &str = "/usr/lib/cfa4/ai/cfa4-llm-worker";
+const LLAMA_SERVER: &str = "/usr/lib/cfa4/llm-engine/llama-server";
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+}
+
+fn llama(args: &[String], data_dir: &Path, registry: Arc<LocalModelRegistry>) -> Result<RegistryRuntime, String> {
+    let file = |name: &str, default: &str| PathBuf::from(arg(args, name).unwrap_or_else(|| default.to_owned()));
+    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
+    let config = LlamaCppConfig::new(file("--llm-worker", LLM_WORKER), file("--llama-server", LLAMA_SERVER), runtime_dir);
+    config.validate().map_err(|e| format!("the local language model is not installed: {e}"))?;
+    let inner = LlamaCppRuntime::new(config, RegistryRuntime::start_config());
+    Ok(RegistryRuntime::new(Box::new(inner), registry, data_dir.join("llm-models")))
 }
 
 fn run() -> Result<(), String> {
@@ -21,14 +44,22 @@ fn run() -> Result<(), String> {
     if token.len() < 32 {
         return Err("CFA4_AI_SERVICE_TOKEN must be at least 32 characters".into());
     }
-    let install = MagnitudeInstall {
-        installation: PathBuf::from(arg(&args, "--installation").ok_or("--installation is required")?),
-        data_dir: PathBuf::from(arg(&args, "--data-dir").ok_or("--data-dir is required")?),
-        upstream_revision: arg(&args, "--revision").ok_or("--revision is required")?,
-    };
+    let data_dir = PathBuf::from(arg(&args, "--data-dir").ok_or("--data-dir is required")?);
     let port: u16 = arg(&args, "--port").map_or(Ok(0), |p| p.parse().map_err(|_| "bad --port"))?;
     let registry = Arc::new(LocalModelRegistry::new());
-    let runtime = Arc::new(MagnitudeRuntime::new(install).with_registry(registry.clone()));
+    let default = if arg(&args, "--installation").is_some() { "magnitude" } else { "llm-llamacpp" };
+    let runtime: Arc<dyn InferenceRuntime> = match arg(&args, "--provider").as_deref().unwrap_or(default) {
+        "magnitude" => {
+            let install = MagnitudeInstall {
+                installation: PathBuf::from(arg(&args, "--installation").ok_or("--installation is required")?),
+                data_dir,
+                upstream_revision: arg(&args, "--revision").ok_or("--revision is required")?,
+            };
+            Arc::new(MagnitudeRuntime::new(install).with_registry(registry.clone()))
+        }
+        "llm-llamacpp" => Arc::new(llama(&args, &data_dir, registry.clone())?),
+        other => return Err(format!("unknown provider: {other}")),
+    };
     let tokio_rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
     let accept: Arc<cfa4_ai_service::api::AcceptLicense> = {
         let reg = registry.clone();

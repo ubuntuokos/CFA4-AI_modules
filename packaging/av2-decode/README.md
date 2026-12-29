@@ -1,7 +1,7 @@
 # cfa4-av2-decode
 
 The out-of-process AV2 decoder helper of CFA4 ([ADR 0010](../../docs/adr/ADR-0010-av2-external-decoder.md),
-A track of the [AV2 plan](../../docs/plans/AV2-CODEC-PLAN-2026-10-29.md)). A small C program that
+A track of the [AV2 plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/AV2-CODEC-PLAN-2026-10-29.md)). A small C program that
 wraps [dav2d](https://code.videolan.org/videolan/dav2d) (BSD-2-Clause) and speaks the CFA4 AV2
 frame protocol on stdin/stdout. The engine side is the pure-Rust adapter
 `crates/codecs/src/av2_external.rs`, which documents the protocol; a crash or hang of the helper

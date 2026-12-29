@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for **Cinepak** (`cvid`), the 1990s vector-quantisation video
 codec of AVI and QuickTime. It is an L0 crate: it depends only on `thiserror`. Codec backlog item
-CB-32.2 ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+CB-32.2 ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoder for **AMV** files (`.amv`): the chunk layout, the JPEG-variant video
 and the IMA ADPCM audio of cheap MP4 players. L0 crate, depends only on `thiserror`. Codec backlog item
-CB-32.1 ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+CB-32.1 ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

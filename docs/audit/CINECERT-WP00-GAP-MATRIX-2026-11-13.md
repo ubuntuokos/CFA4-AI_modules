@@ -1,6 +1,6 @@
 # CINECERT-WP00 – DCP/IMF gap matrix az aktuális `main`-en
 
-**Projekt:** CFA4-PLAN-CINECERT-001 v2.3 ([terv](../plans/CFA4-CINECERT-001-v2.3.md), jóváhagyva: István, 2026-11-13)  
+**Projekt:** CFA4-PLAN-CINECERT-001 v2.3 ([terv](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-CINECERT-001-v2.3.md), jóváhagyva: István, 2026-11-13)  
 **Munkacsomag:** WP00 (1. PR a terv 15. fejezete szerint)  
 **Ellenőrzött forrásállapot:** `main` @ `92e29e4b967480a933a9a8bd297038a140955574` (2026-11-13 03:46 +0100), csak olvasással; nyitott PR-ok a GitHub REST API-ból ugyanakkor  
 **Állapot:** tényfelmérés; az átfedésekről a tulajdonos és a gazda dönt ([`docs/coordination.md`](../coordination.md) §2.8)
@@ -15,10 +15,10 @@ csomagexport (#1011, `imf_out.rs`), IMF J2K profilok (#931), és nyitott PR-ban 
 
 Ezek gazdái:
 
-- **CFA4-PROCODEC-002** ([terv](../plans/CFA4-PROCODEC-002-2026-11-11.md), jóváhagyva 2026-11-11):
+- **CFA4-PROCODEC-002** ([terv](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-PROCODEC-002-2026-11-11.md), jóváhagyva 2026-11-11):
   kimondja, hogy „semmi nem kerül külön projektbe”, a DCP-csomagolás (5a), az IMF (5b), a J2K/HTJ2K
   (4) és a DCP/IMF feliratok is az ő részei.
-- **CFA4-DCP-VALIDATION-001** ([terv](../plans/DCP-VALIDATION-2026-10-27.md)): DCP ingest és
+- **CFA4-DCP-VALIDATION-001** ([terv](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/DCP-VALIDATION-2026-10-27.md)): DCP ingest és
   validáció (DCP-02 … DCP-06+).
 - **G2 KDM-munka** (#1028, #1053, #1075; nyitott PR-ok #1076, #1084, #1086): KDM-aláírás, Qt KDM-párbeszéd.
 

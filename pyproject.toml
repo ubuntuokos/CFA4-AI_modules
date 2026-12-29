@@ -20,7 +20,7 @@ qt = ["PySide6>=6.10,<7"]
 # SQLAlchemy 2 and Alembic (both MIT) are the BacklotHub database layer and migration chain (G2-02 section 2, #52).
 backlot = ["psycopg>=3.2,<4", "sqlalchemy>=2.0,<2.2", "alembic>=1.13,<2"]
 # Test oracle only (Apache-2.0): never imported by the product or shipped in packages.
-# docs/plans/OTIO-INTEGRATION-2026-10-24.md, OTIO-1.1.
+# https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OTIO-INTEGRATION-2026-10-24.md, OTIO-1.1.
 otio = ["opentimelineio>=0.18,<0.19"]
 
 [project.scripts]
@@ -77,7 +77,7 @@ warn_redundant_casts = true
 disallow_untyped_defs = true
 
 [[tool.mypy.overrides]]
-# CFA4-PY-TYPING-001 (docs/plans/CFA4-PY-TYPING-001.md, IV.1): the files that still fail strict mode.
+# CFA4-PY-TYPING-001 (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-PY-TYPING-001.md, IV.1): the files that still fail strict mode.
 # This list only ever shrinks: a PR that fixes a file removes it here, and a new file is never added
 # (scripts/ci/check-mypy-ratchet.py checks it against the base branch). Empty at T6, then deleted.
 module = [

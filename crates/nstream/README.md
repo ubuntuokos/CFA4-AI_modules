@@ -4,7 +4,7 @@ Pure-Rust (no `unsafe`) support for Nintendo **BRSTM** (Wii), **BFSTM** (Wii U) 
 audio streams: the header and the block layout, 8-bit and 16-bit PCM and Nintendo DSP ADPCM. It is
 an L0 crate: it depends only on `thiserror`. Codec backlog items CB-29.2 (DSP ADPCM and BRSTM) and
 CB-30.1 (BFSTM; BCSTM is the same layout, ffmpeg's `bfstm` demuxer reads it as well)
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

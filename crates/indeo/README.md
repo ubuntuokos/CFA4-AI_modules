@@ -2,7 +2,7 @@
 
 Pure-Rust (no `unsafe`) decoders for the Intel Indeo family. L0 crate, depends only on
 `thiserror`. Codec backlog items CB-33.1 (Indeo 2 / 3) and CB-33.2 (Indeo 4 / 5)
-([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

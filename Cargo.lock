@@ -1302,6 +1302,7 @@ version = "0.10.0"
 dependencies = [
  "llmfit-core",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1398,12 +1399,15 @@ dependencies = [
 name = "cfa4-ai-service"
 version = "0.10.0"
 dependencies = [
+ "async-trait",
  "cfa4-ai-model-registry",
  "cfa4-ai-runtime-api",
+ "cfa4-llm-worker",
  "cfa4-magnitude-adapter",
  "serde",
  "serde_json",
  "subtle",
+ "tempfile",
  "tokio",
  "tokio-util",
 ]
@@ -2818,6 +2822,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-pmem"
+version = "0.10.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "cfa4-project"
 version = "0.10.0"
 dependencies = [
@@ -3003,6 +3018,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-screenplay"
+version = "0.10.0"
+dependencies = [
+ "proptest",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "cfa4-shorten"
 version = "0.10.0"
 dependencies = [
@@ -3016,6 +3043,7 @@ version = "0.10.0"
 dependencies = [
  "rustix 1.1.7",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror 2.0.27",
 ]
@@ -3044,6 +3072,18 @@ dependencies = [
  "cfa4-time",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "cfa4-spatial-model"
+version = "0.10.0"
+dependencies = [
+ "cfa4-geom",
+ "cfa4-time",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -3456,9 +3496,12 @@ name = "cfa4-workforce-ai"
 version = "0.10.0"
 dependencies = [
  "cfa4-ai-admission",
+ "cfa4-ai-jobs",
  "cfa4-ai-model-registry",
+ "cfa4-tasks",
  "cfa4-workforce",
  "serde",
+ "serde_json",
  "thiserror 2.0.27",
  "toml",
 ]

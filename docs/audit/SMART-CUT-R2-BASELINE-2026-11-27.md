@@ -1,6 +1,6 @@
 # Smart Cut R2 – R2-00 kiindulási audit (2026-11-27)
 
-Terv: [`CFA4-SMART-CUT-RENDER-R2`](../plans/CFA4-SMART-CUT-RENDER-R2.md), R2-00. A mérés a `main`
+Terv: [`CFA4-SMART-CUT-RENDER-R2`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R2.md), R2-00. A mérés a `main`
 `9f38bfe` állapotán készült. A motor a `cargo build --release -p cfa4-cli` paranccsal készült,
 és a `cfa4-cli run` jsonl-szkriptjeivel futott, ugyanúgy, mint a WP-10 csomagpróbája.
 

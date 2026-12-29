@@ -1,6 +1,6 @@
 # CFA4-RENDER-INTEGRATION-PLAN-001 – F0a: környezet (F0-environment)
 
-**Dátum:** 2026-11-14 · **Terv:** [`CFA4-RENDER-INTEGRATION-PLAN-001`](../plans/CFA4-RENDER-INTEGRATION-PLAN-001.md), F0a 3. feladat, A10 szabály ·
+**Dátum:** 2026-11-14 · **Terv:** [`CFA4-RENDER-INTEGRATION-PLAN-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-RENDER-INTEGRATION-PLAN-001.md), F0a 3. feladat, A10 szabály ·
 **Összefoglaló:** [`RENDER-F0a-BASELINE-2026-11-14.md`](RENDER-F0a-BASELINE-2026-11-14.md)
 
 A terv A10 szabálya (reprodukálhatóság) szerint minden benchmark és release-teszt mellé a

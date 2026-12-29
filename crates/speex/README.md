@@ -1,6 +1,6 @@
 # cfa4-speex
 
-Pure-Rust Speex decoder (codec backlog CB-6.1, `docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md`).
+Pure-Rust Speex decoder (codec backlog CB-6.1, `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md`).
 
 | | |
 |---|---|

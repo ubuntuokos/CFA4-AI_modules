@@ -22,6 +22,9 @@ fn env_number(name: &str, default: u32, range: std::ops::RangeInclusive<u32>) ->
     std::env::var(name).ok().and_then(|v| v.parse().ok()).filter(|n| range.contains(n)).unwrap_or(default)
 }
 
+/// Where the optional `cfa4-llm-vulkan` package installs its engine.
+const VULKAN_ENGINE: &str = "/usr/lib/cfa4/llm-engine-vulkan/llama-server";
+
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|a| a == confine::CONFINE_ARG) {
@@ -55,7 +58,9 @@ fn main() -> ExitCode {
     let config = LlamaServerConfig {
         binary: std::env::var_os("CFA4_LLAMA_SERVER").map(PathBuf::from).unwrap_or_default(),
         launcher: Some(launcher),
-        gpu_binary: std::env::var_os("CFA4_LLAMA_SERVER_VULKAN").map(PathBuf::from),
+        // the host starts the worker with a cleared environment: the installed `cfa4-llm-vulkan` engine is
+        // found by its path
+        gpu_binary: std::env::var_os("CFA4_LLAMA_SERVER_VULKAN").map(PathBuf::from).or_else(|| Some(PathBuf::from(VULKAN_ENGINE)).filter(|p| p.is_file())),
         vulkan_visible: std::env::var("GGML_VK_VISIBLE_DEVICES").ok(),
         runtime_dir: std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from),
         threads: env_number("CFA4_LLM_THREADS", 4, 1..=512),

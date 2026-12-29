@@ -5304,3 +5304,13 @@ skills.error	SKILL_UNKNOWN_ID	რეესტრში ამ იდენტი
 	Accept model licence	მოდელის ლიცენზიის მიღება
 	Model licence accepted. Analysis continues with a warning.	მოდელის ლიცენზია მიღებულია. ანალიზი გაფრთხილებით გრძელდება.
 	Suggestion pending approval ({path}). Licence warning remains.	წინადადება ელოდება დამტკიცებას ({path}). ლიცენზიის გაფრთხილება რჩება.
+	This computer	ეს კომპიუტერი
+	unknown	უცნობი
+	{total} GB, free amount unknown	{total} GB, თავისუფალი მოცულობა უცნობია
+	{total} GB, {free} GB free	{total} GB, {free} GB თავისუფალი
+	{n} threads	{n} ნაკადი
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU-ს მეხსიერება: {memory}
+	shared system memory: {total} GB	საერთო სისტემური მეხსიერება: {total} GB
+	No device could be detected.	მოწყობილობა ვერ აღმოჩნდა.
+	Some hardware could not be read: the list may be incomplete.	აპარატურის ნაწილის წაკითხვა ვერ მოხერხდა: სია შესაძლოა არასრული იყოს.

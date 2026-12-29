@@ -192,7 +192,7 @@ introduced it.
 
 The first binding under the 2026-11-07 addendum: `crates/obs` (`cfa4-obs`, L5) binds libobs 33.0.1,
 the OBS Studio core (C, GPL-2.0-or-later), for the live studio
-([CFA4-LIVE-STUDIO-001](../plans/CFA4-LIVE-STUDIO-001.md) S0). It follows the containment rules
+([CFA4-LIVE-STUDIO-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-LIVE-STUDIO-001.md) S0). It follows the containment rules
 above: `unsafe_code = "deny"` with `#[allow(unsafe_code)]` only on `libobs::sys`, a `// SAFETY:`
 comment on every block, a safe `Result` API behind the `StudioBackend` trait, the declarations
 (`libobs::ffi`) checked against the installed headers by `ffi::abi_tests`, and the raw-video

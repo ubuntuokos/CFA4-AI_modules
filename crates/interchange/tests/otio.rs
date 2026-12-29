@@ -363,7 +363,7 @@ proptest! {
 
 // ---------------------------------------------------------------------------------------------
 // OTIO-1.1: fixtures for the external OpenTimelineIO test oracle
-// (`python -m cfa4_devtools.otio_oracle`, docs/plans/OTIO-INTEGRATION-2026-10-24.md).
+// (`python -m cfa4_devtools.otio_oracle`, https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OTIO-INTEGRATION-2026-10-24.md).
 //
 // `oracle_fixtures` exports every sequence these tests build to OTIO and writes, next to the
 // files, a `manifest.json` with what the project holds: per track (in export order: video, then
@@ -633,7 +633,7 @@ fn legacy_marker1_reads_its_range() {
 
 // ---------------------------------------------------------------------------------------------
 // OTIO-1.2: samples written by the official OpenTimelineIO library
-// (`python -m cfa4_devtools.otio_samples`, docs/plans/OTIO-INTEGRATION-2026-10-24.md).
+// (`python -m cfa4_devtools.otio_samples`, https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/OTIO-INTEGRATION-2026-10-24.md).
 //
 // The Python side writes one file per situation the reader handles, covering every schema it
 // reads, and `samples.json` with what OTIO itself sees in them: per timeline every track (video

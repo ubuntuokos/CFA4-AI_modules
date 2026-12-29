@@ -29,6 +29,7 @@ pub mod location;
 pub mod modelscan;
 pub mod record;
 pub mod relocate;
+pub mod run_approval;
 pub mod state;
 pub mod suggest;
 
@@ -48,5 +49,6 @@ pub use location::{Promoted, StoreLocation, Stores};
 pub use modelscan::{Confinement, ModelscanRunner, parse_report};
 pub use record::{Artifact, ModelId, ModelRecord, Revision, Source};
 pub use relocate::{Moved, move_all, move_model};
+pub use run_approval::{RunApproval, RunApprovals};
 pub use state::{ModelState, SourceStatus, SourceTrust};
 pub use suggest::{Card, Suggestion, suggest};

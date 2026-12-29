@@ -5312,3 +5312,13 @@ skills.error	SKILL_UNKNOWN_ID	Tidak ada skill dengan ID itu di registri.
 	Accept model licence	Terima lisensi model
 	Model licence accepted. Analysis continues with a warning.	Lisensi model diterima. Analisis berlanjut dengan peringatan.
 	Suggestion pending approval ({path}). Licence warning remains.	Saran menunggu persetujuan ({path}). Peringatan lisensi tetap ada.
+	This computer	Komputer ini
+	unknown	tidak diketahui
+	{total} GB, free amount unknown	{total} GB, jumlah kosong tidak diketahui
+	{total} GB, {free} GB free	{total} GB, {free} GB kosong
+	{n} threads	{n} thread
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	Memori GPU: {memory}
+	shared system memory: {total} GB	memori sistem bersama: {total} GB
+	No device could be detected.	Tidak ada perangkat yang terdeteksi.
+	Some hardware could not be read: the list may be incomplete.	Sebagian perangkat keras tidak dapat dibaca: daftar mungkin tidak lengkap.

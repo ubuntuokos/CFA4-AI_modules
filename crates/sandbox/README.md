@@ -1,6 +1,6 @@
 # cfa4-sandbox
 
-CFA4's run-time security layer ([CFA4-SECURITY-001](../../docs/plans/CFA4-SECURITY-001.md), phase B1).
+CFA4's run-time security layer ([CFA4-SECURITY-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SECURITY-001.md), phase B1).
 This phase adds the sandbox API and the profile of every CFA4 process kind, so that a process can
 confine itself at start-up and a bug in a parser, decoder, plug-in or browser stays inside that one
 process. No process applies it yet: the engine confines itself in phase B3, and the separate media

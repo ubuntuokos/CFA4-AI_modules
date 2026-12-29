@@ -1,6 +1,6 @@
 # Camera RAW in CFA4: format survey
 
-Work package 11.0 of the professional codec plan ([`plans/CFA4-PROCODEC-002-2026-11-11.md`](plans/CFA4-PROCODEC-002-2026-11-11.md)
+Work package 11.0 of the professional codec plan ([`plans/CFA4-PROCODEC-002-2026-11-11.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-PROCODEC-002-2026-11-11.md)
 §11). This page states, per camera RAW format, what exists publicly, what route CFA4 can take under its licence
 policy ([`licensing.md`](licensing.md) §4), and the status that the capability catalog (`cfa4-cli codecs`) should
 show. It is not legal advice. Vendor SDKs, tools and their documents stay in the owner's private storage and are

@@ -5287,3 +5287,13 @@ skills.error	SKILL_UNKNOWN_ID	У реєстрі немає навички з т�
 	Accept model licence	Прийняти ліцензію моделі
 	Model licence accepted. Analysis continues with a warning.	Ліцензію моделі прийнято. Аналіз триває з попередженням.
 	Suggestion pending approval ({path}). Licence warning remains.	Пропозиція очікує схвалення ({path}). Попередження щодо ліцензії лишається.
+	This computer	Цей комп'ютер
+	unknown	невідомо
+	{total} GB, free amount unknown	{total} ГБ, вільний обсяг невідомий
+	{total} GB, {free} GB free	{total} ГБ, вільно {free} ГБ
+	{n} threads	потоків: {n}
+	RAM: {memory}	ОЗП: {memory}
+	GPU memory: {memory}	Пам'ять ГП: {memory}
+	shared system memory: {total} GB	спільна системна пам'ять: {total} ГБ
+	No device could be detected.	Не вдалося виявити жодного пристрою.
+	Some hardware could not be read: the list may be incomplete.	Частину обладнання не вдалося прочитати: список може бути неповним.

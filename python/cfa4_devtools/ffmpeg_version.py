@@ -1,6 +1,6 @@
 """CFA4's pinned FFmpeg version, read from packaging/ffmpeg-version.env.
 
-That file is the one place the version is set (docs/plans/CFA4-FFMPEG-9.1-001.md, F0, R1); the
+That file is the one place the version is set (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-FFMPEG-9.1-001.md, F0, R1); the
 Python tools read it instead of writing the number themselves.
 """
 

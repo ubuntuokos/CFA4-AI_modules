@@ -3,7 +3,7 @@
 Pure-Rust (no `unsafe`) decoder for **QCELP-13K** speech (TIA/EIA/IS-733, "PureVoice": 8 kHz mono,
 20 ms frames of 160 samples at full, half, quarter and eighth rate, plus blank frames) and reader
 for **QCP** files (RFC 3625). It is an L0 crate: it depends only on `thiserror`. Codec backlog item
-CB-38.2 ([plan](../../docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
+CB-38.2 ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CODEC-BACKLOG-PLAN-2026-10-27.md)).
 
 ## Sources and licences
 

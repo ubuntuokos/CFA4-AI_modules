@@ -39,7 +39,22 @@ class StageLlm(unittest.TestCase):
         digest = hashlib.sha256((self.engine / LIB / "llama-server").read_bytes()).hexdigest()
         (self.engine / DOC / "SHA256SUMS").write_text(f"{digest}  ./llama-server\n", encoding="utf-8")
 
-    def stage(self, out: str) -> subprocess.CompletedProcess[str]:
+    def vulkan_engine(self) -> Path:
+        tree = self.tmp / "vengine"
+        lib = tree / "usr/lib/cfa4/llm-engine-vulkan"
+        doc = tree / "usr/share/doc/cfa4-llm-engine-vulkan"
+        script(lib / "llama-server")
+        script(lib / "libggml-vulkan.so")
+        doc.mkdir(parents=True)
+        for name in ("sbom.cdx.json", "LICENSE-llama.cpp", "LICENSE-openset-llm"):
+            (doc / name).write_text("x\n", encoding="utf-8")
+        sums = "".join(
+            f"{hashlib.sha256((lib / n).read_bytes()).hexdigest()}  ./{n}\n" for n in ("llama-server", "libggml-vulkan.so")
+        )
+        (doc / "SHA256SUMS").write_text(sums, encoding="utf-8")
+        return tree
+
+    def stage(self, out: str, *extra: str) -> subprocess.CompletedProcess[str]:
         cmd = [
             "bash",
             str(STAGE),
@@ -49,6 +64,7 @@ class StageLlm(unittest.TestCase):
             str(self.engine),
             "--out",
             str(self.tmp / out),
+            *extra,
         ]
         return subprocess.run(cmd, capture_output=True, text=True, check=False)
 
@@ -68,6 +84,22 @@ class StageLlm(unittest.TestCase):
         ):
             self.assertIn(path, listing)
         self.assertNotIn(".gguf", listing)
+
+    def test_gpu_engine_is_a_second_package(self) -> None:
+        run = self.stage("g", "--vulkan-engine", str(self.vulkan_engine()))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        deb = next((self.tmp / "g").glob("cfa4-llm-vulkan_*_amd64.deb"))
+        listing = subprocess.run(["dpkg-deb", "-c", str(deb)], capture_output=True, text=True, check=True).stdout
+        self.assertIn("usr/lib/cfa4/llm-engine-vulkan/libggml-vulkan.so", listing)
+        self.assertNotIn("usr/lib/cfa4/ai/", listing)
+        info = subprocess.run(["dpkg-deb", "-f", str(deb), "Depends"], capture_output=True, text=True, check=True).stdout
+        self.assertIn("libvulkan1", info)
+
+    def test_gpu_build_is_refused_as_the_cpu_engine(self) -> None:
+        script(self.engine / LIB / "libggml-vulkan.so")
+        run = self.stage("v")
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("CPU only", run.stderr)
 
     def test_changed_engine_is_refused(self) -> None:
         (self.engine / LIB / "llama-server").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")

@@ -12,7 +12,7 @@
 //!
 //! The event model (`SurfaceEvent`, `SurfaceInput`, `SurfaceFeedback`) is not here: it belongs to
 //! `cfa4-surface-model` of CFA4-CONTROL-SURFACE-001 (integration annex E1,
-//! `docs/plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md`). This crate does no
+//! `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-HW-CONTROL-SURFACES-001-FINAL-1.1-CFA4-ILLESZTES.md`). This crate does no
 //! device I/O.
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]

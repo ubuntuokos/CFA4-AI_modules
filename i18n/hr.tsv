@@ -5303,3 +5303,13 @@ skills.error	SKILL_UNKNOWN_ID	U registru nema skilla s tim identifikatorom.
 	Accept model licence	Prihvati licencu modela
 	Model licence accepted. Analysis continues with a warning.	Licenca modela je prihvaćena. Analiza se nastavlja uz upozorenje.
 	Suggestion pending approval ({path}). Licence warning remains.	Prijedlog čeka odobrenje ({path}). Upozorenje o licenci ostaje.
+	This computer	Ovo računalo
+	unknown	nepoznato
+	{total} GB, free amount unknown	{total} GB, slobodna količina nepoznata
+	{total} GB, {free} GB free	{total} GB, {free} GB slobodno
+	{n} threads	{n} dretvi
+	RAM: {memory}	RAM: {memory}
+	GPU memory: {memory}	GPU memorija: {memory}
+	shared system memory: {total} GB	dijeljena sistemska memorija: {total} GB
+	No device could be detected.	Nije otkriven nijedan uređaj.
+	Some hardware could not be read: the list may be incomplete.	Dio hardvera nije se mogao očitati: popis je možda nepotpun.
