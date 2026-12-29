@@ -65,6 +65,7 @@ pub mod mixer;
 pub mod models;
 pub mod models_capability;
 pub mod models_catalog;
+mod models_gguf;
 pub mod models_license;
 pub mod models_resources;
 pub mod models_route;

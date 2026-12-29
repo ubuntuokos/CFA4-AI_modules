@@ -177,3 +177,8 @@ fn damaged_bytes_never_panic() {
         }
     }
 }
+
+#[test]
+fn a_directory_is_an_error_not_a_hang() {
+    assert!(inspect(&std::env::temp_dir()).is_err());
+}

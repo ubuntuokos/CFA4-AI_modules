@@ -261,3 +261,50 @@ fn a_refused_download_waits_for_the_user_until_accepted_and_the_list_is_bounded(
     assert_eq!(list.len(), 100);
     assert_eq!(list[0]["weightSha256"], json!(format!("{:064x}", 1)));
 }
+
+/// A small GGUF: one `llama` tensor of 64 F32 elements, plus the chat template given.
+fn gguf_bytes(template: &str) -> Vec<u8> {
+    fn text(out: &mut Vec<u8>, s: &str) {
+        out.extend((s.len() as u64).to_le_bytes());
+        out.extend(s.as_bytes());
+    }
+    let mut v = b"GGUF".to_vec();
+    v.extend(3u32.to_le_bytes());
+    v.extend(1u64.to_le_bytes());
+    v.extend(2u64.to_le_bytes());
+    for (key, value) in [("general.architecture", "llama"), ("tokenizer.chat_template", template)] {
+        text(&mut v, key);
+        v.extend(8u32.to_le_bytes());
+        text(&mut v, value);
+    }
+    text(&mut v, "weights");
+    v.extend(1u32.to_le_bytes());
+    v.extend(64u64.to_le_bytes());
+    v.extend([0u8; 12]);
+    v.resize(v.len().next_multiple_of(32) + 256, 0);
+    v
+}
+
+#[test]
+fn a_local_gguf_gets_a_report_and_a_refused_file_no_fit_verdict() {
+    let dir = tmp("gguf-fit");
+    let file = dir.join("Tiny-Q4.gguf");
+    let mut s = Session::default();
+    let mut fit = |bytes: &[u8]| {
+        std::fs::write(&file, bytes).unwrap();
+        s.execute("models.fit", json!({"file": file, "ramGb": 16, "cpuCores": 8})).unwrap()
+    };
+
+    let r = fit(&gguf_bytes("{{ messages }}"));
+    assert_eq!((&r["gguf"]["state"], &r["gguf"]["load"], &r["gguf"]["architecture"]), (&json!("UNVERIFIED"), &json!("allowed"), &json!("llama")));
+    assert_eq!(r["verdict"]["Fit"]["mode"], json!("CpuOnly"), "{r}");
+
+    let r = fit(&gguf_bytes("{{ x.__globals__ }}"));
+    assert_eq!((&r["verdict"], &r["gguf"]["load"]), (&json!("Unknown"), &json!("refused")));
+
+    let r = fit(b"GGUF");
+    assert_eq!((&r["verdict"], &r["gguf"]["load"]), (&json!("Unknown"), &json!("refused")));
+
+    let r = s.execute("models.fit", json!({"file": dir, "ramGb": 16, "cpuCores": 8})).unwrap();
+    assert_eq!(r["gguf"]["load"], json!("refused"));
+}
