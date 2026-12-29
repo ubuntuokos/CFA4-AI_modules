@@ -208,7 +208,7 @@ async fn revisions_are_separate_rows_the_event_log_is_append_only_and_a_link_sur
     assert!(c.batch_execute("UPDATE ai.model_event SET reason = 'x'").await.is_err());
     assert!(c.batch_execute("DELETE FROM ai.model_event").await.is_err());
     assert!(c.batch_execute("INSERT INTO ai.model_event (model_key, to_state) VALUES ('m@r1', 'running')").await.is_err(), "unknown state");
-    assert_eq!(count(&store, "SELECT count(*) FROM ai.model_event").await, 1);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.model_event").await, 3, "two first records and the appended row");
     // a link has no URL or hash and does not depend on the catalogue rows
     c.batch_execute(
         "INSERT INTO ai.provider_entry_model (provider, upstream_id, version, model_id) SELECT 'nvidia', 'x/y', '', id FROM ai.model WHERE model_key = 'm@r1'",
@@ -482,10 +482,16 @@ async fn revisions_are_rows_of_their_own_and_a_state_change_follows_the_machine_
     let ev = ai.model_events("m@r1").await.expect("events");
     assert_eq!(
         ev.iter().map(|e| (e.from_state.as_deref(), e.to_state.as_str())).collect::<Vec<_>>(),
-        [(Some("discovered"), "installable"), (Some("installable"), "approved")]
+        [(None, "discovered"), (Some("discovered"), "installable"), (Some("installable"), "approved")]
     );
-    assert_eq!(ev[0].reason, "user looked");
-    assert!(ai.model_events("m@r2").await.expect("events").is_empty(), "a refused change leaves no event");
+    assert_eq!(ev[1].reason, "user looked");
+    assert_eq!(ai.model_events("m@r2").await.expect("events").len(), 1, "a refused change leaves no event");
+    // writing the same record again changes nothing; a new state is an event
+    ai.put_model_revision(&rev(2, "m", "r2", &sha('b'))).await.expect("same");
+    ai.put_model_revision(&NewModel { state: "installed".into(), ..rev(2, "m", "r2", &sha('b')) }).await.expect("new state");
+    let last = ai.model_events("m@r2").await.expect("events").pop().expect("an event");
+    assert_eq!((last.from_state.as_deref(), last.to_state.as_str()), (Some("discovered"), "installed"));
+    assert_eq!(ai.model_events("m@r2").await.expect("events").len(), 2);
 }
 
 fn runtime_provider(id: &str) -> NewRuntimeProvider {
