@@ -237,7 +237,8 @@ fn stream_list_matches_ffprobe() {
             if OPTIONAL_ENCODERS.contains(missing) {
                 eprintln!("SKIPPED ({context}): ffmpeg has no {missing} encoder (optional case)");
             } else {
-                cfa4_testkit::skip(&context, &format!("ffmpeg has no {missing} encoder"));
+                // Skips (no failure) when only a patent-restricted encoder is missing.
+                cfa4_testkit::encoders_or_skip(&context, &ff, case.encoders);
             }
             continue;
         }

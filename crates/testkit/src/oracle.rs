@@ -127,6 +127,74 @@ pub fn ffmpeg_has_encoder(ffmpeg: &Path, encoder: &str) -> bool {
     encoders_output_lists(&String::from_utf8_lossy(&out.stdout), encoder)
 }
 
+/// Patent-restricted encoders that CFA4's FFmpeg never contains (docs/licensing.md §7, the Ubuntu
+/// model): x264 and x265 come from the Ubuntu archive at the user's own risk (`cfa4-restricted-extras`),
+/// so neither the development nor the CI FFmpeg oracle has them. A test whose fixture needs one skips
+/// without it, even with `CFA4_REQUIRE_ORACLES=1`.
+pub const RESTRICTED_ENCODERS: &[&str] = &["libx264", "libx265", "libvvenc"];
+
+/// The first of [`RESTRICTED_ENCODERS`] named in the ffmpeg arguments `args` that `ffmpeg` lacks.
+pub fn missing_fixture_encoder<S: AsRef<str>>(ffmpeg: &Path, args: &[S]) -> Option<&'static str> {
+    RESTRICTED_ENCODERS.iter().copied().find(|enc| args.iter().any(|a| a.as_ref() == *enc) && !ffmpeg_has_encoder(ffmpeg, enc))
+}
+
+/// Report a test skipped because `encoder` is missing: a plain `SKIPPED` for a [restricted
+/// encoder](RESTRICTED_ENCODERS), which no CFA4 FFmpeg has; [`skip`] (a failure with
+/// `CFA4_REQUIRE_ORACLES=1`) for any other.
+fn skip_missing_encoder(context: &str, encoder: &str) {
+    if RESTRICTED_ENCODERS.contains(&encoder) {
+        eprintln!("SKIPPED ({context}): this ffmpeg has no {encoder} encoder (patent-restricted, never in CFA4's FFmpeg)");
+    } else {
+        skip(context, &format!("this ffmpeg has no {encoder} encoder"));
+    }
+}
+
+/// Whether `ffmpeg` has every encoder in `encoders`. Otherwise reports the skip and returns
+/// `false`, naming a missing encoder that is not [restricted](RESTRICTED_ENCODERS) when there is
+/// one (so `CFA4_REQUIRE_ORACLES=1` fails for it), a restricted one only when every missing
+/// encoder is.
+pub fn encoders_or_skip(context: &str, ffmpeg: &Path, encoders: &[&str]) -> bool {
+    let missing: Vec<&str> = encoders.iter().copied().filter(|enc| !ffmpeg_has_encoder(ffmpeg, enc)).collect();
+    match reported_missing_encoder(&missing) {
+        None => true,
+        Some(enc) => {
+            skip_missing_encoder(context, enc);
+            false
+        }
+    }
+}
+
+/// The encoders of `encoders` that `ffmpeg` has, for a test in which the codec is incidental and
+/// which runs once with each. Every missing one is reported as in [`encoders_or_skip`]: a plain
+/// `SKIPPED` for a [restricted](RESTRICTED_ENCODERS) one, a failure with
+/// `CFA4_REQUIRE_ORACLES=1` for any other.
+pub fn available_encoders<'a>(context: &str, ffmpeg: &Path, encoders: &[&'a str]) -> Vec<&'a str> {
+    encoders.iter().copied().filter(|enc| encoders_or_skip(context, ffmpeg, &[enc])).collect()
+}
+
+/// Which of the `missing` encoders a skip names: the first one that is not
+/// [restricted](RESTRICTED_ENCODERS), else the first one.
+fn reported_missing_encoder<'a>(missing: &[&'a str]) -> Option<&'a str> {
+    missing.iter().copied().find(|enc| !RESTRICTED_ENCODERS.contains(enc)).or_else(|| missing.first().copied())
+}
+
+/// [`encoders_or_skip`] for every encoder the ffmpeg arguments `args` name: a missing encoder
+/// that is not [restricted](RESTRICTED_ENCODERS) is reported (a failure with
+/// `CFA4_REQUIRE_ORACLES=1`) even when a restricted one is missing too.
+pub fn fixture_encoders_or_skip<S: AsRef<str>>(context: &str, ffmpeg: &Path, args: &[S]) -> bool {
+    encoders_or_skip(context, ffmpeg, &encoder_names(args))
+}
+
+/// The encoders the ffmpeg arguments `args` name (`-c`, `-codec`, `-c:v`, `-codec:a`, `-vcodec`,
+/// `-acodec`, `-scodec`, …), without `copy`.
+fn encoder_names<S: AsRef<str>>(args: &[S]) -> Vec<&str> {
+    let is_codec_flag =
+        |f: &str| matches!(f, "-c" | "-codec" | "-vcodec" | "-acodec" | "-scodec" | "-dcodec") || f.starts_with("-c:") || f.starts_with("-codec:");
+    let mut names: Vec<&str> = args.windows(2).filter(|w| is_codec_flag(w[0].as_ref())).map(|w| w[1].as_ref()).filter(|n| *n != "copy").collect();
+    names.dedup();
+    names
+}
+
 /// Pure function of the `ffmpeg -encoders` output: whether `encoder` is one of the listed names.
 fn encoders_output_lists(output: &str, encoder: &str) -> bool {
     // rows look like ` V....D libx264   libx264 H.264 …`; the name is the second whitespace-separated token
@@ -211,6 +279,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn encoder_names_cover_every_codec_flag() {
+        let args =
+            ["-f", "lavfi", "-i", "x", "-c:v", "libx264", "-c:a:0", "pcm_bluray", "-acodec", "aac", "-c:s", "copy", "-vcodec", "mpeg2video", "-preset", "fast"];
+        assert_eq!(encoder_names(&args), ["libx264", "pcm_bluray", "aac", "mpeg2video"]);
+        assert!(encoder_names(&["-i", "in.mkv", "-c", "copy"]).is_empty());
+    }
+
+    #[test]
     fn release_versions_compare() {
         assert!(!version_at_least("6.1.1-3ubuntu5", 8, 1));
         assert!(!version_at_least("8.0.1", 8, 1));
@@ -227,6 +303,14 @@ mod tests {
         assert!(encoders_output_lists(out, "libx265"));
         assert!(!encoders_output_lists(out, "libsvtav1"));
         assert!(!encoders_output_lists(out, "H.264"));
+    }
+
+    #[test]
+    fn a_missing_unrestricted_encoder_is_reported_before_a_restricted_one() {
+        assert_eq!(reported_missing_encoder(&[]), None);
+        assert_eq!(reported_missing_encoder(&["libx264", "mpeg2video"]), Some("mpeg2video"));
+        assert_eq!(reported_missing_encoder(&["libx265", "libx264"]), Some("libx265"));
+        assert_eq!(reported_missing_encoder(&["prores_ks", "libx264"]), Some("prores_ks"));
     }
     use std::ffi::OsString;
 

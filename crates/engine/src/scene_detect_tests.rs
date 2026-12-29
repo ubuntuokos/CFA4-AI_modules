@@ -151,30 +151,37 @@ fn background_job_reports_progress_and_cancel_changes_nothing() {
     assert_eq!(s.active_sequence().unwrap().video_tracks[0].items.len(), 1);
 }
 
-fn ffmpeg_fixture() -> Option<PathBuf> {
-    let ffmpeg = cfa4_testkit::oracle::ffmpeg_or_skip("scene_detect")?;
-    let out = cfa4_testkit::fixtures_dir("engine/scene").join("three_shots.mp4");
+fn ffmpeg_fixture(ffmpeg: &Path, encoder: &str) -> Option<PathBuf> {
+    let out = cfa4_testkit::fixtures_dir("engine/scene").join(format!("three_shots_{encoder}.mp4"));
     cfa4_testkit::fixtures::generate(&out, |tmp| {
-        std::process::Command::new(&ffmpeg)
+        std::process::Command::new(ffmpeg)
             .args(["-y", "-loglevel", "error"])
             .args(["-f", "lavfi", "-i", "testsrc2=size=192x108:rate=24:duration=1"])
             .args(["-f", "lavfi", "-i", "smptebars=size=192x108:rate=24:duration=1.5"])
             .args(["-t", "1", "-f", "lavfi", "-i", "mandelbrot=size=192x108:rate=24"])
             .args(["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3.5"])
             .args(["-filter_complex", "[0:v][1:v][2:v]concat=n=3:v=1:a=0,format=yuv420p[v]", "-map", "[v]", "-map", "3:a"])
-            .args(["-c:v", "libx264", "-preset", "fast", "-g", "30", "-c:a", "aac", "-shortest"])
+            .args(["-c:v", encoder, "-b:v", "2M", "-g", "30", "-c:a", "aac", "-shortest"])
             .arg(tmp)
             .status()
             .is_ok_and(|s| s.success())
     })
 }
 
-/// ffmpeg-made H.264 + AAC: testsrc2 (24 frames), SMPTE bars (36), Mandelbrot zoom (24). The cuts
+/// ffmpeg-made video + AAC, once with every encoder this ffmpeg has (the codec is incidental; x264
+/// and x265 are there only where the user installed them): testsrc2 (24 frames), SMPTE bars (36), Mandelbrot zoom (24). The cuts
 /// are at frames 24 and 60; the moving test pattern and the zoom don't trigger.
 #[test]
 fn detects_the_cuts_of_an_ffmpeg_concat_and_cuts_linked_audio() {
-    let Some(src) = ffmpeg_fixture() else { return };
-    let dir = tmp_dir("scene-ff");
+    let Some(ffmpeg) = cfa4_testkit::oracle::ffmpeg_or_skip("scene_detect") else { return };
+    for encoder in cfa4_testkit::available_encoders("scene_detect", &ffmpeg, &["mpeg2video", "libvpx-vp9", "libx264", "libx265"]) {
+        detects_the_cuts_with(&ffmpeg, encoder);
+    }
+}
+
+fn detects_the_cuts_with(ffmpeg: &Path, encoder: &str) {
+    let src = ffmpeg_fixture(ffmpeg, encoder).unwrap_or_else(|| panic!("ffmpeg could not make the fixture with {encoder}"));
+    let dir = tmp_dir(&format!("scene-ff-{encoder}"));
     let media = dir.join("three_shots.mp4");
     std::fs::copy(&src, &media).unwrap();
     let (mut s, _, _) = session_with(&[&media]);
@@ -190,7 +197,7 @@ fn detects_the_cuts_of_an_ffmpeg_concat_and_cuts_linked_audio() {
     select_v1(&mut s);
     for sensitivity in [20.0, 50.0, 80.0] {
         let r = s.execute("clip.sceneEditDetection", json!({"wait": true, "applyCuts": false, "generateMarkers": true, "sensitivity": sensitivity})).unwrap();
-        assert_eq!(r["clips"][0]["cuts"], json!([rate.tick_of(24).0, rate.tick_of(60).0]), "sensitivity {sensitivity}: {r}");
+        assert_eq!(r["clips"][0]["cuts"], json!([rate.tick_of(24).0, rate.tick_of(60).0]), "{encoder}, sensitivity {sensitivity}: {r}");
         s.execute("edit.undo", json!({})).unwrap();
     }
     s.execute("clip.sceneEditDetection", json!({"wait": true})).unwrap();
