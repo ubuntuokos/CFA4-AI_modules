@@ -206,6 +206,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("screenplay", 1),
     ("rawadapter", 2),
     ("skills", 2),
+    ("music-compose", 1),
     ("render", 3),
     ("render-contracts", 3),
     ("gpu", 3),
