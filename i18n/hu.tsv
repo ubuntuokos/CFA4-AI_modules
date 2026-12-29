@@ -5322,3 +5322,27 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Code	Kód
 	Dependencies	Függőségek
 	Files	Fájlok
+# Story & Screenplay studio (CFA4-CREATIVE-AI-WORKFLOW-001 B)
+	Screenplay	Forgatókönyv
+	Screenplay…	Forgatókönyv…
+	Commercial	Reklám
+	Continue anyway?	Folytatja mégis?
+	Discard the unsaved changes of the screenplay?	Elveti a forgatókönyv nem mentett módosításait?
+	Empty screenplay	Üres forgatókönyv
+	Feature film	Játékfilm
+	Import file	Importálandó fájl
+	Live broadcast	Élő adás
+	Lossy conversion	Veszteséges átalakítás
+	New branch	Új változat
+	New branch…	Új változat…
+	New screenplay	Új forgatókönyv
+	Other	Egyéb
+	Revision {number}	{number}. mentett állapot
+	Series episode	Sorozatepizód
+	Some content cannot be carried over completely:	Néhány tartalom nem vihető át teljesen:
+	TV movie	Tévéfilm
+	The file is larger than 5 MiB.	A fájl nagyobb 5 MiB-nál.
+	Unsaved changes	Nem mentett módosítások
+	some formatting is not visible in the text	egyes formázások a szövegben nem látszanak
+	The screenplay program (cfa4-screenplay) is not installed.	A forgatókönyv-program (cfa4-screenplay) nincs telepítve.
+	The screenplay program failed: {error}	A forgatókönyv-program hibázott: {error}
