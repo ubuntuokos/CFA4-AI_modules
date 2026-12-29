@@ -98,6 +98,11 @@ fn georgian_text_to_audio() {
     synthesize("ka-ge-natia-medium", r#"{"text":"5. დეკემბერი 14:30, ღირს 3 ევრო, ანუ 25%."}"#, 2.0);
 }
 
+#[test]
+fn kazakh_text_to_audio() {
+    synthesize("kk-kz-issai-high", r#"{"text":"5. желтоқсан 14:30, құны 3 еуро, яғни 25%."}"#, 2.0);
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
     let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
         eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
