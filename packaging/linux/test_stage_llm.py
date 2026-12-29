@@ -78,6 +78,7 @@ class StageLlm(unittest.TestCase):
         listing = subprocess.run(["dpkg-deb", "-c", str(debs[0])], capture_output=True, text=True, check=True).stdout
         for path in (
             "usr/lib/cfa4/ai/cfa4-llm-worker",
+            "usr/share/cfa4/workers/llm-llamacpp.toml",
             f"{LIB}/llama-server",
             f"{LIB}/libx.so ->",
             f"{DOC}/sbom.cdx.json",
