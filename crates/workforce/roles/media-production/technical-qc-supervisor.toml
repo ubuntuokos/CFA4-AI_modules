@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Media Production Director role (CFA4-ORCHESTRATION-WORKFORCE-001 4.2, F4). Logical role, no daemon, no model.
+kind = "cfa4.workforce-role/v1"
+provider_id = "technical-qc-supervisor"
+version = "1.0.0"
+domains = ["delivery"]
+capabilities = ["media.delivery.qc"]
+anti_capabilities = ["creative.generate", "model.select"]
+authority_scope = ["qc.recommend"]
+forbidden_authority = ["approve", "human_only", "model_select", "resource_allocate", "media_backend_select"]
+inputs = ["delivery.plan"]
+outputs = ["qc.report"]
+durability = "durable"
+latency_class = "interactive"
+local_only = true
+network_policy = "none"
+sandbox_profile = "agent-host"
+approval_policy = "human_only"
+evidence_state = "PENDING"
+health = "unknown"
+
+[resource_profile]
+cpu_milli = 500
+ram_bytes = 268435456
