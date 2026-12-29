@@ -231,6 +231,30 @@ pub fn ai_provider_nvidia(data: &[u8]) {
     let _ = cfa4_ai_provider_nvidia::Snapshot::parse(data, 0);
 }
 
+/// `cfa4-workforce` untrusted contracts (CFA4-ORCHESTRATION-WORKFORCE-001 AC-14): the first byte
+/// picks the parser (WorkPlan JSON, condition JSON, role manifest TOML), the rest is the text. A
+/// parsed plan is also frozen, so the digest and validation paths see hostile but parseable input.
+/// Any error is fine; a panic, hang or overflow is a finding.
+pub fn workforce_contracts(data: &[u8]) {
+    use cfa4_workforce::{Condition, FrozenWorkPlan, WorkPlan, WorkforceRoleManifest};
+    let Some((&pick, rest)) = data.split_first() else { return };
+    let Ok(text) = std::str::from_utf8(rest) else { return };
+    match pick % 3 {
+        0 => {
+            if let Ok(plan) = WorkPlan::parse_json(text) {
+                let _ = plan.compute_graph_digest();
+                let _ = FrozenWorkPlan::freeze(plan);
+            }
+        }
+        1 => {
+            let _ = Condition::parse_json(text);
+        }
+        _ => {
+            let _ = WorkforceRoleManifest::from_toml(text);
+        }
+    }
+}
+
 /// `cfa4-ai-service` request handling (AC-10): the HTTP reader on the raw bytes, then, with the
 /// first byte choosing method and route, the JSON routes on the rest as an authorised request
 /// against the scripted mock runtime (no inference engine, no network).
@@ -1154,6 +1178,7 @@ pub const TARGETS: &[(&str, &str, Target)] = &[
     ("cfb", "cfa4-cfb", cfb),
     ("ai_provider_nvidia", "cfa4-ai-provider-nvidia", ai_provider_nvidia),
     ("ai_service_request", "cfa4-ai-service", ai_service_request),
+    ("workforce_contracts", "cfa4-workforce", workforce_contracts),
     ("heif", "cfa4-heif", heif),
     ("dcp", "cfa4-dcp", dcp),
     ("iab", "cfa4-iab", iab),

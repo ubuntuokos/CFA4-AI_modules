@@ -28,6 +28,7 @@ cfa4-cfb = { path = "../crates/cfb" }
 cfa4-ai-models = { path = "../crates/ai-models" }
 cfa4-ai-provider-nvidia = { path = "../crates/ai-provider-nvidia" }
 cfa4-ai-service = { path = "../crates/ai-service" }
+cfa4-workforce = { path = "../crates/workforce" }
 cfa4-ai-model-registry = { path = "../crates/ai-model-registry" }
 cfa4-ai-runtime-api = { path = "../crates/ai-runtime-api", features = ["mock"] }
 tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "time"] }
@@ -777,6 +778,13 @@ bench = false
 [[bin]]
 name = "gguf"
 path = "fuzz_targets/gguf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "workforce_contracts"
+path = "fuzz_targets/workforce_contracts.rs"
 test = false
 doc = false
 bench = false
