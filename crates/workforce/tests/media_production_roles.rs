@@ -9,6 +9,8 @@ const ROLES: &[(&str, &str)] = &[
     ("editorial-supervisor", include_str!("../roles/media-production/editorial-supervisor.toml")),
     ("technical-delivery-supervisor", include_str!("../roles/media-production/technical-delivery-supervisor.toml")),
     ("technical-qc-supervisor", include_str!("../roles/media-production/technical-qc-supervisor.toml")),
+    ("vfx-3d-technical-supervisor", include_str!("../roles/media-production/vfx-3d-technical-supervisor.toml")),
+    ("caption-localization-supervisor", include_str!("../roles/media-production/caption-localization-supervisor.toml")),
 ];
 
 /// The ten creative roles that belong exclusively to the Creative Workflow Engine (CREATIVE-AI-WORKFLOW-001 3.2).

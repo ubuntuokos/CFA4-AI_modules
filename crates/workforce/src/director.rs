@@ -40,7 +40,8 @@ const TEMPLATE_CROSS: &str = "cfa4.director.template.cross-domain.v1";
 const GRAPH_VERSION: &str = "g1";
 
 /// Known workforce domains the Director may name. Unknown domains fail closed.
-pub const KNOWN_DOMAINS: &[&str] = &["creative-ai-workflow", "media-intelligence", "audio", "editorial", "delivery", "live-studio", "manual-edit"];
+pub const KNOWN_DOMAINS: &[&str] =
+    &["creative-ai-workflow", "media-intelligence", "audio", "editorial", "delivery", "live-studio", "manual-edit", "vfx-3d", "localization"];
 
 /// How the Director classified an intent.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -707,6 +708,8 @@ fn normalize_domain(raw: &str) -> Result<String, WorkforceError> {
         "nle" | "editorial" => "editorial",
         "delivery" => "delivery",
         "live" | "live-studio" => "live-studio",
+        "vfx" | "3d" | "vfx-3d" => "vfx-3d",
+        "captions" | "localization" => "localization",
         "manual" | "manual-edit" => "manual-edit",
         other if KNOWN_DOMAINS.contains(&other) => other,
         other => return Err(WorkforceError::AmbiguousIntent(other.to_owned())),
@@ -725,6 +728,10 @@ fn domain_for_capability(cap: &str) -> Result<String, WorkforceError> {
         Ok("editorial".to_owned())
     } else if cap.starts_with("media.delivery") {
         Ok("delivery".to_owned())
+    } else if cap.starts_with("vfx.") {
+        Ok("vfx-3d".to_owned())
+    } else if cap.starts_with("captions.") {
+        Ok("localization".to_owned())
     } else if cap.starts_with("live.") {
         Ok("live-studio".to_owned())
     } else if cap.starts_with("engine.") || cap.starts_with("edit.") {
@@ -784,6 +791,14 @@ fn decompose(intent: &DirectorIntent, domains: &[String], classification: &Deleg
             if domains.iter().any(|d| d == "audio") {
                 subtasks.push(action_node("audio-cleanup", "audio", "audio.cleanup", "audio.clean", previous.clone())?);
                 join.push("audio-cleanup".to_owned());
+            }
+            if domains.iter().any(|d| d == "vfx-3d") {
+                subtasks.push(action_node("vfx-plan", "vfx-3d", "vfx.pipeline.plan", "vfx.plan", previous.clone())?);
+                join.push("vfx-plan".to_owned());
+            }
+            if domains.iter().any(|d| d == "localization") {
+                subtasks.push(action_node("localization-plan", "localization", "captions.localize.plan", "localization.plan", previous.clone())?);
+                join.push("localization-plan".to_owned());
             }
             if domains.iter().any(|d| d == "live-studio") {
                 subtasks.push(action_node("live-prepare", "live-studio", "live.studio.prepare", "live.plan", previous.clone())?);
@@ -862,6 +877,8 @@ fn capability_for(intent: &DirectorIntent, domain: &str) -> String {
         "editorial" => "editorial.plan".to_owned(),
         "delivery" => "media.delivery".to_owned(),
         "live-studio" => "live.studio.prepare".to_owned(),
+        "vfx-3d" => "vfx.pipeline.plan".to_owned(),
+        "localization" => "captions.localize.plan".to_owned(),
         _ => "editorial.plan".to_owned(),
     }
 }
@@ -873,6 +890,8 @@ fn output_for(domain: &str) -> &'static str {
         "audio" => "audio.clean",
         "delivery" => "delivery.package",
         "live-studio" => "live.plan",
+        "vfx-3d" => "vfx.plan",
+        "localization" => "localization.plan",
         _ => "editorial.plan",
     }
 }

@@ -285,3 +285,23 @@ fn director_routing_request_carries_language_and_model_backed() {
     assert!(matches!(decision.outcome, cfa4_workforce::RoutingOutcome::Blocked { .. }));
     assert!(decision.excluded_candidates.iter().any(|item| item.reason_code == "WF_ROUTE_LANGUAGE"));
 }
+
+#[test]
+fn vfx_and_localization_domains_join_the_editorial_step_and_stay_deterministic() {
+    let registry = registry_for(&[
+        ("vf-1", "vfx-3d", "vfx.pipeline.plan", "vfx.plan"),
+        ("lo-1", "localization", "captions.localize.plan", "localization.plan"),
+        ("ed-1", "editorial", "editorial.plan", "editorial.plan"),
+    ]);
+    let intent = intent(&["vfx-3d", "localization", "editorial"], &["vfx.pipeline.plan", "captions.localize.plan", "editorial.plan"]);
+    let director = OrchestrationDirector::new();
+    let bundle = director.plan(&intent, &registry, &DirectorSnapshots::default()).expect("plan");
+    assert_eq!(bundle.classification, DelegationClass::CrossDomainWorkPlan);
+    let frozen = bundle.frozen.as_ref().expect("frozen");
+    let editorial = frozen.plan().subtasks.iter().find(|s| s.id == "editorial-plan").expect("editorial");
+    assert!(editorial.depends_on.iter().any(|d| d == "vfx-plan"));
+    assert!(editorial.depends_on.iter().any(|d| d == "localization-plan"));
+    assert!(frozen.plan().subtasks.iter().all(|s| s.domain != "creative-ai-workflow"));
+    let again = director.plan(&intent, &registry, &DirectorSnapshots::default()).expect("again");
+    assert_eq!(bundle.graph_digest, again.graph_digest);
+}
