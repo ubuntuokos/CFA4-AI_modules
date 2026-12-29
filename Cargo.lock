@@ -3173,8 +3173,10 @@ version = "0.10.0"
 dependencies = [
  "cfa4-ctx",
  "cfa4-mi",
+ "cfa4-pmem",
  "cfa4-route",
  "cfa4-tasks",
+ "chrono",
  "deadpool-postgres",
  "futures-util",
  "log",

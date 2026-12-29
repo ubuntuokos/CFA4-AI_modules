@@ -166,6 +166,7 @@ cfa4-gpu = { path = "crates/gpu" }
 cfa4-scopes = { path = "crates/scopes" }
 cfa4-mi = { path = "crates/mi" }
 cfa4-ctx = { path = "crates/ctx" }
+cfa4-pmem = { path = "crates/pmem" }
 cfa4-qc = { path = "crates/qc" }
 cfa4-export = { path = "crates/export" }
 cfa4-smart-edit = { path = "crates/smart-edit" }
