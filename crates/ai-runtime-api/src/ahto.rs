@@ -301,6 +301,9 @@ pub struct ValidationContext {
     pub driver_version: Option<String>,
     pub runtime_version: Option<String>,
     pub model_id: Option<String>,
+    /// Quantization scheme of the model artifact, e.g. "q4_k_m"; `None` for an
+    /// unquantized model.
+    pub quantization: Option<String>,
 }
 
 fn same_optional(a: &Option<String>, b: &Option<String>) -> bool {
@@ -313,8 +316,9 @@ fn same_optional(a: &Option<String>, b: &Option<String>) -> bool {
 
 impl ValidationEvidence {
     /// Strict match: every dimension known to the evaluator must agree, and
-    /// evidence for a specific build/device/driver/runtime/model cannot be
-    /// borrowed by a different one. `None` on both sides means "not specific".
+    /// evidence for a specific build/device/driver/runtime/model/quantization
+    /// cannot be borrowed by a different one. `None` on both sides means "not
+    /// specific" (for quantization: unquantized).
     pub fn matches(&self, context: &ValidationContext) -> bool {
         self.technology_id == context.technology_id
             && self.technology_version == context.technology_version
@@ -323,6 +327,7 @@ impl ValidationEvidence {
             && same_optional(&self.driver_version, &context.driver_version)
             && same_optional(&self.runtime_version, &context.runtime_version)
             && same_optional(&self.model_id, &context.model_id)
+            && same_optional(&self.quantization, &context.quantization)
     }
 }
 
@@ -534,6 +539,11 @@ pub struct TaskRequirements {
     /// Required model format, e.g. "basalt"; `None` means no format constraint.
     pub model_format: Option<String>,
     pub model_id: Option<ModelId>,
+    /// Quantization scheme recorded for the model artifact (CFA4-NVIDIA-ADAPTIVE-
+    /// INFERENCE-001 §5.2); `None` for an unquantized model. Callers must fill it
+    /// for a quantized artifact, otherwise unquantized evidence would match.
+    #[serde(default)]
+    pub model_quantization: Option<String>,
     pub required_precision: Option<String>,
     pub needs_streaming: bool,
     pub needs_cancel: bool,
@@ -547,6 +557,33 @@ pub struct TaskRequirements {
     pub priority: u8,
 }
 
+/// What a registered component is (CFA4-NVIDIA-ADAPTIVE-INFERENCE-001 §7.2).
+/// Only an [`ComponentRole::Engine`] can be planned to run a task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ComponentRole {
+    Engine,
+    Library,
+    CachePolicy,
+    Reference,
+}
+
+/// Why a component is hard-blocked; decides the blocked compatibility result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BlockerKind {
+    License,
+    Security,
+    Safety,
+}
+
+/// A structured hard blocker with the evidence that justifies it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TechnologyBlocker {
+    pub kind: BlockerKind,
+    pub reason: String,
+    /// Where the finding is recorded (audit section, commit, advisory id).
+    pub evidence: Vec<String>,
+}
+
 /// Technology descriptor / manifest (plan §2.4, §6.2). Validation is a list of
 /// concrete, version/device/driver/runtime/model-bound evidence records.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -556,6 +593,7 @@ pub struct TechnologyDescriptor {
     pub version: String,
     pub build_id: Option<String>,
     pub backend: BackendKind,
+    pub role: ComponentRole,
     pub supported_architectures: Vec<GpuArchitecture>,
     /// Model formats the backend loads, e.g. "basalt"; empty means not declared.
     pub supported_model_formats: Vec<String>,
@@ -573,8 +611,8 @@ pub struct TechnologyDescriptor {
     /// Driver access modes this backend supports; empty means not declared.
     pub supported_driver_access_modes: Vec<DriverAccessMode>,
     pub license: Option<String>,
-    /// Non-empty for an explicit licence/security/safety blocker.
-    pub blocked_reason: Option<String>,
+    /// Explicit licence/security/safety blocker.
+    pub blocker: Option<TechnologyBlocker>,
     /// Known limitations, surfaced to the user (plan §2.4).
     pub known_limitations: Vec<String>,
     /// Evidence records bound to concrete version/build/device/driver/runtime/model.
@@ -613,6 +651,7 @@ impl CompatibilityResult {
 pub enum CompatibilityGate {
     License,
     Security,
+    ComponentRole,
     DeviceAvailability,
     DeviceKind,
     UserSelection,
@@ -1055,8 +1094,19 @@ mod tests {
             driver_version: Some("620.73.04".into()),
             runtime_version: Some("13.4".into()),
             model_id: Some("model-a".into()),
+            quantization: Some("Q4".into()),
         };
         assert!(evidence.matches(&context));
+
+        context.quantization = Some("Q8".into());
+        assert!(!evidence.matches(&context), "another scheme cannot borrow evidence");
+        context.quantization = None;
+        assert!(!evidence.matches(&context), "an unquantized model cannot borrow quantized evidence");
+        let mut unquantized = evidence.clone();
+        unquantized.quantization = None;
+        context.quantization = Some("Q4".into());
+        assert!(!unquantized.matches(&context), "unquantized evidence never validates a quantized model");
+        context.quantization = Some("Q4".into());
 
         context.driver_version = Some("620.80.00".into());
         assert!(!evidence.matches(&context));
