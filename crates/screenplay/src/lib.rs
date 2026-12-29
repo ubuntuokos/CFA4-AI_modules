@@ -12,6 +12,7 @@
 pub mod edit;
 pub mod fdx;
 pub mod fountain;
+pub mod index;
 pub mod json;
 mod model;
 

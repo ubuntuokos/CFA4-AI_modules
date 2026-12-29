@@ -5346,3 +5346,12 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	some formatting is not visible in the text	egyes formázások a szövegben nem látszanak
 	The screenplay program (cfa4-screenplay) is not installed.	A forgatókönyv-program (cfa4-screenplay) nincs telepítve.
 	The screenplay program failed: {error}	A forgatókönyv-program hibázott: {error}
+# Story & Screenplay studio: characters, locations, props (CFA4-CREATIVE-AI-WORKFLOW-001 B)
+	Characters	Karakterek
+	Locations	Helyszínek
+	Props	Kellékek
+	Add…	Hozzáadás…
+	Profile saved	Adatlap elmentve
+	Clothing	Ruházat
+	Scenes: {list}	Jelenetek: {list}
+	Discard the unsaved changes of the profile?	Elveti az adatlap nem mentett módosításait?
