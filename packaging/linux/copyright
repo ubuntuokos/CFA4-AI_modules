@@ -25,13 +25,13 @@ Copyright: The Inter Project Authors; The JetBrains Mono Project Authors;
 License: OFL-1.1
  See /usr/share/doc/cfa4/OFL-Inter.txt, OFL-JetBrainsMono.txt and OFL-NotoSerif.txt.
 
-Files: opt/cfa4/ffmpeg-*/* (.deb), lib/cfa4/ffmpeg-*/* (tarball, AppImage, Flatpak)
+Files: opt/cfa4/ffmpeg-*/* (.deb), lib/cfa4/ffmpeg-*/* (tarball)
 Copyright: the FFmpeg developers
 License: GPL-3.0-or-later
  CFA4's own build of FFmpeg (ADR 0005; the version is in its BUILDINFO), configured with --enable-gpl
  --enable-version3, never --enable-nonfree, without x264 and x265. Its licences
  and BUILDINFO (the unmodified upstream source and the configure flags) are in
- share/doc/ffmpeg beside the libraries. In the tarball, AppImage and Flatpak the
+ share/doc/ffmpeg beside the libraries. In the tarball the
  third-party libraries it loads are bundled too; their copyright files are in
  lib/cfa4/ffmpeg-*/share/doc/third-party. It is compiled with the AMD AMF SDK headers
  (MIT, Copyright Advanced Micro Devices, Inc.; share/doc/ffmpeg/AMF-LICENSE.txt); the AMF runtime

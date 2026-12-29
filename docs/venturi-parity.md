@@ -195,8 +195,8 @@ csak rögzítjük, megvalósítás nem javasolt.
 
 A Venturi `install.sh` az AppImage-et `~/.local/bin`-be teszi, menüt, ikont és MIME-társítást
 regisztrál (`XDG_DATA_HOME`), adott verzióra rögzíthető, és `--uninstall`-lal a projektek
-megtartásával eltávolít. A CFA4 kiadása HOLD-on van (F9), de az AppImage-csomaghoz ez a
-minta átvehető, amikor a kiadás elindul.
+megtartásával eltávolít. A CFA4 kiadása HOLD-on van (F9), de a `tar.gz`-hez tartozó `install.sh`-hoz ez a
+minta átvehető, amikor a kiadás elindul (az AppImage nem része a CFA4 terjesztésének, 2026-12-29).
 
 ### V10 · Stabil, újra nem osztott azonosítók · P2 · 4–8 óra (audit)
 

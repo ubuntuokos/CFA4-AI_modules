@@ -11,8 +11,6 @@ ACTIVE = [
     ROOT / "packaging/linux" / f"{APP_ID}.desktop",
     ROOT / "packaging/linux" / f"{APP_ID}.metainfo.xml.in",
     ROOT / "packaging/linux" / f"{APP_ID}.mime.xml",
-    ROOT / "packaging/linux/flatpak" / f"{APP_ID}.yml",
-    ROOT / "packaging/linux/flatpak" / f"{APP_ID}.bundle.yml",
     ROOT / "packaging/linux/nfpm.yaml",
 ]
 

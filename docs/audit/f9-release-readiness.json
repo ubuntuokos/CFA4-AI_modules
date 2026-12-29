@@ -5,8 +5,6 @@
   "target": "Ubuntu 26.04 AMD64",
   "artifact_formats": [
     "deb",
-    "AppImage",
-    "flatpak",
     "tar.gz"
   ],
   "parent_repository_policy": "READ_ONLY_UPSTREAM",
@@ -58,7 +56,7 @@
     {
       "id": "real_four_format_build",
       "status": "OPEN",
-      "reason": "No four genuine .deb AppImage Flatpak tar.gz build with same commit and verified SHA256SUMS",
+      "reason": "No genuine .deb and tar.gz build with same commit and verified SHA256SUMS",
       "evidence": "https://github.com/CFA4-video-editor/CinemaFundArchitecture4/pull/26"
     },
     {
@@ -76,7 +74,7 @@
     {
       "id": "runtime_abi_dependencies",
       "status": "OPEN",
-      "reason": "2026-10-25 release binaries measured on Ubuntu 26.04.1 (NEEDED, GLIBC 2.43, dlopen list); four installed formats, Flatpak sandbox, codecs and Qt6 runtime not verified",
+      "reason": "2026-10-25 release binaries measured on Ubuntu 26.04.1 (NEEDED, GLIBC 2.43, dlopen list); two installed formats, codecs and Qt6 runtime not verified",
       "evidence": "docs/audit/F2-01-RUNTIME-DEPS-2026-10-25.md"
     },
     {

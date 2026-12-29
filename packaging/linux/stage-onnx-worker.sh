@@ -7,8 +7,7 @@
 # libraries are never packaged: they come from the user's system. The build downloads nothing: --runtime takes an
 # archive that was fetched beforehand, and its size and SHA-256 are checked against packaging/onnxruntime-version.env.
 # With --into DIR it only adds the worker (and the library) to a package tree that package.sh stages (usr/lib/cfa4/ai,
-# usr/lib/cfa4/onnxruntime-VERSION), which the tarball, the AppImage and the Flatpak bundle then carry; the Flatpak
-# stays CPU only (plan Q4). Without it, it writes the standalone tar.gz and .debs described above.
+# usr/lib/cfa4/onnxruntime-VERSION), which the tarball then carries (CPU only, plan Q4). Without it, it writes the standalone tar.gz and .debs described above.
 #
 #   packaging/linux/stage-onnx-worker.sh [--worker FILE] [--runtime ARCHIVE] [--out DIR | --into DIR] [--env FILE]
 #
@@ -94,7 +93,7 @@ if [[ -n "$runtime" ]]; then
   tar -xzOf "$runtime" "$top/LICENSE" > "$stage/$rt/LICENSES/onnxruntime-LICENSE.txt" || fail "no LICENSE in the archive"
   tar -xzOf "$runtime" "$top/ThirdPartyNotices.txt" > "$stage/$rt/LICENSES/onnxruntime-ThirdPartyNotices.txt" || fail "no ThirdPartyNotices.txt in the archive"
   # What the launcher gives the worker: the pinned library (the path is relative to this file's directory, so it holds
-  # under /usr, /app (Flatpak) and an AppImage mount alike) and its hash.
+  # under /usr and in the tarball alike) and its hash.
   cat > "$stage/$rt/RUNTIME.env" <<ENV
 ORT_DYLIB_PATH=lib/$(basename "$lib_path")
 ORT_DYLIB_SHA256=$lib_sha

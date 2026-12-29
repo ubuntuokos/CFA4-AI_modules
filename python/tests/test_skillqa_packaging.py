@@ -48,7 +48,6 @@ def test_staged_entry_point_runs_from_a_clean_prefix(tmp_path: Path) -> None:
 
 def test_every_packaging_script_stages_skillqa() -> None:
     assert "stage-skillqa.sh" in (ROOT / "packaging/linux/package.sh").read_text(encoding="utf-8")
-    assert "stage-skillqa.sh" in (ROOT / "packaging/linux/flatpak/io.github.ubuntuokos.cfa4.yml").read_text(encoding="utf-8")
 
 
 def test_checkout_policy_still_resolves() -> None:
