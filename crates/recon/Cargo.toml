@@ -1,0 +1,22 @@
+[package]
+name = "cfa4-recon"
+description = "CFA4 3D reconstruction preparation (layer L4): COLMAP dataset import and text export, camera axes, undistortion, image quality checks, splat PLY check and the result manifest; it starts no engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cfa4-spatial-model = { workspace = true }
+serde = { workspace = true }
+# float_roundtrip: a camera must read back as exactly the numbers that were written.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+cfa4-time = { workspace = true }
+proptest = { workspace = true }
