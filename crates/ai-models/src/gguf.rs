@@ -76,7 +76,67 @@ pub struct GgufReport {
     pub split: Option<(u64, u64)>,
 }
 
+/// llama.cpp's `llama_ftype` values (`general.file_type`): the float types are a precision, the
+/// rest a quantization scheme. A value not listed here is unknown.
+fn file_type_labels(file_type: u64) -> (Option<&'static str>, Option<&'static str>) {
+    let precision = match file_type {
+        0 => Some("f32"),
+        1 => Some("f16"),
+        32 => Some("bf16"),
+        _ => None,
+    };
+    let quantization = match file_type {
+        2 => "q4_0",
+        3 => "q4_1",
+        7 => "q8_0",
+        8 => "q5_0",
+        9 => "q5_1",
+        10 => "q2_k",
+        11 => "q3_k_s",
+        12 => "q3_k_m",
+        13 => "q3_k_l",
+        14 => "q4_k_s",
+        15 => "q4_k_m",
+        16 => "q5_k_s",
+        17 => "q5_k_m",
+        18 => "q6_k",
+        19 => "iq2_xxs",
+        20 => "iq2_xs",
+        21 => "q2_k_s",
+        22 => "iq3_xs",
+        23 => "iq3_xxs",
+        24 => "iq1_s",
+        25 => "iq4_nl",
+        26 => "iq3_s",
+        27 => "iq3_m",
+        28 => "iq2_s",
+        29 => "iq2_m",
+        30 => "iq4_xs",
+        31 => "iq1_m",
+        36 => "tq1_0",
+        37 => "tq2_0",
+        38 => "mxfp4_moe",
+        39 => "nvfp4",
+        40 => "q1_0",
+        41 => "q2_0",
+        42 => "f8_e4m3",
+        143 => "ptq1_0",
+        _ => return (precision, None),
+    };
+    (precision, Some(quantization))
+}
+
 impl GgufReport {
+    /// What the file says about itself, as `(precision, quantization)` for a model record
+    /// (CFA4-NVIDIA-ADAPTIVE-INFERENCE-001 NAI-1, G2). Unknown stays `None`, never guessed, and a
+    /// file the inspection could not read or calls malicious says nothing.
+    pub fn declared_labels(&self) -> (Option<&'static str>, Option<&'static str>) {
+        match (self.verdict, self.file_type) {
+            (Verdict::Error | Verdict::Malicious, _) | (_, None) => (None, None),
+            (_, Some(file_type)) => file_type_labels(file_type),
+        }
+    }
+
     fn empty() -> Self {
         Self {
             verdict: Verdict::Clean,
