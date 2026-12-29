@@ -4,7 +4,7 @@ use cfa4_ai_runtime_api::{
 };
 use serde_json::json;
 
-use cfa4_ai_runtime_api::{DecisionRecord, ExecutionMode, ExecutionPlan, IoStorageStrategy, KernelSelection, TechnologyStatus};
+use cfa4_ai_runtime_api::{DecisionRecord, ExecutionMode, ExecutionPlan, IoStorageStrategy, KernelSelection};
 
 use super::*;
 use cfa4_store::testdb::{count, setup};
