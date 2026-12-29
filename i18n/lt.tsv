@@ -5325,3 +5325,58 @@ skills.error	SKILL_UNKNOWN_ID	Registre nėra skillo su šiuo identifikatoriumi.
 	Code	Kodas
 	Dependencies	Priklausomybės
 	Files	Failai
+	Imported	Importuota
+	Validated	Patikrinta
+	Reviewed	Peržiūrėta
+	Review queue	Peržiūros eilė
+	Approved	Patvirtinta
+	Released	Paleista
+	Skill Manager	Skill tvarkytuvė
+	Import File…	Importuoti failą…
+	Import Folder…	Importuoti aplanką…
+	Finding	Radinys
+	Harness	Harness
+	Uninstall…	Išdiegti…
+	Overview	Apžvalga
+	Installs	Įdiegimai
+	Scan	Nuskaityti
+	Evaluate gate	Įvertinti kokybės vartus
+	Deactivate	Išjungti
+	Quarantine…	Perkelti į karantiną…
+	Activate…	Aktyvinti…
+	Release…	Paleisti…
+	Release this skill from quarantine?	Paleisti šį skill iš karantino?
+	Delete this skill and its reports? This cannot be undone.	Ištrinti šį skill ir jo ataskaitas? Šio veiksmo atšaukti negalima.
+	Working…	Vykdoma…
+	No skills. Import a skill file or folder.	Skill nėra. Importuokite skill failą arba aplanką.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Ataskaita rodo, koks skill buvo ją kuriant; įvertinus vartus sukuriama nauja.
+	Changes since the previous version:	Pakeitimai nuo ankstesnės versijos:
+	Allowed tools	Leidžiami įrankiai
+	Reason for quarantine:	Karantino priežastis:
+	The gate did not pass. Give the reason for overriding it:	Vartai nepraeiti. Nurodykite, kodėl jų nepaisote:
+	Activate this skill?	Aktyvinti šį skill?
+	User folder	Naudotojo aplankas
+	Project folder	Projekto aplankas
+	Install for Claude Code into:	Įdiegti Claude Code į:
+	Skill Manager…	Skill tvarkytuvė…
+skills.error	INSTALL_NOT_APPROVED	Skill nepraėjo kokybės vartų ir negali būti įdiegtas.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Šis harness neturi išbandyto diegimo kelio; palaikomas tik Claude Code skill aplankas.
+skills.error	INSTALL_EXISTS	Tokio pavadinimo skill jau įdiegtas; jis perrašomas tik aiškiai paprašius.
+skills.error	INSTALL_PATH_ESCAPE	Diegimo vieta būtų už leidžiamo skill aplanko ribų.
+skills.error	INSTALL_HASH_MISMATCH	Turinys skiriasi nuo patikrintos būsenos, veiksmas sustabdytas.
+skills.error	UNINSTALL_NOT_OURS	CFA4 šio skill neįdiegė, todėl jo nešalina.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Įdiegta kopija liko, nes ji pakeista arba jos negalima pašalinti. Patikrinkite rankiniu būdu.
+skills.error	SKILL_STILL_INSTALLED	Skill vis dar įdiegtas ir jo ištrinti negalima. Pirma išdiekite, išjunkite arba perkelkite į karantiną.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Bandymas: skill {name} būtų įdiegtas į {target} ({count} failų, {bytes} baitų). Nieko neįrašyta.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Bandymas: {target} jau yra skill; jis pakeičiamas tik aiškiai paprašius.
+skills.install	Install the skill {name} into {target}?	Įdiegti skill {name} į {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} įdiegtas į {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Bandymas: skill {name} būtų pašalintas iš {target}. Nieko neįrašyta.
+skills.install	Remove the skill {name} from {target}?	Pašalinti skill {name} iš {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas iš {target}.
+	Exact name	Tikslus pavadinimas
+	Quality gate	Kokybės vartai
+	Policy version	Taisyklių versija
+	Origin	Kilmė
+	Coverage	Aprėptis
+	New executables	Nauji vykdomieji failai

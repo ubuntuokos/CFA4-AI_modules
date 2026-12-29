@@ -5332,3 +5332,58 @@ skills.error	SKILL_UNKNOWN_ID	Im Register gibt es keinen Skill mit dieser Kennun
 	Code	Code
 	Dependencies	Abhängigkeiten
 	Files	Dateien
+	Imported	Importiert
+	Validated	Validiert
+	Reviewed	Geprüft
+	Review queue	Prüfwarteschlange
+	Approved	Genehmigt
+	Released	Freigegeben
+	Skill Manager	Skill-Verwaltung
+	Import File…	Datei importieren…
+	Import Folder…	Ordner importieren…
+	Finding	Befund
+	Harness	Harness
+	Uninstall…	Deinstallieren…
+	Overview	Übersicht
+	Installs	Installationen
+	Scan	Scannen
+	Evaluate gate	Prüfschranke auswerten
+	Deactivate	Deaktivieren
+	Quarantine…	In Quarantäne…
+	Activate…	Aktivieren…
+	Release…	Freigeben…
+	Release this skill from quarantine?	Diesen Skill aus der Quarantäne freigeben?
+	Delete this skill and its reports? This cannot be undone.	Diesen Skill und seine Berichte löschen? Das kann nicht rückgängig gemacht werden.
+	Working…	Wird ausgeführt…
+	No skills. Import a skill file or folder.	Keine Skills. Importieren Sie eine Skill-Datei oder einen Ordner.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Der Bericht zeigt den Skill zum Zeitpunkt seiner Erstellung; die Auswertung der Prüfschranke erzeugt einen neuen.
+	Changes since the previous version:	Änderungen gegenüber der vorherigen Version:
+	Allowed tools	Erlaubte Werkzeuge
+	Reason for quarantine:	Grund für die Quarantäne:
+	The gate did not pass. Give the reason for overriding it:	Die Prüfschranke wurde nicht bestanden. Begründen Sie das Übergehen:
+	Activate this skill?	Diesen Skill aktivieren?
+	User folder	Benutzerordner
+	Project folder	Projektordner
+	Install for Claude Code into:	Für Claude Code installieren in:
+	Skill Manager…	Skill-Verwaltung…
+skills.error	INSTALL_NOT_APPROVED	Der Skill hat die Prüfschranke nicht bestanden und kann nicht installiert werden.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Für diesen Harness gibt es keinen getesteten Installationspfad; nur der Skill-Ordner von Claude Code wird unterstützt.
+skills.error	INSTALL_EXISTS	Ein Skill dieses Namens ist bereits installiert; er wird nur auf ausdrücklichen Wunsch überschrieben.
+skills.error	INSTALL_PATH_ESCAPE	Das Installationsziel läge außerhalb des erlaubten Skill-Ordners.
+skills.error	INSTALL_HASH_MISMATCH	Der Inhalt weicht vom geprüften Stand ab, der Vorgang wurde abgebrochen.
+skills.error	UNINSTALL_NOT_OURS	CFA4 hat diesen Skill nicht installiert, daher wird er nicht entfernt.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Eine installierte Kopie ist geblieben, weil sie verändert wurde oder nicht entfernt werden kann. Bitte von Hand prüfen.
+skills.error	SKILL_STILL_INSTALLED	Der Skill ist noch installiert und kann nicht gelöscht werden. Zuerst deinstallieren, deaktivieren oder unter Quarantäne stellen.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Probelauf: Der Skill {name} würde in {target} installiert ({count} Dateien, {bytes} Bytes). Nichts wurde geschrieben.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Probelauf: Unter {target} gibt es bereits einen Skill; er wird nur auf ausdrücklichen Wunsch ersetzt.
+skills.install	Install the skill {name} into {target}?	Den Skill {name} in {target} installieren?
+skills.install	Installed the skill {name} into {target}.	Skill {name} in {target} installiert.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Probelauf: Der Skill {name} würde aus {target} entfernt. Nichts wurde geschrieben.
+skills.install	Remove the skill {name} from {target}?	Den Skill {name} aus {target} entfernen?
+skills.install	Removed the skill {name} from {target}.	Skill {name} aus {target} entfernt.
+	Exact name	Genauer Name
+	Quality gate	Prüfschranke
+	Policy version	Regelversion
+	Origin	Herkunft
+	Coverage	Abdeckung
+	New executables	Neue ausführbare Dateien

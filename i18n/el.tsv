@@ -5324,3 +5324,58 @@ skills.error	SKILL_UNKNOWN_ID	Δεν υπάρχει skill με αυτό το α�
 	Code	Κώδικας
 	Dependencies	Εξαρτήσεις
 	Files	Αρχεία
+	Imported	Εισήχθη
+	Validated	Επικυρώθηκε
+	Reviewed	Ελέγχθηκε
+	Review queue	Ουρά ελέγχου
+	Approved	Εγκρίθηκε
+	Released	Αποδεσμεύτηκε
+	Skill Manager	Διαχείριση skill
+	Import File…	Εισαγωγή αρχείου…
+	Import Folder…	Εισαγωγή φακέλου…
+	Finding	Εύρημα
+	Harness	Harness
+	Uninstall…	Απεγκατάσταση…
+	Overview	Επισκόπηση
+	Installs	Εγκαταστάσεις
+	Scan	Σάρωση
+	Evaluate gate	Αξιολόγηση πύλης ποιότητας
+	Deactivate	Απενεργοποίηση
+	Quarantine…	Καραντίνα…
+	Activate…	Ενεργοποίηση…
+	Release…	Αποδέσμευση…
+	Release this skill from quarantine?	Να αποδεσμευτεί αυτό το skill από την καραντίνα;
+	Delete this skill and its reports? This cannot be undone.	Να διαγραφεί αυτό το skill και οι αναφορές του; Η ενέργεια δεν αναιρείται.
+	Working…	Εκτελείται…
+	No skills. Import a skill file or folder.	Δεν υπάρχουν skill. Εισαγάγετε αρχείο ή φάκελο skill.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Η αναφορά δείχνει το skill όπως ήταν όταν δημιουργήθηκε· η αξιολόγηση της πύλης δημιουργεί νέα.
+	Changes since the previous version:	Αλλαγές από την προηγούμενη έκδοση:
+	Allowed tools	Επιτρεπόμενα εργαλεία
+	Reason for quarantine:	Λόγος καραντίνας:
+	The gate did not pass. Give the reason for overriding it:	Η πύλη δεν πέρασε. Δώστε τον λόγο της παράκαμψης:
+	Activate this skill?	Να ενεργοποιηθεί αυτό το skill;
+	User folder	Φάκελος χρήστη
+	Project folder	Φάκελος έργου
+	Install for Claude Code into:	Εγκατάσταση για το Claude Code σε:
+	Skill Manager…	Διαχείριση skill…
+skills.error	INSTALL_NOT_APPROVED	Το skill δεν πέρασε την πύλη ποιότητας και δεν μπορεί να εγκατασταθεί.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Αυτό το harness δεν έχει δοκιμασμένη διαδρομή εγκατάστασης· υποστηρίζεται μόνο ο φάκελος skill του Claude Code.
+skills.error	INSTALL_EXISTS	Υπάρχει ήδη εγκατεστημένο skill με αυτό το όνομα· αντικαθίσταται μόνο με ρητό αίτημα.
+skills.error	INSTALL_PATH_ESCAPE	Ο προορισμός θα έβγαινε από τον επιτρεπόμενο φάκελο skill.
+skills.error	INSTALL_HASH_MISMATCH	Το περιεχόμενο διαφέρει από την ελεγμένη κατάσταση, η ενέργεια διακόπηκε.
+skills.error	UNINSTALL_NOT_OURS	Το CFA4 δεν εγκατέστησε αυτό το skill, γι’ αυτό δεν το αφαιρεί.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Έμεινε εγκατεστημένο αντίγραφο επειδή άλλαξε ή δεν μπορεί να αφαιρεθεί. Ελέγξτε το χειροκίνητα.
+skills.error	SKILL_STILL_INSTALLED	Το skill είναι ακόμη εγκατεστημένο και δεν διαγράφεται. Πρώτα απεγκαταστήστε, απενεργοποιήστε ή βάλτε σε καραντίνα.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Δοκιμή: το skill {name} θα εγκαθίστατο στο {target} ({count} αρχεία, {bytes} byte). Δεν γράφτηκε τίποτα.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Δοκιμή: υπάρχει ήδη skill στο {target}· αντικαθίσταται μόνο με ρητό αίτημα.
+skills.install	Install the skill {name} into {target}?	Εγκατάσταση του skill {name} στο {target};
+skills.install	Installed the skill {name} into {target}.	Το skill {name} εγκαταστάθηκε στο {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Δοκιμή: το skill {name} θα αφαιρούνταν από το {target}. Δεν γράφτηκε τίποτα.
+skills.install	Remove the skill {name} from {target}?	Αφαίρεση του skill {name} από το {target};
+skills.install	Removed the skill {name} from {target}.	Το skill {name} αφαιρέθηκε από το {target}.
+	Exact name	Ακριβές όνομα
+	Quality gate	Πύλη ποιότητας
+	Policy version	Έκδοση πολιτικής
+	Origin	Προέλευση
+	Coverage	Κάλυψη
+	New executables	Νέα εκτελέσιμα

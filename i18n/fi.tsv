@@ -5324,3 +5324,58 @@ skills.error	SKILL_UNKNOWN_ID	Rekisterissä ei ole skilliä tällä tunnisteella
 	Code	Koodi
 	Dependencies	Riippuvuudet
 	Files	Tiedostot
+	Imported	Tuotu
+	Validated	Vahvistettu
+	Reviewed	Tarkistettu
+	Review queue	Tarkistusjono
+	Approved	Hyväksytty
+	Released	Vapautettu
+	Skill Manager	Skillien hallinta
+	Import File…	Tuo tiedosto…
+	Import Folder…	Tuo kansio…
+	Finding	Havainto
+	Harness	Harness
+	Uninstall…	Poista asennus…
+	Overview	Yleiskatsaus
+	Installs	Asennukset
+	Scan	Skannaa
+	Evaluate gate	Arvioi laatuportti
+	Deactivate	Poista käytöstä
+	Quarantine…	Siirrä karanteeniin…
+	Activate…	Ota käyttöön…
+	Release…	Vapauta…
+	Release this skill from quarantine?	Vapautetaanko tämä skill karanteenista?
+	Delete this skill and its reports? This cannot be undone.	Poistetaanko tämä skill ja sen raportit? Toimintoa ei voi perua.
+	Working…	Käsitellään…
+	No skills. Import a skill file or folder.	Ei skillejä. Tuo skill-tiedosto tai -kansio.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Raportti näyttää skillin sellaisena kuin se oli raportin luontihetkellä; laatuportin arviointi luo uuden.
+	Changes since the previous version:	Muutokset edelliseen versioon:
+	Allowed tools	Sallitut työkalut
+	Reason for quarantine:	Karanteenin syy:
+	The gate did not pass. Give the reason for overriding it:	Laatuporttia ei läpäisty. Anna syy sen ohittamiseen:
+	Activate this skill?	Otetaanko tämä skill käyttöön?
+	User folder	Käyttäjän kansio
+	Project folder	Projektikansio
+	Install for Claude Code into:	Asenna Claude Codelle kohteeseen:
+	Skill Manager…	Skillien hallinta…
+skills.error	INSTALL_NOT_APPROVED	Skill ei läpäissyt laatuporttia, eikä sitä voi asentaa.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Tälle harnessille ei ole testattua asennuspolkua; vain Claude Coden skill-kansiota tuetaan.
+skills.error	INSTALL_EXISTS	Samanniminen skill on jo asennettu; se korvataan vain erillisestä pyynnöstä.
+skills.error	INSTALL_PATH_ESCAPE	Asennuskohde menisi sallitun skill-kansion ulkopuolelle.
+skills.error	INSTALL_HASH_MISMATCH	Sisältö poikkeaa tarkistetusta tilasta, toiminto keskeytettiin.
+skills.error	UNINSTALL_NOT_OURS	CFA4 ei asentanut tätä skilliä, joten sitä ei poisteta.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Asennettu kopio jäi, koska sitä on muutettu tai sitä ei voi poistaa. Tarkista käsin.
+skills.error	SKILL_STILL_INSTALLED	Skill on yhä asennettu eikä sitä voi hävittää. Poista asennus, poista käytöstä tai siirrä karanteeniin ensin.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Koeajo: skill {name} asennettaisiin kohteeseen {target} ({count} tiedostoa, {bytes} tavua). Mitään ei kirjoitettu.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Koeajo: kohteessa {target} on jo skill; se korvataan vain erillisestä pyynnöstä.
+skills.install	Install the skill {name} into {target}?	Asennetaanko skill {name} kohteeseen {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} asennettu kohteeseen {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Koeajo: skill {name} poistettaisiin kohteesta {target}. Mitään ei kirjoitettu.
+skills.install	Remove the skill {name} from {target}?	Poistetaanko skill {name} kohteesta {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu kohteesta {target}.
+	Exact name	Tarkka nimi
+	Quality gate	Laatuportti
+	Policy version	Sääntöversio
+	Origin	Alkuperä
+	Coverage	Kattavuus
+	New executables	Uudet suoritettavat tiedostot

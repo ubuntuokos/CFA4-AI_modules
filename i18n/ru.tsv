@@ -5308,3 +5308,58 @@ skills.error	SKILL_UNKNOWN_ID	В реестре нет навыка с таки�
 	Code	Код
 	Dependencies	Зависимости
 	Files	Файлы
+	Imported	Импортирован
+	Validated	Проверен
+	Reviewed	Просмотрен
+	Review queue	Очередь на проверку
+	Approved	Одобрен
+	Released	Выпущен
+	Skill Manager	Менеджер скиллов
+	Import File…	Импортировать файл…
+	Import Folder…	Импортировать папку…
+	Finding	Находка
+	Harness	Harness
+	Uninstall…	Удалить установку…
+	Overview	Обзор
+	Installs	Установки
+	Scan	Сканировать
+	Evaluate gate	Оценить контроль качества
+	Deactivate	Отключить
+	Quarantine…	В карантин…
+	Activate…	Активировать…
+	Release…	Выпустить…
+	Release this skill from quarantine?	Выпустить этот скилл из карантина?
+	Delete this skill and its reports? This cannot be undone.	Удалить этот скилл и его отчёты? Это действие нельзя отменить.
+	Working…	Выполняется…
+	No skills. Import a skill file or folder.	Скиллов нет. Импортируйте файл или папку скилла.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Отчёт показывает скилл на момент создания отчёта; оценка контроля качества создаёт новый.
+	Changes since the previous version:	Изменения по сравнению с предыдущей версией:
+	Allowed tools	Разрешённые инструменты
+	Reason for quarantine:	Причина карантина:
+	The gate did not pass. Give the reason for overriding it:	Контроль качества не пройден. Укажите причину обхода:
+	Activate this skill?	Активировать этот скилл?
+	User folder	Папка пользователя
+	Project folder	Папка проекта
+	Install for Claude Code into:	Установить для Claude Code в:
+	Skill Manager…	Менеджер скиллов…
+skills.error	INSTALL_NOT_APPROVED	Скилл не прошёл контроль качества и не может быть установлен.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Для этого harness нет проверенного пути установки; поддерживается только папка скиллов Claude Code.
+skills.error	INSTALL_EXISTS	Скилл с таким именем уже установлен; он перезаписывается только по явному запросу.
+skills.error	INSTALL_PATH_ESCAPE	Цель установки вышла бы за пределы разрешённой папки скиллов.
+skills.error	INSTALL_HASH_MISMATCH	Содержимое отличается от проверенного состояния, операция остановлена.
+skills.error	UNINSTALL_NOT_OURS	CFA4 не устанавливал этот скилл, поэтому не удаляет его.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Установленная копия осталась, так как она изменена или не может быть удалена. Проверьте вручную.
+skills.error	SKILL_STILL_INSTALLED	Скилл всё ещё установлен и не может быть удалён. Сначала удалите установку, отключите или поместите в карантин.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Пробный запуск: скилл {name} был бы установлен в {target} (файлов: {count}, байт: {bytes}). Ничего не записано.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Пробный запуск: в {target} уже есть скилл; он заменяется только по явному запросу.
+skills.install	Install the skill {name} into {target}?	Установить скилл {name} в {target}?
+skills.install	Installed the skill {name} into {target}.	Скилл {name} установлен в {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Пробный запуск: скилл {name} был бы удалён из {target}. Ничего не записано.
+skills.install	Remove the skill {name} from {target}?	Удалить скилл {name} из {target}?
+skills.install	Removed the skill {name} from {target}.	Скилл {name} удалён из {target}.
+	Exact name	Точное имя
+	Quality gate	Контроль качества
+	Policy version	Версия правил
+	Origin	Происхождение
+	Coverage	Охват
+	New executables	Новые исполняемые файлы

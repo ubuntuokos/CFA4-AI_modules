@@ -5324,3 +5324,58 @@ skills.error	SKILL_UNKNOWN_ID	U registru nema skilla s tim identifikatorom.
 	Code	Kôd
 	Dependencies	Ovisnosti
 	Files	Datoteke
+	Imported	Uvezeno
+	Validated	Provjereno
+	Reviewed	Pregledano
+	Review queue	Red za pregled
+	Approved	Odobreno
+	Released	Pušteno
+	Skill Manager	Upravitelj skillova
+	Import File…	Uvezi datoteku…
+	Import Folder…	Uvezi mapu…
+	Finding	Nalaz
+	Harness	Harness
+	Uninstall…	Deinstaliraj…
+	Overview	Sažetak
+	Installs	Instalacije
+	Scan	Skeniraj
+	Evaluate gate	Ocijeni vrata kvalitete
+	Deactivate	Deaktiviraj
+	Quarantine…	Stavi u karantenu…
+	Activate…	Aktiviraj…
+	Release…	Pusti…
+	Release this skill from quarantine?	Pustiti ovaj skill iz karantene?
+	Delete this skill and its reports? This cannot be undone.	Izbrisati ovaj skill i njegova izvješća? To se ne može poništiti.
+	Working…	Radim…
+	No skills. Import a skill file or folder.	Nema skillova. Uvezite datoteku ili mapu skilla.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Izvješće prikazuje skill kakav je bio pri izradi izvješća; ocjena vrata izrađuje novo.
+	Changes since the previous version:	Promjene u odnosu na prethodnu verziju:
+	Allowed tools	Dopušteni alati
+	Reason for quarantine:	Razlog karantene:
+	The gate did not pass. Give the reason for overriding it:	Vrata nisu prošla. Navedite razlog zaobilaženja:
+	Activate this skill?	Aktivirati ovaj skill?
+	User folder	Korisnička mapa
+	Project folder	Mapa projekta
+	Install for Claude Code into:	Instaliraj za Claude Code u:
+	Skill Manager…	Upravitelj skillova…
+skills.error	INSTALL_NOT_APPROVED	Skill nije prošao vrata kvalitete i ne može se instalirati.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Ovaj harness nema provjerenu putanju instalacije; podržana je samo mapa skillova za Claude Code.
+skills.error	INSTALL_EXISTS	Skill s tim nazivom već je instaliran; prepisuje se samo na izričit zahtjev.
+skills.error	INSTALL_PATH_ESCAPE	Odredište instalacije izašlo bi iz dopuštene mape skillova.
+skills.error	INSTALL_HASH_MISMATCH	Sadržaj se razlikuje od provjerenog stanja, radnja je zaustavljena.
+skills.error	UNINSTALL_NOT_OURS	CFA4 nije instalirao ovaj skill pa ga ne uklanja.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Ostala je instalirana kopija jer je izmijenjena ili se ne može ukloniti. Provjerite ručno.
+skills.error	SKILL_STILL_INSTALLED	Skill je još instaliran i ne može se izbrisati. Najprije ga deinstalirajte, deaktivirajte ili stavite u karantenu.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Probno: skill {name} instalirao bi se u {target} (datoteka: {count}, bajtova: {bytes}). Ništa nije zapisano.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Probno: u {target} već postoji skill; zamjenjuje se samo na izričit zahtjev.
+skills.install	Install the skill {name} into {target}?	Instalirati skill {name} u {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} instaliran u {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Probno: skill {name} uklonio bi se iz {target}. Ništa nije zapisano.
+skills.install	Remove the skill {name} from {target}?	Ukloniti skill {name} iz {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz {target}.
+	Exact name	Točan naziv
+	Quality gate	Vrata kvalitete
+	Policy version	Verzija pravila
+	Origin	Podrijetlo
+	Coverage	Pokrivenost
+	New executables	Nove izvršne datoteke
