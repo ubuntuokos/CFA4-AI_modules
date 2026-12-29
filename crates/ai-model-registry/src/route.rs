@@ -257,12 +257,14 @@ impl CapabilityRoute<'_> {
         (key, candidate)
     }
 
-    /// The weakest answer over the listed weights; no listed weight needs no model.
+    /// The weakest answer over the listed weights; no listed weight needs no model. Weights with a
+    /// `variant` are alternatives of one another: the best of them counts, as one of those weights.
     async fn model(&self, m: &WorkerManifest) -> (Model, String) {
         if m.weights.len() > MAX_WEIGHTS {
             return (Model::Blocked, format!("more than {MAX_WEIGHTS} weight files"));
         }
         let mut worst = (Model::Accepted, String::new());
+        let mut variant: Option<(Model, String)> = None;
         for weight in &m.weights {
             let text = |key: &str| weight.get(key).and_then(toml::Value::as_str);
             let file = text("file").unwrap_or("");
@@ -277,11 +279,18 @@ impl CapabilityRoute<'_> {
                 },
                 _ => (Model::Blocked, format!("{file}: no hash or format in the manifest")),
             };
-            if found.0 > worst.0 {
+            if text("variant").is_some() {
+                if variant.as_ref().is_none_or(|best| found.0 < best.0) {
+                    variant = Some(found);
+                }
+            } else if found.0 > worst.0 {
                 worst = found;
             }
         }
-        worst
+        match variant {
+            Some(best) if best.0 > worst.0 => best,
+            _ => worst,
+        }
     }
 
     fn machine(&self, m: &WorkerManifest) -> (Machine, Code, String) {
