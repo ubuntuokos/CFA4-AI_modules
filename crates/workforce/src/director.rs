@@ -146,13 +146,14 @@ pub struct DirectorPlanBundle {
     pub policy_digest: Option<String>,
 }
 
-/// In-memory run of one frozen plan. Not a durable store.
-#[derive(Clone, Debug, PartialEq)]
+/// Run of one frozen plan. Serializable; [`crate::run::RunStateDocument`] is its persisted form.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DirectorRunState {
     pub instance: WorkPlanInstance,
     pub graph_digest: String,
     pub subtasks: BTreeMap<String, SubtaskState>,
-    pub dispatched_keys: HashSet<String>,
+    pub dispatched_keys: BTreeSet<String>,
     pub evidence_refs: Vec<String>,
     pub events: Vec<WorkforceEventEnvelope>,
     pub last_causation_id: String,
@@ -351,7 +352,7 @@ impl OrchestrationDirector {
             instance,
             graph_digest: frozen.graph_digest().to_owned(),
             subtasks,
-            dispatched_keys: HashSet::new(),
+            dispatched_keys: BTreeSet::new(),
             evidence_refs: Vec::new(),
             events: Vec::new(),
             last_causation_id: correlation_id.to_owned(),
