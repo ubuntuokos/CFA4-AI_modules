@@ -10,3 +10,5 @@ first, and runs the model in a `cfa4-ai-workers` process.
   in the middle (failed as `worker_crash`, a new attempt up to 3).
 
 The gate tests (`tests/gate.rs`) need a PostgreSQL (`cfa4_store::testdb`) and use scripted workers.
+
+`live_sink` (N3d, ORCHESTRATION-igazítás): `LiveAiJobSink`, the live `AiJobSink` of `cfa4-workforce-ai`. A `JobResolver` supplies what the spec does not carry (model and input hash, resources, worker command, project, input); a job it cannot describe, or whose profile contradicts the request's seed or class, is rejected. The sink writes the `ai.job` row, runs the job with the `Runner` (at most `max_active` at once, default 1; the rest is stored, queued in order and answered `WaitingAdmission`) and never runs a task the database already holds, except a `pending` one left by a restart. `submit` is synchronous and must be called from outside the runtime (inside it answers `Rejected`). `cancel` / `cancel_all` stop jobs; `with_observer` reports every finished run (for the provenance connector, N10).
