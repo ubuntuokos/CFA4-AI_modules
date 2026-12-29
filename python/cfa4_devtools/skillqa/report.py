@@ -10,7 +10,7 @@ import json
 import os
 import re
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -58,7 +58,12 @@ def build_report(directory: Path, policy: Policy) -> dict[str, Any]:
     validation = registry.last_validation(directory) or {}
     scan = registry.last_scan(directory) or {}
     review = registry.last_review(directory)
-    now = datetime.now(UTC)
+    now = datetime.now(UTC).replace(microsecond=0)
+    # "newest" is decided by the id, whose time has whole seconds: a new report must sort after the stored ones
+    stored = latest_report(directory)
+    last = _REPORT_ID.match(str(stored.get("report_id"))) if stored else None
+    if last:
+        now = max(now, datetime.strptime(last.group(0)[1:17], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC) + timedelta(seconds=1))
     raw_scanner = scan.get("scanner")
     scanner: dict[str, Any] = raw_scanner if isinstance(raw_scanner, dict) else {}
     notes = [n for n in (_text(x, 200) for x in scan.get("notes", []) if isinstance(x, str)) if n]

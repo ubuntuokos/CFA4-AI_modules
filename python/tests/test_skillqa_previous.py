@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from cfa4_devtools.skillqa import audit, cli, registry
+from cfa4_devtools.skillqa import audit, cli, registry, report
 
 from test_skillqa_report import SCHEMA, check
 
@@ -88,3 +88,13 @@ def test_a_refused_activation_leaves_the_active_version(tmp_path: Path) -> None:
     assert run(old, reg, "activate", "--confirm")["ok"]
     assert run(new, reg, "activate", "--confirm")["code"] == "SKILL_BAD_TRANSITION"
     assert registry.read_states(directory)[-1]["state"] == "active"
+
+
+def test_an_early_report_does_not_block_a_later_approval(tmp_path: Path) -> None:
+    sha, reg, directory = skill(tmp_path, "v1", "Read", {})
+    assert run(sha, reg, "report")["data"]["report"]["gate"] != "PASS"  # nothing was checked yet
+    approve(sha, reg)
+    done = run(sha, reg, "activate", "--confirm")["data"]
+    newest = report.latest_report(directory)
+    assert newest is not None
+    assert (newest["report_id"], newest["gate"], newest["state"]) == (done["report_id"], "PASS", "active")
