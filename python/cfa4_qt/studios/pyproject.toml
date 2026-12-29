@@ -1,0 +1,21 @@
+# The studio distribution (editor ADR 0025): ``pip install ./python/cfa4_qt/studios``.
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cfa4-studios"
+version = "0.1.0"
+description = "CFA4 creative studios: Qt 6 panels plugged into the CFA4 editor"
+requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
+dependencies = []
+
+[project.entry-points."cfa4.studios"]
+studios = "cfa4_qt.studios:register"
+
+[tool.setuptools]
+packages = ["cfa4_qt.studios"]
+
+[tool.setuptools.package-dir]
+"cfa4_qt.studios" = "."
