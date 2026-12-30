@@ -379,6 +379,22 @@ impl PmemStore {
         Ok(())
     }
 
+    /// How many records of the context's space are in each state.
+    pub async fn status(&self, ctx: &ProjectContext) -> Result<Vec<(RecordState, u64)>, MemoryError> {
+        let mut client = self.store.client().await?;
+        let tx = begin(&mut client, ctx.project()).await?;
+        let rows = tx
+            .query("SELECT state::text, count(*) FROM pmem.records WHERE memory_space_uuid = $1::text::uuid GROUP BY 1 ORDER BY 1", &[&ctx.space().as_str()])
+            .await?;
+        rows.iter()
+            .map(|row| {
+                let state: RecordState = unword(ctx.space().as_str(), row.try_get(0)?)?;
+                let count = u64::try_from(row.try_get::<_, i64>(1)?).map_err(|_| PmemError::Invalid("record count"))?;
+                Ok((state, count))
+            })
+            .collect()
+    }
+
     /// Write a new record in the context's space; it starts `Generated`.
     pub async fn add(&self, ctx: &ProjectContext, body: NewRecord) -> Result<Record, MemoryError> {
         let mut client = self.store.client().await?;

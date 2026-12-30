@@ -113,7 +113,11 @@ pub struct LogEntry {
     pub body: String,
     /// SHA-256 of the redacted body, lowercase hex.
     pub body_sha256: String,
+    /// Size of the complete redacted body; `body` holds at most [`MAX_BODY`] bytes of it.
     pub body_size: usize,
+    /// The complete redacted body when it is longer than [`MAX_BODY`]: a durable backend keeps it in
+    /// a file named by `body_sha256`, a memory log keeps only `body`.
+    pub overflow: Option<String>,
     pub reference: Option<Reference>,
 }
 
@@ -137,9 +141,11 @@ impl LogEntry {
         if title.trim().is_empty() {
             return Err(LogError::EmptyTitle);
         }
-        let body = cut(&redact(body)?, MAX_BODY);
-        let body_sha256 = hex(&Sha256::digest(body.as_bytes()));
-        Ok(Self { id: id.into(), project_ref, ts_ms, source, level, title, body_size: body.len(), body, body_sha256, reference: None })
+        let full = redact(body)?;
+        let body_sha256 = hex(&Sha256::digest(full.as_bytes()));
+        let body_size = full.len();
+        let (body, overflow) = if full.len() > MAX_BODY { (cut(&full, MAX_BODY), Some(full)) } else { (full, None) };
+        Ok(Self { id: id.into(), project_ref, ts_ms, source, level, title, body_size, body, body_sha256, overflow, reference: None })
     }
 
     #[must_use]
@@ -239,9 +245,9 @@ impl CtxBackend for MemoryCtxLog {
             self.dropped = self.dropped.saturating_add(1);
             return Err(LogError::Full);
         }
-        // A repeated id replaces the entry (an idempotent retry).
+        // A repeated id replaces the entry (an idempotent retry). Memory keeps the preview only.
         self.entries.retain(|e| e.id != entry.id);
-        self.entries.push(entry);
+        self.entries.push(LogEntry { overflow: None, ..entry });
         Ok(())
     }
 
@@ -460,8 +466,13 @@ mod tests {
         assert_eq!(LogEntry::new("1", "/p", 0, Source::Tool, Level::Info, "  ", "b"), Err(LogError::EmptyTitle));
         assert_eq!(LogEntry::new("1", " ", 0, Source::Tool, Level::Info, "t", "b"), Err(LogError::EmptyProject));
         let e = LogEntry::new("1", "/p", 0, Source::Tool, Level::Info, &"é".repeat(400), &"ő".repeat(40_000)).expect("entry");
-        assert!(e.title.len() <= MAX_TITLE && e.body.len() <= MAX_BODY && e.body_size == e.body.len());
+        assert!(e.title.len() <= MAX_TITLE && e.body.len() <= MAX_BODY);
+        // the preview is cut, the complete body is kept for a durable backend and measured and hashed whole
+        let full = "ő".repeat(40_000);
+        assert_eq!((e.body_size, e.overflow.as_deref()), (full.len(), Some(full.as_str())));
         assert_eq!(e.body_sha256.len(), 64);
+        let small = LogEntry::new("2", "/p", 0, Source::Tool, Level::Info, "t", "short").expect("entry");
+        assert_eq!((small.body_size, small.overflow), (5, None));
     }
 
     #[test]

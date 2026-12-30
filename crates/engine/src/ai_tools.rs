@@ -43,6 +43,13 @@ pub const HUMAN_ONLY: &[&str] = &[
     "skill.release",
     "skill.delete",
     "skill.harness.install",
+    // CFA4-AGENTIC-INTELLIGENCE-001 6.8: what confirms, rewinds or moves project memory
+    "memory.confirm",
+    "memory.restore",
+    "memory.space.resolve",
+    "memory.transfer.apply",
+    "memory.export",
+    "memory.import",
 ];
 
 /// Whether `tool` is a `human_only` command.

@@ -45,7 +45,7 @@ fn task(id: &str, vram_gib: u64) -> NewTask {
             class: Class::Background,
             ram_bytes: GIB,
             cpu_milli: 1000,
-            gpu: Some(GpuRequest { vram_bytes: vram_gib * GIB, node: None, vendor: None }),
+            gpu: Some(GpuRequest { vram_bytes: vram_gib * GIB, node: None, vendor: None, exclusive: false }),
         },
         priority: Priority::Normal,
         start: StartMode::Now,

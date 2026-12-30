@@ -24,6 +24,7 @@
 pub mod backend;
 pub mod cache;
 pub mod ctx;
+pub mod ctx_blob;
 pub mod ctx_mirror;
 pub mod dbtoml;
 pub mod ext;
@@ -33,6 +34,7 @@ pub mod migrate;
 pub mod mirror;
 pub mod outbox;
 pub mod pmem;
+pub mod pmem_api;
 pub(crate) mod role;
 pub mod setup;
 pub mod tasks;

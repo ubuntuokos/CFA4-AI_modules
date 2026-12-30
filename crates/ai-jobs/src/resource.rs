@@ -323,7 +323,7 @@ impl DeviceId {
 /// The GPU request of `profile`, bound to `device`: the `cfa4-tasks` `Manager` keeps the VRAM
 /// ledger per GPU, this only names the device in the request. `None` for a CPU-only profile.
 pub fn gpu_request(profile: &JobProfile, device: Option<&DeviceId>) -> Option<GpuRequest> {
-    profile.vram_bytes.map(|vram_bytes| GpuRequest { vram_bytes, node: device.map(|d| d.as_str().to_owned()), vendor: profile.vendor })
+    profile.vram_bytes.map(|vram_bytes| GpuRequest { vram_bytes, node: device.map(|d| d.as_str().to_owned()), vendor: profile.vendor, exclusive: false })
 }
 
 /// What the person set for one capability when the GPU is busy.

@@ -270,7 +270,7 @@ impl Plan {
 pub fn request(job: &Job, path: &ExecutionPath) -> Option<Request> {
     let ram_bytes = path.ram_bytes?;
     let gpu = match path.provider.vendor() {
-        Some(vendor) => Some(GpuRequest { vram_bytes: path.vram_bytes?, node: None, vendor: Some(vendor) }),
+        Some(vendor) => Some(GpuRequest { vram_bytes: path.vram_bytes?, node: None, vendor: Some(vendor), exclusive: false }),
         None => None,
     };
     Some(Request { class: job.class, ram_bytes, cpu_milli: path.cpu_milli, gpu })
