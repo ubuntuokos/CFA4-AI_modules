@@ -195,10 +195,10 @@ async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
     assert_eq!(count(&store, tables).await, 26);
-    assert_eq!(store.rollback("ai").await.expect("down to v12"), Some(13));
-    assert_eq!(count(&store, tables).await, 25);
     // LU-1 (v14) only adds columns: the table count does not move.
-    assert_eq!(store.rollback("ai").await.expect("down to v12"), Some(14));
+    assert_eq!(store.rollback("ai").await.expect("down to v13"), Some(14));
+    assert_eq!(count(&store, tables).await, 26);
+    assert_eq!(store.rollback("ai").await.expect("down to v12"), Some(13));
     assert_eq!(count(&store, tables).await, 25);
     assert_eq!(store.rollback("ai").await.expect("down to v11"), Some(12));
     assert_eq!(count(&store, tables).await, 23);
@@ -1375,7 +1375,11 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     // the parent was never stored: the row names it all the same
     assert_eq!(ai.lineage("test/sharded").await.expect("read"), vec![from]);
 
+    // v14 (LU-1) rolls back cleanly; v13 (ST-3) cannot: the old key cannot hold two files with one hash.
+    assert_eq!(store.rollback("ai").await.expect("LU-1 down"), Some(14));
     let err = store.rollback("ai").await;
     assert!(err.is_err(), "the old key cannot hold two files with one hash");
+    // the code reads the LU-1 columns: bring v14 back before reading
+    assert_eq!(store.migrate().await.expect("up again"), vec![("ai".to_owned(), 14)]);
     assert_eq!(ai.model_by_key("test/sharded").await.expect("read").expect("there").model.artifacts.len(), 2);
 }
