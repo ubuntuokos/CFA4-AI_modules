@@ -40,7 +40,7 @@ from cfa4_audit import (  # noqa: E402
     unit,
     verify,
 )
-from cfa4_audit.migrate import install  # noqa: E402
+from cfa4_audit.migrate import MIGRATIONS, install, migration_sql  # noqa: E402
 from pg_throwaway import throwaway_cluster  # noqa: E402
 
 
@@ -440,3 +440,27 @@ def test_a_missing_chain_head_is_reported_not_raised(db: str) -> None:
         assert not result.ok and result.code == "AUDIT_CHAIN_BROKEN"
     with _conn(db) as conn, pytest.raises(ChainBroken):
         record(conn, _event())
+
+
+def test_the_first_event_of_a_fresh_database_follows_the_genesis_event(db: str) -> None:
+    with _conn(db) as conn, unit(conn) as u:
+        u.record(_event())
+    with _conn(db) as conn:
+        assert [e.seq for e in list_events(conn)] == [1, 2]
+        assert verify(conn).ok
+
+
+def test_record_refuses_a_schema_without_genesis_event(cluster: str) -> None:
+    """The SQL migrations alone leave chain_head at '-infinity': say what is wrong, and write nothing."""
+    name = "t" + uuid.uuid4().hex[:12]
+    with psycopg.connect(cluster, autocommit=True) as conn:
+        conn.execute(psycopg.sql.SQL("CREATE DATABASE {}").format(psycopg.sql.Identifier(name)))
+    info = cluster.replace("dbname=postgres", f"dbname={name}")
+    with psycopg.connect(info) as conn:
+        for version, _file in MIGRATIONS:
+            conn.execute(migration_sql(version))
+    with _conn(info) as conn:
+        with pytest.raises(ChainBroken, match="genesis event is missing"):
+            record(conn, _event())
+        conn.rollback()
+        assert list_events(conn) == []

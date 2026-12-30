@@ -163,6 +163,8 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    assert_eq!(count(&store, tables).await, 25);
+    assert_eq!(store.rollback("ai").await.expect("down to v11"), Some(12));
     assert_eq!(count(&store, tables).await, 23);
     assert_eq!(store.rollback("ai").await.expect("down to v10"), Some(11));
     assert_eq!(count(&store, tables).await, 22);
@@ -199,10 +201,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 8),
             ("ai".to_owned(), 9),
             ("ai".to_owned(), 10),
-            ("ai".to_owned(), 11)
+            ("ai".to_owned(), 11),
+            ("ai".to_owned(), 12)
         ]
     );
-    assert_eq!(count(&store, tables).await, 23);
+    assert_eq!(count(&store, tables).await, 25);
 }
 
 #[tokio::test]
@@ -1199,4 +1202,101 @@ async fn the_engine_cache_keeps_one_ready_entry_per_key_and_evicts_the_oldest_fi
     assert_eq!(left.artifact_sha256, right.artifact_sha256);
     assert_eq!(ai.engine_cache_entries().await.expect("list").len(), 2);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+fn context(task: &str) -> crate::DecisionContext {
+    crate::DecisionContext {
+        agent_id: "agent-1".into(),
+        task_id: task.into(),
+        run_id: None,
+        step_id: None,
+        policy_version: "policy/1".into(),
+        confidence: crate::Confidence::Low,
+        snapshot: std::collections::BTreeMap::from([("gpu:uuid:a4000.free_vram".into(), "8589934592".into())]),
+    }
+}
+
+#[tokio::test]
+async fn a_decision_is_linked_to_its_outcome_and_review_and_nothing_is_rewritten() {
+    use crate::{DecisionOutcome, DecisionState, OutcomeStatus, Reviewer};
+    use cfa4_ai_runtime_api::{ExecutionReport, Fallback};
+
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let plan = execution_plan(1, "plan");
+
+    // G-AC-2: without the context nothing is recorded
+    let mut bare = context("t-1");
+    bare.agent_id = String::new();
+    assert!(ai.record_decision(&plan, decision("d-1", "plan-1", 1, "why"), &bare).await.is_err());
+    assert!(ai.record_decision(&plan, decision("d-1", "other", 1, "why"), &context("t-1")).await.is_err());
+    let record = ai.record_decision(&plan, decision("d-1", "plan-1", 1, "why"), &context("t-1")).await.expect("record");
+    for key in ["agent_id", "task_id", "policy_version", "confidence", "snapshot.gpu:uuid:a4000.free_vram"] {
+        assert!(record.inputs.contains_key(key), "{key}");
+    }
+    assert_eq!(ai.decision_state("d-1").await.expect("state"), Some(DecisionState::Preliminary));
+    assert_eq!(ai.decision_state("nope").await.expect("state"), None);
+    assert!(ai.review_decision("d-1", false, Reviewer::Human, "istvan", "no result yet").await.is_err());
+
+    // G-AC-4: a failure and a fallback are written down
+    let mut report = ExecutionReport::new("amperite", "model-1");
+    report.error_code = Some("OUT_OF_MEMORY".into());
+    report.fallback = Some(Fallback { from: "cuda".into(), to: "cpu".into(), reason: "no VRAM".into() });
+    let failed = DecisionOutcome::from_report("d-1", 1, &report);
+    assert_eq!((failed.status, failed.peak_vram_bytes), (OutcomeStatus::Failed, None));
+    assert!(ai.put_decision_outcome(&failed).await.expect("outcome"));
+    assert!(!ai.put_decision_outcome(&failed).await.expect("again"));
+    assert!(ai.put_decision_outcome(&DecisionOutcome::new("d-1", 1, OutcomeStatus::Succeeded)).await.is_err());
+    assert!(ai.put_decision_outcome(&DecisionOutcome::new("d-1", 2, OutcomeStatus::Failed)).await.is_err(), "no failure class");
+    assert!(ai.put_decision_outcome(&DecisionOutcome::new("unknown", 1, OutcomeStatus::Succeeded)).await.is_err());
+    // G-AC-6: a nonsense measurement is refused
+    let mut huge = DecisionOutcome::new("d-1", 2, OutcomeStatus::Succeeded);
+    huge.peak_vram_bytes = Some(u64::MAX);
+    assert!(ai.put_decision_outcome(&huge).await.is_err());
+
+    assert!(ai.review_decision("d-1", true, Reviewer::Check, "output-check", "looks fine").await.is_err(), "it failed");
+    huge.peak_vram_bytes = Some(1 << 30);
+    assert!(ai.put_decision_outcome(&huge).await.expect("second attempt"));
+    assert_eq!(ai.decision_outcomes("d-1").await.expect("outcomes"), vec![failed, huge]);
+    assert_eq!(ai.decision_state("d-1").await.expect("state"), Some(DecisionState::Closed));
+    ai.review_decision("d-1", true, Reviewer::Check, "output-check", "verified").await.expect("validate");
+    assert_eq!(ai.decision_state("d-1").await.expect("state"), Some(DecisionState::Validated));
+    ai.review_decision("d-1", false, Reviewer::Human, "istvan", "wrong output").await.expect("reject");
+    assert_eq!(ai.decision_state("d-1").await.expect("state"), Some(DecisionState::Rejected));
+
+    // G-AC-5: the database refuses to change or remove a row
+    let client = cfa4_store::ext::client(&store).await.expect("client");
+    for sql in [
+        "UPDATE ai.decision_outcome SET status = status",
+        "DELETE FROM ai.decision_outcome",
+        "UPDATE ai.decision_review SET reason = reason",
+        "DELETE FROM ai.decision_review",
+    ] {
+        assert!(client.batch_execute(sql).await.is_err(), "{sql}");
+    }
+}
+
+#[tokio::test]
+async fn a_lost_report_is_reconciled_from_the_task_once() {
+    use crate::{DecisionState, OutcomeStatus};
+
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let plan = execution_plan(1, "plan");
+    ai.record_decision(&plan, decision("old", "plan-1", 1, "first try"), &context("t-9")).await.expect("old");
+    ai.record_decision(&plan, decision("new", "plan-1", 2, "second try"), &context("t-9")).await.expect("new");
+    let client = cfa4_store::ext::client(&store).await.expect("client");
+    client
+        .batch_execute("INSERT INTO tasks.task (id, state, class_rank, priority, submitted_at, version, doc) VALUES ('t-9', 'queued', 0, 0, now(), 0, '{}')")
+        .await
+        .expect("task");
+    assert_eq!(ai.reconcile_decision_outcomes().await.expect("nothing ended"), 0);
+    client.batch_execute("UPDATE tasks.task SET state = 'running' WHERE id = 't-9'").await.expect("running");
+    assert_eq!(ai.decision_state("new").await.expect("state"), Some(DecisionState::Final));
+    client.batch_execute("UPDATE tasks.task SET state = 'failed' WHERE id = 't-9'").await.expect("failed");
+    assert_eq!(ai.reconcile_decision_outcomes().await.expect("reconcile"), 1);
+    assert_eq!(ai.reconcile_decision_outcomes().await.expect("again"), 0);
+    let outcomes = ai.decision_outcomes("new").await.expect("outcomes");
+    assert_eq!((outcomes[0].status, outcomes[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("UNREPORTED")));
+    assert!(ai.decision_outcomes("old").await.expect("outcomes").is_empty(), "the abandoned plan was never run");
 }
