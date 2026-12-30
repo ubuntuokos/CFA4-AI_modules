@@ -8,4 +8,5 @@ pub mod database;
 pub mod hardware;
 pub mod jobs;
 pub mod local;
+pub mod onnx_jobs;
 pub mod server;

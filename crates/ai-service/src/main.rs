@@ -1,4 +1,4 @@
-//! `cfa4-ai-service --data-dir <dir> [--provider llm-llamacpp|magnitude] [--port N]`
+//! `cfa4-ai-service --data-dir <dir> [--provider llm-llamacpp|magnitude] [--port N] [--onnx-worker <file>]`
 //! llm-llamacpp: `[--llm-worker <file>] [--llama-server <file>]`, default the files of the `cfa4-llm` package.
 //! magnitude: `--installation <installation.json> --revision <git>`; the default provider when
 //! `--installation` is given.
@@ -16,6 +16,7 @@ use cfa4_ai_runtime_api::InferenceRuntime;
 use cfa4_ai_service::{
     api::{Service, ready_line},
     local::RegistryRuntime,
+    onnx_jobs::{ONNX_WORKER, OnnxJobs},
     server::{self, Handler},
 };
 use cfa4_llm_worker::provider::{LlamaCppConfig, LlamaCppRuntime};
@@ -67,7 +68,11 @@ fn run() -> Result<(), String> {
     };
     let hardware = cfa4_ai_service::hardware::system_provider();
     tokio_rt.spawn(cfa4_ai_service::database::record_at_start(hardware.clone()));
-    let service = Arc::new(Service { runtime, registry, accept_license: accept, hardware, rt: tokio_rt.handle().clone(), jobs: Default::default() });
+    // ONNX jobs: the existing database, the packaged worker and, if set, the ONNX Runtime library.
+    let worker_env = ["ORT_DYLIB_PATH", "ORT_DYLIB_SHA256"].iter().filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v))).collect();
+    let worker = PathBuf::from(arg(&args, "--onnx-worker").unwrap_or_else(|| ONNX_WORKER.to_owned()));
+    let onnx = Arc::new(OnnxJobs::new(cfa4_store::StoreConfig::load().ok(), worker, worker_env));
+    let service = Arc::new(Service { runtime, registry, accept_license: accept, hardware, rt: tokio_rt.handle().clone(), jobs: Default::default(), onnx });
     let handler: Arc<Handler> = Arc::new(move |req| service.handle(&req));
     let listener = server::bind_loopback(port).map_err(|e| e.to_string())?;
     let bound = listener.local_addr().map_err(|e| e.to_string())?.port();

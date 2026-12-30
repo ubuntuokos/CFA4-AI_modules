@@ -1,0 +1,217 @@
+//! MR-25.4 from end to end: the service route, the planner, the decision record, the job runner and
+//! the real ONNX worker on a real PostgreSQL. The model is made in the test (`Y = Relu(X)`).
+//! Without a test harness: the binary starts itself again as the worker.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+#[path = "../../ai-onnx-worker/tests/common/mod.rs"]
+mod common;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use cfa4_ai_model_registry::LocalModelRegistry;
+use cfa4_ai_runtime_api::{
+    mock::{MockRuntime, StreamScript},
+    *,
+};
+use cfa4_ai_service::{api::Service, hardware::system_provider, onnx_jobs::OnnxJobs, server::Request};
+use cfa4_ai_store::AiStore;
+use cfa4_store::testdb::setup;
+use serde_json::{Value, json};
+
+const AS_WORKER: &str = "CFA4_TEST_AS_ONNX_WORKER";
+
+fn main() {
+    if let Ok(behaviour) = std::env::var(AS_WORKER) {
+        if behaviour == "crash" {
+            std::process::exit(3);
+        }
+        // Slow to start, so that a job is surely still in progress when it is cancelled.
+        std::thread::sleep(Duration::from_millis(500));
+        let stdin = std::io::stdin();
+        let mut out = std::io::stdout().lock();
+        std::process::exit(cfa4_ai_onnx_worker::serve(std::io::BufReader::new(stdin.lock()), &mut out));
+    }
+    without_a_database_a_job_is_an_explicit_error();
+    a_machine_without_a_cuda_gpu_is_refused();
+    from_the_route_to_the_output_and_back_from_the_database();
+    println!("onnx_jobs: ok");
+}
+
+fn service(rt: &tokio::runtime::Runtime, registry: Arc<LocalModelRegistry>, onnx: OnnxJobs) -> Service {
+    let accept = registry.clone();
+    Service {
+        runtime: Arc::new(MockRuntime::new(StreamScript::Complete)),
+        registry,
+        accept_license: Arc::new(move |id: &str| accept.accept_license(id)),
+        hardware: system_provider(),
+        rt: rt.handle().clone(),
+        jobs: Default::default(),
+        onnx: Arc::new(onnx),
+    }
+}
+
+fn post(svc: &Service, path: &str, body: &Value) -> (u16, Value) {
+    let (status, text) = svc.handle(&Request { method: "POST".into(), path: path.into(), body: body.to_string().into_bytes(), authorised: true });
+    (status, serde_json::from_str(&text).unwrap())
+}
+
+fn refused(svc: &Service, body: &Value, kind: &str, part: &str) {
+    let (status, reply) = post(svc, "/v1/jobs/start", body);
+    assert_ne!(status, 200, "{reply}");
+    assert_eq!(reply["error"]["kind"], kind, "{reply}");
+    assert!(reply["error"]["message"].as_str().unwrap().contains(part), "{reply}");
+}
+
+fn wait(svc: &Service, job: &str) -> Value {
+    let started = Instant::now();
+    loop {
+        let (status, reply) = post(svc, "/v1/jobs/status", &json!({"job_id": job}));
+        assert_eq!(status, 200, "{reply}");
+        if !matches!(reply["phase"].as_str(), Some("pending" | "running")) {
+            return reply;
+        }
+        assert!(started.elapsed() < Duration::from_secs(60), "{reply}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(job: &str, model: &str, device: &str, allow: bool) -> Value {
+    json!({"job_id": job, "model_id": model, "shape": [1, 4], "data": [1.0, -2.0, 3.0, -4.0], "device": device, "allow_experimental": allow})
+}
+
+fn manifest(id: &str, path: PathBuf, size: usize) -> ModelManifest {
+    ModelManifest {
+        id: id.into(),
+        display_name: id.into(),
+        local_path: path,
+        format: "onnx".into(),
+        file_size_bytes: size as u64,
+        sha256: None,
+        source_uri: None,
+        model_license: Some("MIT".into()),
+        accepted_license: false,
+        user_installed: true,
+        runtime_compatibility: Vec::new(),
+        task_capabilities: vec!["onnx.inference".into()],
+    }
+}
+
+fn without_a_database_a_job_is_an_explicit_error() {
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("relu.onnx");
+    let model = common::relu_model();
+    std::fs::write(&path, &model).unwrap();
+    let registry = Arc::new(LocalModelRegistry::new());
+    rt.block_on(registry.register_local(manifest("relu", path, model.len()))).unwrap();
+    registry.accept_license("relu").unwrap();
+    let jobs = OnnxJobs::new(None, std::env::current_exe().unwrap(), Vec::new());
+    let svc = service(&rt, registry, jobs);
+    refused(&svc, &request("j", "relu", "cpu", true), "startup_failed", "database is not available");
+}
+
+/// A computer with a processor and no graphics card.
+struct CpuOnly;
+
+#[async_trait::async_trait]
+impl HardwareProvider for CpuOnly {
+    async fn probe(&self) -> Result<HardwareProbeResult, HardwareDiscoveryError> {
+        let mut cpu = DeviceProfile::empty("cpu:0".into(), DeviceKind::Cpu, Vendor::Unknown, "cpu".into());
+        cpu.supported_backends = vec![BackendKind::Cpu];
+        Ok(HardwareProbeResult { devices: vec![cpu], partial: false, errors: Vec::new() })
+    }
+}
+
+fn a_machine_without_a_cuda_gpu_is_refused() {
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("relu.onnx");
+    let model = common::relu_model();
+    std::fs::write(&path, &model).unwrap();
+    let registry = Arc::new(LocalModelRegistry::new());
+    rt.block_on(registry.register_local(manifest("relu", path, model.len()))).unwrap();
+    registry.accept_license("relu").unwrap();
+    let env = vec![("ORT_DYLIB_PATH".to_owned(), "/nonexistent".to_owned())];
+    let mut svc = service(&rt, registry, OnnxJobs::new(None, std::env::current_exe().unwrap(), env));
+    svc.hardware = Arc::new(CpuOnly);
+    refused(&svc, &request("j", "relu", "cuda", true), "device_unavailable", "no CUDA GPU");
+}
+
+fn from_the_route_to_the_output_and_back_from_the_database() {
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let Some((db, store)) = rt.block_on(setup()) else {
+        println!("onnx_jobs: no PostgreSQL, the end-to-end part is skipped");
+        return;
+    };
+    let ai = AiStore::new(store);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("relu.onnx");
+    let model = common::relu_model();
+    std::fs::write(&path, &model).unwrap();
+    let registry = Arc::new(LocalModelRegistry::new());
+    rt.block_on(registry.register_local(manifest("relu", path.clone(), model.len()))).unwrap();
+    let jobs = OnnxJobs::new(Some(db.config()), std::env::current_exe().unwrap(), vec![(AS_WORKER.into(), "slow".into())]);
+    let svc = service(&rt, registry.clone(), jobs);
+
+    refused(&svc, &request("j0", "nope", "cpu", true), "invalid_request", "unknown model id");
+    refused(&svc, &request("j0", "relu", "cpu", true), "license_required", "relu");
+    registry.accept_license("relu").unwrap();
+    // no ONNX Runtime library configured: CUDA is a missing dependency, never a run on the CPU
+    refused(&svc, &request("j0", "relu", "cuda", true), "startup_failed", "ORT_DYLIB_PATH");
+    // nothing validated this path: it runs only on the user's choice
+    refused(&svc, &request("j0", "relu", "cpu", false), "resource_rejected", "allow_experimental");
+
+    let (status, started) = post(&svc, "/v1/jobs/start", &request("j1", "relu", "cpu", true));
+    assert_eq!(status, 200, "{started}");
+    let done = wait(&svc, "j1");
+    assert_eq!(done["phase"], "succeeded", "{done}");
+    assert_eq!(done["output"], json!({"shape": [1, 4], "data": [1.0, 0.0, 3.0, 0.0]}));
+    let report = &done["report"];
+    assert_eq!((&report["backend"], &report["device_used"], &report["compatibility"]), (&json!("tract"), &json!("cpu:0"), &json!("Experimental")));
+    assert_eq!(report["error_code"], Value::Null);
+    assert!(report["inference_ms"].is_u64(), "{report}");
+
+    // the plan and the decision can be read back
+    let plan_id = done["plan_id"].as_str().unwrap();
+    let decision_id = done["decision_id"].as_str().unwrap();
+    assert!(rt.block_on(ai.latest_execution_plan(plan_id)).unwrap().is_some());
+    assert_eq!(rt.block_on(ai.decision_record(decision_id)).unwrap().unwrap().plan_id, plan_id);
+
+    refused(&svc, &request("j1", "relu", "cpu", true), "invalid_request", "already used");
+    assert_eq!(post(&svc, "/v1/jobs/status", &json!({"job_id": "nope"})).0, 400);
+    assert_eq!(post(&svc, "/v1/jobs/cancel", &json!({"job_id": "nope"})).0, 400);
+
+    // a shape the data does not fill: the job fails, with the report saying why
+    let mut bad = request("j2", "relu", "cpu", true);
+    bad["shape"] = json!([1, 5]);
+    assert_eq!(post(&svc, "/v1/jobs/start", &bad).0, 200);
+    let failed = wait(&svc, "j2");
+    assert_eq!(failed["phase"], "failed", "{failed}");
+    assert_eq!(failed["report"]["error_code"], "invalid_request", "{failed}");
+    assert_eq!(failed["output"], Value::Null);
+
+    // cancel: a job that waits for its turn, and the one that is being run
+    assert_eq!(post(&svc, "/v1/jobs/start", &request("j3", "relu", "cpu", true)).0, 200);
+    assert_eq!(post(&svc, "/v1/jobs/start", &request("j4", "relu", "cpu", true)).0, 200);
+    assert_eq!(post(&svc, "/v1/jobs/cancel", &json!({"job_id": "j4"})).0, 200);
+    assert_eq!(wait(&svc, "j3")["phase"], "succeeded");
+    let cancelled = wait(&svc, "j4");
+    assert_eq!((cancelled["phase"].as_str(), cancelled["report"]["error_code"].as_str()), (Some("cancelled"), Some("cancelled")), "{cancelled}");
+    assert_eq!(post(&svc, "/v1/jobs/start", &request("j5", "relu", "cpu", true)).0, 200);
+    while post(&svc, "/v1/jobs/status", &json!({"job_id": "j5"})).1["phase"] != "running" {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(post(&svc, "/v1/jobs/cancel", &json!({"job_id": "j5"})).0, 200);
+    let cancelled = wait(&svc, "j5");
+    // the worker reads a cancel only between runs: a short run may already have its result
+    assert!(matches!(cancelled["phase"].as_str(), Some("cancelled" | "succeeded")), "{cancelled}");
+
+    // a worker that dies is a failed job, and the service goes on
+    let jobs = OnnxJobs::new(Some(db.config()), std::env::current_exe().unwrap(), vec![(AS_WORKER.into(), "crash".into())]);
+    let crashing = service(&rt, registry, jobs);
+    assert_eq!(post(&crashing, "/v1/jobs/start", &request("c1", "relu", "cpu", true)).0, 200);
+    let failed = wait(&crashing, "c1");
+    assert_eq!((failed["phase"].as_str(), failed["report"]["error_code"].as_str()), (Some("failed"), Some("engine_crashed")), "{failed}");
+}
