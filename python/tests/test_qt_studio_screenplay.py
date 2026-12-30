@@ -64,7 +64,11 @@ class Engine:
             self.stories[story][p["branchId"]] = [rev]
             on_reply({}, None)
         elif method == "story.revision.load":
-            on_reply(copy.deepcopy(self.stories[story][p["branchId"]][-1]), None)
+            revisions = self.stories[story][p["branchId"]]
+            on_reply(copy.deepcopy(revisions[p.get("revision", len(revisions)) - 1]), None)
+        elif method == "story.revision.list":
+            rows = self.stories[story][p["branchId"]]
+            on_reply({"revisions": [{"revision": r["revision"]} for r in reversed(rows)]}, None)
         elif method == "story.revision.save":
             revisions = self.stories[story][p["branchId"]]
             if p["expectedHead"] != len(revisions):
@@ -241,3 +245,31 @@ def test_scenes_are_listed_shown_and_moved(app: QApplication, tmp_path: Any) -> 
     panel.editor.appendPlainText("\nVége.")
     assert not scenes.down_button.isEnabled()
     assert host.errors == []
+
+
+def test_an_earlier_state_is_restored_as_a_new_revision(app: QApplication) -> None:
+    host = Host()
+    panel = ScreenplayPanel(host)
+    panel.create_screenplay("h", "FEATURE", None)
+    wait(app, lambda: panel.doc is not None)
+    for number, line in enumerate(["INT. ELSO - NAP", "INT. MASODIK - NAP"], start=2):
+        panel.editor.setPlainText(line + "\n")
+        panel.save()
+
+        def saved(expected: int = number) -> bool:
+            return panel.head == expected and not panel.dirty
+
+        wait(app, saved)
+
+    panel.history()
+    wait(app, lambda: panel.history_dialog is not None)
+    dialog = panel.history_dialog
+    assert dialog is not None and dialog.list.count() == 3
+    dialog.list.setCurrentRow(0)
+    wait(app, lambda: "MASODIK" in dialog.preview.toPlainText())
+    assert not dialog.restore_button.isEnabled()  # the current one
+    dialog.list.setCurrentRow(1)
+    wait(app, lambda: "ELSO" in dialog.preview.toPlainText() and dialog.restore_button.isEnabled())
+    dialog.restore_button.click()
+    wait(app, lambda: panel.head == 4 and "ELSO" in panel.editor.toPlainText())
+    assert "MASODIK" not in panel.editor.toPlainText() and host.errors == []

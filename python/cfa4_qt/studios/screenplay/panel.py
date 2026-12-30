@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 from ...i18n import tr
 from . import program
 from .entities import EntityTab
+from .history import HistoryDialog
 from .scenes import SceneTab
 
 MAX_SOURCE_BYTES = 5 * 1024 * 1024  # cfa4-screenplay's own limit
@@ -128,6 +129,7 @@ class ScreenplayPanel(QWidget):
         self._saved_text = ""
         self._generation = 0  # replies for an earlier selection are dropped
         self._loaded_list = False
+        self.history_dialog: HistoryDialog | None = None
         self.setObjectName("studio.screenplay.panel")
 
         self.stories = self._combo("studio.screenplay.list", self._story_chosen)
@@ -140,6 +142,7 @@ class ScreenplayPanel(QWidget):
         self.new_button = self._button(buttons, "studio.screenplay.new_button", "New…", self.new_screenplay)
         self.refresh_button = self._button(buttons, "studio.screenplay.refresh", "Refresh", self.refresh)
         self.branch_button = self._button(buttons, "studio.screenplay.fork", "New branch…", self.new_branch)
+        self.history_button = self._button(buttons, "studio.screenplay.history_button", "History…", self.history)
         self.export_button = self._button(buttons, "studio.screenplay.export", "Export…", self.export)
         self.save_button = self._button(buttons, "studio.screenplay.save", "Save", self.save)
 
@@ -193,6 +196,7 @@ class ScreenplayPanel(QWidget):
         self.save_button.setEnabled(self.dirty)
         self.branch_button.setEnabled(loaded and not self.dirty)
         self.export_button.setEnabled(loaded and not self.dirty)
+        self.history_button.setEnabled(loaded and not self.dirty)
         self.scenes.set_movable(loaded and not self.dirty)
 
     def _show(self, message: str, error: bool = False) -> None:
@@ -356,6 +360,44 @@ class ScreenplayPanel(QWidget):
             self._convert(["export", "--format", "fountain"], json.dumps(doc), exported, allow_loss=True)
 
         self._call("story.revision.load", {"storyId": self.story, "branchId": branch}, loaded)
+
+    def history(self) -> None:
+        """Show the saved revisions of the branch; restoring one saves it as a new revision."""
+        if self.doc is None or self.dirty:
+            return
+        story, head, branch = self.story, self.head, self.branch
+
+        def load(number: int, done: Callable[[dict[str, Any], str, str], None]) -> None:
+            def loaded(result: dict[str, Any]) -> None:
+                doc = result.get("doc")
+                if isinstance(doc, dict):
+                    self._convert(
+                        ["export", "--format", "fountain"],
+                        json.dumps(doc),
+                        lambda reply: done(doc, str(result.get("contentHash", "")), str(reply.get("text", ""))),
+                        allow_loss=True,
+                    )
+
+            self._call("story.revision.load", {"storyId": story, "branchId": branch, "revision": number}, loaded)
+
+        def restore(doc: dict[str, Any], content_hash: str) -> None:
+            if self.dirty or (self.story, self.branch) != (story, branch):
+                return
+            params = {
+                "storyId": story,
+                "branchId": branch,
+                "expectedHead": head,
+                "doc": doc,
+                "contentHash": content_hash,
+            }
+            self._call("story.revision.save", params, lambda _result: self._load(branch))
+
+        def listed(result: dict[str, Any]) -> None:
+            numbers = [int(r["revision"]) for r in result.get("revisions") or []]
+            self.history_dialog = HistoryDialog(self, numbers, head, load, restore)
+            self.history_dialog.open()
+
+        self._call("story.revision.list", {"storyId": story, "branchId": branch}, listed)
 
     def move_scene(self, scene_id: str, by: int) -> None:
         """Save the screenplay with one scene moved, as a new revision."""
