@@ -102,7 +102,13 @@ fn ambiguous_lines_are_forced_and_survive() {
         element(9, ElementKind::Character, "NÉMA"),
     ];
     doc.preamble = elements;
-    doc.scenes.push(cfa4_screenplay::Scene { id: "sc".into(), heading: "BELSŐ. KONYHA - NAPPAL".into(), number: None, elements: Vec::new() });
+    doc.scenes.push(cfa4_screenplay::Scene {
+        id: "sc".into(),
+        heading: "BELSŐ. KONYHA - NAPPAL".into(),
+        number: None,
+        elements: Vec::new(),
+        card: Default::default(),
+    });
     let (out, _) = fountain::export(&doc, false).unwrap();
     let (again, _) = fountain::import(&out, Profile::Feature, false).unwrap();
     assert_eq!(kinds(&again), kinds(&doc), "{out}");
@@ -251,4 +257,16 @@ fn text_export_numbers_the_pages_and_keeps_speeches_whole() {
             assert_eq!(page.lines().nth(2).unwrap().trim(), "ANNA");
         }
     }
+}
+
+#[test]
+fn a_scene_card_survives_a_text_edit_and_is_a_declared_loss_on_export() {
+    let script = "INT. A - DAY\n\nOne.\n";
+    let (doc, _) = fountain::import(script, Profile::default(), false).unwrap();
+    let card = cfa4_screenplay::SceneCard { function: "turn".into(), state: "draft".into(), comment: "shorter\nplease".into() };
+    let marked = edit::set_card(&doc, &doc.scenes[0].id, card.clone()).unwrap();
+    let (again, _) = fountain::import("INT. A - DAY\n\nOne.\n\nTwo.\n", Profile::default(), false).unwrap();
+    assert_eq!(edit::revise(&marked, &again).unwrap().scenes[0].card, card);
+    assert!(matches!(fountain::export(&marked, false), Err(Error::Fidelity { .. })));
+    assert!(fountain::export(&marked, true).unwrap().1.losses.iter().any(|l| l.at == "scene cards"));
 }

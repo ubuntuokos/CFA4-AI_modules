@@ -268,6 +268,13 @@ def test_scenes_are_listed_shown_and_moved(app: QApplication, tmp_path: Any) -> 
     wait(app, lambda: panel.head == head + 1 and cell(0, 1) == "KERT")
     assert panel.editor.toPlainText().index("KERT") < panel.editor.toPlainText().index("KONYHA")
     assert scenes.current() == 0 and not scenes.up_button.isEnabled() and not panel.dirty
+    panel.set_scene_card(scenes._rows[0]["id"], {"function": "fordulat", "state": "vázlat", "comment": "rövidebb"})
+    wait(app, lambda: panel.head == head + 2 and scenes._rows[0].get("card", {}).get("state") == "vázlat")
+    panel.editor.appendPlainText("\nMég egy sor.")
+    panel.save()  # a text edit keeps the card
+    wait(app, lambda: panel.head == head + 3 and not panel.dirty and scenes._rows[0].get("card", {}).get("function") == "fordulat")
+    head = panel.head - 1
+    scenes.table.selectRow(0)
     scenes.number_button.click()
     wait(app, lambda: panel.head == head + 2 and "#2#" in panel.editor.toPlainText())
     assert "KERT - ESTE #1#" in panel.editor.toPlainText()

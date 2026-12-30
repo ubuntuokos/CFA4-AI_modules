@@ -5417,6 +5417,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Story	Příběh
 	Open…	Otevřít…
 	Add…	Přidat…
+	Scene card…	Karta scény…
+	Scene card	Karta scény
+	Scene function	Funkce scény
+	Scene state	Stav scény
 	Conversion failed: {why}	Převod selhal: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Převedeno tenzorů: {count}. Zkontrolujte pole a poté výsledek nainstalujte.
 	Written separately (shared before): {names}	Zapsáno zvlášť (dříve sdíleno): {names}

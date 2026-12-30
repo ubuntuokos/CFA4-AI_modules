@@ -5423,6 +5423,10 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Story	కథ
 	Open…	తెరవండి…
 	Add…	జోడించండి…
+	Scene card…	సన్నివేశ కార్డు…
+	Scene card	సన్నివేశ కార్డు
+	Scene function	సన్నివేశం పాత్ర
+	Scene state	సన్నివేశం స్థితి
 	Conversion failed: {why}	మార్పిడి విఫలమైంది: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} టెన్సర్లు మార్చబడ్డాయి. ఫీల్డ్‌లను తనిఖీ చేసి, ఆపై ఫలితాన్ని ఇన్‌స్టాల్ చేయండి.
 	Written separately (shared before): {names}	వేరుగా రాయబడ్డాయి (ముందు పంచుకున్నవి): {names}

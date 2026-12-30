@@ -16,6 +16,7 @@ pub const MAX_SOURCE_BYTES: usize = 5 * 1024 * 1024;
 /// Upper bound of a CFA4 JSON document (ids and spans make it larger than its source).
 pub const MAX_JSON_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_SCENES: usize = 3_000;
+const MAX_CARD_BYTES: usize = 16 * 1024;
 /// Elements of the whole document, the preamble included.
 pub const MAX_ELEMENTS: usize = 30_000;
 pub const MAX_TITLE_LINES: usize = 200;
@@ -115,6 +116,39 @@ pub struct Scene {
     pub heading: String,
     pub number: Option<String>,
     pub elements: Vec<Element>,
+    #[serde(default, skip_serializing_if = "SceneCard::is_empty")]
+    pub card: SceneCard,
+}
+
+/// What the writer notes about a scene; it is not part of the script text.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SceneCard {
+    /// What the scene does in the story.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub function: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub state: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub comment: String,
+}
+
+impl SceneCard {
+    pub fn is_empty(&self) -> bool {
+        self.function.is_empty() && self.state.is_empty() && self.comment.is_empty()
+    }
+
+    fn validate(&self) -> Result<()> {
+        for text in [&self.function, &self.state, &self.comment] {
+            if text.len() > MAX_CARD_BYTES {
+                return Err(Error::Limit("scene card text length"));
+            }
+        }
+        if self.function.chars().chain(self.state.chars()).any(char::is_control) || self.comment.chars().any(|c| c.is_control() && c != '\n' && c != '\t') {
+            return Err(invalid("control characters are not allowed in a scene card"));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -227,6 +261,7 @@ impl Document {
                 return Err(invalid("missing scene heading"));
             }
             check_text(&scene.heading)?;
+            scene.card.validate()?;
             if let Some(number) = &scene.number {
                 if number.is_empty() || number.len() > 48 || number.contains('#') {
                     return Err(invalid("invalid scene number"));
@@ -342,7 +377,7 @@ impl Builder {
             return Err(Error::Limit("scenes"));
         }
         let id = format!("scene-{:06}", self.scenes.len().saturating_add(1));
-        self.scenes.push(Scene { id, heading, number, elements: Vec::new() });
+        self.scenes.push(Scene { id, heading, number, elements: Vec::new(), card: SceneCard::default() });
         Ok(())
     }
 

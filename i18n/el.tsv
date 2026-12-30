@@ -5419,6 +5419,10 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Story	Ιστορία
 	Open…	Άνοιγμα…
 	Add…	Προσθήκη…
+	Scene card…	Κάρτα σκηνής…
+	Scene card	Κάρτα σκηνής
+	Scene function	Λειτουργία σκηνής
+	Scene state	Κατάσταση σκηνής
 	Conversion failed: {why}	Η μετατροπή απέτυχε: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Μετατράπηκαν {count} τανυστές. Ελέγξτε τα πεδία και μετά εγκαταστήστε το αποτέλεσμα.
 	Written separately (shared before): {names}	Γράφτηκαν ξεχωριστά (πριν κοινόχρηστοι): {names}

@@ -5398,6 +5398,10 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Locations	Helyszínek
 	Props	Kellékek
 	Add…	Hozzáadás…
+	Scene card…	Jelenetkártya…
+	Scene card	Jelenetkártya
+	Scene function	A jelenet funkciója
+	Scene state	A jelenet állapota
 	Profile saved	Adatlap elmentve
 	Clothing	Ruházat
 	Scenes: {list}	Jelenetek: {list}

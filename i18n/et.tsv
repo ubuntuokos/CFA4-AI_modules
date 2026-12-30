@@ -5419,6 +5419,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Story	Lugu
 	Open…	Ava…
 	Add…	Lisa…
+	Scene card…	Stseenikaart…
+	Scene card	Stseenikaart
+	Scene function	Stseeni funktsioon
+	Scene state	Stseeni olek
 	Conversion failed: {why}	Teisendamine ebaõnnestus: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Teisendati {count} tensorit. Kontrolli välju ja installi siis tulemus.
 	Written separately (shared before): {names}	Kirjutatud eraldi (varem jagatud): {names}

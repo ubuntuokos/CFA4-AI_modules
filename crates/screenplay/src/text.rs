@@ -37,6 +37,7 @@ pub fn export(doc: &Document, allow_loss: bool) -> Result<(String, Receipt)> {
         write_elements(&mut out, &scene.elements, &mut losses);
     }
     crate::development::report_loss(doc, &mut losses);
+    crate::edit::report_card_loss(doc, &mut losses);
     let receipt = losses.finish("Text export", SourceFormat::Text, doc.digest()?, allow_loss)?;
     Ok((paginate(&out, &headings), receipt))
 }

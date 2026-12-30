@@ -5403,6 +5403,10 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Story	История
 	Open…	Открыть…
 	Add…	Добавить…
+	Scene card…	Карточка сцены…
+	Scene card	Карточка сцены
+	Scene function	Функция сцены
+	Scene state	Состояние сцены
 	Conversion failed: {why}	Преобразование не удалось: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Преобразовано тензоров: {count}. Проверьте поля, затем установите результат.
 	Written separately (shared before): {names}	Записаны отдельно (ранее общие): {names}

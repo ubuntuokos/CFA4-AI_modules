@@ -5420,6 +5420,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Story	Istorija
 	Open…	Atverti…
 	Add…	Pridėti…
+	Scene card…	Scenos kortelė…
+	Scene card	Scenos kortelė
+	Scene function	Scenos funkcija
+	Scene state	Scenos būsena
 	Conversion failed: {why}	Konvertavimas nepavyko: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Konvertuota tenzorių: {count}. Patikrinkite laukus, tada įdiekite rezultatą.
 	Written separately (shared before): {names}	Įrašyta atskirai (anksčiau bendra): {names}

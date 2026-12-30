@@ -5403,6 +5403,10 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Story	Історія
 	Open…	Відкрити…
 	Add…	Додати…
+	Scene card…	Картка сцени…
+	Scene card	Картка сцени
+	Scene function	Функція сцени
+	Scene state	Стан сцени
 	Conversion failed: {why}	Перетворення не вдалося: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Перетворено тензорів: {count}. Перевірте поля, потім установіть результат.
 	Written separately (shared before): {names}	Записано окремо (раніше спільні): {names}

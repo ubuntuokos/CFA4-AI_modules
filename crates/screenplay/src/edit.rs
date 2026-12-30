@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::model::invalid;
-use crate::{Document, Element, ElementKind, Origin, Profile, Result, Scene, SourceFormat};
+use crate::{Document, Element, ElementKind, Losses, Origin, Profile, Result, Scene, SceneCard, SourceFormat};
 
 /// The next revision of `base` with the content of `text` (the same script re-imported after
 /// editing). Unchanged scenes and elements keep their ids, origin and what the text format cannot
@@ -14,9 +14,9 @@ use crate::{Document, Element, ElementKind, Origin, Profile, Result, Scene, Sour
 pub fn revise(base: &Document, text: &Document) -> Result<Document> {
     base.validate()?;
     text.validate()?;
-    let mut scenes: HashMap<(&str, Option<&str>), VecDeque<&str>> = HashMap::new();
+    let mut scenes: HashMap<(&str, Option<&str>), VecDeque<&Scene>> = HashMap::new();
     for scene in &base.scenes {
-        scenes.entry((scene.heading.as_str(), scene.number.as_deref())).or_default().push_back(&scene.id);
+        scenes.entry((scene.heading.as_str(), scene.number.as_deref())).or_default().push_back(scene);
     }
     let mut elements: HashMap<(ElementKind, String), VecDeque<&Element>> = HashMap::new();
     for element in base.elements() {
@@ -37,14 +37,16 @@ pub fn revise(base: &Document, text: &Document) -> Result<Document> {
     out.scenes = text
         .scenes
         .iter()
-        .map(|scene| Scene {
-            id: scenes
-                .get_mut(&(scene.heading.as_str(), scene.number.as_deref()))
-                .and_then(VecDeque::pop_front)
-                .map_or_else(|| scene_ids.next(), str::to_owned),
-            heading: scene.heading.clone(),
-            number: scene.number.clone(),
-            elements: scene.elements.iter().map(&mut keep).collect(),
+        .map(|scene| {
+            let old = scenes.get_mut(&(scene.heading.as_str(), scene.number.as_deref())).and_then(VecDeque::pop_front);
+            Scene {
+                id: old.map_or_else(|| scene_ids.next(), |old| old.id.clone()),
+                heading: scene.heading.clone(),
+                number: scene.number.clone(),
+                elements: scene.elements.iter().map(&mut keep).collect(),
+                // the text has no scene cards: keep the one of the same scene
+                card: old.map(|old| old.card.clone()).unwrap_or_default(),
+            }
         })
         .collect();
     out.revision = base.revision.checked_add(1).ok_or_else(|| invalid("revision overflow"))?;
@@ -164,6 +166,28 @@ fn letters(mut index: u32) -> String {
         index -= 1;
     }
     out.iter().rev().collect()
+}
+
+/// A new revision with another card on one scene; the script is not touched.
+pub fn set_card(doc: &Document, scene_id: &str, card: SceneCard) -> Result<Document> {
+    doc.validate()?;
+    let mut out = doc.clone();
+    let Some(scene) = out.scenes.iter_mut().find(|s| s.id == scene_id) else {
+        return Err(invalid(format!("unknown scene: {scene_id}")));
+    };
+    scene.card = card;
+    out.revision = doc.revision.checked_add(1).ok_or_else(|| invalid("revision overflow"))?;
+    out.provenance.parent_sha256 = Some(doc.digest()?);
+    out.provenance.last_changed_scene = Some(scene_id.to_owned());
+    out.validate()?;
+    Ok(out)
+}
+
+/// Exports of the script alone leave the scene cards behind.
+pub(crate) fn report_card_loss(doc: &Document, losses: &mut Losses) {
+    if doc.scenes.iter().any(|s| !s.card.is_empty()) {
+        losses.add("scene cards", "only CFA4 JSON keeps the scene function, state and comment");
+    }
 }
 
 /// A new revision with one scene's heading and/or elements replaced.

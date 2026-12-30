@@ -5420,6 +5420,10 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Story	ისტორია
 	Open…	გახსნა…
 	Add…	დამატება…
+	Scene card…	სცენის ბარათი…
+	Scene card	სცენის ბარათი
+	Scene function	სცენის ფუნქცია
+	Scene state	სცენის მდგომარეობა
 	Conversion failed: {why}	გარდაქმნა ვერ მოხერხდა: {why}
 	Converted {count} tensors. Check the fields, then install the result.	გარდაიქმნა {count} ტენზორი. შეამოწმე ველები, შემდეგ დააინსტალირე შედეგი.
 	Written separately (shared before): {names}	ცალკე ჩაიწერა (ადრე საერთო იყო): {names}

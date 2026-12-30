@@ -5419,6 +5419,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Story	Priča
 	Open…	Otvori…
 	Add…	Dodaj…
+	Scene card…	Kartica scene…
+	Scene card	Kartica scene
+	Scene function	Funkcija scene
+	Scene state	Stanje scene
 	Conversion failed: {why}	Konverzija nije uspela: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Konvertovano tenzora: {count}. Proveri polja pa instaliraj rezultat.
 	Written separately (shared before): {names}	Zapisano zasebno (ranije deljeno): {names}

@@ -10,6 +10,7 @@
 //! cfa4-screenplay index                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay move-scene --scene-id ID --by N   (stdin: CFA4 JSON)
 //! cfa4-screenplay number-scenes                                    (stdin: CFA4 JSON)
+//! cfa4-screenplay scene-card --scene-id ID   (stdin: {"base": CFA4 JSON, "card": {...}})
 //! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
 //! cfa4-screenplay settings [--profile PROFILE] [--language TAG]   (stdin: CFA4 JSON)
 //! cfa4-screenplay develop   (stdin: {"base": CFA4 JSON, "development": {...}})
@@ -26,7 +27,7 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use cfa4_screenplay::development::{self, Development};
-use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, edit, fdx, fountain, index, json, text};
+use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, SceneCard, edit, fdx, fountain, index, json, text};
 use serde_json::{Value, json as object};
 
 #[derive(Default)]
@@ -44,7 +45,9 @@ struct Args {
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
     let mut args = Args {
-        command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, number-scenes, revise, settings, develop or fork")?,
+        command: raw
+            .next()
+            .ok_or("missing command: new, import, export, check, index, move-scene, number-scenes, scene-card, revise, settings, develop or fork")?,
         ..Args::default()
     };
     while let Some(flag) = raw.next() {
@@ -83,6 +86,13 @@ impl From<Error> for Failure {
 struct Revise {
     base: Value,
     fountain: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Card {
+    base: Value,
+    card: SceneCard,
 }
 
 #[derive(Deserialize)]
@@ -142,6 +152,12 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             document_reply(&index::move_scene(&json::from_str(input)?, scene, by)?)
         }
         "number-scenes" => document_reply(&edit::number_scenes(&json::from_str(input)?)?),
+        "scene-card" => {
+            let scene = args.scene_id.as_deref().ok_or_else(|| usage("scene-card needs --scene-id"))?;
+            let request: Card = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid scene-card request: {e}")))?;
+            let base = json::from_str(&request.base.to_string())?;
+            document_reply(&edit::set_card(&base, scene, request.card)?)
+        }
         "index" => {
             let found = index::index(&json::from_str(input)?)?;
             Ok(object!({"ok": true, "scenes": found.scenes, "characters": found.characters, "locations": found.locations}))

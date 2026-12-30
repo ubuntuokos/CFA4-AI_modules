@@ -286,6 +286,7 @@ pub fn export(doc: &Document, allow_loss: bool) -> Result<(String, Receipt)> {
     let (reread, _) = import(&out, doc.profile, true)?;
     compare_content(doc, &reread, &mut losses);
     crate::development::report_loss(doc, &mut losses);
+    crate::edit::report_card_loss(doc, &mut losses);
     let receipt = losses.finish("Fountain export", SourceFormat::Fountain, doc.digest()?, allow_loss)?;
     Ok((out, receipt))
 }
