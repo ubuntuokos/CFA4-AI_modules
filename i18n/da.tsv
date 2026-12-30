@@ -5419,6 +5419,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	Story	Historie
 	Open…	Åbn…
 	Add…	Tilføj…
+	Scene card…	Scenekort…
+	Scene card	Scenekort
+	Scene function	Scenens funktion
+	Scene state	Scenens status
 	Conversion failed: {why}	Konverteringen mislykkedes: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} tensorer konverteret. Kontrollér felterne, og installér derefter resultatet.
 	Written separately (shared before): {names}	Skrevet separat (delt før): {names}

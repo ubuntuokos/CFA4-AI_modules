@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use crate::{Document, ElementKind, Result};
+use crate::{Document, ElementKind, Result, SceneCard};
 
 /// Heading prefixes, longest first so that `INT./EXT.` is not read as `INT.`.
 const PREFIXES: [&str; 6] = ["INT./EXT", "INT/EXT", "I/E", "INT", "EXT", "EST"];
@@ -26,6 +26,7 @@ pub struct SceneRow {
     /// What follows the last ` - ` of the heading (`NIGHT`), or empty.
     pub time: String,
     pub characters: Vec<String>,
+    pub card: SceneCard,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -95,6 +96,7 @@ pub fn index(doc: &Document) -> Result<Index> {
             location: place,
             time: scene.heading.rsplit_once(" - ").map_or(String::new(), |(_, time)| time.trim().to_uppercase()),
             characters: speakers,
+            card: scene.card.clone(),
         });
     }
     let entries = |map: BTreeMap<String, Vec<String>>| map.into_iter().map(|(name, scenes)| Entry { name, scenes }).collect();

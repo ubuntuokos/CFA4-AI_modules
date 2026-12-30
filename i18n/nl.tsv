@@ -5417,6 +5417,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Story	Verhaal
 	Open…	Openen…
 	Add…	Toevoegen…
+	Scene card…	Scènekaart…
+	Scene card	Scènekaart
+	Scene function	Functie van de scène
+	Scene state	Status van de scène
 	Conversion failed: {why}	Conversie mislukt: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} tensors geconverteerd. Controleer de velden en installeer dan het resultaat.
 	Written separately (shared before): {names}	Apart weggeschreven (eerder gedeeld): {names}

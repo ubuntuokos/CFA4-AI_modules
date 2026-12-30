@@ -5427,6 +5427,10 @@ export.summary	Medium	Media
 	Story	Historia
 	Open…	Abrir…
 	Add…	Añadir…
+	Scene card…	Ficha de escena…
+	Scene card	Ficha de escena
+	Scene function	Función de la escena
+	Scene state	Estado de la escena
 	Conversion failed: {why}	Falló la conversión: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Se convirtieron {count} tensores. Revisa los campos y luego instala el resultado.
 	Written separately (shared before): {names}	Escritos por separado (antes compartidos): {names}

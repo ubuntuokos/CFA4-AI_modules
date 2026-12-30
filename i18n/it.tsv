@@ -5420,6 +5420,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} rimossa da {
 	Story	Storia
 	Open…	Apri…
 	Add…	Aggiungi…
+	Scene card…	Scheda scena…
+	Scene card	Scheda scena
+	Scene function	Funzione della scena
+	Scene state	Stato della scena
 	Conversion failed: {why}	Conversione non riuscita: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Convertiti {count} tensori. Controlla i campi, poi installa il risultato.
 	Written separately (shared before): {names}	Scritti separatamente (prima condivisi): {names}

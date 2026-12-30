@@ -5428,6 +5428,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Story	Cerita
 	Open…	Buka…
 	Add…	Tambah…
+	Scene card…	Kartu adegan…
+	Scene card	Kartu adegan
+	Scene function	Fungsi adegan
+	Scene state	Status adegan
 	Conversion failed: {why}	Konversi gagal: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} tensor dikonversi. Periksa kolom, lalu pasang hasilnya.
 	Written separately (shared before): {names}	Ditulis terpisah (sebelumnya dibagikan): {names}

@@ -5429,6 +5429,10 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Story	ストーリー
 	Open…	開く…
 	Add…	追加…
+	Scene card…	シーンカード…
+	Scene card	シーンカード
+	Scene function	シーンの役割
+	Scene state	シーンの状態
 	Conversion failed: {why}	変換に失敗しました: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} 個のテンソルを変換しました。項目を確認してから、結果をインストールしてください。
 	Written separately (shared before): {names}	別々に書き出したもの (以前は共有): {names}

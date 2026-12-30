@@ -5419,6 +5419,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Story	Tarina
 	Open…	Avaa…
 	Add…	Lisää…
+	Scene card…	Kohtauskortti…
+	Scene card	Kohtauskortti
+	Scene function	Kohtauksen tehtävä
+	Scene state	Kohtauksen tila
 	Conversion failed: {why}	Muunnos epäonnistui: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} tensoria muunnettu. Tarkista kentät ja asenna sitten tulos.
 	Written separately (shared before): {names}	Kirjoitettu erikseen (aiemmin jaettu): {names}
