@@ -222,6 +222,7 @@ pub fn export(doc: &Document, allow_loss: bool) -> Result<(String, Receipt)> {
     let mut losses = Losses::default();
     let (reread, _) = import(&out, doc.profile, true)?;
     compare_content(doc, &reread, &mut losses);
+    crate::development::report_loss(doc, &mut losses);
     let receipt = losses.finish("FDX export", SourceFormat::Fdx, doc.digest()?, allow_loss)?;
     Ok((out, receipt))
 }

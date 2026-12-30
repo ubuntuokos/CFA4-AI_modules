@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from ...i18n import tr
 from . import program
+from .development import StoryTab
 from .entities import EntityTab
 from .history import HistoryDialog
 from .links import links
@@ -191,6 +192,8 @@ class ScreenplayPanel(QWidget):
         self.tabs = QTabWidget()
         self.tabs.setObjectName("studio.screenplay.tabs")
         self.tabs.addTab(self.editor, tr("Text"))
+        self.development = StoryTab(self.save_development, self._update_buttons)
+        self.tabs.addTab(self.development, tr("Story"))
         self.scenes = SceneTab(self.move_scene, self.show_scene)
         self.tabs.addTab(self.scenes, tr("Scenes"))
         self.entities: dict[str, EntityTab] = {}
@@ -226,12 +229,14 @@ class ScreenplayPanel(QWidget):
 
     def _update_buttons(self) -> None:
         loaded = self.doc is not None
+        settled = loaded and not self.dirty and not self.development.dirty
         self.editor.setEnabled(loaded)
         self.save_button.setEnabled(self.dirty)
-        self.branch_button.setEnabled(loaded and not self.dirty)
-        self.export_button.setEnabled(loaded and not self.dirty)
-        self.history_button.setEnabled(loaded and not self.dirty)
-        self.scenes.set_movable(loaded and not self.dirty)
+        self.branch_button.setEnabled(settled)
+        self.export_button.setEnabled(settled)
+        self.history_button.setEnabled(settled)
+        self.scenes.set_movable(settled)
+        self.development.set_allowed(loaded, loaded and not self.dirty)
 
     def _show(self, message: str, error: bool = False) -> None:
         self.status.setText(message)
@@ -239,7 +244,7 @@ class ScreenplayPanel(QWidget):
             self._host.log(message, error=True)
 
     def _may_discard(self) -> bool:
-        if not self.dirty and not any(tab.dirty for tab in self.entities.values()):
+        if not self.dirty and not self.development.dirty and not any(tab.dirty for tab in self.entities.values()):
             return True
         return self._ask(tr("Discard the unsaved changes of the screenplay?"))
 
@@ -356,6 +361,7 @@ class ScreenplayPanel(QWidget):
         for tab in self.entities.values():
             tab.clear()
         self.scenes.set_scenes([])
+        self.development.set_development({})
         self._update_buttons()
         self.stories.setCurrentIndex(self.stories.findText(story))
 
@@ -382,10 +388,11 @@ class ScreenplayPanel(QWidget):
                 self.content_hash = str(result.get("contentHash", ""))
                 self.editor.setPlainText(str(reply.get("text", "")))
                 self._saved_text = self.editor.toPlainText()
+                self.development.set_development(doc.get("development") or {})
                 self._update_buttons()
                 message = tr("Revision {number}").replace("{number}", str(self.head))
                 losses = (reply.get("receipt") or {}).get("losses") or []
-                if losses:
+                if any(loss.get("at") != "story development" for loss in losses):
                     message += " – " + tr("some formatting is not visible in the text")
                 self._show(message)
                 self._index()
@@ -397,7 +404,7 @@ class ScreenplayPanel(QWidget):
 
     def history(self) -> None:
         """Show the saved revisions of the branch; restoring one saves it as a new revision."""
-        if self.doc is None or self.dirty:
+        if self.doc is None or self.dirty or self.development.dirty:
             return
         story, head, branch = self.story, self.head, self.branch
 
@@ -415,7 +422,7 @@ class ScreenplayPanel(QWidget):
             self._call("story.revision.load", {"storyId": story, "branchId": branch, "revision": number}, loaded)
 
         def restore(doc: dict[str, Any], content_hash: str) -> None:
-            if self.dirty or (self.story, self.branch) != (story, branch):
+            if self.dirty or self.development.dirty or (self.story, self.branch) != (story, branch):
                 return
             params = {
                 "storyId": story,
@@ -433,14 +440,41 @@ class ScreenplayPanel(QWidget):
 
         self._call("story.revision.list", {"storyId": story, "branchId": branch}, listed)
 
+    def save_development(self, development: dict[str, Any]) -> None:
+        """Save the story development as a new revision of the screenplay."""
+        if self.doc is None or self.dirty:
+            return
+        story, head, branch = self.story, self.head, self.branch
+
+        def developed(reply: dict[str, Any]) -> None:
+            def saved(result: dict[str, Any]) -> None:
+                self.doc, self.content_hash = reply["document"], str(reply["contentHash"])
+                self.head = int(result.get("revision", head + 1))
+                # what was typed while saving stays unsaved in the tab
+                if self.development.development() == development:
+                    self.development.set_development(self.doc.get("development") or {})
+                self._update_buttons()
+                self._show(tr("Revision {number}").replace("{number}", str(self.head)))
+
+            params = {
+                "storyId": story,
+                "branchId": branch,
+                "expectedHead": head,
+                "doc": reply["document"],
+                "contentHash": reply["contentHash"],
+            }
+            self._call("story.revision.save", params, saved)
+
+        self._convert(["develop"], json.dumps({"base": self.doc, "development": development}), developed)
+
     def move_scene(self, scene_id: str, by: int) -> None:
         """Save the screenplay with one scene moved, as a new revision."""
-        if self.doc is None or self.dirty:
+        if self.doc is None or self.dirty or self.development.dirty:
             return
         head, branch = self.head, self.branch
 
         def moved(reply: dict[str, Any]) -> None:
-            if self.dirty:  # typed meanwhile: keep the text, do not move
+            if self.dirty or self.development.dirty:  # typed meanwhile: keep it, do not move
                 return
 
             def saved(_result: dict[str, Any]) -> None:
