@@ -9,6 +9,10 @@
 //!  "shape": [1, 4], "data": [1.0, -2.0, 3.0, -4.0]}
 //! ```
 //!
+//! A large tensor travels as a file: `"dataFile": {"path": "/…/x.f32", "sha256": "<64 hex>"}` instead of
+//! `data`, and with `"outputDir": "/…"` the result is `{"shape": …, "dataFile": {"path", "sha256", "bytes"}}`.
+//! The host owns both places and removes the files.
+//!
 //! Rules kept here:
 //! - the model file is read **once** into memory, its SHA-256 is checked against `modelSha256`
 //!   and the same bytes are loaded (no check-then-use gap); a mismatch is `model_integrity`;
@@ -40,6 +44,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tract_onnx::prelude::*;
 
+mod files;
 #[cfg(feature = "onnxruntime")]
 mod ort_backend;
 
@@ -59,7 +64,14 @@ struct OnnxInput {
     model_sha256: String,
     license_accepted: bool,
     shape: Vec<usize>,
-    data: Vec<f32>,
+    /// The values in the line; exactly one of `data` and `dataFile` is given.
+    #[serde(default)]
+    data: Option<Vec<f32>>,
+    #[serde(default)]
+    data_file: Option<files::TensorFile>,
+    /// Where the output is written as a file; absent means it is sent in the line.
+    #[serde(default)]
+    output_dir: Option<String>,
     /// Which runtime executes the model; absent means the tract CPU path.
     #[serde(default)]
     provider: Option<Provider>,
@@ -126,9 +138,9 @@ impl OnnxWorker {
         Self::default()
     }
 
-    /// Runs one job's input; the output is `{"shape": [...], "data": [...]}`.
+    /// Runs one job's input; the output is `{"shape": [...], "data": [...]}`, or `dataFile` with `outputDir`.
     pub fn run(&mut self, input: &Value) -> Result<Value, RunError> {
-        let input: OnnxInput = serde_json::from_value(input.clone()).map_err(|e| err(FailureKind::InvalidRequest, format!("input: {e}")))?;
+        let mut input: OnnxInput = serde_json::from_value(input.clone()).map_err(|e| err(FailureKind::InvalidRequest, format!("input: {e}")))?;
         if !input.license_accepted {
             return Err(err(FailureKind::LicenseMissing, "the model's terms are not accepted"));
         }
@@ -136,9 +148,13 @@ impl OnnxWorker {
             return Err(err(FailureKind::InvalidRequest, "modelSha256 must be 64 lowercase hex characters"));
         }
         let count = element_count(&input.shape)?;
-        if count != input.data.len() {
-            return Err(err(FailureKind::InvalidRequest, "data does not fill the shape"));
-        }
+        let data = match (input.data.take(), &input.data_file) {
+            (Some(data), None) if data.len() == count => data,
+            (Some(_), None) => return Err(err(FailureKind::InvalidRequest, "data does not fill the shape")),
+            (None, Some(file)) => files::read(file, count)?,
+            _ => return Err(err(FailureKind::InvalidRequest, "give either data or dataFile")),
+        };
+        let output_dir = input.output_dir.as_deref().map(files::output_dir).transpose()?;
         check_provider(input.provider)?;
         let resident =
             matches!(&self.resident, Some((sha, shape, provider, _)) if *sha == input.model_sha256 && *shape == input.shape && *provider == input.provider);
@@ -150,14 +166,17 @@ impl OnnxWorker {
             return Err(err(FailureKind::WorkerCrash, "no resident model"));
         };
         let (shape, data) = match engine {
-            Engine::Tract(plan) => run_tract(plan, &input)?,
+            Engine::Tract(plan) => run_tract(plan, &input.shape, &data)?,
             #[cfg(feature = "onnxruntime")]
-            Engine::Ort(session) => session.run(&input.shape, &input.data).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e}")))?,
+            Engine::Ort(session) => session.run(&input.shape, &data).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e}")))?,
         };
         if data.len() > MAX_ELEMENTS || data.iter().any(|v| !v.is_finite()) {
             return Err(err(FailureKind::WorkerCrash, "the output is too large or not finite"));
         }
-        Ok(json!({ "shape": shape, "data": data }))
+        match output_dir {
+            Some(dir) => Ok(json!({ "shape": shape, "dataFile": files::write(&dir, &data)? })),
+            None => Ok(json!({ "shape": shape, "data": data })),
+        }
     }
 }
 
@@ -171,8 +190,8 @@ fn check_provider(provider: Option<Provider>) -> Result<(), RunError> {
     }
 }
 
-fn run_tract(plan: &Plan, input: &OnnxInput) -> Result<(Vec<usize>, Vec<f32>), RunError> {
-    let tensor = Tensor::from_shape(&input.shape, &input.data).map_err(|e| err(FailureKind::InvalidRequest, format!("input tensor: {e}")))?;
+fn run_tract(plan: &Plan, shape: &[usize], data: &[f32]) -> Result<(Vec<usize>, Vec<f32>), RunError> {
+    let tensor = Tensor::from_shape(shape, data).map_err(|e| err(FailureKind::InvalidRequest, format!("input tensor: {e}")))?;
     let out = plan.run(tvec!(tensor.into())).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e:#}")))?;
     let first = out.first().ok_or_else(|| err(FailureKind::WorkerCrash, "the model has no output"))?;
     let view = first.to_plain_array_view::<f32>().map_err(|e| err(FailureKind::WorkerCrash, format!("output is not f32: {e:#}")))?;
