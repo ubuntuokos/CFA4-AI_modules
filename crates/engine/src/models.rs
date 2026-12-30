@@ -129,6 +129,10 @@ pub trait ModelJournal: Send + Sync {
     fn verified(&self, _key: &str, _checks: &[ModelCheck]) {}
     /// One file moved between two stores.
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str);
+    /// A file is now in the store at `root` as well.
+    fn copied(&self, _sha256: &str, _root: &str) {}
+    /// The model `key` was deleted from the store at `root`, together with these files.
+    fn removed(&self, _key: &str, _deleted: &[String], _root: &str) {}
     /// The models the database records (not the removed ones).
     fn list(&self) -> std::result::Result<Vec<InstalledModel>, String>;
     /// The models the database links to `capability` (`ai.model_use`), every revision one entry
@@ -216,7 +220,7 @@ fn journal_import(journal: Option<&Arc<dyn ModelJournal>>, rec: &ModelRecord, ou
     j.imported(&rec, root);
 }
 
-fn model_err(cmd: &str, e: impl std::fmt::Display) -> EngineError {
+pub(crate) fn model_err(cmd: &str, e: impl std::fmt::Display) -> EngineError {
     bad(cmd, e.to_string())
 }
 
@@ -333,6 +337,9 @@ fn move_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let (from, to) = (index_p(p, "from", C)?, index_p(p, "to", C)?);
     let (a, b) = (open_store(s, from, C)?, open_store(s, to, C)?);
     // No model use is tracked in the engine yet; the caller must not move a model that a job runs.
+    if let Some(answer) = crate::models_package::move_if_package(s, &hash, &a, &b)? {
+        return Ok(answer);
+    }
     let moved = move_model(&a, &b, &hash, &|_| false).map_err(|e| model_err(C, e))?;
     if let Some(j) = &s.model_journal {
         j.moved(hash.as_str(), &a.root().to_string_lossy(), &b.root().to_string_lossy());
@@ -535,6 +542,8 @@ pub fn commands() -> Vec<CommandSpec> {
         q("models.history", "Model State History", r#"{"key":string}"#, history),
         q("models.settings", "Model Manager Settings", "{}", settings),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),
+        q("models.remove", "Remove Installed Model", r#"{"key":string}"#, crate::models_package::remove),
+        q("models.package.view", "Open Model Folder for a Runner", r#"{"package":sha256,"store":int}"#, crate::models_package::package_view),
         q("models.moveModel", "Move Model Between Stores", r#"{"hash":sha256,"from":int,"to":int}"#, move_cmd),
         q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"wait":bool=false}"#, download),
         q(

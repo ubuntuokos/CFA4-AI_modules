@@ -5471,3 +5471,7 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Export File…	Fájl exportálása…
 	The music program (cfa4-music-compose) is not installed.	A zenei program (cfa4-music-compose) nincs telepítve.
 	The music program did not answer.	A zenei program nem válaszolt.
+	Delete model…	Modell törlése…
+	Delete the model {model}? Files that other models use stay.	Törlöd a(z) {model} modellt? Amit más modell is használ, megmarad.
+	Choose an installed model first.	Előbb válassz egy telepített modellt.
+	Model deleted.	A modell törölve.

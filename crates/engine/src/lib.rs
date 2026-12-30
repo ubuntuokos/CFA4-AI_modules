@@ -69,6 +69,7 @@ pub mod models_catalog;
 mod models_gguf;
 mod models_import;
 pub mod models_license;
+mod models_package;
 pub mod models_resources;
 pub mod models_route;
 pub mod models_run;
