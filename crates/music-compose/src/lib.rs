@@ -10,9 +10,11 @@
 
 mod model;
 mod package;
+mod wav;
 
 pub use model::*;
 pub use package::{EXTENSION, Limits, open, open_with, save, save_with};
+pub use wav::{wav24_header, wav24_sample};
 
 /// Why a project or a package was refused.
 #[derive(Debug, thiserror::Error)]

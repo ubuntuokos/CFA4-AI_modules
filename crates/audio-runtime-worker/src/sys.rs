@@ -146,7 +146,14 @@ impl NativeSession {
             unsafe { (api.registry_free)(registry) };
             return Err(e);
         }
-        let backend = audiocpp_backend_config { backend: ptr::null(), device: 0, threads: 1 };
+        // NULL means one CPU thread. Music generation needs the best device the library has.
+        let best = c"best";
+        let backend = if task == "gen" {
+            let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(64));
+            audiocpp_backend_config { backend: best.as_ptr(), device: 0, threads: threads as i32 }
+        } else {
+            audiocpp_backend_config { backend: ptr::null(), device: 0, threads: 1 }
+        };
         let mut session = ptr::null_mut();
         // SAFETY: model is loaded; task/mode are valid C strings; backend config lives for the call.
         let sess_status = unsafe { (api.session_create)(model, task_c.as_ptr(), mode.as_ptr(), &backend, ptr::null(), &mut session) };

@@ -5531,3 +5531,13 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Check Loudness	Hangosság mérése
 	true peak	valódi csúcs
 	range	tartomány
+	Generate…	Előállítás…
+	Generate music	Zene előállítása
+	CFA4 downloads no model. Install the ACE-Step model and libaudiocpp yourself and accept their licences. Lyrics, tempo and key come from the current version.	A CFA4 nem tölt le modellt. Az ACE-Step modellt és a libaudiocpp könyvtárat te telepíted, a licencüket te fogadod el. A dalszöveg, a tempó és a hangnem az aktuális változatból jön.
+	Describe the music:	Milyen zene legyen:
+	Length (seconds):	Hossz (másodperc):
+	Model folder:	Modell mappája:
+	libaudiocpp file:	libaudiocpp fájl:
+	Choose the model folder and the libaudiocpp file.	Válaszd ki a modell mappáját és a libaudiocpp fájlt.
+	Generating music…	A zene előállítása folyamatban…
+	The music program is not installed:	A zenei program nincs telepítve:
