@@ -173,6 +173,9 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    // 26 tables of v13, plus policy_candidate, policy_event and the experience view of v14
+    assert_eq!(count(&store, tables).await, 29);
+    assert_eq!(store.rollback("ai").await.expect("down to v13"), Some(14));
     assert_eq!(count(&store, tables).await, 26);
     assert_eq!(store.rollback("ai").await.expect("down to v12"), Some(13));
     assert_eq!(count(&store, tables).await, 25);
@@ -215,10 +218,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 10),
             ("ai".to_owned(), 11),
             ("ai".to_owned(), 12),
-            ("ai".to_owned(), 13)
+            ("ai".to_owned(), 13),
+            ("ai".to_owned(), 14)
         ]
     );
-    assert_eq!(count(&store, tables).await, 26);
+    assert_eq!(count(&store, tables).await, 29);
 }
 
 #[tokio::test]
@@ -1219,6 +1223,7 @@ async fn the_engine_cache_keeps_one_ready_entry_per_key_and_evicts_the_oldest_fi
 
 fn context(task: &str) -> crate::DecisionContext {
     crate::DecisionContext {
+        model_hash: None,
         agent_id: "agent-1".into(),
         task_id: task.into(),
         run_id: None,
@@ -1350,7 +1355,110 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     // the parent was never stored: the row names it all the same
     assert_eq!(ai.lineage("test/sharded").await.expect("read"), vec![from]);
 
+    assert_eq!(store.rollback("ai").await.expect("down to v13"), Some(14));
     let err = store.rollback("ai").await;
     assert!(err.is_err(), "the old key cannot hold two files with one hash");
     assert_eq!(ai.model_by_key("test/sharded").await.expect("read").expect("there").model.artifacts.len(), 2);
+}
+
+fn gesture(actor: cfa4_workforce::ActorKind) -> cfa4_workforce::HumanDecision {
+    cfa4_workforce::HumanDecision {
+        actor,
+        decision: cfa4_workforce::HumanDecisionKind::Approved,
+        decided_by: "istvan".into(),
+        reason: "seen in two runs".into(),
+        decided_at: "2026-12-30T12:00:00Z".into(),
+        policy_version: "policy/1".into(),
+    }
+}
+
+#[tokio::test]
+async fn experience_warns_and_a_rule_lives_only_after_a_person_approved_it() {
+    use crate::{DecisionOutcome, OutcomeStatus, PolicyAction, PolicyState};
+    use cfa4_ai_runtime_api::GpuRuleContent;
+    use cfa4_workforce::ActorKind;
+
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let plan = execution_plan(1, "plan");
+    let chosen = |id: &str| {
+        let mut record = decision(id, "plan-1", 1, "see /home/someone/secret.bin token=abc");
+        for (key, value) in [("device_fingerprint", "nvidia:a4000"), ("driver_version", "1"), ("technology", "amperite@0.1"), ("precision", "fp16")] {
+            record.inputs.insert(key.into(), value.into());
+        }
+        record.inputs.insert("private_note".into(), "do not export".into());
+        record
+    };
+    for (id, peak) in [("d-1", 3_u64), ("d-2", 5)] {
+        ai.record_decision(&plan, chosen(id), &context("t-1")).await.expect("record");
+        let mut outcome = DecisionOutcome::new(id, 1, OutcomeStatus::Failed);
+        outcome.failure_class = Some("OUT_OF_MEMORY".into());
+        outcome.peak_vram_bytes = Some(peak);
+        outcome.estimated_vram_bytes = Some(2);
+        ai.put_decision_outcome(&outcome).await.expect("outcome");
+    }
+
+    // G-AC-7: every row names its decisions
+    let rows = ai.experience().await.expect("experience");
+    assert_eq!(rows.len(), 1);
+    assert_eq!((rows[0].runs, rows[0].failed, rows[0].max_peak_vram_bytes, rows[0].mean_vram_estimate_gap_bytes), (2, 2, Some(5), Some(2)));
+    let mut ids = rows[0].decision_ids.clone();
+    ids.sort();
+    assert_eq!(ids, ["d-1", "d-2"]);
+    let third = ai.record_decision(&plan, chosen("d-3"), &context("t-1")).await.expect("third");
+    assert_eq!(ai.experience_warnings(&third).await.expect("warnings"), ["this combination failed in 2 of 2 earlier runs: OUT_OF_MEMORY"]);
+
+    // G-AC-8 and G-AC-9: experience and a proposal change nothing
+    let content = GpuRuleContent::VramMargin { device_fingerprint: "nvidia:a4000".into(), margin_bytes: 1 << 30 };
+    assert!(ai.propose_policy("p-1", &content, &["nope".into()], "agent").await.is_err());
+    assert!(ai.propose_policy("p-1", &content, &[], "agent").await.is_err());
+    ai.propose_policy("p-1", &content, &["d-1".into(), "d-2".into()], "agent").await.expect("propose");
+    assert_eq!(ai.approved_gpu_rules().await.expect("rules"), cfa4_ai_runtime_api::GpuRuleSet::default());
+    for actor in [ActorKind::Agent, ActorKind::Mcp, ActorKind::Cli, ActorKind::Automation, ActorKind::Model, ActorKind::Provider] {
+        assert!(ai.decide_policy("p-1", PolicyAction::Approve, &gesture(actor)).await.is_err(), "{actor:?}");
+    }
+    let human = gesture(ActorKind::Human);
+    assert!(ai.decide_policy("p-1", PolicyAction::Revoke, &human).await.is_err(), "not approved yet");
+    let approved = ai.decide_policy("p-1", PolicyAction::Approve, &human).await.expect("approve");
+    assert!(ai.decide_policy("p-1", PolicyAction::Reject, &human).await.is_err());
+    let rules = ai.approved_gpu_rules().await.expect("rules");
+    assert_eq!((rules.version, rules.rules.len()), (approved, 1));
+
+    ai.propose_policy("p-2", &content, &["d-1".into()], "agent").await.expect("second");
+    let folder = std::env::temp_dir().join(format!("cfa4-gpu-export-{}-{approved}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("folder");
+    // G-AC-11
+    let summary = ai.export_gpu_decisions(&folder, &[]).await.expect("export");
+    assert_eq!((summary.decisions, summary.outcomes, summary.experiences, summary.rules), (3, 2, 1, 2));
+    assert!(ai.export_gpu_decisions(&folder, &[]).await.is_err(), "an export never overwrites");
+    let root = folder.join("GPU-AGENT-DECISIONS");
+    let read = |file: &str| std::fs::read_to_string(root.join(file)).expect("file");
+    let decisions = read("decisions/pending/decisions.jsonl");
+    for private in ["/home/", "token=abc", "private_note", "do not export"] {
+        assert!(!decisions.contains(private), "{private}");
+    }
+    let schema: serde_json::Value = serde_json::from_str(&read("registry/decision-schema.json")).expect("schema");
+    for line in decisions.lines() {
+        let value: serde_json::Value = serde_json::from_str(line).expect("json");
+        let object = value.as_object().expect("object");
+        for key in schema["required"].as_array().expect("required") {
+            assert!(object.contains_key(key.as_str().expect("name")), "{key}");
+        }
+        assert!(object.keys().all(|key| schema["properties"].get(key).is_some()));
+    }
+    serde_json::from_str::<serde_json::Value>(&read("registry/gpu-capability-schema.json")).expect("schema");
+    assert!(read("policies/gpu-allocation/rules.jsonl").contains("p-1"));
+    assert!(read("learning/candidate-rules/candidates.jsonl").contains("p-2"));
+    let _ = std::fs::remove_dir_all(&folder);
+
+    let revoked = ai.decide_policy("p-1", PolicyAction::Revoke, &human).await.expect("revoke");
+    let rules = ai.approved_gpu_rules().await.expect("rules");
+    assert_eq!((rules.version, rules.rules.len()), (revoked, 0));
+    assert_eq!(ai.policy_candidate("p-1").await.expect("read").map(|p| p.state), Some(PolicyState::Revoked));
+
+    let client = cfa4_store::ext::client(&store).await.expect("client");
+    for sql in ["UPDATE ai.policy_event SET state = state", "DELETE FROM ai.policy_candidate"] {
+        assert!(client.batch_execute(sql).await.is_err(), "{sql}");
+    }
 }

@@ -49,6 +49,8 @@ pub struct DecisionContext {
     pub step_id: Option<String>,
     pub policy_version: String,
     pub confidence: Confidence,
+    /// SHA-256 of the model's main file, when it is known.
+    pub model_hash: Option<String>,
     /// The resources seen when the decision was made, such as free VRAM per device.
     pub snapshot: BTreeMap<String, String>,
 }
@@ -64,6 +66,7 @@ impl DecisionContext {
             ("policy_version".to_owned(), self.policy_version.as_str()),
             ("confidence".to_owned(), self.confidence.name()),
         ];
+        fields.extend(self.model_hash.as_deref().map(|v| ("model_hash".to_owned(), v)));
         fields.extend(self.run_id.as_deref().map(|v| ("run_id".to_owned(), v)));
         fields.extend(self.step_id.as_deref().map(|v| ("step_id".to_owned(), v)));
         fields.extend(self.snapshot.iter().map(|(k, v)| (format!("snapshot.{k}"), v.as_str())));
@@ -86,7 +89,7 @@ pub enum OutcomeStatus {
 }
 
 impl OutcomeStatus {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Succeeded => "succeeded",
             Self::Failed => "failed",

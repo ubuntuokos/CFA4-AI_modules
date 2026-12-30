@@ -24,6 +24,12 @@ pub use engine_cache::{
 };
 mod outcome;
 pub use outcome::{Confidence, DecisionContext, DecisionOutcome, DecisionState, OutcomeStatus, Reviewer};
+mod experience;
+mod export;
+mod policy;
+pub use experience::Experience;
+pub use export::ExportSummary;
+pub use policy::{PolicyAction, PolicyCandidate, PolicyState};
 mod technology;
 
 /// A route decision larger than this is refused (hostile input).

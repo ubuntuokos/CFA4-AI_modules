@@ -29,6 +29,7 @@ use cfa4_ai_runtime_api::{
     FallbackPlan, GateEvaluation, GateStatus, GpuRole, IoStorageStrategy, KernelSelection, OptimizationProfile, RoleSource, RuntimeError, SelectedDeviceRole,
     TaskRequirements, TechnologyDescriptor, TechnologyStatus, UserDeviceSelection, ValidationContext, ValidationEvidence, ValidationLevel, resolve_gpu_role,
 };
+use cfa4_ai_runtime_api::{GpuRule, GpuRuleContent, GpuRuleSet, device_fingerprint};
 
 /// Maximum length of the persisted plan/decision rationale (hostile inputs).
 const MAX_RATIONALE_CHARS: usize = 4096;
@@ -662,7 +663,31 @@ fn decision_inputs(requirements: &TaskRequirements, technology: &TechnologyDescr
     inputs.insert("technology".to_owned(), format!("{}@{}", technology.id, technology.version));
     inputs.insert("technology_build".to_owned(), technology.build_id.clone().unwrap_or_else(|| "none".to_owned()));
     inputs.insert("device_id".to_owned(), device.id.clone());
+    inputs.insert("device_fingerprint".to_owned(), device_fingerprint(device));
+    inputs.insert("driver_version".to_owned(), device.driver_version.clone().unwrap_or_else(|| "unknown".to_owned()));
     inputs
+}
+
+/// The approved rules that are about this candidate, in a fixed order.
+fn matching_rules<'r>(rules: &'r GpuRuleSet, requirements: &TaskRequirements, technology: &TechnologyDescriptor, device: &DeviceProfile) -> Vec<&'r GpuRule> {
+    let fingerprint = device_fingerprint(device);
+    let name = format!("{}@{}", technology.id, technology.version);
+    let model = requirements.model_id.as_deref();
+    let mut matching: Vec<&GpuRule> = rules
+        .rules
+        .iter()
+        .filter(|rule| match &rule.content {
+            GpuRuleContent::Exclude { technology, device_fingerprint, model_id } => {
+                *technology == name && *device_fingerprint == fingerprint && model_id.as_deref().is_none_or(|m| Some(m) == model)
+            }
+            GpuRuleContent::VramMargin { device_fingerprint, .. } => *device_fingerprint == fingerprint,
+            GpuRuleContent::Prefer { model_id, device_fingerprint, technology } => {
+                Some(model_id.as_str()) == model && *device_fingerprint == fingerprint && *technology == name
+            }
+        })
+        .collect();
+    matching.sort_by(|a, b| a.id.cmp(&b.id));
+    matching
 }
 
 fn candidate_description(technology: &TechnologyDescriptor, device: &DeviceProfile, report: &CompatibilityReport, rank: u8) -> String {
@@ -735,6 +760,11 @@ struct PlanningChoice<'a> {
     device: &'a DeviceProfile,
     report: CompatibilityReport,
     precision: String,
+    /// The declared need plus an approved margin.
+    vram_budget_bytes: Option<u64>,
+    by_rule: bool,
+    /// Approved rules that matched this choice.
+    applied: Vec<String>,
 }
 
 struct PlannedDecision<'a> {
@@ -745,7 +775,7 @@ struct PlannedDecision<'a> {
     rejected: Vec<String>,
 }
 
-fn build_plan(requirements: &TaskRequirements, outcome: &PlannedDecision<'_>, devices: &[DeviceProfile]) -> ExecutionPlan {
+fn build_plan(requirements: &TaskRequirements, outcome: &PlannedDecision<'_>, devices: &[DeviceProfile], rules_version: u64) -> ExecutionPlan {
     let technology = outcome.choice.technology;
     let device = outcome.choice.device;
     let report = &outcome.choice.report;
@@ -794,7 +824,12 @@ fn build_plan(requirements: &TaskRequirements, outcome: &PlannedDecision<'_>, de
     );
     ExecutionPlan {
         schema_version: 1,
-        plan_id: plan_identity(requirements, technology, device),
+        // A plan changed by a rule is another plan than the one without it.
+        plan_id: if outcome.choice.applied.is_empty() {
+            plan_identity(requirements, technology, device)
+        } else {
+            truncate_chars(&format!("rules{rules_version}-{}", plan_identity(requirements, technology, device)), 256)
+        },
         plan_version: 1,
         task_id: requirements.job_type.clone().unwrap_or_else(|| "unknown".to_string()),
         task_type: requirements.task.capability_id().to_string(),
@@ -812,7 +847,7 @@ fn build_plan(requirements: &TaskRequirements, outcome: &PlannedDecision<'_>, de
             precision: precision.clone(),
             quantization: requirements.model_quantization.clone(),
         },
-        vram_budget_bytes: requirements.min_vram_bytes,
+        vram_budget_bytes: outcome.choice.vram_budget_bytes,
         ram_budget_bytes: requirements.min_ram_bytes,
         pinned_ram_budget_bytes: device.memory.pinned_ram_limit_bytes,
         cache_policy: None,
@@ -851,6 +886,7 @@ impl DefaultExecutionPlanner {
         candidates: &'a [TechnologyDescriptor],
         devices: &'a [DeviceProfile],
         benchmarks: &[BenchmarkRecord],
+        rules: &GpuRuleSet,
     ) -> Result<PlannedDecision<'a>, RuntimeError> {
         let evaluator = CapabilityCompatibilityEvaluator;
         let mut best: Option<PlanningChoice<'a>> = None;
@@ -868,6 +904,25 @@ impl DefaultExecutionPlanner {
                 };
                 let mut candidate_requirements = requirements.clone();
                 candidate_requirements.required_precision = Some(precision.clone());
+                let applied = matching_rules(rules, requirements, technology, device);
+                if let Some(rule) = applied.iter().find(|r| matches!(r.content, GpuRuleContent::Exclude { .. })) {
+                    rejected.push(truncate_chars(
+                        &format!("{} {} on {}: excluded by approved rule {}", technology.id, technology.version, device.id, rule.id),
+                        MAX_CANDIDATE_CHARS,
+                    ));
+                    continue;
+                }
+                let margin = applied.iter().filter_map(|r| match r.content {
+                    GpuRuleContent::VramMargin { margin_bytes, .. } => Some(margin_bytes),
+                    _ => None,
+                });
+                // A margin only adds to a declared need; an unknown need stays unknown.
+                if let (Some(margin), Some(need)) = (margin.max(), requirements.min_vram_bytes) {
+                    candidate_requirements.min_vram_bytes = Some(need.saturating_add(margin));
+                }
+                let by_rule = applied.iter().any(|r| matches!(r.content, GpuRuleContent::Prefer { .. }));
+                let applied: Vec<String> = applied.iter().map(|r| r.id.clone()).collect();
+                let vram_budget_bytes = candidate_requirements.min_vram_bytes;
                 let report = evaluator.evaluate(technology, Some(device), &candidate_requirements).await?;
                 if !matches!(report.result, CompatibilityResult::Validated | CompatibilityResult::Experimental) {
                     rejected
@@ -887,6 +942,8 @@ impl DefaultExecutionPlanner {
                             let current_preferred = preferred_device(requirements, &current.device.id);
                             if preferred != current_preferred {
                                 preferred
+                            } else if by_rule != current.by_rule {
+                                by_rule
                             } else if let Some(by_profile) = profile_prefers(
                                 requirements.optimization_profile,
                                 benchmarks,
@@ -901,7 +958,7 @@ impl DefaultExecutionPlanner {
                     }
                 };
                 if better {
-                    best = Some(PlanningChoice { technology, device, report, precision });
+                    best = Some(PlanningChoice { technology, device, report, precision, vram_budget_bytes, by_rule, applied });
                 }
             }
         }
@@ -951,16 +1008,39 @@ impl DefaultExecutionPlanner {
         decision_id: impl Into<String>,
         timestamp_ms: u64,
     ) -> Result<(ExecutionPlan, DecisionRecord), RuntimeError> {
-        let outcome = self.plan_outcome(requirements, candidates, devices, benchmarks).await?;
-        let plan = build_plan(requirements, &outcome, devices);
+        self.plan_with_decision_ruled(requirements, candidates, devices, benchmarks, &GpuRuleSet::default(), decision_id, timestamp_ms).await
+    }
+
+    /// Like [`Self::plan_with_decision_measured`], under the approved rules. The rule-set version
+    /// and the rules that applied are inputs of the record.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn plan_with_decision_ruled(
+        &self,
+        requirements: &TaskRequirements,
+        candidates: &[TechnologyDescriptor],
+        devices: &[DeviceProfile],
+        benchmarks: &[BenchmarkRecord],
+        rules: &GpuRuleSet,
+        decision_id: impl Into<String>,
+        timestamp_ms: u64,
+    ) -> Result<(ExecutionPlan, DecisionRecord), RuntimeError> {
+        let outcome = self.plan_outcome(requirements, candidates, devices, benchmarks, rules).await?;
+        let plan = build_plan(requirements, &outcome, devices, rules.version);
         let mut rejected_candidates: Vec<String> = outcome.alternatives.iter().chain(outcome.rejected.iter()).cloned().collect();
         rejected_candidates.sort();
         rejected_candidates.dedup();
         rejected_candidates.truncate(MAX_RECORDED_CANDIDATES);
+        let choice = &outcome.choice;
+        let mut inputs = decision_inputs(requirements, choice.technology, choice.device);
+        inputs.insert("precision".to_owned(), choice.precision.clone());
+        inputs.insert("gpu_rules_version".to_owned(), rules.version.to_string());
+        if !choice.applied.is_empty() {
+            inputs.insert("gpu_rules_applied".to_owned(), truncate_chars(&choice.applied.join(","), 256));
+        }
         let record = DecisionRecord {
             decision_id: decision_id.into(),
             plan_id: plan.plan_id.clone(),
-            inputs: decision_inputs(requirements, outcome.choice.technology, outcome.choice.device),
+            inputs,
             chosen_backend: format!("{}@{}", plan.backend_id, plan.backend_version),
             rejected_candidates,
             rationale: plan.rationale.clone(),
@@ -978,8 +1058,8 @@ impl ExecutionPlanner for DefaultExecutionPlanner {
         candidates: &[TechnologyDescriptor],
         devices: &[DeviceProfile],
     ) -> Result<ExecutionPlan, RuntimeError> {
-        let outcome = self.plan_outcome(requirements, candidates, devices, &[]).await?;
-        Ok(build_plan(requirements, &outcome, devices))
+        let outcome = self.plan_outcome(requirements, candidates, devices, &[], &GpuRuleSet::default()).await?;
+        Ok(build_plan(requirements, &outcome, devices, 0))
     }
 }
 
@@ -1001,13 +1081,13 @@ impl BackendName for TechnologyDescriptor {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use cfa4_ai_runtime_api::{
         BenchmarkRecord, ComputeCapability, GpuArchitecture, InferenceTask, MemoryModel, MemoryProfile, TechnologyBlocker, TopologyProfile, Vendor,
     };
 
-    fn gpu(model: &str, vendor: Vendor, major: u8, minor: u8) -> DeviceProfile {
+    pub(super) fn gpu(model: &str, vendor: Vendor, major: u8, minor: u8) -> DeviceProfile {
         let mut profile = DeviceProfile::empty(format!("gpu:uuid:{model}"), DeviceKind::Gpu, vendor, model.to_string());
         profile.compute = ComputeCapability {
             architecture: GpuArchitecture::NvidiaSm { major, minor },
@@ -1043,7 +1123,7 @@ mod tests {
         profile
     }
 
-    fn descriptor(architectures: Vec<GpuArchitecture>) -> TechnologyDescriptor {
+    pub(super) fn descriptor(architectures: Vec<GpuArchitecture>) -> TechnologyDescriptor {
         TechnologyDescriptor {
             id: "amperite".into(),
             name: "Amperite".into(),
@@ -1066,7 +1146,7 @@ mod tests {
         }
     }
 
-    fn requirements(min_vram_bytes: Option<u64>) -> TaskRequirements {
+    pub(super) fn requirements(min_vram_bytes: Option<u64>) -> TaskRequirements {
         TaskRequirements {
             task: InferenceTask::TextGeneration,
             job_type: Some("llm".into()),
@@ -1093,11 +1173,11 @@ mod tests {
         TechnologyBlocker { kind, reason: reason.into(), evidence: vec!["audit §3.4".into()] }
     }
 
-    fn sm86() -> Vec<GpuArchitecture> {
+    pub(super) fn sm86() -> Vec<GpuArchitecture> {
         vec![GpuArchitecture::NvidiaSm { major: 8, minor: 6 }]
     }
 
-    fn evidence(device: &DeviceProfile) -> ValidationEvidence {
+    pub(super) fn evidence(device: &DeviceProfile) -> ValidationEvidence {
         ValidationEvidence {
             technology_id: "amperite".into(),
             technology_version: "0.1".into(),
@@ -1710,5 +1790,73 @@ mod tests {
         // Insufficient VRAM is a rejection, not a quiet downgrade.
         let report = evaluate(&tech, Some(&a4000), &requirements(Some(64 << 30))).await;
         assert!(!report.is_auto_selectable(), "{:?}", report.result);
+    }
+}
+
+#[cfg(test)]
+mod rule_tests {
+    use super::tests::{descriptor, evidence, gpu, requirements, sm86};
+    use super::*;
+    use cfa4_ai_runtime_api::Vendor;
+
+    fn set(version: u64, contents: Vec<GpuRuleContent>) -> GpuRuleSet {
+        GpuRuleSet { version, rules: contents.into_iter().enumerate().map(|(i, content)| GpuRule { id: format!("r{i}"), content }).collect() }
+    }
+
+    async fn plan(
+        need: u64,
+        devices: &[DeviceProfile],
+        technology: &TechnologyDescriptor,
+        rules: &GpuRuleSet,
+    ) -> Result<(ExecutionPlan, DecisionRecord), RuntimeError> {
+        DefaultExecutionPlanner.plan_with_decision_ruled(&requirements(Some(need)), std::slice::from_ref(technology), devices, &[], rules, "d", 1).await
+    }
+
+    fn validated() -> (Vec<DeviceProfile>, TechnologyDescriptor) {
+        let first = gpu("card-a", Vendor::Nvidia, 8, 6);
+        let second = gpu("card-b", Vendor::Nvidia, 8, 6);
+        let mut technology = descriptor(sm86());
+        technology.validation_evidence = vec![evidence(&first), evidence(&second)];
+        (vec![first, second], technology)
+    }
+
+    #[tokio::test]
+    async fn approved_rules_exclude_reserve_and_prefer_and_are_part_of_the_record() {
+        let (devices, technology) = validated();
+        let (free, unruled) = plan(4 << 30, &devices, &technology, &GpuRuleSet::default()).await.expect("plan");
+        assert_eq!(free.selected_devices, vec![devices[0].id.clone()]);
+        assert_eq!(unruled.inputs.get("gpu_rules_version").map(String::as_str), Some("0"));
+        let second = device_fingerprint(&devices[1]);
+        let prefer = set(3, vec![GpuRuleContent::Prefer { model_id: "model-a".into(), device_fingerprint: second.clone(), technology: "amperite@0.1".into() }]);
+        let (preferred, record) = plan(4 << 30, &devices, &technology, &prefer).await.expect("plan");
+        assert_eq!(preferred.selected_devices, vec![devices[1].id.clone()]);
+        assert_ne!(preferred.plan_id, free.plan_id);
+        assert_eq!((record.inputs["gpu_rules_version"].as_str(), record.inputs["gpu_rules_applied"].as_str()), ("3", "r0"));
+        // G-AC-10: the same input and rule version give the same decision
+        assert_eq!(plan(4 << 30, &devices, &technology, &prefer).await.expect("again").1, record);
+
+        let first = device_fingerprint(&devices[0]);
+        let exclude = set(4, vec![GpuRuleContent::Exclude { technology: "amperite@0.1".into(), device_fingerprint: first.clone(), model_id: None }]);
+        assert_eq!(plan(4 << 30, &devices, &technology, &exclude).await.expect("plan").0.selected_devices, vec![devices[1].id.clone()]);
+        assert!(plan(4 << 30, &devices[..1], &technology, &exclude).await.is_err());
+
+        // A margin adds to the need; 12 GiB are free, so 11 + 2 no longer fit.
+        let margin = set(5, vec![GpuRuleContent::VramMargin { device_fingerprint: first, margin_bytes: 2 << 30 }]);
+        assert_eq!(plan(4 << 30, &devices[..1], &technology, &margin).await.expect("fits").0.vram_budget_bytes, Some(6 << 30));
+        assert!(plan(11 << 30, &devices[..1], &technology, &margin).await.is_err());
+        assert!(plan(11 << 30, &devices[..1], &technology, &GpuRuleSet::default()).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_rule_never_admits_an_unvalidated_path() {
+        let (devices, technology) = validated();
+        let other = gpu("card-x", Vendor::Amd, 8, 6);
+        let prefer = set(
+            1,
+            vec![GpuRuleContent::Prefer { model_id: "model-a".into(), device_fingerprint: device_fingerprint(&other), technology: "amperite@0.1".into() }],
+        );
+        // G-AC-12: a simulated AMD card beside the NVIDIA one; it has no evidence, so no rule selects it
+        let both = [other, devices[0].clone()];
+        assert_eq!(plan(4 << 30, &both, &technology, &prefer).await.expect("plan").0.selected_devices, vec![devices[0].id.clone()]);
     }
 }
