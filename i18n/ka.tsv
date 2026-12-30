@@ -5412,3 +5412,11 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	The model was chosen for {capability}.	მოდელი არჩეულია: {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 არ გთავაზობთ მოდელებს, წინასწარ პარამეტრებს ან სამუშაო პროცესებს არასრულწლოვანთა სექსუალური გამოსახულებებისთვის, რეალური ადამიანების გასაშიშვლებლად ან თანხმობის გარეშე ინტიმური დიპფეიკებისთვის. რეალური ადამიანის ხმის ან გარეგნობის კოპირება შეიძლება მხოლოდ მისი თანხმობით.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 ვერ ამოწმებს თქვენ მიერ შემოტანილი ფაილის წონებს და არ ფილტრავს ლოკალური მოდელის შედეგებს. გამოყენებასა და ლიცენზიის პირობებზე პასუხისმგებელი თქვენ ხართ.
+	Not saved automatically: use Save to review what would be lost.	ავტომატურად არ ინახება: გამოიყენეთ შენახვა, რომ ნახოთ, რა დაიკარგებოდა.
+	Title:	სათაური:
+	Version:	ვერსია:
+	Kind	სახეობა
+	Lyrics:	ტექსტი:
+	Story	ისტორია
+	Open…	გახსნა…
+	Add…	დამატება…

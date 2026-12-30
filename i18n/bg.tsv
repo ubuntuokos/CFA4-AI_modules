@@ -5412,3 +5412,11 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	The model was chosen for {capability}.	Моделът е избран за {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 не предлага модели, настройки или работни потоци за сексуални изображения на непълнолетни, за събличане на реални хора или за интимни дийпфейкове без съгласие. Гласът или образът на реален човек може да се копира само с негово съгласие.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 не може да проверява теглата на внесен от вас файл и не филтрира това, което създава локален модел. Вие носите отговорност за употребата и лицензните условия.
+	Not saved automatically: use Save to review what would be lost.	Не се записва автоматично: използвайте Запис, за да прегледате какво би се загубило.
+	Title:	Заглавие:
+	Version:	Версия:
+	Kind	Вид
+	Lyrics:	Текст на песента:
+	Story	История
+	Open…	Отваряне…
+	Add…	Добавяне…

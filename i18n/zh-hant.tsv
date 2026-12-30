@@ -5408,3 +5408,11 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	The model was chosen for {capability}.	已為 {capability} 選擇此模型。
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 不提供任何用於產生未成年人色情影像、對真實人物進行脫衣處理，或未經同意製作私密深偽內容的模型、預設或工作流程。真實人物的聲音或肖像僅能在本人同意後複製。
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 無法檢查你匯入檔案的權重，也不會過濾本機模型產生的內容。使用方式與授權條款由你負責。
+	Not saved automatically: use Save to review what would be lost.	不會自動儲存：使用「儲存」檢視會遺失的內容。
+	Title:	標題：
+	Version:	版本：
+	Kind	類型
+	Lyrics:	歌詞：
+	Story	故事
+	Open…	開啟…
+	Add…	新增…
