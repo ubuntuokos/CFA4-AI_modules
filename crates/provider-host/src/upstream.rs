@@ -7,10 +7,10 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
 use cfa4_ai_runtime_api::{FinishReason, RuntimeError};
-use cfa4_llm_worker::http::{self, MAX_ERROR_BODY, Next, Response};
 use cfa4_provider::{Capabilities, Endpoint, LocalAddress, Loopback, MAX_MODEL_NAME, PolicyError, Sourced};
 use serde_json::{Value, json};
 
+use crate::http::{self, MAX_ERROR_BODY, Next, Response};
 use crate::wire::{ChatRequest, Event, Health, ModelInfo};
 
 const READ_TICK: Duration = Duration::from_millis(100);
