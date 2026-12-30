@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::capability::canonical_capability_id;
 use crate::decision::{
     AutoPolicyRule, DECISION_KIND, DecisionRecord, ExclusionRecord, FallbackTrace, HardFilterStage, ProposalDifference, RankedAlternative, RoutingMode,
-    RoutingOutcome, SelectedRef, SpecialistProposal, UserOverrideRecord, UserOverrideRequest,
+    RoutingOutcome, SelectedRef, SkillBasis, SpecialistProposal, UserOverrideRecord, UserOverrideRequest,
 };
 use crate::error::WorkforceError;
 use crate::limits::{MAX_ID_CHARS, MAX_LIST};
@@ -109,6 +109,12 @@ pub struct RoutingRequest {
     pub quality_downgrade_accepted: bool,
     #[serde(default)]
     pub primary_candidate_id: Option<String>,
+    /// Full `input_sha256` ids of the agent skills the task needs. Empty means no skill is needed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_skills: Vec<String>,
+    /// Caller-supplied read-only `skill.state` projection. A skill without a matching entry excludes the candidate.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skill_projection: Vec<crate::snapshot::SkillProjection>,
 }
 
 /// Reason code of a language exclusion; a block caused only by it becomes the language-not-covered card.
@@ -151,6 +157,8 @@ impl RoutingRequest {
             human_only: subtask.human_only,
             quality_downgrade_accepted: false,
             primary_candidate_id: subtask.provider_id.clone(),
+            required_skills: Vec::new(),
+            skill_projection: Vec::new(),
         })
     }
 
@@ -178,6 +186,20 @@ impl RoutingRequest {
         check_id("required_access", &self.required_access)?;
         if let Some(primary) = &self.primary_candidate_id {
             check_id("primary_candidate_id", primary)?;
+        }
+        if self.required_skills.len() > MAX_LIST || self.skill_projection.len() > MAX_LIST {
+            return Err(WorkforceError::Limit("required_skills"));
+        }
+        if self.required_skills.iter().any(|skill| !crate::registry::is_full_sha256(skill)) {
+            return Err(WorkforceError::Field("required_skills"));
+        }
+        for entry in &self.skill_projection {
+            if !crate::registry::is_full_sha256(&entry.input_sha256) {
+                return Err(WorkforceError::Field("skill_projection"));
+            }
+            if let Some(report) = &entry.report_id {
+                check_id("skill_projection.report_id", report)?;
+            }
         }
         if let Some(over) = &self.user_override {
             check_id("user_override.requested_candidate_id", &over.requested_candidate_id)?;
@@ -651,7 +673,7 @@ fn evaluate_hard_filters(request: &RoutingRequest, candidate: &RoutingCandidate)
             }
         }
     }
-    if let Some(reason) = evidence_failure(candidate) {
+    if let Some(reason) = evidence_failure(request, candidate) {
         return HardResult::Exclude(exclusion(candidate, HardFilterStage::EvidenceConformance, "WF_ROUTE_EVIDENCE", &reason));
     }
     if let Some(reason) = runtime_failure(candidate) {
@@ -729,11 +751,14 @@ fn security_failure(request: &RoutingRequest, candidate: &RoutingCandidate) -> O
     None
 }
 
-fn evidence_failure(candidate: &RoutingCandidate) -> Option<String> {
+fn evidence_failure(request: &RoutingRequest, candidate: &RoutingCandidate) -> Option<String> {
     match candidate.skill_state {
         SkillState::Quarantined => return Some("QUARANTINED skill cannot execute".to_owned()),
         SkillState::Rejected => return Some("REJECTED skill cannot execute".to_owned()),
         SkillState::Accepted | SkillState::NotApplicable => {}
+    }
+    if let Some(reason) = skill_failure(request, candidate) {
+        return Some(reason);
     }
     match candidate.manifest.evidence_state {
         EvidenceState::Verified => None,
@@ -741,6 +766,26 @@ fn evidence_failure(candidate: &RoutingCandidate) -> Option<String> {
         EvidenceState::Blocked => Some("evidence is BLOCKED".to_owned()),
         EvidenceState::Failed => Some("evidence is FAILED".to_owned()),
     }
+}
+
+/// FINAL 1.3 AC-29: a requested skill needs an allow-listed role plus a matching `ACCEPTED`
+/// projection with a `report_id`. Anything missing, wrong or different excludes (fail-closed).
+fn skill_failure(request: &RoutingRequest, candidate: &RoutingCandidate) -> Option<String> {
+    for wanted in &request.required_skills {
+        if !candidate.manifest.skills.iter().any(|skill| &skill.input_sha256 == wanted) {
+            return Some(format!("requested skill {wanted} is not on the role's allow-list"));
+        }
+        let Some(entry) = request.skill_projection.iter().find(|entry| &entry.input_sha256 == wanted) else {
+            return Some(format!("skill {wanted} has no skill.state projection (fail-closed)"));
+        };
+        if entry.state != SkillState::Accepted {
+            return Some(format!("skill {wanted} is not ACCEPTED"));
+        }
+        if entry.report_id.as_deref().is_none_or(str::is_empty) {
+            return Some(format!("skill {wanted} has no report_id (fail-closed)"));
+        }
+    }
+    None
 }
 
 fn runtime_failure(candidate: &RoutingCandidate) -> Option<String> {
@@ -930,6 +975,17 @@ fn seal_record(
     fallback_used: Option<FallbackTrace>,
     user_override: Option<UserOverrideRecord>,
 ) -> Result<DecisionRecord, WorkforceError> {
+    let skill_basis: Vec<SkillBasis> = request
+        .required_skills
+        .iter()
+        .map(|wanted| {
+            let entry = request.skill_projection.iter().find(|entry| &entry.input_sha256 == wanted);
+            SkillBasis { input_sha256: wanted.clone(), report_id: entry.and_then(|e| e.report_id.clone()), state: entry.map(|e| e.state) }
+        })
+        .collect();
+    if matches!(outcome, RoutingOutcome::Selected { .. }) && skill_basis.iter().any(|basis| basis.report_id.as_deref().is_none_or(str::is_empty)) {
+        return Err(WorkforceError::Routing("skill_without_report"));
+    }
     excluded.sort_by(|a, b| a.candidate_id.cmp(&b.candidate_id).then_with(|| a.reason_code.cmp(&b.reason_code)));
     DecisionRecord {
         kind: DECISION_KIND.to_owned(),
@@ -947,6 +1003,7 @@ fn seal_record(
         fallback_used,
         user_override,
         auto_refused,
+        skill_basis,
     }
     .seal()
 }

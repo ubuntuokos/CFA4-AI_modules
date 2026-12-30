@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QIODevice, QSaveFile
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import QFontDatabase, QTextCursor
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 from ...i18n import tr
 from . import program
 from .entities import EntityTab
+from .scenes import SceneTab
 
 MAX_SOURCE_BYTES = 5 * 1024 * 1024  # cfa4-screenplay's own limit
 MAX_LISTED_LOSSES = 12
@@ -153,6 +154,8 @@ class ScreenplayPanel(QWidget):
         self.tabs = QTabWidget()
         self.tabs.setObjectName("studio.screenplay.tabs")
         self.tabs.addTab(self.editor, tr("Text"))
+        self.scenes = SceneTab(self.move_scene, self.show_scene)
+        self.tabs.addTab(self.scenes, tr("Scenes"))
         self.entities: dict[str, EntityTab] = {}
         for kind, label in (("CHARACTER", "Characters"), ("LOCATION", "Locations"), ("PROP", "Props")):
             tab = EntityTab(kind, self._call, self._show, self._ask_discard_profile)
@@ -190,6 +193,7 @@ class ScreenplayPanel(QWidget):
         self.save_button.setEnabled(self.dirty)
         self.branch_button.setEnabled(loaded and not self.dirty)
         self.export_button.setEnabled(loaded and not self.dirty)
+        self.scenes.set_movable(loaded and not self.dirty)
 
     def _show(self, message: str, error: bool = False) -> None:
         self.status.setText(message)
@@ -313,6 +317,7 @@ class ScreenplayPanel(QWidget):
         self.branches.clear()
         for tab in self.entities.values():
             tab.clear()
+        self.scenes.set_scenes([])
         self._update_buttons()
         self.stories.setCurrentIndex(self.stories.findText(story))
 
@@ -352,6 +357,45 @@ class ScreenplayPanel(QWidget):
 
         self._call("story.revision.load", {"storyId": self.story, "branchId": branch}, loaded)
 
+    def move_scene(self, scene_id: str, by: int) -> None:
+        """Save the screenplay with one scene moved, as a new revision."""
+        if self.doc is None or self.dirty:
+            return
+        head, branch = self.head, self.branch
+
+        def moved(reply: dict[str, Any]) -> None:
+            if self.dirty:  # typed meanwhile: keep the text, do not move
+                return
+
+            def saved(_result: dict[str, Any]) -> None:
+                self._load(branch)
+
+            params = {
+                "storyId": self.story,
+                "branchId": branch,
+                "expectedHead": head,
+                "doc": reply["document"],
+                "contentHash": reply["contentHash"],
+            }
+            self._call("story.revision.save", params, saved)
+
+        args = ["move-scene", "--scene-id", scene_id, "--by", str(by)]
+        self._convert(args, json.dumps(self.doc), moved)
+
+    def show_scene(self, heading: str, nth: int) -> None:
+        """Put the cursor on the ``nth`` (from 0) line of the text that holds ``heading``."""
+        block = self.editor.document().begin()
+        while block.isValid():
+            if block.text().strip().lstrip(".").casefold() == heading.strip().casefold():
+                if nth == 0:
+                    self.editor.setTextCursor(QTextCursor(block))
+                    self.tabs.setCurrentWidget(self.editor)
+                    self.editor.centerCursor()
+                    self.editor.setFocus()
+                    return
+                nth -= 1
+            block = block.next()
+
     def _index(self) -> None:
         """Fill the character, location and prop lists of the loaded revision."""
         if self.doc is None:
@@ -359,6 +403,8 @@ class ScreenplayPanel(QWidget):
         headings = {str(s.get("id")): str(s.get("heading", "")) for s in self.doc.get("scenes") or []}
 
         def indexed(found: dict[str, Any]) -> None:
+            self.scenes.set_scenes(found.get("scenes") or [])
+
             def listed(result: dict[str, Any]) -> None:
                 rows = result.get("entities") or []
                 for kind, key in (("CHARACTER", "characters"), ("LOCATION", "locations"), ("PROP", "")):

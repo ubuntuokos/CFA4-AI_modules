@@ -21,6 +21,17 @@ pub enum SkillState {
     NotApplicable,
 }
 
+/// Read-only `skill.state` projection of one skill, handed over by the caller (FINAL 1.3, SK-O5).
+/// The router never reads the skill registry itself.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillProjection {
+    pub input_sha256: String,
+    #[serde(default)]
+    pub report_id: Option<String>,
+    pub state: SkillState,
+}
+
 /// Platform, licence and local-first snapshot. `None` means uncertainty.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

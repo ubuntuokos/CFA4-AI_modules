@@ -29,6 +29,202 @@ family = "M10"
 aliases = ["speech.transcribe"]
 note = "Beszédfelismerés / átirat; a hang-besorolas.csv 35. sora."
 
+# A 200 típus 32 önálló képessége (CFA4-AI-200-TERV-002 7.2, ADR-0008 S1, D2; István, 2026-12-30). Az azonosító `AI-nnn`, az nnn a
+# docs/ai/200-tipus-besorolas.csv sorszáma (SDK `manifest.schema.json`: `^AI-[0-9]{3}$`). A `video.*` nevek álnevek; a 124 változat, a 21 sablon és a többi
+# típus nem képesség, azok a képesség előbeállításai, ezért itt nincsenek.
+
+[[capability]]
+id = "AI-001"
+family = "M1"
+aliases = ["video.text_to_video"]
+note = "200-típus sor 1: Text-to-Video; motorcsalád M1."
+
+[[capability]]
+id = "AI-002"
+family = "M1"
+aliases = ["video.image_to_video"]
+note = "200-típus sor 2: Image-to-Video; motorcsalád M1."
+
+[[capability]]
+id = "AI-003"
+family = "M1"
+aliases = ["video.video_to_video"]
+note = "200-típus sor 3: Video-to-Video; motorcsalád M1."
+
+[[capability]]
+id = "AI-005"
+family = "M2"
+aliases = ["video.speech_to_video"]
+note = "200-típus sor 5: Speech-to-Video; motorcsalád M2."
+
+[[capability]]
+id = "AI-008"
+family = "M8"
+aliases = ["video.storyboard_to_video"]
+note = "200-típus sor 8: Storyboard-to-Video; motorcsalád M8."
+
+[[capability]]
+id = "AI-009"
+family = "M8"
+aliases = ["video.script_to_video"]
+note = "200-típus sor 9: Script-to-Video; motorcsalád M8."
+
+[[capability]]
+id = "AI-022"
+family = "M3"
+aliases = ["video.motion_transfer"]
+note = "200-típus sor 22: Motion-Transfer; motorcsalád M3."
+
+[[capability]]
+id = "AI-024"
+family = "M3"
+aliases = ["video.human_motion_generation"]
+note = "200-típus sor 24: Human-Motion Generation; motorcsalád M3."
+
+[[capability]]
+id = "AI-031"
+family = "M2"
+aliases = ["video.talking_head_generation"]
+note = "200-típus sor 31: Talking-Head Generation; motorcsalád M2."
+
+[[capability]]
+id = "AI-034"
+family = "M2"
+aliases = ["video.lip_sync_generation"]
+note = "200-típus sor 34: Lip-Sync Generation; motorcsalád M2."
+
+[[capability]]
+id = "AI-042"
+family = "M8"
+aliases = ["video.multi_shot_video_generation"]
+note = "200-típus sor 42: Multi-Shot Video Generation; motorcsalád M8."
+
+[[capability]]
+id = "AI-047"
+family = "M1"
+aliases = ["video.camera_controlled_generation"]
+note = "200-típus sor 47: Camera-Controlled Generation; motorcsalád M1."
+
+[[capability]]
+id = "AI-051"
+family = "M7"
+aliases = ["video.2d_animation_generation"]
+note = "200-típus sor 51: 2D Animation Generation; motorcsalád M7."
+
+[[capability]]
+id = "AI-058"
+family = "M7"
+aliases = ["video.motion_graphics_generation"]
+note = "200-típus sor 58: Motion-Graphics Generation; motorcsalád M7."
+
+[[capability]]
+id = "AI-061"
+family = "M9"
+aliases = ["video.text_to_3d_to_video"]
+note = "200-típus sor 61: Text-to-3D-to-Video; motorcsalád M9."
+
+[[capability]]
+id = "AI-065"
+family = "M9"
+aliases = ["video.gaussian_splatting_video"]
+note = "200-típus sor 65: Gaussian-Splatting Video; motorcsalád M9."
+
+[[capability]]
+id = "AI-071"
+family = "M1"
+aliases = ["video.video_inpainting"]
+note = "200-típus sor 71: Video Inpainting; motorcsalád M1."
+
+[[capability]]
+id = "AI-076"
+family = "M6"
+aliases = ["video.background_replacement"]
+note = "200-típus sor 76: Background Replacement; motorcsalád M6."
+
+[[capability]]
+id = "AI-078"
+family = "M1"
+aliases = ["video.semantic_video_editing"]
+note = "200-típus sor 78: Semantic Video Editing; motorcsalád M1."
+
+[[capability]]
+id = "AI-081"
+family = "M1"
+aliases = ["video.video_style_transfer"]
+note = "200-típus sor 81: Video Style Transfer; motorcsalád M1."
+
+[[capability]]
+id = "AI-091"
+family = "M4"
+aliases = ["video.video_super_resolution"]
+note = "200-típus sor 91: Video Super-Resolution; motorcsalád M4."
+
+[[capability]]
+id = "AI-093"
+family = "M4"
+aliases = ["video.video_denoising"]
+note = "200-típus sor 93: Video Denoising; motorcsalád M4."
+
+[[capability]]
+id = "AI-101"
+family = "M5"
+aliases = ["video.frame_interpolation"]
+note = "200-típus sor 101: Frame Interpolation; motorcsalád M5."
+
+[[capability]]
+id = "AI-108"
+family = "M5"
+aliases = ["video.temporal_consistency_refinement"]
+note = "200-típus sor 108: Temporal Consistency Refinement; motorcsalád M5."
+
+[[capability]]
+id = "AI-113"
+family = "M12"
+aliases = ["video.film_grain_reconstruction"]
+note = "200-típus sor 113: Film Grain Reconstruction; motorcsalád M12."
+
+[[capability]]
+id = "AI-114"
+family = "M4"
+aliases = ["video.colorization"]
+note = "200-típus sor 114: Colorization; motorcsalád M4."
+
+[[capability]]
+id = "AI-115"
+family = "M12"
+aliases = ["video.video_stabilization"]
+note = "200-típus sor 115: Video Stabilization; motorcsalád M12."
+
+[[capability]]
+id = "AI-116"
+family = "M12"
+aliases = ["video.rolling_shutter_correction"]
+note = "200-típus sor 116: Rolling-Shutter Correction; motorcsalád M12."
+
+[[capability]]
+id = "AI-124"
+family = "M10"
+aliases = ["video.music_synchronized_animation"]
+note = "200-típus sor 124: Music-Synchronized Animation; motorcsalád M10."
+
+[[capability]]
+id = "AI-137"
+family = "M6"
+aliases = ["video.ai_rotoscoping"]
+note = "200-típus sor 137: AI Rotoscoping; motorcsalád M6."
+
+[[capability]]
+id = "AI-151"
+family = "M8"
+aliases = ["video.prompt_to_film"]
+note = "200-típus sor 151: Prompt-to-Film; motorcsalád M8."
+
+[[capability]]
+id = "AI-173"
+family = "M12"
+aliases = ["video.zoom_and_pan_generation"]
+note = "200-típus sor 173: Zoom and Pan Generation; motorcsalád M12."
+
 # Nem hangfunkció: a médiaelemző és -szállító feladatok neve. Ezeknek nincs AU-azonosítójuk;
 # az SDK-azonosító hozzárendelése külön döntés, addig itt vannak nyilvántartva.
 [non_audio]

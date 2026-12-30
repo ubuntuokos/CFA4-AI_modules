@@ -155,6 +155,7 @@ pub fn project(worker_manifest_text: &str, supplement_text: &str, capability_map
         evidence_state: EvidenceState::Pending,
         health: Health::Unknown,
         agent_manifest_id: supplement.agent_manifest_id,
+        skills: Vec::new(),
     };
     role.validate().map_err(|e: WorkforceError| ProjectError::Role(e.to_string()))?;
     Ok(role)

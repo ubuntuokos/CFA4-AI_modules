@@ -31,6 +31,7 @@ fn manifest(provider_id: &str, domain: &str, capability: &str) -> WorkforceRoleM
         evidence_state: EvidenceState::Verified,
         health: Health::Healthy,
         agent_manifest_id: None,
+        skills: Vec::new(),
     }
 }
 
@@ -90,6 +91,8 @@ fn request() -> RoutingRequest {
         human_only: false,
         quality_downgrade_accepted: false,
         primary_candidate_id: None,
+        required_skills: Vec::new(),
+        skill_projection: Vec::new(),
     }
 }
 

@@ -527,6 +527,22 @@ pub enum UserDeviceSelection {
     Excluded(Vec<DeviceId>),
 }
 
+/// Optimisation profile of a task (CFA4-MODEL-RUNTIME-MANAGER-001 §9). It only
+/// orders paths that are already validated and within tolerance; it never
+/// admits a path the compatibility evaluation rejected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum OptimizationProfile {
+    /// The highest-fidelity precision.
+    Quality,
+    /// Measured time first, then measured VRAM peak (default).
+    #[default]
+    Balanced,
+    /// The fastest measured path.
+    Performance,
+    /// The smallest measured VRAM peak.
+    MemoryEfficient,
+}
+
 /// Task requirements fed to the compatibility evaluator and planner (plan §6.2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskRequirements {
@@ -555,6 +571,9 @@ pub struct TaskRequirements {
     /// Explicit user approval to use a display-attached GPU for compute.
     pub allow_display_gpu_compute: bool,
     pub priority: u8,
+    /// Ordering among validated paths; defaults to `Balanced`.
+    #[serde(default)]
+    pub optimization_profile: OptimizationProfile,
 }
 
 /// What a registered component is (CFA4-NVIDIA-ADAPTIVE-INFERENCE-001 §7.2).

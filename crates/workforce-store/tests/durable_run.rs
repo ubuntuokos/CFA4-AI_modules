@@ -41,6 +41,7 @@ fn manifest(provider_id: &str, domain: &str, capability: &str, output: &str) -> 
         evidence_state: EvidenceState::Verified,
         health: Health::Healthy,
         agent_manifest_id: None,
+        skills: Vec::new(),
     }
 }
 
