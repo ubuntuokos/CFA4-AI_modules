@@ -57,3 +57,38 @@ fn bad_requests_are_refused_and_keep_the_package() {
     assert_eq!(run(&["frobnicate"], "").0, Some(2));
     assert_eq!(std::fs::read(&package).unwrap(), before);
 }
+
+#[test]
+fn imported_audio_is_exported_as_wav_and_flac_with_the_same_samples() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = dir.path().join("song.cfamusic");
+    run(&["new", "--id", "p", "--title", "T", "--start-mode", "imported_recording", text(&package)], "");
+    // 16 bit mono 8 kHz, three samples.
+    let mut wav = b"RIFF\x2a\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x06\0\0\0".to_vec();
+    wav.extend_from_slice(&[0x00, 0x40, 0x00, 0xc0, 0x01, 0x00]);
+    let source = dir.path().join("take.wav");
+    std::fs::write(&source, &wav).unwrap();
+    let (_, reply) = run(&["import", "--kind", "audio", text(&package), text(&source)], "");
+    let asset = reply["project"]["assets"][0]["sha256"].as_str().unwrap().to_owned();
+
+    for format in ["wav", "flac"] {
+        let out = dir.path().join(format!("out.{format}"));
+        let (code, reply) = run(&["export", "--asset", &asset, "--format", format, text(&package), text(&out)], "");
+        assert_eq!(code, Some(0), "{reply}");
+        // Importing the export again and converting it back gives the same WAV.
+        let (_, reply) = run(&["import", "--kind", "audio", text(&package), text(&out)], "");
+        let again = reply["project"]["assets"].as_array().unwrap().last().unwrap()["sha256"].as_str().unwrap().to_owned();
+        let back = dir.path().join("back.wav");
+        assert_eq!(run(&["export", "--asset", &again, "--format", "wav", text(&package), text(&back)], "").0, Some(0));
+        let back = std::fs::read(&back).unwrap();
+        // 24 bit data after the 44 byte header, padded to an even length.
+        assert_eq!(&back[44..], &[0, 0, 0x40, 0, 0, 0xc0, 0, 1, 0, 0], "{format}");
+    }
+    let bad = dir.path().join("x.wav");
+    let midi = dir.path().join("t.mid");
+    std::fs::write(&midi, b"MThd").unwrap();
+    let (_, reply) = run(&["import", "--kind", "midi", text(&package), text(&midi)], "");
+    let asset = reply["project"]["assets"].as_array().unwrap().last().unwrap()["sha256"].as_str().unwrap().to_owned();
+    assert_eq!(run(&["export", "--asset", &asset, "--format", "wav", text(&package), text(&bad)], "").0, Some(1));
+    assert!(!bad.exists());
+}

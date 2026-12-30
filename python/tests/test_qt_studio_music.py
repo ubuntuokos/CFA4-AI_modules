@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import time
+import wave
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,26 @@ def test_a_project_is_created_reopened_and_its_file_exported(app: QApplication, 
     again.export_file(tmp_path / "out.mid")
     wait(app, again)
     assert (tmp_path / "out.mid").read_bytes() == b"MThd test"
+    assert not host.errors
+
+
+def test_imported_audio_is_exported_as_flac(app: QApplication, tmp_path: Path) -> None:
+    host = Host()
+    panel = MusicPanel(host)
+    panel.create_project(tmp_path / "felvétel", "Felvétel", "imported_recording")
+    wait(app, panel)
+    source = tmp_path / "take.wav"
+    with wave.open(str(source), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(8000)
+        file.writeframes(b"\x00\x40" * 100)
+    panel.import_file(source)
+    wait(app, panel)
+    panel.assets.setCurrentRow(0)
+    panel.export_file(tmp_path / "out.flac", "flac")
+    wait(app, panel)
+    assert (tmp_path / "out.flac").read_bytes()[:4] == b"fLaC"
     assert not host.errors
 
 
