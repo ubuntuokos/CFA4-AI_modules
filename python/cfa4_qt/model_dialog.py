@@ -217,6 +217,29 @@ def label_text(model: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def conversion_outcome(job: dict[str, Any]) -> tuple[str, str | None]:
+    """The finished ``models.convert`` job: what to show, and the conversion to decide about."""
+    result = job.get("result")
+    error = result.get("error") if isinstance(result, dict) else None
+    if error == "cancelled":
+        return tr("Cancelled"), None
+    if error:
+        return fmt("Conversion failed: {why}", why=str(error)), None
+    try:
+        done = json.loads(str(job.get("status") or ""))
+        conversion, count = str(done["conversion"]), int(done["tensors"])
+        shared = [str(n) for n in done.get("shared") or []]
+        dropped = [str(n) for n in done.get("dropped") or []]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return fmt("Conversion failed: {why}", why="?"), None
+    lines = [fmt("Converted {count} tensors. Check the fields, then install the result.", count=count)]
+    if shared:
+        lines.append(fmt("Written separately (shared before): {names}", names=", ".join(shared[:20])))
+    if dropped:
+        lines.append(fmt("Left out: {names}", names=", ".join(dropped[:20])))
+    return "\n".join(lines), conversion
+
+
 def state_text(state: Any) -> str:
     """A recorded model state as a word; an unknown one is shown as it is."""
     words = {
@@ -622,6 +645,23 @@ class ModelManagerDialog(QDialog):
         self.import_cancel.setObjectName("modelManager.import.cancel")
         self.import_cancel.clicked.connect(self.run_import_cancel)
         f.addRow(self.import_cancel)
+        self.convert_button = QPushButton(tr("Convert pickle to safetensors"))
+        self.convert_button.setObjectName("modelManager.import.convert")
+        self.convert_button.clicked.connect(self.run_convert)
+        f.addRow(self.convert_button)
+        # installing the result is the user's own decision (R5.12): no automation id
+        self.convert_approve = QPushButton(tr("Install converted model"))
+        self.convert_approve.setProperty(HUMAN_ONLY, True)
+        self.convert_approve.clicked.connect(self.run_convert_approve)
+        self.convert_approve.setEnabled(False)
+        f.addRow(self.convert_approve)
+        self.convert_discard = QPushButton(tr("Discard converted file"))
+        self.convert_discard.setObjectName("modelManager.import.convertDiscard")
+        self.convert_discard.clicked.connect(self.run_convert_discard)
+        self.convert_discard.setEnabled(False)
+        f.addRow(self.convert_discard)
+        self._convert_job: int | None = None
+        self._conversion: dict[str, Any] | None = None
         self.import_result = QLabel("")
         self.import_result.setObjectName("modelManager.import.result")
         self.import_result.setTextFormat(Qt.TextFormat.PlainText)
@@ -705,6 +745,97 @@ class ModelManagerDialog(QDialog):
             "jobs.cancel",
             {"job": self._import_job},
             on_reply=lambda _r, _b: self.run_downloads_refresh(),
+            on_error=self._failed,
+        )
+
+    def run_convert(self) -> None:
+        path = self.import_path.text().strip()
+        store = self.import_store.currentData()
+        if not path or store is None:
+            self.import_result.setText(tr("Choose the file and the store first."))
+            return
+
+        def started(reply: Any, _b: bytes | None) -> None:
+            job = reply.get("job") if isinstance(reply, dict) else None
+            self._convert_job = job if isinstance(job, int) else None
+            self._conversion = {"store": store, "source": path}
+            self.convert_button.setEnabled(self._convert_job is None)
+            self.import_result.setText(tr("Scanning and converting the file…"))
+            self.run_downloads_refresh()
+
+        self.engine.execute(
+            "models.convert", {"path": path, "store": store}, on_reply=started, on_error=self.import_result.setText
+        )
+
+    def _follow_convert(self, jobs: list[dict[str, Any]]) -> None:
+        job = next((j for j in jobs if self._convert_job is not None and j.get("id") == self._convert_job), None)
+        if job is None or not job.get("finished"):
+            return
+        self._convert_job = None
+        self.convert_button.setEnabled(True)
+        text, conversion = conversion_outcome(job)
+        self.import_result.setText(text)
+        if self._conversion is not None and conversion is not None:
+            self._conversion["id"] = conversion
+            self.convert_approve.setEnabled(True)
+            self.convert_discard.setEnabled(True)
+
+    def _end_conversion(self) -> None:
+        self._conversion = None
+        self.convert_approve.setEnabled(False)
+        self.convert_discard.setEnabled(False)
+
+    def _keep_original(self, path: str) -> bool:
+        box = QMessageBox(self)
+        box.setText(fmt("Keep the original file {path}?", path=path))
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.Yes)
+        return box.exec() != QMessageBox.StandardButton.No
+
+    def run_convert_approve(self) -> None:
+        pending = self._conversion
+        if pending is None or "id" not in pending:
+            return
+        values = {k: e.text().strip() for k, e in self.import_fields.items()}
+        if not all(values[k] for k in ("id", "revision", "family", "sourceUrl", "capability")):
+            self.import_result.setText(
+                tr("Fill in the id, the revision, the family, the source URL and the capability first.")
+            )
+            return
+        params = {k: v for k, v in values.items() if v and k != "expectedSha256"}
+        params.update(conversion=pending["id"], store=pending["store"])
+        source = str(pending["source"])
+
+        def done(reply: Any, _b: bytes | None) -> None:
+            text = import_outcome({"status": json.dumps(reply)})
+            self.import_result.setText(text)
+            results = reply.get("results") if isinstance(reply, dict) else None
+            status = results[0].get("status") if isinstance(results, list) and results else None
+            if status not in ("installed", "alreadyPresent"):
+                return
+            self._end_conversion()
+            self.run_installed()
+            if not self._keep_original(source):
+                try:
+                    os.remove(source)
+                except OSError as exc:
+                    self.import_result.setText(str(exc))
+
+        self.engine.execute_human("models.convert.approve", params, on_reply=done, on_error=self.import_result.setText)
+
+    def run_convert_discard(self) -> None:
+        pending = self._conversion
+        if pending is None or "id" not in pending:
+            return
+
+        def done(_r: Any, _b: bytes | None) -> None:
+            self._end_conversion()
+            self.import_result.setText(tr("Converted file discarded."))
+
+        self.engine.execute(
+            "models.convert.discard",
+            {"conversion": pending["id"], "store": pending["store"]},
+            on_reply=done,
             on_error=self._failed,
         )
 
@@ -1004,6 +1135,7 @@ class ModelManagerDialog(QDialog):
     def _got_downloads(self, reply: Any, _blob: bytes | None) -> None:
         jobs = [j for j in (reply if isinstance(reply, list) else []) if isinstance(j, dict)]
         self._follow_import(jobs)
+        self._follow_convert(jobs)
         self._downloads = [j for j in jobs if str(j.get("label", "")).startswith(DOWNLOAD_PREFIX)]
         keep = self.download_list.currentRow()
         self.download_list.clear()

@@ -5403,3 +5403,16 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Story	Історія
 	Open…	Відкрити…
 	Add…	Додати…
+	Conversion failed: {why}	Перетворення не вдалося: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Перетворено тензорів: {count}. Перевірте поля, потім установіть результат.
+	Written separately (shared before): {names}	Записано окремо (раніше спільні): {names}
+	Left out: {names}	Пропущено: {names}
+	Convert pickle to safetensors	Перетворити pickle на safetensors
+	Install converted model	Установити перетворену модель
+	Discard converted file	Відкинути перетворений файл
+	Choose the file and the store first.	Спершу виберіть файл і сховище.
+	Scanning and converting the file…	Перевірка та перетворення файлу…
+	Keep the original file {path}?	Зберегти вихідний файл {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Спершу заповніть id, ревізію, родину, вихідний URL і можливість.
+	Converted file discarded.	Перетворений файл відкинуто.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Скіл — це недовірений текст і код. CFA4 ніколи його не запускає. Це рішення ухвалюєш лише ти, і воно записується в журнал аудиту.

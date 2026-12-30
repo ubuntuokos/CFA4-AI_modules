@@ -101,6 +101,9 @@ pub enum Refusal {
     ScannerMissing,
     /// The scanner does not cover the format or failed: unverified files are not activated.
     NotScanned,
+    /// Pickle weights are never installed, even when the scan is clean (D23): loading them can run
+    /// code. Convert them to safetensors and install the result.
+    NeedsConversion,
 }
 
 /// What an import ended in.
@@ -231,6 +234,11 @@ pub fn import_staged(
         }
     }
 
+    // D23: whatever the scan said, pickle weights go through the converter
+    if format == ModelFormat::Pickle {
+        return refuse(Refusal::NeedsConversion, Some(v));
+    }
+
     Ok(match loc.promote(staged_name, &sha256)? {
         Promoted::Stored(path) => ImportOutcome::Installed { path, verification: v },
         Promoted::AlreadyPresent(path) => ImportOutcome::AlreadyPresent { path, verification: v },
@@ -352,12 +360,13 @@ mod tests {
     }
 
     #[test]
-    fn clean_scan_installs() {
+    fn a_clean_scan_still_does_not_install_pickle() {
         let d = pickle_bytes();
         let loc = setup("m.pt", &d);
         let a = art("m.pt", &d, ModelFormat::Pickle);
         let out = import_staged(&loc, "m.pt", &id(), &a, Some(&Fixed(ScanOutcome::Clean)), &[]).unwrap();
-        assert!(matches!(out, ImportOutcome::Installed { .. }));
+        assert!(matches!(out, ImportOutcome::Refused { reason: Refusal::NeedsConversion, .. }));
+        assert!(!loc.store_path(&a.sha256).exists());
     }
 
     #[test]
@@ -395,13 +404,13 @@ mod tests {
     }
 
     #[test]
-    fn override_for_this_model_hash_and_findings_installs_and_is_recorded() {
+    fn an_override_is_recorded_but_pickle_still_needs_conversion() {
         let d = pickle_bytes();
         let loc = setup("m.pt", &d);
         let a = art("m.pt", &d, ModelFormat::Pickle);
         let ov = ScanOverride { model: id(), sha256: a.sha256.clone(), finding_ids: vec!["F1".into()], confirmed_at_unix: 42 };
         let out = import_staged(&loc, "m.pt", &id(), &a, Some(&Fixed(issues())), std::slice::from_ref(&ov)).unwrap();
-        let ImportOutcome::Installed { verification, .. } = out else { panic!("not installed") };
+        let ImportOutcome::Refused { reason: Refusal::NeedsConversion, verification: Some(verification) } = out else { panic!("{out:?}") };
         assert_eq!(verification.overridden, Some(ov));
     }
 

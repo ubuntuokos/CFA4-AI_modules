@@ -5427,3 +5427,16 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} aus {target}
 	Story	Geschichte
 	Open…	Öffnen…
 	Add…	Hinzufügen…
+	Conversion failed: {why}	Konvertierung fehlgeschlagen: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} Tensoren konvertiert. Prüfe die Felder und installiere dann das Ergebnis.
+	Written separately (shared before): {names}	Separat geschrieben (vorher geteilt): {names}
+	Left out: {names}	Weggelassen: {names}
+	Convert pickle to safetensors	Pickle in Safetensors konvertieren
+	Install converted model	Konvertiertes Modell installieren
+	Discard converted file	Konvertierte Datei verwerfen
+	Choose the file and the store first.	Wähle zuerst die Datei und den Speicher.
+	Scanning and converting the file…	Datei wird geprüft und konvertiert…
+	Keep the original file {path}?	Originaldatei {path} behalten?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Fülle zuerst ID, Revision, Familie, Quell-URL und Fähigkeit aus.
+	Converted file discarded.	Konvertierte Datei verworfen.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Ein Skill ist nicht vertrauenswürdiger Text und Code. CFA4 führt ihn nie aus. Diese Entscheidung liegt allein bei dir und wird im Audit-Protokoll festgehalten.

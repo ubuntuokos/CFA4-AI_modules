@@ -5419,3 +5419,16 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	Story	Historie
 	Open…	Åbn…
 	Add…	Tilføj…
+	Conversion failed: {why}	Konverteringen mislykkedes: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensorer konverteret. Kontrollér felterne, og installér derefter resultatet.
+	Written separately (shared before): {names}	Skrevet separat (delt før): {names}
+	Left out: {names}	Udeladt: {names}
+	Convert pickle to safetensors	Konvertér pickle til safetensors
+	Install converted model	Installér den konverterede model
+	Discard converted file	Kassér den konverterede fil
+	Choose the file and the store first.	Vælg først filen og lageret.
+	Scanning and converting the file…	Scanner og konverterer filen…
+	Keep the original file {path}?	Beholde originalfilen {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Udfyld først id, revision, familie, kilde-URL og funktion.
+	Converted file discarded.	Den konverterede fil er kasseret.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	En skill er upålidelig tekst og kode. CFA4 kører den aldrig. Denne beslutning er alene din og skrives i revisionsloggen.

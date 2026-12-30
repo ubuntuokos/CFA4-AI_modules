@@ -5429,3 +5429,16 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Story	ストーリー
 	Open…	開く…
 	Add…	追加…
+	Conversion failed: {why}	変換に失敗しました: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} 個のテンソルを変換しました。項目を確認してから、結果をインストールしてください。
+	Written separately (shared before): {names}	別々に書き出したもの (以前は共有): {names}
+	Left out: {names}	除外したもの: {names}
+	Convert pickle to safetensors	pickle を safetensors に変換
+	Install converted model	変換したモデルをインストール
+	Discard converted file	変換したファイルを破棄
+	Choose the file and the store first.	先にファイルと保存先を選んでください。
+	Scanning and converting the file…	ファイルをスキャンして変換しています…
+	Keep the original file {path}?	元のファイル {path} を残しますか?
+	Fill in the id, the revision, the family, the source URL and the capability first.	先に ID、リビジョン、ファミリー、ソース URL、機能を入力してください。
+	Converted file discarded.	変換したファイルを破棄しました。
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	スキルは信頼できないテキストとコードです。CFA4 がそれを実行することはありません。この決定はあなただけのものであり、監査ログに記録されます。

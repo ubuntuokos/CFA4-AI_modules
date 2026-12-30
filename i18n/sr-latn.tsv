@@ -5419,3 +5419,16 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Story	Priča
 	Open…	Otvori…
 	Add…	Dodaj…
+	Conversion failed: {why}	Konverzija nije uspela: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Konvertovano tenzora: {count}. Proveri polja pa instaliraj rezultat.
+	Written separately (shared before): {names}	Zapisano zasebno (ranije deljeno): {names}
+	Left out: {names}	Izostavljeno: {names}
+	Convert pickle to safetensors	Konvertuj pickle u safetensors
+	Install converted model	Instaliraj konvertovani model
+	Discard converted file	Odbaci konvertovanu datoteku
+	Choose the file and the store first.	Prvo izaberi datoteku i skladište.
+	Scanning and converting the file…	Skeniranje i konvertovanje datoteke…
+	Keep the original file {path}?	Zadržati originalnu datoteku {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Prvo popuni id, reviziju, porodicu, izvorni URL i mogućnost.
+	Converted file discarded.	Konvertovana datoteka je odbačena.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill je nepouzdan tekst i kod. CFA4 ga nikada ne izvršava. Ova odluka je isključivo tvoja i upisuje se u revizijski dnevnik.

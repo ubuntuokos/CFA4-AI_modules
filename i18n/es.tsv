@@ -5427,3 +5427,16 @@ export.summary	Medium	Media
 	Story	Historia
 	Open…	Abrir…
 	Add…	Añadir…
+	Conversion failed: {why}	Falló la conversión: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Se convirtieron {count} tensores. Revisa los campos y luego instala el resultado.
+	Written separately (shared before): {names}	Escritos por separado (antes compartidos): {names}
+	Left out: {names}	Omitidos: {names}
+	Convert pickle to safetensors	Convertir pickle a safetensors
+	Install converted model	Instalar el modelo convertido
+	Discard converted file	Descartar el archivo convertido
+	Choose the file and the store first.	Elige primero el archivo y el almacén.
+	Scanning and converting the file…	Analizando y convirtiendo el archivo…
+	Keep the original file {path}?	¿Conservar el archivo original {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Rellena primero el id, la revisión, la familia, la URL de origen y la capacidad.
+	Converted file discarded.	Archivo convertido descartado.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Un skill es texto y código no fiable. CFA4 nunca lo ejecuta. Esta decisión es solo tuya y queda registrada en el registro de auditoría.

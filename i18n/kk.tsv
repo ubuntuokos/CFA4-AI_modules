@@ -5419,3 +5419,16 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Story	Оқиға
 	Open…	Ашу…
 	Add…	Қосу…
+	Conversion failed: {why}	Түрлендіру сәтсіз аяқталды: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} тензор түрлендірілді. Өрістерді тексеріп, содан кейін нәтижені орнатыңыз.
+	Written separately (shared before): {names}	Бөлек жазылды (бұрын ортақ болған): {names}
+	Left out: {names}	Тасталды: {names}
+	Convert pickle to safetensors	pickle пішімін safetensors пішіміне түрлендіру
+	Install converted model	Түрлендірілген модельді орнату
+	Discard converted file	Түрлендірілген файлды қайтармау
+	Choose the file and the store first.	Алдымен файл мен қоймаңызды таңдаңыз.
+	Scanning and converting the file…	Файл сканерленіп, түрлендіріліп жатыр…
+	Keep the original file {path}?	Түпнұсқа файлды {path} сақтау керек пе?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Алдымен id, нұсқа, отбасы, дереккөз URL мекенжайы және мүмкіндікті толтырыңыз.
+	Converted file discarded.	Түрлендірілген файл қайтарылмады.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Скилл — сенімсіз мәтін және код. CFA4 оны ешқашан орындамайды. Бұл шешім тек сенікі және аудит журналына жазылады.

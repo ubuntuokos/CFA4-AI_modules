@@ -5423,3 +5423,16 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Story	కథ
 	Open…	తెరవండి…
 	Add…	జోడించండి…
+	Conversion failed: {why}	మార్పిడి విఫలమైంది: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} టెన్సర్లు మార్చబడ్డాయి. ఫీల్డ్‌లను తనిఖీ చేసి, ఆపై ఫలితాన్ని ఇన్‌స్టాల్ చేయండి.
+	Written separately (shared before): {names}	వేరుగా రాయబడ్డాయి (ముందు పంచుకున్నవి): {names}
+	Left out: {names}	వదిలివేయబడ్డాయి: {names}
+	Convert pickle to safetensors	pickle ను safetensors గా మార్చు
+	Install converted model	మార్చిన మోడల్‌ను ఇన్‌స్టాల్ చేయి
+	Discard converted file	మార్చిన ఫైల్‌ను విస్మరించు
+	Choose the file and the store first.	ముందుగా ఫైల్‌ను మరియు స్టోర్‌ను ఎంచుకోండి.
+	Scanning and converting the file…	ఫైల్‌ను స్కాన్ చేసి మారుస్తోంది…
+	Keep the original file {path}?	అసలు ఫైల్ {path} ను ఉంచాలా?
+	Fill in the id, the revision, the family, the source URL and the capability first.	ముందుగా id, రివిజన్, కుటుంబం, మూల URL మరియు సామర్థ్యాన్ని నింపండి.
+	Converted file discarded.	మార్చిన ఫైల్ విస్మరించబడింది.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	స్కిల్ అనేది విశ్వసించలేని టెక్స్ట్ మరియు కోడ్. CFA4 దానిని ఎప్పుడూ అమలు చేయదు. ఈ నిర్ణయం పూర్తిగా మీదే, మరియు ఇది ఆడిట్ లాగ్‌లో నమోదు అవుతుంది.

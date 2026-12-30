@@ -590,3 +590,22 @@ def test_an_unlabelled_model_has_no_warning_and_only_the_user_sets_the_label(app
     QTest.keyClick(d.behaviour_set, QtCore.Qt.Key.Key_Space)
     assert w.engine.human == [("models.behaviour.set", {"model": "org/m", "revision": "v1", "behaviour": "low_restriction"})]
     assert "does not filter" in d.content_rules.text()
+
+
+def test_a_conversion_is_installed_only_by_the_users_button(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    w = FakeWindow()
+    w.engine.stores = [{"index": 0, "root": "/a"}]
+    d = ModelManagerDialog(w, w)
+    d.import_path.setText("/models/m.pt")
+    for key, value in (("id", "test/m"), ("revision", "v1"), ("family", "f"), ("sourceUrl", "u"), ("capability", "c")):
+        d.import_fields[key].setText(value)
+    assert not d.convert_approve.isEnabled() and d.convert_approve.objectName() == ""
+    d._convert_job = 7
+    d._conversion = {"store": 0, "source": "/models/m.pt"}
+    status = '{"conversion": "convert-1", "tensors": 2, "shared": ["b"], "dropped": []}'
+    d._follow_convert([{"id": 7, "finished": True, "status": status}])
+    assert d.convert_approve.isEnabled() and "2" in d.import_result.text()
+    monkeypatch.setattr(d, "_keep_original", lambda _p: True)
+    d.run_convert_approve()
+    assert any(c[0] == "models.convert.approve" and c[1]["conversion"] == "convert-1" for c in w.engine.human)
+    assert not any(c[0] == "models.convert.approve" for c in w.engine.calls)

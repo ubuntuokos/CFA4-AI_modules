@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
 
 from ...i18n import tr
 from . import program
+from .timeline import place_on_timeline
 
 SUFFIX = ".cfamusic"
 # The seven ways to start a music project (CFA4-MUSIC-COMPOSITION-001 2.1).
@@ -55,6 +57,10 @@ KINDS = {
     ".xml": "music_xml",
     ".abc": "abc",
 }
+
+
+def _kind(name: str) -> str:
+    return KINDS.get(Path(name).suffix.lower(), "audio")
 
 
 class NewProjectDialog(QDialog):
@@ -100,6 +106,7 @@ class MusicPanel(QWidget):
         self.save_button = self._button("music.save", "Save as New Version", self.save_version)
         self.import_button = self._button("music.import", "Import File…", self._choose_import)
         self.export_button = self._button("music.export", "Export File…", self._choose_export)
+        self.video_button = self._button("music.video", "Add to Video…", self._choose_video)
 
         top = QHBoxLayout()
         top.addWidget(self.new_button)
@@ -113,6 +120,7 @@ class MusicPanel(QWidget):
         files = QHBoxLayout()
         files.addWidget(self.import_button)
         files.addWidget(self.export_button)
+        files.addWidget(self.video_button)
         layout = QVBoxLayout(self)
         layout.addLayout(top)
         layout.addWidget(self.name)
@@ -139,7 +147,9 @@ class MusicPanel(QWidget):
         self.open_button.setEnabled(ready)
         for widget in (self.version, self.save_button, self.import_button):
             widget.setEnabled(opened)
-        self.export_button.setEnabled(opened and self.assets.currentItem() is not None)
+        item = self.assets.currentItem()
+        self.export_button.setEnabled(opened and item is not None)
+        self.video_button.setEnabled(opened and item is not None and _kind(item.text()) == "audio")
 
     def new_project(self) -> None:
         if self.busy:
@@ -192,7 +202,7 @@ class MusicPanel(QWidget):
     def import_file(self, source: Path) -> None:
         if self.path is None:
             return
-        kind = KINDS.get(source.suffix.lower(), "audio")
+        kind = _kind(source.name)
         self._run(self.path, ["import", "--kind", kind, str(self.path), str(source)])
 
     def _choose_export(self) -> None:
@@ -201,7 +211,7 @@ class MusicPanel(QWidget):
             return
         name = Path(item.text()).name
         filters: dict[str, str | None] = {f"{tr('Original file')} (*)": None}
-        if KINDS.get(Path(name).suffix.lower(), "audio") == "audio":
+        if _kind(name) == "audio":
             filters["WAV 24 bit (*.wav)"] = "wav"
             filters["FLAC 24 bit (*.flac)"] = "flac"
         path, chosen = QFileDialog.getSaveFileName(self, tr("Export File…"), name, ";;".join(filters))
@@ -215,16 +225,41 @@ class MusicPanel(QWidget):
                 return
         self.export_file(Path(path), form)
 
-    def export_file(self, target: Path, form: str | None = None) -> None:
+    def _choose_video(self) -> None:
+        item = self.assets.currentItem()
+        if item is None or self.path is None:
+            return
+        default = self.path.with_name(f"{self.path.stem}-{Path(item.text()).stem}.wav")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Add to Video…"), str(default), "WAV 24 bit (*.wav)")
+        if not path:
+            return
+        if Path(path).suffix.lower() != ".wav":
+            path += ".wav"
+            if Path(path).exists():  # the dialog asked about another name
+                self.host.log(tr("The file already exists.") + " " + path, error=True)
+                return
+        self.add_to_video(Path(path))
+
+    def add_to_video(self, wav: Path) -> None:
+        """Write the chosen audio as WAV, import it and place it at the playhead on a new audio
+        track. The music project itself does not change and does not depend on the video."""
+        self.export_file(wav, "wav", then=lambda: place_on_timeline(self.host, wav.resolve(), self._placed))
+
+    def _placed(self, error: str) -> None:
+        self.busy = False
+        self.host.log(error or tr("Added to the timeline on a new audio track."), error=bool(error))
+        self._enable()
+
+    def export_file(self, target: Path, form: str | None = None, then: Callable[[], None] | None = None) -> None:
         """The stored file unchanged, or (``form``) converted to 24 bit ``wav`` or ``flac``."""
         item = self.assets.currentItem()
         if self.path is None or item is None:
             return
         asset = str(item.data(Qt.ItemDataRole.UserRole))
         convert = ["--format", form] if form else []
-        self._run(self.path, ["export", "--asset", asset, *convert, str(self.path), str(target)])
+        self._run(self.path, ["export", "--asset", asset, *convert, str(self.path), str(target)], then=then)
 
-    def _run(self, path: Path, args: list[str], stdin: str = "") -> None:
+    def _run(self, path: Path, args: list[str], stdin: str = "", then: Callable[[], None] | None = None) -> None:
         if self.busy:
             return
         self.busy = True
@@ -234,6 +269,10 @@ class MusicPanel(QWidget):
             self.busy = False
             self.path = path
             self._show(project)
+            if then is not None:
+                self.busy = True  # until ``then`` reports back
+                self._enable()
+                then()
 
         def failed(message: str) -> None:
             self.busy = False

@@ -54,3 +54,30 @@ def test_the_install_texts_are_translated_with_the_same_placeholders(code: str) 
         translated = contextual.get(("skills.install", english))
         assert translated, key
         assert sorted(holders.findall(translated)) == sorted(holders.findall(english)), key
+
+
+def _panel_literals() -> list[str]:
+    """Every text the Skill Manager window marks for translation: ``tr("…")`` and ``N_("…")``."""
+    import ast
+
+    tree = ast.parse((ROOT / "python" / "cfa4_qt" / "panels" / "skills.py").read_text(encoding="utf-8"))
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("tr", "N_") and node.args:
+            arg = node.args[0]
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                found.add(arg.value)
+    return sorted(found)
+
+
+def test_the_panel_texts_are_found() -> None:
+    literals = _panel_literals()
+    assert len(literals) >= 40 and "Skill Manager" in literals and "Activate…" in literals
+    assert any(text.startswith("A skill is untrusted text and code.") for text in literals)
+
+
+@pytest.mark.parametrize("code", REQUIRED)
+def test_every_panel_text_is_translated(code: str) -> None:
+    """NY-S3 / plan 14.5/1: the Skill Manager's own texts exist in hu and es (the other catalogs are held by test_qt_translations.py)."""
+    plain, _ = _catalog(code)
+    assert [text for text in _panel_literals() if text not in plain] == []

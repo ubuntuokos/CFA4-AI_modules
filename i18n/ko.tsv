@@ -5414,3 +5414,16 @@ skills.install	Removed the skill {name} from {target}.	스킬 {name}을(를) {ta
 	Story	이야기
 	Open…	열기…
 	Add…	추가…
+	Conversion failed: {why}	변환하지 못했습니다: {why}
+	Converted {count} tensors. Check the fields, then install the result.	텐서 {count}개를 변환했습니다. 항목을 확인한 뒤 결과를 설치하세요.
+	Written separately (shared before): {names}	따로 기록됨 (이전에는 공유): {names}
+	Left out: {names}	제외됨: {names}
+	Convert pickle to safetensors	pickle을 safetensors로 변환
+	Install converted model	변환된 모델 설치
+	Discard converted file	변환된 파일 버리기
+	Choose the file and the store first.	먼저 파일과 저장소를 선택하세요.
+	Scanning and converting the file…	파일을 검사하고 변환하는 중…
+	Keep the original file {path}?	원본 파일 {path}을(를) 유지할까요?
+	Fill in the id, the revision, the family, the source URL and the capability first.	먼저 ID, 리비전, 계열, 소스 URL, 기능을 입력하세요.
+	Converted file discarded.	변환된 파일을 버렸습니다.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	스킬은 신뢰할 수 없는 텍스트와 코드입니다. CFA4는 이를 절대 실행하지 않습니다. 이 결정은 오직 당신의 몫이며 감사 로그에 기록됩니다.

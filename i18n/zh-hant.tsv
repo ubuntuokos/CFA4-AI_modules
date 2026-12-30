@@ -5416,3 +5416,16 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Story	故事
 	Open…	開啟…
 	Add…	新增…
+	Conversion failed: {why}	轉換失敗:{why}
+	Converted {count} tensors. Check the fields, then install the result.	已轉換 {count} 個張量。請檢查各欄位,然後安裝結果。
+	Written separately (shared before): {names}	另外寫出(先前共用):{names}
+	Left out: {names}	已略過:{names}
+	Convert pickle to safetensors	將 pickle 轉換為 safetensors
+	Install converted model	安裝轉換後的模型
+	Discard converted file	捨棄轉換後的檔案
+	Choose the file and the store first.	請先選擇檔案和儲存位置。
+	Scanning and converting the file…	正在掃描並轉換檔案…
+	Keep the original file {path}?	保留原始檔案 {path} 嗎?
+	Fill in the id, the revision, the family, the source URL and the capability first.	請先填寫 ID、修訂版本、系列、來源 URL 和能力。
+	Converted file discarded.	已捨棄轉換後的檔案。
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	技能是不受信任的文字與程式碼。CFA4 絕不會執行它。這項決定完全由你做出，並會寫入稽核記錄。
