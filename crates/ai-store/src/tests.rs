@@ -17,7 +17,17 @@ fn uuid(n: u32) -> String {
 }
 
 fn artifact(sha: &str, name: &str) -> Artifact {
-    Artifact { sha256: sha.into(), file_name: name.into(), format: "onnx".into(), size_bytes: 10, precision: Some("fp16".into()), quantization: None }
+    Artifact {
+        sha256: sha.into(),
+        file_name: name.into(),
+        format: "onnx".into(),
+        size_bytes: 10,
+        precision: Some("fp16".into()),
+        quantization: None,
+        role: None,
+        shard_no: None,
+        inspection: None,
+    }
 }
 
 fn model(n: u32, key: &str, files: Vec<Artifact>) -> NewModel {
@@ -163,6 +173,8 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    assert_eq!(count(&store, tables).await, 26);
+    assert_eq!(store.rollback("ai").await.expect("down to v12"), Some(13));
     assert_eq!(count(&store, tables).await, 25);
     assert_eq!(store.rollback("ai").await.expect("down to v11"), Some(12));
     assert_eq!(count(&store, tables).await, 23);
@@ -202,10 +214,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 9),
             ("ai".to_owned(), 10),
             ("ai".to_owned(), 11),
-            ("ai".to_owned(), 12)
+            ("ai".to_owned(), 12),
+            ("ai".to_owned(), 13)
         ]
     );
-    assert_eq!(count(&store, tables).await, 25);
+    assert_eq!(count(&store, tables).await, 26);
 }
 
 #[tokio::test]
@@ -1299,4 +1312,45 @@ async fn a_lost_report_is_reconciled_from_the_task_once() {
     let outcomes = ai.decision_outcomes("new").await.expect("outcomes");
     assert_eq!((outcomes[0].status, outcomes[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("UNREPORTED")));
     assert!(ai.decision_outcomes("old").await.expect("outcomes").is_empty(), "the abandoned plan was never run");
+}
+
+#[tokio::test]
+async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let in_folder =
+        |name: &str| Artifact { role: Some("config".into()), shard_no: None, inspection: Some(serde_json::json!({"schema": 1})), ..artifact(SHA_A, name) };
+    let package = model(90, "test/sharded", vec![in_folder("a/config.json"), in_folder("b/config.json")]);
+    ai.put_model(&package).await.expect("two identical files");
+    let read = ai.model_by_key("test/sharded").await.expect("read").expect("there");
+    assert_eq!(read.model.artifacts, package.artifacts);
+
+    for bad in [
+        vec![in_folder("a/config.json"), in_folder("a/config.json")],
+        vec![in_folder("../config.json")],
+        vec![Artifact { role: Some("code".into()), ..in_folder("x.json") }],
+        vec![Artifact { shard_no: Some(-1), ..in_folder("x.json") }],
+        vec![Artifact { inspection: Some(serde_json::json!("x".repeat(70_000))), ..in_folder("x.json") }],
+    ] {
+        assert!(ai.put_model(&model(91, "test/bad", bad)).await.is_err());
+    }
+
+    let from = Lineage {
+        parent_key: "test/base".into(),
+        parent_package: Some(SHA_A.into()),
+        relation: "adapter_of".into(),
+        tool: "peft".into(),
+        tool_version: "1".into(),
+        params: serde_json::json!({"r": 8}),
+    };
+    assert!(ai.add_lineage("test/sharded", &from).await.expect("kept"));
+    assert!(ai.add_lineage("test/sharded", &from).await.expect("once"));
+    assert!(!ai.add_lineage("test/unknown", &from).await.expect("unknown model"));
+    assert!(ai.add_lineage("test/sharded", &Lineage { relation: "copied".into(), ..from.clone() }).await.is_err());
+    // the parent was never stored: the row names it all the same
+    assert_eq!(ai.lineage("test/sharded").await.expect("read"), vec![from]);
+
+    let err = store.rollback("ai").await;
+    assert!(err.is_err(), "the old key cannot hold two files with one hash");
+    assert_eq!(ai.model_by_key("test/sharded").await.expect("read").expect("there").model.artifacts.len(), 2);
 }

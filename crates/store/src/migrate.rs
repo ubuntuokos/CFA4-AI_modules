@@ -839,6 +839,44 @@ DROP TABLE ai.decision_outcome;
 DROP FUNCTION ai.decision_outcome_append_only();
 "#,
     },
+    Step {
+        version: 13,
+        // CFA4-MODEL-MANAGER-001 1.5 15.3/I (ST-3): a model of several files. An artifact is one file by its
+        // relative path (two folders may hold identical bytes), with its role, shard number and what the
+        // inspection read. `ai.verification.verdict` is the verdict of 14.1. `ai.model_lineage` keeps what a
+        // model was made from; it names the parent by key, without a foreign key, so it outlives the parent.
+        up: r#"
+ALTER TABLE ai.model_artifact
+    ADD COLUMN role text CHECK (role IN ('weights', 'index', 'config', 'tokenizer', 'adapter', 'other_data')),
+    ADD COLUMN shard_no integer CHECK (shard_no >= 0),
+    ADD COLUMN inspection jsonb CHECK (octet_length(inspection::text) <= 65536),
+    DROP CONSTRAINT model_artifact_pkey,
+    ADD PRIMARY KEY (model_id, file_name);
+ALTER TABLE ai.verification
+    ADD COLUMN verdict text CHECK (verdict IN ('clean', 'suspicious', 'incomplete', 'malicious', 'error'));
+CREATE TABLE ai.model_lineage (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    model_id uuid NOT NULL REFERENCES ai.model (id) ON DELETE CASCADE,
+    parent_key text NOT NULL CHECK (length(parent_key) BETWEEN 1 AND 257),
+    parent_package text CHECK (parent_package ~ '^[0-9a-f]{64}$'),
+    relation text NOT NULL CHECK (relation IN ('adapter_of', 'converted_from', 'merged_from', 'quantized_from')),
+    tool text NOT NULL DEFAULT '' CHECK (length(tool) <= 128),
+    tool_version text NOT NULL DEFAULT '' CHECK (length(tool_version) <= 128),
+    params jsonb NOT NULL DEFAULT '{}' CHECK (octet_length(params::text) <= 65536),
+    at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (model_id, parent_key, relation)
+);
+"#,
+        // Fails (and so rolls back) when a model holds two files with the same hash: the old key cannot hold both.
+        down: r#"
+ALTER TABLE ai.model_artifact
+    DROP CONSTRAINT model_artifact_pkey,
+    ADD PRIMARY KEY (model_id, sha256);
+DROP TABLE ai.model_lineage;
+ALTER TABLE ai.verification DROP COLUMN verdict;
+ALTER TABLE ai.model_artifact DROP COLUMN role, DROP COLUMN shard_no, DROP COLUMN inspection;
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {
