@@ -125,6 +125,8 @@ fn loudness_of_an_imported_file_is_measured() {
     let lufs = reply["loudness"]["integratedLufs"].as_f64().unwrap();
     assert!((lufs + 20.0).abs() < 0.2, "{lufs}");
     assert!((reply["loudness"]["truePeakDbtp"].as_f64().unwrap() + 20.0).abs() < 0.2);
+    // Two seconds are too short for a loudness range.
+    assert!(reply["loudness"]["loudnessRangeLu"].is_null(), "{reply}");
     assert_eq!(std::fs::read(&package).unwrap(), before);
     assert_eq!(run(&["loudness", "--asset", "0000", text(&package)], "").0, Some(1));
 }
