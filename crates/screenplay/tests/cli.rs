@@ -121,3 +121,22 @@ fn text_export_uses_the_screenplay_layout() {
     );
     assert_eq!(out, expected);
 }
+
+#[test]
+fn story_development_is_kept_and_its_loss_reported() {
+    let (made, _) = run(&["new", "--story-id", "s"], b"");
+    let request =
+        serde_json::json!({"base": made["document"], "development": {"logline": "Egy sor.\nMég egy.", "notes": [{"kind": "ENDING", "title": "Másik vég"}]}});
+    let (developed, code) = run(&["develop"], request.to_string().as_bytes());
+    assert_eq!(code, 0, "{developed}");
+    assert_eq!(developed["document"]["revision"], 2);
+    let doc = developed["document"].to_string();
+    let (refused, code) = run(&["export", "--format", "fountain"], doc.as_bytes());
+    assert_eq!((code, refused["error"]["code"].as_str()), (1, Some("FIDELITY")));
+    // Editing the script keeps it.
+    let request = serde_json::json!({"base": developed["document"], "fountain": "INT. A - DAY\n"});
+    let (revised, _) = run(&["revise"], request.to_string().as_bytes());
+    assert_eq!(revised["document"]["development"]["logline"], "Egy sor.\nMég egy.");
+    let request = serde_json::json!({"base": made["document"], "development": {"notes": [{"kind": "ACT", "title": " "}]}});
+    assert_eq!(run(&["develop"], request.to_string().as_bytes()).1, 1);
+}

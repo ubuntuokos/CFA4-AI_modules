@@ -15,11 +15,13 @@
 //! missing; then runnable now, waiting, needs approval; then validated before not; then by name.
 //! A pin that cannot run is never replaced by another implementation.
 
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use async_trait::async_trait;
 use cfa4_ai_jobs::AiJobsError;
 use cfa4_ai_jobs::prepare::{ModelCheckPort, ModelExpectation, Preparation, RouteChoice, RoutePort, prepare_model};
+use cfa4_ai_models::Behaviour;
 use cfa4_tasks::plan::{Decision, ExecutionPath, Job, Provider, Tolerance, plan};
 use cfa4_tasks::{Class, Manager, Monitor, RamProfile, Snapshot};
 use serde::Serialize;
@@ -30,7 +32,7 @@ use crate::manifest::{InstalledManifest, WorkerManifest};
 /// Version of the decision record's shape.
 pub const RECORD_SCHEMA_VERSION: u32 = 1;
 /// Version of the ordering and filtering rules.
-pub const POLICY_VERSION: u32 = 1;
+pub const POLICY_VERSION: u32 = 2;
 /// Largest decision record (the `route_decision` bound of `cfa4-ai-jobs`).
 pub const MAX_RECORD_BYTES: usize = 64 * 1024;
 /// Most paths of one manifest the planner is given.
@@ -72,11 +74,24 @@ pub struct RouteRequest {
     pub excluded: Vec<String>,
     /// The implementation that has just failed: another one then needs approval (AC-35).
     pub failed: Option<String>,
+    /// The claimed behaviour per weights SHA-256 (lower case); a weight not listed is `unknown`.
+    pub behaviour: BTreeMap<String, Behaviour>,
+    /// The weights of the model the user chose for this capability (`models.capability.choose`).
+    pub chosen_weights: Vec<String>,
 }
 
 impl Default for RouteRequest {
     fn default() -> Self {
-        Self { language: None, resolution: None, class: Class::Background, pinned: None, excluded: Vec::new(), failed: None }
+        Self {
+            language: None,
+            resolution: None,
+            class: Class::Background,
+            pinned: None,
+            excluded: Vec::new(),
+            failed: None,
+            behaviour: BTreeMap::new(),
+            chosen_weights: Vec::new(),
+        }
     }
 }
 
@@ -89,6 +104,7 @@ pub enum Code {
     LanguageNotCovered,
     OtherPinned,
     ModelBlocked,
+    BehaviourNeedsPin,
     ModelNeedsAcceptance,
     ModelMissing,
     NoValidatedPath,
@@ -108,6 +124,7 @@ impl Code {
             Self::LanguageNotCovered => "language_not_covered",
             Self::OtherPinned => "other_pinned",
             Self::ModelBlocked => "model_blocked",
+            Self::BehaviourNeedsPin => "behaviour_needs_pin",
             Self::ModelNeedsAcceptance => "model_needs_acceptance",
             Self::ModelMissing => "model_missing",
             Self::NoValidatedPath => "no_validated_path",
@@ -126,6 +143,7 @@ enum Model {
     Accepted,
     NeedsAcceptance,
     Missing,
+    NeedsChoice,
     Blocked,
 }
 
@@ -148,6 +166,9 @@ pub struct Candidate {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub detail: String,
     pub would_run: bool,
+    /// The claimed behaviour of the model, when one of its weights carries a label.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub behaviour: Option<Behaviour>,
 }
 
 /// The answer for one capability.
@@ -218,7 +239,16 @@ impl CapabilityRoute<'_> {
     async fn assess(&self, m: &WorkerManifest) -> (SortKey, Candidate) {
         let request = &self.request;
         let implementation = &m.capability.implementation;
-        let pinned = request.pinned.as_ref() == Some(implementation);
+        // The user's model choice pins a restricted model's implementation (4.2): without an
+        // implementation pin, nothing else is put in its place.
+        let chosen_restricted = request.chosen_weights.iter().any(|h| request.behaviour.get(h).is_some_and(|b| b.needs_choice()));
+        let uses_chosen = chosen_restricted && m.weights.iter().filter_map(weight_hash).any(|h| request.chosen_weights.contains(&h));
+        let pinned = match &request.pinned {
+            Some(name) => name == implementation,
+            None => uses_chosen,
+        };
+        let has_pin = request.pinned.is_some() || chosen_restricted;
+        let behaviour = m.weights.iter().filter_map(weight_hash).filter_map(|h| request.behaviour.get(&h).copied()).max();
         let validated = !m.paths.is_empty() && m.paths.iter().all(|p| p.get("validated").is_some_and(toml::Value::is_table));
         let excluded = request.excluded.contains(implementation);
         let uncovered = !covers(m.capability.languages.as_deref(), request.language.as_deref());
@@ -233,7 +263,8 @@ impl CapabilityRoute<'_> {
             let (machine, machine_code, machine_detail) = self.machine(m);
             let (code, detail) = match model {
                 Model::Blocked => (Code::ModelBlocked, model_detail),
-                _ if request.pinned.is_some() && !pinned => (Code::OtherPinned, String::new()),
+                _ if has_pin && !pinned => (Code::OtherPinned, String::new()),
+                Model::NeedsChoice => (Code::BehaviourNeedsPin, model_detail),
                 Model::Missing => (Code::ModelMissing, model_detail),
                 Model::NeedsAcceptance => (Code::ModelNeedsAcceptance, model_detail),
                 Model::Accepted => {
@@ -253,6 +284,7 @@ impl CapabilityRoute<'_> {
             code,
             detail: detail.chars().take(200).collect(),
             would_run: code == Code::Runnable,
+            behaviour,
         };
         (key, candidate)
     }
@@ -269,7 +301,10 @@ impl CapabilityRoute<'_> {
             let text = |key: &str| weight.get(key).and_then(toml::Value::as_str);
             let file = text("file").unwrap_or("");
             let format = text("format").or_else(|| file.rsplit_once('.').map(|(_, ext)| ext));
+            let restricted = weight_hash(weight)
+                .is_some_and(|h| self.request.behaviour.get(&h).is_some_and(|b| b.needs_choice()) && !self.request.chosen_weights.contains(&h));
             let found = match (text("sha256"), format) {
+                _ if restricted => (Model::NeedsChoice, file.to_owned()),
                 (Some(sha256), Some(format)) => match prepare_model(self.models, &ModelExpectation { sha256, formats: &[format] }).await {
                     Ok(Preparation::Ready { .. }) => (Model::Accepted, String::new()),
                     Ok(Preparation::NeedsAcceptance { .. }) => (Model::NeedsAcceptance, file.to_owned()),
@@ -328,6 +363,11 @@ impl RoutePort for CapabilityRoute<'_> {
             })
             .collect())
     }
+}
+
+/// The SHA-256 a manifest weight states, in lower case.
+fn weight_hash(weight: &toml::Table) -> Option<String> {
+    weight.get("sha256").and_then(toml::Value::as_str).map(str::to_ascii_lowercase)
 }
 
 /// Whether the listed tags cover the wanted one: equal, or one a subtag prefix of the other.

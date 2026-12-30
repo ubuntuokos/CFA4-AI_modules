@@ -634,6 +634,7 @@ pub(crate) fn vad_record() -> Result<ModelRecord> {
         capabilities: vec!["audio.vad".into()],
         state: ModelState::Discovered,
         vram_mib: None,
+        behaviour: None,
         ram_mib: None,
     })
 }

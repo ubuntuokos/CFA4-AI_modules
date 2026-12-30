@@ -235,6 +235,11 @@ pub struct NewModel {
     pub license: ModelLicense,
     pub vram_mib: Option<i64>,
     pub ram_mib: Option<i64>,
+    /// The claimed behaviour (one of [`BEHAVIOURS`]); `None`: the source says nothing.
+    pub behaviour: Option<String>,
+    /// Who claims it: `publisher` or `user`.
+    pub behaviour_source: Option<String>,
+    pub base_model: Option<String>,
     /// One of [`MODEL_STATES`].
     pub state: String,
     pub artifacts: Vec<Artifact>,
@@ -411,8 +416,10 @@ pub struct AiStore {
 
 const JOB_COLS: &str = "id::text AS id, task_id, capability, implementation, route_decision, preview_project_version, apply_project_version, \
      (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
+/// The claimed behaviour values (`cfa4_ai_models::Behaviour`).
+pub const BEHAVIOURS: [&str; 4] = ["unknown", "standard", "low_restriction", "refusal_modified"];
 const MODEL_COLS: &str = "id::text AS id, model_key, family, revision, source_url, source_trust, source_status, license_weights, license_dataset, license_code, \
-     license_dependencies, vram_mib, ram_mib, state, (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
+     license_dependencies, vram_mib, ram_mib, behaviour, behaviour_source, base_model, state, (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
 const ARTIFACT_COLS: &str = "sha256, file_name, format, size_bytes, precision, quantization, role, shard_no, inspection";
 const MAX_INSPECTION_BYTES: usize = 64 * 1024;
 const ROLES: [&str; 6] = ["weights", "index", "config", "tokenizer", "adapter", "other_data"];
@@ -522,6 +529,9 @@ fn model_from(row: &Row) -> Result<Model, StoreError> {
             },
             vram_mib: row.try_get("vram_mib").map_err(get)?,
             ram_mib: row.try_get("ram_mib").map_err(get)?,
+            behaviour: row.try_get("behaviour").map_err(get)?,
+            behaviour_source: row.try_get("behaviour_source").map_err(get)?,
+            base_model: row.try_get("base_model").map_err(get)?,
             state: row.try_get("state").map_err(get)?,
             artifacts: Vec::new(),
             id: id.clone(),
@@ -864,6 +874,15 @@ impl AiStore {
                 return Err(StoreError::Query { detail: "memory needs must not be negative".into() });
             }
         }
+        if let Some(v) = &new.behaviour {
+            one_of("behaviour", v, &BEHAVIOURS)?;
+        }
+        if let Some(v) = &new.behaviour_source {
+            one_of("behaviour source", v, &["publisher", "user"])?;
+        }
+        if let Some(v) = &new.base_model {
+            check_text("base model", v, 1, 128)?;
+        }
         if new.artifacts.is_empty() || new.artifacts.len() > MAX_ARTIFACTS {
             return Err(StoreError::Query { detail: format!("a model needs 1..={MAX_ARTIFACTS} files") });
         }
@@ -900,11 +919,15 @@ impl AiStore {
         let tx = client.transaction().await.map_err(cfa4_store::ext::postgres_error)?;
         let sql = format!(
             "INSERT INTO ai.model (id, model_key, family, revision, source_url, source_trust, source_status, license_weights, license_dataset, \
-             license_code, license_dependencies, vram_mib, ram_mib, state) VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
+             license_code, license_dependencies, vram_mib, ram_mib, state, behaviour, behaviour_source, base_model) \
+             VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) \
              ON CONFLICT (model_key) DO UPDATE SET family = EXCLUDED.family, revision = EXCLUDED.revision, source_url = EXCLUDED.source_url, \
              source_trust = EXCLUDED.source_trust, source_status = EXCLUDED.source_status, license_weights = EXCLUDED.license_weights, \
              license_dataset = EXCLUDED.license_dataset, license_code = EXCLUDED.license_code, license_dependencies = EXCLUDED.license_dependencies, \
-             vram_mib = EXCLUDED.vram_mib, ram_mib = EXCLUDED.ram_mib, state = EXCLUDED.state, updated_at = now() RETURNING {MODEL_COLS}"
+             vram_mib = EXCLUDED.vram_mib, ram_mib = EXCLUDED.ram_mib, state = EXCLUDED.state, updated_at = now(), \
+             behaviour = CASE WHEN ai.model.revision = EXCLUDED.revision THEN COALESCE(EXCLUDED.behaviour, ai.model.behaviour) ELSE EXCLUDED.behaviour END, \
+             behaviour_source = CASE WHEN ai.model.revision = EXCLUDED.revision THEN COALESCE(EXCLUDED.behaviour_source, ai.model.behaviour_source) ELSE EXCLUDED.behaviour_source END, \
+             base_model = CASE WHEN ai.model.revision = EXCLUDED.revision THEN COALESCE(EXCLUDED.base_model, ai.model.base_model) ELSE EXCLUDED.base_model END RETURNING {MODEL_COLS}"
         );
         // the state before this write, so that the history holds the first record and every change
         let before: Option<String> = tx
@@ -932,6 +955,9 @@ impl AiStore {
                     &new.vram_mib,
                     &new.ram_mib,
                     &new.state,
+                    &new.behaviour,
+                    &new.behaviour_source,
+                    &new.base_model,
                 ],
             )
             .await
@@ -1001,6 +1027,27 @@ impl AiStore {
         let sql = format!("SELECT {MODEL_COLS} FROM ai.model WHERE state <> 'removed' ORDER BY model_key LIMIT $1");
         let rows = client.query(&sql, &[&MAX_ROWS]).await.map_err(cfa4_store::ext::postgres_error)?;
         self.with_artifacts(&rows).await
+    }
+
+    /// Records who says how a model revision behaves. `Ok(false)`: no such model.
+    pub async fn set_model_behaviour(&self, id: &str, revision: &str, behaviour: &str, source: &str, base_model: Option<&str>) -> Result<bool, StoreError> {
+        check_text("model id", id, 1, 128)?;
+        check_text("revision", revision, 0, 128)?;
+        one_of("behaviour", behaviour, &BEHAVIOURS)?;
+        one_of("behaviour source", source, &["publisher", "user"])?;
+        if let Some(v) = base_model {
+            check_text("base model", v, 1, 128)?;
+        }
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let changed = client
+            .execute(
+                "UPDATE ai.model SET behaviour = $3, behaviour_source = $4, base_model = $5, updated_at = now() \
+                 WHERE (model_key = $1::text OR left(model_key, length($1::text) + 1) = $1::text || '@') AND revision = $2",
+                &[&id, &revision, &behaviour, &source, &base_model],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(changed > 0)
     }
 
     /// Adds a model **revision** as its own row: the key becomes `<id>@<revision>` ([`store_key`]),

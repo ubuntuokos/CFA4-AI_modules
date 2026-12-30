@@ -10,6 +10,7 @@
 //! cfa4-screenplay index                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay move-scene --scene-id ID --by N   (stdin: CFA4 JSON)
 //! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
+//! cfa4-screenplay develop   (stdin: {"base": CFA4 JSON, "development": {...}})
 //! cfa4-screenplay fork   --branch-id NAME                          (stdin: CFA4 JSON)
 //! ```
 //!
@@ -18,9 +19,11 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
 
+use serde::Deserialize;
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
+use cfa4_screenplay::development::{self, Development};
 use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, edit, fdx, fountain, index, json, text};
 use serde_json::{Value, json as object};
 
@@ -37,7 +40,8 @@ struct Args {
 }
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut args = Args { command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, revise or fork")?, ..Args::default() };
+    let mut args =
+        Args { command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, revise, develop or fork")?, ..Args::default() };
     while let Some(flag) = raw.next() {
         let mut value = || raw.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
@@ -73,6 +77,13 @@ impl From<Error> for Failure {
 struct Revise {
     base: Value,
     fountain: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Develop {
+    base: Value,
+    development: Development,
 }
 
 fn document_reply(doc: &Document) -> Result<Value, Failure> {
@@ -133,6 +144,11 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
                 map.insert("receipt".to_owned(), object!(receipt));
             }
             Ok(reply)
+        }
+        "develop" => {
+            let request: Develop = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid develop request: {e}")))?;
+            let base = json::from_str(&request.base.to_string())?;
+            document_reply(&development::set(&base, request.development)?)
         }
         "fork" => {
             let branch = args.branch_id.as_deref().ok_or_else(|| usage("fork needs --branch-id"))?;

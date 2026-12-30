@@ -168,6 +168,7 @@ pub(crate) fn package_record() -> Result<ModelRecord> {
         capabilities: vec!["audio.tts".into()],
         state: ModelState::Discovered,
         vram_mib: None,
+        behaviour: None,
         ram_mib: None,
     })
 }

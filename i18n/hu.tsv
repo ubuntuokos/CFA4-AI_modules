@@ -5424,3 +5424,14 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Shares scenes with: {list}	Közös jelenet: {list}
 	Appears at: {list}	Helyszínei: {list}
 	Who is here: {list}	Itt szerepel: {list}
+	Story	Történet
+	Logline	Logline
+	Synopsis	Szinopszis
+	Treatment	Treatment
+	Act	Felvonás
+	Plot line	Cselekményszál
+	Turning point	Fordulópont
+	Alternative ending	Alternatív befejezés
+	Kind	Fajta
+	Save story	Történet mentése
+	New note	Új jegyzet

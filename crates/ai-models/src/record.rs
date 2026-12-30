@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::behaviour::{Behaviour, BehaviourLabel};
 use crate::error::ModelError;
 use crate::format::ModelFormat;
 use crate::hash::Sha256Hex;
@@ -167,6 +168,9 @@ pub struct ModelRecord {
     pub vram_mib: Option<u64>,
     #[serde(default)]
     pub ram_mib: Option<u64>,
+    /// The claimed refusal behaviour; `None` is "unknown". Records written before the label load as such.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behaviour: Option<BehaviourLabel>,
 }
 
 impl ModelRecord {
@@ -187,6 +191,11 @@ impl ModelRecord {
             check_text("capability", c, 64, |c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))?;
         }
         Ok(())
+    }
+
+    /// The claimed behaviour, `unknown` without a label.
+    pub fn claimed_behaviour(&self) -> Behaviour {
+        self.behaviour.as_ref().map_or(Behaviour::Unknown, |l| l.behaviour)
     }
 
     /// Total bytes of all artifacts (saturating; hostile sizes cannot overflow).
@@ -225,6 +234,7 @@ pub(crate) mod tests {
             state: ModelState::Discovered,
             vram_mib: None,
             ram_mib: Some(100),
+            behaviour: None,
         }
     }
 
@@ -299,6 +309,21 @@ pub(crate) mod tests {
         assert!(serde_json::from_str::<ModelRecord>(&evil).is_err());
         let floating = j.replace("v1.0", "latest");
         assert!(serde_json::from_str::<ModelRecord>(&floating).is_err());
+    }
+
+    #[test]
+    fn a_record_without_a_label_is_unknown_and_a_label_round_trips() {
+        // LU-AC-01: a record written before the label exists still loads.
+        let old = serde_json::to_string(&sample("a/b")).unwrap();
+        assert!(!old.contains("behaviour"));
+        let back: ModelRecord = serde_json::from_str(&old).unwrap();
+        assert_eq!(back.claimed_behaviour(), Behaviour::Unknown);
+        let mut r = sample("a/b");
+        r.behaviour = Some(BehaviourLabel { behaviour: Behaviour::RefusalModified, source: crate::behaviour::ClaimSource::Publisher, base_model: None });
+        let json = serde_json::to_string(&r).unwrap();
+        assert!(json.contains("refusal_modified"));
+        assert_eq!(serde_json::from_str::<ModelRecord>(&json).unwrap(), r);
+        assert!(serde_json::from_str::<ModelRecord>(&json.replace("refusal_modified", "uncensored")).is_err());
     }
 
     #[test]
