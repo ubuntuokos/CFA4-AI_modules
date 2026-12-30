@@ -65,8 +65,8 @@ pub use registry::{EvidenceState, Health, ROLE_KIND, ResourceProfile, RoleSkill,
 pub use retry::{OperationType, RetryRequest, RetryRule, admit_retry, retry_rule};
 pub use router::{CompetencyRouter, POLICY_VERSION, RoutingPolicy, RoutingRequest, WEIGHT_LATENCY, WEIGHT_LOAD, WEIGHT_PERFORMANCE, WEIGHT_SUCCESS};
 pub use run::{
-    FailureClass, FallbackProfile, Hold, RETRY_BASE_MS, RETRY_MAX_MS, RUN_PROFILE_KIND, RUN_STATE_SCHEMA, RetryAllowance, RunProfile, RunStateDocument,
-    StartPolicy, StepProfile, retry_delay_ms,
+    ChildRef, FailureClass, FallbackProfile, Hold, MAX_SUBWORKFLOW_DEPTH, RETRY_BASE_MS, RETRY_MAX_MS, RUN_PROFILE_KIND, RUN_STATE_SCHEMA, RetryAllowance,
+    RunProfile, RunStateDocument, StartPolicy, StepProfile, retry_delay_ms,
 };
 pub use snapshot::{
     AdmissionDecision, ComputePath, ModelEligibility, PLATFORM_TARGET, PlatformSnapshot, QualityProfile, RoutingCandidate, RuntimeSnapshot, SecuritySnapshot,
