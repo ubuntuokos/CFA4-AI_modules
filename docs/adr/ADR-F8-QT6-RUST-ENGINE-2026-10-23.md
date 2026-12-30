@@ -103,14 +103,12 @@ Status as of 2026-11-08 (`main`, `docs/qt-parity.md`: 59 of 63 rows ✅, 4 🟡,
    with ffprobe → re-imported runs automated with the real engine; parity 4.2
    is still 🟡. Earlier egui success does NOT transfer to Qt6.
 7. **Packaging:** correctly package tested Qt6 runtime, licenses,
-   XDG desktop and all four Ubuntu 26.04 AMD64 formats. IN PROGRESS: the
-   .deb and the tar.gz ship the Qt GUI with Ubuntu's PySide6 as a dependency;
-   the AppImage and the Flatpak do not carry it, and the desktop entry still
-   starts egui (parity 1.10). Update 2026-11-12 (owner decision): the AppImage
-   and the Flatpak carry it (decision 2026-11-09), and the AppImage, the Flatpak
-   and the desktop entry of every package now start the Qt GUI. Update
-   2026-11-14 (owner decision, CFA4-QT6-FINISH-001 Q4.3): no package carries or
-   starts egui; `cfa4` is the Qt GUI's launcher, only `cfa4-cli` is compiled.
+   XDG desktop and the Ubuntu 26.04 AMD64 formats `.deb` and `tar.gz`
+   (owner decision 2026-12-29, `VISION.md`). IN PROGRESS: both ship the Qt GUI
+   with Ubuntu's PySide6 as a dependency, and the desktop entry starts it.
+   Update 2026-11-14 (owner decision, CFA4-QT6-FINISH-001 Q4.3): no package
+   carries or starts egui; `cfa4` is the Qt GUI's launcher, only `cfa4-cli`
+   is compiled.
 
 The remaining work (parity 1.9, 1.10, 4.2, 5.5) and the egui removal
 steps are planned in `https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-QT6-FINISH-001.md`. That plan does

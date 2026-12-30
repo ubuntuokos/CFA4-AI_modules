@@ -5411,3 +5411,11 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	The model was chosen for {capability}.	Modellen er valgt til {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 tilbyder ingen modeller, forudindstillinger eller arbejdsgange til seksuelle billeder af mindreårige, til at afklæde virkelige personer eller til intime deepfakes uden samtykke. En virkelig persons stemme eller udseende må kun kopieres med personens samtykke.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 kan ikke undersøge vægtene i en fil, du importerer, og filtrerer ikke, hvad en lokal model producerer. Du er ansvarlig for brugen og licensvilkårene.
+	Not saved automatically: use Save to review what would be lost.	Gemmes ikke automatisk: brug Gem for at gennemse, hvad der ville gå tabt.
+	Title:	Titel:
+	Version:	Version:
+	Kind	Slags
+	Lyrics:	Sangtekst:
+	Story	Historie
+	Open…	Åbn…
+	Add…	Tilføj…

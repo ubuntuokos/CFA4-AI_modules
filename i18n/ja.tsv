@@ -5421,3 +5421,11 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	The model was chosen for {capability}.	{capability} にこのモデルを選びました。
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 は、未成年者の性的な画像、実在の人物の脱衣、同意のない性的なディープフェイクを目的としたモデル、プリセット、ワークフローを提供しません。実在の人物の声や容姿は、本人の同意がある場合にのみ複製できます。
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 は読み込んだファイルの重みを検査できず、ローカルモデルの出力もフィルタリングしません。使用とライセンス条件についてはあなたが責任を負います。
+	Not saved automatically: use Save to review what would be lost.	自動保存されません。「保存」で失われる内容を確認してください。
+	Title:	タイトル:
+	Version:	バージョン:
+	Kind	種類
+	Lyrics:	歌詞:
+	Story	ストーリー
+	Open…	開く…
+	Add…	追加…

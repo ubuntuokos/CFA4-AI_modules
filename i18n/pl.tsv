@@ -5409,3 +5409,11 @@ skills.install	Removed the skill {name} from {target}.	Usunięto skill {name} z 
 	The model was chosen for {capability}.	Model wybrano dla funkcji {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 nie oferuje modeli, ustawień ani przepływów pracy służących do seksualnych obrazów nieletnich, rozbierania prawdziwych osób ani intymnych deepfake’ów bez zgody. Głos lub wizerunek prawdziwej osoby można kopiować tylko za jej zgodą.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 nie może sprawdzić wag importowanego pliku i nie filtruje tego, co tworzy model lokalny. Za użycie i warunki licencji odpowiadasz ty.
+	Not saved automatically: use Save to review what would be lost.	Nie zapisuje się automatycznie: użyj Zapisz, aby sprawdzić, co zostałoby utracone.
+	Title:	Tytuł:
+	Version:	Wersja:
+	Kind	Rodzaj
+	Lyrics:	Tekst piosenki:
+	Story	Historia
+	Open…	Otwórz…
+	Add…	Dodaj…

@@ -156,6 +156,19 @@ def test_create_edit_branch_and_export(app: QApplication, tmp_path: Any) -> None
     assert host.errors == []
 
 
+def test_typed_text_is_saved_automatically(app: QApplication) -> None:
+    host = Host()
+    panel = ScreenplayPanel(host)
+    panel.create_screenplay("auto", "FEATURE")
+    wait(app, lambda: panel.doc is not None)
+    assert panel.autosave_timer.interval() == 30_000
+    panel.autosave_timer.setInterval(10)
+    head = panel.head
+    panel.editor.setPlainText("INT. KONYHA - NAP\n\nCsend.\n")
+    wait(app, lambda: panel.head == head + 1)
+    assert not panel.dirty and host.errors == []
+
+
 def test_refused_save_keeps_the_text(app: QApplication) -> None:
     host = Host()
     panel = ScreenplayPanel(host)
@@ -252,7 +265,11 @@ def test_scenes_are_listed_shown_and_moved(app: QApplication, tmp_path: Any) -> 
     wait(app, lambda: panel.head == head + 1 and cell(0, 1) == "KERT")
     assert panel.editor.toPlainText().index("KERT") < panel.editor.toPlainText().index("KONYHA")
     assert scenes.current() == 0 and not scenes.up_button.isEnabled() and not panel.dirty
+    scenes.number_button.click()
+    wait(app, lambda: panel.head == head + 2 and "#2#" in panel.editor.toPlainText())
+    assert "KERT - ESTE #1#" in panel.editor.toPlainText()
     panel.editor.appendPlainText("\nVége.")
+    assert not scenes.number_button.isEnabled()
     assert not scenes.down_button.isEnabled()
     assert host.errors == []
 

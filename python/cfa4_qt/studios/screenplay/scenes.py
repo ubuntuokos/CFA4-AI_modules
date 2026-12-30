@@ -25,7 +25,7 @@ COLUMNS = ("Heading", "Location", "Time of day", "Characters")
 
 
 class SceneTab(QWidget):
-    def __init__(self, move: Callable[[str, int], None], show: Callable[[str, int], None]) -> None:
+    def __init__(self, move: Callable[[str, int], None], show: Callable[[str, int], None], number: Callable[[], None]) -> None:
         """``move(scene id, by)``; ``show(heading, n)`` jumps to the n-th scene with that heading."""
         super().__init__()
         self._move = move
@@ -47,6 +47,7 @@ class SceneTab(QWidget):
         self.up_button = self._button(row, "studio.screenplay.scene.up", "Move up", lambda: self.move_selected(-1))
         self.down_button = self._button(row, "studio.screenplay.scene.down", "Move down", lambda: self.move_selected(1))
         self.open_button = self._button(row, "studio.screenplay.scene.open", "Show in text", self.open_current)
+        self.number_button = self._button(row, "studio.screenplay.scene.number", "Number scenes", number)
         layout = QVBoxLayout(self)
         layout.addWidget(self.table, 1)
         layout.addLayout(row)
@@ -73,6 +74,7 @@ class SceneTab(QWidget):
         self.up_button.setEnabled(self._movable and row > 0)
         self.down_button.setEnabled(self._movable and 0 <= row < len(self._rows) - 1)
         self.open_button.setEnabled(row >= 0)
+        self.number_button.setEnabled(self._movable and bool(self._rows))
 
     def set_scenes(self, rows: list[dict[str, Any]]) -> None:
         kept = self._rows[self.current()]["id"] if self.current() >= 0 else None

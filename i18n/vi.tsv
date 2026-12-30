@@ -5409,3 +5409,11 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	The model was chosen for {capability}.	Đã chọn mô hình cho {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 không cung cấp mô hình, cài đặt sẵn hay quy trình nào nhằm tạo hình ảnh tình dục của trẻ vị thành niên, lột đồ người thật hoặc deepfake riêng tư không được đồng ý. Chỉ được sao chép giọng nói hoặc hình ảnh của người thật khi họ đồng ý.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 không thể kiểm tra trọng số của tệp bạn nhập và không lọc những gì mô hình cục bộ tạo ra. Bạn chịu trách nhiệm về việc sử dụng và các điều khoản giấy phép.
+	Not saved automatically: use Save to review what would be lost.	Không tự động lưu: dùng Lưu để xem những gì sẽ bị mất.
+	Title:	Tiêu đề:
+	Version:	Phiên bản:
+	Kind	Loại
+	Lyrics:	Lời bài hát:
+	Story	Câu chuyện
+	Open…	Mở…
+	Add…	Thêm…

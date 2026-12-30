@@ -5421,8 +5421,10 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 # Story & Screenplay studio: scenes (CFA4-CREATIVE-AI-WORKFLOW-001 B)
 	Time of day	Napszak
 	Move up	Feljebb
+	Number scenes	Jelenetek számozása
 	Move down	Lejjebb
 	Show in text	Megjelenítés a szövegben
+	Not saved automatically: use Save to review what would be lost.	Nem történt automatikus mentés: a Mentés gombbal nézze át, mi veszne el.
 # Story & Screenplay studio: history (CFA4-CREATIVE-AI-WORKFLOW-001 B)
 	History…	Előzmények…
 	Earlier states	Korábbi állapotok
