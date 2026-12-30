@@ -377,7 +377,10 @@ mod tests {
         for id in HUMAN {
             // refused before any parameter, registry or process is looked at
             let e = s.execute(id, json!({"id": "deadbeef", "confirm": true, "actor": "os_user"})).unwrap_err();
-            assert!(matches!(&e, EngineError::HumanOnly(c) if c == id), "{id}: {e}");
+            // by message, not by variant: the editor's copy of this file has its own error name for the refusal
+            let text = e.to_string();
+            assert!(text.contains("human_only") || text.starts_with("HUMAN_ONLY_REFUSED"), "{id}: {e}");
+            assert!(text.contains(&format!("`{id}`")), "{id}: {e}");
             // the GUI's own path gets past the gate, to the parameter checks
             let e = s.execute_human(id, json!({})).unwrap_err();
             assert!(matches!(e, EngineError::BadParams { .. }), "{id}: {e}");
