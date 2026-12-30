@@ -90,7 +90,8 @@ fn journal_model(s: &Session, capability: &str) -> Option<InstalledModel> {
     {
         return Some(found.clone());
     }
-    models.into_iter().find(|m| m.state == "installed")
+    // CFA4 never picks a restricted model on its own
+    models.into_iter().find(|m| m.state == "installed" && !crate::models_behaviour::needs_choice(s, &m.id, &m.revision))
 }
 
 fn facts_of(s: &Session, capability: &str) -> RuntimeFacts {

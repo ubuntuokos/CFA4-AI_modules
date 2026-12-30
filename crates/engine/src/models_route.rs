@@ -119,6 +119,8 @@ fn explain(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let set = crate::models_catalog::manifests(s);
     let pref = s.prefs.model_routes.get(&capability).cloned().unwrap_or_default();
+    let behaviour = crate::models_behaviour::by_weight(s);
+    let chosen_weights = crate::models_behaviour::chosen_weights(s, &capability);
     let models = StoreFacts { roots: &s.prefs.model_stores, acceptances: &s.prefs.model_acceptances };
     let (manager, snapshot, monitor) = s.tasks.machine();
     let route = CapabilityRoute {
@@ -127,7 +129,7 @@ fn explain(s: &mut Session, p: &Value) -> Result<Value> {
         manager,
         snapshot,
         monitor,
-        request: RouteRequest { language, pinned: pref.pinned, excluded: pref.excluded, ..RouteRequest::default() },
+        request: RouteRequest { language, pinned: pref.pinned, excluded: pref.excluded, behaviour, chosen_weights, ..RouteRequest::default() },
     };
     let selection = now(route.select(&capability)).ok_or_else(|| EngineError::Other("the model check did not answer".into()))?;
     let mut out = selection.record();

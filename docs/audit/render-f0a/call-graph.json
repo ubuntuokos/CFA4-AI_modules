@@ -3189,6 +3189,13 @@
    "class": "other",
    "crate": "cfa4-engine",
    "kind": "struct",
+   "module": "models_behaviour.rs",
+   "name": "SavedBehaviour"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
    "module": "models_capability.rs",
    "name": "ModelChoice"
   },
@@ -7433,6 +7440,11 @@
   {
    "from": "cfa4-cli/model_mirror.rs",
    "item": "models",
+   "to": "cfa4-engine"
+  },
+  {
+   "from": "cfa4-cli/model_mirror.rs",
+   "item": "models_behaviour",
    "to": "cfa4-engine"
   },
   {

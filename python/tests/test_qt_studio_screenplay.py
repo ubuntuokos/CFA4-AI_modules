@@ -307,3 +307,27 @@ def test_type_and_language_are_set_and_changed(app: QApplication) -> None:
     panel.change_settings("GAME_STORY", "")
     wait(app, lambda: panel.head == 2 and panel.doc is not None and panel.doc["profile"] == "GAME_STORY")
     assert panel.doc is not None and "language" not in panel.doc and host.errors == []
+
+
+def test_story_development_is_saved_as_a_revision(app: QApplication) -> None:
+    host = Host()
+    panel = ScreenplayPanel(host)
+    panel.create_screenplay("x", "OTHER")
+    wait(app, lambda: panel.doc is not None)
+    tab = panel.development
+    assert not tab.dirty and not tab.save_button.isEnabled()
+    tab.prose["logline"].setPlainText("Egy sor.")
+    tab.add()
+    tab.title.setText("Első felvonás")
+    tab.title.textEdited.emit("Első felvonás")
+    assert tab.dirty and tab.save_button.isEnabled() and not panel.history_button.isEnabled()
+    tab.save()
+    wait(app, lambda: panel.head == 2)
+    assert not tab.dirty
+    assert panel.doc is not None
+    assert panel.doc["development"]["notes"] == [{"kind": "ACT", "title": "Első felvonás", "text": ""}]
+
+    panel.open("x")
+    wait(app, lambda: panel.doc is not None and panel.head == 2)
+    assert tab.prose["logline"].toPlainText() == "Egy sor." and tab.list.count() == 1
+    assert not tab.dirty and host.errors == []

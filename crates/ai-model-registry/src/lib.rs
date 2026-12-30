@@ -168,6 +168,7 @@ fn record_of(m: &ModelManifest) -> Result<ModelRecord, RuntimeError> {
         capabilities: m.task_capabilities.clone(),
         state: cfa4_ai_models::ModelState::Installed,
         vram_mib: None,
+        behaviour: None,
         ram_mib: None,
     };
     record.validate().map_err(|e| bad("model record", &e))?;
