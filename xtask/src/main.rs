@@ -260,6 +260,7 @@ const SAME_LAYER: &[(&str, &str)] = &[
     ("spatial", "objtrack"),
     ("ai-provider-nvidia", "ai-models"),
     ("ai-train-store", "store"),
+    ("ai-train", "ai-models"),
     ("vdb", "sandbox"),
     ("usd-probe", "sandbox"),
     ("media", "frame"),
