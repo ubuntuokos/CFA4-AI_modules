@@ -265,7 +265,11 @@ def test_scenes_are_listed_shown_and_moved(app: QApplication, tmp_path: Any) -> 
     wait(app, lambda: panel.head == head + 1 and cell(0, 1) == "KERT")
     assert panel.editor.toPlainText().index("KERT") < panel.editor.toPlainText().index("KONYHA")
     assert scenes.current() == 0 and not scenes.up_button.isEnabled() and not panel.dirty
+    scenes.number_button.click()
+    wait(app, lambda: panel.head == head + 2 and "#2#" in panel.editor.toPlainText())
+    assert "KERT - ESTE #1#" in panel.editor.toPlainText()
     panel.editor.appendPlainText("\nVége.")
+    assert not scenes.number_button.isEnabled()
     assert not scenes.down_button.isEnabled()
     assert host.errors == []
 
