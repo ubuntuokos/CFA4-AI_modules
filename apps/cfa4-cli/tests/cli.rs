@@ -448,3 +448,12 @@ fn serve_records_the_work_log_only_when_asked() {
     let r = &on[&2]["result"];
     assert_eq!((r["hits"].as_array().map(Vec::len), &r["durable"]), (Some(1), &json!(false)), "{:?}", on[&2]);
 }
+
+/// `mcp` takes the same work-log switches as `serve`; an unknown option is still a usage error.
+#[test]
+fn mcp_accepts_the_work_log_switches() {
+    let run = |args: &[&str]| Command::new(env!("CARGO_BIN_EXE_cfa4-cli")).args(args).stdin(Stdio::null()).output().expect("spawn cfa4-cli");
+    // closed stdin ends the server (exit 0 or 1); what matters is that the switches are not a usage error
+    assert_ne!(run(&["mcp", "--no-db", "--ctx-log"]).status.code(), Some(2));
+    assert_eq!(run(&["mcp", "--ctx-logg"]).status.code(), Some(2));
+}

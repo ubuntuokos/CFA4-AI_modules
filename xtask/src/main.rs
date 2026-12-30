@@ -205,7 +205,8 @@ const LAYERS: &[(&str, u8)] = &[
     ("audio-runtime-worker", 4),
     ("ai-model-registry", 3),
     ("ai-admission", 3),
-    ("ai-service", 4),
+    // A separate process nothing links against; above `platform` for its NVML probe.
+    ("ai-service", 6),
     ("interchange", 2),
     ("screenplay", 1),
     ("rawadapter", 2),

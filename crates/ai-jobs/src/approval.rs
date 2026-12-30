@@ -3,7 +3,7 @@
 //! The crate keeps no approval store and does not link `cfa4-approval` (D-I): [`ApprovalPort`]
 //! carries the `cfa4-approval` status values and the loop only asks for `PENDING_REVIEW` and reads
 //! the person's decision. The port has **no** method that writes `APPROVED`: that entry comes only
-//! from the `cfa4-approval` ledger through the human-only `ai.job.approve` command (ADR-0017), so
+//! from the `cfa4-approval` ledger through the human-only `ai.job.approve` command (ADR-0026), so
 //! the crate cannot approve itself (AC-15).
 //!
 //! A writing tool call (D4) needs a person's `APPROVED` decision. `request_review` puts the step's

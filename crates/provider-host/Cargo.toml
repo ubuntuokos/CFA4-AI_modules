@@ -12,8 +12,6 @@ workspace = true
 [dependencies]
 cfa4-provider = { workspace = true }
 cfa4-ai-runtime-api = { workspace = true }
-# The bounded HTTP/1.1 response reader of the LLM worker.
-cfa4-llm-worker = { workspace = true }
 cfa4-runtime-supervisor = { workspace = true }
 cfa4-sandbox = { workspace = true }
 serde = { workspace = true }
