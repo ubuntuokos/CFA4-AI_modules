@@ -9,6 +9,7 @@
 //! cfa4-screenplay check                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay index                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay move-scene --scene-id ID --by N   (stdin: CFA4 JSON)
+//! cfa4-screenplay number-scenes                                    (stdin: CFA4 JSON)
 //! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
 //! cfa4-screenplay settings [--profile PROFILE] [--language TAG]   (stdin: CFA4 JSON)
 //! cfa4-screenplay develop   (stdin: {"base": CFA4 JSON, "development": {...}})
@@ -43,7 +44,7 @@ struct Args {
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
     let mut args = Args {
-        command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, revise, settings, develop or fork")?,
+        command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, number-scenes, revise, settings, develop or fork")?,
         ..Args::default()
     };
     while let Some(flag) = raw.next() {
@@ -140,6 +141,7 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             let by = args.by.ok_or_else(|| usage("move-scene needs --by"))?;
             document_reply(&index::move_scene(&json::from_str(input)?, scene, by)?)
         }
+        "number-scenes" => document_reply(&edit::number_scenes(&json::from_str(input)?)?),
         "index" => {
             let found = index::index(&json::from_str(input)?)?;
             Ok(object!({"ok": true, "scenes": found.scenes, "characters": found.characters, "locations": found.locations}))

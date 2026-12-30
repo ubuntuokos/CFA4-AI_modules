@@ -115,6 +115,57 @@ pub fn settings(doc: &Document, profile: Option<Profile>, language: Option<&str>
     Ok(out)
 }
 
+/// A new revision in which every scene has a number. Existing numbers never change (locked
+/// script): with none yet the scenes become 1, 2, 3…, otherwise a new scene takes the previous
+/// number with a letter (4A, 4B), or `0A` before the first numbered one.
+pub fn number_scenes(doc: &Document) -> Result<Document> {
+    doc.validate()?;
+    let mut out = doc.clone();
+    let mut used: HashSet<String> = out.scenes.iter().filter_map(|s| s.number.clone()).collect();
+    let fresh = used.is_empty();
+    let mut previous = String::from("0");
+    let mut letter = 0u32;
+    for (position, scene) in out.scenes.iter_mut().enumerate() {
+        if let Some(number) = &scene.number {
+            previous.clone_from(number);
+            letter = 0;
+            continue;
+        }
+        let number = if fresh {
+            position.saturating_add(1).to_string()
+        } else {
+            loop {
+                let number = format!("{previous}{}", letters(letter));
+                letter = letter.saturating_add(1);
+                if !used.contains(&number) {
+                    break number;
+                }
+            }
+        };
+        used.insert(number.clone());
+        scene.number = Some(number);
+    }
+    out.revision = doc.revision.checked_add(1).ok_or_else(|| invalid("revision overflow"))?;
+    out.provenance.parent_sha256 = Some(doc.digest()?);
+    out.provenance.last_changed_scene = None;
+    out.validate()?;
+    Ok(out)
+}
+
+/// A, B … Z, AA, AB … for 0, 1 … 25, 26, 27.
+fn letters(mut index: u32) -> String {
+    let mut out = Vec::new();
+    loop {
+        out.push(char::from_u32('A' as u32 + index % 26).unwrap_or('A'));
+        index /= 26;
+        if index == 0 {
+            break;
+        }
+        index -= 1;
+    }
+    out.iter().rev().collect()
+}
+
 /// A new revision with one scene's heading and/or elements replaced.
 pub fn edit_scene(doc: &Document, scene_id: &str, heading: Option<&str>, elements: Option<Vec<Element>>) -> Result<Document> {
     doc.validate()?;

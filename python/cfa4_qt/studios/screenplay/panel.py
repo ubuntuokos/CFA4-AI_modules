@@ -157,7 +157,9 @@ def write_pdf(path: str, text: str) -> None:
     bottom = writer.pageLayout().paintRectPixels(writer.resolution()).height()
     y = metrics.ascent()
     for line in text.rstrip("\n").split("\n"):
-        if y + metrics.descent() > bottom:
+        forced = line.startswith("\f")  # the text export's page break
+        line = line.removeprefix("\f")
+        if forced or y + metrics.descent() > bottom:
             if not writer.newPage():
                 painter.end()
                 file.cancelWriting()
@@ -254,7 +256,7 @@ class ScreenplayPanel(QWidget):
         self.tabs.addTab(self.editor, tr("Text"))
         self.development = StoryTab(self.save_development, self._update_buttons)
         self.tabs.addTab(self.development, tr("Story"))
-        self.scenes = SceneTab(self.move_scene, self.show_scene)
+        self.scenes = SceneTab(self.move_scene, self.show_scene, self.number_scenes)
         self.tabs.addTab(self.scenes, tr("Scenes"))
         self.entities: dict[str, EntityTab] = {}
         for kind, label in (("CHARACTER", "Characters"), ("LOCATION", "Locations"), ("PROP", "Props")):
@@ -559,6 +561,13 @@ class ScreenplayPanel(QWidget):
 
     def move_scene(self, scene_id: str, by: int) -> None:
         """Save the screenplay with one scene moved, as a new revision."""
+        self._change_scenes(["move-scene", "--scene-id", scene_id, "--by", str(by)])
+
+    def number_scenes(self) -> None:
+        """Save the screenplay with a number on every scene; existing numbers stay."""
+        self._change_scenes(["number-scenes"])
+
+    def _change_scenes(self, args: list[str]) -> None:
         if self.doc is None or self.dirty or self.development.dirty:
             return
         head, branch = self.head, self.branch
@@ -579,7 +588,6 @@ class ScreenplayPanel(QWidget):
             }
             self._call("story.revision.save", params, saved)
 
-        args = ["move-scene", "--scene-id", scene_id, "--by", str(by)]
         self._convert(args, json.dumps(self.doc), moved)
 
     def show_scene(self, heading: str, nth: int) -> None:
