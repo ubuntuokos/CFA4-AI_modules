@@ -43,7 +43,7 @@ class InstallTests(unittest.TestCase):
         # Stand-ins that record how they were started. As in a release tarball, bin/cfa4 is a copy of
         # the Qt GUI's launcher (Q4.3: no package carries or starts egui).
         recorder = '#!/bin/sh\nprintf \'%s\\n\' "$0" "$@" > "$(dirname "$0")/launched"\n'
-        for name in ("cfa4", "cfa4-cli", "cfa4-qt"):
+        for name in ("cfa4", "cfa4-cli", "cfa4-convert-launch", "cfa4-qt"):
             (self.bundle / "bin" / name).write_text(recorder)
         package = self.bundle / "lib/cfa4/python/cfa4_qt"
         package.mkdir(parents=True)
@@ -70,7 +70,7 @@ class InstallTests(unittest.TestCase):
             (self.bundle / "share/doc/cfa4/LICENSE-MIT").write_text(version)
             result = self.install("--prefix", prefix)
             self.assertEqual(result.returncode, 0, result.stderr)
-            for name in ("cfa4", "cfa4-cli", "cfa4-qt"):
+            for name in ("cfa4", "cfa4-cli", "cfa4-convert-launch", "cfa4-qt"):
                 self.assertTrue(os.access(prefix / "bin" / name, os.X_OK))
                 self.assertEqual(
                     (prefix / "bin" / name).read_bytes(), (self.bundle / "bin" / name).read_bytes()
@@ -305,9 +305,11 @@ class InstallTests(unittest.TestCase):
         binaries = target / "release"
         binaries.mkdir(parents=True)
         # only the engine is built (Q4.3: no egui editor in the packages)
-        binary = binaries / "cfa4-cli"
-        binary.write_text("#!/bin/sh\necho 'CFA4 fixture'\n")
-        binary.chmod(0o755)
+        # plus the sandboxed pickle-converter launcher (ST-6), which package.sh and install.sh require
+        for name in ("cfa4-cli", "cfa4-convert-launch"):
+            binary = binaries / name
+            binary.write_text("#!/bin/sh\necho 'CFA4 fixture'\n")
+            binary.chmod(0o755)
         dist = self.root / "dist"
         # stand-in binaries have no crate sources to list, so ship a stand-in notice file
         notices = self.root / "THIRD-PARTY-LICENSES.txt"
@@ -339,6 +341,8 @@ class InstallTests(unittest.TestCase):
                          "lib/cfa4/python/cfa4_qt/i18n/de.tsv",
                          "lib/cfa4/python/cfa4_qt/i18n/fr.tsv.attribution"):
                 self.assertTrue(any(n.endswith("/" + path) for n in names), path)
+            launch = next(m for m in archive.getmembers() if m.name.endswith("/bin/cfa4-convert-launch"))
+            self.assertEqual(launch.mode & 0o777, 0o755)
             self.assertFalse([n for n in names if "__pycache__" in n])
             self.assertTrue(any(n.endswith("/share/doc/cfa4/THIRD-PARTY-LICENSES.txt") for n in names), names)
             self.assertTrue(any(n.endswith("/share/doc/cfa4/cfa4.cdx.json") for n in names), names)

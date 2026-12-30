@@ -94,6 +94,9 @@ contents:
   - src: ${STAGE}/usr/bin/cfa4-cli
     dst: /usr/bin/cfa4-cli
     file_info: { mode: 0755 }
+  - src: ${STAGE}/usr/bin/cfa4-convert-launch
+    dst: /usr/bin/cfa4-convert-launch
+    file_info: { mode: 0755 }
   - src: ${STAGE}/usr/bin/cfa4-qt
     dst: /usr/bin/cfa4-qt
     file_info: { mode: 0755 }
