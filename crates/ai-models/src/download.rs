@@ -14,6 +14,7 @@
 //!
 //! Resume: the downloader keeps its `.part` file and continues it on the next run of the same plan.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::acceptance::Acceptances;
@@ -21,6 +22,8 @@ use crate::error::ModelError;
 use crate::hash::Sha256Hex;
 use crate::import::{ImportOutcome, ScanOverride, Scanner, import_staged};
 use crate::location::StoreLocation;
+use crate::manifest::is_safe_path;
+use crate::package::{self, PackageOutcome, PackageReport, Staged};
 use crate::record::ModelRecord;
 
 /// One file the downloader must fetch.
@@ -87,7 +90,7 @@ pub fn plan_download(rec: &ModelRecord, store: &StoreLocation, acceptances: &Acc
         let url = if single {
             rec.source.url.clone()
         } else {
-            if !url_safe(&a.file_name) {
+            if !a.file_name.split('/').all(url_safe) || a.file_name.contains('/') && !is_safe_path(&a.file_name) {
                 return Err(ModelError::Invalid { field: "file name", reason: "not usable in a URL" });
             }
             format!("{}{}", rec.source.url, a.file_name)
@@ -95,6 +98,29 @@ pub fn plan_download(rec: &ModelRecord, store: &StoreLocation, acceptances: &Acc
         files.push(PlannedFile { name: staged_name(&a.sha256, &a.file_name), url, sha256: a.sha256.clone(), size: a.size_bytes });
     }
     Ok(DownloadPlan { dir: store.staging_dir(), files })
+}
+
+/// [`finish_download`] for a model folder ([`ModelRecord::is_package`]): the downloaded files, and
+/// those the store already holds, are put together under staging `name` and checked as a whole. All
+/// of it is installed or none of it. The downloads are removed from staging only once installed.
+pub fn finish_package(
+    store: &StoreLocation,
+    rec: &ModelRecord,
+    plan: &DownloadPlan,
+    name: &str,
+    overrides: &[ScanOverride],
+) -> Result<(Staged, PackageReport, PackageOutcome), ModelError> {
+    let downloaded: BTreeMap<_, _> = plan.files.iter().map(|f| (f.sha256.clone(), plan.dir.join(&f.name))).collect();
+    let staged = package::assemble(rec.manifest()?, &downloaded, store, name)?;
+    let report = package::check(staged.dir(), staged.manifest())?;
+    let outcome = package::finish(store, &staged, &report, &rec.id, overrides)?;
+    if matches!(outcome, PackageOutcome::Installed) {
+        for path in downloaded.values() {
+            // left over only costs space; the store has its own name for the file
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    Ok((staged, report, outcome))
 }
 
 /// After the downloader reported done: every planned file goes through the same import steps as a
@@ -242,5 +268,48 @@ mod tests {
             assert_eq!(staged_name(&h, name), h.as_str(), "{name}");
         }
         assert_eq!(staged_name(&h, "a.b.Onnx"), format!("{}.onnx", h.as_str()));
+    }
+
+    fn package_record() -> (ModelRecord, Vec<Vec<u8>>) {
+        let header = br#"{"w":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}"#;
+        let mut weights = (header.len() as u64).to_le_bytes().to_vec();
+        weights.extend_from_slice(header);
+        weights.extend_from_slice(&[0; 4]);
+        let data = vec![weights, b"{}".to_vec()];
+        let mut rec = sample("a/pkg");
+        rec.source.url = "https://example.org/m/".into();
+        let base = rec.artifacts[0].clone();
+        rec.artifacts = [("unet/model.safetensors", ModelFormat::Safetensors), ("config.json", ModelFormat::Unknown)]
+            .iter()
+            .zip(&data)
+            .map(|((name, format), bytes)| {
+                let (sha256, size_bytes) = crate::hash::sha256_reader(&bytes[..]).unwrap();
+                crate::record::Artifact { file_name: (*name).into(), format: *format, sha256, size_bytes, ..base.clone() }
+            })
+            .collect();
+        (rec, data)
+    }
+
+    #[test]
+    fn a_downloaded_package_is_installed_as_a_whole() {
+        let st = store("package");
+        let (rec, data) = package_record();
+        let plan = plan_download(&rec, &st, &Acceptances::new(), None).unwrap();
+        assert_eq!(plan.files[0].url, "https://example.org/m/unet/model.safetensors");
+        // one file short: nothing is installed, the download stays for the retry
+        std::fs::write(plan.dir.join(&plan.files[0].name), &data[0]).unwrap();
+        assert!(finish_package(&st, &rec, &plan, "p1", &[]).is_err());
+        assert!(!st.store_path(&rec.artifacts[0].sha256).exists());
+        assert!(plan.dir.join(&plan.files[0].name).is_file());
+
+        std::fs::write(plan.dir.join(&plan.files[1].name), &data[1]).unwrap();
+        let (_, report, outcome) = finish_package(&st, &rec, &plan, "p2", &[]).unwrap();
+        assert!(matches!(outcome, PackageOutcome::Installed), "{:?}", report.findings);
+        assert!(rec.artifacts.iter().all(|a| st.store_path(&a.sha256).is_file()));
+        assert!(!plan.dir.join(&plan.files[0].name).exists());
+        // everything is in the store now: nothing to fetch, and the check still runs
+        let again = plan_download(&rec, &st, &Acceptances::new(), None).unwrap();
+        assert!(again.files.is_empty());
+        assert!(matches!(finish_package(&st, &rec, &again, "p3", &[]).unwrap().2, PackageOutcome::Installed));
     }
 }

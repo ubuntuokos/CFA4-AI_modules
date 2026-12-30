@@ -158,3 +158,46 @@ fn the_background_job_installs_and_can_be_listed() {
     }
     assert_eq!(files(&store).len(), 1);
 }
+
+#[test]
+fn a_sharded_model_folder_is_installed_whole_with_its_package_hash() {
+    let dir = tmp("folder");
+    let model = dir.join("model");
+    fs::create_dir_all(&model).unwrap();
+    fs::write(model.join("model.safetensors"), safetensors()).unwrap();
+    fs::write(model.join("config.json"), b"{}").unwrap();
+    fs::write(model.join("modeling.py"), b"print(1)").unwrap();
+    let store = dir.join("store");
+    fs::create_dir_all(&store).unwrap();
+    let mut s = Session::default();
+    s.execute("models.chooseStore", json!({"path": store})).unwrap();
+    let journal = Arc::new(Journal::default());
+    s.model_journal = Some(journal.clone());
+
+    let seen = s.execute("models.package.preview", json!({"path": model})).unwrap();
+    assert_eq!(seen["files"].as_array().map(Vec::len), Some(2));
+    assert_eq!(seen["skipped"][0]["reason"], "code");
+
+    let r = s.execute("models.import", params(&model, "MIT")).unwrap();
+    assert_eq!(r["results"][0]["status"], "installed", "{r}");
+    assert_eq!(r["package"].as_str().map(str::len), Some(64));
+    assert_eq!(*journal.imported.lock().unwrap(), [("test/local".to_owned(), "installed".to_owned())]);
+    assert_eq!(files(&store).len(), 2);
+    assert!(model.join("config.json").is_file());
+}
+
+#[test]
+fn a_folder_with_a_broken_weight_file_installs_nothing() {
+    let dir = tmp("folder-bad");
+    let model = dir.join("model");
+    fs::create_dir_all(&model).unwrap();
+    fs::write(model.join("model-1.safetensors"), safetensors()).unwrap();
+    fs::write(model.join("model-2.safetensors"), b"broken").unwrap();
+    let store = dir.join("store");
+    fs::create_dir_all(&store).unwrap();
+    let mut s = Session::default();
+    s.execute("models.chooseStore", json!({"path": store})).unwrap();
+    let r = s.execute("models.import", params(&model, "MIT")).unwrap();
+    assert_eq!(r["results"][0]["status"], "quarantined", "{r}");
+    assert!(files(&store).iter().all(|p| p.components().any(|c| c.as_os_str() == ".quarantine")));
+}

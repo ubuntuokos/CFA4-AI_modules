@@ -3141,6 +3141,13 @@
    "crate": "cfa4-engine",
    "kind": "struct",
    "module": "models.rs",
+   "name": "FileDetail"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models.rs",
    "name": "InstalledFile"
   },
   {

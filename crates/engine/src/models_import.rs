@@ -1,5 +1,6 @@
-//! `models.import` (CFA4-NVIDIA-BUILD-MODEL-MANAGER-001 plan 1.12, 6m.2, F3-b): one model file the
-//! user already has on this computer goes into a store the user chose.
+//! `models.import` (CFA4-NVIDIA-BUILD-MODEL-MANAGER-001 plan 1.12, 6m.2, F3-b): a model file, or a
+//! model folder (CFA4-MODEL-MANAGER-001 15.3/E), that the user already has on this computer goes into
+//! a store the user chose.
 //!
 //! The engine measures the size, the SHA-256 and the real format itself, copies the file into the
 //! store's staging area and runs the same import steps as a download ([`import_staged`]). The source
@@ -12,14 +13,16 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use cfa4_ai_models::manifest::ManifestFile;
+use cfa4_ai_models::package::{self, PackageOutcome, PackageReport, Preview};
 use cfa4_ai_models::{
-    Acceptances, Artifact, ImportOutcome, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Scanner, Sha256Hex, Source,
-    SourceStatus, SourceTrust, StoreLocation, import_staged, sha256_file,
+    Acceptances, Artifact, FileKind, ImportOutcome, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Scanner, Sha256Hex,
+    Source, SourceStatus, SourceTrust, StoreLocation, import_staged, sha256_file,
 };
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, str_p};
-use crate::models::{ModelCheck, ModelJournal};
+use crate::models::{FileDetail, ModelCheck, ModelJournal};
 use crate::models_license::PendingList;
 use crate::{Result, Session};
 
@@ -47,26 +50,13 @@ fn extension_of(path: &Path) -> Option<String> {
         .filter(|e| e != "part")
 }
 
-/// Every mandatory field is checked here, before anything is written.
-fn request(p: &Value) -> Result<Request> {
+/// The fields the user states about a model, for one file or a folder. The record has a
+/// placeholder artifact that the caller replaces with what it measures.
+fn stated_record(p: &Value, placeholder: Artifact) -> Result<ModelRecord> {
     let need = |key: &str| str_p(p, key).map(str::trim).filter(|v| !v.is_empty()).ok_or_else(|| bad(C, format!("`{key}` is required")));
     let invalid = |e: cfa4_ai_models::ModelError| bad(C, e.to_string());
-    let source_file = PathBuf::from(str_p(p, "path").filter(|v| !v.is_empty()).ok_or_else(|| bad(C, "`path` is required"))?);
-    if !source_file.is_absolute() {
-        return Err(bad(C, "`path` must be an absolute path"));
-    }
-    // `metadata` first: opening a pipe or a device could block or never end.
-    let meta = fs::metadata(&source_file).map_err(|e| bad(C, format!("the file cannot be read: {e}")))?;
-    if !meta.is_file() || meta.len() == 0 {
-        return Err(bad(C, "`path` must be a regular file that is not empty"));
-    }
     let licence = |key: &str| LicenseText::new(str_p(p, key).map(str::trim).filter(|v| !v.is_empty()).unwrap_or("unknown")).map_err(invalid);
-    let expected = match str_p(p, "expectedSha256").map(str::trim).filter(|v| !v.is_empty()) {
-        Some(h) => Some(Sha256Hex::parse(&h.to_ascii_lowercase()).map_err(invalid)?),
-        None => None,
-    };
-    let file_name = source_file.file_name().and_then(|n| n.to_str()).ok_or_else(|| bad(C, "the file name is not readable text"))?.to_owned();
-    let mut record = ModelRecord {
+    let record = ModelRecord {
         id: ModelId::new(need("id")?).map_err(invalid)?,
         family: need("family")?.to_owned(),
         revision: Revision::new(need("revision")?).map_err(invalid)?,
@@ -77,15 +67,7 @@ fn request(p: &Value) -> Result<Request> {
             code: licence("licenseCode")?,
             dependencies: licence("licenseDependencies")?,
         },
-        // Placeholder hash and format, replaced by what the job measures.
-        artifacts: vec![Artifact {
-            file_name,
-            format: ModelFormat::Safetensors,
-            sha256: Sha256Hex::parse(&"0".repeat(64)).map_err(invalid)?,
-            size_bytes: meta.len(),
-            precision: None,
-            quantization: None,
-        }],
+        artifacts: vec![placeholder],
         capabilities: vec![need("capability")?.to_owned()],
         state: ModelState::Discovered,
         vram_mib: None,
@@ -93,6 +75,36 @@ fn request(p: &Value) -> Result<Request> {
         behaviour: None,
     };
     record.validate().map_err(invalid)?;
+    Ok(record)
+}
+
+fn placeholder(file_name: String, size_bytes: u64) -> Result<Artifact> {
+    let sha256 = Sha256Hex::parse(&"0".repeat(64)).map_err(|e| bad(C, e.to_string()))?;
+    Ok(Artifact { file_name, format: ModelFormat::Safetensors, sha256, size_bytes, precision: None, quantization: None })
+}
+
+fn source_path(p: &Value) -> Result<PathBuf> {
+    let path = PathBuf::from(str_p(p, "path").filter(|v| !v.is_empty()).ok_or_else(|| bad(C, "`path` is required"))?);
+    if !path.is_absolute() {
+        return Err(bad(C, "`path` must be an absolute path"));
+    }
+    Ok(path)
+}
+
+/// Every mandatory field is checked here, before anything is written.
+fn request(p: &Value) -> Result<Request> {
+    let source_file = source_path(p)?;
+    // `metadata` first: opening a pipe or a device could block or never end.
+    let meta = fs::metadata(&source_file).map_err(|e| bad(C, format!("the file cannot be read: {e}")))?;
+    if !meta.is_file() || meta.len() == 0 {
+        return Err(bad(C, "`path` must be a regular file that is not empty, or a model folder"));
+    }
+    let expected = match str_p(p, "expectedSha256").map(str::trim).filter(|v| !v.is_empty()) {
+        Some(h) => Some(Sha256Hex::parse(&h.to_ascii_lowercase()).map_err(|e| bad(C, e.to_string()))?),
+        None => None,
+    };
+    let file_name = source_file.file_name().and_then(|n| n.to_str()).ok_or_else(|| bad(C, "the file name is not readable text"))?.to_owned();
+    let mut record = stated_record(p, placeholder(file_name, meta.len())?)?;
     record.state = ModelState::Verifying;
     Ok(Request { extension: extension_of(&source_file), source_file, size: meta.len(), record, expected, project: str_p(p, "project").map(str::to_owned) })
 }
@@ -107,10 +119,15 @@ impl Drop for Staged {
     }
 }
 
-fn copy(req: &Request, store: &StoreLocation, progress: Option<&cfa4_export::Progress>) -> std::result::Result<(String, Staged), String> {
+/// A name in the staging area that no other import uses.
+pub(crate) fn staging_name() -> String {
     static N: AtomicU64 = AtomicU64::new(0);
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let mut name = format!("import-{}-{nanos}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed));
+    format!("import-{}-{nanos}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed))
+}
+
+fn copy(req: &Request, store: &StoreLocation, progress: Option<&cfa4_export::Progress>) -> std::result::Result<(String, Staged), String> {
+    let mut name = staging_name();
     if let Some(ext) = &req.extension {
         name.push('.');
         name.push_str(ext);
@@ -233,6 +250,9 @@ fn run(
 }
 
 fn import(s: &mut Session, p: &Value) -> Result<Value> {
+    if source_path(p)?.is_dir() {
+        return import_folder(s, p);
+    }
     let req = request(p)?;
     let index = crate::models::index_p(p, "store", C)?;
     let store = crate::models::open_store(s, index, C)?;
@@ -241,17 +261,28 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     let acceptances = s.prefs.model_acceptances.clone();
     let pending = s.license_pending.clone();
     let journal = s.model_journal.clone();
-    if p.get("wait").and_then(Value::as_bool) == Some(true) {
-        return run(req, &store, &acceptances, &pending, journal.as_ref(), None).map_err(|e| bad(C, e));
+    let model = req.record.id.as_str().to_owned();
+    let wait = p.get("wait").and_then(Value::as_bool) == Some(true);
+    start(s, model, wait, move |progress| run(req, &store, &acceptances, &pending, journal.as_ref(), progress))
+}
+
+/// Runs the import now (`wait`) or as a background job that `jobs.list` shows and `jobs.cancel` stops.
+fn start(
+    s: &mut Session,
+    model: String,
+    wait: bool,
+    work: impl FnOnce(Option<&cfa4_export::Progress>) -> std::result::Result<Value, String> + Send + 'static,
+) -> Result<Value> {
+    if wait {
+        return work(None).map_err(|e| bad(C, e));
     }
     let id = s.jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;
-    let model = req.record.id.as_str().to_owned();
     let job = crate::Job { id, label: format!("Import model {model}"), progress: Default::default(), result: Default::default() };
     let (progress, outcome) = (job.progress.clone(), job.result.clone());
     let (prog, res) = (progress.clone(), outcome.clone());
     let body = crate::export_tools::guard_job(progress, outcome, move || {
         let t0 = web_time::Instant::now();
-        let done = run(req, &store, &acceptances, &pending, journal.as_ref(), Some(&prog));
+        let done = work(Some(&prog));
         let lock = |m: &Mutex<String>, v: &str| *m.lock().unwrap_or_else(|x| x.into_inner()) = v.to_owned();
         let r = match done {
             Ok(v) => {
@@ -280,15 +311,165 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"model": model, "job": id, "poll": "jobs.list", "cancel": "jobs.cancel"}))
 }
 
+/// The same command for a model folder (CFA4-MODEL-MANAGER-001 15.3/E): all of it is installed, or
+/// none of it.
+fn import_folder(s: &mut Session, p: &Value) -> Result<Value> {
+    let folder = source_path(p)?;
+    if str_p(p, "expectedSha256").is_some_and(|h| !h.trim().is_empty()) {
+        return Err(bad(C, "`expectedSha256` is for one file, not for a folder"));
+    }
+    let seen = package::preview(&folder).map_err(|e| bad(C, e.to_string()))?;
+    if !seen.has_weights() {
+        let why = if seen.needs_conversion { "the weights are pickle files: they must be converted first" } else { "the folder holds no model weights" };
+        return Err(bad(C, why));
+    }
+    // checks the stated fields before anything is written
+    let record = stated_record(p, placeholder("model.safetensors".to_owned(), 1)?)?;
+    let index = crate::models::index_p(p, "store", C)?;
+    let store = crate::models::open_store(s, index, C)?;
+    StoreLocation::choose(store.root(), seen.total_bytes).map_err(|e| bad(C, e.to_string()))?;
+    let acceptances = s.prefs.model_acceptances.clone();
+    let pending = s.license_pending.clone();
+    let journal = s.model_journal.clone();
+    let project = str_p(p, "project").map(str::to_owned);
+    let model = record.id.as_str().to_owned();
+    let wait = p.get("wait").and_then(Value::as_bool) == Some(true);
+    start(s, model, wait, move |progress| run_folder(record, &folder, &seen, &store, &acceptances, &pending, project.as_deref(), journal.as_ref(), progress))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_folder(
+    mut record: ModelRecord,
+    folder: &Path,
+    seen: &Preview,
+    store: &StoreLocation,
+    acceptances: &Acceptances,
+    pending: &PendingList,
+    project: Option<&str>,
+    journal: Option<&Arc<dyn ModelJournal>>,
+    progress: Option<&cfa4_export::Progress>,
+) -> std::result::Result<Value, String> {
+    if let Some(p) = progress {
+        p.total.store(seen.total_bytes, Ordering::Relaxed);
+    }
+    let staged = package::stage(folder, seen, store, &staging_name(), &mut |done| {
+        progress.is_none_or(|p| {
+            p.done.store(done, Ordering::Relaxed);
+            !p.cancel.load(Ordering::Relaxed)
+        })
+    })
+    .map_err(|e| e.to_string())?;
+    let report = package::check(staged.dir(), staged.manifest()).map_err(|e| e.to_string())?;
+    // Weights first: whatever takes the first file of a model gets weights, not a configuration.
+    let mut files: Vec<&ManifestFile> = staged.manifest().files().iter().collect();
+    files.sort_by_key(|f| f.kind == FileKind::Data);
+    record.artifacts = files
+        .iter()
+        .map(|f| Artifact {
+            file_name: f.file_name.clone(),
+            format: match f.kind {
+                FileKind::Weights(format) => format,
+                FileKind::Data => ModelFormat::Unknown,
+            },
+            sha256: f.sha256.clone(),
+            size_bytes: f.size_bytes,
+            precision: None,
+            quantization: None,
+        })
+        .collect();
+    record.state = ModelState::Verifying;
+    record.validate().map_err(|e| e.to_string())?;
+    if acceptances.needs_acceptance(&record, project) {
+        crate::models_license::remember(pending, &record, project);
+        return Err(cfa4_ai_models::ModelError::NotAccepted(record.id.as_str().to_owned()).to_string());
+    }
+    let outcome = package::finish(store, &staged, &report, &record.id, &[]).map_err(|e| e.to_string())?;
+    settle(record, store, &staged, &report, &outcome, journal)
+}
+
+/// Records how a checked model folder ended, and says it.
+pub(crate) fn settle(
+    mut record: ModelRecord,
+    store: &StoreLocation,
+    staged: &package::Staged,
+    report: &PackageReport,
+    outcome: &PackageOutcome,
+    journal: Option<&Arc<dyn ModelJournal>>,
+) -> std::result::Result<Value, String> {
+    let digest = staged.manifest().digest().map_err(|e| e.to_string())?;
+    let (status, state) = match outcome {
+        PackageOutcome::Installed => ("installed", ModelState::Installed),
+        PackageOutcome::Quarantined(_) => ("quarantined", ModelState::Quarantined),
+    };
+    let findings: Vec<Value> = report
+        .findings
+        .iter()
+        .map(|f| json!({"file": f.path, "id": f.finding.id, "severity": f.finding.severity, "description": f.finding.description}))
+        .collect();
+    if let Some(j) = journal {
+        record.state = state;
+        let details: Vec<FileDetail> = record
+            .artifacts
+            .iter()
+            .map(|a| FileDetail {
+                file_name: a.file_name.clone(),
+                shard_no: report.shard_numbers.get(&a.file_name).copied(),
+                inspection: report.inspections.get(&a.file_name).cloned(),
+            })
+            .collect();
+        j.imported_package(&record, &store.root().to_string_lossy(), &details);
+        j.verified(record.id.as_str(), &package_checks(&record, report, state));
+    }
+    let detail = report.findings.iter().map(|f| format!("{}: {}", f.path, f.finding.description)).collect::<Vec<_>>().join("; ");
+    Ok(json!({"model": record.id.as_str(), "package": digest.as_str(), "findings": findings,
+              "results": [{"sha256": digest.as_str(), "status": status, "detail": detail}]}))
+}
+
+/// One format check per weights file, with what was found about it, and one licence check.
+fn package_checks(rec: &ModelRecord, report: &PackageReport, state: ModelState) -> Vec<ModelCheck> {
+    let mut out = Vec::new();
+    for a in rec.artifacts.iter().filter(|a| a.format != ModelFormat::Unknown) {
+        let mut one = rec.clone();
+        one.artifacts = vec![a.clone()];
+        let detail = report.findings.iter().filter(|f| f.path == a.file_name).map(|f| f.finding.description.as_str()).collect::<Vec<_>>().join("; ");
+        // the licence is the model's, so one row of it is enough
+        let first = out.is_empty();
+        out.extend(checks(&one, None, state == ModelState::Installed, detail).into_iter().filter(|c| c.kind == "format" || c.kind == "license" && first));
+    }
+    out
+}
+
+fn preview(_: &mut Session, p: &Value) -> Result<Value> {
+    const P: &str = "models.package.preview";
+    let path = PathBuf::from(str_p(p, "path").filter(|v| !v.is_empty()).ok_or_else(|| bad(P, "`path` is required"))?);
+    if !path.is_absolute() {
+        return Err(bad(P, "`path` must be an absolute path"));
+    }
+    let seen = package::preview(&path).map_err(|e| bad(P, e.to_string()))?;
+    serde_json::to_value(seen).map_err(|e| bad(P, e.to_string()))
+}
+
 pub fn commands() -> Vec<CommandSpec> {
-    vec![CommandSpec {
-        id: C,
-        label: "Import Model File",
-        menu: &[],
-        shortcut: None,
-        params: r#"{"path":path,"store":int,"id":string,"revision":string,"family":string,"sourceUrl":url,"capability":string,"licenseWeights":string?,"licenseDataset":string?,"licenseCode":string?,"licenseDependencies":string?,"expectedSha256":sha256?,"project":string?,"wait":bool=false}"#,
-        enabled: always,
-        run: import,
-        journal: false,
-    }]
+    vec![
+        CommandSpec {
+            id: "models.package.preview",
+            label: "Preview Model Folder",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"path":path}"#,
+            enabled: always,
+            run: preview,
+            journal: false,
+        },
+        CommandSpec {
+            id: C,
+            label: "Import Model",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"path":path,"store":int,"id":string,"revision":string,"family":string,"sourceUrl":url,"capability":string,"licenseWeights":string?,"licenseDataset":string?,"licenseCode":string?,"licenseDependencies":string?,"expectedSha256":sha256?,"project":string?,"wait":bool=false}"#,
+            enabled: always,
+            run: import,
+            journal: false,
+        },
+    ]
 }

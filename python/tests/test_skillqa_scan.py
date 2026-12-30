@@ -124,3 +124,10 @@ def test_cli_scan_and_security_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert again["ok"] and again["data"]["scan"]["findings"][0]["severity"] == "HIGH"
     monkeypatch.setenv("CFA4_SKILLSPECTOR_HOME", str(tmp_path / "none"))
     assert cli.run(["scan", sha, "--registry", reg, "--json"])["code"] == "SCANNER_MISSING"
+
+
+def test_the_missing_scanner_message_names_an_installer_that_exists(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CFA4_SKILLSPECTOR_HOME", str(tmp_path / "none"))
+    with pytest.raises(SkillQaError) as caught:
+        scanmod.find_scanner()
+    assert scanmod.INSTALLER.is_file() and str(scanmod.INSTALLER) in caught.value.detail

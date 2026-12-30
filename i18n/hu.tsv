@@ -5435,3 +5435,8 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Kind	Fajta
 	Save story	Történet mentése
 	New note	Új jegyzet
+	Model folder…	Modellmappa…
+	File or folder:	Fájl vagy mappa:
+	Files to import: {count} ({size} GB)	Importálandó fájlok: {count} ({size} GB)
+	Left out: {names}	Kimarad: {names}
+	The weights are pickle files: they must be converted first.	A súlyok pickle fájlok: előbb át kell alakítani őket.

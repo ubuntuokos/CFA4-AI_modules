@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::acceptance::weight_hash;
 use crate::error::ModelError;
+use crate::hash::Sha256Hex;
 use crate::record::ModelRecord;
 
 const MODULE_MAX: usize = 64;
@@ -82,8 +83,8 @@ impl RunApprovals {
 
     /// The approvals of this model and weights hash.
     pub fn for_model<'a>(&'a self, rec: &'a ModelRecord) -> impl Iterator<Item = &'a RunApproval> {
-        let hash = weight_hash(rec).map(|h| h.as_str());
-        self.entries.iter().filter(move |e| e.model == rec.id.as_str() && Some(e.weight_sha256.as_str()) == hash)
+        let owned = weight_hash(rec);
+        self.entries.iter().filter(move |e| e.model == rec.id.as_str() && Some(e.weight_sha256.as_str()) == owned.as_ref().map(Sha256Hex::as_str))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &RunApproval> {

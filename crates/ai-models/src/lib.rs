@@ -30,6 +30,7 @@ pub mod license;
 pub mod location;
 pub mod manifest;
 pub mod modelscan;
+pub mod package;
 pub mod record;
 pub mod relocate;
 pub mod run_approval;
@@ -47,7 +48,7 @@ pub use audio::{
 };
 pub use behaviour::{Behaviour, BehaviourLabel, ClaimSource};
 pub use catalog::{Catalog, Filter};
-pub use download::{DownloadPlan, PlannedFile, finish_download, plan_download};
+pub use download::{DownloadPlan, PlannedFile, finish_download, finish_package, plan_download};
 pub use error::ModelError;
 pub use format::ModelFormat;
 pub use gguf::{GgufReport, Verdict};

@@ -12,6 +12,7 @@ Every widget has an automation id (``modelManager.*``) and the state is readable
 from __future__ import annotations
 
 import json
+import os
 from datetime import UTC, datetime
 from typing import Any
 
@@ -46,6 +47,8 @@ DOWNLOAD_PREFIX = "Download model "
 MAX_DEVICES = 64  # what an engine sends is untrusted
 # the engine keeps at most this many refused downloads
 MAX_PENDING = 100
+# file names a folder preview lists
+PREVIEW_LINES = 20
 
 
 def verdict_text(verdict: Any) -> str:
@@ -147,6 +150,22 @@ def pending_details(entry: dict[str, Any]) -> str:
     warnings = entry.get("warnings")
     if isinstance(warnings, list) and warnings:
         lines.append(f"{tr('Warnings')}: {', '.join(str(w) for w in warnings)}")
+    return "\n".join(lines)
+
+
+def preview_text(reply: Any) -> str:
+    """The preview of a model folder as a few lines."""
+    r = reply if isinstance(reply, dict) else {}
+    files = [f for f in r.get("files", []) if isinstance(f, dict)]
+    size = decimal(f"{int(r.get('total_bytes') or 0) / GIB:.2f}")
+    lines = [fmt("Files to import: {count} ({size} GB)", count=str(len(files)), size=size)]
+    lines += [f"  {f.get('path', '')}" for f in files[:PREVIEW_LINES]]
+    skipped = [s for s in r.get("skipped", []) if isinstance(s, dict)]
+    if skipped:
+        names = ", ".join(str(s.get("path", "")) for s in skipped[:PREVIEW_LINES])
+        lines.append(fmt("Left out: {names}", names=names))
+    if r.get("needs_conversion"):
+        lines.append(tr("The weights are pickle files: they must be converted first."))
     return "\n".join(lines)
 
 
@@ -448,7 +467,17 @@ class ModelManagerDialog(QDialog):
         browse.clicked.connect(self._browse_import)
         row.addWidget(self.import_path, 1)
         row.addWidget(browse)
-        f.addRow(tr("File:"), row)
+        folder = QPushButton(tr("Model folder…"))
+        folder.setObjectName("modelManager.import.folder")
+        folder.clicked.connect(self._browse_folder)
+        row.addWidget(folder)
+        f.addRow(tr("File or folder:"), row)
+        self.import_preview = QLabel("")
+        self.import_preview.setObjectName("modelManager.import.preview")
+        self.import_preview.setTextFormat(Qt.TextFormat.PlainText)
+        self.import_preview.setWordWrap(True)
+        f.addRow(self.import_preview)
+        self.import_path.editingFinished.connect(self.run_import_preview)
         self.import_store = QComboBox()
         self.import_store.setObjectName("modelManager.import.store")
         f.addRow(tr("Store:"), self.import_store)
@@ -505,6 +534,29 @@ class ModelManagerDialog(QDialog):
         name, _ = QFileDialog.getOpenFileName(self, tr("Browse…"), self.import_path.text())
         if name:
             self.import_path.setText(name)
+
+    def _browse_folder(self) -> None:
+        name = QFileDialog.getExistingDirectory(self, tr("Model folder…"), self.import_path.text())
+        if name:
+            self.import_path.setText(name)
+            self.run_import_preview()
+
+    def run_import_preview(self) -> None:
+        """What a folder import would take and leave out (``models.package.preview``)."""
+        path = self.import_path.text().strip()
+        self.import_preview.setText("")
+        if not path or not os.path.isdir(path):
+            return
+
+        def shown(reply: Any, _b: bytes | None) -> None:
+            # a late answer about another path is not shown
+            if self.import_path.text().strip() == path:
+                self.import_preview.setText(preview_text(reply))
+
+        def refused(message: str) -> None:
+            self.import_preview.setText(message)
+
+        self.engine.execute("models.package.preview", {"path": path}, on_reply=shown, on_error=refused)
 
     def params_import(self) -> dict[str, Any] | None:
         """The request of ``models.import``, or None while a mandatory field is empty."""
