@@ -298,6 +298,17 @@ def test_links_follow_the_script() -> None:
     assert locations["KITCHEN"] == ["Who is here: ANNA (2), BEN, CARL"]
 
 
+def test_type_and_language_are_set_and_changed(app: QApplication) -> None:
+    host = Host()
+    panel = ScreenplayPanel(host)
+    panel.create_screenplay("x", "DOCUMENTARY", None, "hu")
+    wait(app, lambda: panel.doc is not None)
+    assert panel.doc is not None and (panel.doc["profile"], panel.doc["language"]) == ("DOCUMENTARY", "hu")
+    panel.change_settings("GAME_STORY", "")
+    wait(app, lambda: panel.head == 2 and panel.doc is not None and panel.doc["profile"] == "GAME_STORY")
+    assert panel.doc is not None and "language" not in panel.doc and host.errors == []
+
+
 def test_story_development_is_saved_as_a_revision(app: QApplication) -> None:
     host = Host()
     panel = ScreenplayPanel(host)

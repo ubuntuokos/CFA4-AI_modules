@@ -890,6 +890,60 @@ ALTER TABLE ai.model ADD COLUMN base_model text CHECK (length(base_model) BETWEE
 ALTER TABLE ai.model DROP COLUMN behaviour, DROP COLUMN behaviour_source, DROP COLUMN base_model;
 "#,
     },
+    Step {
+        version: 15,
+        // CFA4-DONOR-UPSTASH-WORKFLOW-001 8.3, G2: experience is a view over the decisions, not a second
+        // store. A proposed rule and every decision about it are append-only rows; only a person decides.
+        up: r#"
+CREATE VIEW ai.decision_experience AS
+SELECT d.record->'inputs'->>'device_fingerprint' AS device_fingerprint,
+       d.record->'inputs'->>'driver_version' AS driver_version,
+       d.record->'inputs'->>'technology' AS technology,
+       d.record->'inputs'->>'model_hash' AS model_hash,
+       d.record->'inputs'->>'precision' AS precision,
+       count(*) AS runs,
+       count(*) FILTER (WHERE o.status = 'succeeded') AS succeeded,
+       count(*) FILTER (WHERE o.status = 'failed') AS failed,
+       coalesce(array_agg(DISTINCT o.failure_class) FILTER (WHERE o.failure_class IS NOT NULL), '{}') AS failure_classes,
+       max(o.peak_vram_bytes) AS max_peak_vram_bytes,
+       avg(o.run_ms)::bigint AS mean_run_ms,
+       avg(o.peak_vram_bytes - o.estimated_vram_bytes)::bigint AS mean_vram_estimate_gap_bytes,
+       (array_agg(d.decision_id ORDER BY o.recorded_at DESC, d.decision_id, o.attempt))[1:32] AS decision_ids
+FROM ai.decision_record d JOIN ai.decision_outcome o ON o.decision_id = d.decision_id
+WHERE d.record->'inputs' ? 'device_fingerprint'
+GROUP BY 1, 2, 3, 4, 5;
+CREATE TABLE ai.policy_candidate (
+    candidate_id text PRIMARY KEY CHECK (length(candidate_id) BETWEEN 1 AND 256),
+    content jsonb NOT NULL CHECK (octet_length(content::text) <= 4096),
+    evidence text[] NOT NULL CHECK (cardinality(evidence) BETWEEN 1 AND 32),
+    proposed_by text NOT NULL CHECK (length(proposed_by) BETWEEN 1 AND 256),
+    proposed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE ai.policy_event (
+    event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    candidate_id text NOT NULL REFERENCES ai.policy_candidate (candidate_id),
+    state text NOT NULL CHECK (state IN ('approved', 'rejected', 'revoked')),
+    decided_by text NOT NULL CHECK (length(decided_by) BETWEEN 1 AND 256),
+    reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 4096),
+    policy_version text NOT NULL CHECK (length(policy_version) BETWEEN 1 AND 256),
+    decided_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX policy_event_verdict ON ai.policy_event (candidate_id) WHERE state IN ('approved', 'rejected');
+CREATE UNIQUE INDEX policy_event_revocation ON ai.policy_event (candidate_id) WHERE state = 'revoked';
+CREATE FUNCTION ai.policy_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$;
+CREATE TRIGGER policy_candidate_append_only BEFORE UPDATE OR DELETE ON ai.policy_candidate
+    FOR EACH ROW EXECUTE FUNCTION ai.policy_append_only();
+CREATE TRIGGER policy_event_append_only BEFORE UPDATE OR DELETE ON ai.policy_event
+    FOR EACH ROW EXECUTE FUNCTION ai.policy_append_only();
+"#,
+        down: r#"
+DROP TABLE ai.policy_event;
+DROP TABLE ai.policy_candidate;
+DROP FUNCTION ai.policy_append_only();
+DROP VIEW ai.decision_experience;
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

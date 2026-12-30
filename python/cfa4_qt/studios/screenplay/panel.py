@@ -50,8 +50,66 @@ PROFILES = (
     ("EPISODIC", "Series episode"),
     ("COMMERCIAL", "Commercial"),
     ("LIVE_BROADCAST", "Live broadcast"),
+    ("SHORT", "Short film"),
+    ("SERIES", "Series"),
+    ("DOCUMENTARY", "Documentary"),
+    ("MUSIC_VIDEO", "Music video"),
+    ("ANIMATION", "Animation"),
+    ("GAME_STORY", "Game story"),
+    ("INTERACTIVE", "Interactive"),
     ("OTHER", "Other"),
 )
+
+
+# the languages' own names; not translated
+LANGUAGES = (
+    ("", "—"),
+    ("hu", "Magyar"),
+    ("en", "English"),
+    ("de", "Deutsch"),
+    ("fr", "Français"),
+    ("es", "Español"),
+    ("it", "Italiano"),
+    ("ja", "日本語"),
+)
+
+
+def type_box(current: str) -> QComboBox:
+    box = QComboBox()
+    for value, label in PROFILES:
+        box.addItem(tr(label), value)
+    box.setCurrentIndex(max(0, box.findData(current)))
+    return box
+
+
+def language_box(current: str) -> QComboBox:
+    box = QComboBox()
+    for value, label in LANGUAGES:
+        box.addItem(label, value)
+    if box.findData(current) < 0:
+        box.addItem(current, current)
+    box.setCurrentIndex(box.findData(current))
+    return box
+
+
+class SettingsDialog(QDialog):
+    """Project type and language of an existing screenplay."""
+
+    def __init__(self, parent: QWidget, profile: str, language: str) -> None:
+        super().__init__(parent)
+        self.setObjectName("studio.screenplay.settings.dialog")
+        self.setWindowTitle(tr("Screenplay settings"))
+        self.profile = type_box(profile)
+        self.profile.setObjectName("studio.screenplay.settings.profile")
+        self.language = language_box(language)
+        self.language.setObjectName("studio.screenplay.settings.language")
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form = QFormLayout(self)
+        form.addRow(tr("Type"), self.profile)
+        form.addRow(tr("Language"), self.language)
+        form.addRow(buttons)
 
 
 def story_id(name: str) -> str:
@@ -120,10 +178,10 @@ class NewScreenplayDialog(QDialog):
         self.name = QLineEdit()
         self.name.setObjectName("studio.screenplay.dialog.name")
         self.name.setMaxLength(120)
-        self.profile = QComboBox()
+        self.profile = type_box("FEATURE")
         self.profile.setObjectName("studio.screenplay.dialog.profile")
-        for value, label in PROFILES:
-            self.profile.addItem(tr(label), value)
+        self.language = language_box("")
+        self.language.setObjectName("studio.screenplay.dialog.language")
         self.source = QLineEdit()
         self.source.setObjectName("studio.screenplay.dialog.source")
         self.source.setPlaceholderText(tr("Empty screenplay"))
@@ -141,6 +199,7 @@ class NewScreenplayDialog(QDialog):
         form = QFormLayout(self)
         form.addRow(tr("Name"), self.name)
         form.addRow(tr("Type"), self.profile)
+        form.addRow(tr("Language"), self.language)
         form.addRow(tr("Import file"), row)
         form.addRow(buttons)
 
@@ -178,6 +237,7 @@ class ScreenplayPanel(QWidget):
         self.refresh_button = self._button(buttons, "studio.screenplay.refresh", "Refresh", self.refresh)
         self.branch_button = self._button(buttons, "studio.screenplay.fork", "New branch…", self.new_branch)
         self.history_button = self._button(buttons, "studio.screenplay.history_button", "History…", self.history)
+        self.settings_button = self._button(buttons, "studio.screenplay.settings_button", "Settings…", self.settings)
         self.export_button = self._button(buttons, "studio.screenplay.export", "Export…", self.export)
         self.save_button = self._button(buttons, "studio.screenplay.save", "Save", self.save)
 
@@ -234,6 +294,7 @@ class ScreenplayPanel(QWidget):
         self.save_button.setEnabled(self.dirty)
         self.branch_button.setEnabled(settled)
         self.export_button.setEnabled(settled)
+        self.settings_button.setEnabled(settled)
         self.history_button.setEnabled(settled)
         self.scenes.set_movable(settled)
         self.development.set_allowed(loaded, loaded and not self.dirty)
@@ -440,6 +501,35 @@ class ScreenplayPanel(QWidget):
 
         self._call("story.revision.list", {"storyId": story, "branchId": branch}, listed)
 
+    def settings(self) -> None:
+        if self.doc is None or self.dirty or self.development.dirty:
+            return
+        profile, language = str(self.doc.get("profile", "")), str(self.doc.get("language", ""))
+        dialog = SettingsDialog(self, profile, language)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.change_settings(str(dialog.profile.currentData()), str(dialog.language.currentData()))
+
+    def change_settings(self, profile: str, language: str) -> None:
+        """Save another project type or language as a new revision."""
+        if self.doc is None or self.dirty or self.development.dirty:
+            return
+        head, branch = self.head, self.branch
+
+        def changed(reply: dict[str, Any]) -> None:
+            if self.dirty:  # typed meanwhile: keep it
+                return
+            params = {
+                "storyId": self.story,
+                "branchId": branch,
+                "expectedHead": head,
+                "doc": reply["document"],
+                "contentHash": reply["contentHash"],
+            }
+            self._call("story.revision.save", params, lambda _result: self._load(branch))
+
+        args = ["settings", "--profile", profile, "--language", language]
+        self._convert(args, json.dumps(self.doc), changed)
+
     def save_development(self, development: dict[str, Any]) -> None:
         """Save the story development as a new revision of the screenplay."""
         if self.doc is None or self.dirty:
@@ -541,11 +631,18 @@ class ScreenplayPanel(QWidget):
             return
         name = dialog.name.text().strip()
         source = dialog.source.text().strip()
-        self.create_screenplay(name, str(dialog.profile.currentData()), Path(source) if source else None)
+        self.create_screenplay(
+            name,
+            str(dialog.profile.currentData()),
+            Path(source) if source else None,
+            str(dialog.language.currentData()),
+        )
 
-    def create_screenplay(self, name: str, profile: str, source: Path | None = None) -> None:
+    def create_screenplay(self, name: str, profile: str, source: Path | None = None, language: str = "") -> None:
         new_id = story_id(name)
         args = ["--story-id", new_id, "--profile", profile]
+        if language:
+            args += ["--language", language]
         stdin = ""
         if source is None:
             args = ["new", *args]

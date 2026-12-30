@@ -5339,6 +5339,13 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Other	Egyéb
 	Revision {number}	{number}. mentett állapot
 	Series episode	Sorozatepizód
+	Short film	Rövidfilm
+	Series	Filmsorozat
+	Documentary	Dokumentumfilm
+	Music video	Videoklip
+	Game story	Játéktörténet
+	Screenplay settings	Forgatókönyv beállításai
+	Settings…	Beállítások…
 	Some content cannot be carried over completely:	Néhány tartalom nem vihető át teljesen:
 	TV movie	Tévéfilm
 	The file is larger than 5 MiB.	A fájl nagyobb 5 MiB-nál.
@@ -5440,3 +5447,27 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Files to import: {count} ({size} GB)	Importálandó fájlok: {count} ({size} GB)
 	Left out: {names}	Kimarad: {names}
 	The weights are pickle files: they must be converted first.	A súlyok pickle fájlok: előbb át kell alakítani őket.
+	Music Studio	Zeneszerző stúdió
+	Music Project…	Zenei projekt…
+	New Project…	Új projekt…
+	Open…	Megnyitás…
+	New music project	Új zenei projekt
+	Title:	Cím:
+	Start with:	Indítás módja:
+	New composition	Új zenemű komponálása
+	Instrumental music	Instrumentális zene
+	Vocal song	Énekes dal
+	Lyrics and music	Dalszöveg és zene
+	Continue an existing work	Meglévő zenemű folytatása
+	Rework an existing work	Meglévő zenemű átdolgozása
+	Edit an imported recording	Importált hangfelvétel szerkesztése
+	No music project is open.	Nincs megnyitott zenei projekt.
+	Version:	Változat:
+	Label:	Megnevezés:
+	Tempo (BPM):	Tempó (BPM):
+	Musical key:	Hangnem:
+	Lyrics:	Dalszöveg:
+	Save as New Version	Mentés új változatként
+	Export File…	Fájl exportálása…
+	The music program (cfa4-music-compose) is not installed.	A zenei program (cfa4-music-compose) nincs telepítve.
+	The music program did not answer.	A zenei program nem válaszolt.
