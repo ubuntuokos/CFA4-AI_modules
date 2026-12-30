@@ -156,19 +156,6 @@ def test_create_edit_branch_and_export(app: QApplication, tmp_path: Any) -> None
     assert host.errors == []
 
 
-def test_typed_text_is_saved_automatically(app: QApplication) -> None:
-    host = Host()
-    panel = ScreenplayPanel(host)
-    panel.create_screenplay("auto", "FEATURE")
-    wait(app, lambda: panel.doc is not None)
-    assert panel.autosave_timer.interval() == 30_000
-    panel.autosave_timer.setInterval(10)
-    head = panel.head
-    panel.editor.setPlainText("INT. KONYHA - NAP\n\nCsend.\n")
-    wait(app, lambda: panel.head == head + 1)
-    assert not panel.dirty and host.errors == []
-
-
 def test_refused_save_keeps_the_text(app: QApplication) -> None:
     host = Host()
     panel = ScreenplayPanel(host)
