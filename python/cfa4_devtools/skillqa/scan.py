@@ -58,6 +58,11 @@ class ScanResult:
         }
 
 
+# The same relative place in a checkout (<root>/python/...) and in the package (/usr/lib/cfa4/python/...), so the
+# command a user is told to run exists in both.
+INSTALLER = Path(__file__).resolve().parents[3] / "scripts" / "dev" / "install-skillspector.sh"
+
+
 def tool_home() -> Path:
     override = os.environ.get("CFA4_SKILLSPECTOR_HOME")
     if override:
@@ -69,7 +74,7 @@ def tool_home() -> Path:
 def find_scanner() -> Path:
     cli = tool_home() / "skillspector" / SCANNER_VERSION / "venv" / "bin" / "skillspector"
     if not cli.is_file() or not os.access(cli, os.X_OK):
-        raise SkillQaError(SCANNER_MISSING, "SkillSpector is not installed (bash scripts/dev/install-skillspector.sh)")
+        raise SkillQaError(SCANNER_MISSING, f"SkillSpector is not installed (bash {INSTALLER})")
     return cli
 
 
