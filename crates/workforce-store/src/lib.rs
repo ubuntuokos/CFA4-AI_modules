@@ -10,11 +10,12 @@
 
 mod output;
 mod ports;
+mod profile;
 mod run;
 
 pub use output::{FileVerifier, OutputRef, OutputVerifier};
 pub use ports::{StepPlanner, TaskPlan};
-pub use run::{NewRun, RunReport, StepRecord, WorkforceStore};
+pub use run::{NewRun, ResourceBlock, RunReport, StepForecast, StepRecord, WorkforceStore, forecast};
 
 use cfa4_store::StoreError;
 use cfa4_workforce::WorkforceError;

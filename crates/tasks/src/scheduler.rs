@@ -232,8 +232,12 @@ impl State {
         }
         let mut gpu_requests = Vec::with_capacity(gpu_nodes.len());
         for node in &gpu_nodes {
-            let request =
-                Request { class: Class::Background, ram_bytes: 0, cpu_milli: 0, gpu: Some(GpuRequest { vram_bytes, node: Some(node.clone()), vendor: None }) };
+            let request = Request {
+                class: Class::Background,
+                ram_bytes: 0,
+                cpu_milli: 0,
+                gpu: Some(GpuRequest { vram_bytes, node: Some(node.clone()), vendor: None, exclusive: false }),
+            };
             self.manager.check(&request, &self.snapshot, &self.monitor).map_err(|denied| denied_error(plan_id, denied))?;
             gpu_requests.push(request);
         }

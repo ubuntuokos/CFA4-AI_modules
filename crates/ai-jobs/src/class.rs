@@ -227,7 +227,7 @@ impl JobProfile {
                 class: self.class.task_class(),
                 ram_bytes: self.ram_bytes,
                 cpu_milli: self.cpu_milli,
-                gpu: self.vram_bytes.map(|vram_bytes| GpuRequest { vram_bytes, node: None, vendor: self.vendor }),
+                gpu: self.vram_bytes.map(|vram_bytes| GpuRequest { vram_bytes, node: None, vendor: self.vendor, exclusive: false }),
             },
             priority: self.class.priority(),
             start,

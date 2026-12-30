@@ -822,7 +822,7 @@ mod tests {
                 class,
                 ram_bytes: GIB,
                 cpu_milli: 1000,
-                gpu: (vram_gib > 0).then(|| GpuRequest { vram_bytes: vram_gib * GIB, node: None, vendor: None }),
+                gpu: (vram_gib > 0).then(|| GpuRequest { vram_bytes: vram_gib * GIB, node: None, vendor: None, exclusive: false }),
             },
             priority,
             start,

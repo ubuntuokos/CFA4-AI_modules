@@ -3595,9 +3595,11 @@ dependencies = [
 name = "cfa4-workforce-store"
 version = "0.10.0"
 dependencies = [
+ "cfa4-route",
  "cfa4-store",
  "cfa4-tasks",
  "cfa4-workforce",
+ "chrono",
  "log",
  "serde",
  "serde_json",

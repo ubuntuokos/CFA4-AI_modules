@@ -896,3 +896,258 @@ async fn v18_an_unknown_state_schema_is_never_migrated() {
     assert_eq!(wf.cancel(RUN, &SAFE, &files.verifier(), NOW).await.expect("cancel").state, WorkPlanState::Cancelled);
     assert_eq!(count(&store, document).await, 1);
 }
+
+mod w2 {
+    use cfa4_route::Vendor;
+    use cfa4_store::tasks::TaskStore;
+    use cfa4_tasks::{Budget, BudgetSettings, Current, Denied, GpuCurrent, GpuNominal, GpuRequest, Manager, Monitor, Nominal, Snapshot, State};
+    use cfa4_workforce::{FallbackProfile, StartPolicy};
+    use cfa4_workforce_store::forecast;
+
+    use super::*;
+
+    const GIB: u64 = 1 << 30;
+
+    fn machine() -> Snapshot {
+        Snapshot {
+            nominal: Nominal {
+                ram_physical_bytes: Some(32 * GIB),
+                cpus_online: Some(16),
+                gpus: vec![GpuNominal {
+                    node: "renderD128".into(),
+                    vendor: Vendor::Amd,
+                    driver: "amdgpu".into(),
+                    vram_total_bytes: Some(12 * GIB),
+                    drives_display: Some(false),
+                    pci: None,
+                    pci_id: None,
+                }],
+                ..Nominal::default()
+            },
+            current: Current {
+                ram_available_bytes: Some(28 * GIB),
+                gpus: vec![GpuCurrent { node: "renderD128".into(), vram_used_bytes: Some(0), busy_percent: None }],
+                ..Current::default()
+            },
+            notes: vec![],
+        }
+    }
+
+    /// The queue of the tests: one card, one manager.
+    struct Machine {
+        tasks: TaskStore,
+        manager: Manager,
+        snapshot: Snapshot,
+    }
+
+    impl Machine {
+        fn new(store: &Store) -> Self {
+            let snapshot = machine();
+            let manager = Manager::new(Budget::new(&snapshot.nominal, &BudgetSettings::default()));
+            Self { tasks: store.tasks(QueueConfig::default()), manager, snapshot }
+        }
+
+        async fn tick(&mut self, now: u64) {
+            self.tasks.tick(now, "worker", &mut self.manager, &self.snapshot, &Monitor::default()).await.expect("tick");
+        }
+
+        async fn task(&self, id: &str) -> cfa4_tasks::Task {
+            self.tasks.get(id).await.expect("get").expect("task")
+        }
+    }
+
+    fn gpu_step(vram_gib: u64) -> StepProfile {
+        StepProfile { vram_min_bytes: vram_gib * GIB, ..StepProfile::default() }
+    }
+
+    fn profile_of(steps: &[(&str, StepProfile)]) -> RunProfile {
+        RunProfile { steps: steps.iter().map(|(id, p)| ((*id).to_owned(), p.clone())).collect(), ..RunProfile::default() }
+    }
+
+    async fn start(wf: &WorkforceStore, run_id: &str, bundle: &DirectorPlanBundle, profile: &RunProfile, files: &Files) {
+        wf.create_run(&NewRun { run_id, bundle, profile, project_id: "proj-1", created_by: "tester", correlation_id: "corr-1" }).await.expect("create");
+        wf.advance(run_id, &SAFE, &files.verifier(), NOW).await.expect("advance");
+    }
+
+    /// Two action steps that do not depend on each other.
+    fn side_by_side() -> DirectorPlanBundle {
+        let mut bundle = bundle();
+        let mut plan = bundle.frozen.as_ref().expect("frozen").plan().clone();
+        plan.subtasks.iter_mut().find(|s| s.id == "second").expect("second").depends_on = Vec::new();
+        plan.pin_digests().expect("pin");
+        let frozen = FrozenWorkPlan::freeze(plan).expect("freeze");
+        bundle.graph_digest = Some(frozen.graph_digest().to_owned());
+        bundle.capability_digest = Some(frozen.capability_digest().to_owned());
+        bundle.policy_digest = Some(frozen.policy_digest().to_owned());
+        bundle.frozen = Some(frozen);
+        bundle
+    }
+
+    async fn attempt_of(wf: &WorkforceStore, run_id: &str, step: &str) -> StepRecord {
+        wf.steps(run_id).await.expect("steps").into_iter().filter(|r| r.step_id == step).max_by_key(|r| r.attempt).expect("step")
+    }
+
+    fn person() -> HumanDecision {
+        HumanDecision {
+            actor: ActorKind::Human,
+            decision: HumanDecisionKind::Approved,
+            decided_by: "tester".into(),
+            reason: "lower precision is fine".into(),
+            decided_at: "2026-12-30T06:00:00Z".into(),
+            policy_version: "cfa4.competency-router.policy/v1".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn v9_a_step_waits_for_the_gpu_and_starts_when_it_is_free() {
+        let Some((_db, store)) = setup().await else { return };
+        let files = Files::new("v9");
+        let wf = workforce(&store);
+        let mut machine = Machine::new(&store);
+        let profile = profile_of(&[("domain-step", gpu_step(8)), ("second", gpu_step(8))]);
+        start(&wf, RUN, &side_by_side(), &profile, &files).await;
+        machine.tick(NOW).await;
+
+        let (a, b) = (attempt_of(&wf, RUN, "domain-step").await, attempt_of(&wf, RUN, "second").await);
+        let states = [machine.task(&a.task_id).await.state, machine.task(&b.task_id).await.state];
+        assert!(states.contains(&State::Running) && states.contains(&State::Waiting), "one card, 8 GiB each: {states:?}");
+        assert_eq!(a.recovery.expect("asked")["variant"], "primary", "what was asked stays with the step");
+
+        let (running, waiting) = if states[0] == State::Running { (&a.task_id, &b.task_id) } else { (&b.task_id, &a.task_id) };
+        assert!(machine.task(running).await.gpu_node.is_some(), "what was granted is on the task");
+        machine.tasks.finish(running, "worker", State::Failed, NOW + 1, "done", &mut machine.manager).await.expect("finish");
+        machine.tick(NOW + 2).await;
+        assert_eq!(machine.task(waiting).await.state, State::Running);
+    }
+
+    #[tokio::test]
+    async fn v10_a_cpu_step_goes_on_while_another_waits_for_the_gpu() {
+        let Some((_db, store)) = setup().await else { return };
+        let files = Files::new("v10");
+        let wf = workforce(&store);
+        let mut machine = Machine::new(&store);
+        // another run holds the card for itself
+        let holder = StepProfile { gpu_exclusive: true, ..gpu_step(1) };
+        start(&wf, SECOND, &bundle(), &profile_of(&[("domain-step", holder)]), &files).await;
+        machine.tick(NOW).await;
+        start(&wf, RUN, &side_by_side(), &profile_of(&[("domain-step", gpu_step(1))]), &files).await;
+        machine.tick(NOW + 1).await;
+
+        let gpu = attempt_of(&wf, RUN, "domain-step").await.task_id;
+        let cpu = attempt_of(&wf, RUN, "second").await.task_id;
+        assert_eq!(machine.task(&gpu).await.state, State::Waiting, "the card is taken");
+        assert_eq!(machine.task(&cpu).await.state, State::Running, "the CPU step is not held up");
+    }
+
+    #[tokio::test]
+    async fn v11_too_little_vram_uses_the_declared_minimum_then_the_fallback() {
+        let Some((_db, store)) = setup().await else { return };
+        let files = Files::new("v11");
+        let wf = workforce(&store);
+        let mut machine = Machine::new(&store);
+        let step = StepProfile {
+            vram_recommended_bytes: 64 * GIB,
+            fallback: Some(FallbackProfile { vram_min_bytes: 2 * GIB, ..FallbackProfile::default() }),
+            ..gpu_step(32)
+        };
+        start(&wf, RUN, &bundle(), &profile_of(&[("domain-step", step)]), &files).await;
+        let task_id = attempt_of(&wf, RUN, "domain-step").await.task_id;
+
+        let ladder = [(64 * GIB, "primary"), (32 * GIB, "primary"), (2 * GIB, "fallback")];
+        for (now, (vram, variant)) in (NOW..).zip(ladder) {
+            assert_eq!(machine.task(&task_id).await.request.gpu.expect("gpu").vram_bytes, vram);
+            assert_eq!(attempt_of(&wf, RUN, "domain-step").await.recovery.expect("asked")["variant"], variant);
+            machine.tick(now).await;
+            if variant == "primary" {
+                assert_eq!(machine.task(&task_id).await.state, State::Blocked);
+                wf.advance(RUN, &SAFE, &files.verifier(), now).await.expect("advance");
+            }
+        }
+        assert_eq!(machine.task(&task_id).await.state, State::Running);
+    }
+
+    #[tokio::test]
+    async fn v11_a_fallback_that_changes_the_result_waits_for_a_person() {
+        let Some((_db, store)) = setup().await else { return };
+        let files = Files::new("v11h");
+        let wf = workforce(&store);
+        let mut machine = Machine::new(&store);
+        let fallback = FallbackProfile { vram_min_bytes: 2 * GIB, precision: Some("int8".into()), ..FallbackProfile::default() };
+        let step = StepProfile { fallback: Some(fallback), ..gpu_step(32) };
+        start(&wf, RUN, &bundle(), &profile_of(&[("domain-step", step)]), &files).await;
+        machine.tick(NOW).await;
+        let report = wf.advance(RUN, &SAFE, &files.verifier(), NOW + 1).await.expect("advance");
+        let block = report.blocked.first().expect("blocked");
+        assert!(block.fallback_needs_approval && matches!(block.denied, Denied::NeverFits { .. }));
+
+        let mut agent = person();
+        agent.actor = ActorKind::Agent;
+        assert!(wf.approve_fallback(RUN, "domain-step", &SAFE, &agent, false, NOW + 2).await.is_err(), "only a person approves");
+        wf.approve_fallback(RUN, "domain-step", &SAFE, &person(), false, NOW + 2).await.expect("approve");
+        wf.advance(RUN, &SAFE, &files.verifier(), NOW + 3).await.expect("advance");
+        let row = attempt_of(&wf, RUN, "domain-step").await;
+        let asked = row.recovery.expect("asked");
+        assert_eq!((asked["variant"].as_str(), asked["precision"].as_str()), (Some("fallback"), Some("int8")));
+        assert_eq!(machine.task(&row.task_id).await.request.gpu.expect("gpu").vram_bytes, 2 * GIB);
+    }
+
+    #[tokio::test]
+    async fn a_resource_failure_is_retried_once_on_the_fallback() {
+        let Some((_db, store)) = setup().await else { return };
+        let files = Files::new("w2r");
+        let wf = workforce(&store);
+        let machine = Machine::new(&store);
+        let fallback = FallbackProfile { vram_min_bytes: GIB, ..FallbackProfile::default() };
+        let step = StepProfile { fallback: Some(fallback), ..gpu_step(8) };
+        start(&wf, RUN, &bundle(), &profile_of(&[("domain-step", step)]), &files).await;
+        for (now, vram) in [(NOW, 8 * GIB), (NOW + 1, GIB)] {
+            let row = attempt_of(&wf, RUN, "domain-step").await;
+            let request = machine.task(&row.task_id).await.request;
+            assert_eq!(request.gpu, Some(GpuRequest { vram_bytes: vram, node: None, vendor: None, exclusive: false }));
+            wf.record_failure(RUN, "domain-step", row.attempt, FailureClass::Resource, "oom", "out of memory").await.expect("record");
+            set_task(&store, &row.task_id, "failed").await;
+            wf.advance(RUN, &SAFE, &files.verifier(), now).await.expect("advance");
+        }
+        assert_eq!(attempt_of(&wf, RUN, "domain-step").await.attempt, 2, "no third try");
+    }
+
+    #[tokio::test]
+    async fn priority_start_and_time_limit_reach_the_queue() {
+        let Some((_db, store)) = setup().await else { return };
+        let files = Files::new("w2t");
+        let wf = workforce(&store);
+        let mut machine = Machine::new(&store);
+        let step = StepProfile {
+            priority: Some("high".into()),
+            resource_class: Some("background".into()),
+            start: StartPolicy::At { at: "2027-01-15T08:00:00Z".into() },
+            timeout_ms: Some(1000),
+            ..StepProfile::default()
+        };
+        let profile = profile_of(&[("domain-step", step)]);
+        let shown = forecast(&bundle(), &profile, &SAFE);
+        assert_eq!(shown.len(), 2, "what each step will ask for is known before the run exists");
+        assert!(shown.iter().any(|f| f.step_id == "domain-step" && f.start.at().is_some() && f.estimate.is_none()));
+        start(&wf, RUN, &bundle(), &profile, &files).await;
+        let row = attempt_of(&wf, RUN, "domain-step").await;
+        let task = machine.task(&row.task_id).await;
+        assert_eq!((task.priority, task.request.class), (Priority::High, Class::Background));
+        let at = task.start.at().expect("scheduled").max(NOW);
+        machine.tick(at).await;
+        assert_eq!(machine.task(&row.task_id).await.state, State::Running);
+        wf.advance(RUN, &SAFE, &files.verifier(), at + 500).await.expect("advance");
+        assert_eq!(machine.task(&row.task_id).await.state, State::Running);
+        wf.advance(RUN, &SAFE, &files.verifier(), at + 1500).await.expect("advance");
+        assert_eq!(machine.task(&row.task_id).await.state, State::Cancelling);
+        assert_eq!(attempt_of(&wf, RUN, "domain-step").await.failure_class, Some(FailureClass::Timeout));
+    }
+
+    #[tokio::test]
+    async fn an_unknown_priority_is_refused_with_the_run() {
+        let Some((_db, store)) = setup().await else { return };
+        let wf = workforce(&store);
+        let profile = profile_of(&[("domain-step", StepProfile { priority: Some("urgent".into()), ..StepProfile::default() })]);
+        let new = NewRun { run_id: RUN, bundle: &bundle(), profile: &profile, project_id: "proj-1", created_by: "tester", correlation_id: "corr-1" };
+        assert!(wf.create_run(&new).await.is_err());
+    }
+}

@@ -124,7 +124,7 @@ fn run(seed: u64) {
                 let class = [Class::Interactive, Class::FinalRender, Class::Background, Class::Speculative][rng.below(4) as usize];
                 // now and then one that never fits this machine
                 let scale = if rng.below(10) == 0 { 4 } else { 1 };
-                let gpu = (rng.below(3) == 0).then(|| GpuRequest { vram_bytes: rng.below(5) * scale * GIB, node: None, vendor: None });
+                let gpu = (rng.below(3) == 0).then(|| GpuRequest { vram_bytes: rng.below(5) * scale * GIB, node: None, vendor: None, exclusive: false });
                 let new = NewTask {
                     id: format!("t{submitted}"),
                     request: Request { class, ram_bytes: rng.below(4) * scale * GIB, cpu_milli: rng.below(3_000) * scale, gpu },
