@@ -29,6 +29,7 @@ pub mod license;
 pub mod location;
 pub mod manifest;
 pub mod modelscan;
+pub mod package;
 pub mod record;
 pub mod relocate;
 pub mod run_approval;
@@ -45,7 +46,7 @@ pub use audio::{
     admit_audio_model, admit_p1_voice_model, p0_audio_catalog, p1_voice_model, p1_voice_models, refuse_auto_download, select_tts_model, verify_sha256,
 };
 pub use catalog::{Catalog, Filter};
-pub use download::{DownloadPlan, PlannedFile, finish_download, plan_download};
+pub use download::{DownloadPlan, PlannedFile, finish_download, finish_package, plan_download};
 pub use error::ModelError;
 pub use format::ModelFormat;
 pub use gguf::{GgufReport, Verdict};

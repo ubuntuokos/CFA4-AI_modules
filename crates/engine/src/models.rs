@@ -94,6 +94,16 @@ pub struct ModelCheck {
     pub detail: String,
 }
 
+/// What the checks of a model folder learned about one of its files.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FileDetail {
+    pub file_name: String,
+    /// The position of a shard of a sharded model.
+    pub shard_no: Option<u32>,
+    /// The summary of a weights file's inspection.
+    pub inspection: Option<Value>,
+}
+
 /// The persistent copy of the model manager's state (plan §12.3). The application wires in
 /// PostgreSQL (`cfa4-ai-store`, L5). The preferences stay the fallback: a failed write is reported
 /// by the implementation and never fails the user's command.
@@ -107,6 +117,11 @@ pub trait ModelJournal: Send + Sync {
     fn revoked(&self, _model: &str, _weight_sha256: &str, _scope: &Scope) {}
     /// A model's files were checked and are installed (or quarantined) in the store at `root`.
     fn imported(&self, record: &ModelRecord, root: &str);
+    /// [`Self::imported`] for a model folder, with what was read about its files. Default: only
+    /// the model and its files are kept.
+    fn imported_package(&self, record: &ModelRecord, root: &str, _details: &[FileDetail]) {
+        self.imported(record, root);
+    }
     /// What the checks of the model `key` found. Default: nothing keeps it.
     fn verified(&self, _key: &str, _checks: &[ModelCheck]) {}
     /// One file moved between two stores.
@@ -171,7 +186,9 @@ pub(crate) fn accept_terms(s: &mut Session, rec: &ModelRecord, scope: Scope, war
     let saved = prefs
         .model_acceptances
         .iter()
-        .find(|(m, h, sc, _)| *m == rec.id.as_str() && Some(*h) == cfa4_ai_models::acceptance::weight_hash(rec).map(Sha256Hex::as_str) && **sc == scope)
+        .find(|(m, h, sc, _)| {
+            *m == rec.id.as_str() && Some(*h) == cfa4_ai_models::acceptance::weight_hash(rec).as_ref().map(Sha256Hex::as_str) && **sc == scope
+        })
         .map(|(m, h, sc, a)| SavedAcceptance { model: m.to_owned(), weight_sha256: h.to_owned(), scope: sc.clone(), acceptance: a.clone() });
     s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
     if let (Some(j), Some(a)) = (&s.model_journal, saved) {
@@ -333,7 +350,7 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
         }
         model_err(C, e)
     })?;
-    if plan.files.is_empty() {
+    if plan.files.is_empty() && !rec.is_package() {
         // already in this store: make sure the database knows it too
         if let Some(j) = &s.model_journal {
             let mut installed = rec.clone();
@@ -402,14 +419,25 @@ fn fetch_and_finish(
     if let Some(p) = progress {
         p.total.store(files.iter().map(|f| f.3).fold(0_u64, u64::saturating_add), Ordering::Relaxed);
     }
-    crate::security::download(&plan.dir, files, &mut |done, _total, file| {
-        if let Some(p) = progress {
-            p.done.store(done, Ordering::Relaxed);
-            *p.status.lock().unwrap_or_else(|e| e.into_inner()) = file.to_owned();
-            return !p.cancel.load(Ordering::Relaxed);
+    if !files.is_empty() {
+        crate::security::download(&plan.dir, files, &mut |done, _total, file| {
+            if let Some(p) = progress {
+                p.done.store(done, Ordering::Relaxed);
+                *p.status.lock().unwrap_or_else(|e| e.into_inner()) = file.to_owned();
+                return !p.cancel.load(Ordering::Relaxed);
+            }
+            true
+        })?;
+    }
+    if rec.is_package() {
+        let name = crate::models_import::staging_name();
+        let (staged, report, outcome) = cfa4_ai_models::finish_package(store, rec, plan, &name, &[]).map_err(|e| e.to_string())?;
+        let mut v = crate::models_import::settle(rec.clone(), store, &staged, &report, &outcome, journal)?;
+        if let Some(object) = v.as_object_mut() {
+            object.insert("downloaded".to_owned(), plan.files.len().into());
         }
-        true
-    })?;
+        return Ok(v);
+    }
     let runner = scanner();
     let outcomes = finish_download(store, rec, plan, runner.as_ref().map(|r| r as &dyn Scanner), &[]).map_err(|e| e.to_string())?;
     journal_import(journal, rec, &outcomes, &store.root().to_string_lossy());

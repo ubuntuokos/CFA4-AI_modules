@@ -30,9 +30,13 @@ pub struct Acceptance {
     pub warning: String,
 }
 
-/// The weight hash an acceptance is tied to: the first artifact of the record.
-pub fn weight_hash(rec: &ModelRecord) -> Option<&Sha256Hex> {
-    rec.artifacts.first().map(|a| &a.sha256)
+/// The hash an acceptance is tied to: the package digest of a model folder, otherwise the first
+/// artifact of the record.
+pub fn weight_hash(rec: &ModelRecord) -> Option<Sha256Hex> {
+    if rec.is_package() {
+        return rec.manifest().and_then(|m| m.digest()).ok();
+    }
+    rec.artifacts.first().map(|a| a.sha256.clone())
 }
 
 /// All acceptances.

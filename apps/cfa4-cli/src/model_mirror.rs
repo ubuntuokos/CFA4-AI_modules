@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use cfa4_ai_models::{Acceptance, ModelRecord, ModelState, Scope};
 use cfa4_ai_store::{AiStore, Artifact, ModelLicense, NewModel};
-use cfa4_engine::models::{InstalledFile, InstalledModel, ModelCheck, ModelEventRow, ModelJournal, SavedAcceptance, SavedModels};
+use cfa4_engine::models::{FileDetail, InstalledFile, InstalledModel, ModelCheck, ModelEventRow, ModelJournal, SavedAcceptance, SavedModels};
 use cfa4_store::{Store, StoreConfig};
 
 /// Longest a user's command waits for the database.
@@ -19,7 +19,7 @@ const WAIT: Duration = Duration::from_secs(10);
 enum Change {
     Store(String),
     Accepted(SavedAcceptance),
-    Imported(Box<ModelRecord>, String),
+    Imported(Box<ModelRecord>, String, Vec<FileDetail>),
     Moved(String, String, String),
     Verified(String, Vec<ModelCheck>),
     List(Sender<Result<Vec<InstalledModel>, String>>),
@@ -91,6 +91,22 @@ fn to_new_model(rec: &ModelRecord) -> Result<NewModel, String> {
     })
 }
 
+/// The role, shard position and inspection summary of a model folder's files.
+fn describe(row: &mut NewModel, rec: &ModelRecord, details: &[FileDetail]) -> Result<(), String> {
+    if !rec.is_package() {
+        return Ok(());
+    }
+    let manifest = rec.manifest().map_err(|e| e.to_string())?;
+    for a in &mut row.artifacts {
+        a.role = manifest.files().iter().find(|f| f.file_name == a.file_name).and_then(|f| f.role).map(name).transpose()?;
+        if let Some(d) = details.iter().find(|d| d.file_name == a.file_name) {
+            a.shard_no = d.shard_no.and_then(|n| i32::try_from(n).ok());
+            a.inspection = d.inspection.clone();
+        }
+    }
+    Ok(())
+}
+
 async fn store_id(ai: &AiStore, root: &str) -> Result<String, String> {
     let id = id_for(&format!("store\n{root}"))?;
     Ok(ai.put_store(&id, root, "").await.map_err(|e| e.to_string())?.id)
@@ -110,9 +126,11 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
             let id = id_for(&format!("acceptance\n{}\n{}\n{project}", a.model, a.weight_sha256))?;
             ai.accept_license(&id, &a.model, &a.weight_sha256, project, &a.acceptance.warning).await.map_err(db)?;
         }
-        Change::Imported(rec, root) => {
+        Change::Imported(rec, root, details) => {
             let store = store_id(ai, &root).await?;
-            ai.put_model(&to_new_model(&rec)?).await.map_err(db)?;
+            let mut row = to_new_model(&rec)?;
+            describe(&mut row, &rec, &details)?;
+            ai.put_model(&row).await.map_err(db)?;
             // a quarantined file is not in the store
             if rec.state == ModelState::Installed {
                 for a in &rec.artifacts {
@@ -236,7 +254,11 @@ impl ModelJournal for ModelMirror {
         self.write(Change::Accepted(acceptance.clone()));
     }
     fn imported(&self, record: &ModelRecord, root: &str) {
-        self.write(Change::Imported(Box::new(record.clone()), root.to_owned()));
+        self.write(Change::Imported(Box::new(record.clone()), root.to_owned(), Vec::new()));
+    }
+
+    fn imported_package(&self, record: &ModelRecord, root: &str, details: &[FileDetail]) {
+        self.write(Change::Imported(Box::new(record.clone()), root.to_owned(), details.to_vec()));
     }
     fn verified(&self, key: &str, checks: &[ModelCheck]) {
         self.write(Change::Verified(key.to_owned(), checks.to_vec()));
