@@ -21,12 +21,34 @@ use serde_json::{Value, json};
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
+/// One NVIDIA card at a fixed address; `fail` stands for a computer whose probes all fail.
+struct FakeHardware {
+    fail: bool,
+}
+
+#[async_trait::async_trait]
+impl HardwareProvider for FakeHardware {
+    async fn probe(&self) -> Result<HardwareProbeResult, HardwareDiscoveryError> {
+        if self.fail {
+            return Err(HardwareDiscoveryError::ProviderUnavailable { provider: "nvml".into(), reason: "no library".into() });
+        }
+        let mut card = DeviceProfile::empty("gpu:pci:0000:07:00.0".into(), DeviceKind::Gpu, Vendor::Nvidia, "card".into());
+        card.topology.pci_bus_id = Some("0000:07:00.0".into());
+        Ok(HardwareProbeResult { devices: vec![card], partial: false, errors: Vec::new() })
+    }
+}
+
 fn start_server() -> (SocketAddr, tokio::runtime::Runtime) {
+    start_server_with(false)
+}
+
+fn start_server_with(no_hardware: bool) -> (SocketAddr, tokio::runtime::Runtime) {
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let svc = Arc::new(Service {
         runtime: Arc::new(MockRuntime::new(StreamScript::Complete)),
         registry: Arc::new(LocalModelRegistry::new()),
         accept_license: Arc::new(|id: &str| if id == "m" { Ok(()) } else { Err(RuntimeError::InvalidRequest("unknown model".into())) }),
+        hardware: Arc::new(FakeHardware { fail: no_hardware }),
         rt: rt.handle().clone(),
     });
     let handler: Arc<Handler> = Arc::new(move |r| svc.handle(&r));
@@ -213,4 +235,31 @@ fn the_local_model_provider_needs_no_magnitude_but_needs_its_engine() {
     assert_eq!(out.status.code(), Some(2));
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("the local language model is not installed"), "{err}");
+}
+
+#[test]
+fn hardware_report_applies_the_editor_card_switches() {
+    let (a, _rt) = start_server();
+    assert_eq!(call(a, "GET", "/v1/hardware", None, "").0, 401);
+    let role = |method: &str, body: &str| {
+        let (status, v) = call(a, method, "/v1/hardware", Some(TOKEN), body);
+        assert_eq!(status, 200, "{v}");
+        v["devices"][0]["role"].clone()
+    };
+    let auto = role("GET", "");
+    let off = role("POST", r#"{"cards":{"0000:07:00.0/10de:24b0":false}}"#);
+    let on = role("POST", r#"{"cards":{"00000000:07:00.0":true}}"#);
+    assert!(auto != off && auto != on && off != on, "{auto} {off} {on}");
+    // Nothing is stored, and a card that is not named stays as it was.
+    assert_eq!(role("POST", r#"{"cards":{"0000:08:00.0":false}}"#), auto);
+    assert_eq!(role("GET", ""), auto);
+    // A key that names no card is refused, not silently dropped.
+    assert_eq!(call(a, "POST", "/v1/hardware", Some(TOKEN), r#"{"cards":{"A4000":false}}"#).0, 400);
+}
+
+#[test]
+fn a_failed_hardware_probe_is_an_error_not_a_supported_card() {
+    let (a, _rt) = start_server_with(true);
+    let (status, v) = call(a, "GET", "/v1/hardware", Some(TOKEN), "");
+    assert!(status >= 400 && v["error"]["message"].is_string(), "{status} {v}");
 }
