@@ -185,8 +185,9 @@ async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
     assert_eq!(count(&store, tables).await, 25);
-    assert_eq!(store.rollback("ai").await.expect("down to v11"), Some(12));
-    assert_eq!(count(&store, tables).await, 23);
+    // LU-1 (v14) only adds columns: the table count does not move.
+    assert_eq!(store.rollback("ai").await.expect("down to v12"), Some(14));
+    assert_eq!(count(&store, tables).await, 25);
     assert_eq!(store.rollback("ai").await.expect("down to v11"), Some(12));
     assert_eq!(count(&store, tables).await, 23);
     assert_eq!(store.rollback("ai").await.expect("down to v10"), Some(11));
@@ -225,7 +226,8 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 9),
             ("ai".to_owned(), 10),
             ("ai".to_owned(), 11),
-            ("ai".to_owned(), 12)
+            ("ai".to_owned(), 12),
+            ("ai".to_owned(), 14)
         ]
     );
     assert_eq!(count(&store, tables).await, 25);
