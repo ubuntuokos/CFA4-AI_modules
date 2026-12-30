@@ -86,7 +86,7 @@ def test_every_capability_has_an_alias_and_a_note() -> None:
 
 # Test-only literals in crates/ai-jobs/src/cpu_policy.rs. They are not capability names
 # and the map must not invent a canonical id for them.
-CPU_POLICY_TEST_LITERALS = frozenset({"image_gen", "mystery", "tts", "video_gen", "video_gen.svd"})
+CPU_POLICY_TEST_LITERALS = frozenset({"image_gen", "mystery", "translation", "translational_drift", "tts", "video_gen", "video_gen.svd"})
 
 
 def _known_names() -> set[str]:
