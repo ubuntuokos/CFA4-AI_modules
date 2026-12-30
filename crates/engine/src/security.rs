@@ -69,7 +69,8 @@ mod tests {
                 "agentHost",
                 "llmEngine",
                 "reconEngine",
-                "providerHost"
+                "providerHost",
+                "skillScanner"
             ]
         );
         // the engine process itself is not confined yet (phase B3)

@@ -33,6 +33,7 @@ Apache-2.0 OR BSD-3-Clause); this crate has no `unsafe`. Layer L1: it depends on
 | `agentHost` | app dirs, project, media, fonts | cache, runtime dir | none | none |
 | `reconEngine` | one prepared dataset | its own folder | none | itself (it is started confined); only the graphics cards named in `Context::gpu_devices` |
 | `providerHost` | app dirs | its private socket directory | TCP on the configured local server ports | none |
+| `skillScanner` | app dirs, the one skill folder under review | its private work folder | none | only the scanner's own entry script and interpreter |
 
 "The system" is `SYSTEM_READ` (`/usr`, `/lib*`, `/etc`, `/opt/cfa4`, `/sys`, this process's own
 `/proc` entries, a few `/proc` summaries, the fontconfig cache), never `$HOME` or other processes'

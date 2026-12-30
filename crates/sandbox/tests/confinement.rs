@@ -233,6 +233,27 @@ fn child_model_converter() {
 }
 
 #[test]
+fn skill_scanner_reads_one_skill_and_writes_only_its_work_folder() {
+    let t = Tree::new("skillscan");
+    run_child("child_skill_scanner", &t.root);
+    let _ = fs::remove_dir_all(&t.root);
+}
+
+#[test]
+fn child_skill_scanner() {
+    let Some(t) = child_tree() else { return };
+    let ctx = Context { model_source: Some(t.p("media")), runtime_dir: Some(t.p("out")), ..Context::default() };
+    if !confine(&Profile::for_process(ProcessKind::SkillScanner, &ctx)) {
+        return;
+    }
+    assert!(readable(&t.p("media/clip.mov")), "the skill folder under review");
+    assert!(fs::write(t.p("out/report.json"), b"{}").is_ok(), "its work folder");
+    assert!(!readable(&t.p("home/.ssh/id_ed25519")), "not the home folder");
+    assert!(!can_exec() && !can_inet_socket(), "no program start (none given), no network");
+    println!("CHILD-OK");
+}
+
+#[test]
 fn second_apply_is_refused() {
     let t = Tree::new("twice");
     run_child("child_twice", &t.root);
