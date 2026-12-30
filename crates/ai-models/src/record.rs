@@ -3,14 +3,19 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::behaviour::{Behaviour, BehaviourLabel};
 use crate::error::ModelError;
 use crate::format::ModelFormat;
 use crate::hash::Sha256Hex;
 use crate::license::LicenseInfo;
+use crate::manifest::{FileKind, ManifestFile, ModelManifest, is_safe_path};
 use crate::state::{ModelState, SourceStatus, SourceTrust};
+use crate::support::{Disposition, classify};
 
 /// Most artifacts, capabilities and similar list entries one record may carry.
 pub const MAX_LIST: usize = 64;
+/// Most files of one model: a sharded model has more than [`MAX_LIST`].
+pub const MAX_ARTIFACTS: usize = crate::manifest::MAX_MANIFEST_FILES;
 
 fn check_text(field: &'static str, s: &str, max: usize, allow: impl Fn(char) -> bool) -> Result<(), ModelError> {
     if s.is_empty() {
@@ -85,7 +90,8 @@ impl<'de> Deserialize<'de> for Revision {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Artifact {
-    /// Base name only, as the source calls it (never a path).
+    /// The name as the source calls it: a base name, or a `/` separated relative path inside a
+    /// model folder ([`is_safe_path`]).
     pub file_name: String,
     pub format: ModelFormat,
     pub sha256: Sha256Hex,
@@ -101,14 +107,15 @@ pub struct Artifact {
 impl Artifact {
     /// Checks the fields; a zero size or an unknown format is refused.
     pub fn validate(&self) -> Result<(), ModelError> {
-        check_text("file name", &self.file_name, 255, |c| !c.is_control() && c != '/' && c != '\\')?;
-        if self.file_name == "." || self.file_name == ".." {
-            return Err(ModelError::Invalid { field: "file name", reason: "dot name" });
+        check_text("file name", &self.file_name, 255, |c| !c.is_control() && c != '\\')?;
+        if self.file_name == "." || self.file_name == ".." || (self.file_name.contains('/') && !is_safe_path(&self.file_name)) {
+            return Err(ModelError::Invalid { field: "file name", reason: "not a safe name" });
         }
         if self.size_bytes == 0 {
             return Err(ModelError::Invalid { field: "size", reason: "zero" });
         }
-        if self.format == ModelFormat::Unknown {
+        // Only a configuration or tokenizer file has no model format.
+        if self.format == ModelFormat::Unknown && !matches!(classify(&self.file_name), Disposition::Include(FileKind::Data, _)) {
             return Err(ModelError::Invalid { field: "format", reason: "unknown" });
         }
         for (field, v) in [("precision", &self.precision), ("quantization", &self.quantization)] {
@@ -165,6 +172,9 @@ pub struct ModelRecord {
     pub vram_mib: Option<u64>,
     #[serde(default)]
     pub ram_mib: Option<u64>,
+    /// The claimed refusal behaviour; `None` is "unknown". Records written before the label load as such.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behaviour: Option<BehaviourLabel>,
 }
 
 impl ModelRecord {
@@ -172,11 +182,14 @@ impl ModelRecord {
     pub fn validate(&self) -> Result<(), ModelError> {
         check_text("family", &self.family, 64, |c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ' '))?;
         self.source.validate()?;
-        if self.artifacts.is_empty() || self.artifacts.len() > MAX_LIST {
-            return Err(ModelError::Invalid { field: "artifacts", reason: "need 1 to 64" });
+        if self.artifacts.is_empty() || self.artifacts.len() > MAX_ARTIFACTS {
+            return Err(ModelError::Invalid { field: "artifacts", reason: "need 1 to 512" });
         }
         for a in &self.artifacts {
             a.validate()?;
+        }
+        if self.artifacts.iter().all(|a| a.format == ModelFormat::Unknown) {
+            return Err(ModelError::Invalid { field: "artifacts", reason: "no weights" });
         }
         if self.capabilities.is_empty() || self.capabilities.len() > MAX_LIST {
             return Err(ModelError::Invalid { field: "capabilities", reason: "need 1 to 64" });
@@ -185,6 +198,28 @@ impl ModelRecord {
             check_text("capability", c, 64, |c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))?;
         }
         Ok(())
+    }
+
+    /// The claimed behaviour, `unknown` without a label.
+    pub fn claimed_behaviour(&self) -> Behaviour {
+        self.behaviour.as_ref().map_or(Behaviour::Unknown, |l| l.behaviour)
+    }
+
+    /// Whether this is a model folder: it holds data files beside the weights.
+    pub fn is_package(&self) -> bool {
+        self.artifacts.iter().any(|a| a.format == ModelFormat::Unknown)
+    }
+
+    /// The file list of a model folder; its digest is the package's identity.
+    pub fn manifest(&self) -> Result<ModelManifest, ModelError> {
+        let files = self.artifacts.iter().map(|a| ManifestFile {
+            file_name: a.file_name.clone(),
+            kind: if a.format == ModelFormat::Unknown { FileKind::Data } else { FileKind::Weights(a.format) },
+            role: None,
+            sha256: a.sha256.clone(),
+            size_bytes: a.size_bytes,
+        });
+        ModelManifest::new(files.collect())
     }
 
     /// Total bytes of all artifacts (saturating; hostile sizes cannot overflow).
@@ -223,6 +258,7 @@ pub(crate) mod tests {
             state: ModelState::Discovered,
             vram_mib: None,
             ram_mib: Some(100),
+            behaviour: None,
         }
     }
 
@@ -297,6 +333,31 @@ pub(crate) mod tests {
         assert!(serde_json::from_str::<ModelRecord>(&evil).is_err());
         let floating = j.replace("v1.0", "latest");
         assert!(serde_json::from_str::<ModelRecord>(&floating).is_err());
+    }
+
+    #[test]
+    fn a_record_without_a_label_is_unknown_and_a_label_round_trips() {
+        // LU-AC-01: a record written before the label exists still loads.
+        let old = serde_json::to_string(&sample("a/b")).unwrap();
+        assert!(!old.contains("behaviour"));
+        let back: ModelRecord = serde_json::from_str(&old).unwrap();
+        assert_eq!(back.claimed_behaviour(), Behaviour::Unknown);
+        let mut r = sample("a/b");
+        r.behaviour = Some(BehaviourLabel { behaviour: Behaviour::RefusalModified, source: crate::behaviour::ClaimSource::Publisher, base_model: None });
+        let json = serde_json::to_string(&r).unwrap();
+        assert!(json.contains("refusal_modified"));
+        assert_eq!(serde_json::from_str::<ModelRecord>(&json).unwrap(), r);
+        assert!(serde_json::from_str::<ModelRecord>(&json.replace("refusal_modified", "uncensored")).is_err());
+    }
+
+    #[test]
+    fn a_sharded_model_may_have_many_files() {
+        let mut r = sample("big/model");
+        let one = r.artifacts[0].clone();
+        r.artifacts = vec![one.clone(); MAX_ARTIFACTS];
+        assert!(r.validate().is_ok());
+        r.artifacts.push(one);
+        assert!(r.validate().is_err());
     }
 
     #[test]

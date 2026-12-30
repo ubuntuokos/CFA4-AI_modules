@@ -48,7 +48,6 @@ def test_staged_entry_point_runs_from_a_clean_prefix(tmp_path: Path) -> None:
 
 def test_every_packaging_script_stages_skillqa() -> None:
     assert "stage-skillqa.sh" in (ROOT / "packaging/linux/package.sh").read_text(encoding="utf-8")
-    assert "stage-skillqa.sh" in (ROOT / "packaging/linux/flatpak/io.github.ubuntuokos.cfa4.yml").read_text(encoding="utf-8")
 
 
 def test_checkout_policy_still_resolves() -> None:
@@ -172,3 +171,11 @@ def test_removing_the_scanner_keeps_the_registry(tmp_path: Path) -> None:
     (managed / ".cfa4-managed").write_text("2.13.7 x", encoding="utf-8")
     assert _run(_installer(prefix), tmp_path, "--remove", "2.13.7").returncode == 0
     assert (tmp_path / "registry" / str(skill_id) / "manifest.json").is_file()
+
+
+def test_installed_scanner_message_names_the_packaged_installer(tmp_path: Path) -> None:
+    prefix = _stage(tmp_path)
+    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(prefix / "lib" / "cfa4" / "python"), "PYTHONDONTWRITEBYTECODE": "1"}
+    probe = "from cfa4_devtools.skillqa import scan; print(scan.INSTALLER)"
+    where = subprocess.run([sys.executable, "-s", "-P", "-c", probe], cwd=tmp_path, env=env, capture_output=True, text=True, check=True)
+    assert Path(where.stdout.strip()) == _installer(prefix).resolve()

@@ -78,11 +78,21 @@ fn profiles_follow_plan_table() {
     assert_eq!(llm.write, vec![PathBuf::from("/run/user/1000/llm")]);
     assert!(!llm.covers(&PathBuf::from("/work/film/a.fcproj")), "no project access");
     // CUDA: the same engine profile with the GPU device nodes; network stays off
-    let llm_gpu = Profile::for_process(ProcessKind::LlmEngine, &Context { gpu: true, ..c3 });
+    let llm_gpu = Profile::for_process(ProcessKind::LlmEngine, &Context { gpu: true, ..c3.clone() });
     assert!(llm_gpu.gpu, "the CUDA engine needs the GPU device nodes");
     assert_eq!(llm_gpu.network, Network::None);
     assert_eq!(llm_gpu.read, llm.read);
     assert_eq!(llm_gpu.write, llm.write);
+
+    // reconstruction engine: one dataset, its own folder, only the named card, no network
+    let c4 = Context { gpu_devices: vec![PathBuf::from("/dev/nvidia1")], helper_exes: vec![PathBuf::from("/opt/brush_app")], app_dirs: vec![], ..c3.clone() };
+    let recon = Profile::for_process(ProcessKind::ReconEngine, &c4);
+    assert_eq!((&recon.network, recon.gpu, recon.outputs.len()), (&Network::None, false, 0));
+    assert_eq!(recon.write, vec![PathBuf::from("/run/user/1000/llm")]);
+    assert_eq!(recon.exec, vec![PathBuf::from("/opt/brush_app")]);
+    assert!(recon.covers(&PathBuf::from("/dev/nvidia1")) && recon.covers(&PathBuf::from("/dev/nvidiactl")));
+    assert!(!recon.covers(&PathBuf::from("/dev/nvidia0")) && !recon.covers(&PathBuf::from("/dev/dri/renderD128")), "another card stays closed");
+    assert!(!recon.covers(&PathBuf::from("/work/film/a.fcproj")), "no project access");
 
     // agent host (AI job tools): no network, no program start, reads the project, writes cache and
     // runtime only (D5)
@@ -233,4 +243,14 @@ fn socket_rules_follow_the_network() {
     assert_eq!(n(Network::Loopback { ports: vec![9876] }), 1 + 2 * 2, "packet + IPv4/IPv6 x datagram/raw");
     assert_eq!(n(Network::Outbound { ports: vec![443] }), 1 + 2, "packet + IPv4/IPv6 raw");
     assert_eq!(n(Network::Any), 0);
+}
+
+#[test]
+fn the_provider_host_gets_its_ports_and_its_socket_directory_only() {
+    let ctx =
+        Context { runtime_dir: Some("/run/cfa4-provider".into()), loopback_ports: vec![11434], project_dirs: vec!["/home/u/p".into()], ..Context::default() };
+    let p = Profile::for_process(ProcessKind::ProviderHost, &ctx);
+    assert_eq!(p.network, Network::Loopback { ports: vec![11434] });
+    assert_eq!(p.write, vec![std::path::PathBuf::from("/run/cfa4-provider")]);
+    assert!(p.read.is_empty() && p.outputs.is_empty() && p.exec.is_empty() && p.devices.is_empty() && !p.gpu);
 }

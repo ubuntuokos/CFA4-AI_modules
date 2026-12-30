@@ -77,9 +77,8 @@ runtime is used only when a feature needs a newer version. See
 [ADR 0005](docs/adr/ADR-0005-media-backends.md) and [ADR 0002](docs/adr/ADR-0002-gstreamer-backend.md).
 
 PySide6/Qt6 is the Qt GUI's dependency under LGPLv3 (compatible with CFA4's GPL) with its own
-licensing obligations. The .deb and the tarball use Ubuntu's `python3-pyside6.*`; the AppImage and
-the Flatpak carry the pinned PySide6 / Qt 6 libraries unmodified, with their licences and source
-offer (`packaging/linux/stage-pyside6.py`, owner decision 2026-11-09).
+licensing obligations. The .deb and the tarball use Ubuntu's `python3-pyside6.*`. CFA4 is distributed
+only as a `.deb` and a `.tar.gz` (no AppImage, no Flatpak; owner decision 2026-12-29).
 
 ## Project documentation
 

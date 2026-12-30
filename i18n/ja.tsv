@@ -5182,6 +5182,7 @@
 	Release Skill from Quarantine	スキルの隔離を解除
 	Scan Skill for Security Issues	スキルのセキュリティ問題をスキャン
 	Skill Report	スキルレポート
+	Skill State	スキルの状態
 	Validate Skill	スキルを検証
 	Camera AI Intelligence	カメラAIインテリジェンス
 	Camera AI Intelligence…	カメラAIインテリジェンス…
@@ -5338,3 +5339,129 @@ skills.error	SKILL_UNKNOWN_ID	この ID のスキルはレジストリにあり�
 	Highlight Level	ハイライト：レベル
 	Highlight Softness	ハイライト：柔らかさ
 	Maintain Audio Pitch	オーディオのピッチを維持
+	Licences waiting for acceptance	承諾待ちのライセンス
+	These details come from the download request. CFA4 has not verified them.	これらの情報はダウンロード要求に含まれるものです。CFA4 は検証していません。
+	I accept	承諾する
+	Accept the terms of {model}?	{model} の条件を承諾しますか？
+	Accepted. Send the download request again.	承諾しました。ダウンロード要求をもう一度送信してください。
+	Weights	重み
+	Dataset	データセット
+	Code	コード
+	Dependencies	依存関係
+	Files	ファイル
+	Imported	インポート済み
+	Validated	検証済み
+	Reviewed	レビュー済み
+	Review queue	レビュー待ち
+	Approved	承認済み
+	Released	解放済み
+	Skill Manager	スキルマネージャー
+	Import File…	ファイルをインポート…
+	Import Folder…	フォルダーをインポート…
+	Finding	検出項目
+	Harness	ハーネス
+	Uninstall…	アンインストール…
+	Overview	概要
+	Installs	インストール先
+	Scan	スキャン
+	Evaluate gate	品質ゲートを評価
+	Deactivate	無効化
+	Quarantine…	隔離…
+	Activate…	有効化…
+	Release…	解放…
+	Release this skill from quarantine?	このスキルを隔離から解放しますか？
+	Delete this skill and its reports? This cannot be undone.	このスキルとレポートを削除しますか？元に戻せません。
+	Working…	処理中…
+	No skills. Import a skill file or folder.	スキルがありません。スキルのファイルかフォルダーをインポートしてください。
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	レポートは作成時点のスキルを示します。ゲートを評価すると新しいレポートが作られます。
+	Changes since the previous version:	前のバージョンからの変更点:
+	Allowed tools	許可されたツール
+	Reason for quarantine:	隔離の理由:
+	The gate did not pass. Give the reason for overriding it:	ゲートに合格していません。上書きする理由を入力してください:
+	Activate this skill?	このスキルを有効化しますか？
+	User folder	ユーザーフォルダー
+	Project folder	プロジェクトフォルダー
+	Install for Claude Code into:	Claude Code 用のインストール先:
+	Skill Manager…	スキルマネージャー…
+skills.error	INSTALL_NOT_APPROVED	スキルは品質ゲートに合格していないため、インストールできません。
+skills.error	INSTALL_TARGET_UNSUPPORTED	このハーネスには検証済みのインストール先がありません。対応しているのは Claude Code のスキルフォルダーのみです。
+skills.error	INSTALL_EXISTS	同じ名前のスキルが既にインストールされています。明示的に指定した場合のみ上書きします。
+skills.error	INSTALL_PATH_ESCAPE	インストール先が許可されたスキルフォルダーの外になります。
+skills.error	INSTALL_HASH_MISMATCH	内容が検証時の状態と異なるため、操作を中止しました。
+skills.error	UNINSTALL_NOT_OURS	このスキルは CFA4 がインストールしたものではないため、削除しません。
+skills.error	SKILL_INSTALL_LEFT_BEHIND	変更されたか削除できないため、インストール済みのコピーが残っています。手動で確認してください。
+skills.error	SKILL_STILL_INSTALLED	スキルはまだインストールされているため削除できません。先にアンインストール、無効化、または隔離してください。
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	試行: スキル {name} を {target} にインストールします（{count} ファイル、{bytes} バイト）。何も書き込んでいません。
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	試行: {target} には既にスキルがあります。明示的に指定した場合のみ置き換えます。
+skills.install	Install the skill {name} into {target}?	スキル {name} を {target} にインストールしますか？
+skills.install	Installed the skill {name} into {target}.	スキル {name} を {target} にインストールしました。
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	試行: スキル {name} を {target} から削除します。何も書き込んでいません。
+skills.install	Remove the skill {name} from {target}?	スキル {name} を {target} から削除しますか？
+skills.install	Removed the skill {name} from {target}.	スキル {name} を {target} から削除しました。
+	Exact name	正確な名前
+	Quality gate	品質ゲート
+	Policy version	ポリシーのバージョン
+	Origin	入手元
+	Coverage	カバレッジ
+	New executables	新しい実行ファイル
+	Import a model file	モデルファイルを取り込む
+	File:	ファイル:
+	Store:	ストア:
+	Model id:	モデル ID:
+	Revision:	リビジョン:
+	Family:	ファミリー:
+	Source URL:	ソース URL:
+	Capability:	機能:
+	Expected SHA-256 (optional):	期待する SHA-256（任意）:
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	ソース URL は利用者の申告です。モデルは未検証として記録されます。ライセンス欄が空の場合は不明になります。
+	Import file	ファイルを取り込む
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	先にファイル、ストア、ID、リビジョン、ファミリー、ソース URL、機能を入力してください。
+	Copying and checking the file…	ファイルをコピーして検査しています…
+	Already in the store.	すでにストアにあります。
+	Quarantined: {why}	隔離しました: {why}
+	Refused: {why}	拒否しました: {why}
+	Import failed: {why}	取り込みに失敗しました: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	記載なし
+	Less restrictive	制限が少ない
+	Refusals modified	拒否動作を改変
+	Behaviour: {behaviour}	動作: {behaviour}
+	Stated by: {source}	申告者: {source}
+	Base model: {model}	ベースモデル: {model}
+	the publisher	配布元
+	you	あなた
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	このモデルは制限が少ないとされているか、拒否動作が改変されています。メディアや文書に隠された指示に従いやすい可能性があります。
+	Use for this capability	この機能に使う
+	Set the behaviour	動作を設定
+	The model was chosen for {capability}.	{capability} にこのモデルを選びました。
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 は、未成年者の性的な画像、実在の人物の脱衣、同意のない性的なディープフェイクを目的としたモデル、プリセット、ワークフローを提供しません。実在の人物の声や容姿は、本人の同意がある場合にのみ複製できます。
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 は読み込んだファイルの重みを検査できず、ローカルモデルの出力もフィルタリングしません。使用とライセンス条件についてはあなたが責任を負います。
+	Not saved automatically: use Save to review what would be lost.	自動保存されません。「保存」で失われる内容を確認してください。
+	Title:	タイトル:
+	Version:	バージョン:
+	Kind	種類
+	Lyrics:	歌詞:
+	Story	ストーリー
+	Open…	開く…
+	Add…	追加…
+	Conversion failed: {why}	変換に失敗しました: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} 個のテンソルを変換しました。項目を確認してから、結果をインストールしてください。
+	Written separately (shared before): {names}	別々に書き出したもの (以前は共有): {names}
+	Left out: {names}	除外したもの: {names}
+	Convert pickle to safetensors	pickle を safetensors に変換
+	Install converted model	変換したモデルをインストール
+	Discard converted file	変換したファイルを破棄
+	Choose the file and the store first.	先にファイルと保存先を選んでください。
+	Scanning and converting the file…	ファイルをスキャンして変換しています…
+	Keep the original file {path}?	元のファイル {path} を残しますか?
+	Fill in the id, the revision, the family, the source URL and the capability first.	先に ID、リビジョン、ファミリー、ソース URL、機能を入力してください。
+	Converted file discarded.	変換したファイルを破棄しました。
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	スキルは信頼できないテキストとコードです。CFA4 がそれを実行することはありません。この決定はあなただけのものであり、監査ログに記録されます。
+	Inner traits	内面の特徴
+	Motivation	動機
+	Goals	目標
+	Conflicts	葛藤
+	Character arc	キャラクターアーク
+	Dialogue style	台詞のスタイル
+	Historical background	歴史的背景
+	Environment	環境

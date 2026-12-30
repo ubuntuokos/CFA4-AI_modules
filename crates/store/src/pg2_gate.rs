@@ -92,7 +92,10 @@ fn new_task(id: &str) -> NewTask {
 }
 
 fn gpu_task(id: &str) -> NewTask {
-    NewTask { request: Request { gpu: Some(GpuRequest { vram_bytes: 2 * GIB, node: None, vendor: None }), ..new_task(id).request }, ..new_task(id) }
+    NewTask {
+        request: Request { gpu: Some(GpuRequest { vram_bytes: 2 * GIB, node: None, vendor: None, exclusive: false }), ..new_task(id).request },
+        ..new_task(id)
+    }
 }
 
 async fn admin(db: &TestDb) -> Store {

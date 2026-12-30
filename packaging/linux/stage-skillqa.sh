@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stages the skill-QA entry point (SKILLEVALUATOR-001, PK-1; plan 15.2) into a package root.
-# Used by package.sh (deb, tar, AppImage) and the Flatpak manifest, so all four formats carry the same
+# Used by package.sh (deb, tar), so both formats carry the same
 # closed set: cfa4_devtools/__init__.py + cfa4_devtools/skillqa and its one first-party import cfa4_audit
 # (imported lazily, with psycopg from the system), the report schema, the default policy and the scanner installer with its hash pins.
 # Usage: stage-skillqa.sh <source root> <dest prefix>   (dest prefix: STAGE/usr, or /app)

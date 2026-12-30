@@ -24,7 +24,7 @@ python3 packaging/linux/test_dcp_validation.py
 | 8 | Results can be exported | JSON, Markdown, HTML (`dcp.validate.save`, DCP-14) | Met |
 | 9 | Checks can be cancelled | `src/tests.rs` (`cancellation_interrupts`, `cancel_while_*`) | Met |
 | 10 | Original files stay unchanged | `fixture_matrix.rs::validation_never_changes_the_package_under_any_profile` (every built-in profile; bytes, sizes, mtimes, no new files) | Met |
-| 11 | Linux packages handle dependencies | `packaging/linux/test_dcp_validation.py` (DCP-18): engine in .deb / Flatpak / AppImage, no Ruby bundled | Partly: static check; no real package build was run for this step |
+| 11 | Linux packages handle dependencies | `packaging/linux/test_dcp_validation.py` (DCP-18): engine in .deb / tar.gz, no Ruby bundled | Partly: static check; no real package build was run for this step |
 | 12 | No global host dependency changes | same test (no `gem install`, `GEM_HOME`); reference engine installs into `~/.cache/cfa4/dcp-inspect` only | Met |
 | 13 | CI and regression tests pass | `cargo xtask ci`, the tests above; no dedicated DCP workflow yet | Partly: no separate DCP-validation workflow (plan §13) |
 | 14 | Licence compliance documented | `docs/licensing.md`, `docs/development/dcp-validation.md` (dcp_inspect is an external, optional tool) | Partly: no source-level audit of dcp_inspect beyond that |

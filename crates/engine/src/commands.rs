@@ -1900,6 +1900,10 @@ fn build() -> Vec<CommandSpec> {
                     next.set(k, v.clone()).map_err(|e| bad("prefs.set", e))?;
                 }
             }
+            // The model labels and choices have their own commands: a generic write must not get
+            // round the `human_only` rule of a restricted model.
+            next.model_behaviours = s.prefs.model_behaviours.clone();
+            next.model_choices = s.prefs.model_choices.clone();
             s.set_prefs(next).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
             Ok(s.prefs.to_value())
         }),
@@ -1912,6 +1916,8 @@ fn build() -> Vec<CommandSpec> {
                 }
                 None => Default::default(),
             };
+            // a reset never forgets how a model was labelled
+            let next = crate::autosave::Preferences { model_behaviours: s.prefs.model_behaviours.clone(), ..next };
             s.set_prefs(next).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
             Ok(s.prefs.to_value())
         }),
@@ -4154,8 +4160,11 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::models_resources::commands());
     v.extend(crate::models_route::commands());
     v.extend(crate::models_license::commands());
+    v.extend(crate::models_import::commands());
     v.extend(crate::models_run::commands());
+    v.extend(crate::models_convert::commands());
     v.extend(crate::models_capability::commands());
+    v.extend(crate::models_behaviour::commands());
     v.extend(crate::silence::commands());
     v.extend(crate::social::commands());
     v.extend(crate::delivery_check::commands());

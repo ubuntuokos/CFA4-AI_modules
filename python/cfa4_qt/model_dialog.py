@@ -11,10 +11,12 @@ Every widget has an automation id (``modelManager.*``) and the state is readable
 
 from __future__ import annotations
 
+import json
+import os
 from datetime import UTC, datetime
 from typing import Any
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -26,19 +28,27 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QMessageBox,
+    QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from .human_only import HUMAN_ONLY
 from .i18n import decimal, fmt, tr
 
 GIB = 1024**3
 # the label the engine gives a ``models.download`` job
 DOWNLOAD_PREFIX = "Download model "
 MAX_DEVICES = 64  # what an engine sends is untrusted
+# the engine keeps at most this many refused downloads
+MAX_PENDING = 100
+# file names a folder preview lists
+PREVIEW_LINES = 20
 
 
 def verdict_text(verdict: Any) -> str:
@@ -104,6 +114,130 @@ def device_text(device: dict[str, Any]) -> str:
     if device.get("available") is False:
         parts.append(tr("not available"))
     return "  \u00b7  ".join(parts)
+
+
+def _record(entry: dict[str, Any]) -> dict[str, Any]:
+    record = entry.get("record")
+    return record if isinstance(record, dict) else {}
+
+
+def pending_title(entry: dict[str, Any]) -> str:
+    """``id@revision`` of a download that waits for a licence decision."""
+    record = _record(entry)
+    return f"{record.get('id', '?')}@{record.get('revision', '?')}"
+
+
+def pending_details(entry: dict[str, Any]) -> str:
+    """Everything the user decides on, as plain text: the values are the caller's, not verified."""
+    record = _record(entry)
+    lic = record.get("license")
+    lic = lic if isinstance(lic, dict) else {}
+    source = record.get("source")
+    source = source if isinstance(source, dict) else {}
+    lines = [f"{tr('Model')}: {pending_title(entry)}"]
+    for label, key in (
+        (tr("Weights"), "weights"),
+        (tr("Dataset"), "dataset"),
+        (tr("Code"), "code"),
+        (tr("Dependencies"), "dependencies"),
+    ):
+        lines.append(f"{label}: {lic.get(key, '?')}")
+    lines.append(f"{tr('Source')}: {source.get('url', '?')}")
+    files = record.get("artifacts")
+    for f in files if isinstance(files, list) else []:
+        if isinstance(f, dict):
+            lines.append(f"{f.get('file_name', '?')}  SHA-256 {f.get('sha256', '?')}")
+    warnings = entry.get("warnings")
+    if isinstance(warnings, list) and warnings:
+        lines.append(f"{tr('Warnings')}: {', '.join(str(w) for w in warnings)}")
+    return "\n".join(lines)
+
+
+def preview_text(reply: Any) -> str:
+    """The preview of a model folder as a few lines."""
+    r = reply if isinstance(reply, dict) else {}
+    files = [f for f in r.get("files", []) if isinstance(f, dict)]
+    size = decimal(f"{int(r.get('total_bytes') or 0) / GIB:.2f}")
+    lines = [fmt("Files to import: {count} ({size} GB)", count=str(len(files)), size=size)]
+    lines += [f"  {f.get('path', '')}" for f in files[:PREVIEW_LINES]]
+    skipped = [s for s in r.get("skipped", []) if isinstance(s, dict)]
+    if skipped:
+        names = ", ".join(str(s.get("path", "")) for s in skipped[:PREVIEW_LINES])
+        lines.append(fmt("Left out: {names}", names=names))
+    if r.get("needs_conversion"):
+        lines.append(tr("The weights are pickle files: they must be converted first."))
+    return "\n".join(lines)
+
+
+def import_outcome(job: dict[str, Any]) -> str:
+    """The finished ``models.import`` job as one line."""
+    result = job.get("result")
+    error = result.get("error") if isinstance(result, dict) else None
+    if error == "cancelled":
+        return tr("Cancelled")
+    if error:
+        return fmt("Import failed: {why}", why=str(error))
+    try:
+        first = json.loads(str(job.get("status") or ""))["results"][0]
+        status, why = str(first["status"]), str(first.get("detail") or "")
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return fmt("Import failed: {why}", why="?")
+    if status == "installed":
+        return tr("Installed")
+    if status == "alreadyPresent":
+        return tr("Already in the store.")
+    if status == "quarantined":
+        return fmt("Quarantined: {why}", why=why)
+    return fmt("Refused: {why}", why=why)
+
+
+BEHAVIOURS = ("unknown", "standard", "low_restriction", "refusal_modified")
+RESTRICTED = ("low_restriction", "refusal_modified")
+
+
+def behaviour_text(behaviour: Any) -> str:
+    words = {
+        "unknown": tr("Not stated"),
+        "standard": tr("Standard"),
+        "low_restriction": tr("Less restrictive"),
+        "refusal_modified": tr("Refusals modified"),
+    }
+    return words.get(str(behaviour), str(behaviour))
+
+
+def label_text(model: dict[str, Any]) -> str:
+    """The claimed refusal behaviour of one ``models.installed`` row, with who claimed it."""
+    lines = [fmt("Behaviour: {behaviour}", behaviour=behaviour_text(model.get("behaviour") or "unknown"))]
+    source = model.get("behaviourSource")
+    if source:
+        who = tr("the publisher") if source == "publisher" else tr("you")
+        lines.append(fmt("Stated by: {source}", source=who))
+    if model.get("baseModel"):
+        lines.append(fmt("Base model: {model}", model=model["baseModel"]))
+    return "\n".join(lines)
+
+
+def conversion_outcome(job: dict[str, Any]) -> tuple[str, str | None]:
+    """The finished ``models.convert`` job: what to show, and the conversion to decide about."""
+    result = job.get("result")
+    error = result.get("error") if isinstance(result, dict) else None
+    if error == "cancelled":
+        return tr("Cancelled"), None
+    if error:
+        return fmt("Conversion failed: {why}", why=str(error)), None
+    try:
+        done = json.loads(str(job.get("status") or ""))
+        conversion, count = str(done["conversion"]), int(done["tensors"])
+        shared = [str(n) for n in done.get("shared") or []]
+        dropped = [str(n) for n in done.get("dropped") or []]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return fmt("Conversion failed: {why}", why="?"), None
+    lines = [fmt("Converted {count} tensors. Check the fields, then install the result.", count=count)]
+    if shared:
+        lines.append(fmt("Written separately (shared before): {names}", names=", ".join(shared[:20])))
+    if dropped:
+        lines.append(fmt("Left out: {names}", names=", ".join(dropped[:20])))
+    return "\n".join(lines), conversion
 
 
 def state_text(state: Any) -> str:
@@ -362,7 +496,359 @@ class ModelManagerDialog(QDialog):
         self.installed_refresh.setObjectName("modelManager.installed.refresh")
         self.installed_refresh.clicked.connect(self.run_installed)
         v.addWidget(self.installed_refresh)
+        self.installed_delete = QPushButton(tr("Delete model…"))
+        self.installed_delete.setObjectName("modelManager.installed.delete")
+        self.installed_delete.clicked.connect(self.run_delete)
+        v.addWidget(self.installed_delete)
         self._installed: list[dict[str, Any]] = []
+        self._build_behaviour(v)
+        self._build_import(v)
+
+    def _build_behaviour(self, v: QVBoxLayout) -> None:
+        """The label of the chosen model, and the two decisions only the user takes: the model of a
+        capability (``models.capability.choose``) and the label (``models.behaviour.set``)."""
+        self.behaviour_label = QLabel("")
+        self.behaviour_label.setObjectName("modelManager.installed.behaviour")
+        self.behaviour_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.behaviour_label.setWordWrap(True)
+        v.addWidget(self.behaviour_label)
+        self.behaviour_warning = QLabel(
+            tr("This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.")
+        )
+        self.behaviour_warning.setObjectName("modelManager.installed.warning")
+        self.behaviour_warning.setWordWrap(True)
+        self.behaviour_warning.setVisible(False)
+        v.addWidget(self.behaviour_warning)
+        row = QHBoxLayout()
+        self.capability_name = QLineEdit()
+        self.capability_name.setObjectName("modelManager.installed.capability")
+        self.capability_name.setPlaceholderText(tr("Capability:"))
+        self.capability_choose = QPushButton(tr("Use for this capability"))
+        self.capability_choose.setObjectName("modelManager.installed.choose")
+        self.capability_choose.setAutoDefault(False)
+        self.capability_choose.clicked.connect(self.run_choose_model)
+        row.addWidget(self.capability_name, 1)
+        row.addWidget(self.capability_choose)
+        v.addLayout(row)
+        row = QHBoxLayout()
+        self.behaviour_value = QComboBox()
+        self.behaviour_value.setObjectName("modelManager.installed.behaviourValue")
+        for value in BEHAVIOURS:
+            self.behaviour_value.addItem(behaviour_text(value), value)
+        self.behaviour_set = QPushButton(tr("Set the behaviour"))
+        self.behaviour_set.setObjectName("modelManager.installed.setBehaviour")
+        self.behaviour_set.setAutoDefault(False)
+        self.behaviour_set.clicked.connect(self.run_set_behaviour)
+        row.addWidget(self.behaviour_value, 1)
+        row.addWidget(self.behaviour_set)
+        v.addLayout(row)
+        for w in (self.capability_name, self.capability_choose, self.behaviour_value, self.behaviour_set):
+            w.setProperty(HUMAN_ONLY, True)
+        self._show_behaviour(None)
+
+    def _show_behaviour(self, model: dict[str, Any] | None) -> None:
+        self.behaviour_label.setText(label_text(model) if model else "")
+        behaviour = str(model.get("behaviour") or "unknown") if model else "unknown"
+        self.behaviour_warning.setVisible(behaviour in RESTRICTED)
+        self.behaviour_value.setCurrentIndex(max(0, self.behaviour_value.findData(behaviour)))
+        for w in (self.capability_name, self.capability_choose, self.behaviour_value, self.behaviour_set):
+            w.setEnabled(model is not None)
+
+    def _picked_model(self) -> dict[str, Any] | None:
+        row = self.installed_list.currentRow()
+        return self._installed[row]["model"] if 0 <= row < len(self._installed) else None
+
+    def run_choose_model(self) -> None:
+        m, capability = self._picked_model(), self.capability_name.text().strip()
+        if m is None or not capability:
+            return
+        params = {"capability": capability, "model": m.get("id"), "revision": m.get("revision")}
+
+        def done(_reply: Any, _blob: bytes | None) -> None:
+            self.installed_info.setText(fmt("The model was chosen for {capability}.", capability=capability))
+
+        self.engine.execute_human("models.capability.choose", params, on_reply=done, on_error=self._failed)
+
+    def run_set_behaviour(self) -> None:
+        m = self._picked_model()
+        if m is None:
+            return
+        params = {"model": m.get("id"), "revision": m.get("revision"), "behaviour": self.behaviour_value.currentData()}
+
+        def done(_reply: Any, _blob: bytes | None) -> None:
+            self.run_installed()
+
+        self.engine.execute_human("models.behaviour.set", params, on_reply=done, on_error=self._failed)
+
+    def _build_import(self, v: QVBoxLayout) -> None:
+        """A model file the user already has (``models.import``, plan 1.12 F3-b). The engine measures
+        and checks the file; the form only sends what the user states."""
+        self.import_toggle = QPushButton(tr("Import a model file"))
+        self.import_toggle.setObjectName("modelManager.import.open")
+        self.import_toggle.setCheckable(True)
+        v.addWidget(self.import_toggle)
+        form = QWidget()
+        f = QFormLayout(form)
+        row = QHBoxLayout()
+        self.import_path = QLineEdit()
+        self.import_path.setObjectName("modelManager.import.path")
+        browse = QPushButton(tr("Browse…"))
+        browse.setObjectName("modelManager.import.browse")
+        browse.clicked.connect(self._browse_import)
+        row.addWidget(self.import_path, 1)
+        row.addWidget(browse)
+        folder = QPushButton(tr("Model folder…"))
+        folder.setObjectName("modelManager.import.folder")
+        folder.clicked.connect(self._browse_folder)
+        row.addWidget(folder)
+        f.addRow(tr("File or folder:"), row)
+        self.import_preview = QLabel("")
+        self.import_preview.setObjectName("modelManager.import.preview")
+        self.import_preview.setTextFormat(Qt.TextFormat.PlainText)
+        self.import_preview.setWordWrap(True)
+        f.addRow(self.import_preview)
+        self.import_path.editingFinished.connect(self.run_import_preview)
+        self.import_store = QComboBox()
+        self.import_store.setObjectName("modelManager.import.store")
+        f.addRow(tr("Store:"), self.import_store)
+        # engine parameter -> field
+        self.import_fields: dict[str, QLineEdit] = {}
+        for key, label in (
+            ("id", tr("Model id:")),
+            ("revision", tr("Revision:")),
+            ("family", tr("Family:")),
+            ("sourceUrl", tr("Source URL:")),
+            ("capability", tr("Capability:")),
+            ("licenseWeights", tr("Weights")),
+            ("licenseDataset", tr("Dataset")),
+            ("licenseCode", tr("Code")),
+            ("licenseDependencies", tr("Dependencies")),
+            ("expectedSha256", tr("Expected SHA-256 (optional):")),
+        ):
+            edit = QLineEdit()
+            edit.setObjectName(f"modelManager.import.{key}")
+            self.import_fields[key] = edit
+            f.addRow(label, edit)
+        note = QLabel(
+            tr(
+                "The source URL is what you state: the model is recorded as unverified. "
+                "An empty licence field means unknown."
+            )
+        )
+        note.setWordWrap(True)
+        f.addRow(note)
+        self.import_button = QPushButton(tr("Import file"))
+        self.import_button.setObjectName("modelManager.import.run")
+        self.import_button.clicked.connect(self.run_import)
+        f.addRow(self.import_button)
+        self.import_cancel = QPushButton(tr("Cancel"))
+        self.import_cancel.setObjectName("modelManager.import.cancel")
+        self.import_cancel.clicked.connect(self.run_import_cancel)
+        f.addRow(self.import_cancel)
+        self.convert_button = QPushButton(tr("Convert pickle to safetensors"))
+        self.convert_button.setObjectName("modelManager.import.convert")
+        self.convert_button.clicked.connect(self.run_convert)
+        f.addRow(self.convert_button)
+        # installing the result is the user's own decision (R5.12): no automation id
+        self.convert_approve = QPushButton(tr("Install converted model"))
+        self.convert_approve.setProperty(HUMAN_ONLY, True)
+        self.convert_approve.clicked.connect(self.run_convert_approve)
+        self.convert_approve.setEnabled(False)
+        f.addRow(self.convert_approve)
+        self.convert_discard = QPushButton(tr("Discard converted file"))
+        self.convert_discard.setObjectName("modelManager.import.convertDiscard")
+        self.convert_discard.clicked.connect(self.run_convert_discard)
+        self.convert_discard.setEnabled(False)
+        f.addRow(self.convert_discard)
+        self._convert_job: int | None = None
+        self._conversion: dict[str, Any] | None = None
+        self.import_result = QLabel("")
+        self.import_result.setObjectName("modelManager.import.result")
+        self.import_result.setTextFormat(Qt.TextFormat.PlainText)
+        self.import_result.setWordWrap(True)
+        f.addRow(self.import_result)
+        scroll = QScrollArea()
+        scroll.setObjectName("modelManager.import.form")
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(form)
+        scroll.setVisible(False)
+        self.import_toggle.toggled.connect(scroll.setVisible)
+        v.addWidget(scroll, 3)
+        self.import_form = scroll
+        self._import_job: int | None = None
+
+    def _browse_import(self) -> None:
+        name, _ = QFileDialog.getOpenFileName(self, tr("Browse…"), self.import_path.text())
+        if name:
+            self.import_path.setText(name)
+
+    def _browse_folder(self) -> None:
+        name = QFileDialog.getExistingDirectory(self, tr("Model folder…"), self.import_path.text())
+        if name:
+            self.import_path.setText(name)
+            self.run_import_preview()
+
+    def run_import_preview(self) -> None:
+        """What a folder import would take and leave out (``models.package.preview``)."""
+        path = self.import_path.text().strip()
+        self.import_preview.setText("")
+        if not path or not os.path.isdir(path):
+            return
+
+        def shown(reply: Any, _b: bytes | None) -> None:
+            # a late answer about another path is not shown
+            if self.import_path.text().strip() == path:
+                self.import_preview.setText(preview_text(reply))
+
+        def refused(message: str) -> None:
+            self.import_preview.setText(message)
+
+        self.engine.execute("models.package.preview", {"path": path}, on_reply=shown, on_error=refused)
+
+    def params_import(self) -> dict[str, Any] | None:
+        """The request of ``models.import``, or None while a mandatory field is empty."""
+        values = {k: e.text().strip() for k, e in self.import_fields.items()}
+        path = self.import_path.text().strip()
+        store = self.import_store.currentData()
+        mandatory = ("id", "revision", "family", "sourceUrl", "capability")
+        if not path or store is None or not all(values[k] for k in mandatory):
+            return None
+        return {"path": path, "store": store, **{k: v for k, v in values.items() if v}}
+
+    def run_import(self) -> None:
+        params = self.params_import()
+        if params is None:
+            self.import_result.setText(
+                tr(
+                    "Fill in the file, the store, the id, the revision, the family, the source URL "
+                    "and the capability first."
+                )
+            )
+            return
+
+        def done(reply: Any, _b: bytes | None) -> None:
+            job = reply.get("job") if isinstance(reply, dict) else None
+            self._import_job = job if isinstance(job, int) else None
+            self.import_button.setEnabled(self._import_job is None)
+            self.import_result.setText(tr("Copying and checking the file…"))
+            self.run_downloads_refresh()
+
+        def refused(message: str) -> None:
+            self.import_result.setText(message)
+
+        self.engine.execute("models.import", params, on_reply=done, on_error=refused)
+
+    def run_import_cancel(self) -> None:
+        if self._import_job is None:
+            return
+        self.engine.execute(
+            "jobs.cancel",
+            {"job": self._import_job},
+            on_reply=lambda _r, _b: self.run_downloads_refresh(),
+            on_error=self._failed,
+        )
+
+    def run_convert(self) -> None:
+        path = self.import_path.text().strip()
+        store = self.import_store.currentData()
+        if not path or store is None:
+            self.import_result.setText(tr("Choose the file and the store first."))
+            return
+
+        def started(reply: Any, _b: bytes | None) -> None:
+            job = reply.get("job") if isinstance(reply, dict) else None
+            self._convert_job = job if isinstance(job, int) else None
+            self._conversion = {"store": store, "source": path}
+            self.convert_button.setEnabled(self._convert_job is None)
+            self.import_result.setText(tr("Scanning and converting the file…"))
+            self.run_downloads_refresh()
+
+        self.engine.execute(
+            "models.convert", {"path": path, "store": store}, on_reply=started, on_error=self.import_result.setText
+        )
+
+    def _follow_convert(self, jobs: list[dict[str, Any]]) -> None:
+        job = next((j for j in jobs if self._convert_job is not None and j.get("id") == self._convert_job), None)
+        if job is None or not job.get("finished"):
+            return
+        self._convert_job = None
+        self.convert_button.setEnabled(True)
+        text, conversion = conversion_outcome(job)
+        self.import_result.setText(text)
+        if self._conversion is not None and conversion is not None:
+            self._conversion["id"] = conversion
+            self.convert_approve.setEnabled(True)
+            self.convert_discard.setEnabled(True)
+
+    def _end_conversion(self) -> None:
+        self._conversion = None
+        self.convert_approve.setEnabled(False)
+        self.convert_discard.setEnabled(False)
+
+    def _keep_original(self, path: str) -> bool:
+        box = QMessageBox(self)
+        box.setText(fmt("Keep the original file {path}?", path=path))
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.Yes)
+        return box.exec() != QMessageBox.StandardButton.No
+
+    def run_convert_approve(self) -> None:
+        pending = self._conversion
+        if pending is None or "id" not in pending:
+            return
+        values = {k: e.text().strip() for k, e in self.import_fields.items()}
+        if not all(values[k] for k in ("id", "revision", "family", "sourceUrl", "capability")):
+            self.import_result.setText(
+                tr("Fill in the id, the revision, the family, the source URL and the capability first.")
+            )
+            return
+        params = {k: v for k, v in values.items() if v and k != "expectedSha256"}
+        params.update(conversion=pending["id"], store=pending["store"])
+        source = str(pending["source"])
+
+        def done(reply: Any, _b: bytes | None) -> None:
+            text = import_outcome({"status": json.dumps(reply)})
+            self.import_result.setText(text)
+            results = reply.get("results") if isinstance(reply, dict) else None
+            status = results[0].get("status") if isinstance(results, list) and results else None
+            if status not in ("installed", "alreadyPresent"):
+                return
+            self._end_conversion()
+            self.run_installed()
+            if not self._keep_original(source):
+                try:
+                    os.remove(source)
+                except OSError as exc:
+                    self.import_result.setText(str(exc))
+
+        self.engine.execute_human("models.convert.approve", params, on_reply=done, on_error=self.import_result.setText)
+
+    def run_convert_discard(self) -> None:
+        pending = self._conversion
+        if pending is None or "id" not in pending:
+            return
+
+        def done(_r: Any, _b: bytes | None) -> None:
+            self._end_conversion()
+            self.import_result.setText(tr("Converted file discarded."))
+
+        self.engine.execute(
+            "models.convert.discard",
+            {"conversion": pending["id"], "store": pending["store"]},
+            on_reply=done,
+            on_error=self._failed,
+        )
+
+    def _follow_import(self, jobs: list[dict[str, Any]]) -> None:
+        """Says how the running import ended (its job in ``jobs.list``)."""
+        job = next((j for j in jobs if self._import_job is not None and j.get("id") == self._import_job), None)
+        if job is None or not job.get("finished"):
+            return
+        self._import_job = None
+        self.import_button.setEnabled(True)
+        self.import_result.setText(import_outcome(job))
+        self.run_installed()
+        self.run_licenses()
 
     def run_installed(self) -> None:
         self.engine.execute("models.installed", {}, on_reply=self._got_installed, on_error=self._failed)
@@ -392,9 +878,34 @@ class ModelManagerDialog(QDialog):
         else:
             self.installed_info.setText("")
 
+    def _confirm_delete(self, model: str) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setText(fmt("Delete the model {model}? Files that other models use stay.", model=model))
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
+    def run_delete(self) -> None:
+        row = self.installed_list.currentRow()
+        if not 0 <= row < len(self._installed):
+            self.status.setText(tr("Choose an installed model first."))
+            return
+        key = str(self._installed[row]["model"].get("id", ""))
+        if not self._confirm_delete(key):
+            return
+
+        def done(_r: Any, _b: bytes | None) -> None:
+            self.status.setText(tr("Model deleted."))
+            self.run_installed()
+
+        self.engine.execute("models.remove", {"key": key}, on_reply=done, on_error=self._failed)
+
     def _pick_installed(self, row: int) -> None:
         if not 0 <= row < len(self._installed):
+            self._show_behaviour(None)
             return
+        self._show_behaviour(self._installed[row]["model"])
         f = self._installed[row]["file"]
         self.model_hash.setText(str(f.get("sha256", "")))
         roots = f.get("stores") or []
@@ -469,6 +980,17 @@ class ModelManagerDialog(QDialog):
         self.settings_info.setObjectName("modelManager.settings.info")
         self.settings_info.setWordWrap(True)
         v.addWidget(self.settings_info)
+        self.content_rules = QLabel(
+            "\n\n".join(
+                (
+                    tr("CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent."),
+                    tr("CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms."),
+                )
+            )
+        )
+        self.content_rules.setObjectName("modelManager.settings.contentRules")
+        self.content_rules.setWordWrap(True)
+        v.addWidget(self.content_rules)
         refresh = QPushButton(tr("Refresh"))
         refresh.setObjectName("modelManager.settings.refresh")
         refresh.clicked.connect(self.run_settings)
@@ -516,9 +1038,87 @@ class ModelManagerDialog(QDialog):
         row.addStretch(1)
         v.addLayout(row)
         self._downloads: list[dict[str, Any]] = []
+        self._build_licenses(v)
         self._timer = QTimer(self)
         self._timer.setInterval(2000)
         self._timer.timeout.connect(self.run_downloads_refresh)
+
+    def _build_licenses(self, v: QVBoxLayout) -> None:
+        """Downloads refused for want of a licence acceptance (plan 6j, E5e).
+
+        Accepting is a human decision (R5.12): the button has no automation id and the control
+        channel refuses to click or type into it and into its confirmation.
+        """
+        box = QGroupBox(tr("Licences waiting for acceptance"))
+        lv = QVBoxLayout(box)
+        self.license_list = QListWidget()
+        self.license_list.setObjectName("modelManager.licenses.list")
+        self.license_list.currentRowChanged.connect(self._show_license)
+        lv.addWidget(self.license_list)
+        self.license_details = QPlainTextEdit()
+        self.license_details.setObjectName("modelManager.licenses.details")
+        self.license_details.setReadOnly(True)
+        lv.addWidget(self.license_details)
+        note = QLabel(tr("These details come from the download request. CFA4 has not verified them."))
+        note.setWordWrap(True)
+        lv.addWidget(note)
+        self.license_accept = QPushButton(tr("I accept"))
+        self.license_accept.setProperty(HUMAN_ONLY, True)
+        self.license_accept.setAutoDefault(False)
+        self.license_accept.setEnabled(False)
+        self.license_accept.clicked.connect(self._accept_license)
+        lv.addWidget(self.license_accept)
+        v.addWidget(box, 2)
+        self._pending: list[dict[str, Any]] = []
+
+    def run_licenses(self) -> None:
+        self.engine.execute("models.license.pending", {}, on_reply=self._got_licenses, on_error=self._failed)
+
+    def _got_licenses(self, reply: Any, _blob: bytes | None) -> None:
+        entries = reply.get("entries") if isinstance(reply, dict) else None
+        entries = [e for e in entries[:MAX_PENDING] if isinstance(e, dict)] if isinstance(entries, list) else []
+        if entries == self._pending:
+            return  # keep the selection and the scroll position of the text
+        row = self.license_list.currentRow()
+        keep = self._pending[row] if 0 <= row < len(self._pending) else None
+        self._pending = entries
+        self.license_list.clear()
+        self.license_list.addItems([pending_title(e) for e in entries])
+        if keep in entries:
+            self.license_list.setCurrentRow(entries.index(keep))
+        self._show_license(self.license_list.currentRow())
+
+    def _show_license(self, row: int) -> None:
+        known = 0 <= row < len(self._pending)
+        self.license_details.setPlainText(pending_details(self._pending[row]) if known else "")
+        self.license_accept.setEnabled(known)
+
+    def _confirm_license(self, title: str) -> bool:
+        box = QMessageBox(self)
+        box.setProperty(HUMAN_ONLY, True)
+        box.setWindowTitle(tr("Model Manager"))
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(fmt("Accept the terms of {model}?", model=title))
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
+    def _accept_license(self) -> None:
+        row = self.license_list.currentRow()
+        if not 0 <= row < len(self._pending):
+            return
+        entry = self._pending[row]  # what the user read; the list may refresh while the question is open
+        if not self._confirm_license(pending_title(entry)):
+            return
+        params: dict[str, Any] = {"record": _record(entry)}
+        if isinstance(entry.get("project"), str):
+            params["project"] = entry["project"]
+
+        def done(_reply: Any, _b: bytes | None) -> None:
+            self.status.setText(tr("Accepted. Send the download request again."))
+            self.run_licenses()
+
+        self.engine.execute_human("models.license.accept", params, on_reply=done, on_error=self._failed)
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 (Qt override)
         super().showEvent(event)
@@ -530,9 +1130,12 @@ class ModelManagerDialog(QDialog):
 
     def run_downloads_refresh(self) -> None:
         self.engine.execute("jobs.list", {}, on_reply=self._got_downloads, on_error=self._failed)
+        self.run_licenses()
 
     def _got_downloads(self, reply: Any, _blob: bytes | None) -> None:
         jobs = [j for j in (reply if isinstance(reply, list) else []) if isinstance(j, dict)]
+        self._follow_import(jobs)
+        self._follow_convert(jobs)
         self._downloads = [j for j in jobs if str(j.get("label", "")).startswith(DOWNLOAD_PREFIX)]
         keep = self.download_list.currentRow()
         self.download_list.clear()
@@ -619,7 +1222,7 @@ class ModelManagerDialog(QDialog):
         self._stores = [s for s in reply.get("stores", []) if isinstance(s, dict)]
         self._suggested = reply.get("suggested") if isinstance(reply.get("suggested"), str) else None
         self.stores.clear()
-        for box in (self.source, self.target):
+        for box in (self.source, self.target, self.import_store):
             box.clear()
         for s in self._stores:
             free = s.get("freeBytes")
@@ -627,7 +1230,7 @@ class ModelManagerDialog(QDialog):
             if isinstance(free, int):
                 label += "  " + fmt("({free} GB free)", free=round(free / GIB, 1))
             self.stores.addItem(label)
-            for box in (self.source, self.target):
+            for box in (self.source, self.target, self.import_store):
                 box.addItem(label, s.get("index"))
         if not self._stores:
             self.suggestion.setText(
@@ -707,6 +1310,7 @@ class ModelManagerDialog(QDialog):
             "resources": [self.resources_list.item(i).text() for i in range(self.resources_list.count())],
             "verdict": self.verdict.text(),
             "tab": self.tabs.currentIndex(),
+            "pendingLicences": [pending_title(e) for e in self._pending],
             "downloads": [str(j.get("label", ""))[len(DOWNLOAD_PREFIX) :] for j in self._downloads],
             "catalogPath": self.catalog_path.text(),
             "catalogSearch": self.catalog_text.text(),

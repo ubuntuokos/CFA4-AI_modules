@@ -17,10 +17,12 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ModelError;
-use crate::format::{ModelFormat, SAFETENSORS_MAX_HEADER};
+use crate::format::ModelFormat;
+use crate::gguf::{self, GgufReport, Verdict};
 use crate::hash::{Sha256Hex, sha256_file};
 use crate::location::{Promoted, StoreLocation};
 use crate::record::{Artifact, ModelId};
+use crate::safetensors::{self, SafetensorsReport};
 
 /// Severity of a scan finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +81,12 @@ pub struct Verification {
     pub structure_ok: bool,
     pub scan: Option<ScanOutcome>,
     pub overridden: Option<ScanOverride>,
+    /// The GGUF inspection, for GGUF files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gguf: Option<GgufReport>,
+    /// The safetensors inspection, for safetensors files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safetensors: Option<SafetensorsReport>,
 }
 
 /// Why a staged file was refused (it stays in staging).
@@ -93,6 +101,9 @@ pub enum Refusal {
     ScannerMissing,
     /// The scanner does not cover the format or failed: unverified files are not activated.
     NotScanned,
+    /// Pickle weights are never installed, even when the scan is clean (D23): loading them can run
+    /// code. Convert them to safetensors and install the result.
+    NeedsConversion,
 }
 
 /// What an import ended in.
@@ -119,24 +130,9 @@ fn head(path: &Path, n: usize) -> Result<Vec<u8>, ModelError> {
 /// Structural check done by CFA4 itself for the formats modelscan does not cover.
 fn structure_ok(path: &Path, format: ModelFormat, size: u64) -> Result<bool, ModelError> {
     match format {
-        ModelFormat::Safetensors => {
-            let h = head(path, 8)?;
-            let Some(len) = h.get(..8).and_then(|b| <[u8; 8]>::try_from(b).ok()).map(u64::from_le_bytes) else {
-                return Ok(false);
-            };
-            if len == 0 || len > SAFETENSORS_MAX_HEADER || len.saturating_add(8) > size {
-                return Ok(false);
-            }
-            let total = usize::try_from(len.saturating_add(8)).map_err(io)?;
-            let all = head(path, total)?;
-            let Some(json) = all.get(8..) else { return Ok(false) };
-            Ok(matches!(serde_json::from_slice::<serde_json::Value>(json), Ok(serde_json::Value::Object(_))))
-        }
-        ModelFormat::Gguf => {
-            let h = head(path, 8)?;
-            let version = h.get(4..8).and_then(|b| <[u8; 4]>::try_from(b).ok()).map(u32::from_le_bytes);
-            Ok(size >= 24 && matches!(version, Some(1..=3)))
-        }
+        // Inspected as a whole by [`safetensors::inspect`] and [`gguf::inspect`], each with its own verdict.
+        ModelFormat::Safetensors => Ok(true),
+        ModelFormat::Gguf => Ok(true),
         ModelFormat::Ggml => {
             let h = head(path, 4)?;
             Ok(size >= 4 && (h.starts_with(b"ggml") || h.starts_with(b"lmgg") || h.starts_with(b"ggjt") || h.starts_with(b"fmgg")))
@@ -147,6 +143,11 @@ fn structure_ok(path: &Path, format: ModelFormat, size: u64) -> Result<bool, Mod
         ModelFormat::Pickle | ModelFormat::Hdf5 => Ok(true),
         ModelFormat::Unknown => Ok(false),
     }
+}
+
+/// The user's approval that covers these findings of this file, if any.
+fn matching_override<'a>(overrides: &'a [ScanOverride], model: &ModelId, sha256: &Sha256Hex, findings: &[Finding]) -> Option<&'a ScanOverride> {
+    overrides.iter().find(|o| &o.model == model && &o.sha256 == sha256 && findings.iter().all(|f| o.finding_ids.contains(&f.id)))
 }
 
 /// Imports a staged file against the artifact record. `scanner` is `None` when modelscan is not
@@ -168,7 +169,7 @@ pub fn import_staged(
     let refuse = |reason, v| Ok(ImportOutcome::Refused { reason, verification: v });
     let ext = path.extension().and_then(|e| e.to_str());
     let format = ModelFormat::detect(&head(&path, 64)?, ext);
-    let mut v = Verification { sha256: sha256.clone(), size_bytes, format, structure_ok: false, scan: None, overridden: None };
+    let mut v = Verification { sha256: sha256.clone(), size_bytes, format, structure_ok: false, scan: None, overridden: None, gguf: None, safetensors: None };
 
     if size_bytes != artifact.size_bytes {
         return refuse(Refusal::SizeMismatch, Some(v));
@@ -184,6 +185,36 @@ pub fn import_staged(
         return refuse(Refusal::BadStructure, Some(v));
     }
 
+    let inspected = match format {
+        ModelFormat::Gguf => {
+            let report = gguf::inspect(&path)?;
+            let found = (report.verdict, report.findings.clone());
+            v.gguf = Some(report);
+            Some(found)
+        }
+        ModelFormat::Safetensors => {
+            let report = safetensors::inspect(&path)?;
+            let found = (report.verdict, report.findings.clone());
+            v.safetensors = Some(report);
+            Some(found)
+        }
+        _ => None,
+    };
+    if let Some((verdict, findings)) = inspected {
+        v.structure_ok = matches!(verdict, Verdict::Clean | Verdict::Suspicious);
+        if verdict != Verdict::Clean {
+            // The user may approve a suspicious file, one hash at a time; nothing else.
+            let approved = (verdict == Verdict::Suspicious).then(|| matching_override(overrides, model, &sha256, &findings)).flatten();
+            match approved {
+                Some(o) => v.overridden = Some(o.clone()),
+                None => {
+                    let q = loc.quarantine(staged_name, &sha256)?;
+                    return Ok(ImportOutcome::Quarantined { path: q, verification: v, findings });
+                }
+            }
+        }
+    }
+
     if format.scan_required() {
         let Some(scanner) = scanner else {
             return refuse(Refusal::ScannerMissing, Some(v));
@@ -193,17 +224,19 @@ pub fn import_staged(
         match outcome {
             ScanOutcome::Clean => {}
             ScanOutcome::Unsupported | ScanOutcome::Error(_) => return refuse(Refusal::NotScanned, Some(v)),
-            ScanOutcome::Issues(findings) => {
-                let confirmed = overrides.iter().find(|o| &o.model == model && o.sha256 == sha256 && findings.iter().all(|f| o.finding_ids.contains(&f.id)));
-                match confirmed {
-                    Some(o) => v.overridden = Some(o.clone()),
-                    None => {
-                        let q = loc.quarantine(staged_name, &sha256)?;
-                        return Ok(ImportOutcome::Quarantined { path: q, verification: v, findings });
-                    }
+            ScanOutcome::Issues(findings) => match matching_override(overrides, model, &sha256, &findings) {
+                Some(o) => v.overridden = Some(o.clone()),
+                None => {
+                    let q = loc.quarantine(staged_name, &sha256)?;
+                    return Ok(ImportOutcome::Quarantined { path: q, verification: v, findings });
                 }
-            }
+            },
         }
+    }
+
+    // D23: whatever the scan said, pickle weights go through the converter
+    if format == ModelFormat::Pickle {
+        return refuse(Refusal::NeedsConversion, Some(v));
     }
 
     Ok(match loc.promote(staged_name, &sha256)? {
@@ -302,13 +335,19 @@ mod tests {
     }
 
     #[test]
-    fn broken_structure_is_refused() {
+    fn a_broken_safetensors_file_is_quarantined_and_cannot_be_approved() {
         // Header length says more than the file holds.
         let mut d = 1000u64.to_le_bytes().to_vec();
         d.extend_from_slice(b"{}");
         let loc = setup("m.safetensors", &d);
         let a = art("m.safetensors", &d, ModelFormat::Safetensors);
-        assert!(matches!(import_staged(&loc, "m.safetensors", &id(), &a, None, &[]).unwrap(), ImportOutcome::Refused { reason: Refusal::BadStructure, .. }));
+        let approval = ScanOverride { model: id(), sha256: a.sha256.clone(), finding_ids: vec!["st.truncated".into()], confirmed_at_unix: 1 };
+        let ImportOutcome::Quarantined { verification, .. } = import_staged(&loc, "m.safetensors", &id(), &a, None, &[approval]).unwrap() else {
+            panic!("not quarantined");
+        };
+        assert!(!verification.structure_ok);
+        assert_eq!(verification.safetensors.map(|r| r.verdict), Some(Verdict::Incomplete));
+        assert!(!loc.store_path(&a.sha256).exists());
     }
 
     #[test]
@@ -321,12 +360,13 @@ mod tests {
     }
 
     #[test]
-    fn clean_scan_installs() {
+    fn a_clean_scan_still_does_not_install_pickle() {
         let d = pickle_bytes();
         let loc = setup("m.pt", &d);
         let a = art("m.pt", &d, ModelFormat::Pickle);
         let out = import_staged(&loc, "m.pt", &id(), &a, Some(&Fixed(ScanOutcome::Clean)), &[]).unwrap();
-        assert!(matches!(out, ImportOutcome::Installed { .. }));
+        assert!(matches!(out, ImportOutcome::Refused { reason: Refusal::NeedsConversion, .. }));
+        assert!(!loc.store_path(&a.sha256).exists());
     }
 
     #[test]
@@ -364,13 +404,13 @@ mod tests {
     }
 
     #[test]
-    fn override_for_this_model_hash_and_findings_installs_and_is_recorded() {
+    fn an_override_is_recorded_but_pickle_still_needs_conversion() {
         let d = pickle_bytes();
         let loc = setup("m.pt", &d);
         let a = art("m.pt", &d, ModelFormat::Pickle);
         let ov = ScanOverride { model: id(), sha256: a.sha256.clone(), finding_ids: vec!["F1".into()], confirmed_at_unix: 42 };
         let out = import_staged(&loc, "m.pt", &id(), &a, Some(&Fixed(issues())), std::slice::from_ref(&ov)).unwrap();
-        let ImportOutcome::Installed { verification, .. } = out else { panic!("not installed") };
+        let ImportOutcome::Refused { reason: Refusal::NeedsConversion, verification: Some(verification) } = out else { panic!("{out:?}") };
         assert_eq!(verification.overridden, Some(ov));
     }
 
@@ -386,6 +426,39 @@ mod tests {
             let out = import_staged(&loc, "m.pt", &id(), &a, Some(&Fixed(issues())), &[ov]).unwrap();
             assert!(matches!(out, ImportOutcome::Quarantined { .. }));
         }
+    }
+
+    /// A GGUF model without tensors: clean unless a template is added.
+    fn gguf_bytes(template: &str) -> Vec<u8> {
+        let mut v = b"GGUF".to_vec();
+        v.extend_from_slice(&3u32.to_le_bytes());
+        v.extend_from_slice(&0u64.to_le_bytes());
+        v.extend_from_slice(&2u64.to_le_bytes());
+        for (key, value) in [("general.architecture", "llama"), ("tokenizer.chat_template", template)] {
+            v.extend_from_slice(&(key.len() as u64).to_le_bytes());
+            v.extend_from_slice(key.as_bytes());
+            v.extend_from_slice(&8u32.to_le_bytes());
+            v.extend_from_slice(&(value.len() as u64).to_le_bytes());
+            v.extend_from_slice(value.as_bytes());
+        }
+        v
+    }
+
+    fn import_gguf(template: &str, approve: Option<&str>) -> ImportOutcome {
+        let d = gguf_bytes(template);
+        let loc = setup("m.gguf", &d);
+        let a = art("m.gguf", &d, ModelFormat::Gguf);
+        let overrides: Vec<ScanOverride> =
+            approve.map(|f| ScanOverride { model: id(), sha256: a.sha256.clone(), finding_ids: vec![f.into()], confirmed_at_unix: 1 }).into_iter().collect();
+        import_staged(&loc, "m.gguf", &id(), &a, None, &overrides).unwrap()
+    }
+
+    #[test]
+    fn gguf_is_installed_only_when_clean_or_approved() {
+        assert!(matches!(import_gguf("x", None), ImportOutcome::Installed { ref verification, .. } if verification.gguf.is_some()));
+        assert!(matches!(import_gguf("{{ a.__class__ }}", None), ImportOutcome::Quarantined { .. }));
+        assert!(matches!(import_gguf("{{ a.__class__ }}", Some("gguf-template-dunder")), ImportOutcome::Installed { .. }));
+        assert!(matches!(import_gguf("{{ a.__globals__ }}", Some("gguf-template-escape")), ImportOutcome::Quarantined { .. }));
     }
 
     #[test]

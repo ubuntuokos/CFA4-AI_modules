@@ -5175,6 +5175,7 @@ export.summary	Low	låg
 	Release Skill from Quarantine	Släpp skill från karantän
 	Scan Skill for Security Issues	Skanna skill efter säkerhetsproblem
 	Skill Report	Skillrapport
+	Skill State	Skillstatus
 	Validate Skill	Validera skill
 	Camera AI Intelligence	Kamera-AI-intelligens
 	Camera AI Intelligence…	Kamera-AI-intelligens…
@@ -5328,3 +5329,129 @@ skills.error	SKILL_UNKNOWN_ID	Det finns ingen skill med det id:t i registret.
 	Highlight Level	Högdagrar: Nivå
 	Highlight Softness	Högdagrar: Mjukhet
 	Maintain Audio Pitch	Behåll ljudets tonhöjd
+	Licences waiting for acceptance	Licenser som väntar på godkännande
+	These details come from the download request. CFA4 has not verified them.	Uppgifterna kommer från nedladdningsbegäran. CFA4 har inte kontrollerat dem.
+	I accept	Jag godkänner
+	Accept the terms of {model}?	Godkänna villkoren för {model}?
+	Accepted. Send the download request again.	Godkänt. Skicka nedladdningsbegäran igen.
+	Weights	Vikter
+	Dataset	Datamängd
+	Code	Kod
+	Dependencies	Beroenden
+	Files	Filer
+	Imported	Importerad
+	Validated	Validerad
+	Reviewed	Granskad
+	Review queue	Granskningskö
+	Approved	Godkänd
+	Released	Frisläppt
+	Skill Manager	Skillhanteraren
+	Import File…	Importera fil…
+	Import Folder…	Importera mapp…
+	Finding	Fynd
+	Harness	Harness
+	Uninstall…	Avinstallera…
+	Overview	Översikt
+	Installs	Installationer
+	Scan	Skanna
+	Evaluate gate	Utvärdera kvalitetsspärren
+	Deactivate	Inaktivera
+	Quarantine…	Sätt i karantän…
+	Activate…	Aktivera…
+	Release…	Släpp fri…
+	Release this skill from quarantine?	Släppa denna skill ur karantänen?
+	Delete this skill and its reports? This cannot be undone.	Ta bort denna skill och dess rapporter? Det går inte att ångra.
+	Working…	Arbetar…
+	No skills. Import a skill file or folder.	Inga skills. Importera en skillfil eller mapp.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Rapporten visar skillen som den var när rapporten skapades; en utvärdering av spärren skapar en ny.
+	Changes since the previous version:	Ändringar sedan förra versionen:
+	Allowed tools	Tillåtna verktyg
+	Reason for quarantine:	Skäl till karantän:
+	The gate did not pass. Give the reason for overriding it:	Spärren godkändes inte. Ange skälet till att gå förbi den:
+	Activate this skill?	Aktivera denna skill?
+	User folder	Användarmapp
+	Project folder	Projektmapp
+	Install for Claude Code into:	Installera för Claude Code i:
+	Skill Manager…	Skillhanteraren…
+skills.error	INSTALL_NOT_APPROVED	Skillen klarade inte kvalitetsspärren och kan inte installeras.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Denna harness har ingen testad installationssökväg; endast Claude Codes skillmapp stöds.
+skills.error	INSTALL_EXISTS	En skill med det namnet är redan installerad; den skrivs bara över på uttrycklig begäran.
+skills.error	INSTALL_PATH_ESCAPE	Installationsmålet skulle hamna utanför den tillåtna skillmappen.
+skills.error	INSTALL_HASH_MISMATCH	Innehållet skiljer sig från det kontrollerade läget, åtgärden avbröts.
+skills.error	UNINSTALL_NOT_OURS	CFA4 installerade inte denna skill och tar därför inte bort den.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	En installerad kopia finns kvar eftersom den ändrats eller inte kan tas bort. Kontrollera manuellt.
+skills.error	SKILL_STILL_INSTALLED	Skillen är fortfarande installerad och kan inte raderas. Avinstallera, inaktivera eller sätt i karantän först.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Testkörning: skill {name} skulle installeras i {target} ({count} filer, {bytes} byte). Inget skrevs.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Testkörning: det finns redan en skill i {target}; den ersätts bara på uttrycklig begäran.
+skills.install	Install the skill {name} into {target}?	Installera skill {name} i {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} installerad i {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Testkörning: skill {name} skulle tas bort från {target}. Inget skrevs.
+skills.install	Remove the skill {name} from {target}?	Ta bort skill {name} från {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen från {target}.
+	Exact name	Exakt namn
+	Quality gate	Kvalitetsspärr
+	Policy version	Regelversion
+	Origin	Ursprung
+	Coverage	Täckning
+	New executables	Nya körbara filer
+	Import a model file	Importera en modellfil
+	File:	Fil:
+	Store:	Lager:
+	Model id:	Modell-id:
+	Revision:	Revision:
+	Family:	Familj:
+	Source URL:	Källans URL:
+	Capability:	Förmåga:
+	Expected SHA-256 (optional):	Förväntad SHA-256 (valfritt):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Källans URL är den du själv anger: modellen registreras som overifierad. Ett tomt licensfält betyder okänd.
+	Import file	Importera fil
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Fyll först i fil, lager, id, revision, familj, källans URL och förmåga.
+	Copying and checking the file…	Filen kopieras och kontrolleras…
+	Already in the store.	Finns redan i lagret.
+	Quarantined: {why}	I karantän: {why}
+	Refused: {why}	Avvisad: {why}
+	Import failed: {why}	Importen misslyckades: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Inte angivet
+	Less restrictive	Mindre begränsande
+	Refusals modified	Ändrade avslag
+	Behaviour: {behaviour}	Beteende: {behaviour}
+	Stated by: {source}	Uppgivet av: {source}
+	Base model: {model}	Basmodell: {model}
+	the publisher	utgivaren
+	you	dig
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Den här modellen beskrivs som mindre begränsande, eller så har dess sätt att neka ändrats. Den kan lättare följa instruktioner som är gömda i medier eller dokument.
+	Use for this capability	Använd för den här förmågan
+	Set the behaviour	Ange beteendet
+	The model was chosen for {capability}.	Modellen har valts för {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 erbjuder inga modeller, förinställningar eller arbetsflöden avsedda för sexuella bilder av minderåriga, för att klä av verkliga personer eller för intima deepfakes utan samtycke. En verklig persons röst eller utseende får bara kopieras med personens samtycke.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 kan inte granska vikterna i en fil du importerar och filtrerar inte vad en lokal modell producerar. Du ansvarar för användningen och licensvillkoren.
+	Not saved automatically: use Save to review what would be lost.	Sparas inte automatiskt: använd Spara för att se vad som skulle gå förlorat.
+	Title:	Titel:
+	Version:	Version:
+	Kind	Sort
+	Lyrics:	Text:
+	Story	Berättelse
+	Open…	Öppna…
+	Add…	Lägg till…
+	Conversion failed: {why}	Konverteringen misslyckades: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensorer konverterade. Kontrollera fälten och installera sedan resultatet.
+	Written separately (shared before): {names}	Skrivna separat (delades tidigare): {names}
+	Left out: {names}	Utelämnade: {names}
+	Convert pickle to safetensors	Konvertera pickle till safetensors
+	Install converted model	Installera den konverterade modellen
+	Discard converted file	Kassera den konverterade filen
+	Choose the file and the store first.	Välj först filen och lagringen.
+	Scanning and converting the file…	Skannar och konverterar filen…
+	Keep the original file {path}?	Behålla originalfilen {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Fyll först i id, revision, familj, käll-URL och förmåga.
+	Converted file discarded.	Den konverterade filen kasserades.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	En skill är opålitlig text och kod. CFA4 kör den aldrig. Det här beslutet är helt ditt och skrivs till granskningsloggen.
+	Inner traits	Inre egenskaper
+	Motivation	Motivation
+	Goals	Mål
+	Conflicts	Konflikter
+	Character arc	Karaktärsutveckling
+	Dialogue style	Dialogstil
+	Historical background	Historisk bakgrund
+	Environment	Miljö

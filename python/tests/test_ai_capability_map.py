@@ -16,7 +16,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 MAP = ROOT / "docs" / "ai" / "capability-map.toml"
 CSV_FILE = ROOT / "docs" / "ai" / "hang-besorolas.csv"
-ID = re.compile(r"^AU-\d{3}$")
+TYPES_CSV = ROOT / "docs" / "ai" / "200-tipus-besorolas.csv"
+ID = re.compile(r"^A[IU]-\d{3}$")
 ALIAS = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
 LITERAL = re.compile(r'capability: "([a-z0-9_.]+)"')
 
@@ -34,6 +35,12 @@ def _rows() -> dict[int, str]:
     return out
 
 
+def _type_rows() -> dict[int, tuple[str, str]]:
+    """Row number -> (Besorolás, family code) of the 200-type list."""
+    with TYPES_CSV.open(encoding="utf-8", newline="") as handle:
+        return {int(row["#"]): (row["Besorolás"], row["Motorcsalád"].split()[0]) for row in csv.DictReader(handle)}
+
+
 def _all_aliases() -> list[str]:
     data = _map()
     aliases = [alias for entry in data["capability"] for alias in entry["aliases"]]
@@ -42,13 +49,26 @@ def _all_aliases() -> list[str]:
 
 def test_ids_are_unique_and_match_the_csv_row_and_family() -> None:
     rows = _rows()
+    types = _type_rows()
     ids = [entry["id"] for entry in _map()["capability"]]
     assert len(ids) == len(set(ids)), "duplicate capability id"
     for entry in _map()["capability"]:
         assert ID.match(entry["id"]), f"bad id {entry['id']!r}"
         number = int(entry["id"][3:])
-        assert number in rows, f"{entry['id']} is not a row of hang-besorolas.csv"
-        assert rows[number] == entry["family"], f"{entry['id']}: family {entry['family']} != CSV {rows[number]}"
+        if entry["id"].startswith("AU-"):
+            assert number in rows, f"{entry['id']} is not a row of hang-besorolas.csv"
+            assert rows[number] == entry["family"], f"{entry['id']}: family {entry['family']} != CSV {rows[number]}"
+        else:
+            assert number in types, f"{entry['id']} is not a row of 200-tipus-besorolas.csv"
+            assert types[number] == ("Képesség", entry["family"]), f"{entry['id']}: not a Képesség row of that family"
+
+
+def test_every_capability_row_of_the_200_types_is_in_the_map() -> None:
+    """AC-18: the 200 types map onto the 32 capabilities; no capability row is missing from the map."""
+    capabilities = sorted(number for number, (kind, _family) in _type_rows().items() if kind == "Képesség")
+    assert len(capabilities) == 32
+    mapped = {int(entry["id"][3:]) for entry in _map()["capability"] if entry["id"].startswith("AI-")}
+    assert mapped == set(capabilities)
 
 
 def test_aliases_are_well_formed_and_unique_across_the_map() -> None:

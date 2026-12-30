@@ -952,7 +952,27 @@
   },
   {
    "crate": "cfa4-testkit",
+   "fn": "available_encoders",
+   "module": "oracle.rs"
+  },
+  {
+   "crate": "cfa4-testkit",
+   "fn": "encoders_or_skip",
+   "module": "oracle.rs"
+  },
+  {
+   "crate": "cfa4-testkit",
    "fn": "ffmpeg_has_encoder",
+   "module": "oracle.rs"
+  },
+  {
+   "crate": "cfa4-testkit",
+   "fn": "fixture_encoders_or_skip",
+   "module": "oracle.rs"
+  },
+  {
+   "crate": "cfa4-testkit",
+   "fn": "missing_fixture_encoder",
    "module": "oracle.rs"
   },
   {
@@ -3128,6 +3148,13 @@
    "crate": "cfa4-engine",
    "kind": "struct",
    "module": "models.rs",
+   "name": "FileDetail"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models.rs",
    "name": "InstalledFile"
   },
   {
@@ -3136,6 +3163,13 @@
    "kind": "struct",
    "module": "models.rs",
    "name": "InstalledModel"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models.rs",
+   "name": "ModelCheck"
   },
   {
    "class": "other",
@@ -3169,6 +3203,13 @@
    "class": "other",
    "crate": "cfa4-engine",
    "kind": "struct",
+   "module": "models_behaviour.rs",
+   "name": "SavedBehaviour"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
    "module": "models_capability.rs",
    "name": "ModelChoice"
   },
@@ -3185,6 +3226,20 @@
    "kind": "struct",
    "module": "models_catalog.rs",
    "name": "ModelCatalog"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "struct",
+   "module": "models_license.rs",
+   "name": "PendingLicense"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-engine",
+   "kind": "type",
+   "module": "models_license.rs",
+   "name": "PendingList"
   },
   {
    "class": "other",
@@ -7416,6 +7471,11 @@
    "to": "cfa4-engine"
   },
   {
+   "from": "cfa4-cli/model_mirror.rs",
+   "item": "models_behaviour",
+   "to": "cfa4-engine"
+  },
+  {
    "from": "cfa4-cli/probe.rs",
    "item": "MediaInfo",
    "to": "cfa4-media"
@@ -10212,6 +10272,16 @@
   },
   {
    "from": "cfa4-engine/models.rs",
+   "item": "Report",
+   "to": "cfa4-export"
+  },
+  {
+   "from": "cfa4-engine/models_import.rs",
+   "item": "Progress",
+   "to": "cfa4-export"
+  },
+  {
+   "from": "cfa4-engine/models_import.rs",
    "item": "Report",
    "to": "cfa4-export"
   },

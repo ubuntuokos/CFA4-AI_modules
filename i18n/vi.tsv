@@ -5173,6 +5173,7 @@ export.summary	Low	thấp
 	Release Skill from Quarantine	Gỡ skill khỏi diện cách ly
 	Scan Skill for Security Issues	Quét skill để tìm vấn đề bảo mật
 	Skill Report	Báo cáo skill
+	Skill State	Trạng thái kỹ năng
 	Validate Skill	Xác thực skill
 	Camera AI Intelligence	Trí tuệ AI máy quay
 	Camera AI Intelligence…	Trí tuệ AI máy quay…
@@ -5326,3 +5327,129 @@ skills.error	SKILL_UNKNOWN_ID	Không có skill nào với mã định danh này 
 	Highlight Level	Vùng sáng: Mức
 	Highlight Softness	Vùng sáng: Độ mềm
 	Maintain Audio Pitch	Giữ nguyên cao độ âm thanh
+	Licences waiting for acceptance	Giấy phép đang chờ chấp nhận
+	These details come from the download request. CFA4 has not verified them.	Các thông tin này lấy từ yêu cầu tải xuống. CFA4 chưa xác minh chúng.
+	I accept	Tôi chấp nhận
+	Accept the terms of {model}?	Chấp nhận điều khoản của {model}?
+	Accepted. Send the download request again.	Đã chấp nhận. Hãy gửi lại yêu cầu tải xuống.
+	Weights	Trọng số
+	Dataset	Bộ dữ liệu
+	Code	Mã nguồn
+	Dependencies	Thành phần phụ thuộc
+	Files	Tệp
+	Imported	Đã nhập
+	Validated	Đã xác thực
+	Reviewed	Đã xem xét
+	Review queue	Hàng đợi xem xét
+	Approved	Đã phê duyệt
+	Released	Đã giải phóng
+	Skill Manager	Trình quản lý skill
+	Import File…	Nhập tệp…
+	Import Folder…	Nhập thư mục…
+	Finding	Phát hiện
+	Harness	Harness
+	Uninstall…	Gỡ cài đặt…
+	Overview	Tổng quan
+	Installs	Bản cài đặt
+	Scan	Quét
+	Evaluate gate	Đánh giá cổng chất lượng
+	Deactivate	Tắt
+	Quarantine…	Cách ly…
+	Activate…	Kích hoạt…
+	Release…	Giải phóng…
+	Release this skill from quarantine?	Giải phóng skill này khỏi khu cách ly?
+	Delete this skill and its reports? This cannot be undone.	Xóa skill này và các báo cáo của nó? Không thể hoàn tác.
+	Working…	Đang xử lý…
+	No skills. Import a skill file or folder.	Chưa có skill. Hãy nhập tệp hoặc thư mục skill.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Báo cáo cho thấy skill tại thời điểm lập báo cáo; đánh giá cổng sẽ tạo báo cáo mới.
+	Changes since the previous version:	Thay đổi so với phiên bản trước:
+	Allowed tools	Công cụ được phép
+	Reason for quarantine:	Lý do cách ly:
+	The gate did not pass. Give the reason for overriding it:	Không qua được cổng. Nêu lý do bỏ qua:
+	Activate this skill?	Kích hoạt skill này?
+	User folder	Thư mục người dùng
+	Project folder	Thư mục dự án
+	Install for Claude Code into:	Cài cho Claude Code vào:
+	Skill Manager…	Trình quản lý skill…
+skills.error	INSTALL_NOT_APPROVED	Skill không qua được cổng chất lượng nên không thể cài đặt.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Harness này chưa có đường dẫn cài đặt đã kiểm thử; chỉ hỗ trợ thư mục skill của Claude Code.
+skills.error	INSTALL_EXISTS	Đã cài một skill cùng tên; chỉ ghi đè khi có yêu cầu rõ ràng.
+skills.error	INSTALL_PATH_ESCAPE	Đích cài đặt sẽ nằm ngoài thư mục skill được phép.
+skills.error	INSTALL_HASH_MISMATCH	Nội dung khác với trạng thái đã kiểm tra, thao tác đã dừng.
+skills.error	UNINSTALL_NOT_OURS	CFA4 không cài skill này nên không gỡ.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Một bản đã cài vẫn còn vì đã bị sửa hoặc không gỡ được. Hãy kiểm tra thủ công.
+skills.error	SKILL_STILL_INSTALLED	Skill vẫn đang được cài nên không thể xóa. Hãy gỡ cài đặt, tắt hoặc cách ly trước.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Chạy thử: skill {name} sẽ được cài vào {target} ({count} tệp, {bytes} byte). Chưa ghi gì.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Chạy thử: tại {target} đã có skill; chỉ thay khi có yêu cầu rõ ràng.
+skills.install	Install the skill {name} into {target}?	Cài skill {name} vào {target}?
+skills.install	Installed the skill {name} into {target}.	Đã cài skill {name} vào {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Chạy thử: skill {name} sẽ được gỡ khỏi {target}. Chưa ghi gì.
+skills.install	Remove the skill {name} from {target}?	Gỡ skill {name} khỏi {target}?
+skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} khỏi {target}.
+	Exact name	Tên chính xác
+	Quality gate	Cổng chất lượng
+	Policy version	Phiên bản chính sách
+	Origin	Nguồn gốc
+	Coverage	Độ bao phủ
+	New executables	Tệp thực thi mới
+	Import a model file	Nhập tệp mô hình
+	File:	Tệp:
+	Store:	Kho:
+	Model id:	ID mô hình:
+	Revision:	Bản sửa đổi:
+	Family:	Họ:
+	Source URL:	URL nguồn:
+	Capability:	Khả năng:
+	Expected SHA-256 (optional):	SHA-256 mong đợi (không bắt buộc):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL nguồn là do bạn khai báo: mô hình được ghi nhận là chưa xác minh. Ô giấy phép để trống nghĩa là không rõ.
+	Import file	Nhập tệp
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Trước tiên hãy điền tệp, kho, ID, bản sửa đổi, họ, URL nguồn và khả năng.
+	Copying and checking the file…	Đang sao chép và kiểm tra tệp…
+	Already in the store.	Đã có trong kho.
+	Quarantined: {why}	Đã cách ly: {why}
+	Refused: {why}	Bị từ chối: {why}
+	Import failed: {why}	Nhập thất bại: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Không nêu rõ
+	Less restrictive	Ít hạn chế hơn
+	Refusals modified	Đã sửa hành vi từ chối
+	Behaviour: {behaviour}	Hành vi: {behaviour}
+	Stated by: {source}	Do {source} công bố
+	Base model: {model}	Mô hình gốc: {model}
+	the publisher	nhà phát hành
+	you	bạn
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Mô hình này được mô tả là ít hạn chế hơn, hoặc hành vi từ chối của nó đã bị thay đổi. Nó có thể dễ làm theo các chỉ dẫn ẩn trong tệp phương tiện hoặc tài liệu hơn.
+	Use for this capability	Dùng cho khả năng này
+	Set the behaviour	Đặt hành vi
+	The model was chosen for {capability}.	Đã chọn mô hình cho {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 không cung cấp mô hình, cài đặt sẵn hay quy trình nào nhằm tạo hình ảnh tình dục của trẻ vị thành niên, lột đồ người thật hoặc deepfake riêng tư không được đồng ý. Chỉ được sao chép giọng nói hoặc hình ảnh của người thật khi họ đồng ý.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 không thể kiểm tra trọng số của tệp bạn nhập và không lọc những gì mô hình cục bộ tạo ra. Bạn chịu trách nhiệm về việc sử dụng và các điều khoản giấy phép.
+	Not saved automatically: use Save to review what would be lost.	Không tự động lưu: dùng Lưu để xem những gì sẽ bị mất.
+	Title:	Tiêu đề:
+	Version:	Phiên bản:
+	Kind	Loại
+	Lyrics:	Lời bài hát:
+	Story	Câu chuyện
+	Open…	Mở…
+	Add…	Thêm…
+	Conversion failed: {why}	Chuyển đổi thất bại: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Đã chuyển đổi {count} tensor. Kiểm tra các trường rồi cài đặt kết quả.
+	Written separately (shared before): {names}	Ghi riêng (trước đây dùng chung): {names}
+	Left out: {names}	Đã bỏ qua: {names}
+	Convert pickle to safetensors	Chuyển pickle sang safetensors
+	Install converted model	Cài đặt mô hình đã chuyển đổi
+	Discard converted file	Bỏ tệp đã chuyển đổi
+	Choose the file and the store first.	Hãy chọn tệp và kho lưu trữ trước.
+	Scanning and converting the file…	Đang quét và chuyển đổi tệp…
+	Keep the original file {path}?	Giữ tệp gốc {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Hãy điền trước id, bản sửa đổi, họ, URL nguồn và khả năng.
+	Converted file discarded.	Đã bỏ tệp đã chuyển đổi.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill là văn bản và mã không đáng tin cậy. CFA4 không bao giờ chạy nó. Quyết định này hoàn toàn của bạn và được ghi vào nhật ký kiểm toán.
+	Inner traits	Đặc điểm nội tâm
+	Motivation	Động cơ
+	Goals	Mục tiêu
+	Conflicts	Xung đột
+	Character arc	Hành trình nhân vật
+	Dialogue style	Phong cách đối thoại
+	Historical background	Bối cảnh lịch sử
+	Environment	Môi trường

@@ -942,10 +942,21 @@ fn the_sequence_inspect_names_a_clips_cameras_for_the_clip_menu() {
 #[test]
 fn audio_sync_against_a_long_stereo_clip() {
     let Some(ffmpeg) = cfa4_testkit::ffmpeg_or_skip("long stereo sync") else { return };
+    // The picture is only filler: the test runs with every encoder this ffmpeg has. The free ones are
+    // in CFA4's own FFmpeg, x264 and x265 only where the user installed them.
+    let encoders = cfa4_testkit::available_encoders("long stereo sync", &ffmpeg, &["mjpeg", "libvpx-vp9", "libx264", "libx265"]);
+    for encoder in encoders {
+        long_stereo_sync(&ffmpeg, encoder);
+    }
+}
+
+/// One run of [`audio_sync_against_a_long_stereo_clip`] with the picture coded by `encoder`.
+fn long_stereo_sync(ffmpeg: &Path, encoder: &str) {
     let dir = cfa4_testkit::fixtures_dir("multicam");
+    let pix_fmt = if encoder == "mjpeg" { "yuvj420p" } else { "yuv420p" };
     // 25 minutes of stereo pink noise (AAC, small), and a 20 s excerpt of it starting at 100 s
     let gen_clip = |name: &str, extra: &[&str]| {
-        cfa4_testkit::fixtures::generate(&dir.join(name), |tmp| {
+        cfa4_testkit::fixtures::generate(&dir.join(format!("{name}_{encoder}.mp4")), |tmp| {
             let t = tmp.to_string_lossy();
             let mut args = vec![
                 "-f",
@@ -958,19 +969,19 @@ fn audio_sync_against_a_long_stereo_clip() {
                 "anoisesrc=d=1500:c=pink:r=48000:a=0.35:s=11,aformat=channel_layouts=stereo",
             ];
             args.extend_from_slice(extra);
-            args.extend_from_slice(&["-c:v", "libx264", "-c:a", "aac", "-b:a", "32k", "-shortest", "-f", "mp4", &t]);
-            ff(&ffmpeg, &args)
+            args.extend_from_slice(&["-c:v", encoder, "-pix_fmt", pix_fmt, "-c:a", "aac", "-b:a", "32k", "-shortest", "-f", "mp4", &t]);
+            ff(ffmpeg, &args)
         })
     };
-    let long = gen_clip("long_stereo.mp4", &["-t", "1500"]);
-    let short = gen_clip("long_stereo_excerpt.mp4", &["-ss", "100", "-t", "20"]);
+    let long = gen_clip("long_stereo", &["-t", "1500"]);
+    let short = gen_clip("long_stereo_excerpt", &["-ss", "100", "-t", "20"]);
     // ffmpeg is there (the skip above): a fixture that cannot be generated is a failure, not a pass
-    let (Some(long), Some(short)) = (long, short) else { panic!("ffmpeg could not generate the long stereo fixtures") };
+    let (Some(long), Some(short)) = (long, short) else { panic!("ffmpeg could not generate the long stereo fixtures with {encoder}") };
     let mut s = Session::default();
     let items = import(&mut s, &[&long, &short]);
     let clips: Vec<_> = items.iter().map(|i| crate::sync::project_clip(&s.project, *i).unwrap()).collect();
     let a = crate::sync::anchors(&s, &clips, 0, &crate::sync::Method::Audio, Tick::ZERO).unwrap();
     // the excerpt's media 0 lines up with the long clip's media 100 s: the long clip starts 100 s earlier
     let dt = (a[1].anchor - a[0].anchor).0 as f64 / TICKS_PER_SECOND as f64;
-    assert!((dt + 100.0).abs() < 0.05, "{dt}");
+    assert!((dt + 100.0).abs() < 0.05, "{encoder}: {dt}");
 }

@@ -5172,6 +5172,7 @@ export.summary	Low	低
 	Release Skill from Quarantine	解除技能隔離
 	Scan Skill for Security Issues	掃描技能的安全問題
 	Skill Report	技能報告
+	Skill State	技能狀態
 	Validate Skill	驗證技能
 	Camera AI Intelligence	攝影機 AI 智慧
 	Camera AI Intelligence…	攝影機 AI 智慧…
@@ -5325,3 +5326,129 @@ skills.error	SKILL_UNKNOWN_ID	登錄檔中沒有此識別符號的技能。
 	Highlight Level	亮部：位準
 	Highlight Softness	亮部：柔和度
 	Maintain Audio Pitch	維持音訊音高
+	Licences waiting for acceptance	等待接受的授權
+	These details come from the download request. CFA4 has not verified them.	這些資訊來自下載要求，CFA4 尚未查證。
+	I accept	我接受
+	Accept the terms of {model}?	接受 {model} 的條款嗎？
+	Accepted. Send the download request again.	已接受。請重新傳送下載要求。
+	Weights	權重
+	Dataset	資料集
+	Code	程式碼
+	Dependencies	相依項目
+	Files	檔案
+	Imported	已匯入
+	Validated	已驗證
+	Reviewed	已審閱
+	Review queue	待審閱佇列
+	Approved	已核准
+	Released	已解除隔離
+	Skill Manager	技能管理員
+	Import File…	匯入檔案…
+	Import Folder…	匯入資料夾…
+	Finding	發現項目
+	Harness	執行框架
+	Uninstall…	解除安裝…
+	Overview	概覽
+	Installs	安裝位置
+	Scan	掃描
+	Evaluate gate	評估品質關卡
+	Deactivate	停用
+	Quarantine…	隔離…
+	Activate…	啟用…
+	Release…	解除隔離…
+	Release this skill from quarantine?	要將此技能解除隔離嗎？
+	Delete this skill and its reports? This cannot be undone.	要刪除此技能及其報告嗎？此操作無法復原。
+	Working…	處理中…
+	No skills. Import a skill file or folder.	沒有技能。請匯入技能檔案或資料夾。
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	報告顯示產生報告時的技能狀態；評估關卡會產生新報告。
+	Changes since the previous version:	與上一版本的差異：
+	Allowed tools	允許的工具
+	Reason for quarantine:	隔離原因：
+	The gate did not pass. Give the reason for overriding it:	未通過關卡。請輸入覆寫原因：
+	Activate this skill?	要啟用此技能嗎？
+	User folder	使用者資料夾
+	Project folder	專案資料夾
+	Install for Claude Code into:	為 Claude Code 安裝到：
+	Skill Manager…	技能管理員…
+skills.error	INSTALL_NOT_APPROVED	此技能未通過品質關卡，無法安裝。
+skills.error	INSTALL_TARGET_UNSUPPORTED	此執行框架沒有經過測試的安裝路徑；僅支援 Claude Code 的技能資料夾。
+skills.error	INSTALL_EXISTS	已安裝同名技能；僅在明確要求時覆寫。
+skills.error	INSTALL_PATH_ESCAPE	安裝目標會超出允許的技能資料夾。
+skills.error	INSTALL_HASH_MISMATCH	內容與已檢查的狀態不同，操作已停止。
+skills.error	UNINSTALL_NOT_OURS	此技能並非由 CFA4 安裝，因此不會移除。
+skills.error	SKILL_INSTALL_LEFT_BEHIND	已安裝的副本被保留，因為已遭修改或無法移除。請手動檢查。
+skills.error	SKILL_STILL_INSTALLED	此技能仍在安裝中，無法刪除。請先解除安裝、停用或隔離。
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	試執行：技能 {name} 將安裝到 {target}（{count} 個檔案，{bytes} 位元組）。未寫入任何內容。
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	試執行：{target} 已有技能；僅在明確要求時取代。
+skills.install	Install the skill {name} into {target}?	要將技能 {name} 安裝到 {target} 嗎？
+skills.install	Installed the skill {name} into {target}.	已將技能 {name} 安裝到 {target}。
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	試執行：將從 {target} 移除技能 {name}。未寫入任何內容。
+skills.install	Remove the skill {name} from {target}?	要從 {target} 移除技能 {name} 嗎？
+skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技能 {name}。
+	Exact name	精確名稱
+	Quality gate	品質關卡
+	Policy version	政策版本
+	Origin	來源
+	Coverage	涵蓋範圍
+	New executables	新增的可執行檔
+	Import a model file	匯入模型檔案
+	File:	檔案：
+	Store:	儲存庫：
+	Model id:	模型 ID：
+	Revision:	修訂版：
+	Family:	系列：
+	Source URL:	來源 URL：
+	Capability:	能力：
+	Expected SHA-256 (optional):	預期的 SHA-256（選填）：
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	來源 URL 由您自行填寫：該模型記錄為未經驗證。授權欄位留空表示未知。
+	Import file	匯入檔案
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	請先填寫檔案、儲存庫、ID、修訂版、系列、來源 URL 與能力。
+	Copying and checking the file…	正在複製並檢查檔案…
+	Already in the store.	儲存庫中已有。
+	Quarantined: {why}	已隔離：{why}
+	Refused: {why}	已拒絕：{why}
+	Import failed: {why}	匯入失敗：{why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	未說明
+	Less restrictive	限制較少
+	Refusals modified	拒絕行為已修改
+	Behaviour: {behaviour}	行為：{behaviour}
+	Stated by: {source}	聲明者：{source}
+	Base model: {model}	基礎模型：{model}
+	the publisher	發布者
+	you	你
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	此模型被描述為限制較少，或其拒絕行為已被修改。它可能更容易執行隱藏在媒體或文件中的指令。
+	Use for this capability	用於此能力
+	Set the behaviour	設定行為
+	The model was chosen for {capability}.	已為 {capability} 選擇此模型。
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 不提供任何用於產生未成年人色情影像、對真實人物進行脫衣處理，或未經同意製作私密深偽內容的模型、預設或工作流程。真實人物的聲音或肖像僅能在本人同意後複製。
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 無法檢查你匯入檔案的權重，也不會過濾本機模型產生的內容。使用方式與授權條款由你負責。
+	Not saved automatically: use Save to review what would be lost.	不會自動儲存：使用「儲存」檢視會遺失的內容。
+	Title:	標題：
+	Version:	版本：
+	Kind	類型
+	Lyrics:	歌詞：
+	Story	故事
+	Open…	開啟…
+	Add…	新增…
+	Conversion failed: {why}	轉換失敗:{why}
+	Converted {count} tensors. Check the fields, then install the result.	已轉換 {count} 個張量。請檢查各欄位,然後安裝結果。
+	Written separately (shared before): {names}	另外寫出(先前共用):{names}
+	Left out: {names}	已略過:{names}
+	Convert pickle to safetensors	將 pickle 轉換為 safetensors
+	Install converted model	安裝轉換後的模型
+	Discard converted file	捨棄轉換後的檔案
+	Choose the file and the store first.	請先選擇檔案和儲存位置。
+	Scanning and converting the file…	正在掃描並轉換檔案…
+	Keep the original file {path}?	保留原始檔案 {path} 嗎?
+	Fill in the id, the revision, the family, the source URL and the capability first.	請先填寫 ID、修訂版本、系列、來源 URL 和能力。
+	Converted file discarded.	已捨棄轉換後的檔案。
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	技能是不受信任的文字與程式碼。CFA4 絕不會執行它。這項決定完全由你做出，並會寫入稽核記錄。
+	Inner traits	內在特質
+	Motivation	動機
+	Goals	目標
+	Conflicts	衝突
+	Character arc	人物弧線
+	Dialogue style	對白風格
+	Historical background	歷史背景
+	Environment	環境

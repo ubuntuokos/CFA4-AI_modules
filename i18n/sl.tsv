@@ -5176,6 +5176,7 @@ export.summary	Low	nizka
 	Release Skill from Quarantine	Sprosti skill iz karantene
 	Scan Skill for Security Issues	Preglej skill glede varnostnih težav
 	Skill Report	Poročilo o skillu
+	Skill State	Stanje veščine
 	Validate Skill	Preveri skill
 	Camera AI Intelligence	UI inteligenca kamere
 	Camera AI Intelligence…	UI inteligenca kamere…
@@ -5329,3 +5330,129 @@ skills.error	SKILL_UNKNOWN_ID	V registru ni skilla s tem identifikatorjem.
 	Highlight Level	Svetli deli: Raven
 	Highlight Softness	Svetli deli: Mehkoba
 	Maintain Audio Pitch	Ohrani višino tona
+	Licences waiting for acceptance	Licence, ki čakajo na sprejem
+	These details come from the download request. CFA4 has not verified them.	Ti podatki izvirajo iz zahteve za prenos. CFA4 jih ni preveril.
+	I accept	Sprejmem
+	Accept the terms of {model}?	Sprejmete pogoje za {model}?
+	Accepted. Send the download request again.	Sprejeto. Znova pošljite zahtevo za prenos.
+	Weights	Uteži
+	Dataset	Nabor podatkov
+	Code	Koda
+	Dependencies	Odvisnosti
+	Files	Datoteke
+	Imported	Uvoženo
+	Validated	Preverjeno
+	Reviewed	Pregledano
+	Review queue	Čakalna vrsta za pregled
+	Approved	Odobreno
+	Released	Sproščeno
+	Skill Manager	Upravitelj skillov
+	Import File…	Uvozi datoteko…
+	Import Folder…	Uvozi mapo…
+	Finding	Ugotovitev
+	Harness	Harness
+	Uninstall…	Odstrani namestitev…
+	Overview	Pregled
+	Installs	Namestitve
+	Scan	Preglej varnost
+	Evaluate gate	Ovrednoti vrata kakovosti
+	Deactivate	Deaktiviraj
+	Quarantine…	Daj v karanteno…
+	Activate…	Aktiviraj…
+	Release…	Sprosti…
+	Release this skill from quarantine?	Sprostim ta skill iz karantene?
+	Delete this skill and its reports? This cannot be undone.	Izbrišem ta skill in njegova poročila? Tega ni mogoče razveljaviti.
+	Working…	Delam…
+	No skills. Import a skill file or folder.	Ni skillov. Uvozite datoteko ali mapo skilla.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Poročilo prikazuje skill, kakršen je bil ob nastanku poročila; ovrednotenje vrat ustvari novo.
+	Changes since the previous version:	Spremembe glede na prejšnjo različico:
+	Allowed tools	Dovoljena orodja
+	Reason for quarantine:	Razlog za karanteno:
+	The gate did not pass. Give the reason for overriding it:	Vrata niso bila opravljena. Navedite razlog za obhod:
+	Activate this skill?	Aktiviram ta skill?
+	User folder	Uporabniška mapa
+	Project folder	Mapa projekta
+	Install for Claude Code into:	Namesti za Claude Code v:
+	Skill Manager…	Upravitelj skillov…
+skills.error	INSTALL_NOT_APPROVED	Skill ni prestal vrat kakovosti in ga ni mogoče namestiti.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Ta harness nima preizkušene poti namestitve; podprta je le mapa skillov Claude Code.
+skills.error	INSTALL_EXISTS	Skill s tem imenom je že nameščen; prepiše se le na izrecno zahtevo.
+skills.error	INSTALL_PATH_ESCAPE	Cilj namestitve bi segel izven dovoljene mape skillov.
+skills.error	INSTALL_HASH_MISMATCH	Vsebina se razlikuje od preverjenega stanja, postopek je ustavljen.
+skills.error	UNINSTALL_NOT_OURS	CFA4 tega skilla ni namestil, zato ga ne odstrani.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Nameščena kopija je ostala, ker je bila spremenjena ali je ni mogoče odstraniti. Preverite ročno.
+skills.error	SKILL_STILL_INSTALLED	Skill je še nameščen in ga ni mogoče izbrisati. Najprej ga odstranite, deaktivirajte ali dajte v karanteno.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Preizkus: skill {name} bi se namestil v {target} (datotek: {count}, bajtov: {bytes}). Nič ni bilo zapisano.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Preizkus: v {target} skill že obstaja; zamenja se le na izrecno zahtevo.
+skills.install	Install the skill {name} into {target}?	Namestim skill {name} v {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} nameščen v {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Preizkus: skill {name} bi se odstranil iz {target}. Nič ni bilo zapisano.
+skills.install	Remove the skill {name} from {target}?	Odstranim skill {name} iz {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} odstranjen iz {target}.
+	Exact name	Točno ime
+	Quality gate	Vrata kakovosti
+	Policy version	Različica pravil
+	Origin	Izvor
+	Coverage	Pokritost
+	New executables	Nove izvršljive datoteke
+	Import a model file	Uvozi datoteko modela
+	File:	Datoteka:
+	Store:	Shramba:
+	Model id:	ID modela:
+	Revision:	Revizija:
+	Family:	Družina:
+	Source URL:	URL vira:
+	Capability:	Zmožnost:
+	Expected SHA-256 (optional):	Pričakovani SHA-256 (neobvezno):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL vira je to, kar navedete vi: model se zabeleži kot nepreverjen. Prazno polje licence pomeni neznano.
+	Import file	Uvozi datoteko
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Najprej izpolnite datoteko, shrambo, ID, revizijo, družino, URL vira in zmožnost.
+	Copying and checking the file…	Datoteka se kopira in preverja…
+	Already in the store.	Je že v shrambi.
+	Quarantined: {why}	V karanteni: {why}
+	Refused: {why}	Zavrnjeno: {why}
+	Import failed: {why}	Uvoz ni uspel: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Ni navedeno
+	Less restrictive	Manj omejujoč
+	Refusals modified	Spremenjene zavrnitve
+	Behaviour: {behaviour}	Vedenje: {behaviour}
+	Stated by: {source}	Navedel: {source}
+	Base model: {model}	Osnovni model: {model}
+	the publisher	založnik
+	you	vi
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Ta model je opisan kot manj omejujoč ali pa je bilo njegovo zavračanje spremenjeno. Lažje sledi navodilom, skritim v medijih ali dokumentih.
+	Use for this capability	Uporabi za to zmožnost
+	Set the behaviour	Določi vedenje
+	The model was chosen for {capability}.	Model je bil izbran za {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 ne ponuja modelov, prednastavitev ali delovnih tokov za spolne podobe mladoletnih, slačenje resničnih oseb ali intimne globoke ponaredke brez privolitve. Glas ali podobo resnične osebe je dovoljeno kopirati le z njeno privolitvijo.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 ne more pregledati uteži uvožene datoteke in ne filtrira izdelkov lokalnega modela. Za uporabo in licenčne pogoje ste odgovorni vi.
+	Not saved automatically: use Save to review what would be lost.	Ni samodejno shranjeno: z Shrani preglejte, kaj bi se izgubilo.
+	Title:	Naslov:
+	Version:	Različica:
+	Kind	Vrsta
+	Lyrics:	Besedilo:
+	Story	Zgodba
+	Open…	Odpri…
+	Add…	Dodaj…
+	Conversion failed: {why}	Pretvorba ni uspela: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Pretvorjenih tenzorjev: {count}. Preveri polja in nato namesti rezultat.
+	Written separately (shared before): {names}	Zapisano ločeno (prej v skupni rabi): {names}
+	Left out: {names}	Izpuščeno: {names}
+	Convert pickle to safetensors	Pretvori pickle v safetensors
+	Install converted model	Namesti pretvorjeni model
+	Discard converted file	Zavrzi pretvorjeno datoteko
+	Choose the file and the store first.	Najprej izberi datoteko in shrambo.
+	Scanning and converting the file…	Pregledovanje in pretvarjanje datoteke…
+	Keep the original file {path}?	Obdržim izvirno datoteko {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Najprej izpolni ID, revizijo, družino, izvorni URL in zmožnost.
+	Converted file discarded.	Pretvorjena datoteka je zavržena.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill je nezaupanja vredno besedilo in koda. CFA4 je nikoli ne izvede. Ta odločitev je samo tvoja in se zapiše v revizijsko dnevniško datoteko.
+	Inner traits	Notranje lastnosti
+	Motivation	Motivacija
+	Goals	Cilji
+	Conflicts	Konflikti
+	Character arc	Razvoj lika
+	Dialogue style	Slog dialoga
+	Historical background	Zgodovinsko ozadje
+	Environment	Okolje

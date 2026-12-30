@@ -166,3 +166,23 @@ async fn audio_registration_refuses_a_missing_sha256() {
     let reg = LocalModelRegistry::new();
     assert!(matches!(reg.register_local(m).await, Err(RuntimeError::ModelIntegrity(_))));
 }
+
+#[test]
+fn a_gguf_record_carries_what_the_file_says_about_its_quantization() {
+    let mut b = b"GGUF".to_vec();
+    b.extend_from_slice(&3u32.to_le_bytes());
+    b.extend_from_slice(&0u64.to_le_bytes()); // tensors
+    b.extend_from_slice(&1u64.to_le_bytes()); // metadata entries
+    let key = b"general.file_type";
+    b.extend_from_slice(&(key.len() as u64).to_le_bytes());
+    b.extend_from_slice(key);
+    b.extend_from_slice(&4u32.to_le_bytes()); // uint32
+    b.extend_from_slice(&15u32.to_le_bytes()); // MOSTLY_Q4_K_M
+    let record = super::record_of(&manifest("q", temp_file("q4", &b), &b, true)).expect("record");
+    let artifact = &record.artifacts[0];
+    assert_eq!((artifact.precision.as_deref(), artifact.quantization.as_deref()), (None, Some("q4_k_m")));
+
+    let junk = b"GGUF-not-really";
+    let record = super::record_of(&manifest("j", temp_file("junk", junk), junk, true)).expect("record");
+    assert_eq!(record.artifacts[0].quantization, None);
+}

@@ -86,6 +86,11 @@ fn builtin_seeds(target: &str) -> Vec<Vec<u8>> {
             b"\x08{\"model_id\":\"m\"}",
             b"\x0a{\"job_id\":\"j\",\"model_id\":\"m\",\"kind\":\"Chat\"}",
         ],
+        "workforce_contracts" => &[
+            b"\x00{\"kind\":\"cfa4.work-plan/v1\",\"workplan_id\":\"w\",\"workplan_version\":1,\"graph_version\":\"g\",\"subtasks\":[]}",
+            b"\x01{\"op\":\"and\",\"args\":[{\"op\":\"eq\",\"path\":\"status\",\"value\":\"ok\"}]}",
+            b"\x02kind = \"cfa4.workforce-role/v1\"\nprovider_id = \"p\"\nversion = \"1.0.0\"\n",
+        ],
         "cfb" => &[&[0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]],
         "h264" => &[&[0, 0, 0, 1, 0x67, 0x42, 0xc0, 0x1e, 0xd9, 0, 0, 0, 1, 0x68, 0xce, 0x3c, 0x80, 0, 0, 0, 1, 0x65, 0x88, 0x84]],
         "hevc" => &[&[0, 0, 0, 1, 0x40, 0x01, 0x0c, 0x01, 0xff, 0xff, 0, 0, 0, 1, 0x42, 0x01, 0x01, 0, 0, 0, 1, 0x26, 0x01, 0xaf]],

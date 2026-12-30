@@ -290,3 +290,12 @@ fn cancel_and_deadline_stop_a_slow_generation() {
     assert!(matches!(res, Err(GenError::Timeout)), "{res:?}");
     assert!(started.elapsed() < Duration::from_secs(5));
 }
+
+#[test]
+fn a_file_that_is_not_gguf_is_refused_before_the_engine_reads_it() {
+    let e = env();
+    let d = model_dir(&e, "bad");
+    std::fs::write(d.join("bad.gguf"), b"this is not a model").unwrap();
+    let r = backend(&e, Duration::from_secs(20)).load(&d, Device::Cpu, &|| false);
+    assert!(matches!(r.map(drop), Err(LoadError::Invalid(m)) if m.contains("not a GGUF file")));
+}

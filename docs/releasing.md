@@ -1,7 +1,7 @@
 # Releasing CFA4
 
 Every push to the `release` branch runs `.github/workflows/release.yml`. The workflow builds
-Linux packages for Ubuntu 26.04 (AppImage, deb, tarball, Flatpak; no RPM), and creates or updates a **draft**
+Linux packages for Ubuntu 26.04 (deb and tarball only; no AppImage, no Flatpak, no RPM), and creates or updates a **draft**
 GitHub Release named `CFA4 v<version>`. Nobody sees a draft until a maintainer publishes it.
 
 User-facing names say **CFA4**. Files, binaries and ids stay lowercase
@@ -34,18 +34,16 @@ Once the draft is published, the workflow refuses to touch that version again: b
 `version` input (such as `0.3.0-rc.1`) overrides `Cargo.toml` for that run only; each build job
 applies it with `cargo xtask version set` before building. The draft-release job runs in the
 `release` environment, which only the `release` branch can use, so pick that branch for a full
-run. Run from any other branch, it is a dry run: the build jobs (Linux, Flatpak) build and upload
+run. Run from any other branch, it is a dry run: the build jobs (Linux) build and upload
 their artifacts to the run, and the draft-release job is skipped.
 
 ## What gets built
 
 | Platform | Artifacts | Built on |
 |---|---|---|
-| Linux x86_64 | `cfa4-<v>-linux-x86_64.{AppImage,deb,tar.gz}` | `ubuntu-22.04` |
-| Linux aarch64 | `cfa4-<v>-linux-aarch64.{AppImage,deb,tar.gz}` | `ubuntu-22.04-arm` |
+| Linux x86_64 | `cfa4-<v>-linux-x86_64.{deb,tar.gz}` | `ubuntu-22.04` |
+| Linux aarch64 | `cfa4-<v>-linux-aarch64.{deb,tar.gz}` | `ubuntu-22.04-arm` |
 | Linux riscv64 | `cfa4-<v>-linux-riscv64.tar.gz` | `ubuntu-24.04`, cross-compiled (glibc 2.39+; CLI smoke-tested under QEMU) |
-| AppImage updates | `cfa4-<v>-linux-{x86_64,aarch64}.AppImage.zsync` | with the AppImage |
-| Flatpak | `cfa4-<v>-linux-x86_64.flatpak`, `cfa4-<v>-linux-aarch64.flatpak` | `ubuntu-24.04`, `ubuntu-24.04-arm` (repackaged Linux tarball) |
 
 `cfa4 --version` and `cfa4-cli --version` print the version from `Cargo.toml`.
 
@@ -58,7 +56,7 @@ deliberately, in every job at once.
 
 ### Linux
 
-`packaging/linux/package.sh` builds the release binaries and packages them as an AppImage, a
+`packaging/linux/package.sh` builds the release binaries and packages them as a
 `.deb` (with [nfpm](https://nfpm.goreleaser.com), from `nfpm.yaml`) and a plain `.tar.gz` tree.
 CFA4 ships no RPM. The packages install both programs, the desktop entry, the AppStream metainfo, the
 icons and the licence files.
@@ -73,15 +71,13 @@ provisions the packaging host, never by the packaging scripts. `packaging/linux/
 other binary, including upstream's own release download. Bump all four values in `nfpm.lock` together.
 
 **Package contents (#220).** `scripts/release/verify_cfa4_packages.py` lists the real `.deb`
-(`dpkg-deb --contents`) and the AppImage's squashfs (`unsquashfs`, at the offset after the runtime
-ELF, without running it) and requires in each the programs, the Qt GUI, the FFmpeg libraries
+(`dpkg-deb --contents`) and requires in it the programs, the Qt GUI, the FFmpeg libraries
 with their licences and every licence/attribution file of `scripts/ci/check-package-docs.sh`
-(including `THIRD-PARTY-LICENSES.txt` and the `cfa4.cdx.json` SBOM); the AppImage also needs its
-PySide6 / Qt licences. The self-hosted four-formats job applies it to the real packages. On every
+(including `THIRD-PARTY-LICENSES.txt` and the `cfa4.cdx.json` SBOM). The self-hosted four-formats job applies it to the real packages. On every
 packaging pull request the hosted `package-contents` job of `cfa4-release-candidate.yml` builds the
 pinned nfpm, builds a real `.deb` from `nfpm.yaml` with the repository's real licence, desktop
 and Qt GUI files (`scripts/release/deb-contents-check.sh`; only the binaries, FFmpeg and the crate
-notices are stand-ins) and audits it, and runs the AppImage audit on a real squashfs image.
+notices are stand-ins) and audits it.
 
 The Linux tarball includes `install.sh`. Extract it, open a terminal in the extracted
 directory and run `./install.sh` to install both programs and their desktop integration
@@ -98,14 +94,14 @@ own FFmpeg build (VERSION: `packaging/ffmpeg-version.env`), made beforehand on t
 `package.sh` links the binaries against it with the `ffmpeg` feature and checks their RUNPATH;
 `packaging/linux/stage-ffmpeg.sh` copies only the run-time libraries, under their SONAMEs, with
 `$ORIGIN` as their RUNPATH. The `.deb` installs them into `/opt/cfa4/ffmpeg-VERSION` and lists the
-Ubuntu packages they load as `Depends`; the tarball, the AppImage and the Flatpak carry them in
+Ubuntu packages they load as `Depends`; the tarball carries them in
 `lib/cfa4/ffmpeg-VERSION` next to the binaries, together with the third-party libraries they load
 (except glibc, libstdc++, zlib, VA-API, DRM and the display stack) and those libraries' copyright
 files. `share/doc/ffmpeg` holds FFmpeg's licences and `BUILDINFO` (upstream source, checksum or
 commit, configure flags): publish that unmodified upstream source next to each release, as GPL-3
 §6 requires for the binaries. `package.sh --formats "deb restricted"` also builds
 `cfa4-restricted-extras-<v>-linux-x86_64.deb` from the `--restricted` build (x264, x265), the
-separate package of the Ubuntu model (`docs/licensing.md` §7); it is never part of the four
+separate package of the Ubuntu model (`docs/licensing.md` §7); it is never part of the two
 default formats. `--without-ffmpeg` exists only for local tarball tests, and
 `scripts/release/verify_cfa4_packages.py` rejects such a package.
 
@@ -113,37 +109,7 @@ The jobs run on `ubuntu-26.04`, so the binaries need glibc 2.43 or newer (measur
 `scripts/dev/audit-runtime-deps.sh`, see `docs/audit/F2-01-RUNTIME-DEPS-2026-10-25.md`). The deb
 declares `libc6 (>= 2.43)`, so older systems refuse the install. Moving the job to a newer image
 raises the floor, so re-run the measurement and update `nfpm.yaml` with it.
-After packaging, the job prints the `.deb`'s metadata and contents, runs `ldd` on the binary and
-runs each AppImage with `--version`.
-
-**AppImage updates.** Each AppImage embeds update information,
-`gh-releases-zsync|ubuntuokos|CinemaFundArchitecture4|latest|cfa4-*-linux-<arch>.AppImage.zsync`, and
-`appimagetool` writes the matching `.zsync` beside it (the job installs `zsync` for
-`zsyncmake`). [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) and
-AppImageLauncher then fetch only the changed blocks from the newest published (non-pre-release)
-release. The job checks both with `--appimage-updateinformation` and `test -s`.
-
-**Flatpak.** The `flatpak` jobs (x86_64 on `ubuntu-24.04`, aarch64 on `ubuntu-24.04-arm`) run
-`packaging/linux/flatpak-bundle.sh` on the Linux job's tarball: it installs the binaries with
-`packaging/linux/flatpak/io.github.ubuntuokos.cfa4.bundle.yml` into a single-file bundle,
-`cfa4-<v>-linux-<arch>.flatpak` (no Rust build, so it takes a minute), then installs it and
-runs `cfa4-cli --version` in the sandbox. Users install it with
-`flatpak install --user <file>`; the freedesktop runtime comes from Flathub.
-`packaging/linux/flatpak/io.github.ubuntuokos.cfa4.yml` is the from-source manifest for a Flathub
-submission (its header says how to build it). Both manifests must keep the same runtime and
-`finish-args`, and install the app and `cfa4-cli`, which runs the
-headless commands and the MCP server in the sandbox
-(`flatpak run --command=cfa4-cli io.github.ubuntuokos.cfa4 mcp`). packaging-lint checks this.
-Both also carry the Qt 6 GUI and start it (`command: cfa4-qt`, owner decision 2026-11-12; `cfa4` is the
-Qt GUI's launcher too, no egui editor, owner decision 2026-11-14, Q4.3): the bundle from the tarball, the from-source manifest staging it as
-`package.sh` does, with PySide6 / Qt 6 from the wheels pinned in `requirements/linux-amd64.txt`
-(the same SHA-256 as `file` sources; bump them together). Both build MIT Kerberos first (the `krb5`
-module, a pinned and PGP-checked tarball, its NOTICE in `share/doc/cfa4/krb5`): the wheels' QtNetwork
-and QtMultimedia need `libgssapi_krb5.so.2`, which the freedesktop runtime lacks. The bundle builds
-offline (`--disable-download`), so `flatpak-bundle.sh` seeds the builder's cache with the tarball from
-`CFA4_FLATPAK_SOURCES` after checking its SHA-256 (`packaging/linux/flatpak-sources.py`;
-`scripts/release/fetch-flatpak-sources.sh` fills the directory). The bundle's test
-imports every module the GUI loads and starts it with `--smoke`.
+After packaging, the job prints the `.deb`'s metadata and contents and runs `ldd` on the binary.
 
 ## The draft release
 

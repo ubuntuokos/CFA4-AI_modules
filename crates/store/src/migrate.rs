@@ -1,6 +1,6 @@
 //! Migrations: one way in every mode, one step back (PG-001 §9).
 //!
-//! Each component (`tasks`, `ai`, `cache`, `mi`, `train`, `ctx`) has an ordered list of steps; a step is
+//! Each component (`tasks`, `ai`, `cache`, `mi`, `train`, `ctx`, `pmem`) has an ordered list of steps; a step is
 //! an `up` and a `down` SQL text applied in one transaction together with its row in
 //! `cfa4_store.migration`. The steps are embedded in the binary, never read from disk.
 
@@ -17,7 +17,7 @@ pub struct Step {
 
 /// Every component and its steps, in the order they are applied.
 pub fn components() -> &'static [(&'static str, &'static [Step])] {
-    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE), ("mi", MI), ("train", TRAIN), ("ctx", CTX)]
+    &[("tasks", TASKS), ("ai", AI), ("cache", CACHE), ("mi", MI), ("train", TRAIN), ("ctx", CTX), ("pmem", PMEM)]
 }
 
 const TASKS: &[Step] = &[
@@ -175,6 +175,62 @@ CREATE TABLE tasks.session_task (
 CREATE INDEX session_task_updated ON tasks.session_task (updated_at);
 "#,
         down: "DROP TABLE tasks.session_task;",
+    },
+    Step {
+        version: 7,
+        // CFA4-DONOR-UPSTASH-WORKFLOW-001 W1: the durable WorkPlan run (`cfa4-workforce-store`);
+        // one row per run and one per step attempt, results by reference only
+        up: r#"
+CREATE TABLE tasks.workplan_run (
+    run_id uuid PRIMARY KEY,
+    workplan_id text NOT NULL CHECK (length(workplan_id) BETWEEN 1 AND 256),
+    workplan_version bigint NOT NULL CHECK (workplan_version >= 0),
+    graph_digest text NOT NULL CHECK (length(graph_digest) = 64),
+    capability_digest text NOT NULL CHECK (length(capability_digest) = 64),
+    policy_digest text NOT NULL CHECK (length(policy_digest) = 64),
+    plan jsonb NOT NULL,
+    bindings jsonb NOT NULL,
+    profile jsonb NOT NULL,
+    profile_digest text NOT NULL CHECK (length(profile_digest) = 64),
+    state_schema integer NOT NULL,
+    state text NOT NULL CHECK (length(state) BETWEEN 1 AND 32),
+    wait_reason text,
+    state_doc jsonb NOT NULL,
+    hold text CHECK (hold IN ('pause', 'stop')),
+    parent_run_id uuid REFERENCES tasks.workplan_run (run_id),
+    parent_step_id text,
+    depth smallint NOT NULL DEFAULT 0 CHECK (depth BETWEEN 0 AND 2),
+    project_uuid text NOT NULL CHECK (length(project_uuid) BETWEEN 1 AND 256),
+    created_by text NOT NULL CHECK (length(created_by) BETWEEN 1 AND 256),
+    version bigint NOT NULL CHECK (version >= 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX workplan_run_open ON tasks.workplan_run (created_at)
+    WHERE state NOT IN ('SUCCEEDED', 'FAILED', 'CANCELLED');
+CREATE TABLE tasks.workplan_step (
+    run_id uuid NOT NULL REFERENCES tasks.workplan_run (run_id) ON DELETE CASCADE,
+    step_id text NOT NULL CHECK (length(step_id) BETWEEN 1 AND 256),
+    attempt integer NOT NULL CHECK (attempt BETWEEN 1 AND 16),
+    step_digest text NOT NULL CHECK (length(step_digest) = 64),
+    input_digest text NOT NULL CHECK (length(input_digest) = 64),
+    idempotency_key text NOT NULL CHECK (length(idempotency_key) BETWEEN 1 AND 256),
+    task_id text NOT NULL CHECK (length(task_id) BETWEEN 1 AND 256),
+    state text NOT NULL CHECK (length(state) BETWEEN 1 AND 32),
+    output_ref jsonb,
+    "override" jsonb,
+    failure_class text,
+    failure_code text CHECK (length(failure_code) <= 128),
+    failure_detail text CHECK (octet_length(failure_detail) <= 4096),
+    recovery jsonb,
+    superseded_by integer,
+    started_at timestamptz NOT NULL DEFAULT now(),
+    finished_at timestamptz,
+    PRIMARY KEY (run_id, step_id, attempt)
+);
+CREATE UNIQUE INDEX workplan_step_task ON tasks.workplan_step (task_id);
+"#,
+        down: "DROP TABLE tasks.workplan_step, tasks.workplan_run;",
     },
 ];
 
@@ -546,6 +602,348 @@ CREATE INDEX runtime_provider_enabled ON ai.runtime_provider (status, enabled);
 "#,
         down: "DROP TABLE ai.runtime_provider;",
     },
+    Step {
+        version: 9,
+        // CFA4-AMPERITE-INTEGRATION-001 F2 (plan §2.4, §12): the Capability and Technology Registry in
+        // the existing `ai` schema (no second registry, no second database engine). A manifest is one
+        // concrete technology version (optionally one concrete build); validation evidence is bound to
+        // technology version/build/device/driver/runtime/model; the compatibility matrix stores the
+        // derived per-context cell. Values are bounded and enumerated here as well as in `AiStore`:
+        // every input is hostile. The registry never downloads or installs anything.
+        up: r#"
+CREATE TABLE ai.technology_manifest (
+    technology_id text NOT NULL CHECK (length(technology_id) BETWEEN 1 AND 128),
+    technology_version text NOT NULL CHECK (length(technology_version) BETWEEN 1 AND 64),
+    name text NOT NULL CHECK (length(name) BETWEEN 1 AND 128),
+    build_id text CHECK (build_id IS NULL OR length(build_id) BETWEEN 1 AND 128),
+    backend_kind text NOT NULL CHECK (backend_kind IN ('cpu', 'cuda', 'vulkan', 'rocm', 'metal', 'other')),
+    backend_other_name text CHECK (backend_other_name IS NULL OR length(backend_other_name) BETWEEN 1 AND 128),
+    supported_architectures jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(supported_architectures) = 'array'),
+    supported_model_formats text[] NOT NULL DEFAULT '{}',
+    supported_tasks text[] NOT NULL DEFAULT '{}',
+    supported_features text[] NOT NULL DEFAULT '{}',
+    supported_precisions text[] NOT NULL DEFAULT '{}',
+    min_driver_version text CHECK (min_driver_version IS NULL OR length(min_driver_version) BETWEEN 1 AND 64),
+    min_runtime_version text CHECK (min_runtime_version IS NULL OR length(min_runtime_version) BETWEEN 1 AND 64),
+    supported_driver_access_modes text[] NOT NULL DEFAULT '{}',
+    license text CHECK (license IS NULL OR length(license) BETWEEN 1 AND 256),
+    component_role text NOT NULL DEFAULT 'engine' CHECK (component_role IN ('engine', 'library', 'cache_policy', 'reference')),
+    blocker_kind text CHECK (blocker_kind IS NULL OR blocker_kind IN ('license', 'security', 'safety')),
+    blocker_reason text CHECK (blocker_reason IS NULL OR length(blocker_reason) BETWEEN 1 AND 1024),
+    blocker_evidence text[] NOT NULL DEFAULT '{}',
+    known_limitations text[] NOT NULL DEFAULT '{}',
+    project_url text NOT NULL CHECK (length(project_url) BETWEEN 1 AND 2048),
+    attribution text NOT NULL CHECK (length(attribution) BETWEEN 1 AND 2048),
+    source_commit text CHECK (source_commit IS NULL OR length(source_commit) BETWEEN 1 AND 128),
+    source_tag text CHECK (source_tag IS NULL OR length(source_tag) BETWEEN 1 AND 128),
+    integration_mode text NOT NULL CHECK (integration_mode IN ('native_library', 'separate_process', 'adapter', 'research_reference')),
+    security_status text NOT NULL CHECK (security_status IN ('unknown', 'reviewed', 'blocked')),
+    maintenance_status text NOT NULL CHECK (maintenance_status IN ('active', 'maintenance', 'archived', 'unknown')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (technology_id, technology_version),
+    CHECK ((backend_kind = 'other') = (backend_other_name IS NOT NULL)),
+    CHECK ((blocker_kind IS NULL) = (blocker_reason IS NULL)),
+    CHECK (blocker_evidence = '{}' OR blocker_kind IS NOT NULL),
+    CHECK (security_status <> 'blocked' OR blocker_kind IS NOT NULL)
+);
+CREATE TABLE ai.technology_dependency (
+    technology_id text NOT NULL,
+    technology_version text NOT NULL,
+    name text NOT NULL CHECK (length(name) BETWEEN 1 AND 128),
+    version text CHECK (version IS NULL OR length(version) BETWEEN 1 AND 128),
+    license text CHECK (license IS NULL OR length(license) BETWEEN 1 AND 256),
+    source_url text CHECK (source_url IS NULL OR length(source_url) BETWEEN 1 AND 2048),
+    PRIMARY KEY (technology_id, technology_version, name),
+    FOREIGN KEY (technology_id, technology_version)
+        REFERENCES ai.technology_manifest (technology_id, technology_version) ON DELETE CASCADE
+);
+CREATE TABLE ai.validation_evidence (
+    id bigserial PRIMARY KEY,
+    technology_id text NOT NULL,
+    technology_version text NOT NULL,
+    build_id text CHECK (build_id IS NULL OR length(build_id) BETWEEN 1 AND 128),
+    device_id text CHECK (device_id IS NULL OR length(device_id) BETWEEN 1 AND 256),
+    driver_version text CHECK (driver_version IS NULL OR length(driver_version) BETWEEN 1 AND 64),
+    runtime_version text CHECK (runtime_version IS NULL OR length(runtime_version) BETWEEN 1 AND 64),
+    model_id text CHECK (model_id IS NULL OR length(model_id) BETWEEN 1 AND 128),
+    quantization text CHECK (quantization IS NULL OR length(quantization) BETWEEN 1 AND 64),
+    level text NOT NULL CHECK (level IN ('l0_metadata', 'l1_build', 'l2_device_smoke', 'l3_functional',
+        'l4_quality', 'l5_performance', 'l6_stability')),
+    status text NOT NULL CHECK (status IN ('discovered', 'license_reviewed', 'source_reviewed', 'build_validated',
+        'device_validated', 'function_validated', 'quality_validated', 'performance_validated',
+        'stability_validated', 'approved_for_auto_selection', 'blocked')),
+    verified_at_ms bigint CHECK (verified_at_ms IS NULL OR verified_at_ms >= 0),
+    notes text[] NOT NULL DEFAULT '{}',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (technology_id, technology_version)
+        REFERENCES ai.technology_manifest (technology_id, technology_version) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX validation_evidence_exact ON ai.validation_evidence (
+    technology_id, technology_version, COALESCE(build_id, ''), COALESCE(device_id, ''), COALESCE(driver_version, ''),
+    COALESCE(runtime_version, ''), COALESCE(model_id, ''), COALESCE(quantization, ''), level, status
+);
+CREATE TABLE ai.compatibility_matrix (
+    technology_id text NOT NULL,
+    technology_version text NOT NULL,
+    build_id text CHECK (build_id IS NULL OR length(build_id) BETWEEN 1 AND 128),
+    device_id text NOT NULL CHECK (length(device_id) BETWEEN 1 AND 256),
+    driver_version text CHECK (driver_version IS NULL OR length(driver_version) BETWEEN 1 AND 64),
+    runtime_version text CHECK (runtime_version IS NULL OR length(runtime_version) BETWEEN 1 AND 64),
+    model_id text CHECK (model_id IS NULL OR length(model_id) BETWEEN 1 AND 128),
+    quantization text CHECK (quantization IS NULL OR length(quantization) BETWEEN 1 AND 64),
+    status text NOT NULL CHECK (status IN ('discovered', 'license_reviewed', 'source_reviewed', 'build_validated',
+        'device_validated', 'function_validated', 'quality_validated', 'performance_validated',
+        'stability_validated', 'approved_for_auto_selection', 'blocked')),
+    validation_level text CHECK (validation_level IS NULL OR validation_level IN ('l0_metadata', 'l1_build', 'l2_device_smoke',
+        'l3_functional', 'l4_quality', 'l5_performance', 'l6_stability')),
+    approved_for_auto_selection boolean NOT NULL DEFAULT false,
+    matched_evidence jsonb,
+    reason text NOT NULL DEFAULT '' CHECK (length(reason) <= 1024),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (technology_id, technology_version)
+        REFERENCES ai.technology_manifest (technology_id, technology_version) ON DELETE CASCADE,
+    CHECK ((status = 'approved_for_auto_selection') = approved_for_auto_selection)
+);
+CREATE UNIQUE INDEX compatibility_matrix_cell ON ai.compatibility_matrix (
+    technology_id, technology_version, COALESCE(build_id, ''), device_id, COALESCE(driver_version, ''),
+    COALESCE(runtime_version, ''), COALESCE(model_id, ''), COALESCE(quantization, '')
+);
+"#,
+        down: r#"
+DROP TABLE ai.compatibility_matrix;
+DROP TABLE ai.validation_evidence;
+DROP TABLE ai.technology_dependency;
+DROP TABLE ai.technology_manifest;
+"#,
+    },
+    Step {
+        // 9 is reserved for the F2 registry tables (CFA4-MODEL-RUNTIME-MANAGER-001 2.3, 1A): F2 is
+        // merged first; the ledger applies by the highest applied version, so F3 keeps 10.
+        version: 10,
+        // CFA4-AMPERITE-INTEGRATION-001 FINAL 3.4 F3 (D9): immutable, versioned AHTO execution
+        // plans and the decision log. Both are append-only: no UPDATE and no DELETE (a historical
+        // decision can never be rewritten); a new plan revision is a new (plan_id, plan_version)
+        // row. The decision record holds the structured inputs, chosen backend, rejected
+        // candidates, rationale and decision time; the plan row holds the full ExecutionPlan.
+        up: r#"
+CREATE TABLE ai.execution_plan (
+    plan_id text NOT NULL CHECK (length(plan_id) BETWEEN 1 AND 256),
+    plan_version integer NOT NULL CHECK (plan_version >= 1),
+    schema_version integer NOT NULL CHECK (schema_version >= 1),
+    plan jsonb NOT NULL CHECK (pg_column_size(plan) <= 262144),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (plan_id, plan_version)
+);
+CREATE INDEX execution_plan_recorded ON ai.execution_plan (recorded_at DESC, plan_id, plan_version DESC);
+CREATE FUNCTION ai.execution_plan_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.execution_plan is append-only'; END $$;
+CREATE TRIGGER execution_plan_append_only BEFORE UPDATE OR DELETE ON ai.execution_plan
+    FOR EACH ROW EXECUTE FUNCTION ai.execution_plan_append_only();
+CREATE TABLE ai.decision_record (
+    decision_id text PRIMARY KEY CHECK (length(decision_id) BETWEEN 1 AND 256),
+    plan_id text NOT NULL CHECK (length(plan_id) BETWEEN 1 AND 256),
+    chosen_backend text NOT NULL CHECK (length(chosen_backend) BETWEEN 1 AND 256),
+    record jsonb NOT NULL CHECK (pg_column_size(record) <= 262144),
+    decided_at_ms bigint NOT NULL CHECK (decided_at_ms >= 0),
+    recorded_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX decision_record_plan ON ai.decision_record (plan_id, decided_at_ms, decision_id);
+CREATE FUNCTION ai.decision_record_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.decision_record is append-only'; END $$;
+CREATE TRIGGER decision_record_append_only BEFORE UPDATE OR DELETE ON ai.decision_record
+    FOR EACH ROW EXECUTE FUNCTION ai.decision_record_append_only();
+"#,
+        down: r#"
+DROP TABLE ai.decision_record;
+DROP FUNCTION ai.decision_record_append_only();
+DROP TABLE ai.execution_plan;
+DROP FUNCTION ai.execution_plan_append_only();
+"#,
+    },
+    Step {
+        version: 11,
+        // CFA4-MODEL-RUNTIME-MANAGER-001 2.3, MR-17 (plan §4 2.0 addition, §11): the index of the shared engine cache.
+        // The compiled binaries stay in the file system (`~/.cache/cfa4/ai-engines/<vendor>/<key>/`), never in the
+        // database. One row per key (the SHA-256 of the canonical compile inputs); a row is `invalid` when the file failed
+        // its check and is never loaded again. No foreign key: the model may leave the registry while the file stays.
+        up: r#"
+CREATE TABLE ai.engine_cache (
+    key_sha256 text PRIMARY KEY CHECK (key_sha256 ~ '^[0-9a-f]{64}$'),
+    model_id text NOT NULL CHECK (length(model_id) BETWEEN 1 AND 256),
+    provider_id text NOT NULL CHECK (provider_id ~ '^[a-z][a-z0-9_-]{0,63}$'),
+    device_arch text NOT NULL CHECK (length(device_arch) BETWEEN 1 AND 128),
+    runtime_version text NOT NULL CHECK (length(runtime_version) BETWEEN 1 AND 128),
+    compiler_version text NOT NULL CHECK (length(compiler_version) BETWEEN 1 AND 128),
+    driver_version text NOT NULL DEFAULT '' CHECK (length(driver_version) <= 128),
+    precision text NOT NULL CHECK (length(precision) BETWEEN 1 AND 32),
+    profile text NOT NULL CHECK (length(profile) BETWEEN 1 AND 64),
+    artifact_path text NOT NULL CHECK (length(artifact_path) BETWEEN 1 AND 4096),
+    artifact_sha256 text NOT NULL CHECK (artifact_sha256 ~ '^[0-9a-f]{64}$'),
+    size_bytes bigint NOT NULL CHECK (size_bytes >= 0),
+    compile_ms bigint NOT NULL CHECK (compile_ms >= 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_used_at timestamptz NOT NULL DEFAULT now(),
+    state text NOT NULL DEFAULT 'ready' CHECK (state IN ('ready', 'invalid'))
+);
+CREATE INDEX engine_cache_last_used ON ai.engine_cache (last_used_at);
+"#,
+        down: "DROP TABLE ai.engine_cache;",
+    },
+    Step {
+        version: 12,
+        // CFA4-DONOR-UPSTASH-WORKFLOW-001 8.4 (G1): what came of a decision and how it was judged.
+        // Both are append-only. An unknown measurement is NULL.
+        up: r#"
+CREATE TABLE ai.decision_outcome (
+    decision_id text NOT NULL REFERENCES ai.decision_record (decision_id),
+    attempt integer NOT NULL CHECK (attempt >= 1),
+    status text NOT NULL CHECK (status IN ('succeeded', 'failed', 'cancelled')),
+    failure_class text CHECK (length(failure_class) BETWEEN 1 AND 256),
+    device text CHECK (length(device) BETWEEN 1 AND 256),
+    peak_vram_bytes bigint CHECK (peak_vram_bytes >= 0),
+    peak_ram_bytes bigint CHECK (peak_ram_bytes >= 0),
+    run_ms bigint CHECK (run_ms >= 0),
+    load_ms bigint CHECK (load_ms >= 0),
+    energy_mj bigint CHECK (energy_mj >= 0),
+    estimated_vram_bytes bigint CHECK (estimated_vram_bytes >= 0),
+    fallback text CHECK (length(fallback) BETWEEN 1 AND 4096),
+    report_ref text CHECK (length(report_ref) BETWEEN 1 AND 4096),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (decision_id, attempt),
+    CHECK ((status = 'failed') = (failure_class IS NOT NULL))
+);
+CREATE FUNCTION ai.decision_outcome_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.decision_outcome is append-only'; END $$;
+CREATE TRIGGER decision_outcome_append_only BEFORE UPDATE OR DELETE ON ai.decision_outcome
+    FOR EACH ROW EXECUTE FUNCTION ai.decision_outcome_append_only();
+CREATE TABLE ai.decision_review (
+    review_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    decision_id text NOT NULL REFERENCES ai.decision_record (decision_id),
+    verdict text NOT NULL CHECK (verdict IN ('validated', 'rejected')),
+    reviewer_kind text NOT NULL CHECK (reviewer_kind IN ('human', 'check')),
+    reviewed_by text NOT NULL CHECK (length(reviewed_by) BETWEEN 1 AND 256),
+    reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 4096),
+    reviewed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX decision_review_decision ON ai.decision_review (decision_id, review_id);
+CREATE FUNCTION ai.decision_review_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.decision_review is append-only'; END $$;
+CREATE TRIGGER decision_review_append_only BEFORE UPDATE OR DELETE ON ai.decision_review
+    FOR EACH ROW EXECUTE FUNCTION ai.decision_review_append_only();
+"#,
+        down: r#"
+DROP TABLE ai.decision_review;
+DROP FUNCTION ai.decision_review_append_only();
+DROP TABLE ai.decision_outcome;
+DROP FUNCTION ai.decision_outcome_append_only();
+"#,
+    },
+    Step {
+        version: 13,
+        // CFA4-MODEL-MANAGER-001 1.5 15.3/I (ST-3): a model of several files. An artifact is one file by its
+        // relative path (two folders may hold identical bytes), with its role, shard number and what the
+        // inspection read. `ai.verification.verdict` is the verdict of 14.1. `ai.model_lineage` keeps what a
+        // model was made from; it names the parent by key, without a foreign key, so it outlives the parent.
+        up: r#"
+ALTER TABLE ai.model_artifact
+    ADD COLUMN role text CHECK (role IN ('weights', 'index', 'config', 'tokenizer', 'adapter', 'other_data')),
+    ADD COLUMN shard_no integer CHECK (shard_no >= 0),
+    ADD COLUMN inspection jsonb CHECK (octet_length(inspection::text) <= 65536),
+    DROP CONSTRAINT model_artifact_pkey,
+    ADD PRIMARY KEY (model_id, file_name);
+ALTER TABLE ai.verification
+    ADD COLUMN verdict text CHECK (verdict IN ('clean', 'suspicious', 'incomplete', 'malicious', 'error'));
+CREATE TABLE ai.model_lineage (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    model_id uuid NOT NULL REFERENCES ai.model (id) ON DELETE CASCADE,
+    parent_key text NOT NULL CHECK (length(parent_key) BETWEEN 1 AND 257),
+    parent_package text CHECK (parent_package ~ '^[0-9a-f]{64}$'),
+    relation text NOT NULL CHECK (relation IN ('adapter_of', 'converted_from', 'merged_from', 'quantized_from')),
+    tool text NOT NULL DEFAULT '' CHECK (length(tool) <= 128),
+    tool_version text NOT NULL DEFAULT '' CHECK (length(tool_version) <= 128),
+    params jsonb NOT NULL DEFAULT '{}' CHECK (octet_length(params::text) <= 65536),
+    at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (model_id, parent_key, relation)
+);
+"#,
+        // Fails (and so rolls back) when a model holds two files with the same hash: the old key cannot hold both.
+        down: r#"
+ALTER TABLE ai.model_artifact
+    DROP CONSTRAINT model_artifact_pkey,
+    ADD PRIMARY KEY (model_id, sha256);
+DROP TABLE ai.model_lineage;
+ALTER TABLE ai.verification DROP COLUMN verdict;
+ALTER TABLE ai.model_artifact DROP COLUMN role, DROP COLUMN shard_no, DROP COLUMN inspection;
+"#,
+    },
+    Step {
+        version: 14,
+        // CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-1 (4.1): the claimed refusal behaviour of a
+        // model. NULL = the source says nothing (shown as unknown).
+        up: r#"
+ALTER TABLE ai.model ADD COLUMN behaviour text CHECK (behaviour IN ('unknown', 'standard', 'low_restriction', 'refusal_modified'));
+ALTER TABLE ai.model ADD COLUMN behaviour_source text CHECK (behaviour_source IN ('publisher', 'user'));
+ALTER TABLE ai.model ADD COLUMN base_model text CHECK (length(base_model) BETWEEN 1 AND 128);
+"#,
+        down: r#"
+ALTER TABLE ai.model DROP COLUMN behaviour, DROP COLUMN behaviour_source, DROP COLUMN base_model;
+"#,
+    },
+    Step {
+        version: 15,
+        // CFA4-DONOR-UPSTASH-WORKFLOW-001 8.3, G2: experience is a view over the decisions, not a second
+        // store. A proposed rule and every decision about it are append-only rows; only a person decides.
+        up: r#"
+CREATE VIEW ai.decision_experience AS
+SELECT d.record->'inputs'->>'device_fingerprint' AS device_fingerprint,
+       d.record->'inputs'->>'driver_version' AS driver_version,
+       d.record->'inputs'->>'technology' AS technology,
+       d.record->'inputs'->>'model_hash' AS model_hash,
+       d.record->'inputs'->>'precision' AS precision,
+       count(*) AS runs,
+       count(*) FILTER (WHERE o.status = 'succeeded') AS succeeded,
+       count(*) FILTER (WHERE o.status = 'failed') AS failed,
+       coalesce(array_agg(DISTINCT o.failure_class) FILTER (WHERE o.failure_class IS NOT NULL), '{}') AS failure_classes,
+       max(o.peak_vram_bytes) AS max_peak_vram_bytes,
+       avg(o.run_ms)::bigint AS mean_run_ms,
+       avg(o.peak_vram_bytes - o.estimated_vram_bytes)::bigint AS mean_vram_estimate_gap_bytes,
+       (array_agg(d.decision_id ORDER BY o.recorded_at DESC, d.decision_id, o.attempt))[1:32] AS decision_ids
+FROM ai.decision_record d JOIN ai.decision_outcome o ON o.decision_id = d.decision_id
+WHERE d.record->'inputs' ? 'device_fingerprint'
+GROUP BY 1, 2, 3, 4, 5;
+CREATE TABLE ai.policy_candidate (
+    candidate_id text PRIMARY KEY CHECK (length(candidate_id) BETWEEN 1 AND 256),
+    content jsonb NOT NULL CHECK (octet_length(content::text) <= 4096),
+    evidence text[] NOT NULL CHECK (cardinality(evidence) BETWEEN 1 AND 32),
+    proposed_by text NOT NULL CHECK (length(proposed_by) BETWEEN 1 AND 256),
+    proposed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE ai.policy_event (
+    event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    candidate_id text NOT NULL REFERENCES ai.policy_candidate (candidate_id),
+    state text NOT NULL CHECK (state IN ('approved', 'rejected', 'revoked')),
+    decided_by text NOT NULL CHECK (length(decided_by) BETWEEN 1 AND 256),
+    reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 4096),
+    policy_version text NOT NULL CHECK (length(policy_version) BETWEEN 1 AND 256),
+    decided_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX policy_event_verdict ON ai.policy_event (candidate_id) WHERE state IN ('approved', 'rejected');
+CREATE UNIQUE INDEX policy_event_revocation ON ai.policy_event (candidate_id) WHERE state = 'revoked';
+CREATE FUNCTION ai.policy_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$;
+CREATE TRIGGER policy_candidate_append_only BEFORE UPDATE OR DELETE ON ai.policy_candidate
+    FOR EACH ROW EXECUTE FUNCTION ai.policy_append_only();
+CREATE TRIGGER policy_event_append_only BEFORE UPDATE OR DELETE ON ai.policy_event
+    FOR EACH ROW EXECUTE FUNCTION ai.policy_append_only();
+"#,
+        down: r#"
+DROP TABLE ai.policy_event;
+DROP TABLE ai.policy_candidate;
+DROP FUNCTION ai.policy_append_only();
+DROP VIEW ai.decision_experience;
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {
@@ -833,6 +1231,184 @@ CREATE TABLE ctx.retention (
     down: "DROP SCHEMA ctx CASCADE;",
 }];
 
+/// Project memory (CFA4-AGENTIC-INTELLIGENCE-001 6.3 and 6.5, E1 store part and E2). This is primary
+/// data, not derived. Every table has a project column and forced row-level security on the
+/// transaction setting `cfa4.project_uuid`: without a valid setting there is no row and no write.
+/// Composite keys make a relation across two memory spaces impossible. No foreign key leaves the
+/// schema. The vector index waits for the pgvector gate (PG-4); search is text until then.
+const PMEM: &[Step] = &[Step {
+    version: 1,
+    up: r#"
+CREATE SCHEMA pmem;
+CREATE FUNCTION pmem.uuid7() RETURNS uuid LANGUAGE sql VOLATILE AS $f$
+    SELECT encode(
+        set_bit(set_bit(
+            overlay(uuid_send(gen_random_uuid()) PLACING substring(int8send((extract(epoch FROM clock_timestamp()) * 1000)::bigint) FROM 3) FROM 1 FOR 6),
+            52, 1), 53, 1),
+        'hex')::uuid
+$f$;
+-- NULL for a missing or malformed setting: every policy then matches nothing
+CREATE FUNCTION pmem.current_project() RETURNS uuid LANGUAGE sql STABLE AS $f$
+    SELECT CASE WHEN current_setting('cfa4.project_uuid', true) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        THEN current_setting('cfa4.project_uuid', true)::uuid END
+$f$;
+CREATE TABLE pmem.registry (
+    memory_space_uuid uuid PRIMARY KEY DEFAULT pmem.uuid7(),
+    project_uuid uuid NOT NULL UNIQUE,
+    state text NOT NULL DEFAULT 'active' CHECK (state IN ('active', 'awaiting_user')),
+    -- where the project file was last seen, and the second place while the user has not answered
+    project_path text NOT NULL CHECK (length(project_path) BETWEEN 1 AND 4096),
+    pending_path text CHECK (length(pending_path) BETWEEN 1 AND 4096),
+    storage_root text NOT NULL CHECK (length(storage_root) BETWEEN 1 AND 4096),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (memory_space_uuid, project_uuid),
+    CHECK ((state = 'awaiting_user') = (pending_path IS NOT NULL))
+);
+CREATE TABLE pmem.records (
+    memory_space_uuid uuid NOT NULL,
+    record_id uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    category text NOT NULL CHECK (category IN ('identity', 'requirement', 'architecture', 'decision', 'progress', 'technology_choice',
+        'asset', 'workflow', 'validation_result', 'blocker', 'history', 'origin')),
+    knowledge text NOT NULL CHECK (knowledge IN ('source_data', 'observation', 'inference', 'verified_fact', 'user_decision')),
+    state text NOT NULL CHECK (state IN ('GENERATED', 'PENDING_VALIDATION', 'VALIDATED', 'USER_CONFIRMED', 'REJECTED', 'CONFLICTED', 'SUPERSEDED')),
+    content text NOT NULL CHECK (octet_length(content) BETWEEN 1 AND 65536),
+    source text NOT NULL CHECK (octet_length(source) BETWEEN 1 AND 4096),
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    valid_from timestamptz,
+    valid_to timestamptz,
+    superseded_by uuid,
+    version integer NOT NULL CHECK (version >= 1),
+    PRIMARY KEY (memory_space_uuid, record_id),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (memory_space_uuid, superseded_by) REFERENCES pmem.records (memory_space_uuid, record_id),
+    CHECK (knowledge <> 'verified_fact' OR state IN ('VALIDATED', 'USER_CONFIRMED', 'SUPERSEDED')),
+    CHECK ((state = 'SUPERSEDED') = (superseded_by IS NOT NULL)),
+    CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_from <= valid_to)
+);
+CREATE INDEX records_recent ON pmem.records (memory_space_uuid, updated_at DESC);
+CREATE TABLE pmem.links (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    from_id uuid NOT NULL,
+    to_id uuid NOT NULL,
+    PRIMARY KEY (memory_space_uuid, from_id, to_id),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (memory_space_uuid, from_id) REFERENCES pmem.records (memory_space_uuid, record_id),
+    FOREIGN KEY (memory_space_uuid, to_id) REFERENCES pmem.records (memory_space_uuid, record_id),
+    CHECK (from_id <> to_id)
+);
+CREATE TABLE pmem.provenance (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    record_id uuid NOT NULL,
+    source_file text CHECK (octet_length(source_file) <= 4096),
+    source_hash text CHECK (octet_length(source_hash) <= 4096),
+    tool text CHECK (octet_length(tool) <= 4096),
+    model text CHECK (octet_length(model) <= 4096),
+    model_version text CHECK (octet_length(model_version) <= 4096),
+    run_id text CHECK (octet_length(run_id) <= 4096),
+    -- NULL when nothing calibrated it
+    confidence_milli integer CHECK (confidence_milli BETWEEN 0 AND 1000),
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (memory_space_uuid, record_id),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (memory_space_uuid, record_id) REFERENCES pmem.records (memory_space_uuid, record_id)
+);
+-- every previous state of a record; append-only for the application role
+CREATE TABLE pmem.versions (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    record_id uuid NOT NULL,
+    version integer NOT NULL CHECK (version >= 1),
+    doc jsonb NOT NULL,
+    replaced_by_actor text NOT NULL CHECK (replaced_by_actor IN ('agent', 'system', 'validator', 'user')),
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (memory_space_uuid, record_id, version),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (memory_space_uuid, record_id) REFERENCES pmem.records (memory_space_uuid, record_id)
+);
+CREATE TABLE pmem.index_state (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    embedding_model text NOT NULL CHECK (length(embedding_model) BETWEEN 1 AND 256),
+    dims integer NOT NULL CHECK (dims >= 1),
+    generation bigint NOT NULL CHECK (generation >= 1),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (memory_space_uuid, embedding_model),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid)
+);
+-- the operation and the reference to the common hash-chained audit entry; not a second audit
+CREATE TABLE pmem.audit (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    operation text NOT NULL CHECK (length(operation) BETWEEN 1 AND 64),
+    record_id uuid,
+    audit_ref text CHECK (length(audit_ref) <= 256),
+    at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid)
+);
+CREATE TABLE pmem.agent_memory (
+    memory_space_uuid uuid NOT NULL,
+    project_uuid uuid NOT NULL,
+    agent text NOT NULL CHECK (length(agent) BETWEEN 1 AND 256),
+    version integer NOT NULL CHECK (version >= 1),
+    content text NOT NULL CHECK (octet_length(content) BETWEEN 1 AND 65536),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (memory_space_uuid, agent, version),
+    FOREIGN KEY (memory_space_uuid, project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid)
+);
+-- an approved transfer: visible to both sides, written by the target
+CREATE TABLE pmem.transfer (
+    id uuid PRIMARY KEY DEFAULT pmem.uuid7(),
+    source_space_uuid uuid NOT NULL,
+    source_project_uuid uuid NOT NULL,
+    target_space_uuid uuid NOT NULL,
+    target_project_uuid uuid NOT NULL,
+    record_ids uuid[] NOT NULL CHECK (cardinality(record_ids) BETWEEN 1 AND 10000),
+    preview_hash bytea NOT NULL CHECK (octet_length(preview_hash) = 32),
+    approved_by text NOT NULL CHECK (approved_by = 'user'),
+    at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (source_space_uuid, source_project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    FOREIGN KEY (target_space_uuid, target_project_uuid) REFERENCES pmem.registry (memory_space_uuid, project_uuid),
+    CHECK (source_project_uuid <> target_project_uuid)
+);
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['registry', 'records', 'links', 'provenance', 'versions', 'index_state', 'audit', 'agent_memory', 'transfer'] LOOP
+        EXECUTE format('ALTER TABLE pmem.%I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE pmem.%I FORCE ROW LEVEL SECURITY', t);
+        IF t <> 'transfer' THEN
+            EXECUTE format('CREATE POLICY project ON pmem.%I USING (project_uuid = pmem.current_project()) WITH CHECK (project_uuid = pmem.current_project())', t);
+        END IF;
+    END LOOP;
+END $$;
+CREATE POLICY project_read ON pmem.transfer FOR SELECT
+    USING (pmem.current_project() IN (source_project_uuid, target_project_uuid));
+CREATE POLICY project_write ON pmem.transfer FOR INSERT
+    WITH CHECK (target_project_uuid = pmem.current_project());
+"#,
+    down: "DROP SCHEMA pmem CASCADE;",
+}];
+
+/// What the application role may do in `pmem`: history, audit, transfers and agent experience are
+/// append-only, and nothing of a memory is ever deleted by the application except an index state.
+const PMEM_GRANTS: &str = "GRANT USAGE ON SCHEMA pmem TO cfa4_app_pmem;
+GRANT SELECT, INSERT ON ALL TABLES IN SCHEMA pmem TO cfa4_app_pmem;
+GRANT UPDATE ON pmem.registry, pmem.records, pmem.index_state TO cfa4_app_pmem;
+GRANT DELETE ON pmem.index_state TO cfa4_app_pmem;";
+
+/// Like [`CTX_SEARCH`], for the memory text search; the same two extensions.
+const PMEM_SEARCH: &str = r#"
+CREATE OR REPLACE FUNCTION pmem.fold(t text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+    AS $f$ SELECT lower(public.unaccent('public.unaccent'::regdictionary, t)) $f$;
+CREATE INDEX IF NOT EXISTS records_trgm ON pmem.records USING gin (pmem.fold(content) public.gin_trgm_ops);
+"#;
+
 /// Case- and accent-insensitive search needs a function an index may use. `unaccent` is not
 /// `IMMUTABLE`, so the migration wraps it with a named dictionary (the documented pattern) and the
 /// trigram index is built on the wrapper. Both extensions must be there, created by
@@ -870,6 +1446,11 @@ pub(crate) async fn up(store: &Store) -> Result<Vec<(String, u32)>, StoreError> 
     let mut client = store.client().await?;
     let mut done = Vec::new();
     for (component, steps) in components() {
+        // A cluster set up before `pmem` existed: without its roles the schema would belong to the
+        // login and row-level security could not be trusted. It waits for `cfa4-db-setup`.
+        if *component == "pmem" && !pmem_roles_ready(&client).await? {
+            continue;
+        }
         for step in *steps {
             let tx = client.transaction().await.map_err(StoreError::postgres)?;
             role::assume(&tx, LEDGER_OWNER).await?;
@@ -892,22 +1473,38 @@ pub(crate) async fn up(store: &Store) -> Result<Vec<(String, u32)>, StoreError> 
         }
         ensure_app_privileges(&mut client, component).await?;
         if *component == "ctx" {
-            ensure_ctx_search(&mut client).await?;
+            ensure_search(&mut client, "ctx", CTX_SEARCH).await?;
+        }
+        if *component == "pmem" {
+            ensure_search(&mut client, "pmem", PMEM_SEARCH).await?;
         }
     }
     Ok(done)
 }
 
-/// `ctx.fold` and the trigram index, once the schema, `pg_trgm` and `unaccent` exist. Idempotent
+/// False only when the role model is installed and the `pmem` roles are missing from it.
+async fn pmem_roles_ready(client: &Object) -> Result<bool, StoreError> {
+    let row = client
+        .query_one(
+            "SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cfa4_owner_cfa4_store') \
+                OR (SELECT count(*) FROM pg_roles WHERE rolname IN ('cfa4_owner_pmem', 'cfa4_app_pmem')) = 2",
+            &[],
+        )
+        .await
+        .map_err(StoreError::postgres)?;
+    row.try_get(0).map_err(StoreError::postgres)
+}
+
+/// `ctx.fold` or `pmem.fold` and its trigram index, once the schema, `pg_trgm` and `unaccent` exist. Idempotent
 /// and not a migration version: a cluster without the extensions skips it and the search uses
 /// `ILIKE` (plan CFA4-APP-CONTEXT-MODE-001, D-L4). `ctx.stats` reports the degraded state.
-async fn ensure_ctx_search(client: &mut Object) -> Result<(), StoreError> {
+async fn ensure_search(client: &mut Object, component: &str, sql: &str) -> Result<(), StoreError> {
     let tx = client.transaction().await.map_err(StoreError::postgres)?;
     let row = tx
         .query_one(
-            "SELECT (SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'ctx')) \
+            "SELECT (SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1)) \
                 AND (SELECT count(*) FROM pg_extension WHERE extname IN ('pg_trgm', 'unaccent') AND extnamespace = 'public'::regnamespace) = 2",
-            &[],
+            &[&component],
         )
         .await
         .map_err(StoreError::postgres)?;
@@ -916,9 +1513,9 @@ async fn ensure_ctx_search(client: &mut Object) -> Result<(), StoreError> {
         tx.rollback().await.map_err(StoreError::postgres)?;
         return Ok(());
     }
-    role::assume(&tx, "cfa4_owner_ctx").await?;
-    let fail = |e: tokio_postgres::Error| StoreError::Migration { component: "ctx".into(), version: 1, detail: crate::postgres_detail(&e) };
-    tx.batch_execute(CTX_SEARCH).await.map_err(fail)?;
+    role::assume(&tx, &format!("cfa4_owner_{component}")).await?;
+    let fail = |e: tokio_postgres::Error| StoreError::Migration { component: component.into(), version: 1, detail: crate::postgres_detail(&e) };
+    tx.batch_execute(sql).await.map_err(fail)?;
     tx.commit().await.map_err(fail)?;
     Ok(())
 }
@@ -942,6 +1539,10 @@ async fn ensure_app_privileges(client: &mut Object, component: &str) -> Result<(
         return Ok(());
     }
     role::assume(&tx, &owner).await?;
+    if component == "pmem" {
+        tx.batch_execute(PMEM_GRANTS).await.map_err(StoreError::postgres)?;
+        return tx.commit().await.map_err(StoreError::postgres);
+    }
     let row = tx
         .query_one(
             "SELECT format('GRANT USAGE ON SCHEMA %I TO %I; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I;', $1::text, $2::text, $1::text, $2::text, $1::text, $2::text)",

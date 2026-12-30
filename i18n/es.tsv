@@ -334,6 +334,7 @@
 	Show Through Edits	Mostrar cortes continuos
 	Simplify Sequence…	Simplificar secuencia…
 	Skill Report	Informe del skill
+	Skill State	Estado de la skill
 	Snap in Program Monitor	Ajustar en el monitor de programa
 	Snap in Timeline	Ajustar en la línea de tiempo
 	Source	Origen
@@ -5351,3 +5352,114 @@ export.summary	Medium	Media
 	Highlight Level	Iluminaciones: Nivel
 	Highlight Softness	Iluminaciones: Suavidad
 	Maintain Audio Pitch	Mantener el tono del audio
+	Licences waiting for acceptance	Licencias pendientes de aceptación
+	These details come from the download request. CFA4 has not verified them.	Estos datos proceden de la solicitud de descarga. CFA4 no los ha verificado.
+	I accept	Acepto
+	Accept the terms of {model}?	¿Aceptar las condiciones de {model}?
+	Accepted. Send the download request again.	Aceptado. Vuelva a enviar la solicitud de descarga.
+	Weights	Pesos
+	Dataset	Conjunto de datos
+	Code	Código
+	Dependencies	Dependencias
+	Files	Archivos
+	Imported	Importado
+	Validated	Validado
+	Reviewed	Revisado
+	Review queue	Cola de revisión
+	Approved	Aprobado
+	Released	Liberado
+	Skill Manager	Gestor de skills
+	Import File…	Importar archivo…
+	Import Folder…	Importar carpeta…
+	Finding	Hallazgo
+	Harness	Harness
+	Uninstall…	Desinstalar…
+	Overview	Resumen
+	Installs	Instalaciones
+	Scan	Analizar
+	Evaluate gate	Evaluar la puerta de calidad
+	Deactivate	Desactivar
+	Quarantine…	Poner en cuarentena…
+	Activate…	Activar…
+	Release…	Liberar…
+	Release this skill from quarantine?	¿Liberar este skill de la cuarentena?
+	Delete this skill and its reports? This cannot be undone.	¿Eliminar este skill y sus informes? Esta acción no se puede deshacer.
+	Working…	Trabajando…
+	No skills. Import a skill file or folder.	No hay skills. Importe un archivo o una carpeta de skill.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	El informe muestra el skill tal como era al crearse el informe; al evaluar la puerta de calidad se crea uno nuevo.
+	Changes since the previous version:	Cambios respecto a la versión anterior:
+	Allowed tools	Herramientas permitidas
+	Reason for quarantine:	Motivo de la cuarentena:
+	The gate did not pass. Give the reason for overriding it:	La puerta de calidad no se ha superado. Indique el motivo para anularla:
+	Activate this skill?	¿Activar este skill?
+	User folder	Carpeta del usuario
+	Project folder	Carpeta del proyecto
+	Install for Claude Code into:	Instalar para Claude Code en:
+	Skill Manager…	Gestor de skills…
+	Exact name	Nombre exacto
+	Quality gate	Puerta de calidad
+	Policy version	Versión de las reglas
+	Origin	Origen
+	Coverage	Cobertura
+	New executables	Nuevos ejecutables
+	Import a model file	Importar un archivo de modelo
+	File:	Archivo:
+	Store:	Almacén:
+	Model id:	ID del modelo:
+	Revision:	Revisión:
+	Family:	Familia:
+	Source URL:	URL de origen:
+	Capability:	Capacidad:
+	Expected SHA-256 (optional):	SHA-256 esperado (opcional):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	La URL de origen es la que usted indica: el modelo se registra como no verificado. Un campo de licencia vacío significa desconocida.
+	Import file	Importar archivo
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Rellene primero el archivo, el almacén, el ID, la revisión, la familia, la URL de origen y la capacidad.
+	Copying and checking the file…	Copiando y comprobando el archivo…
+	Already in the store.	Ya está en el almacén.
+	Quarantined: {why}	En cuarentena: {why}
+	Refused: {why}	Rechazado: {why}
+	Import failed: {why}	Error al importar: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	No indicado
+	Less restrictive	Menos restrictivo
+	Refusals modified	Negativas modificadas
+	Behaviour: {behaviour}	Comportamiento: {behaviour}
+	Stated by: {source}	Declarado por: {source}
+	Base model: {model}	Modelo base: {model}
+	the publisher	el editor
+	you	usted
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Este modelo se describe como menos restrictivo o se ha modificado su forma de negarse. Puede seguir con más facilidad instrucciones ocultas en medios o documentos.
+	Use for this capability	Usar para esta capacidad
+	Set the behaviour	Fijar el comportamiento
+	The model was chosen for {capability}.	El modelo se ha elegido para {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 no ofrece ningún modelo, ajuste preestablecido ni flujo de trabajo destinado a imágenes sexuales de menores, a desnudar a personas reales o a deepfakes íntimos sin consentimiento. La voz o la imagen de una persona real solo puede copiarse con su consentimiento.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 no puede inspeccionar los pesos de un archivo que usted importe ni filtra lo que produce un modelo local. Usted es responsable de su uso y de las condiciones de su licencia.
+	Not saved automatically: use Save to review what would be lost.	No se guarda automáticamente: use Guardar para revisar lo que se perdería.
+	Title:	Título:
+	Version:	Versión:
+	Kind	Tipo
+	Lyrics:	Letra:
+	Story	Historia
+	Open…	Abrir…
+	Add…	Añadir…
+	Conversion failed: {why}	Falló la conversión: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Se convirtieron {count} tensores. Revisa los campos y luego instala el resultado.
+	Written separately (shared before): {names}	Escritos por separado (antes compartidos): {names}
+	Left out: {names}	Omitidos: {names}
+	Convert pickle to safetensors	Convertir pickle a safetensors
+	Install converted model	Instalar el modelo convertido
+	Discard converted file	Descartar el archivo convertido
+	Choose the file and the store first.	Elige primero el archivo y el almacén.
+	Scanning and converting the file…	Analizando y convirtiendo el archivo…
+	Keep the original file {path}?	¿Conservar el archivo original {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Rellena primero el id, la revisión, la familia, la URL de origen y la capacidad.
+	Converted file discarded.	Archivo convertido descartado.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Un skill es texto y código no fiable. CFA4 nunca lo ejecuta. Esta decisión es solo tuya y queda registrada en el registro de auditoría.
+	Inner traits	Rasgos internos
+	Motivation	Motivación
+	Goals	Objetivos
+	Conflicts	Conflictos
+	Character arc	Arco del personaje
+	Dialogue style	Estilo de diálogo
+	Historical background	Contexto histórico
+	Environment	Entorno

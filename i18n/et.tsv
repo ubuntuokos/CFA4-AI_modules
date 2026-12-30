@@ -5175,6 +5175,7 @@ export.summary	Low	madal
 	Release Skill from Quarantine	Vabasta skill karantiinist
 	Scan Skill for Security Issues	Skaneeri skilli turvaprobleemide suhtes
 	Skill Report	Skilli aruanne
+	Skill State	Oskuse olek
 	Validate Skill	Valideeri skill
 	Camera AI Intelligence	Kaamera TI intelligentsus
 	Camera AI Intelligence…	Kaamera TI intelligentsus…
@@ -5328,3 +5329,129 @@ skills.error	SKILL_UNKNOWN_ID	Registris pole selle tunnusega skilli.
 	Highlight Level	Heledad alad: Tase
 	Highlight Softness	Heledad alad: Pehmus
 	Maintain Audio Pitch	Säilita heli helikõrgus
+	Licences waiting for acceptance	Nõusolekut ootavad litsentsid
+	These details come from the download request. CFA4 has not verified them.	Need andmed pärinevad allalaadimistaotlusest. CFA4 pole neid kontrollinud.
+	I accept	Nõustun
+	Accept the terms of {model}?	Kas nõustuda mudeli {model} tingimustega?
+	Accepted. Send the download request again.	Nõustutud. Saatke allalaadimistaotlus uuesti.
+	Weights	Kaalud
+	Dataset	Andmestik
+	Code	Kood
+	Dependencies	Sõltuvused
+	Files	Failid
+	Imported	Imporditud
+	Validated	Valideeritud
+	Reviewed	Üle vaadatud
+	Review queue	Ülevaatuse järjekord
+	Approved	Heaks kiidetud
+	Released	Vabastatud
+	Skill Manager	Skillide haldur
+	Import File…	Impordi fail…
+	Import Folder…	Impordi kaust…
+	Finding	Leid
+	Harness	Harness
+	Uninstall…	Desinstalli…
+	Overview	Ülevaade
+	Installs	Installid
+	Scan	Skanni
+	Evaluate gate	Hinda kvaliteediväravat
+	Deactivate	Lülita välja
+	Quarantine…	Pane karantiini…
+	Activate…	Aktiveeri…
+	Release…	Vabasta…
+	Release this skill from quarantine?	Kas vabastada see skill karantiinist?
+	Delete this skill and its reports? This cannot be undone.	Kas kustutada see skill ja selle aruanded? Seda ei saa tagasi võtta.
+	Working…	Töötan…
+	No skills. Import a skill file or folder.	Skille pole. Importige skilli fail või kaust.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Aruanne näitab skilli sellisena, nagu see oli aruande loomise ajal; värava hindamine loob uue.
+	Changes since the previous version:	Muutused eelmise versiooniga võrreldes:
+	Allowed tools	Lubatud tööriistad
+	Reason for quarantine:	Karantiini põhjus:
+	The gate did not pass. Give the reason for overriding it:	Väravat ei läbitud. Märkige, miks selle eirate:
+	Activate this skill?	Kas aktiveerida see skill?
+	User folder	Kasutaja kaust
+	Project folder	Projekti kaust
+	Install for Claude Code into:	Installi Claude Code’ile asukohta:
+	Skill Manager…	Skillide haldur…
+skills.error	INSTALL_NOT_APPROVED	Skill ei läbinud kvaliteediväravat ja seda ei saa installida.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Sellel harnessil pole testitud installiteed; toetatud on ainult Claude Code’i skillide kaust.
+skills.error	INSTALL_EXISTS	Sama nimega skill on juba installitud; see kirjutatakse üle ainult selgel soovil.
+skills.error	INSTALL_PATH_ESCAPE	Installisiht jääks lubatud skillide kaustast välja.
+skills.error	INSTALL_HASH_MISMATCH	Sisu erineb kontrollitud seisust, toiming peatati.
+skills.error	UNINSTALL_NOT_OURS	CFA4 ei installinud seda skilli, seetõttu seda ei eemaldata.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Installitud koopia jäi alles, sest seda on muudetud või ei saa eemaldada. Kontrollige käsitsi.
+skills.error	SKILL_STILL_INSTALLED	Skill on endiselt installitud ja seda ei saa kustutada. Desinstallige, lülitage välja või pange enne karantiini.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Proovikäivitus: skill {name} installitaks asukohta {target} ({count} faili, {bytes} baiti). Midagi ei kirjutatud.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Proovikäivitus: asukohas {target} on juba skill; see asendatakse ainult selgel soovil.
+skills.install	Install the skill {name} into {target}?	Kas installida skill {name} asukohta {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} installiti asukohta {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Proovikäivitus: skill {name} eemaldataks asukohast {target}. Midagi ei kirjutatud.
+skills.install	Remove the skill {name} from {target}?	Kas eemaldada skill {name} asukohast {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati asukohast {target}.
+	Exact name	Täpne nimi
+	Quality gate	Kvaliteedivärav
+	Policy version	Reeglite versioon
+	Origin	Päritolu
+	Coverage	Kaetus
+	New executables	Uued käivitatavad failid
+	Import a model file	Impordi mudelifail
+	File:	Fail:
+	Store:	Hoidla:
+	Model id:	Mudeli ID:
+	Revision:	Redaktsioon:
+	Family:	Perekond:
+	Source URL:	Allika URL:
+	Capability:	Võimekus:
+	Expected SHA-256 (optional):	Oodatav SHA-256 (valikuline):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Allika URL on see, mille teie märgite: mudel salvestatakse kontrollimata mudelina. Tühi litsentsiväli tähendab tundmatut.
+	Import file	Impordi fail
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Täitke esmalt fail, hoidla, ID, redaktsioon, perekond, allika URL ja võimekus.
+	Copying and checking the file…	Faili kopeeritakse ja kontrollitakse…
+	Already in the store.	Juba hoidlas.
+	Quarantined: {why}	Karantiinis: {why}
+	Refused: {why}	Tagasi lükatud: {why}
+	Import failed: {why}	Importimine ebaõnnestus: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Määramata
+	Less restrictive	Vähem piirav
+	Refusals modified	Keeldumisi muudetud
+	Behaviour: {behaviour}	Käitumine: {behaviour}
+	Stated by: {source}	Väite allikas: {source}
+	Base model: {model}	Alusmudel: {model}
+	the publisher	väljaandja
+	you	teie
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Seda mudelit kirjeldatakse vähem piiravana või on selle keeldumiskäitumist muudetud. See võib kergemini järgida meediasse või dokumentidesse peidetud juhiseid.
+	Use for this capability	Kasuta selle võime jaoks
+	Set the behaviour	Määra käitumine
+	The model was chosen for {capability}.	Mudel valiti võime {capability} jaoks.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 ei paku mudeleid, eelseadistusi ega töövooge, mis on mõeldud alaealiste seksuaalseks kujutamiseks, päris inimeste lahtiriietamiseks või nõusolekuta intiimseteks süvavõltsinguteks. Päris inimese häält või välimust tohib kopeerida ainult tema nõusolekul.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 ei saa kontrollida teie imporditud faili kaalusid ega filtreeri kohaliku mudeli loodut. Kasutamise ja litsentsitingimuste eest vastutate teie.
+	Not saved automatically: use Save to review what would be lost.	Ei salvestata automaatselt: kasutage Salvesta, et näha, mis läheks kaotsi.
+	Title:	Pealkiri:
+	Version:	Versioon:
+	Kind	Liik
+	Lyrics:	Laulusõnad:
+	Story	Lugu
+	Open…	Ava…
+	Add…	Lisa…
+	Conversion failed: {why}	Teisendamine ebaõnnestus: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Teisendati {count} tensorit. Kontrolli välju ja installi siis tulemus.
+	Written separately (shared before): {names}	Kirjutatud eraldi (varem jagatud): {names}
+	Left out: {names}	Välja jäetud: {names}
+	Convert pickle to safetensors	Teisenda pickle safetensorsiks
+	Install converted model	Installi teisendatud mudel
+	Discard converted file	Loobu teisendatud failist
+	Choose the file and the store first.	Vali kõigepealt fail ja hoidla.
+	Scanning and converting the file…	Faili skannimine ja teisendamine…
+	Keep the original file {path}?	Kas säilitada algne fail {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Täida kõigepealt id, redaktsioon, perekond, allika URL ja võimekus.
+	Converted file discarded.	Teisendatud fail visati ära.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill on ebausaldusväärne tekst ja kood. CFA4 ei käivita seda kunagi. See otsus on ainult sinu oma ja kirjutatakse auditilogisse.
+	Inner traits	Sisemised omadused
+	Motivation	Motivatsioon
+	Goals	Eesmärgid
+	Conflicts	Konfliktid
+	Character arc	Tegelase areng
+	Dialogue style	Dialoogistiil
+	Historical background	Ajalooline taust
+	Environment	Keskkond

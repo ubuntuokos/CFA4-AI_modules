@@ -5176,6 +5176,7 @@ export.summary	Low	žema
 	Release Skill from Quarantine	Išimti skill iš karantino
 	Scan Skill for Security Issues	Tikrinti skill saugumą
 	Skill Report	Skill ataskaita
+	Skill State	Įgūdžio būsena
 	Validate Skill	Patikrinti skill
 	Camera AI Intelligence	Kameros DI intelektas
 	Camera AI Intelligence…	Kameros DI intelektas…
@@ -5329,3 +5330,129 @@ skills.error	SKILL_UNKNOWN_ID	Registre nėra skillo su šiuo identifikatoriumi.
 	Highlight Level	Šviesiosios sritys: Lygis
 	Highlight Softness	Šviesiosios sritys: Švelnumas
 	Maintain Audio Pitch	Išlaikyti garso aukštį
+	Licences waiting for acceptance	Sutikimo laukiančios licencijos
+	These details come from the download request. CFA4 has not verified them.	Šie duomenys gauti iš atsisiuntimo užklausos. CFA4 jų nepatikrino.
+	I accept	Sutinku
+	Accept the terms of {model}?	Sutikti su {model} sąlygomis?
+	Accepted. Send the download request again.	Sutikta. Atsisiuntimo užklausą išsiųskite dar kartą.
+	Weights	Svoriai
+	Dataset	Duomenų rinkinys
+	Code	Kodas
+	Dependencies	Priklausomybės
+	Files	Failai
+	Imported	Importuota
+	Validated	Patikrinta
+	Reviewed	Peržiūrėta
+	Review queue	Peržiūros eilė
+	Approved	Patvirtinta
+	Released	Paleista
+	Skill Manager	Skill tvarkytuvė
+	Import File…	Importuoti failą…
+	Import Folder…	Importuoti aplanką…
+	Finding	Radinys
+	Harness	Harness
+	Uninstall…	Išdiegti…
+	Overview	Apžvalga
+	Installs	Įdiegimai
+	Scan	Nuskaityti
+	Evaluate gate	Įvertinti kokybės vartus
+	Deactivate	Išjungti
+	Quarantine…	Perkelti į karantiną…
+	Activate…	Aktyvinti…
+	Release…	Paleisti…
+	Release this skill from quarantine?	Paleisti šį skill iš karantino?
+	Delete this skill and its reports? This cannot be undone.	Ištrinti šį skill ir jo ataskaitas? Šio veiksmo atšaukti negalima.
+	Working…	Vykdoma…
+	No skills. Import a skill file or folder.	Skill nėra. Importuokite skill failą arba aplanką.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Ataskaita rodo, koks skill buvo ją kuriant; įvertinus vartus sukuriama nauja.
+	Changes since the previous version:	Pakeitimai nuo ankstesnės versijos:
+	Allowed tools	Leidžiami įrankiai
+	Reason for quarantine:	Karantino priežastis:
+	The gate did not pass. Give the reason for overriding it:	Vartai nepraeiti. Nurodykite, kodėl jų nepaisote:
+	Activate this skill?	Aktyvinti šį skill?
+	User folder	Naudotojo aplankas
+	Project folder	Projekto aplankas
+	Install for Claude Code into:	Įdiegti Claude Code į:
+	Skill Manager…	Skill tvarkytuvė…
+skills.error	INSTALL_NOT_APPROVED	Skill nepraėjo kokybės vartų ir negali būti įdiegtas.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Šis harness neturi išbandyto diegimo kelio; palaikomas tik Claude Code skill aplankas.
+skills.error	INSTALL_EXISTS	Tokio pavadinimo skill jau įdiegtas; jis perrašomas tik aiškiai paprašius.
+skills.error	INSTALL_PATH_ESCAPE	Diegimo vieta būtų už leidžiamo skill aplanko ribų.
+skills.error	INSTALL_HASH_MISMATCH	Turinys skiriasi nuo patikrintos būsenos, veiksmas sustabdytas.
+skills.error	UNINSTALL_NOT_OURS	CFA4 šio skill neįdiegė, todėl jo nešalina.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Įdiegta kopija liko, nes ji pakeista arba jos negalima pašalinti. Patikrinkite rankiniu būdu.
+skills.error	SKILL_STILL_INSTALLED	Skill vis dar įdiegtas ir jo ištrinti negalima. Pirma išdiekite, išjunkite arba perkelkite į karantiną.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Bandymas: skill {name} būtų įdiegtas į {target} ({count} failų, {bytes} baitų). Nieko neįrašyta.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Bandymas: {target} jau yra skill; jis pakeičiamas tik aiškiai paprašius.
+skills.install	Install the skill {name} into {target}?	Įdiegti skill {name} į {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} įdiegtas į {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Bandymas: skill {name} būtų pašalintas iš {target}. Nieko neįrašyta.
+skills.install	Remove the skill {name} from {target}?	Pašalinti skill {name} iš {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas iš {target}.
+	Exact name	Tikslus pavadinimas
+	Quality gate	Kokybės vartai
+	Policy version	Taisyklių versija
+	Origin	Kilmė
+	Coverage	Aprėptis
+	New executables	Nauji vykdomieji failai
+	Import a model file	Importuoti modelio failą
+	File:	Failas:
+	Store:	Saugykla:
+	Model id:	Modelio ID:
+	Revision:	Redakcija:
+	Family:	Šeima:
+	Source URL:	Šaltinio URL:
+	Capability:	Gebėjimas:
+	Expected SHA-256 (optional):	Laukiamas SHA-256 (neprivaloma):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Šaltinio URL nurodote jūs: modelis įrašomas kaip nepatikrintas. Tuščias licencijos laukas reiškia nežinomą.
+	Import file	Importuoti failą
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Pirmiausia nurodykite failą, saugyklą, ID, redakciją, šeimą, šaltinio URL ir gebėjimą.
+	Copying and checking the file…	Failas kopijuojamas ir tikrinamas…
+	Already in the store.	Jau yra saugykloje.
+	Quarantined: {why}	Karantine: {why}
+	Refused: {why}	Atmesta: {why}
+	Import failed: {why}	Importuoti nepavyko: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Nenurodyta
+	Less restrictive	Mažiau ribojantis
+	Refusals modified	Pakeisti atsisakymai
+	Behaviour: {behaviour}	Elgsena: {behaviour}
+	Stated by: {source}	Teiginį pateikė: {source}
+	Base model: {model}	Bazinis modelis: {model}
+	the publisher	leidėjas
+	you	jūs
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Šis modelis apibūdinamas kaip mažiau ribojantis arba pakeista jo atsisakymo elgsena. Jis gali lengviau vykdyti medijoje ar dokumentuose paslėptus nurodymus.
+	Use for this capability	Naudoti šiai galimybei
+	Set the behaviour	Nustatyti elgseną
+	The model was chosen for {capability}.	Modelis parinktas galimybei {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 nesiūlo modelių, išankstinių nuostatų ar darbo eigų, skirtų seksualiniams nepilnamečių vaizdams, tikrų žmonių nurengimui ar intymioms suklastotėms be sutikimo. Tikro žmogaus balsą ar atvaizdą galima kopijuoti tik su jo sutikimu.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 negali patikrinti jūsų importuoto failo svorių ir nefiltruoja vietinio modelio rezultatų. Už naudojimą ir licencijos sąlygas atsakote jūs.
+	Not saved automatically: use Save to review what would be lost.	Nesaugoma automatiškai: naudokite Įrašyti, kad pamatytumėte, kas būtų prarasta.
+	Title:	Pavadinimas:
+	Version:	Versija:
+	Kind	Rūšis
+	Lyrics:	Dainos žodžiai:
+	Story	Istorija
+	Open…	Atverti…
+	Add…	Pridėti…
+	Conversion failed: {why}	Konvertavimas nepavyko: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Konvertuota tenzorių: {count}. Patikrinkite laukus, tada įdiekite rezultatą.
+	Written separately (shared before): {names}	Įrašyta atskirai (anksčiau bendra): {names}
+	Left out: {names}	Praleista: {names}
+	Convert pickle to safetensors	Konvertuoti pickle į safetensors
+	Install converted model	Įdiegti konvertuotą modelį
+	Discard converted file	Atmesti konvertuotą failą
+	Choose the file and the store first.	Pirmiausia pasirinkite failą ir saugyklą.
+	Scanning and converting the file…	Failas tikrinamas ir konvertuojamas…
+	Keep the original file {path}?	Palikti originalų failą {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Pirmiausia užpildykite id, reviziją, šeimą, šaltinio URL ir galimybę.
+	Converted file discarded.	Konvertuotas failas atmestas.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill yra nepatikimas tekstas ir kodas. CFA4 jo niekada nevykdo. Šis sprendimas tik tavo ir įrašomas į audito žurnalą.
+	Inner traits	Vidinės savybės
+	Motivation	Motyvacija
+	Goals	Tikslai
+	Conflicts	Konfliktai
+	Character arc	Veikėjo raida
+	Dialogue style	Dialogo stilius
+	Historical background	Istorinis fonas
+	Environment	Aplinka

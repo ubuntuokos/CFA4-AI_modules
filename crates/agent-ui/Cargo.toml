@@ -1,0 +1,15 @@
+[package]
+name = "cfa4-agent-ui"
+description = "CFA4 agent UI core (CFA4-AG-UI-INTEGRATION-001 F1): AG-UI 1.0 protocol core and validator, A2UI 1.0 adapter, surface model and component catalog; no I/O, no network, no UI toolkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

@@ -5181,6 +5181,7 @@
 	Release Skill from Quarantine	Keluarkan skill dari karantina
 	Scan Skill for Security Issues	Pindai skill untuk masalah keamanan
 	Skill Report	Laporan skill
+	Skill State	Status skill
 	Validate Skill	Validasi skill
 	Camera AI Intelligence	Kecerdasan AI kamera
 	Camera AI Intelligence…	Kecerdasan AI kamera…
@@ -5337,3 +5338,129 @@ skills.error	SKILL_UNKNOWN_ID	Tidak ada skill dengan ID itu di registri.
 	Highlight Level	Sorotan: Level
 	Highlight Softness	Sorotan: Kelembutan
 	Maintain Audio Pitch	Pertahankan Nada Audio
+	Licences waiting for acceptance	Lisensi yang menunggu persetujuan
+	These details come from the download request. CFA4 has not verified them.	Rincian ini berasal dari permintaan unduhan. CFA4 belum memverifikasinya.
+	I accept	Saya setuju
+	Accept the terms of {model}?	Setujui ketentuan {model}?
+	Accepted. Send the download request again.	Disetujui. Kirim ulang permintaan unduhan.
+	Weights	Bobot
+	Dataset	Kumpulan data
+	Code	Kode
+	Dependencies	Dependensi
+	Files	Berkas
+	Imported	Diimpor
+	Validated	Tervalidasi
+	Reviewed	Sudah ditinjau
+	Review queue	Antrean tinjauan
+	Approved	Disetujui
+	Released	Dilepas
+	Skill Manager	Pengelola skill
+	Import File…	Impor berkas…
+	Import Folder…	Impor folder…
+	Finding	Temuan
+	Harness	Harness
+	Uninstall…	Copot…
+	Overview	Ringkasan
+	Installs	Pemasangan
+	Scan	Pindai
+	Evaluate gate	Nilai gerbang mutu
+	Deactivate	Nonaktifkan
+	Quarantine…	Karantina…
+	Activate…	Aktifkan…
+	Release…	Lepaskan…
+	Release this skill from quarantine?	Lepaskan skill ini dari karantina?
+	Delete this skill and its reports? This cannot be undone.	Hapus skill ini beserta laporannya? Tindakan ini tidak dapat dibatalkan.
+	Working…	Sedang diproses…
+	No skills. Import a skill file or folder.	Tidak ada skill. Impor berkas atau folder skill.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Laporan menunjukkan skill seperti saat laporan dibuat; menilai gerbang mutu membuat laporan baru.
+	Changes since the previous version:	Perubahan sejak versi sebelumnya:
+	Allowed tools	Alat yang diizinkan
+	Reason for quarantine:	Alasan karantina:
+	The gate did not pass. Give the reason for overriding it:	Gerbang mutu tidak lolos. Berikan alasan untuk mengabaikannya:
+	Activate this skill?	Aktifkan skill ini?
+	User folder	Folder pengguna
+	Project folder	Folder proyek
+	Install for Claude Code into:	Pasang untuk Claude Code ke:
+	Skill Manager…	Pengelola skill…
+skills.error	INSTALL_NOT_APPROVED	Skill tidak lolos gerbang mutu sehingga tidak dapat dipasang.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Harness ini belum memiliki lokasi pemasangan yang teruji; hanya folder skill Claude Code yang didukung.
+skills.error	INSTALL_EXISTS	Skill dengan nama itu sudah terpasang; hanya ditimpa bila diminta secara tegas.
+skills.error	INSTALL_PATH_ESCAPE	Tujuan pemasangan akan keluar dari folder skill yang diizinkan.
+skills.error	INSTALL_HASH_MISMATCH	Isinya berbeda dari keadaan yang telah diperiksa, operasi dihentikan.
+skills.error	UNINSTALL_NOT_OURS	CFA4 tidak memasang skill ini sehingga tidak dihapus.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Salinan terpasang masih ada karena telah diubah atau tidak dapat dihapus. Periksa secara manual.
+skills.error	SKILL_STILL_INSTALLED	Skill masih terpasang dan tidak dapat dihapus. Copot, nonaktifkan, atau karantina dahulu.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Uji coba: skill {name} akan dipasang ke {target} ({count} berkas, {bytes} bita). Tidak ada yang ditulis.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Uji coba: sudah ada skill di {target}; hanya diganti bila diminta secara tegas.
+skills.install	Install the skill {name} into {target}?	Pasang skill {name} ke {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} dipasang ke {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Uji coba: skill {name} akan dihapus dari {target}. Tidak ada yang ditulis.
+skills.install	Remove the skill {name} from {target}?	Hapus skill {name} dari {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari {target}.
+	Exact name	Nama persis
+	Quality gate	Gerbang mutu
+	Policy version	Versi kebijakan
+	Origin	Asal
+	Coverage	Cakupan
+	New executables	Berkas eksekusi baru
+	Import a model file	Impor berkas model
+	File:	Berkas:
+	Store:	Penyimpanan:
+	Model id:	ID model:
+	Revision:	Revisi:
+	Family:	Keluarga:
+	Source URL:	URL sumber:
+	Capability:	Kemampuan:
+	Expected SHA-256 (optional):	SHA-256 yang diharapkan (opsional):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL sumber adalah yang Anda nyatakan: model dicatat sebagai belum diverifikasi. Kolom lisensi kosong berarti tidak diketahui.
+	Import file	Impor berkas
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Isi dulu berkas, penyimpanan, ID, revisi, keluarga, URL sumber, dan kemampuan.
+	Copying and checking the file…	Menyalin dan memeriksa berkas…
+	Already in the store.	Sudah ada di penyimpanan.
+	Quarantined: {why}	Dikarantina: {why}
+	Refused: {why}	Ditolak: {why}
+	Import failed: {why}	Impor gagal: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Tidak disebutkan
+	Less restrictive	Kurang membatasi
+	Refusals modified	Penolakan diubah
+	Behaviour: {behaviour}	Perilaku: {behaviour}
+	Stated by: {source}	Dinyatakan oleh: {source}
+	Base model: {model}	Model dasar: {model}
+	the publisher	penerbit
+	you	Anda
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Model ini digambarkan kurang membatasi, atau perilaku penolakannya telah diubah. Model ini dapat lebih mudah mengikuti instruksi yang tersembunyi dalam media atau dokumen.
+	Use for this capability	Gunakan untuk kemampuan ini
+	Set the behaviour	Tetapkan perilaku
+	The model was chosen for {capability}.	Model telah dipilih untuk {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 tidak menyediakan model, prasetel, atau alur kerja untuk gambar seksual anak di bawah umur, untuk menelanjangi orang nyata, atau untuk deepfake intim tanpa persetujuan. Suara atau rupa orang nyata hanya boleh disalin dengan persetujuannya.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 tidak dapat memeriksa bobot berkas yang Anda impor dan tidak menyaring hasil model lokal. Anda bertanggung jawab atas penggunaannya dan ketentuan lisensinya.
+	Not saved automatically: use Save to review what would be lost.	Tidak disimpan otomatis: gunakan Simpan untuk meninjau apa yang akan hilang.
+	Title:	Judul:
+	Version:	Versi:
+	Kind	Jenis
+	Lyrics:	Lirik:
+	Story	Cerita
+	Open…	Buka…
+	Add…	Tambah…
+	Conversion failed: {why}	Konversi gagal: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensor dikonversi. Periksa kolom, lalu pasang hasilnya.
+	Written separately (shared before): {names}	Ditulis terpisah (sebelumnya dibagikan): {names}
+	Left out: {names}	Dilewati: {names}
+	Convert pickle to safetensors	Konversi pickle ke safetensors
+	Install converted model	Pasang model hasil konversi
+	Discard converted file	Buang berkas hasil konversi
+	Choose the file and the store first.	Pilih berkas dan penyimpanan terlebih dahulu.
+	Scanning and converting the file…	Memindai dan mengonversi berkas…
+	Keep the original file {path}?	Simpan berkas asli {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Isi dulu id, revisi, keluarga, URL sumber, dan kemampuan.
+	Converted file discarded.	Berkas hasil konversi dibuang.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill adalah teks dan kode yang tidak tepercaya. CFA4 tidak pernah menjalankannya. Keputusan ini sepenuhnya milikmu dan dicatat di log audit.
+	Inner traits	Sifat batin
+	Motivation	Motivasi
+	Goals	Tujuan
+	Conflicts	Konflik
+	Character arc	Perkembangan karakter
+	Dialogue style	Gaya dialog
+	Historical background	Latar sejarah
+	Environment	Lingkungan

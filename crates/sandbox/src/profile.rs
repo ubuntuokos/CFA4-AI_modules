@@ -33,11 +33,18 @@ pub enum ProcessKind {
     /// The local LLM engine (`llama-server`, CFA4-DEV-OPENSET-LLM-002 4.2): reads one model file
     /// and its own program files, writes only its private socket directory, no network.
     LlmEngine,
+    /// A 3D reconstruction engine the user installed (`cfa4-recon-worker`,
+    /// CFA4-SPATIAL-MOTION-INTELLIGENCE-001 7.4): reads one prepared dataset, writes only its own
+    /// folder, sees only the graphics cards it was given, no network.
+    ReconEngine,
+    /// `cfa4-provider-host` (CFA4-AG-UI-INTEGRATION-001 F5): talks to the user's local AI servers;
+    /// TCP to the configured ports, its private socket directory, no user file, no program start.
+    ProviderHost,
 }
 
 impl ProcessKind {
     /// Every kind, in the order of plan IV.2.
-    pub const ALL: [ProcessKind; 11] = [
+    pub const ALL: [ProcessKind; 13] = [
         ProcessKind::QtGui,
         ProcessKind::Engine,
         ProcessKind::MediaHost,
@@ -49,6 +56,8 @@ impl ProcessKind {
         ProcessKind::ModelConverter,
         ProcessKind::AgentHost,
         ProcessKind::LlmEngine,
+        ProcessKind::ReconEngine,
+        ProcessKind::ProviderHost,
     ];
 
     /// Stable id (serde name), for `security.status` and logs.
@@ -65,6 +74,8 @@ impl ProcessKind {
             ProcessKind::ModelConverter => "modelConverter",
             ProcessKind::AgentHost => "agentHost",
             ProcessKind::LlmEngine => "llmEngine",
+            ProcessKind::ReconEngine => "reconEngine",
+            ProcessKind::ProviderHost => "providerHost",
         }
     }
 
@@ -82,6 +93,8 @@ impl ProcessKind {
             ProcessKind::ModelConverter => "Model converter",
             ProcessKind::AgentHost => "Agent host (AI job tools)",
             ProcessKind::LlmEngine => "Local language model engine",
+            ProcessKind::ReconEngine => "3D reconstruction engine",
+            ProcessKind::ProviderHost => "AI provider host",
         }
     }
 
@@ -165,6 +178,9 @@ pub struct Context {
     /// Whether the process may open the GPU device nodes (`/dev/dri`, `/dev/nvidia*`), for example
     /// the local LLM engine with CUDA. Default: no GPU.
     pub gpu: bool,
+    /// Reconstruction engine: the nodes of the graphics cards it may use (`/dev/nvidia0`,
+    /// `/dev/dri/renderD128`). The other cards stay closed. Empty: no GPU.
+    pub gpu_devices: Vec<PathBuf>,
 }
 
 /// One process's rules.
@@ -302,6 +318,28 @@ impl Profile {
                 write.extend(some(&ctx.runtime_dir));
                 exec.extend(ctx.helper_exes.iter().cloned());
                 (Network::None, ctx.gpu)
+            }
+            ProcessKind::ReconEngine => {
+                // `model_source` is the prepared dataset, `runtime_dir` the engine's own folder;
+                // only the named cards, never all of them as with `gpu`
+                read.extend(some(&ctx.model_source));
+                write.extend(some(&ctx.runtime_dir));
+                exec.extend(ctx.helper_exes.iter().cloned());
+                devices.extend(ctx.gpu_devices.iter().cloned());
+                if ctx.gpu_devices.iter().any(|d| d.starts_with("/dev/dri")) {
+                    // the drivers list this folder; the nodes themselves need the device rule
+                    read.push("/dev/dri".into());
+                }
+                if ctx.gpu_devices.iter().any(|d| d.to_string_lossy().starts_with("/dev/nvidia")) {
+                    devices.extend(GPU_DEVICES.iter().filter(|d| d.starts_with("/dev/nvidia")).map(PathBuf::from));
+                    read.push("/proc/driver/nvidia".into());
+                }
+                (Network::None, false)
+            }
+            ProcessKind::ProviderHost => {
+                // `runtime_dir` is the engine's private socket directory, not `$XDG_RUNTIME_DIR`
+                write.extend(some(&ctx.runtime_dir));
+                (Network::Loopback { ports: ctx.loopback_ports.clone() }, false)
             }
         };
         Profile { kind, read, write, outputs, exec, network, devices, gpu }

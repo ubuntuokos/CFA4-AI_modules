@@ -13,9 +13,15 @@ dependencies = []
 
 [project.entry-points."cfa4.studios"]
 studios = "cfa4_qt.studios:register"
+screenplay = "cfa4_qt.studios.screenplay:register"
+music = "cfa4_qt.studios.music:register"
 
 [tool.setuptools]
-packages = ["cfa4_qt.studios"]
+packages = [
+    "cfa4_qt.studios",
+    "cfa4_qt.studios.screenplay",
+    "cfa4_qt.studios.music",
+]
 
 [tool.setuptools.package-dir]
 "cfa4_qt.studios" = "."

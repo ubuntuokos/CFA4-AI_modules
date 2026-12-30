@@ -5174,6 +5174,7 @@ export.summary	Low	düşük
 	Release Skill from Quarantine	Skill'i karantinadan çıkar
 	Scan Skill for Security Issues	Skill'i güvenlik sorunları için tara
 	Skill Report	Skill raporu
+	Skill State	Beceri durumu
 	Validate Skill	Skill'i doğrula
 	Camera AI Intelligence	Kamera YZ zekâsı
 	Camera AI Intelligence…	Kamera YZ zekâsı…
@@ -5327,3 +5328,129 @@ skills.error	SKILL_UNKNOWN_ID	Kayıt defterinde bu kimlikle bir skill yok.
 	Highlight Level	Parlak Tonlar: Seviye
 	Highlight Softness	Parlak Tonlar: Yumuşaklık
 	Maintain Audio Pitch	Ses Perdesini Koru
+	Licences waiting for acceptance	Kabul bekleyen lisanslar
+	These details come from the download request. CFA4 has not verified them.	Bu bilgiler indirme isteğinden gelir. CFA4 bunları doğrulamadı.
+	I accept	Kabul ediyorum
+	Accept the terms of {model}?	{model} koşulları kabul edilsin mi?
+	Accepted. Send the download request again.	Kabul edildi. İndirme isteğini yeniden gönderin.
+	Weights	Ağırlıklar
+	Dataset	Veri kümesi
+	Code	Kod
+	Dependencies	Bağımlılıklar
+	Files	Dosyalar
+	Imported	İçe aktarıldı
+	Validated	Doğrulandı
+	Reviewed	İncelendi
+	Review queue	İnceleme kuyruğu
+	Approved	Onaylandı
+	Released	Serbest bırakıldı
+	Skill Manager	Skill yöneticisi
+	Import File…	Dosya içe aktar…
+	Import Folder…	Klasör içe aktar…
+	Finding	Bulgu
+	Harness	Harness
+	Uninstall…	Kaldır…
+	Overview	Genel bakış
+	Installs	Kurulumlar
+	Scan	Tara
+	Evaluate gate	Kalite kapısını değerlendir
+	Deactivate	Devre dışı bırak
+	Quarantine…	Karantinaya al…
+	Activate…	Etkinleştir…
+	Release…	Serbest bırak…
+	Release this skill from quarantine?	Bu skill karantinadan çıkarılsın mı?
+	Delete this skill and its reports? This cannot be undone.	Bu skill ve raporları silinsin mi? Bu işlem geri alınamaz.
+	Working…	Çalışıyor…
+	No skills. Import a skill file or folder.	Skill yok. Bir skill dosyası veya klasörü içe aktarın.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Rapor, oluşturulduğu andaki skill durumunu gösterir; kapıyı değerlendirmek yenisini oluşturur.
+	Changes since the previous version:	Önceki sürüme göre değişiklikler:
+	Allowed tools	İzin verilen araçlar
+	Reason for quarantine:	Karantina nedeni:
+	The gate did not pass. Give the reason for overriding it:	Kapı geçilemedi. Geçersiz kılma nedenini yazın:
+	Activate this skill?	Bu skill etkinleştirilsin mi?
+	User folder	Kullanıcı klasörü
+	Project folder	Proje klasörü
+	Install for Claude Code into:	Claude Code için şuraya kur:
+	Skill Manager…	Skill yöneticisi…
+skills.error	INSTALL_NOT_APPROVED	Skill kalite kapısını geçemedi ve kurulamaz.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Bu harness için denenmiş bir kurulum yolu yok; yalnızca Claude Code skill klasörü desteklenir.
+skills.error	INSTALL_EXISTS	Bu adda bir skill zaten kurulu; yalnızca açıkça istenirse üzerine yazılır.
+skills.error	INSTALL_PATH_ESCAPE	Kurulum hedefi izin verilen skill klasörünün dışına çıkardı.
+skills.error	INSTALL_HASH_MISMATCH	İçerik doğrulanan durumdan farklı, işlem durduruldu.
+skills.error	UNINSTALL_NOT_OURS	Bu skill CFA4 tarafından kurulmadığı için kaldırılmaz.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Kurulu bir kopya kaldı, çünkü değiştirilmiş veya kaldırılamıyor. Elle kontrol edin.
+skills.error	SKILL_STILL_INSTALLED	Skill hâlâ kurulu ve silinemez. Önce kaldırın, devre dışı bırakın veya karantinaya alın.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Deneme: {name} skill, {target} konumuna kurulacaktı ({count} dosya, {bytes} bayt). Hiçbir şey yazılmadı.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Deneme: {target} konumunda zaten bir skill var; yalnızca açıkça istenirse değiştirilir.
+skills.install	Install the skill {name} into {target}?	{name} skill {target} konumuna kurulsun mu?
+skills.install	Installed the skill {name} into {target}.	{name} skill {target} konumuna kuruldu.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Deneme: {name} skill {target} konumundan kaldırılacaktı. Hiçbir şey yazılmadı.
+skills.install	Remove the skill {name} from {target}?	{name} skill {target} konumundan kaldırılsın mı?
+skills.install	Removed the skill {name} from {target}.	{name} skill {target} konumundan kaldırıldı.
+	Exact name	Tam ad
+	Quality gate	Kalite kapısı
+	Policy version	Kural sürümü
+	Origin	Kaynak
+	Coverage	Kapsam
+	New executables	Yeni yürütülebilir dosyalar
+	Import a model file	Model dosyası içe aktar
+	File:	Dosya:
+	Store:	Depo:
+	Model id:	Model kimliği:
+	Revision:	Sürüm:
+	Family:	Aile:
+	Source URL:	Kaynak URL’si:
+	Capability:	Yetenek:
+	Expected SHA-256 (optional):	Beklenen SHA-256 (isteğe bağlı):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Kaynak URL’si sizin beyanınızdır: model doğrulanmamış olarak kaydedilir. Boş lisans alanı bilinmiyor demektir.
+	Import file	Dosyayı içe aktar
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Önce dosyayı, depoyu, kimliği, sürümü, aileyi, kaynak URL’sini ve yeteneği doldurun.
+	Copying and checking the file…	Dosya kopyalanıp denetleniyor…
+	Already in the store.	Zaten depoda.
+	Quarantined: {why}	Karantinada: {why}
+	Refused: {why}	Reddedildi: {why}
+	Import failed: {why}	İçe aktarma başarısız: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Belirtilmemiş
+	Less restrictive	Daha az kısıtlayıcı
+	Refusals modified	Reddetmeler değiştirilmiş
+	Behaviour: {behaviour}	Davranış: {behaviour}
+	Stated by: {source}	Beyan eden: {source}
+	Base model: {model}	Temel model: {model}
+	the publisher	yayıncı
+	you	siz
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Bu model daha az kısıtlayıcı olarak tanımlanıyor veya reddetme davranışı değiştirilmiş. Medyaya veya belgelere gizlenmiş talimatları daha kolay izleyebilir.
+	Use for this capability	Bu yetenek için kullan
+	Set the behaviour	Davranışı belirle
+	The model was chosen for {capability}.	Model {capability} için seçildi.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4; reşit olmayanların cinsel görüntüleri, gerçek kişileri soyma veya rızasız mahrem deepfake için yapılmış hiçbir model, ön ayar ya da iş akışı sunmaz. Gerçek bir kişinin sesi veya görüntüsü yalnızca onun rızasıyla kopyalanabilir.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 içe aktardığınız dosyanın ağırlıklarını inceleyemez ve yerel bir modelin ürettiklerini süzmez. Kullanımdan ve lisans koşullarından siz sorumlusunuz.
+	Not saved automatically: use Save to review what would be lost.	Otomatik kaydedilmez: nelerin kaybolacağını görmek için Kaydet'i kullanın.
+	Title:	Başlık:
+	Version:	Sürüm:
+	Kind	Tür
+	Lyrics:	Şarkı sözleri:
+	Story	Hikâye
+	Open…	Aç…
+	Add…	Ekle…
+	Conversion failed: {why}	Dönüştürme başarısız: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensör dönüştürüldü. Alanları denetleyin, sonra sonucu yükleyin.
+	Written separately (shared before): {names}	Ayrı yazıldı (önceden paylaşılıyordu): {names}
+	Left out: {names}	Dışarıda bırakıldı: {names}
+	Convert pickle to safetensors	Pickle'ı safetensors'a dönüştür
+	Install converted model	Dönüştürülen modeli yükle
+	Discard converted file	Dönüştürülen dosyayı at
+	Choose the file and the store first.	Önce dosyayı ve depoyu seçin.
+	Scanning and converting the file…	Dosya taranıp dönüştürülüyor…
+	Keep the original file {path}?	{path} özgün dosyası saklansın mı?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Önce kimliği, revizyonu, aileyi, kaynak URL'sini ve yeteneği doldurun.
+	Converted file discarded.	Dönüştürülen dosya atıldı.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Bir skill güvenilmeyen metin ve koddur. CFA4 onu asla çalıştırmaz. Bu karar yalnızca sana aittir ve denetim günlüğüne yazılır.
+	Inner traits	İç özellikler
+	Motivation	Motivasyon
+	Goals	Hedefler
+	Conflicts	Çatışmalar
+	Character arc	Karakter gelişimi
+	Dialogue style	Diyalog tarzı
+	Historical background	Tarihî arka plan
+	Environment	Çevre

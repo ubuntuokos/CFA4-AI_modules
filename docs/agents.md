@@ -74,7 +74,6 @@ The release packages ship `cfa4-cli` alongside the desktop app, so no build is n
 |---|---|
 | deb | `/usr/bin/cfa4-cli` |
 | tarball (`install.sh`) | `~/.local/bin/cfa4-cli` (or `<prefix>/bin` with `--prefix`) |
-| Flatpak | `flatpak run --command=cfa4-cli io.github.ubuntuokos.cfa4` |
 
 ```sh
 claude mcp add cfa4 -- cfa4-cli mcp

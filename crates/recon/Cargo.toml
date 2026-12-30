@@ -1,0 +1,36 @@
+[package]
+name = "cfa4-recon"
+description = "CFA4 3D reconstruction preparation (layer L4): COLMAP dataset import and text export, camera axes, undistortion, image quality checks, splat PLY check, the result manifest, and the worker that runs a separately installed engine in a sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "cfa4-recon-worker"
+path = "src/main.rs"
+
+# The test program is also its own stand-in engine and worker, so it has its own `main`.
+[[test]]
+name = "worker"
+harness = false
+
+[dependencies]
+cfa4-ai-workers = { workspace = true }
+cfa4-sandbox = { workspace = true }
+cfa4-spatial-model = { workspace = true }
+# Reads the dataset's pictures, to take the lens distortion out.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+serde = { workspace = true }
+# float_roundtrip: a camera must read back as exactly the numbers that were written.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+cfa4-time = { workspace = true }
+proptest = { workspace = true }

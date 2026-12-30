@@ -191,22 +191,25 @@ fn generators_made_for_a_non_square_sequence_have_its_pixels() {
     assert_eq!((m.info.video.as_ref().unwrap().width, m.pixel_aspect()), (144, (4, 3)));
 }
 
-/// ffmpeg-made 144 x 108 H.264 with 4:3 samples (`setsar=4/3`): MP4 (`pasp`) and Matroska
+/// ffmpeg-made 144 x 108 video, once with every encoder this ffmpeg has (the codec is incidental;
+/// x264 and x265 are there only where the user installed them), with 4:3 samples (`setsar=4/3`): MP4 (`pasp`) and Matroska
 /// (DisplayWidth / DisplayHeight).
 fn anamorphic_fixtures() -> Option<Vec<PathBuf>> {
     let ffmpeg = cfa4_testkit::oracle::ffmpeg_or_skip("par")?;
     let dir = cfa4_testkit::fixtures_dir("engine/par");
     let mut out = Vec::new();
-    for ext in ["mp4", "mkv"] {
-        let path = dir.join(format!("anamorphic_144x108_sar43.{ext}"));
-        out.push(cfa4_testkit::fixtures::generate(&path, |tmp| {
+    let encoders = cfa4_testkit::available_encoders("par", &ffmpeg, &["mpeg2video", "libvpx-vp9", "libx264", "libx265"]);
+    for (encoder, ext) in encoders.iter().flat_map(|e| [(*e, "mp4"), (*e, "mkv")]) {
+        let path = dir.join(format!("anamorphic_144x108_sar43_{encoder}.{ext}"));
+        let made = cfa4_testkit::fixtures::generate(&path, |tmp| {
             std::process::Command::new(&ffmpeg)
                 .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=144x108:rate=24:duration=1"])
-                .args(["-vf", "setsar=4/3", "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p"])
+                .args(["-vf", "setsar=4/3", "-c:v", encoder, "-b:v", "2M", "-pix_fmt", "yuv420p"])
                 .arg(tmp)
                 .status()
                 .is_ok_and(|s| s.success())
-        })?);
+        });
+        out.push(made.unwrap_or_else(|| panic!("ffmpeg could not make the {ext} fixture with {encoder}")));
     }
     Some(out)
 }

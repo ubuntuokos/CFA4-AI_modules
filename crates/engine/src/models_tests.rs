@@ -229,3 +229,82 @@ fn resources_are_read_only_measured_apart_from_derived_and_fit_can_use_them() {
     // a hostile value is an error even with `detect`
     assert!(s.execute("models.fit", json!({"model": "x", "detect": true, "ramGb": -1})).is_err());
 }
+
+#[test]
+fn a_refused_download_waits_for_the_user_until_accepted_and_the_list_is_bounded() {
+    let mut s = Session::default();
+    let a = tmp("pending");
+    let i = s.execute("models.chooseStore", json!({"path": a})).unwrap()["index"].as_u64().unwrap();
+    let sha = "e".repeat(64);
+    let unclear = record("unknown", &sha);
+    let pending = |s: &mut Session| s.execute("models.license.pending", json!({})).unwrap()["entries"].as_array().unwrap().clone();
+    // A bad record is refused before the licence question and is not listed.
+    assert!(s.execute("models.download", json!({"record": record("unknown", "nothex"), "store": i})).is_err());
+    assert!(pending(&mut s).is_empty());
+    for _ in 0..2 {
+        assert!(s.execute("models.download", json!({"record": unclear, "store": i})).is_err());
+    }
+    let list = pending(&mut s);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0]["record"]["id"], "test/model");
+    assert_eq!(list[0]["weightSha256"], json!(sha));
+    assert_eq!(list[0]["project"], json!(null));
+    assert!(!list[0]["warnings"].as_array().unwrap().is_empty());
+    assert!(matches!(s.execute("models.license.accept", json!({"record": list[0]["record"]})), Err(crate::EngineError::HumanOnly(_))));
+    s.execute_human("models.license.accept", json!({"record": list[0]["record"]})).unwrap();
+    assert!(pending(&mut s).is_empty());
+    // The 101st refusal drops the oldest one.
+    for n in 0..101 {
+        assert!(s.execute("models.download", json!({"record": record("unknown", &format!("{n:064x}")), "store": i})).is_err());
+    }
+    let list = pending(&mut s);
+    assert_eq!(list.len(), 100);
+    assert_eq!(list[0]["weightSha256"], json!(format!("{:064x}", 1)));
+}
+
+/// A small GGUF: one `llama` tensor of 64 F32 elements, plus the chat template given.
+fn gguf_bytes(template: &str) -> Vec<u8> {
+    fn text(out: &mut Vec<u8>, s: &str) {
+        out.extend((s.len() as u64).to_le_bytes());
+        out.extend(s.as_bytes());
+    }
+    let mut v = b"GGUF".to_vec();
+    v.extend(3u32.to_le_bytes());
+    v.extend(1u64.to_le_bytes());
+    v.extend(2u64.to_le_bytes());
+    for (key, value) in [("general.architecture", "llama"), ("tokenizer.chat_template", template)] {
+        text(&mut v, key);
+        v.extend(8u32.to_le_bytes());
+        text(&mut v, value);
+    }
+    text(&mut v, "weights");
+    v.extend(1u32.to_le_bytes());
+    v.extend(64u64.to_le_bytes());
+    v.extend([0u8; 12]);
+    v.resize(v.len().next_multiple_of(32) + 256, 0);
+    v
+}
+
+#[test]
+fn a_local_gguf_gets_a_report_and_a_refused_file_no_fit_verdict() {
+    let dir = tmp("gguf-fit");
+    let file = dir.join("Tiny-Q4.gguf");
+    let mut s = Session::default();
+    let mut fit = |bytes: &[u8]| {
+        std::fs::write(&file, bytes).unwrap();
+        s.execute("models.fit", json!({"file": file, "ramGb": 16, "cpuCores": 8})).unwrap()
+    };
+
+    let r = fit(&gguf_bytes("{{ messages }}"));
+    assert_eq!((&r["gguf"]["state"], &r["gguf"]["load"], &r["gguf"]["architecture"]), (&json!("UNVERIFIED"), &json!("allowed"), &json!("llama")));
+    assert_eq!(r["verdict"]["Fit"]["mode"], json!("CpuOnly"), "{r}");
+
+    let r = fit(&gguf_bytes("{{ x.__globals__ }}"));
+    assert_eq!((&r["verdict"], &r["gguf"]["load"]), (&json!("Unknown"), &json!("refused")));
+
+    let r = fit(b"GGUF");
+    assert_eq!((&r["verdict"], &r["gguf"]["load"]), (&json!("Unknown"), &json!("refused")));
+
+    let r = s.execute("models.fit", json!({"file": dir, "ramGb": 16, "cpuCores": 8})).unwrap();
+    assert_eq!(r["gguf"]["load"], json!("refused"));
+}

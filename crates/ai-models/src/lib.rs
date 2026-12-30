@@ -18,37 +18,52 @@
 
 pub mod acceptance;
 pub mod audio;
+pub mod behaviour;
 pub mod catalog;
+pub mod convert;
 pub mod download;
 pub mod error;
 pub mod format;
+pub mod gguf;
 pub mod hash;
 pub mod import;
 pub mod license;
 pub mod location;
+pub mod manifest;
 pub mod modelscan;
+pub mod package;
 pub mod record;
 pub mod relocate;
 pub mod run_approval;
+pub mod safetensors;
+pub mod shards;
 pub mod state;
 pub mod suggest;
+pub mod support;
+mod template;
+pub mod view;
 
 pub use acceptance::{Acceptance, Acceptances, Scope};
 pub use audio::{
     AudioLanguageCoverage, P0_KOKORO_ID, P0_PIPER_HU_ID, P0_SILERO_ID, P0_WHISPER_ID, P1_F5_TTS_ID, P1_OMNIVOICE_ID, P1_QWEN3_TTS_ID, P1VoiceModelMeta,
     admit_audio_model, admit_p1_voice_model, p0_audio_catalog, p1_voice_model, p1_voice_models, refuse_auto_download, select_tts_model, verify_sha256,
 };
+pub use behaviour::{Behaviour, BehaviourLabel, ClaimSource};
 pub use catalog::{Catalog, Filter};
-pub use download::{DownloadPlan, PlannedFile, finish_download, plan_download};
+pub use download::{DownloadPlan, PlannedFile, finish_download, finish_package, plan_download};
 pub use error::ModelError;
 pub use format::ModelFormat;
+pub use gguf::{GgufReport, Verdict};
 pub use hash::{Sha256Hex, sha256_file, sha256_reader};
 pub use import::{Finding, ImportOutcome, Refusal, ScanOutcome, ScanOverride, Scanner, Severity, Verification, import_staged};
 pub use license::{LicenseInfo, LicensePart, LicenseText};
 pub use location::{Promoted, StoreLocation, Stores};
+pub use manifest::{FileKind, FileRole, ManifestFile, ModelManifest};
 pub use modelscan::{Confinement, ModelscanRunner, parse_report};
 pub use record::{Artifact, ModelId, ModelRecord, Revision, Source};
 pub use relocate::{Moved, move_all, move_model};
 pub use run_approval::{RunApproval, RunApprovals};
+pub use safetensors::SafetensorsReport;
 pub use state::{ModelState, SourceStatus, SourceTrust};
 pub use suggest::{Card, Suggestion, suggest};
+pub use support::{Disposition, LeftOut, SupportReport};

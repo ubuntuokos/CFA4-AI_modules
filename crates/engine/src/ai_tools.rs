@@ -27,7 +27,7 @@ use crate::security;
 /// The stable code of a refused tool call (`AiJobsError::ToolDenied`).
 pub const TOOL_DENIED: &str = "AIJOB_TOOL_DENIED";
 
-/// Commands only a person may call (ADR-0017, R5.12): an agent never calls them.
+/// Commands only a person may call (ADR-0026, R5.12): an agent never calls them.
 pub const HUMAN_ONLY: &[&str] = &[
     "expr.approve",
     "expr.revoke",
@@ -38,11 +38,20 @@ pub const HUMAN_ONLY: &[&str] = &[
     "models.license.revoke",
     "models.run.approve",
     "models.run.revoke",
-    // editor ADR 0017, amendment 1: what widens, or erases the record of, the skills an agent may load
+    "models.behaviour.set",
+    "models.convert.approve",
+    // editor ADR 0026, amendment 1: what widens, or erases the record of, the skills an agent may load
     "skill.activate",
     "skill.release",
     "skill.delete",
     "skill.harness.install",
+    // CFA4-AGENTIC-INTELLIGENCE-001 6.8: what confirms, rewinds or moves project memory
+    "memory.confirm",
+    "memory.restore",
+    "memory.space.resolve",
+    "memory.transfer.apply",
+    "memory.export",
+    "memory.import",
 ];
 
 /// Whether `tool` is a `human_only` command.
@@ -146,6 +155,21 @@ mod tests {
         let r = run(&mut s, "file.openDemoProject", &json!({}), true);
         assert!(r.ok, "{r:?}");
         assert!(!s.journal.is_empty(), "the writing command ran");
+    }
+
+    /// A command that writes a file is a writing command, even if it leaves the project alone.
+    #[test]
+    fn a_file_export_needs_approval() {
+        let path = std::env::temp_dir().join(format!("cfa4-ai-tools-{}.cube", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let input = json!({"lut": "builtin:slog3-sgamut3cine-to-rec709", "path": path.to_string_lossy()});
+        let mut s = Session::default();
+        let r = run(&mut s, "lut.export", &input, false);
+        assert!(!r.ok && r.error.as_deref().is_some_and(|e| e.starts_with(TOOL_DENIED)), "{r:?}");
+        assert!(!path.exists(), "nothing was written");
+        let r = run(&mut s, "lut.export", &input, true);
+        assert!(r.ok, "{r:?}");
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]

@@ -5175,6 +5175,7 @@ export.summary	Low	matala
 	Release Skill from Quarantine	Vapauta skill karanteenista
 	Scan Skill for Security Issues	Tarkista skillin tietoturva
 	Skill Report	Skill-raportti
+	Skill State	Taidon tila
 	Validate Skill	Validoi skill
 	Camera AI Intelligence	Kameran tekoäly
 	Camera AI Intelligence…	Kameran tekoäly…
@@ -5328,3 +5329,129 @@ skills.error	SKILL_UNKNOWN_ID	Rekisterissä ei ole skilliä tällä tunnisteella
 	Highlight Level	Kohokohdat: Taso
 	Highlight Softness	Kohokohdat: Pehmeys
 	Maintain Audio Pitch	Säilytä äänenkorkeus
+	Licences waiting for acceptance	Hyväksyntää odottavat lisenssit
+	These details come from the download request. CFA4 has not verified them.	Nämä tiedot ovat peräisin latauspyynnöstä. CFA4 ei ole tarkistanut niitä.
+	I accept	Hyväksyn
+	Accept the terms of {model}?	Hyväksytäänkö mallin {model} ehdot?
+	Accepted. Send the download request again.	Hyväksytty. Lähetä latauspyyntö uudelleen.
+	Weights	Painot
+	Dataset	Tietoaineisto
+	Code	Koodi
+	Dependencies	Riippuvuudet
+	Files	Tiedostot
+	Imported	Tuotu
+	Validated	Vahvistettu
+	Reviewed	Tarkistettu
+	Review queue	Tarkistusjono
+	Approved	Hyväksytty
+	Released	Vapautettu
+	Skill Manager	Skillien hallinta
+	Import File…	Tuo tiedosto…
+	Import Folder…	Tuo kansio…
+	Finding	Havainto
+	Harness	Harness
+	Uninstall…	Poista asennus…
+	Overview	Yleiskatsaus
+	Installs	Asennukset
+	Scan	Skannaa
+	Evaluate gate	Arvioi laatuportti
+	Deactivate	Poista käytöstä
+	Quarantine…	Siirrä karanteeniin…
+	Activate…	Ota käyttöön…
+	Release…	Vapauta…
+	Release this skill from quarantine?	Vapautetaanko tämä skill karanteenista?
+	Delete this skill and its reports? This cannot be undone.	Poistetaanko tämä skill ja sen raportit? Toimintoa ei voi perua.
+	Working…	Käsitellään…
+	No skills. Import a skill file or folder.	Ei skillejä. Tuo skill-tiedosto tai -kansio.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Raportti näyttää skillin sellaisena kuin se oli raportin luontihetkellä; laatuportin arviointi luo uuden.
+	Changes since the previous version:	Muutokset edelliseen versioon:
+	Allowed tools	Sallitut työkalut
+	Reason for quarantine:	Karanteenin syy:
+	The gate did not pass. Give the reason for overriding it:	Laatuporttia ei läpäisty. Anna syy sen ohittamiseen:
+	Activate this skill?	Otetaanko tämä skill käyttöön?
+	User folder	Käyttäjän kansio
+	Project folder	Projektikansio
+	Install for Claude Code into:	Asenna Claude Codelle kohteeseen:
+	Skill Manager…	Skillien hallinta…
+skills.error	INSTALL_NOT_APPROVED	Skill ei läpäissyt laatuporttia, eikä sitä voi asentaa.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Tälle harnessille ei ole testattua asennuspolkua; vain Claude Coden skill-kansiota tuetaan.
+skills.error	INSTALL_EXISTS	Samanniminen skill on jo asennettu; se korvataan vain erillisestä pyynnöstä.
+skills.error	INSTALL_PATH_ESCAPE	Asennuskohde menisi sallitun skill-kansion ulkopuolelle.
+skills.error	INSTALL_HASH_MISMATCH	Sisältö poikkeaa tarkistetusta tilasta, toiminto keskeytettiin.
+skills.error	UNINSTALL_NOT_OURS	CFA4 ei asentanut tätä skilliä, joten sitä ei poisteta.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Asennettu kopio jäi, koska sitä on muutettu tai sitä ei voi poistaa. Tarkista käsin.
+skills.error	SKILL_STILL_INSTALLED	Skill on yhä asennettu eikä sitä voi hävittää. Poista asennus, poista käytöstä tai siirrä karanteeniin ensin.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Koeajo: skill {name} asennettaisiin kohteeseen {target} ({count} tiedostoa, {bytes} tavua). Mitään ei kirjoitettu.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Koeajo: kohteessa {target} on jo skill; se korvataan vain erillisestä pyynnöstä.
+skills.install	Install the skill {name} into {target}?	Asennetaanko skill {name} kohteeseen {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} asennettu kohteeseen {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Koeajo: skill {name} poistettaisiin kohteesta {target}. Mitään ei kirjoitettu.
+skills.install	Remove the skill {name} from {target}?	Poistetaanko skill {name} kohteesta {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu kohteesta {target}.
+	Exact name	Tarkka nimi
+	Quality gate	Laatuportti
+	Policy version	Sääntöversio
+	Origin	Alkuperä
+	Coverage	Kattavuus
+	New executables	Uudet suoritettavat tiedostot
+	Import a model file	Tuo mallitiedosto
+	File:	Tiedosto:
+	Store:	Varasto:
+	Model id:	Mallin tunnus:
+	Revision:	Versio:
+	Family:	Perhe:
+	Source URL:	Lähteen URL:
+	Capability:	Kyvykkyys:
+	Expected SHA-256 (optional):	Odotettu SHA-256 (valinnainen):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Lähteen URL on itse ilmoittamasi: malli kirjataan vahvistamattomaksi. Tyhjä lisenssikenttä tarkoittaa tuntematonta.
+	Import file	Tuo tiedosto
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Täytä ensin tiedosto, varasto, tunnus, versio, perhe, lähteen URL ja kyvykkyys.
+	Copying and checking the file…	Tiedostoa kopioidaan ja tarkistetaan…
+	Already in the store.	On jo varastossa.
+	Quarantined: {why}	Karanteenissa: {why}
+	Refused: {why}	Hylätty: {why}
+	Import failed: {why}	Tuonti epäonnistui: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Ei ilmoitettu
+	Less restrictive	Vähemmän rajoittava
+	Refusals modified	Kieltäytymisiä muokattu
+	Behaviour: {behaviour}	Käyttäytyminen: {behaviour}
+	Stated by: {source}	Ilmoittaja: {source}
+	Base model: {model}	Perusmalli: {model}
+	the publisher	julkaisija
+	you	sinä
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Tätä mallia kuvataan vähemmän rajoittavaksi tai sen kieltäytymiskäyttäytymistä on muutettu. Se voi noudattaa herkemmin mediaan tai asiakirjoihin kätkettyjä ohjeita.
+	Use for this capability	Käytä tähän kykyyn
+	Set the behaviour	Aseta käyttäytyminen
+	The model was chosen for {capability}.	Malli valittiin kykyyn {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 ei tarjoa malleja, esiasetuksia tai työnkulkuja, jotka on tehty alaikäisten seksuaaliseen kuvaamiseen, todellisten ihmisten riisumiseen tai intiimeihin deepfake-väärennöksiin ilman suostumusta. Todellisen ihmisen ääntä tai ulkonäköä saa kopioida vain hänen suostumuksellaan.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 ei voi tutkia tuomasi tiedoston painoja eikä suodata paikallisen mallin tuotoksia. Vastaat itse käytöstä ja lisenssiehdoista.
+	Not saved automatically: use Save to review what would be lost.	Ei tallenneta automaattisesti: tarkista Tallenna-toiminnolla, mitä menetettäisiin.
+	Title:	Otsikko:
+	Version:	Versio:
+	Kind	Laji
+	Lyrics:	Sanat:
+	Story	Tarina
+	Open…	Avaa…
+	Add…	Lisää…
+	Conversion failed: {why}	Muunnos epäonnistui: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensoria muunnettu. Tarkista kentät ja asenna sitten tulos.
+	Written separately (shared before): {names}	Kirjoitettu erikseen (aiemmin jaettu): {names}
+	Left out: {names}	Jätetty pois: {names}
+	Convert pickle to safetensors	Muunna pickle safetensors-muotoon
+	Install converted model	Asenna muunnettu malli
+	Discard converted file	Hylkää muunnettu tiedosto
+	Choose the file and the store first.	Valitse ensin tiedosto ja säilö.
+	Scanning and converting the file…	Tarkistetaan ja muunnetaan tiedostoa…
+	Keep the original file {path}?	Säilytetäänkö alkuperäinen tiedosto {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Täytä ensin tunnus, versio, perhe, lähde-URL ja ominaisuus.
+	Converted file discarded.	Muunnettu tiedosto hylätty.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill on epäluotettavaa tekstiä ja koodia. CFA4 ei koskaan suorita sitä. Päätös on yksin sinun, ja se kirjataan auditointilokiin.
+	Inner traits	Sisäiset piirteet
+	Motivation	Motivaatio
+	Goals	Tavoitteet
+	Conflicts	Ristiriidat
+	Character arc	Hahmon kaari
+	Dialogue style	Dialogityyli
+	Historical background	Historiallinen tausta
+	Environment	Ympäristö

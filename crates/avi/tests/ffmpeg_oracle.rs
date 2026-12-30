@@ -7,14 +7,21 @@ use std::process::Command;
 
 use cfa4_avi::{IndexSource, OpenOptions, StreamKind, open, open_with};
 
+/// The fixture `name`, or `None` after a skip: without ffmpeg, or when making it needs an encoder
+/// this ffmpeg lacks (libx264 is patent-restricted and never in CFA4's FFmpeg). A fixture made
+/// earlier is used as it is. A fixture ffmpeg fails to make with every encoder there is a failure.
 fn fixture(name: &str, args: &[&str]) -> Option<PathBuf> {
     let ffmpeg = cfa4_testkit::ffmpeg_or_skip("avi oracle")?;
     let out = cfa4_testkit::fixtures_dir("avi").join(name);
-    cfa4_testkit::fixtures::generate(&out, |tmp: &Path| {
+    if !cfa4_testkit::fixtures::is_cached(&out) && !cfa4_testkit::fixture_encoders_or_skip(name, &ffmpeg, args) {
+        return None;
+    }
+    let made = cfa4_testkit::fixtures::generate(&out, |tmp: &Path| {
         let mut c = Command::new(&ffmpeg);
         c.args(["-v", "error", "-y"]).args(args).args(["-f", "avi"]).arg(tmp);
         c.status().is_ok_and(|s| s.success())
-    })
+    });
+    Some(made.unwrap_or_else(|| panic!("ffmpeg could not make {name}")))
 }
 
 fn packets(path: &Path, stream: usize) -> usize {
@@ -59,7 +66,7 @@ fn cases() -> Vec<(&'static str, Vec<&'static str>, [u8; 4])> {
 #[test]
 fn ffmpeg_files_match_ffprobe_on_every_index_path() {
     for (name, args, fourcc) in cases() {
-        let Some(path) = fixture(name, &args) else { return };
+        let Some(path) = fixture(name, &args) else { continue };
         let bytes = std::fs::read(&path).unwrap();
         let f = open(&bytes).unwrap();
         // ffmpeg reserves room for the OpenDML index but writes only idx1 under 1 GB

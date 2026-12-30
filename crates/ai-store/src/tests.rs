@@ -1,4 +1,10 @@
+use cfa4_ai_runtime_api::{
+    BackendKind, BuildDependency, DriverAccessMode, GpuArchitecture, IntegrationMode, MaintenanceStatus, SecurityStatus, TechnologyDescriptor,
+    TechnologyManifest, TechnologyStatus, ValidationEvidence, ValidationLevel,
+};
 use serde_json::json;
+
+use cfa4_ai_runtime_api::{DecisionRecord, ExecutionMode, ExecutionPlan, IoStorageStrategy, KernelSelection};
 
 use super::*;
 use cfa4_store::testdb::{count, setup};
@@ -11,11 +17,24 @@ fn uuid(n: u32) -> String {
 }
 
 fn artifact(sha: &str, name: &str) -> Artifact {
-    Artifact { sha256: sha.into(), file_name: name.into(), format: "onnx".into(), size_bytes: 10, precision: Some("fp16".into()), quantization: None }
+    Artifact {
+        sha256: sha.into(),
+        file_name: name.into(),
+        format: "onnx".into(),
+        size_bytes: 10,
+        precision: Some("fp16".into()),
+        quantization: None,
+        role: None,
+        shard_no: None,
+        inspection: None,
+    }
 }
 
 fn model(n: u32, key: &str, files: Vec<Artifact>) -> NewModel {
     NewModel {
+        behaviour: None,
+        behaviour_source: None,
+        base_model: None,
         id: uuid(n),
         key: key.into(),
         family: "whisper".into(),
@@ -153,10 +172,44 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
     assert_eq!(count(&store, "SELECT (SELECT count(*) FROM ai.job) + (SELECT count(*) FROM ai.model) + (SELECT count(*) FROM ai.model_artifact) + (SELECT count(*) FROM ai.license_acceptance)").await, 0);
 }
 
+// CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-1: the label survives a re-import that says nothing.
+#[tokio::test]
+async fn the_behaviour_label_is_kept_and_the_user_can_set_it() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store);
+    let plain = model(1, "org/m", vec![artifact(SHA_A, "a.onnx")]);
+    let labelled = NewModel { behaviour: Some("refusal_modified".into()), behaviour_source: Some("publisher".into()), ..plain.clone() };
+    ai.put_model(&labelled).await.expect("labelled");
+    let kept = ai.put_model(&plain).await.expect("re-import");
+    assert_eq!(kept.model.behaviour.as_deref(), Some("refusal_modified"));
+    assert!(ai.set_model_behaviour("org/m", &plain.revision, "standard", "user", Some("org/base")).await.expect("set"));
+    assert!(!ai.set_model_behaviour("org/other", &plain.revision, "standard", "user", None).await.expect("unknown model"));
+    assert!(ai.set_model_behaviour("org/m", &plain.revision, "uncensored", "user", None).await.is_err());
+    let found = ai.models().await.expect("models");
+    let m = &found.first().expect("one").model;
+    assert_eq!((m.behaviour.as_deref(), m.behaviour_source.as_deref(), m.base_model.as_deref()), (Some("standard"), Some("user"), Some("org/base")));
+}
+
 #[tokio::test]
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    // 26 tables of v13, plus policy_candidate, policy_event and the experience view of v15
+    assert_eq!(count(&store, tables).await, 29);
+    assert_eq!(store.rollback("ai").await.expect("down to v14"), Some(15));
+    assert_eq!(count(&store, tables).await, 26);
+    // LU-1 (v14) only adds columns: the table count does not move.
+    assert_eq!(store.rollback("ai").await.expect("down to v13"), Some(14));
+    assert_eq!(count(&store, tables).await, 26);
+    assert_eq!(store.rollback("ai").await.expect("down to v12"), Some(13));
+    assert_eq!(count(&store, tables).await, 25);
+    assert_eq!(store.rollback("ai").await.expect("down to v11"), Some(12));
+    assert_eq!(count(&store, tables).await, 23);
+    assert_eq!(store.rollback("ai").await.expect("down to v10"), Some(11));
+    assert_eq!(count(&store, tables).await, 22);
+    assert_eq!(store.rollback("ai").await.expect("down to v9"), Some(10));
+    assert_eq!(count(&store, tables).await, 20);
+    assert_eq!(store.rollback("ai").await.expect("down to v8"), Some(9));
     assert_eq!(count(&store, tables).await, 16);
     assert_eq!(store.rollback("ai").await.expect("down to v7"), Some(8));
     assert_eq!(count(&store, tables).await, 15);
@@ -184,10 +237,17 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 5),
             ("ai".to_owned(), 6),
             ("ai".to_owned(), 7),
-            ("ai".to_owned(), 8)
+            ("ai".to_owned(), 8),
+            ("ai".to_owned(), 9),
+            ("ai".to_owned(), 10),
+            ("ai".to_owned(), 11),
+            ("ai".to_owned(), 12),
+            ("ai".to_owned(), 13),
+            ("ai".to_owned(), 14),
+            ("ai".to_owned(), 15)
         ]
     );
-    assert_eq!(count(&store, tables).await, 16);
+    assert_eq!(count(&store, tables).await, 29);
 }
 
 #[tokio::test]
@@ -208,7 +268,7 @@ async fn revisions_are_separate_rows_the_event_log_is_append_only_and_a_link_sur
     assert!(c.batch_execute("UPDATE ai.model_event SET reason = 'x'").await.is_err());
     assert!(c.batch_execute("DELETE FROM ai.model_event").await.is_err());
     assert!(c.batch_execute("INSERT INTO ai.model_event (model_key, to_state) VALUES ('m@r1', 'running')").await.is_err(), "unknown state");
-    assert_eq!(count(&store, "SELECT count(*) FROM ai.model_event").await, 1);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.model_event").await, 3, "two first records and the appended row");
     // a link has no URL or hash and does not depend on the catalogue rows
     c.batch_execute(
         "INSERT INTO ai.provider_entry_model (provider, upstream_id, version, model_id) SELECT 'nvidia', 'x/y', '', id FROM ai.model WHERE model_key = 'm@r1'",
@@ -247,6 +307,115 @@ async fn a_step_and_an_audit_event_are_kept_once_and_a_bad_one_is_refused() {
     assert!(ai.put_job_audit(&task, &json!({"seq": 2})).await.is_err(), "an event needs its hashes");
     assert!(ai.put_job_audit(&task, &json!({"seq": 2, "hash": "X", "prev_hash": ""})).await.is_err(), "the hash must be hex");
     assert_eq!(count(&store, "SELECT count(*) FROM ai.job_audit").await, 2);
+}
+
+fn execution_plan(version: u32, rationale: &str) -> ExecutionPlan {
+    ExecutionPlan {
+        schema_version: 1,
+        plan_id: "plan-1".into(),
+        plan_version: version,
+        task_id: "task-1".into(),
+        task_type: "text_generation".into(),
+        model_id: Some("model-a".into()),
+        media_asset_ids: Vec::new(),
+        backend_id: "amperite".into(),
+        backend_version: "0.1".into(),
+        backend_build_id: Some("build-1".into()),
+        selected_devices: vec!["gpu:uuid:a4000".into()],
+        selected_device_roles: Vec::new(),
+        display_protection_applied: false,
+        execution_mode: ExecutionMode::SingleDevice,
+        kernel_selection: KernelSelection { kernel: "amperite-fp16".into(), precision: "fp16".into(), quantization: None },
+        vram_budget_bytes: Some(8 << 30),
+        ram_budget_bytes: Some(16 << 30),
+        pinned_ram_budget_bytes: Some(2 << 30),
+        cache_policy: None,
+        kv_cache_policy: None,
+        cpu_threads: Some(8),
+        io_storage_strategy: IoStorageStrategy::default(),
+        estimated_ttft_ms: None,
+        estimated_throughput: None,
+        estimated_total_ms: None,
+        quality_status: TechnologyStatus::FunctionValidated,
+        fallback_plan: None,
+        rationale: rationale.into(),
+        requires_user_approval: false,
+    }
+}
+
+fn decision(id: &str, plan_id: &str, timestamp_ms: u64, rationale: &str) -> DecisionRecord {
+    DecisionRecord {
+        decision_id: id.into(),
+        plan_id: plan_id.into(),
+        inputs: std::collections::BTreeMap::from([("task".into(), "text_generation".into()), ("device_id".into(), "gpu:uuid:a4000".into())]),
+        chosen_backend: "amperite@0.1".into(),
+        rejected_candidates: vec!["other on gpu:uuid:other: Experimental".into()],
+        rationale: rationale.into(),
+        timestamp_ms,
+    }
+}
+
+#[tokio::test]
+async fn execution_plans_and_decision_records_are_versioned_append_only_and_never_rewritten() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let first = execution_plan(1, "first plan");
+    assert!(ai.put_execution_plan(&first).await.expect("first plan"));
+    assert!(!ai.put_execution_plan(&first).await.expect("same plan again"), "an identical repeated record is a no-op");
+    assert!(ai.put_execution_plan(&execution_plan(1, "changed")).await.is_err(), "a recorded revision is never rewritten");
+    assert_eq!(ai.execution_plan("plan-1", 1).await.expect("read"), Some(first.clone()));
+    assert_eq!(ai.execution_plan("plan-1", 2).await.expect("missing"), None);
+
+    let second = execution_plan(2, "second plan");
+    assert!(ai.put_execution_plan(&second).await.expect("second version"));
+    assert_eq!(ai.execution_plans("plan-1").await.expect("versions"), vec![first.clone(), second.clone()]);
+    assert_eq!(ai.latest_execution_plan("plan-1").await.expect("latest"), Some(second));
+    assert_eq!(ai.execution_plans("plan-2").await.expect("unknown"), Vec::new());
+
+    let later = decision("decision-2", "plan-1", 20, "second decision");
+    let earlier = decision("decision-1", "plan-1", 10, "first decision");
+    assert!(ai.put_decision_record(&later).await.expect("later"));
+    assert!(ai.put_decision_record(&earlier).await.expect("earlier"));
+    assert!(!ai.put_decision_record(&earlier).await.expect("same decision again"));
+    assert!(ai.put_decision_record(&decision("decision-1", "plan-1", 10, "changed")).await.is_err(), "a decision is never rewritten");
+    assert_eq!(ai.decision_record("decision-1").await.expect("read"), Some(earlier.clone()));
+    assert_eq!(ai.decision_record("nope").await.expect("missing"), None);
+    assert_eq!(ai.decision_records("plan-1").await.expect("log"), vec![earlier, later], "decision-time order, not insertion order");
+    assert!(ai.decision_records("plan-2").await.expect("no log").is_empty());
+
+    // The database itself refuses UPDATE and DELETE on both append-only tables.
+    let client = cfa4_store::ext::client(&store).await.expect("client");
+    for sql in [
+        "UPDATE ai.execution_plan SET plan = plan",
+        "DELETE FROM ai.execution_plan",
+        "UPDATE ai.decision_record SET record = record",
+        "DELETE FROM ai.decision_record",
+    ] {
+        assert!(client.batch_execute(sql).await.is_err(), "{sql}");
+    }
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.execution_plan").await, 2);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.decision_record").await, 2);
+
+    // Hostile input is refused before it reaches the database.
+    let mut bad_version = execution_plan(0, "x");
+    bad_version.plan_id = "unused".into();
+    assert!(ai.put_execution_plan(&bad_version).await.is_err(), "version 0");
+    let mut empty_plan = execution_plan(1, "x");
+    empty_plan.plan_id = String::new();
+    assert!(ai.put_execution_plan(&empty_plan).await.is_err(), "empty plan id");
+    let mut huge_plan = execution_plan(1, &"x".repeat(300_000));
+    huge_plan.plan_id = "huge".into();
+    assert!(ai.put_execution_plan(&huge_plan).await.is_err(), "oversized plan");
+    for bad in
+        [decision("", "plan-1", 1, "x"), decision("d", "", 1, "x"), decision("d", "plan-1", 1, &"x".repeat(5000)), decision("d", "plan-1", u64::MAX, "x")]
+    {
+        assert!(matches!(ai.put_decision_record(&bad).await, Err(StoreError::Query { .. })), "{bad:?}");
+    }
+    let mut huge_record = decision("d", "plan-1", 1, "x");
+    huge_record.inputs.insert("huge".into(), "x".repeat(300_000));
+    assert!(ai.put_decision_record(&huge_record).await.is_err(), "oversized decision record");
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.execution_plan").await, 2);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.decision_record").await, 2);
 }
 
 async fn job(ai: &AiStore, n: u32) -> String {
@@ -482,10 +651,16 @@ async fn revisions_are_rows_of_their_own_and_a_state_change_follows_the_machine_
     let ev = ai.model_events("m@r1").await.expect("events");
     assert_eq!(
         ev.iter().map(|e| (e.from_state.as_deref(), e.to_state.as_str())).collect::<Vec<_>>(),
-        [(Some("discovered"), "installable"), (Some("installable"), "approved")]
+        [(None, "discovered"), (Some("discovered"), "installable"), (Some("installable"), "approved")]
     );
-    assert_eq!(ev[0].reason, "user looked");
-    assert!(ai.model_events("m@r2").await.expect("events").is_empty(), "a refused change leaves no event");
+    assert_eq!(ev[1].reason, "user looked");
+    assert_eq!(ai.model_events("m@r2").await.expect("events").len(), 1, "a refused change leaves no event");
+    // writing the same record again changes nothing; a new state is an event
+    ai.put_model_revision(&rev(2, "m", "r2", &sha('b'))).await.expect("same");
+    ai.put_model_revision(&NewModel { state: "installed".into(), ..rev(2, "m", "r2", &sha('b')) }).await.expect("new state");
+    let last = ai.model_events("m@r2").await.expect("events").pop().expect("an event");
+    assert_eq!((last.from_state.as_deref(), last.to_state.as_str()), (Some("discovered"), "installed"));
+    assert_eq!(ai.model_events("m@r2").await.expect("events").len(), 2);
 }
 
 fn runtime_provider(id: &str) -> NewRuntimeProvider {
@@ -571,4 +746,748 @@ async fn runtime_provider_inputs_are_checked_before_the_database() {
     assert!(ai.put_runtime_provider(&bad).await.is_err());
     assert!(ai.runtime_providers().await.expect("list").is_empty(), "nothing was written");
     assert!(ai.runtime_provider("Upper").await.is_err());
+}
+
+fn technology_manifest_fixture() -> TechnologyManifest {
+    TechnologyManifest {
+        descriptor: TechnologyDescriptor {
+            id: "amperite".into(),
+            name: "Amperite".into(),
+            version: "0.1.0".into(),
+            build_id: Some("build-1".into()),
+            backend: BackendKind::Cuda,
+            supported_architectures: vec![GpuArchitecture::NvidiaSm { major: 8, minor: 6 }],
+            supported_model_formats: vec!["basalt".into()],
+            supported_tasks: vec!["text_generation".into()],
+            supported_features: vec!["streaming".into(), "cancel".into()],
+            supported_precisions: vec!["fp32".into(), "fp16".into()],
+            min_driver_version: Some("620.73.04".into()),
+            min_runtime_version: Some("13.0".into()),
+            supported_driver_access_modes: vec![DriverAccessMode::Native],
+            license: Some("MIT".into()),
+            role: cfa4_ai_runtime_api::ComponentRole::Engine,
+            blocker: None,
+            known_limitations: vec!["sm_86 only".into()],
+            validation_evidence: Vec::new(),
+        },
+        project_url: "https://github.com/Artiik373/amperite".into(),
+        attribution: "MIT licence, upstream contributors".into(),
+        source_commit: Some("d2ca4822fa15ed06edae5f5594592d633c216cfa".into()),
+        source_tag: None,
+        dependencies: vec![BuildDependency {
+            name: "cuda".into(),
+            version: Some("13.0".into()),
+            license: Some("NVIDIA CUDA EULA".into()),
+            source_url: Some("https://docs.nvidia.com/cuda/eula/".into()),
+        }],
+        integration_mode: IntegrationMode::Adapter,
+        security_status: SecurityStatus::Reviewed,
+        maintenance_status: MaintenanceStatus::Active,
+    }
+}
+
+fn technology_evidence(status: TechnologyStatus, level: ValidationLevel) -> ValidationEvidence {
+    ValidationEvidence {
+        technology_id: "amperite".into(),
+        technology_version: "0.1.0".into(),
+        build_id: Some("build-1".into()),
+        device_id: Some("gpu:nvidia:uuid-1".into()),
+        driver_version: Some("620.73.04".into()),
+        runtime_version: Some("13.4".into()),
+        model_id: Some("qwen/example".into()),
+        quantization: Some("q4".into()),
+        level,
+        status,
+        verified_at_ms: Some(1_700_000_000_000),
+        notes: Vec::new(),
+    }
+}
+
+const VALIDATION_CHAIN: [(TechnologyStatus, ValidationLevel); 10] = [
+    (TechnologyStatus::Discovered, ValidationLevel::L0Metadata),
+    (TechnologyStatus::LicenseReviewed, ValidationLevel::L0Metadata),
+    (TechnologyStatus::SourceReviewed, ValidationLevel::L0Metadata),
+    (TechnologyStatus::BuildValidated, ValidationLevel::L1Build),
+    (TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke),
+    (TechnologyStatus::FunctionValidated, ValidationLevel::L3Functional),
+    (TechnologyStatus::QualityValidated, ValidationLevel::L4Quality),
+    (TechnologyStatus::PerformanceValidated, ValidationLevel::L5Performance),
+    (TechnologyStatus::StabilityValidated, ValidationLevel::L6Stability),
+    (TechnologyStatus::ApprovedForAutoSelection, ValidationLevel::L6Stability),
+];
+
+#[tokio::test]
+async fn a_technology_manifest_round_trips_updates_keep_evidence_and_refuse_inline_evidence() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let manifest = technology_manifest_fixture();
+    let saved = ai.put_technology_manifest(&manifest).await.expect("put");
+    assert_eq!(saved, manifest);
+    let read = ai.technology_manifest("amperite", "0.1.0").await.expect("get").expect("known");
+    assert_eq!(read, manifest);
+    assert_eq!(ai.technology_manifests().await.expect("list"), vec![manifest.clone()]);
+
+    let mut inline = manifest.clone();
+    inline.descriptor.validation_evidence.push(technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata));
+    assert!(ai.put_technology_manifest(&inline).await.is_err(), "inline evidence must not bypass the evidence API");
+    assert_eq!(ai.technology_manifest("amperite", "0.1.0").await.expect("get").expect("known"), manifest);
+
+    let evidence = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    let cell = ai.put_validation_evidence(&evidence).await.expect("evidence").expect("device cell");
+    assert_eq!(cell.status, TechnologyStatus::Discovered);
+    assert!(!cell.approved_for_auto_selection);
+
+    let mut updated = manifest.clone();
+    updated.descriptor.name = "Amperite Local Build".into();
+    updated.maintenance_status = MaintenanceStatus::Maintenance;
+    updated.dependencies.push(BuildDependency {
+        name: "cuda".into(),
+        version: Some("13.4".into()),
+        license: Some("NVIDIA CUDA EULA".into()),
+        source_url: None,
+    });
+    // The dependency name is unique per manifest, so a duplicate is refused before any write.
+    assert!(ai.put_technology_manifest(&updated).await.is_err());
+    updated.dependencies.pop();
+    updated.dependencies[0].version = Some("13.4".into());
+    let saved = ai.put_technology_manifest(&updated).await.expect("update");
+    assert_eq!(saved.descriptor.name, "Amperite Local Build");
+    assert_eq!(saved.maintenance_status, MaintenanceStatus::Maintenance);
+    assert_eq!(saved.dependencies[0].version.as_deref(), Some("13.4"));
+    assert_eq!(saved.descriptor.validation_evidence, vec![evidence], "updating metadata keeps validation evidence");
+
+    let mut changed_build = saved.clone();
+    changed_build.descriptor.build_id = Some("build-2".into());
+    assert!(ai.put_technology_manifest(&changed_build).await.is_err(), "evidence-bound build cannot silently change");
+    assert_eq!(ai.technology_manifest("amperite", "0.1.0").await.expect("get").expect("known").descriptor.build_id.as_deref(), Some("build-1"));
+
+    let mut blocked_manifest = saved.clone();
+    blocked_manifest.security_status = SecurityStatus::Blocked;
+    blocked_manifest.descriptor.blocker = Some(cfa4_ai_runtime_api::TechnologyBlocker {
+        kind: cfa4_ai_runtime_api::BlockerKind::License,
+        reason: "licence review failed".into(),
+        evidence: vec!["audit §4".into()],
+    });
+    ai.put_technology_manifest(&blocked_manifest).await.expect("block manifest");
+    let stored = ai.technology_manifest("amperite", "0.1.0").await.expect("get").expect("known");
+    assert_eq!(stored.descriptor.blocker, blocked_manifest.descriptor.blocker, "the structured blocker round-trips");
+    let mut library = saved.clone();
+    library.descriptor.role = cfa4_ai_runtime_api::ComponentRole::Library;
+    ai.put_technology_manifest(&library).await.expect("library role");
+    assert_eq!(ai.technology_manifest("amperite", "0.1.0").await.expect("get").expect("known").descriptor.role, cfa4_ai_runtime_api::ComponentRole::Library);
+    ai.put_technology_manifest(&blocked_manifest).await.expect("block manifest again");
+    let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
+    assert_eq!(matrix.len(), 1);
+    assert_eq!(matrix[0].status, TechnologyStatus::Blocked);
+    assert!(!matrix[0].approved_for_auto_selection);
+    assert!(!matrix[0].is_auto_selectable());
+    assert!(matrix[0].reason.contains("manifest blocked"));
+    let mut unblocked_manifest = saved.clone();
+    unblocked_manifest.descriptor.blocker = None;
+    ai.put_technology_manifest(&unblocked_manifest).await.expect("unblock manifest");
+    let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
+    assert_eq!(matrix[0].status, TechnologyStatus::Discovered);
+}
+
+#[tokio::test]
+async fn validation_evidence_follows_the_mandatory_chain_and_approves_only_exact_l6_evidence() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    ai.put_technology_manifest(&technology_manifest_fixture()).await.expect("manifest");
+
+    // The chain must start at Discovered, not skip ahead.
+    let early = technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke);
+    assert!(ai.put_validation_evidence(&early).await.is_err());
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.validation_evidence").await, 0);
+
+    for (index, (status, level)) in VALIDATION_CHAIN.iter().enumerate() {
+        let evidence = technology_evidence(*status, *level);
+        let cell = ai.put_validation_evidence(&evidence).await.expect("chain step").expect("device cell");
+        assert_eq!(cell.status, *status, "step {index}");
+        assert_eq!(cell.validation_level, Some(*level));
+        assert_eq!(cell.matched_evidence.as_ref(), Some(&evidence));
+        let approved = *status == TechnologyStatus::ApprovedForAutoSelection;
+        assert_eq!(cell.approved_for_auto_selection, approved, "step {index}");
+        assert_eq!(cell.is_auto_selectable(), approved, "step {index}");
+        if index == 0 {
+            // Repeating the identical evidence is idempotent.
+            let again = ai.put_validation_evidence(&evidence).await.expect("again").expect("cell");
+            assert_eq!(again, cell);
+        }
+    }
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.validation_evidence").await, VALIDATION_CHAIN.len() as i64);
+    let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
+    assert_eq!(matrix.len(), 1, "one exact context cell");
+    assert!(matrix[0].is_auto_selectable());
+
+    // A skip in the chain is refused, as is a regression.
+    let other = ValidationEvidence { device_id: Some("gpu:nvidia:uuid-2".into()), ..technology_evidence(VALIDATION_CHAIN[0].0, VALIDATION_CHAIN[0].1) };
+    ai.put_validation_evidence(&other).await.expect("other starts");
+    let skipped = ValidationEvidence { device_id: Some("gpu:nvidia:uuid-2".into()), ..early.clone() };
+    assert!(ai.put_validation_evidence(&skipped).await.is_err(), "skip refused");
+    let regression = ValidationEvidence {
+        device_id: Some("gpu:nvidia:uuid-1".into()),
+        ..technology_evidence(TechnologyStatus::StabilityValidated, ValidationLevel::L6Stability)
+    };
+    assert!(ai.put_validation_evidence(&regression).await.is_err(), "regression refused");
+
+    // Blocked can follow any step and is terminal for the exact context.
+    let mut blocked = technology_evidence(TechnologyStatus::Blocked, ValidationLevel::L0Metadata);
+    blocked.notes = vec!["security review rejected".into()];
+    let cell = ai.put_validation_evidence(&blocked).await.expect("blocked").expect("cell");
+    assert_eq!(cell.status, TechnologyStatus::Blocked);
+    assert!(!cell.approved_for_auto_selection);
+    assert!(!cell.is_auto_selectable());
+    assert!(cell.reason.contains("blocked"));
+    let after_block = technology_evidence(TechnologyStatus::ApprovedForAutoSelection, ValidationLevel::L6Stability);
+    assert!(ai.put_validation_evidence(&after_block).await.is_err(), "nothing follows blocked");
+
+    // A version-level blocker needs no device and creates no matrix cell.
+    let mut version_block = technology_evidence(TechnologyStatus::Blocked, ValidationLevel::L0Metadata);
+    version_block.build_id = None;
+    version_block.device_id = None;
+    version_block.driver_version = None;
+    version_block.runtime_version = None;
+    version_block.model_id = None;
+    version_block.quantization = None;
+    assert_eq!(ai.put_validation_evidence(&version_block).await.expect("blocked"), None);
+}
+
+#[tokio::test]
+async fn evidence_is_bound_to_manifest_version_build_device_driver_runtime_model_and_quantization() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    ai.put_technology_manifest(&technology_manifest_fixture()).await.expect("manifest");
+
+    let mut wrong_build = technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke);
+    wrong_build.build_id = Some("build-2".into());
+    assert!(ai.put_validation_evidence(&wrong_build).await.is_err());
+    let mut no_build = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    no_build.build_id = None;
+    assert!(ai.put_validation_evidence(&no_build).await.is_err(), "manifest build is required");
+    let mut wrong_version = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    wrong_version.technology_version = "9.9.9".into();
+    assert!(ai.put_validation_evidence(&wrong_version).await.is_err());
+    let mut no_device = technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke);
+    no_device.device_id = None;
+    assert!(ai.put_validation_evidence(&no_device).await.is_err(), "device status needs a device");
+
+    // Build the chain for device A only.
+    for (status, level) in VALIDATION_CHAIN.iter().take(5) {
+        ai.put_validation_evidence(&technology_evidence(*status, *level)).await.expect("device A step");
+    }
+    let matrix = ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix");
+    assert_eq!(matrix.len(), 1);
+    assert_eq!(matrix[0].device_id, "gpu:nvidia:uuid-1");
+    assert_eq!(matrix[0].build_id.as_deref(), Some("build-1"));
+    assert_eq!(matrix[0].driver_version.as_deref(), Some("620.73.04"));
+    assert_eq!(matrix[0].runtime_version.as_deref(), Some("13.4"));
+    assert_eq!(matrix[0].model_id.as_deref(), Some("qwen/example"));
+    assert_eq!(matrix[0].quantization.as_deref(), Some("q4"));
+
+    // Device B does not inherit device A's chain.
+    let device_b = ValidationEvidence {
+        device_id: Some("gpu:nvidia:uuid-2".into()),
+        ..technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke)
+    };
+    assert!(ai.put_validation_evidence(&device_b).await.is_err());
+    // Same device on another driver/runtime is a new context too.
+    let other_driver =
+        ValidationEvidence { driver_version: Some("999.0".into()), ..technology_evidence(TechnologyStatus::DeviceValidated, ValidationLevel::L2DeviceSmoke) };
+    assert!(ai.put_validation_evidence(&other_driver).await.is_err());
+    // Another manifest version has its own empty matrix.
+    let mut second = technology_manifest_fixture();
+    second.descriptor.version = "0.2.0".into();
+    second.descriptor.build_id = Some("build-2".into());
+    ai.put_technology_manifest(&second).await.expect("second manifest");
+    assert!(ai.compatibility_matrix("amperite", "0.2.0").await.expect("matrix").is_empty());
+    assert_eq!(ai.compatibility_matrix("amperite", "0.1.0").await.expect("matrix").len(), 1);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.compatibility_matrix").await, 1);
+}
+
+#[tokio::test]
+async fn registry_hostile_input_is_refused_without_writes() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let mut bad = technology_manifest_fixture();
+    bad.descriptor.id = String::new();
+    assert!(ai.put_technology_manifest(&bad).await.is_err());
+    let mut bad = technology_manifest_fixture();
+    bad.descriptor.name = "nul\0name".into();
+    assert!(ai.put_technology_manifest(&bad).await.is_err());
+    let mut bad = technology_manifest_fixture();
+    bad.project_url = "x".repeat(2049);
+    assert!(ai.put_technology_manifest(&bad).await.is_err());
+    let mut bad = technology_manifest_fixture();
+    bad.security_status = SecurityStatus::Blocked;
+    assert!(ai.put_technology_manifest(&bad).await.is_err(), "blocked security needs a reason");
+    let mut bad = technology_manifest_fixture();
+    bad.dependencies = (0..65).map(|i| BuildDependency { name: format!("d{i}"), version: None, license: None, source_url: None }).collect();
+    assert!(ai.put_technology_manifest(&bad).await.is_err());
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.technology_manifest").await, 0);
+
+    ai.put_technology_manifest(&technology_manifest_fixture()).await.expect("valid manifest");
+    let mut bad = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    bad.device_id = Some(String::new());
+    assert!(ai.put_validation_evidence(&bad).await.is_err());
+    let mut bad = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    bad.notes = vec!["nul\0note".into()];
+    assert!(ai.put_validation_evidence(&bad).await.is_err());
+    let mut bad = technology_evidence(TechnologyStatus::Discovered, ValidationLevel::L0Metadata);
+    bad.verified_at_ms = Some(0);
+    assert!(ai.put_validation_evidence(&bad).await.is_err());
+    let mut bad = technology_evidence(TechnologyStatus::ApprovedForAutoSelection, ValidationLevel::L5Performance);
+    bad.notes = vec!["weak evidence".into()];
+    assert!(ai.put_validation_evidence(&bad).await.is_err());
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.validation_evidence").await, 0);
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.compatibility_matrix").await, 0);
+    assert!(ai.compatibility_matrix("", "0.1.0").await.is_err());
+    assert!(ai.technology_manifest("", "0.1.0").await.is_err());
+}
+
+#[tokio::test]
+async fn discovered_runtimes_are_recorded_once_and_never_selectable() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let mut gpu = cfa4_ai_runtime_api::DeviceProfile::empty(
+        "gpu:nvidia:0".into(),
+        cfa4_ai_runtime_api::DeviceKind::Gpu,
+        cfa4_ai_runtime_api::Vendor::Nvidia,
+        "RTX".into(),
+    );
+    gpu.compute.architecture = GpuArchitecture::NvidiaSm { major: 8, minor: 6 };
+    gpu.driver_version = Some("580.65".into());
+    gpu.runtime_version = Some("13.0".into());
+    let devices = [gpu];
+    assert_eq!(ai.record_discovered_runtimes(&devices).await.expect("first"), 2, "one manifest and one evidence");
+    assert_eq!(ai.record_discovered_runtimes(&devices).await.expect("again"), 0, "a second probe writes nothing");
+    let manifest = ai.technology_manifest("cuda-runtime", "13.0").await.expect("get").expect("known");
+    assert_eq!(manifest.descriptor.role, cfa4_ai_runtime_api::ComponentRole::Library);
+    assert!(ai.technology_manifest("rocm-runtime", "13.0").await.expect("get").is_none(), "no ROCm row on an NVIDIA-only machine");
+    let matrix = ai.compatibility_matrix("cuda-runtime", "13.0").await.expect("matrix");
+    assert_eq!(matrix.len(), 1);
+    assert_eq!(matrix[0].status, TechnologyStatus::Discovered);
+    assert!(!matrix[0].is_auto_selectable());
+}
+
+fn cache_key_input() -> EngineCacheKeyInput {
+    EngineCacheKeyInput {
+        model_sha256: "a".repeat(64),
+        provider_id: "onnx-migraphx".into(),
+        runtime_version: "1.23.0".into(),
+        compiler_version: "7.1".into(),
+        driver_version: "6.8".into(),
+        device_arch: "gfx1100".into(),
+        opset: "21".into(),
+        input_shapes: vec!["1x3x224x224".into()],
+        precision: "fp16".into(),
+        profile: "balanced".into(),
+        options: std::collections::BTreeMap::from([("level".into(), "3".into()), ("fast".into(), "1".into())]),
+    }
+}
+
+fn cache_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("cfa4-engine-cache-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    dir
+}
+
+fn cache_entry(key: &str, path: &std::path::Path, bytes: &[u8]) -> NewEngineCacheEntry {
+    let (hash, _) = cfa4_ai_models::sha256_reader(bytes).expect("hash");
+    NewEngineCacheEntry {
+        key_sha256: key.into(),
+        model_id: "m1".into(),
+        provider_id: "onnx-migraphx".into(),
+        device_arch: "gfx1100".into(),
+        runtime_version: "1.23.0".into(),
+        compiler_version: "7.1".into(),
+        driver_version: "6.8".into(),
+        precision: "fp16".into(),
+        profile: "balanced".into(),
+        artifact_path: path.to_string_lossy().into_owned(),
+        artifact_sha256: hash.as_str().into(),
+        size_bytes: i64::try_from(bytes.len()).expect("len"),
+        compile_ms: 1200,
+    }
+}
+
+#[test]
+fn the_cache_key_covers_every_input_and_ignores_the_option_order() {
+    let base = cache_key_input();
+    let key = base.key();
+    assert_eq!(key.len(), 64);
+    let mut reordered = base.clone();
+    reordered.options = std::collections::BTreeMap::from([("fast".into(), "1".into()), ("level".into(), "3".into())]);
+    assert_eq!(reordered.key(), key, "option order is not part of the key");
+    let changes: [fn(&mut EngineCacheKeyInput); 9] = [
+        |i| i.model_sha256 = "b".repeat(64),
+        |i| i.provider_id = "onnx-tensorrt".into(),
+        |i| i.runtime_version = "1.24.0".into(),
+        |i| i.compiler_version = "7.2".into(),
+        |i| i.driver_version = "6.9".into(),
+        |i| i.device_arch = "gfx1030".into(),
+        |i| i.precision = "fp32".into(),
+        |i| i.input_shapes = vec!["1x3x256x256".into()],
+        |i| {
+            i.options.insert("level".into(), "2".into());
+        },
+    ];
+    for change in changes {
+        let mut other = base.clone();
+        change(&mut other);
+        assert_ne!(other.key(), key);
+    }
+    let mut slid = base.clone();
+    slid.profile = "balance".into();
+    slid.precision = "fp16d".into();
+    let mut plain = base.clone();
+    plain.profile = "dbalance".into();
+    plain.precision = "fp16".into();
+    assert_ne!(slid.key(), plain.key(), "a value cannot slide into its neighbour");
+}
+
+#[test]
+fn a_damaged_foreign_or_linked_cache_file_is_never_loaded() {
+    let root = cache_dir("verify");
+    let key = cache_key_input().key();
+    let dir = prepare_engine_cache_dir(&root, "amd", &key).expect("dir");
+    let mode = std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&dir).expect("meta").permissions());
+    assert_eq!(mode & 0o777, 0o700);
+    assert!(prepare_engine_cache_dir(&root, "../x", &key).is_err());
+    assert!(prepare_engine_cache_dir(&root, "amd", "nothex").is_err());
+    let file = dir.join("model.engine");
+    std::fs::write(&file, b"compiled").expect("write");
+    let entry = |path: &std::path::Path, bytes: &[u8]| {
+        let new = cache_entry(&key, path, bytes);
+        EngineCacheEntry {
+            key_sha256: new.key_sha256,
+            model_id: new.model_id,
+            provider_id: new.provider_id,
+            device_arch: new.device_arch,
+            runtime_version: new.runtime_version,
+            compiler_version: new.compiler_version,
+            driver_version: new.driver_version,
+            precision: new.precision,
+            profile: new.profile,
+            artifact_path: new.artifact_path,
+            artifact_sha256: new.artifact_sha256,
+            size_bytes: new.size_bytes,
+            compile_ms: new.compile_ms,
+            created_ms: 0,
+            last_used_ms: 0,
+            state: "ready".into(),
+        }
+    };
+    assert_eq!(verify_engine_artifact(&root, &entry(&file, b"compiled")), Ok(()));
+    std::fs::write(&file, b"tampered").expect("damage");
+    assert!(verify_engine_artifact(&root, &entry(&file, b"compiled")).is_err(), "another content with the same size");
+    std::fs::write(&file, b"short").expect("damage");
+    assert!(verify_engine_artifact(&root, &entry(&file, b"compiled")).is_err(), "another size");
+    std::fs::remove_file(&file).expect("remove");
+    assert!(verify_engine_artifact(&root, &entry(&file, b"compiled")).is_err(), "missing file");
+    let outside = cache_dir("outside");
+    let foreign = outside.join("foreign.engine");
+    std::fs::write(&foreign, b"compiled").expect("write");
+    assert!(verify_engine_artifact(&root, &entry(&foreign, b"compiled")).is_err(), "a file outside the cache root");
+    std::os::unix::fs::symlink(&foreign, &file).expect("link");
+    assert!(verify_engine_artifact(&root, &entry(&file, b"compiled")).is_err(), "a link into the cache");
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&outside);
+}
+
+#[tokio::test]
+async fn the_engine_cache_keeps_one_ready_entry_per_key_and_evicts_the_oldest_first() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let root = cache_dir("rows");
+    let key_a = "a".repeat(64);
+    let key_b = "b".repeat(64);
+    let key_c = "c".repeat(64);
+    let path = root.join("x.engine");
+    assert!(ai.use_engine_cache(&key_a).await.expect("miss").is_none());
+    let first = ai.put_engine_cache(&cache_entry(&key_a, &path, b"one")).await.expect("put");
+    assert_eq!((first.state.as_str(), first.size_bytes), ("ready", 3));
+    // a concurrent second compile of the same key loses: the first row stays as it is
+    let mut second = cache_entry(&key_a, &path, b"other-bytes");
+    second.compile_ms = 9;
+    let kept = ai.put_engine_cache(&second).await.expect("second put");
+    assert_eq!((kept.artifact_sha256.as_str(), kept.compile_ms), (first.artifact_sha256.as_str(), 1200));
+    ai.put_engine_cache(&cache_entry(&key_b, &path, b"twotwo")).await.expect("b");
+    ai.put_engine_cache(&cache_entry(&key_c, &path, b"333")).await.expect("c");
+    assert_eq!(ai.engine_cache_total_bytes().await.expect("total"), 12);
+    assert!(ai.put_engine_cache(&cache_entry("short", &path, b"x")).await.is_err());
+    // the use of `a` makes `b` the oldest
+    ai.use_engine_cache(&key_a).await.expect("use").expect("ready");
+    let removed = ai.evict_engine_cache(9).await.expect("evict");
+    assert_eq!(removed.iter().map(|e| e.key_sha256.as_str()).collect::<Vec<_>>(), [key_b.as_str()]);
+    assert_eq!(ai.engine_cache_total_bytes().await.expect("total"), 6);
+    assert!(ai.evict_engine_cache(DEFAULT_ENGINE_CACHE_LIMIT_BYTES).await.expect("nothing to do").is_empty());
+    // an invalid entry is never used again, leaves first, and its key can be compiled again
+    assert!(ai.invalidate_engine_cache(&key_a).await.expect("invalidate"));
+    assert!(ai.use_engine_cache(&key_a).await.expect("use").is_none());
+    let removed = ai.evict_engine_cache(DEFAULT_ENGINE_CACHE_LIMIT_BYTES).await.expect("evict invalid");
+    assert_eq!(removed.len(), 1);
+    assert_eq!(removed[0].key_sha256, key_a);
+    ai.put_engine_cache(&cache_entry(&key_a, &path, b"again")).await.expect("recompile");
+    assert!(ai.invalidate_engine_cache(&key_c).await.expect("invalidate"));
+    let replaced = ai.put_engine_cache(&cache_entry(&key_c, &path, b"new-c")).await.expect("replace invalid");
+    assert_eq!((replaced.state.as_str(), replaced.size_bytes), ("ready", 5));
+    assert!(ai.delete_engine_cache(&key_c).await.expect("delete"));
+    assert!(!ai.delete_engine_cache(&key_c).await.expect("again"));
+    assert_eq!(ai.engine_cache_entries().await.expect("list").len(), 1);
+    // two compiles of one new key finishing together leave one row, and both callers see the same winner
+    let key_d = "d".repeat(64);
+    let (entry_left, entry_right) = (cache_entry(&key_d, &path, b"left"), cache_entry(&key_d, &path, b"right"));
+    let (left, right) = tokio::join!(ai.put_engine_cache(&entry_left), ai.put_engine_cache(&entry_right));
+    let (left, right) = (left.expect("left"), right.expect("right"));
+    assert_eq!(left.artifact_sha256, right.artifact_sha256);
+    assert_eq!(ai.engine_cache_entries().await.expect("list").len(), 2);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn context(task: &str) -> crate::DecisionContext {
+    crate::DecisionContext {
+        model_hash: None,
+        agent_id: "agent-1".into(),
+        task_id: task.into(),
+        run_id: None,
+        step_id: None,
+        policy_version: "policy/1".into(),
+        confidence: crate::Confidence::Low,
+        snapshot: std::collections::BTreeMap::from([("gpu:uuid:a4000.free_vram".into(), "8589934592".into())]),
+    }
+}
+
+#[tokio::test]
+async fn a_decision_is_linked_to_its_outcome_and_review_and_nothing_is_rewritten() {
+    use crate::{DecisionOutcome, DecisionState, OutcomeStatus, Reviewer};
+    use cfa4_ai_runtime_api::{ExecutionReport, Fallback};
+
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let plan = execution_plan(1, "plan");
+
+    // G-AC-2: without the context nothing is recorded
+    let mut bare = context("t-1");
+    bare.agent_id = String::new();
+    assert!(ai.record_decision(&plan, decision("d-1", "plan-1", 1, "why"), &bare).await.is_err());
+    assert!(ai.record_decision(&plan, decision("d-1", "other", 1, "why"), &context("t-1")).await.is_err());
+    let record = ai.record_decision(&plan, decision("d-1", "plan-1", 1, "why"), &context("t-1")).await.expect("record");
+    for key in ["agent_id", "task_id", "policy_version", "confidence", "snapshot.gpu:uuid:a4000.free_vram"] {
+        assert!(record.inputs.contains_key(key), "{key}");
+    }
+    assert_eq!(ai.decision_state("d-1").await.expect("state"), Some(DecisionState::Preliminary));
+    assert_eq!(ai.decision_state("nope").await.expect("state"), None);
+    assert!(ai.review_decision("d-1", false, Reviewer::Human, "istvan", "no result yet").await.is_err());
+
+    // G-AC-4: a failure and a fallback are written down
+    let mut report = ExecutionReport::new("amperite", "model-1");
+    report.error_code = Some("OUT_OF_MEMORY".into());
+    report.fallback = Some(Fallback { from: "cuda".into(), to: "cpu".into(), reason: "no VRAM".into() });
+    let failed = DecisionOutcome::from_report("d-1", 1, &report);
+    assert_eq!((failed.status, failed.peak_vram_bytes), (OutcomeStatus::Failed, None));
+    assert!(ai.put_decision_outcome(&failed).await.expect("outcome"));
+    assert!(!ai.put_decision_outcome(&failed).await.expect("again"));
+    assert!(ai.put_decision_outcome(&DecisionOutcome::new("d-1", 1, OutcomeStatus::Succeeded)).await.is_err());
+    assert!(ai.put_decision_outcome(&DecisionOutcome::new("d-1", 2, OutcomeStatus::Failed)).await.is_err(), "no failure class");
+    assert!(ai.put_decision_outcome(&DecisionOutcome::new("unknown", 1, OutcomeStatus::Succeeded)).await.is_err());
+    // G-AC-6: a nonsense measurement is refused
+    let mut huge = DecisionOutcome::new("d-1", 2, OutcomeStatus::Succeeded);
+    huge.peak_vram_bytes = Some(u64::MAX);
+    assert!(ai.put_decision_outcome(&huge).await.is_err());
+
+    assert!(ai.review_decision("d-1", true, Reviewer::Check, "output-check", "looks fine").await.is_err(), "it failed");
+    huge.peak_vram_bytes = Some(1 << 30);
+    assert!(ai.put_decision_outcome(&huge).await.expect("second attempt"));
+    assert_eq!(ai.decision_outcomes("d-1").await.expect("outcomes"), vec![failed, huge]);
+    assert_eq!(ai.decision_state("d-1").await.expect("state"), Some(DecisionState::Closed));
+    ai.review_decision("d-1", true, Reviewer::Check, "output-check", "verified").await.expect("validate");
+    assert_eq!(ai.decision_state("d-1").await.expect("state"), Some(DecisionState::Validated));
+    ai.review_decision("d-1", false, Reviewer::Human, "istvan", "wrong output").await.expect("reject");
+    assert_eq!(ai.decision_state("d-1").await.expect("state"), Some(DecisionState::Rejected));
+
+    // G-AC-5: the database refuses to change or remove a row
+    let client = cfa4_store::ext::client(&store).await.expect("client");
+    for sql in [
+        "UPDATE ai.decision_outcome SET status = status",
+        "DELETE FROM ai.decision_outcome",
+        "UPDATE ai.decision_review SET reason = reason",
+        "DELETE FROM ai.decision_review",
+    ] {
+        assert!(client.batch_execute(sql).await.is_err(), "{sql}");
+    }
+}
+
+#[tokio::test]
+async fn a_lost_report_is_reconciled_from_the_task_once() {
+    use crate::{DecisionState, OutcomeStatus};
+
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let plan = execution_plan(1, "plan");
+    ai.record_decision(&plan, decision("old", "plan-1", 1, "first try"), &context("t-9")).await.expect("old");
+    ai.record_decision(&plan, decision("new", "plan-1", 2, "second try"), &context("t-9")).await.expect("new");
+    let client = cfa4_store::ext::client(&store).await.expect("client");
+    client
+        .batch_execute("INSERT INTO tasks.task (id, state, class_rank, priority, submitted_at, version, doc) VALUES ('t-9', 'queued', 0, 0, now(), 0, '{}')")
+        .await
+        .expect("task");
+    assert_eq!(ai.reconcile_decision_outcomes().await.expect("nothing ended"), 0);
+    client.batch_execute("UPDATE tasks.task SET state = 'running' WHERE id = 't-9'").await.expect("running");
+    assert_eq!(ai.decision_state("new").await.expect("state"), Some(DecisionState::Final));
+    client.batch_execute("UPDATE tasks.task SET state = 'failed' WHERE id = 't-9'").await.expect("failed");
+    assert_eq!(ai.reconcile_decision_outcomes().await.expect("reconcile"), 1);
+    assert_eq!(ai.reconcile_decision_outcomes().await.expect("again"), 0);
+    let outcomes = ai.decision_outcomes("new").await.expect("outcomes");
+    assert_eq!((outcomes[0].status, outcomes[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("UNREPORTED")));
+    assert!(ai.decision_outcomes("old").await.expect("outcomes").is_empty(), "the abandoned plan was never run");
+}
+
+#[tokio::test]
+async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let in_folder =
+        |name: &str| Artifact { role: Some("config".into()), shard_no: None, inspection: Some(serde_json::json!({"schema": 1})), ..artifact(SHA_A, name) };
+    let package = model(90, "test/sharded", vec![in_folder("a/config.json"), in_folder("b/config.json")]);
+    ai.put_model(&package).await.expect("two identical files");
+    let read = ai.model_by_key("test/sharded").await.expect("read").expect("there");
+    assert_eq!(read.model.artifacts, package.artifacts);
+
+    for bad in [
+        vec![in_folder("a/config.json"), in_folder("a/config.json")],
+        vec![in_folder("../config.json")],
+        vec![Artifact { role: Some("code".into()), ..in_folder("x.json") }],
+        vec![Artifact { shard_no: Some(-1), ..in_folder("x.json") }],
+        vec![Artifact { inspection: Some(serde_json::json!("x".repeat(70_000))), ..in_folder("x.json") }],
+    ] {
+        assert!(ai.put_model(&model(91, "test/bad", bad)).await.is_err());
+    }
+
+    let from = Lineage {
+        parent_key: "test/base".into(),
+        parent_package: Some(SHA_A.into()),
+        relation: "adapter_of".into(),
+        tool: "peft".into(),
+        tool_version: "1".into(),
+        params: serde_json::json!({"r": 8}),
+    };
+    assert!(ai.add_lineage("test/sharded", &from).await.expect("kept"));
+    assert!(ai.add_lineage("test/sharded", &from).await.expect("once"));
+    assert!(!ai.add_lineage("test/unknown", &from).await.expect("unknown model"));
+    assert!(ai.add_lineage("test/sharded", &Lineage { relation: "copied".into(), ..from.clone() }).await.is_err());
+    // the parent was never stored: the row names it all the same
+    assert_eq!(ai.lineage("test/sharded").await.expect("read"), vec![from]);
+
+    // v15 (G2) and v14 (LU-1) roll back cleanly; v13 (ST-3) cannot: the old key cannot hold two files with one hash.
+    assert_eq!(store.rollback("ai").await.expect("G2 down"), Some(15));
+    assert_eq!(store.rollback("ai").await.expect("LU-1 down"), Some(14));
+    let err = store.rollback("ai").await;
+    assert!(err.is_err(), "the old key cannot hold two files with one hash");
+    // the code reads the LU-1 columns: bring v14 and v15 back before reading
+    assert_eq!(store.migrate().await.expect("up again"), vec![("ai".to_owned(), 14), ("ai".to_owned(), 15)]);
+    assert_eq!(ai.model_by_key("test/sharded").await.expect("read").expect("there").model.artifacts.len(), 2);
+}
+
+fn gesture(actor: cfa4_workforce::ActorKind) -> cfa4_workforce::HumanDecision {
+    cfa4_workforce::HumanDecision {
+        actor,
+        decision: cfa4_workforce::HumanDecisionKind::Approved,
+        decided_by: "istvan".into(),
+        reason: "seen in two runs".into(),
+        decided_at: "2026-12-30T12:00:00Z".into(),
+        policy_version: "policy/1".into(),
+    }
+}
+
+#[tokio::test]
+async fn experience_warns_and_a_rule_lives_only_after_a_person_approved_it() {
+    use crate::{DecisionOutcome, OutcomeStatus, PolicyAction, PolicyState};
+    use cfa4_ai_runtime_api::GpuRuleContent;
+    use cfa4_workforce::ActorKind;
+
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let plan = execution_plan(1, "plan");
+    let chosen = |id: &str| {
+        let mut record = decision(id, "plan-1", 1, "see /home/someone/secret.bin token=abc");
+        for (key, value) in [("device_fingerprint", "nvidia:a4000"), ("driver_version", "1"), ("technology", "amperite@0.1"), ("precision", "fp16")] {
+            record.inputs.insert(key.into(), value.into());
+        }
+        record.inputs.insert("private_note".into(), "do not export".into());
+        record
+    };
+    for (id, peak) in [("d-1", 3_u64), ("d-2", 5)] {
+        ai.record_decision(&plan, chosen(id), &context("t-1")).await.expect("record");
+        let mut outcome = DecisionOutcome::new(id, 1, OutcomeStatus::Failed);
+        outcome.failure_class = Some("OUT_OF_MEMORY".into());
+        outcome.peak_vram_bytes = Some(peak);
+        outcome.estimated_vram_bytes = Some(2);
+        ai.put_decision_outcome(&outcome).await.expect("outcome");
+    }
+
+    // G-AC-7: every row names its decisions
+    let rows = ai.experience().await.expect("experience");
+    assert_eq!(rows.len(), 1);
+    assert_eq!((rows[0].runs, rows[0].failed, rows[0].max_peak_vram_bytes, rows[0].mean_vram_estimate_gap_bytes), (2, 2, Some(5), Some(2)));
+    let mut ids = rows[0].decision_ids.clone();
+    ids.sort();
+    assert_eq!(ids, ["d-1", "d-2"]);
+    let third = ai.record_decision(&plan, chosen("d-3"), &context("t-1")).await.expect("third");
+    assert_eq!(ai.experience_warnings(&third).await.expect("warnings"), ["this combination failed in 2 of 2 earlier runs: OUT_OF_MEMORY"]);
+
+    // G-AC-8 and G-AC-9: experience and a proposal change nothing
+    let content = GpuRuleContent::VramMargin { device_fingerprint: "nvidia:a4000".into(), margin_bytes: 1 << 30 };
+    assert!(ai.propose_policy("p-1", &content, &["nope".into()], "agent").await.is_err());
+    assert!(ai.propose_policy("p-1", &content, &[], "agent").await.is_err());
+    ai.propose_policy("p-1", &content, &["d-1".into(), "d-2".into()], "agent").await.expect("propose");
+    assert_eq!(ai.approved_gpu_rules().await.expect("rules"), cfa4_ai_runtime_api::GpuRuleSet::default());
+    for actor in [ActorKind::Agent, ActorKind::Mcp, ActorKind::Cli, ActorKind::Automation, ActorKind::Model, ActorKind::Provider] {
+        assert!(ai.decide_policy("p-1", PolicyAction::Approve, &gesture(actor)).await.is_err(), "{actor:?}");
+    }
+    let human = gesture(ActorKind::Human);
+    assert!(ai.decide_policy("p-1", PolicyAction::Revoke, &human).await.is_err(), "not approved yet");
+    let approved = ai.decide_policy("p-1", PolicyAction::Approve, &human).await.expect("approve");
+    assert!(ai.decide_policy("p-1", PolicyAction::Reject, &human).await.is_err());
+    let rules = ai.approved_gpu_rules().await.expect("rules");
+    assert_eq!((rules.version, rules.rules.len()), (approved, 1));
+
+    ai.propose_policy("p-2", &content, &["d-1".into()], "agent").await.expect("second");
+    let folder = std::env::temp_dir().join(format!("cfa4-gpu-export-{}-{approved}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("folder");
+    // G-AC-11
+    let summary = ai.export_gpu_decisions(&folder, &[]).await.expect("export");
+    assert_eq!((summary.decisions, summary.outcomes, summary.experiences, summary.rules), (3, 2, 1, 2));
+    assert!(ai.export_gpu_decisions(&folder, &[]).await.is_err(), "an export never overwrites");
+    let root = folder.join("GPU-AGENT-DECISIONS");
+    let read = |file: &str| std::fs::read_to_string(root.join(file)).expect("file");
+    let decisions = read("decisions/pending/decisions.jsonl");
+    for private in ["/home/", "token=abc", "private_note", "do not export"] {
+        assert!(!decisions.contains(private), "{private}");
+    }
+    let schema: serde_json::Value = serde_json::from_str(&read("registry/decision-schema.json")).expect("schema");
+    for line in decisions.lines() {
+        let value: serde_json::Value = serde_json::from_str(line).expect("json");
+        let object = value.as_object().expect("object");
+        for key in schema["required"].as_array().expect("required") {
+            assert!(object.contains_key(key.as_str().expect("name")), "{key}");
+        }
+        assert!(object.keys().all(|key| schema["properties"].get(key).is_some()));
+    }
+    serde_json::from_str::<serde_json::Value>(&read("registry/gpu-capability-schema.json")).expect("schema");
+    assert!(read("policies/gpu-allocation/rules.jsonl").contains("p-1"));
+    assert!(read("learning/candidate-rules/candidates.jsonl").contains("p-2"));
+    let _ = std::fs::remove_dir_all(&folder);
+
+    let revoked = ai.decide_policy("p-1", PolicyAction::Revoke, &human).await.expect("revoke");
+    let rules = ai.approved_gpu_rules().await.expect("rules");
+    assert_eq!((rules.version, rules.rules.len()), (revoked, 0));
+    assert_eq!(ai.policy_candidate("p-1").await.expect("read").map(|p| p.state), Some(PolicyState::Revoked));
+
+    let client = cfa4_store::ext::client(&store).await.expect("client");
+    for sql in ["UPDATE ai.policy_event SET state = state", "DELETE FROM ai.policy_candidate"] {
+        assert!(client.batch_execute(sql).await.is_err(), "{sql}");
+    }
 }

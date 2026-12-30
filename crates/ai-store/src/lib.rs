@@ -1,4 +1,7 @@
-//! The `ai` schema (PG-3): AI jobs, the model registry and the licence acceptances.
+//! The `ai` schema (PG-3): AI jobs, the model registry, the licence acceptances and the
+//! Capability and Technology Registry (`technology_manifest`, `validation_evidence`,
+//! `compatibility_matrix` — plan §2.4, F2; evidence is bound to concrete
+//! version/build/device/driver/runtime/model contexts and never auto-selects without L6 approval).
 //!
 //! CFA4 never ships models. The registry only records what the user downloaded: the SHA-256 of
 //! the files of a model (each with its SHA-256), which of the user's stores holds them, the four licence parts, and the user's one-time acceptance of the
@@ -15,12 +18,26 @@ use tokio_postgres::Row;
 use cfa4_store::ext::{check_sha256, check_text, check_uuid};
 use cfa4_store::{Store, StoreError};
 
+mod engine_cache;
+pub use engine_cache::{
+    DEFAULT_ENGINE_CACHE_LIMIT_BYTES, EngineCacheEntry, EngineCacheKeyInput, NewEngineCacheEntry, prepare_engine_cache_dir, verify_engine_artifact,
+};
+mod outcome;
+pub use outcome::{Confidence, DecisionContext, DecisionOutcome, DecisionState, OutcomeStatus, Reviewer};
+mod experience;
+mod export;
+mod policy;
+pub use experience::Experience;
+pub use export::ExportSummary;
+pub use policy::{PolicyAction, PolicyCandidate, PolicyState};
+mod technology;
+
 /// A route decision larger than this is refused (hostile input).
 const MAX_ROUTE_BYTES: usize = 64 * 1024;
 /// At most this many rows come back from a list.
 const MAX_ROWS: i64 = 1_000;
 /// A model has at most this many files.
-const MAX_ARTIFACTS: usize = 64;
+const MAX_ARTIFACTS: usize = cfa4_ai_models::record::MAX_ARTIFACTS;
 /// A journalled step or audit event is at most this large (hostile input).
 const MAX_DOC_BYTES: usize = 1024 * 1024;
 
@@ -177,6 +194,30 @@ pub struct Artifact {
     pub size_bytes: i64,
     pub precision: Option<String>,
     pub quantization: Option<String>,
+    /// `weights`, `index`, `config`, `tokenizer`, `adapter` or `other_data`; `None` when not recorded.
+    #[serde(default)]
+    pub role: Option<String>,
+    /// The number of a shard, from 0.
+    #[serde(default)]
+    pub shard_no: Option<i32>,
+    /// What the inspection of the file read (at most 64 KiB), with its own schema version.
+    #[serde(default)]
+    pub inspection: Option<Value>,
+}
+
+/// What one model was made from (`ai.model_lineage`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Lineage {
+    /// The parent's model key; it stays when the parent is removed.
+    pub parent_key: String,
+    /// The package id of the parent (the manifest digest or the single file's hash).
+    pub parent_package: Option<String>,
+    /// `adapter_of`, `converted_from`, `merged_from` or `quantized_from`.
+    pub relation: String,
+    pub tool: String,
+    pub tool_version: String,
+    pub params: Value,
 }
 
 /// A model revision (the registry row; its files are `artifacts`).
@@ -194,6 +235,11 @@ pub struct NewModel {
     pub license: ModelLicense,
     pub vram_mib: Option<i64>,
     pub ram_mib: Option<i64>,
+    /// The claimed behaviour (one of [`BEHAVIOURS`]); `None`: the source says nothing.
+    pub behaviour: Option<String>,
+    /// Who claims it: `publisher` or `user`.
+    pub behaviour_source: Option<String>,
+    pub base_model: Option<String>,
     /// One of [`MODEL_STATES`].
     pub state: String,
     pub artifacts: Vec<Artifact>,
@@ -217,6 +263,17 @@ pub struct ModelEvent {
     pub to_state: String,
     pub reason: String,
     pub at: i64,
+}
+
+fn event_from(r: &Row) -> Result<ModelEvent, StoreError> {
+    let get = |e: tokio_postgres::Error| StoreError::Query { detail: e.to_string() };
+    Ok(ModelEvent {
+        key: r.try_get("model_key").map_err(get)?,
+        from_state: r.try_get("from_state").map_err(get)?,
+        to_state: r.try_get("to_state").map_err(get)?,
+        reason: r.try_get("reason").map_err(get)?,
+        at: r.try_get("at").map_err(get)?,
+    })
 }
 
 /// The longest stored model key: a 128-character id, `@`, a 128-character revision.
@@ -359,9 +416,13 @@ pub struct AiStore {
 
 const JOB_COLS: &str = "id::text AS id, task_id, capability, implementation, route_decision, preview_project_version, apply_project_version, \
      (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
+/// The claimed behaviour values (`cfa4_ai_models::Behaviour`).
+pub const BEHAVIOURS: [&str; 4] = ["unknown", "standard", "low_restriction", "refusal_modified"];
 const MODEL_COLS: &str = "id::text AS id, model_key, family, revision, source_url, source_trust, source_status, license_weights, license_dataset, license_code, \
-     license_dependencies, vram_mib, ram_mib, state, (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
-const ARTIFACT_COLS: &str = "sha256, file_name, format, size_bytes, precision, quantization";
+     license_dependencies, vram_mib, ram_mib, behaviour, behaviour_source, base_model, state, (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
+const ARTIFACT_COLS: &str = "sha256, file_name, format, size_bytes, precision, quantization, role, shard_no, inspection";
+const MAX_INSPECTION_BYTES: usize = 64 * 1024;
+const ROLES: [&str; 6] = ["weights", "index", "config", "tokenizer", "adapter", "other_data"];
 const STORE_COLS: &str = "id::text AS id, root, label, (extract(epoch from created_at) * 1000)::bigint AS created_ms";
 const ACCEPT_COLS: &str =
     "id::text AS id, implementation, weight_sha256, project_ref, (extract(epoch from accepted_at) * 1000)::bigint AS accepted_ms, commercial_warning";
@@ -442,6 +503,9 @@ fn artifact_from(id: &str, row: &Row) -> Result<Artifact, StoreError> {
         size_bytes: row.try_get("size_bytes").map_err(get)?,
         precision: row.try_get("precision").map_err(get)?,
         quantization: row.try_get("quantization").map_err(get)?,
+        role: row.try_get("role").map_err(get)?,
+        shard_no: row.try_get("shard_no").map_err(get)?,
+        inspection: row.try_get("inspection").map_err(get)?,
     })
 }
 
@@ -465,6 +529,9 @@ fn model_from(row: &Row) -> Result<Model, StoreError> {
             },
             vram_mib: row.try_get("vram_mib").map_err(get)?,
             ram_mib: row.try_get("ram_mib").map_err(get)?,
+            behaviour: row.try_get("behaviour").map_err(get)?,
+            behaviour_source: row.try_get("behaviour_source").map_err(get)?,
+            base_model: row.try_get("base_model").map_err(get)?,
             state: row.try_get("state").map_err(get)?,
             artifacts: Vec::new(),
             id: id.clone(),
@@ -807,12 +874,39 @@ impl AiStore {
                 return Err(StoreError::Query { detail: "memory needs must not be negative".into() });
             }
         }
+        if let Some(v) = &new.behaviour {
+            one_of("behaviour", v, &BEHAVIOURS)?;
+        }
+        if let Some(v) = &new.behaviour_source {
+            one_of("behaviour source", v, &["publisher", "user"])?;
+        }
+        if let Some(v) = &new.base_model {
+            check_text("base model", v, 1, 128)?;
+        }
         if new.artifacts.is_empty() || new.artifacts.len() > MAX_ARTIFACTS {
             return Err(StoreError::Query { detail: format!("a model needs 1..={MAX_ARTIFACTS} files") });
         }
+        let mut names = std::collections::BTreeSet::new();
         for a in &new.artifacts {
             check_sha256("artifact sha256", &a.sha256)?;
             check_text("file name", &a.file_name, 1, 255)?;
+            if !cfa4_ai_models::manifest::is_safe_path(&a.file_name) {
+                return Err(StoreError::Query { detail: "a file name must be a safe relative path".into() });
+            }
+            if !names.insert(a.file_name.as_str()) {
+                return Err(StoreError::Query { detail: "a file is listed twice".into() });
+            }
+            if let Some(role) = &a.role {
+                one_of("role", role, &ROLES)?;
+            }
+            if a.shard_no.is_some_and(|n| n < 0) {
+                return Err(StoreError::Query { detail: "a shard number must not be negative".into() });
+            }
+            if let Some(doc) = &a.inspection
+                && serde_json::to_vec(doc).map_err(cfa4_store::ext::query_error)?.len() > MAX_INSPECTION_BYTES
+            {
+                return Err(StoreError::Query { detail: format!("an inspection is larger than {MAX_INSPECTION_BYTES} bytes") });
+            }
             one_of("format", &a.format, &FORMATS)?;
             if a.size_bytes <= 0 {
                 return Err(StoreError::Query { detail: "file size must be positive".into() });
@@ -825,12 +919,24 @@ impl AiStore {
         let tx = client.transaction().await.map_err(cfa4_store::ext::postgres_error)?;
         let sql = format!(
             "INSERT INTO ai.model (id, model_key, family, revision, source_url, source_trust, source_status, license_weights, license_dataset, \
-             license_code, license_dependencies, vram_mib, ram_mib, state) VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
+             license_code, license_dependencies, vram_mib, ram_mib, state, behaviour, behaviour_source, base_model) \
+             VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) \
              ON CONFLICT (model_key) DO UPDATE SET family = EXCLUDED.family, revision = EXCLUDED.revision, source_url = EXCLUDED.source_url, \
              source_trust = EXCLUDED.source_trust, source_status = EXCLUDED.source_status, license_weights = EXCLUDED.license_weights, \
              license_dataset = EXCLUDED.license_dataset, license_code = EXCLUDED.license_code, license_dependencies = EXCLUDED.license_dependencies, \
-             vram_mib = EXCLUDED.vram_mib, ram_mib = EXCLUDED.ram_mib, state = EXCLUDED.state, updated_at = now() RETURNING {MODEL_COLS}"
+             vram_mib = EXCLUDED.vram_mib, ram_mib = EXCLUDED.ram_mib, state = EXCLUDED.state, updated_at = now(), \
+             behaviour = CASE WHEN ai.model.revision = EXCLUDED.revision THEN COALESCE(EXCLUDED.behaviour, ai.model.behaviour) ELSE EXCLUDED.behaviour END, \
+             behaviour_source = CASE WHEN ai.model.revision = EXCLUDED.revision THEN COALESCE(EXCLUDED.behaviour_source, ai.model.behaviour_source) ELSE EXCLUDED.behaviour_source END, \
+             base_model = CASE WHEN ai.model.revision = EXCLUDED.revision THEN COALESCE(EXCLUDED.base_model, ai.model.base_model) ELSE EXCLUDED.base_model END RETURNING {MODEL_COLS}"
         );
+        // the state before this write, so that the history holds the first record and every change
+        let before: Option<String> = tx
+            .query_opt("SELECT state FROM ai.model WHERE model_key = $1 FOR UPDATE", &[&new.key])
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?
+            .map(|r| r.try_get(0))
+            .transpose()
+            .map_err(|e| StoreError::Query { detail: e.to_string() })?;
         let row = tx
             .query_one(
                 &sql,
@@ -849,6 +955,9 @@ impl AiStore {
                     &new.vram_mib,
                     &new.ram_mib,
                     &new.state,
+                    &new.behaviour,
+                    &new.behaviour_source,
+                    &new.base_model,
                 ],
             )
             .await
@@ -857,12 +966,17 @@ impl AiStore {
         tx.execute("DELETE FROM ai.model_artifact WHERE model_id = $1::text::uuid", &[&model.model.id]).await.map_err(cfa4_store::ext::postgres_error)?;
         for a in &new.artifacts {
             tx.execute(
-                "INSERT INTO ai.model_artifact (model_id, sha256, file_name, format, size_bytes, precision, quantization) \
-                 VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7)",
-                &[&model.model.id, &a.sha256, &a.file_name, &a.format, &a.size_bytes, &a.precision, &a.quantization],
+                "INSERT INTO ai.model_artifact (model_id, sha256, file_name, format, size_bytes, precision, quantization, role, shard_no, inspection) \
+                 VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                &[&model.model.id, &a.sha256, &a.file_name, &a.format, &a.size_bytes, &a.precision, &a.quantization, &a.role, &a.shard_no, &a.inspection],
             )
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
+        }
+        if before.as_deref() != Some(new.state.as_str()) {
+            tx.execute("INSERT INTO ai.model_event (model_key, from_state, to_state, reason) VALUES ($1, $2, $3, '')", &[&new.key, &before, &new.state])
+                .await
+                .map_err(cfa4_store::ext::postgres_error)?;
         }
         tx.commit().await.map_err(cfa4_store::ext::postgres_error)?;
         model.model.artifacts = new.artifacts.clone();
@@ -915,6 +1029,27 @@ impl AiStore {
         self.with_artifacts(&rows).await
     }
 
+    /// Records who says how a model revision behaves. `Ok(false)`: no such model.
+    pub async fn set_model_behaviour(&self, id: &str, revision: &str, behaviour: &str, source: &str, base_model: Option<&str>) -> Result<bool, StoreError> {
+        check_text("model id", id, 1, 128)?;
+        check_text("revision", revision, 0, 128)?;
+        one_of("behaviour", behaviour, &BEHAVIOURS)?;
+        one_of("behaviour source", source, &["publisher", "user"])?;
+        if let Some(v) = base_model {
+            check_text("base model", v, 1, 128)?;
+        }
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let changed = client
+            .execute(
+                "UPDATE ai.model SET behaviour = $3, behaviour_source = $4, base_model = $5, updated_at = now() \
+                 WHERE (model_key = $1::text OR left(model_key, length($1::text) + 1) = $1::text || '@') AND revision = $2",
+                &[&id, &revision, &behaviour, &source, &base_model],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(changed > 0)
+    }
+
     /// Adds a model **revision** as its own row: the key becomes `<id>@<revision>` ([`store_key`]),
     /// so a new revision does not overwrite the older one (plan 1.6, 6g.2). `new.key` is the model
     /// id and must not hold `@`.
@@ -961,6 +1096,109 @@ impl AiStore {
         Ok(true)
     }
 
+    /// Keep what a model was made from; the same parent and relation is written once. `false`:
+    /// unknown model.
+    pub async fn add_lineage(&self, key: &str, from: &Lineage) -> Result<bool, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        check_text("parent key", &from.parent_key, 1, MAX_MODEL_KEY)?;
+        if let Some(package) = &from.parent_package {
+            check_sha256("parent package", package)?;
+        }
+        one_of("relation", &from.relation, &["adapter_of", "converted_from", "merged_from", "quantized_from"])?;
+        check_text("tool", &from.tool, 0, 128)?;
+        check_text("tool version", &from.tool_version, 0, 128)?;
+        if serde_json::to_vec(&from.params).map_err(cfa4_store::ext::query_error)?.len() > MAX_INSPECTION_BYTES {
+            return Err(StoreError::Query { detail: format!("lineage parameters are larger than {MAX_INSPECTION_BYTES} bytes") });
+        }
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let known = client.query_opt("SELECT 1 FROM ai.model WHERE model_key = $1", &[&key]).await.map_err(cfa4_store::ext::postgres_error)?;
+        if known.is_none() {
+            return Ok(false);
+        }
+        client
+            .execute(
+                "INSERT INTO ai.model_lineage (model_id, parent_key, parent_package, relation, tool, tool_version, params) \
+                 SELECT id, $2, $3, $4, $5, $6, $7 FROM ai.model WHERE model_key = $1 ON CONFLICT (model_id, parent_key, relation) DO NOTHING",
+                &[&key, &from.parent_key, &from.parent_package, &from.relation, &from.tool, &from.tool_version, &from.params],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(true)
+    }
+
+    /// What a model was made from, oldest first (at most 1000).
+    pub async fn lineage(&self, key: &str) -> Result<Vec<Lineage>, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT l.parent_key, l.parent_package, l.relation, l.tool, l.tool_version, l.params FROM ai.model_lineage l \
+                 JOIN ai.model m ON m.id = l.model_id WHERE m.model_key = $1 ORDER BY l.id LIMIT $2",
+                &[&key, &MAX_ROWS],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        let get = cfa4_store::ext::postgres_error;
+        rows.iter()
+            .map(|r| {
+                Ok(Lineage {
+                    parent_key: r.try_get(0).map_err(get)?,
+                    parent_package: r.try_get(1).map_err(get)?,
+                    relation: r.try_get(2).map_err(get)?,
+                    tool: r.try_get(3).map_err(get)?,
+                    tool_version: r.try_get(4).map_err(get)?,
+                    params: r.try_get(5).map_err(get)?,
+                })
+            })
+            .collect()
+    }
+
+    /// Keep what one check of a model's file found. `false`: unknown model.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn add_verification(
+        &self,
+        key: &str,
+        sha256: &str,
+        kind: &str,
+        result: &str,
+        claimed: Option<&str>,
+        measured: Option<&str>,
+        detail: &str,
+    ) -> Result<bool, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        check_sha256("verification sha256", sha256)?;
+        one_of("check kind", kind, &["hash", "format", "manifest", "license", "compatibility"])?;
+        one_of("check result", result, &["pass", "fail", "unknown"])?;
+        for v in [claimed, measured].into_iter().flatten() {
+            check_text("check value", v, 0, 4096)?;
+        }
+        check_text("check detail", detail, 0, 4096)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let n = client
+            .execute(
+                "INSERT INTO ai.verification (model_id, sha256, kind, result, claimed, measured, detail) \
+                 SELECT id, $2, $3, $4, left($5, 1024), left($6, 1024), left($7, 1024) FROM ai.model WHERE model_key = $1",
+                &[&key, &sha256, &kind, &result, &claimed, &measured, &detail],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(n == 1)
+    }
+
+    /// The `(kind, result)` of every kept check of a model key, oldest first (at most 1000).
+    pub async fn verifications(&self, key: &str) -> Result<Vec<(String, String)>, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT v.kind, v.result FROM ai.verification v JOIN ai.model m ON m.id = v.model_id WHERE m.model_key = $1 ORDER BY v.id LIMIT $2",
+                &[&key, &MAX_ROWS],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter().map(|r| Ok((r.try_get(0).map_err(cfa4_store::ext::postgres_error)?, r.try_get(1).map_err(cfa4_store::ext::postgres_error)?))).collect()
+    }
+
     /// The state history of a model key, oldest first (at most 1000).
     pub async fn model_events(&self, key: &str) -> Result<Vec<ModelEvent>, StoreError> {
         check_text("model key", key, 1, MAX_MODEL_KEY)?;
@@ -972,18 +1210,7 @@ impl AiStore {
             )
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
-        let get = |e: tokio_postgres::Error| StoreError::Query { detail: e.to_string() };
-        rows.iter()
-            .map(|r| {
-                Ok(ModelEvent {
-                    key: r.try_get("model_key").map_err(get)?,
-                    from_state: r.try_get("from_state").map_err(get)?,
-                    to_state: r.try_get("to_state").map_err(get)?,
-                    reason: r.try_get("reason").map_err(get)?,
-                    at: r.try_get("at").map_err(get)?,
-                })
-            })
-            .collect()
+        rows.iter().map(event_from).collect()
     }
 
     /// Change the state of a known model. `false`: unknown model.
@@ -1389,6 +1616,8 @@ impl AiStore {
         Ok(n == 1)
     }
 }
+
+mod plan;
 
 #[cfg(test)]
 mod tests;

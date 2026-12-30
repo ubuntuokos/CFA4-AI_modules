@@ -5173,6 +5173,7 @@ export.summary	Low	laag
 	Release Skill from Quarantine	Skill uit quarantaine halen
 	Scan Skill for Security Issues	Skill scannen op beveiligingsproblemen
 	Skill Report	Skillrapport
+	Skill State	Skillstatus
 	Validate Skill	Skill valideren
 	Camera AI Intelligence	Camera-AI-intelligentie
 	Camera AI Intelligence…	Camera-AI-intelligentie…
@@ -5326,3 +5327,129 @@ skills.error	SKILL_UNKNOWN_ID	Er is geen skill met deze id in het register.
 	Highlight Level	Hooglichten: Niveau
 	Highlight Softness	Hooglichten: Zachtheid
 	Maintain Audio Pitch	Toonhoogte van audio behouden
+	Licences waiting for acceptance	Licenties die op acceptatie wachten
+	These details come from the download request. CFA4 has not verified them.	Deze gegevens komen uit het downloadverzoek. CFA4 heeft ze niet gecontroleerd.
+	I accept	Ik ga akkoord
+	Accept the terms of {model}?	Akkoord gaan met de voorwaarden van {model}?
+	Accepted. Send the download request again.	Geaccepteerd. Stuur het downloadverzoek opnieuw.
+	Weights	Gewichten
+	Dataset	Gegevensset
+	Code	Code
+	Dependencies	Afhankelijkheden
+	Files	Bestanden
+	Imported	Geïmporteerd
+	Validated	Gevalideerd
+	Reviewed	Beoordeeld
+	Review queue	Beoordelingswachtrij
+	Approved	Goedgekeurd
+	Released	Vrijgegeven
+	Skill Manager	Skillbeheer
+	Import File…	Bestand importeren…
+	Import Folder…	Map importeren…
+	Finding	Bevinding
+	Harness	Harness
+	Uninstall…	Verwijderen van installatie…
+	Overview	Overzicht
+	Installs	Installaties
+	Scan	Scannen
+	Evaluate gate	Kwaliteitspoort beoordelen
+	Deactivate	Deactiveren
+	Quarantine…	In quarantaine…
+	Activate…	Activeren…
+	Release…	Vrijgeven…
+	Release this skill from quarantine?	Deze skill uit quarantaine vrijgeven?
+	Delete this skill and its reports? This cannot be undone.	Deze skill en de rapporten verwijderen? Dit kan niet ongedaan worden gemaakt.
+	Working…	Bezig…
+	No skills. Import a skill file or folder.	Geen skills. Importeer een skillbestand of -map.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Het rapport toont de skill zoals die was bij het maken ervan; het beoordelen van de kwaliteitspoort maakt een nieuw rapport.
+	Changes since the previous version:	Wijzigingen ten opzichte van de vorige versie:
+	Allowed tools	Toegestane hulpmiddelen
+	Reason for quarantine:	Reden voor quarantaine:
+	The gate did not pass. Give the reason for overriding it:	De kwaliteitspoort is niet gehaald. Geef de reden om dit te negeren:
+	Activate this skill?	Deze skill activeren?
+	User folder	Gebruikersmap
+	Project folder	Projectmap
+	Install for Claude Code into:	Installeren voor Claude Code in:
+	Skill Manager…	Skillbeheer…
+skills.error	INSTALL_NOT_APPROVED	De skill heeft de kwaliteitspoort niet gehaald en kan niet worden geïnstalleerd.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Deze harness heeft geen getest installatiepad; alleen de skillmap van Claude Code wordt ondersteund.
+skills.error	INSTALL_EXISTS	Er is al een skill met die naam geïnstalleerd; die wordt alleen op uitdrukkelijk verzoek overschreven.
+skills.error	INSTALL_PATH_ESCAPE	Het installatiedoel zou buiten de toegestane skillmap vallen.
+skills.error	INSTALL_HASH_MISMATCH	De inhoud wijkt af van de gecontroleerde toestand, de bewerking is gestopt.
+skills.error	UNINSTALL_NOT_OURS	CFA4 heeft deze skill niet geïnstalleerd en verwijdert hem daarom niet.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Een geïnstalleerde kopie is blijven staan omdat die is gewijzigd of niet kan worden verwijderd. Controleer handmatig.
+skills.error	SKILL_STILL_INSTALLED	De skill is nog geïnstalleerd en kan niet worden gewist. Verwijder de installatie, deactiveer of zet in quarantaine.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Proefrun: skill {name} zou in {target} worden geïnstalleerd ({count} bestanden, {bytes} bytes). Er is niets geschreven.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Proefrun: er staat al een skill in {target}; die wordt alleen op uitdrukkelijk verzoek vervangen.
+skills.install	Install the skill {name} into {target}?	Skill {name} in {target} installeren?
+skills.install	Installed the skill {name} into {target}.	Skill {name} geïnstalleerd in {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Proefrun: skill {name} zou uit {target} worden verwijderd. Er is niets geschreven.
+skills.install	Remove the skill {name} from {target}?	Skill {name} uit {target} verwijderen?
+skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd uit {target}.
+	Exact name	Exacte naam
+	Quality gate	Kwaliteitspoort
+	Policy version	Beleidsversie
+	Origin	Herkomst
+	Coverage	Dekking
+	New executables	Nieuwe uitvoerbare bestanden
+	Import a model file	Een modelbestand importeren
+	File:	Bestand:
+	Store:	Opslag:
+	Model id:	Model-ID:
+	Revision:	Revisie:
+	Family:	Familie:
+	Source URL:	Bron-URL:
+	Capability:	Vaardigheid:
+	Expected SHA-256 (optional):	Verwachte SHA-256 (optioneel):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	De bron-URL is wat u opgeeft: het model wordt als niet geverifieerd vastgelegd. Een leeg licentieveld betekent onbekend.
+	Import file	Bestand importeren
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Vul eerst bestand, opslag, ID, revisie, familie, bron-URL en vaardigheid in.
+	Copying and checking the file…	Het bestand wordt gekopieerd en gecontroleerd…
+	Already in the store.	Staat al in de opslag.
+	Quarantined: {why}	In quarantaine: {why}
+	Refused: {why}	Geweigerd: {why}
+	Import failed: {why}	Importeren mislukt: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Niet opgegeven
+	Less restrictive	Minder beperkend
+	Refusals modified	Weigeringen aangepast
+	Behaviour: {behaviour}	Gedrag: {behaviour}
+	Stated by: {source}	Opgegeven door: {source}
+	Base model: {model}	Basismodel: {model}
+	the publisher	de uitgever
+	you	u
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Dit model wordt omschreven als minder beperkend, of het weigeringsgedrag is aangepast. Het kan makkelijker instructies volgen die in media of documenten verborgen zijn.
+	Use for this capability	Gebruiken voor deze mogelijkheid
+	Set the behaviour	Gedrag vastleggen
+	The model was chosen for {capability}.	Het model is gekozen voor {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 biedt geen modellen, voorinstellingen of werkstromen aan voor seksuele beelden van minderjarigen, het uitkleden van echte personen of intieme deepfakes zonder toestemming. De stem of beeltenis van een echt persoon mag alleen met diens toestemming worden gekopieerd.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 kan de gewichten van een geïmporteerd bestand niet onderzoeken en filtert niet wat een lokaal model produceert. U bent verantwoordelijk voor het gebruik en de licentievoorwaarden.
+	Not saved automatically: use Save to review what would be lost.	Niet automatisch opgeslagen: gebruik Opslaan om te zien wat er verloren zou gaan.
+	Title:	Titel:
+	Version:	Versie:
+	Kind	Soort
+	Lyrics:	Songtekst:
+	Story	Verhaal
+	Open…	Openen…
+	Add…	Toevoegen…
+	Conversion failed: {why}	Conversie mislukt: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensors geconverteerd. Controleer de velden en installeer dan het resultaat.
+	Written separately (shared before): {names}	Apart weggeschreven (eerder gedeeld): {names}
+	Left out: {names}	Weggelaten: {names}
+	Convert pickle to safetensors	Pickle naar safetensors converteren
+	Install converted model	Geconverteerd model installeren
+	Discard converted file	Geconverteerd bestand weggooien
+	Choose the file and the store first.	Kies eerst het bestand en de opslag.
+	Scanning and converting the file…	Bestand wordt gescand en geconverteerd…
+	Keep the original file {path}?	Het originele bestand {path} bewaren?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Vul eerst id, revisie, familie, bron-URL en mogelijkheid in.
+	Converted file discarded.	Geconverteerd bestand weggegooid.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Een skill is onbetrouwbare tekst en code. CFA4 voert hem nooit uit. Deze beslissing is helemaal van jou en wordt in het auditlogboek vastgelegd.
+	Inner traits	Innerlijke eigenschappen
+	Motivation	Motivatie
+	Goals	Doelen
+	Conflicts	Conflicten
+	Character arc	Karakterontwikkeling
+	Dialogue style	Dialoogstijl
+	Historical background	Historische achtergrond
+	Environment	Omgeving

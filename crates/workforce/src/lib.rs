@@ -33,6 +33,7 @@ pub mod ports;
 pub mod registry;
 pub mod retry;
 pub mod router;
+pub mod run;
 pub mod scan;
 pub mod snapshot;
 pub mod state;
@@ -42,7 +43,7 @@ pub use capability::{CAPABILITY_MAP, canonical_capability_id, is_mapped_capabili
 pub use condition::{ALLOWED_OPERATORS, Condition};
 pub use decision::{
     AutoPolicyRule, DECISION_KIND, DecisionRecord, ExclusionRecord, FallbackTrace, HardFilterStage, ProposalDifference, RankedAlternative, RoutingMode,
-    RoutingOutcome, SelectedRef, SpecialistProposal, UserOverrideRecord, UserOverrideRequest,
+    RoutingOutcome, SelectedRef, SkillBasis, SpecialistProposal, UserOverrideRecord, UserOverrideRequest,
 };
 pub use digest::{digest_of, idempotency_key, sha256_hex, verify_digest};
 pub use director::{
@@ -60,12 +61,16 @@ pub use ports::{
     AiJobDelegationPort, DelegatedAiJobRequest, DelegatedTaskRequest, DelegationAck, DelegationStatus, DirectorPorts, HumanApprovalPort, HumanGateRequest,
     MAX_HANDOFF_DEPTH, TaskDelegationPort,
 };
-pub use registry::{EvidenceState, Health, ROLE_KIND, ResourceProfile, WorkforceRegistry, WorkforceRoleManifest};
+pub use registry::{EvidenceState, Health, ROLE_KIND, ResourceProfile, RoleSkill, WorkforceRegistry, WorkforceRoleManifest, is_full_sha256};
 pub use retry::{OperationType, RetryRequest, RetryRule, admit_retry, retry_rule};
 pub use router::{CompetencyRouter, POLICY_VERSION, RoutingPolicy, RoutingRequest, WEIGHT_LATENCY, WEIGHT_LOAD, WEIGHT_PERFORMANCE, WEIGHT_SUCCESS};
+pub use run::{
+    ChildRef, FailureClass, FallbackProfile, Hold, MAX_SUBWORKFLOW_DEPTH, RETRY_BASE_MS, RETRY_MAX_MS, RUN_PROFILE_KIND, RUN_STATE_SCHEMA, RetryAllowance,
+    RunProfile, RunStateDocument, StartPolicy, StepProfile, retry_delay_ms,
+};
 pub use snapshot::{
     AdmissionDecision, ComputePath, ModelEligibility, PLATFORM_TARGET, PlatformSnapshot, QualityProfile, RoutingCandidate, RuntimeSnapshot, SecuritySnapshot,
-    SkillState, SoftMetrics,
+    SkillProjection, SkillState, SoftMetrics,
 };
 pub use state::{SubtaskState, WaitReason, WorkPlanInstance, WorkPlanState, WorkPlanStateKind};
 pub use workplan::{

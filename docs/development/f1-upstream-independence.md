@@ -11,7 +11,7 @@ original authorship of the inherited code.
 | Property | CFA4 |
 |---|---|
 | Repository | https://github.com/CFA4-video-editor/CinemaFundArchitecture4 |
-| Desktop/Flatpak/AppStream ID | `io.github.ubuntuokos.cfa4` |
+| Desktop/AppStream ID | `io.github.ubuntuokos.cfa4` |
 | Package name | `cfa4` |
 | Installed app binary | `cfa4` (temporarily built from existing Rust `cfa4` target) |
 | Installed command tool | `cfa4-cli` (temporarily built from `cfa4-cli`) |
@@ -21,7 +21,7 @@ original authorship of the inherited code.
 | Native source / engine | Rust/Cargo, original crate names retained for compatibility |
 | Upstream credits | MIT/Apache-2.0/NOTICE and per-asset attribution retained |
 
-The Linux desktop entry, AppStream metadata, Flatpak source/bundle manifests,
+The Linux desktop entry, AppStream metadata,
 deb manifest and installation scripts (CFA4 ships no RPM) use the CFA4 application identity.
 The application icon is the emblem of the CFA4 logo supplied by the project owner
 (`assets/cfa4/cfa4-official-logo.png`, 2026-10-25), in every hicolor size under `assets/cfa4/hicolor`

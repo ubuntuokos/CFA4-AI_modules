@@ -1,6 +1,6 @@
 //! Agent skills as engine commands (SKILLEVALUATOR P1; P-terv 4. pont, P-Q1/P-Q3).
 //!
-//! Thirteen `skill.*` commands (the two `skill.harness.*` ones are P4b). `skill.list` and `skill.report` read the file registry directly
+//! Fourteen `skill.*` commands (the two `skill.harness.*` ones are P4b). `skill.list`, `skill.report` and `skill.state` read the file registry directly
 //! (`cfa4-skills`), so they work without Python; the rest call the `cfa4_devtools.skillqa` entry
 //! point through the bounded runner. The policy and the gate logic live in the Python entry point
 //! only; the audit event of every changing verb is written there and fails closed
@@ -253,6 +253,13 @@ fn list(_: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"skills": rows, "count": rows.len()}))
 }
 
+/// The router's read-only view of one skill (`cfa4.skillqa.state/1`, ORCHESTRATION SK-O5). It takes the full
+/// `input_sha256` only, so a consumer pins the content; it writes nothing.
+fn state(_: &mut Session, p: &Value) -> Result<Value> {
+    let id = text("skill.state", p, "id", true)?.unwrap_or_default();
+    cfa4_skills::state::skill_state(&root()?, id).map(|v| v.to_json()).map_err(|e| fail(&e))
+}
+
 fn query(id: &'static str, label: &'static str, params: &'static str, run: crate::commands::Run) -> CommandSpec {
     CommandSpec { id, label, menu: &[], shortcut: None, params, enabled: always, run, journal: false }
 }
@@ -283,6 +290,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             harness_uninstall,
         ),
         query("skill.report", "Skill Report", r#"{"id":str,"format":"json|md"?}"#, report),
+        query("skill.state", "Skill State", r#"{"id":str}"#, state),
         query("skill.list", "List Skills", r#"{"state":str?,"gate":"PASS|WARN|REVIEW|BLOCK"?,"text":str?}"#, list),
     ]
 }
@@ -296,13 +304,13 @@ mod tests {
     }
 
     #[test]
-    fn thirteen_commands_with_unique_ids() {
+    fn fourteen_commands_with_unique_ids() {
         let c = commands();
-        assert_eq!(c.len(), 13);
+        assert_eq!(c.len(), 14);
         let mut ids: Vec<_> = c.iter().map(|s| s.id).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 13);
+        assert_eq!(ids.len(), 14);
         assert!(c.iter().all(|s| s.id.starts_with("skill.") && !s.journal && s.menu.is_empty()));
     }
 
@@ -310,6 +318,21 @@ mod tests {
     fn registered_in_the_engine() {
         for id in ["skill.import", "skill.activate", "skill.release", "skill.delete", "skill.list"] {
             assert!(crate::commands::find(id).is_some(), "{id}");
+        }
+    }
+
+    #[test]
+    fn state_takes_a_full_id_and_is_open_to_agents() {
+        let mut s = Session::default();
+        for bad_id in ["deadbeef", "../x"] {
+            let e = s.execute("skill.state", json!({"id": bad_id})).unwrap_err();
+            assert!(code_of(&e).contains("SKILL_INVALID_ID"), "{e}");
+        }
+        assert!(s.execute("skill.state", json!({})).is_err());
+        // an unknown skill is a view that fails closed, not an error (the registry root comes from the environment)
+        if let Ok(v) = s.execute("skill.state", json!({"id": "0".repeat(64)})) {
+            assert_eq!(v["state"], "QUARANTINED");
+            assert_eq!(v["problem"], "SKILL_NOT_FOUND");
         }
     }
 
@@ -345,7 +368,7 @@ mod tests {
         assert!(harness_install(&mut s, &json!({"id": "deadbeef", "dry_run": "no"})).is_err());
     }
 
-    /// The four commands that widen or erase what an agent may load (editor ADR 0017, amendment 1).
+    /// The four commands that widen or erase what an agent may load (editor ADR 0026, amendment 1).
     const HUMAN: [&str; 4] = ["skill.activate", "skill.release", "skill.delete", "skill.harness.install"];
 
     #[test]
@@ -354,7 +377,10 @@ mod tests {
         for id in HUMAN {
             // refused before any parameter, registry or process is looked at
             let e = s.execute(id, json!({"id": "deadbeef", "confirm": true, "actor": "os_user"})).unwrap_err();
-            assert!(matches!(&e, EngineError::HumanOnly(c) if c == id), "{id}: {e}");
+            // by message, not by variant: the editor's copy of this file has its own error name for the refusal
+            let text = e.to_string();
+            assert!(text.contains("human_only") || text.starts_with("HUMAN_ONLY_REFUSED"), "{id}: {e}");
+            assert!(text.contains(&format!("`{id}`")), "{id}: {e}");
             // the GUI's own path gets past the gate, to the parameter checks
             let e = s.execute_human(id, json!({})).unwrap_err();
             assert!(matches!(e, EngineError::BadParams { .. }), "{id}: {e}");

@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import shutil
-import subprocess
 import sys
 import tarfile
 import tempfile
@@ -20,17 +18,6 @@ import verify_cfa4_packages as audit
 VERSION = "0.10.0"
 ROOT_NAME = f"cfa4-{VERSION}-linux-x86_64"
 DOC = "share/doc/cfa4"
-HAVE_SQUASHFS = bool(shutil.which("mksquashfs") and shutil.which("unsquashfs"))
-
-
-def elf_runtime() -> bytes:
-    """A 64-byte x86_64 ELF header whose (empty) section header table ends at byte 64."""
-    elf = bytearray(64)
-    elf[:6] = b"\x7fELF\x02\x01"
-    elf[18:20] = (62).to_bytes(2, "little")
-    elf[40:48] = (64).to_bytes(8, "little")
-    elf[58:60] = (64).to_bytes(2, "little")
-    return bytes(elf)
 
 
 def doc_entries(base: str) -> dict[str, bytes]:
@@ -45,15 +32,8 @@ class FourFormatArtifactTests(unittest.TestCase):
         self.names = audit.expected_names(VERSION)
         for name in self.names:
             path = self.dist / name
-            if name.endswith(".AppImage"):
-                elf = bytearray(64)
-                elf[:6] = b"\x7fELF\x02\x01"
-                elf[18:20] = (62).to_bytes(2, "little")
-                path.write_bytes(elf)
-            elif name.endswith(".deb"):
+            if name.endswith(".deb"):
                 path.write_bytes(b"!<arch>\nfixture")
-            elif name.endswith(".flatpak"):
-                path.write_bytes(b"Flatpak fixture not a real bundle")
             else:
                 self.make_tar(path)
         self.write_sums()
@@ -106,48 +86,12 @@ class FourFormatArtifactTests(unittest.TestCase):
             lines.append(f"{sha}  {name}")
         (self.dist / "SHA256SUMS").write_text("\n".join(lines) + "\n")
 
-    def make_appimage(self, path, *, remove=(), extra=(), egui=False):
-        """A real squashfs behind an ELF runtime header, laid out as package.sh builds it."""
-        tree = Path(self.tmp.name) / "AppDir"
-        shutil.rmtree(tree, ignore_errors=True)
-        ffmpeg = f"usr/{audit.FFMPEG_DIR}"
-        entries = {
-            "AppRun": b"#!/bin/sh\n",
-            f"{audit.APP_ID}.desktop": b"[Desktop Entry]\n",
-            f"{audit.APP_ID}.png": b"PNG",
-            "usr/bin/cfa4": b"\x7fELF native egui editor" if egui else b"qt", "usr/bin/cfa4-cli": b"cli",
-            "usr/bin/cfa4-qt": b"qt",
-            "usr/lib/cfa4/python/cfa4_qt/__main__.py": b"main()",
-            f"{audit.PYSIDE6_DIR}/PySide6/__init__.py": b"#",
-            f"usr/share/metainfo/{audit.APP_ID}.metainfo.xml": b"<component/>",
-            f"{ffmpeg}/lib/libavcodec.so.62": b"ELF", f"{ffmpeg}/lib/libavformat.so.62": b"ELF",
-            f"{ffmpeg}/lib/libavutil.so.60": b"ELF",
-            **{f"{ffmpeg}/{doc}": b"text" for doc in audit.FFMPEG_DOCS},
-            **doc_entries(f"usr/{DOC}"),
-            **{f"usr/{name}": b"skill fixture" for name in audit.SKILL_FILES},
-            **{f"usr/{DOC}/pyside6/{doc}": b"LGPL" for doc in audit.PYSIDE6_DOCS},
-            **{name: b"fixture" for name in extra},
-        }
-        for name, content in entries.items():
-            if name in remove:
-                continue
-            target = tree / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content)
-        (tree / ".DirIcon").symlink_to(f"{audit.APP_ID}.png")
-        image = Path(self.tmp.name) / "image.squashfs"
-        subprocess.run(["mksquashfs", str(tree), str(image), "-noappend", "-quiet",
-                        "-all-root"], check=True, capture_output=True)
-        path.write_bytes(elf_runtime() + image.read_bytes())
-
-    def test_four_format_structure_is_checked_without_install(self):
-        with patch.object(audit, "verify_deb") as fake_deb, \
-                patch.object(audit, "verify_appimage") as fake_appimage:
+    def test_package_structure_is_checked_without_install(self):
+        with patch.object(audit, "verify_deb") as fake_deb:
             report = audit.verify_package_set(self.dist, VERSION)
         self.assertEqual(report["status"], "PASS_PACKAGE_STRUCTURE_NOT_RUNTIME")
-        self.assertEqual(len(report["files"]), 4)
+        self.assertEqual(len(report["files"]), 2)
         fake_deb.assert_called_once()
-        fake_appimage.assert_called_once()
 
     def test_package_docs_match_the_shell_check(self):
         script = (RELEASE_DIR.parents[1] / "scripts/ci/check-package-docs.sh").read_text()
@@ -156,7 +100,7 @@ class FourFormatArtifactTests(unittest.TestCase):
                 self.assertIn(name, script)
 
     def test_reject_tarball_without_licence_file(self):
-        path = self.dist / self.names[3]
+        path = self.dist / self.names[1]
         self.make_tar(path, remove={f"{DOC}/THIRD-PARTY-LICENSES.txt"})
         with self.assertRaisesRegex(audit.AuditError, "THIRD-PARTY-LICENSES.txt"):
             audit.verify_tarball(path, VERSION)
@@ -219,36 +163,8 @@ class FourFormatArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(audit.AuditError, "unsafe"):
             audit.parse_listing("-rw-r--r-- root/root 1 2026-11-10 12:00 ./usr/../../x", "./")
 
-    @unittest.skipUnless(HAVE_SQUASHFS, "squashfs-tools (mksquashfs, unsquashfs) not installed")
-    def test_appimage_contents_are_listed_without_running_it(self):
-        path = self.dist / self.names[1]
-        self.make_appimage(path)
-        audit.verify_appimage(path)
-        for missing, message in (
-            (f"usr/{DOC}/LICENSE", "licence/attribution.*'LICENSE'"),
-            (f"usr/{DOC}/pyside6/LICENSE.LGPL-3.0", "PySide6 / Qt licences"),
-            (f"usr/{audit.FFMPEG_DIR}/lib/libavutil.so.60", f"lacks FFmpeg {audit.FFMPEG_VERSION} lib/libavutil"),
-            ("usr/bin/cfa4-qt", "AppImage missing usr/bin/cfa4-qt"),
-        ):
-            with self.subTest(missing=missing):
-                self.make_appimage(path, remove={missing})
-                with self.assertRaisesRegex(audit.AuditError, message):
-                    audit.verify_appimage(path)
-        self.make_appimage(path, extra={f"usr/{audit.FFMPEG_DIR}/lib/libx265.so.215"})
-        with self.assertRaisesRegex(audit.AuditError, "patent-restricted"):
-            audit.verify_appimage(path)
-        self.make_appimage(path, egui=True)  # Q4.3: no egui editor in the AppImage
-        with self.assertRaisesRegex(audit.AuditError, "not the Qt GUI launcher"):
-            audit.verify_appimage(path)
-
-    def test_reject_appimage_without_squashfs(self):
-        path = self.dist / self.names[1]
-        path.write_bytes(elf_runtime() + b"not a filesystem")
-        with self.assertRaisesRegex(audit.AuditError, "no squashfs"):
-            audit.verify_appimage(path)
-
     def test_reject_modified_bytes(self):
-        (self.dist / self.names[2]).write_bytes(b"changed")
+        (self.dist / self.names[1]).write_bytes(b"changed")
         with self.assertRaisesRegex(audit.AuditError, "SHA256 mismatch"):
             audit.verify_checksums(self.dist, self.names)
 
@@ -261,13 +177,13 @@ class FourFormatArtifactTests(unittest.TestCase):
             audit.verify_checksums(self.dist, self.names)
 
     def test_reject_missing_tarball_component(self):
-        path = self.dist / self.names[3]
+        path = self.dist / self.names[1]
         self.make_tar(path, remove={"bin/cfa4-cli"})
         with self.assertRaisesRegex(audit.AuditError, "missing required entries"):
             audit.verify_tarball(path, VERSION)
 
     def test_tarball_skill_files_are_required_and_the_set_is_closed(self):
-        path = self.dist / self.names[3]
+        path = self.dist / self.names[1]
         for missing in ("share/cfa4/skills/policy/skillqa-policy.toml", "lib/cfa4/skills/install-scanner",
                         "share/doc/cfa4/skillspector/LICENSE"):
             with self.subTest(missing=missing):
@@ -289,7 +205,7 @@ class FourFormatArtifactTests(unittest.TestCase):
 
     def test_reject_tarball_carrying_the_egui_editor(self):
         """Q4.3 (owner 2026-11-12, 2026-11-14): bin/cfa4 must be the Qt GUI's launcher."""
-        path = self.dist / self.names[3]
+        path = self.dist / self.names[1]
         self.make_tar(path, egui=True)
         with self.assertRaisesRegex(audit.AuditError, "not the Qt GUI launcher"):
             audit.verify_tarball(path, VERSION)
@@ -298,31 +214,31 @@ class FourFormatArtifactTests(unittest.TestCase):
             audit.verify_tarball(path, VERSION)
 
     def test_reject_tarball_version_drift(self):
-        path = self.dist / self.names[3]
+        path = self.dist / self.names[1]
         self.make_tar(path, wrong_version=True)
         with self.assertRaisesRegex(audit.AuditError, "AppStream version"):
             audit.verify_tarball(path, VERSION)
 
     def test_reject_path_traversal_in_tarball(self):
-        path = self.dist / self.names[3]
+        path = self.dist / self.names[1]
         self.make_tar(path, unsafe=True)
         with self.assertRaisesRegex(audit.AuditError, "unsafe"):
             audit.verify_tarball(path, VERSION)
 
     def test_reject_tarball_without_ffmpeg(self):
-        path = self.dist / self.names[3]
+        path = self.dist / self.names[1]
         self.make_tar(path, remove={f"{audit.FFMPEG_DIR}/lib/libavcodec.so.62"})
         with self.assertRaisesRegex(audit.AuditError, f"lacks FFmpeg {re.escape(audit.FFMPEG_VERSION)} lib/libavcodec"):
             audit.verify_tarball(path, VERSION)
 
     def test_reject_tarball_without_ffmpeg_licence(self):
-        path = self.dist / self.names[3]
+        path = self.dist / self.names[1]
         self.make_tar(path, remove={f"{audit.FFMPEG_DIR}/share/doc/ffmpeg/BUILDINFO"})
         with self.assertRaisesRegex(audit.AuditError, "licence/source file"):
             audit.verify_tarball(path, VERSION)
 
     def test_reject_patent_restricted_codec_in_base_tarball(self):
-        path = self.dist / self.names[3]
+        path = self.dist / self.names[1]
         self.make_tar(path, extra={f"{audit.FFMPEG_DIR}/lib/libx264.so.164"})
         with self.assertRaisesRegex(audit.AuditError, "patent-restricted"):
             audit.verify_tarball(path, VERSION)
@@ -334,14 +250,6 @@ class FourFormatArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(audit.AuditError, "patent-restricted"):
             audit.verify_ffmpeg(names | {f"{audit.FFMPEG_DEB_DIR}-restricted/lib/libavcodec.so.62"},
                                 audit.FFMPEG_DEB_DIR, ".deb")
-
-    def test_reject_other_cpu_architecture_in_appimage(self):
-        path = self.dist / self.names[1]
-        elf = bytearray(path.read_bytes())
-        elf[18:20] = (183).to_bytes(2, "little")
-        path.write_bytes(elf)
-        with self.assertRaisesRegex(audit.AuditError, "not x86_64"):
-            audit.verify_appimage(path)
 
     def test_reject_non_deb_magic(self):
         (self.dist / self.names[0]).write_bytes(b"WRONG")

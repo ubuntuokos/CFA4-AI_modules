@@ -5167,6 +5167,7 @@
 	Release Skill from Quarantine	스킬 격리 해제
 	Scan Skill for Security Issues	스킬 보안 문제 검사
 	Skill Report	스킬 보고서
+	Skill State	스킬 상태
 	Validate Skill	스킬 검증
 	Camera AI Intelligence	카메라 AI 인텔리전스
 	Camera AI Intelligence…	카메라 AI 인텔리전스…
@@ -5323,3 +5324,129 @@ skills.error	SKILL_UNKNOWN_ID	레지스트리에 이 식별자의 스킬이 없�
 	Highlight Level	밝은 영역: 레벨
 	Highlight Softness	밝은 영역: 부드러움
 	Maintain Audio Pitch	오디오 피치 유지
+	Licences waiting for acceptance	동의를 기다리는 라이선스
+	These details come from the download request. CFA4 has not verified them.	이 정보는 다운로드 요청에 포함된 것입니다. CFA4는 확인하지 않았습니다.
+	I accept	동의합니다
+	Accept the terms of {model}?	{model}의 조건에 동의하시겠습니까?
+	Accepted. Send the download request again.	동의했습니다. 다운로드 요청을 다시 보내세요.
+	Weights	가중치
+	Dataset	데이터 세트
+	Code	코드
+	Dependencies	종속 항목
+	Files	파일
+	Imported	가져옴
+	Validated	검증됨
+	Reviewed	검토됨
+	Review queue	검토 대기
+	Approved	승인됨
+	Released	해제됨
+	Skill Manager	스킬 관리자
+	Import File…	파일 가져오기…
+	Import Folder…	폴더 가져오기…
+	Finding	발견 항목
+	Harness	하네스
+	Uninstall…	설치 제거…
+	Overview	개요
+	Installs	설치 위치
+	Scan	검사
+	Evaluate gate	품질 게이트 평가
+	Deactivate	비활성화
+	Quarantine…	격리…
+	Activate…	활성화…
+	Release…	해제…
+	Release this skill from quarantine?	이 스킬을 격리에서 해제할까요?
+	Delete this skill and its reports? This cannot be undone.	이 스킬과 보고서를 삭제할까요? 되돌릴 수 없습니다.
+	Working…	작업 중…
+	No skills. Import a skill file or folder.	스킬이 없습니다. 스킬 파일이나 폴더를 가져오세요.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	보고서는 작성 시점의 스킬을 보여 줍니다. 게이트를 평가하면 새 보고서가 만들어집니다.
+	Changes since the previous version:	이전 버전 대비 변경 사항:
+	Allowed tools	허용된 도구
+	Reason for quarantine:	격리 사유:
+	The gate did not pass. Give the reason for overriding it:	게이트를 통과하지 못했습니다. 무시하는 사유를 입력하세요:
+	Activate this skill?	이 스킬을 활성화할까요?
+	User folder	사용자 폴더
+	Project folder	프로젝트 폴더
+	Install for Claude Code into:	Claude Code용 설치 위치:
+	Skill Manager…	스킬 관리자…
+skills.error	INSTALL_NOT_APPROVED	스킬이 품질 게이트를 통과하지 못해 설치할 수 없습니다.
+skills.error	INSTALL_TARGET_UNSUPPORTED	이 하네스에는 검증된 설치 경로가 없습니다. Claude Code 스킬 폴더만 지원합니다.
+skills.error	INSTALL_EXISTS	같은 이름의 스킬이 이미 설치되어 있습니다. 명시적으로 요청할 때만 덮어씁니다.
+skills.error	INSTALL_PATH_ESCAPE	설치 대상이 허용된 스킬 폴더를 벗어납니다.
+skills.error	INSTALL_HASH_MISMATCH	내용이 확인된 상태와 달라 작업을 중지했습니다.
+skills.error	UNINSTALL_NOT_OURS	CFA4가 설치한 스킬이 아니므로 제거하지 않습니다.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	변경되었거나 제거할 수 없어 설치된 사본이 남았습니다. 직접 확인하세요.
+skills.error	SKILL_STILL_INSTALLED	스킬이 아직 설치되어 있어 삭제할 수 없습니다. 먼저 설치 제거, 비활성화 또는 격리하세요.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	시험 실행: 스킬 {name}을(를) {target}에 설치합니다(파일 {count}개, {bytes}바이트). 아무것도 기록하지 않았습니다.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	시험 실행: {target}에 이미 스킬이 있습니다. 명시적으로 요청할 때만 교체합니다.
+skills.install	Install the skill {name} into {target}?	스킬 {name}을(를) {target}에 설치할까요?
+skills.install	Installed the skill {name} into {target}.	스킬 {name}을(를) {target}에 설치했습니다.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	시험 실행: 스킬 {name}을(를) {target}에서 제거합니다. 아무것도 기록하지 않았습니다.
+skills.install	Remove the skill {name} from {target}?	스킬 {name}을(를) {target}에서 제거할까요?
+skills.install	Removed the skill {name} from {target}.	스킬 {name}을(를) {target}에서 제거했습니다.
+	Exact name	정확한 이름
+	Quality gate	품질 게이트
+	Policy version	정책 버전
+	Origin	출처
+	Coverage	검사 범위
+	New executables	새 실행 파일
+	Import a model file	모델 파일 가져오기
+	File:	파일:
+	Store:	저장소:
+	Model id:	모델 ID:
+	Revision:	리비전:
+	Family:	계열:
+	Source URL:	소스 URL:
+	Capability:	기능:
+	Expected SHA-256 (optional):	예상 SHA-256(선택 사항):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	소스 URL은 사용자가 밝힌 값입니다. 모델은 확인되지 않음으로 기록됩니다. 라이선스 칸을 비우면 알 수 없음이 됩니다.
+	Import file	파일 가져오기
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	먼저 파일, 저장소, ID, 리비전, 계열, 소스 URL, 기능을 입력하세요.
+	Copying and checking the file…	파일을 복사하고 검사하는 중…
+	Already in the store.	이미 저장소에 있습니다.
+	Quarantined: {why}	격리됨: {why}
+	Refused: {why}	거부됨: {why}
+	Import failed: {why}	가져오기 실패: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	명시되지 않음
+	Less restrictive	제한이 적음
+	Refusals modified	거부 동작 수정됨
+	Behaviour: {behaviour}	동작: {behaviour}
+	Stated by: {source}	명시한 주체: {source}
+	Base model: {model}	기반 모델: {model}
+	the publisher	게시자
+	you	사용자
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	이 모델은 제한이 적다고 소개되었거나 거부 동작이 수정되었습니다. 미디어나 문서에 숨겨진 지시를 더 쉽게 따를 수 있습니다.
+	Use for this capability	이 기능에 사용
+	Set the behaviour	동작 지정
+	The model was chosen for {capability}.	{capability}에 사용할 모델로 선택했습니다.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4는 미성년자의 성적 이미지, 실존 인물의 옷 벗기기, 동의 없는 성적 딥페이크를 위한 모델, 프리셋, 작업 흐름을 제공하지 않습니다. 실존 인물의 목소리나 모습은 본인의 동의가 있을 때만 복제할 수 있습니다.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4는 가져온 파일의 가중치를 검사할 수 없으며 로컬 모델의 출력을 걸러내지 않습니다. 사용과 라이선스 조건에 대한 책임은 사용자에게 있습니다.
+	Not saved automatically: use Save to review what would be lost.	자동 저장되지 않습니다. 저장을 사용해 잃게 될 내용을 확인하세요.
+	Title:	제목:
+	Version:	버전:
+	Kind	종류
+	Lyrics:	가사:
+	Story	이야기
+	Open…	열기…
+	Add…	추가…
+	Conversion failed: {why}	변환하지 못했습니다: {why}
+	Converted {count} tensors. Check the fields, then install the result.	텐서 {count}개를 변환했습니다. 항목을 확인한 뒤 결과를 설치하세요.
+	Written separately (shared before): {names}	따로 기록됨 (이전에는 공유): {names}
+	Left out: {names}	제외됨: {names}
+	Convert pickle to safetensors	pickle을 safetensors로 변환
+	Install converted model	변환된 모델 설치
+	Discard converted file	변환된 파일 버리기
+	Choose the file and the store first.	먼저 파일과 저장소를 선택하세요.
+	Scanning and converting the file…	파일을 검사하고 변환하는 중…
+	Keep the original file {path}?	원본 파일 {path}을(를) 유지할까요?
+	Fill in the id, the revision, the family, the source URL and the capability first.	먼저 ID, 리비전, 계열, 소스 URL, 기능을 입력하세요.
+	Converted file discarded.	변환된 파일을 버렸습니다.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	스킬은 신뢰할 수 없는 텍스트와 코드입니다. CFA4는 이를 절대 실행하지 않습니다. 이 결정은 오직 당신의 몫이며 감사 로그에 기록됩니다.
+	Inner traits	내면 특성
+	Motivation	동기
+	Goals	목표
+	Conflicts	갈등
+	Character arc	캐릭터 아크
+	Dialogue style	대사 스타일
+	Historical background	역사적 배경
+	Environment	환경

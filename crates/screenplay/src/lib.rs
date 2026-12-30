@@ -9,10 +9,13 @@
 //! of the script cannot pass. No model, network or database access.
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
 
+pub mod development;
 pub mod edit;
 pub mod fdx;
 pub mod fountain;
+pub mod index;
 pub mod json;
 mod model;
+pub mod text;
 
 pub use model::*;

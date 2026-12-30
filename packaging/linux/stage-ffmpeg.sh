@@ -10,8 +10,8 @@
 #   --restricted       the cfa4-restricted-extras build (x264 and x265 required); without it the
 #                      build must not contain any patent-restricted encoder (docs/licensing.md §7)
 #   --bundle           also copy the third-party libraries the FFmpeg libraries load (the
-#                      relocatable formats: tarball, AppImage, Flatpak), with their copyright
-#                      files; libraries every Ubuntu 26.04 desktop and the Flatpak runtime provide
+#                      relocatable formats: tarball), with their copyright
+#                      files; libraries every Ubuntu 26.04 desktop provides
 #                      (glibc, libstdc++, zlib, VA-API, DRM, X11/Wayland/GL) stay on the host
 #   --depends-out FILE the Ubuntu packages that provide those libraries, one per line (.deb
 #                      Depends; glibc and libgcc are already listed in nfpm.yaml)

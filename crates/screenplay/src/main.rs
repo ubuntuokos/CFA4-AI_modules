@@ -3,10 +3,17 @@
 //! (ADR 0025 point 3). One command per run: input on stdin, one JSON object on stdout.
 //!
 //! ```text
-//! cfa4-screenplay new    --story-id ID [--profile PROFILE]
+//! cfa4-screenplay new    --story-id ID [--profile PROFILE] [--language TAG]
 //! cfa4-screenplay import --format fountain|fdx [--story-id ID] [--profile PROFILE] [--allow-loss]
-//! cfa4-screenplay export --format fountain|fdx [--allow-loss]     (stdin: CFA4 JSON)
+//! cfa4-screenplay export --format fountain|fdx|text [--allow-loss] (stdin: CFA4 JSON)
 //! cfa4-screenplay check                                            (stdin: CFA4 JSON)
+//! cfa4-screenplay index                                            (stdin: CFA4 JSON)
+//! cfa4-screenplay move-scene --scene-id ID --by N   (stdin: CFA4 JSON)
+//! cfa4-screenplay number-scenes                                    (stdin: CFA4 JSON)
+//! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
+//! cfa4-screenplay settings [--profile PROFILE] [--language TAG]   (stdin: CFA4 JSON)
+//! cfa4-screenplay develop   (stdin: {"base": CFA4 JSON, "development": {...}})
+//! cfa4-screenplay fork   --branch-id NAME                          (stdin: CFA4 JSON)
 //! ```
 //!
 //! Success: `{"ok":true,...}`, exit 0. Failure: `{"ok":false,"error":{"code","message","losses"}}`,
@@ -14,10 +21,12 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
 
+use serde::Deserialize;
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
-use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, fdx, fountain, json};
+use cfa4_screenplay::development::{self, Development};
+use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, edit, fdx, fountain, index, json, text};
 use serde_json::{Value, json as object};
 
 #[derive(Default)]
@@ -25,21 +34,32 @@ struct Args {
     command: String,
     format: Option<String>,
     story_id: Option<String>,
-    profile: Profile,
+    branch_id: Option<String>,
+    profile: Option<Profile>,
+    language: Option<String>,
+    scene_id: Option<String>,
+    by: Option<i32>,
     allow_loss: bool,
 }
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut args = Args { command: raw.next().ok_or("missing command: new, import, export or check")?, ..Args::default() };
+    let mut args = Args {
+        command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, number-scenes, revise, settings, develop or fork")?,
+        ..Args::default()
+    };
     while let Some(flag) = raw.next() {
         let mut value = || raw.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
             "--format" => args.format = Some(value()?),
             "--story-id" => args.story_id = Some(value()?),
+            "--branch-id" => args.branch_id = Some(value()?),
             "--profile" => {
                 let name = value()?;
-                args.profile = serde_json::from_value(Value::String(name.clone())).map_err(|_| format!("unknown profile: {name}"))?;
+                args.profile = Some(serde_json::from_value(Value::String(name.clone())).map_err(|_| format!("unknown profile: {name}"))?);
             }
+            "--language" => args.language = Some(value()?),
+            "--scene-id" => args.scene_id = Some(value()?),
+            "--by" => args.by = Some(value()?.parse().map_err(|_| "--by needs a whole number".to_owned())?),
             "--allow-loss" => args.allow_loss = true,
             _ => return Err(format!("unknown argument: {flag}")),
         }
@@ -58,6 +78,20 @@ impl From<Error> for Failure {
     }
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Revise {
+    base: Value,
+    fountain: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Develop {
+    base: Value,
+    development: Development,
+}
+
 fn document_reply(doc: &Document) -> Result<Value, Failure> {
     Ok(object!({"ok": true, "document": doc, "contentHash": doc.digest()?}))
 }
@@ -67,7 +101,10 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
     match args.command.as_str() {
         "new" => {
             let story_id = args.story_id.as_deref().ok_or_else(|| usage("new needs --story-id"))?;
-            document_reply(&Document::new(story_id, args.profile)?)
+            let mut doc = Document::new(story_id, args.profile.unwrap_or_default())?;
+            doc.language = args.language.clone().unwrap_or_default();
+            doc.validate()?;
+            document_reply(&doc)
         }
         "check" => document_reply(&json::from_str(input)?),
         "import" => {
@@ -76,12 +113,13 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
                 Some("fdx") => fdx::import,
                 _ => return Err(usage("import needs --format fountain or fdx")),
             };
-            let (mut doc, receipt) = import(input, args.profile, args.allow_loss)?;
+            let (mut doc, receipt) = import(input, args.profile.unwrap_or_default(), args.allow_loss)?;
             // The derived story id repeats for identical scripts; a project supplies its own.
             if let Some(story_id) = &args.story_id {
                 doc.story_id.clone_from(story_id);
-                doc.validate()?;
             }
+            doc.language = args.language.clone().unwrap_or_default();
+            doc.validate()?;
             let mut reply = document_reply(&doc)?;
             if let Some(map) = reply.as_object_mut() {
                 map.insert("receipt".to_owned(), object!(receipt));
@@ -92,10 +130,41 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             let export = match args.format.as_deref() {
                 Some("fountain") => fountain::export,
                 Some("fdx") => fdx::export,
-                _ => return Err(usage("export needs --format fountain or fdx")),
+                Some("text") => text::export,
+                _ => return Err(usage("export needs --format fountain, fdx or text")),
             };
             let (text, receipt) = export(&json::from_str(input)?, args.allow_loss)?;
             Ok(object!({"ok": true, "text": text, "receipt": receipt}))
+        }
+        "move-scene" => {
+            let scene = args.scene_id.as_deref().ok_or_else(|| usage("move-scene needs --scene-id"))?;
+            let by = args.by.ok_or_else(|| usage("move-scene needs --by"))?;
+            document_reply(&index::move_scene(&json::from_str(input)?, scene, by)?)
+        }
+        "number-scenes" => document_reply(&edit::number_scenes(&json::from_str(input)?)?),
+        "index" => {
+            let found = index::index(&json::from_str(input)?)?;
+            Ok(object!({"ok": true, "scenes": found.scenes, "characters": found.characters, "locations": found.locations}))
+        }
+        "revise" => {
+            let request: Revise = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid revise request: {e}")))?;
+            let base = json::from_str(&request.base.to_string())?;
+            let (text, receipt) = fountain::import(&request.fountain, base.profile, args.allow_loss)?;
+            let mut reply = document_reply(&edit::revise(&base, &text)?)?;
+            if let Some(map) = reply.as_object_mut() {
+                map.insert("receipt".to_owned(), object!(receipt));
+            }
+            Ok(reply)
+        }
+        "settings" => document_reply(&edit::settings(&json::from_str(input)?, args.profile, args.language.as_deref())?),
+        "develop" => {
+            let request: Develop = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid develop request: {e}")))?;
+            let base = json::from_str(&request.base.to_string())?;
+            document_reply(&development::set(&base, request.development)?)
+        }
+        "fork" => {
+            let branch = args.branch_id.as_deref().ok_or_else(|| usage("fork needs --branch-id"))?;
+            document_reply(&edit::fork_branch(&json::from_str(input)?, branch)?)
         }
         other => Err(Failure::Usage(format!("unknown command: {other}"))),
     }

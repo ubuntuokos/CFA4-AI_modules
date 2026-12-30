@@ -470,7 +470,7 @@ sequence (a title, a lower third), prepared as **cues**.
   scene (and **CFA4 Live Audio** in the separate mode). Only CFA4 drives OBS, and only on this
   computer; OBS never drives CFA4.
   Ubuntu's own `obs-studio` package has no Browser Source (the obs-browser plugin): CFA4 says
-  so; use OBS from obsproject.com's PPA or Flatpak, or add a Browser Source by hand with the
+  so; use OBS from obsproject.com's PPA, or add a Browser Source by hand with the
   live page's address.
 
 The same layout and graphics renderer as the editor draws the program (pictures and picture

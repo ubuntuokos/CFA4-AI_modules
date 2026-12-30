@@ -4,7 +4,7 @@
 #                                     THIRD-PARTY-LICENSES.txt and the cfa4.cdx.json SBOM (#220)
 #   check-package-docs.sh             stage copy_docs + copyright into a temp dir and check it
 #                                     (without the third-party notices, which need the crate
-#                                     sources), and check that the AppImage path keeps usr/share/doc
+#                                     sources), and check that package.sh keeps usr/share/doc
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 required=(LICENSE NOTICE ATTRIBUTION.md LICENSE-MIT LICENSE-APACHE LICENSE-logo.txt copyright)

@@ -125,7 +125,7 @@ graph LR
 | `cfa4-cli/main.rs` | `cfa4-project` | `ItemId`, `Project` |
 | `cfa4-cli/main.rs` | `cfa4-render` | `Image`, `RenderOptions`, `SourceProvider` |
 | `cfa4-cli/main.rs` | `cfa4-time` | `Tick` |
-| `cfa4-cli/model_mirror.rs` | `cfa4-engine` | `models` |
+| `cfa4-cli/model_mirror.rs` | `cfa4-engine` | `models`, `models_behaviour` |
 | `cfa4-cli/probe.rs` | `cfa4-media` | `MediaInfo`, `MediaSource`, `open_with_fallback`, `reader`, `sequence`, `wav` |
 | `cfa4-cli/probe.rs` | `cfa4-time` | `FrameRate` |
 | `cfa4-cli/qc.rs` | `cfa4-qc` | `Expectation`, `check_file_with_outputs`, `profile`, `report` |
@@ -329,6 +329,7 @@ graph LR
 | `cfa4-engine/mixer.rs` | `cfa4-render` | `SourceProvider`, `audio`, `mixer` |
 | `cfa4-engine/mixer.rs` | `cfa4-time` | `TICKS_PER_SECOND` |
 | `cfa4-engine/models.rs` | `cfa4-export` | `Progress`, `Report` |
+| `cfa4-engine/models_import.rs` | `cfa4-export` | `Progress`, `Report` |
 | `cfa4-engine/multicam.rs` | `cfa4-project` | `BinId` |
 | `cfa4-engine/multicam.rs` | `cfa4-render` | `multicam` |
 | `cfa4-engine/multicam.rs` | `cfa4-time` | `FrameRate` |
@@ -860,12 +861,16 @@ graph LR
 | `cfa4-render` | `remix.rs` | `is_remixed` |
 | `cfa4-smart-edit` | `smart_render.rs` | `plan_smart_render` |
 | `cfa4-testkit` | `golden.rs` | `encode_png` |
+| `cfa4-testkit` | `oracle.rs` | `available_encoders` |
+| `cfa4-testkit` | `oracle.rs` | `encoders_or_skip` |
 | `cfa4-testkit` | `oracle.rs` | `ffmpeg_has_encoder` |
+| `cfa4-testkit` | `oracle.rs` | `fixture_encoders_or_skip` |
+| `cfa4-testkit` | `oracle.rs` | `missing_fixture_encoder` |
 | `cfa4-testkit` | `wav.rs` | `encode_f32` |
 
 ## 4. Nyilvános típusok osztályonként
 
-A többi 692 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
+A többi 697 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
 
 ### Képkocka, kép, pixel (33)
 

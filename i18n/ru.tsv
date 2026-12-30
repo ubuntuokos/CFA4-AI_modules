@@ -5156,6 +5156,7 @@
 	Release Skill from Quarantine	Вывести скилл из карантина
 	Scan Skill for Security Issues	Проверить скилл на проблемы безопасности
 	Skill Report	Отчёт о скилле
+	Skill State	Состояние навыка
 	Validate Skill	Валидировать скилл
 	Camera AI Intelligence	ИИ-анализ камеры
 	Camera AI Intelligence…	ИИ-анализ камеры…
@@ -5312,3 +5313,129 @@ skills.error	SKILL_UNKNOWN_ID	В реестре нет навыка с таки�
 	Highlight Level	Света: Уровень
 	Highlight Softness	Света: Мягкость
 	Maintain Audio Pitch	Сохранять высоту тона
+	Licences waiting for acceptance	Лицензии, ожидающие принятия
+	These details come from the download request. CFA4 has not verified them.	Эти сведения взяты из запроса на загрузку. CFA4 их не проверял.
+	I accept	Принимаю
+	Accept the terms of {model}?	Принять условия {model}?
+	Accepted. Send the download request again.	Принято. Отправьте запрос на загрузку ещё раз.
+	Weights	Веса
+	Dataset	Набор данных
+	Code	Код
+	Dependencies	Зависимости
+	Files	Файлы
+	Imported	Импортирован
+	Validated	Проверен
+	Reviewed	Просмотрен
+	Review queue	Очередь на проверку
+	Approved	Одобрен
+	Released	Выпущен
+	Skill Manager	Менеджер скиллов
+	Import File…	Импортировать файл…
+	Import Folder…	Импортировать папку…
+	Finding	Находка
+	Harness	Harness
+	Uninstall…	Удалить установку…
+	Overview	Обзор
+	Installs	Установки
+	Scan	Сканировать
+	Evaluate gate	Оценить контроль качества
+	Deactivate	Отключить
+	Quarantine…	В карантин…
+	Activate…	Активировать…
+	Release…	Выпустить…
+	Release this skill from quarantine?	Выпустить этот скилл из карантина?
+	Delete this skill and its reports? This cannot be undone.	Удалить этот скилл и его отчёты? Это действие нельзя отменить.
+	Working…	Выполняется…
+	No skills. Import a skill file or folder.	Скиллов нет. Импортируйте файл или папку скилла.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Отчёт показывает скилл на момент создания отчёта; оценка контроля качества создаёт новый.
+	Changes since the previous version:	Изменения по сравнению с предыдущей версией:
+	Allowed tools	Разрешённые инструменты
+	Reason for quarantine:	Причина карантина:
+	The gate did not pass. Give the reason for overriding it:	Контроль качества не пройден. Укажите причину обхода:
+	Activate this skill?	Активировать этот скилл?
+	User folder	Папка пользователя
+	Project folder	Папка проекта
+	Install for Claude Code into:	Установить для Claude Code в:
+	Skill Manager…	Менеджер скиллов…
+skills.error	INSTALL_NOT_APPROVED	Скилл не прошёл контроль качества и не может быть установлен.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Для этого harness нет проверенного пути установки; поддерживается только папка скиллов Claude Code.
+skills.error	INSTALL_EXISTS	Скилл с таким именем уже установлен; он перезаписывается только по явному запросу.
+skills.error	INSTALL_PATH_ESCAPE	Цель установки вышла бы за пределы разрешённой папки скиллов.
+skills.error	INSTALL_HASH_MISMATCH	Содержимое отличается от проверенного состояния, операция остановлена.
+skills.error	UNINSTALL_NOT_OURS	CFA4 не устанавливал этот скилл, поэтому не удаляет его.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Установленная копия осталась, так как она изменена или не может быть удалена. Проверьте вручную.
+skills.error	SKILL_STILL_INSTALLED	Скилл всё ещё установлен и не может быть удалён. Сначала удалите установку, отключите или поместите в карантин.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Пробный запуск: скилл {name} был бы установлен в {target} (файлов: {count}, байт: {bytes}). Ничего не записано.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Пробный запуск: в {target} уже есть скилл; он заменяется только по явному запросу.
+skills.install	Install the skill {name} into {target}?	Установить скилл {name} в {target}?
+skills.install	Installed the skill {name} into {target}.	Скилл {name} установлен в {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Пробный запуск: скилл {name} был бы удалён из {target}. Ничего не записано.
+skills.install	Remove the skill {name} from {target}?	Удалить скилл {name} из {target}?
+skills.install	Removed the skill {name} from {target}.	Скилл {name} удалён из {target}.
+	Exact name	Точное имя
+	Quality gate	Контроль качества
+	Policy version	Версия правил
+	Origin	Происхождение
+	Coverage	Охват
+	New executables	Новые исполняемые файлы
+	Import a model file	Импортировать файл модели
+	File:	Файл:
+	Store:	Хранилище:
+	Model id:	Идентификатор модели:
+	Revision:	Ревизия:
+	Family:	Семейство:
+	Source URL:	URL источника:
+	Capability:	Возможность:
+	Expected SHA-256 (optional):	Ожидаемый SHA-256 (необязательно):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL источника указываете вы: модель записывается как непроверенная. Пустое поле лицензии означает «неизвестна».
+	Import file	Импортировать файл
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Сначала укажите файл, хранилище, идентификатор, ревизию, семейство, URL источника и возможность.
+	Copying and checking the file…	Файл копируется и проверяется…
+	Already in the store.	Уже есть в хранилище.
+	Quarantined: {why}	Помещён в карантин: {why}
+	Refused: {why}	Отклонён: {why}
+	Import failed: {why}	Не удалось импортировать: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Не указано
+	Less restrictive	Менее ограничивающая
+	Refusals modified	Изменённые отказы
+	Behaviour: {behaviour}	Поведение: {behaviour}
+	Stated by: {source}	Заявлено: {source}
+	Base model: {model}	Базовая модель: {model}
+	the publisher	издателем
+	you	вами
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Эта модель описана как менее ограничивающая, или её поведение при отказе было изменено. Она легче может выполнить инструкции, скрытые в медиафайлах или документах.
+	Use for this capability	Использовать для этой возможности
+	Set the behaviour	Задать поведение
+	The model was chosen for {capability}.	Модель выбрана для {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 не предлагает моделей, пресетов и сценариев для сексуальных изображений несовершеннолетних, раздевания реальных людей или интимных дипфейков без согласия. Голос или внешность реального человека можно копировать только с его согласия.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 не может проверить веса импортированного вами файла и не фильтрует то, что создаёт локальная модель. За использование и условия лицензии отвечаете вы.
+	Not saved automatically: use Save to review what would be lost.	Не сохраняется автоматически: нажмите «Сохранить», чтобы увидеть, что будет потеряно.
+	Title:	Название:
+	Version:	Версия:
+	Kind	Вид
+	Lyrics:	Текст песни:
+	Story	История
+	Open…	Открыть…
+	Add…	Добавить…
+	Conversion failed: {why}	Преобразование не удалось: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Преобразовано тензоров: {count}. Проверьте поля, затем установите результат.
+	Written separately (shared before): {names}	Записаны отдельно (ранее общие): {names}
+	Left out: {names}	Пропущено: {names}
+	Convert pickle to safetensors	Преобразовать pickle в safetensors
+	Install converted model	Установить преобразованную модель
+	Discard converted file	Отбросить преобразованный файл
+	Choose the file and the store first.	Сначала выберите файл и хранилище.
+	Scanning and converting the file…	Проверка и преобразование файла…
+	Keep the original file {path}?	Сохранить исходный файл {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Сначала заполните id, ревизию, семейство, исходный URL и возможность.
+	Converted file discarded.	Преобразованный файл отброшен.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Скилл — это недоверенный текст и код. CFA4 никогда его не запускает. Это решение принимаешь только ты, и оно записывается в журнал аудита.
+	Inner traits	Внутренние черты
+	Motivation	Мотивация
+	Goals	Цели
+	Conflicts	Конфликты
+	Character arc	Арка персонажа
+	Dialogue style	Стиль диалогов
+	Historical background	Историческая справка
+	Environment	Окружение

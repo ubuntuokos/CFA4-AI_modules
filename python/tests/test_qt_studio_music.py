@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Music Studio panel against the real ``cfa4-music-compose``.
+
+Skips without PySide6 or without the built program (``cargo build -p cfa4-music-compose``).
+"""
+
+from __future__ import annotations
+
+import os
+import time
+import wave
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6")
+
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from cfa4_qt.studios.music import program  # noqa: E402
+from cfa4_qt.studios.music.panel import MusicPanel  # noqa: E402
+
+pytestmark = pytest.mark.skipif(program.locate() is None, reason="cfa4-music-compose is not built")
+
+
+@pytest.fixture(scope="module")
+def app() -> QApplication:
+    existing = QApplication.instance()
+    return existing if isinstance(existing, QApplication) else QApplication([])
+
+
+class Host:
+    def __init__(self) -> None:
+        self.errors: list[str] = []
+
+    def log(self, message: str, error: bool = False) -> None:
+        self.errors.append(message)
+
+
+def wait(app: QApplication, panel: MusicPanel) -> None:
+    end = time.monotonic() + 20
+    while panel.busy and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.01)
+    assert not panel.busy
+
+
+def test_a_project_is_created_reopened_and_its_file_exported(app: QApplication, tmp_path: Path) -> None:
+    host = Host()
+    panel = MusicPanel(host)
+    assert not panel.save_button.isEnabled()
+    panel.create_project(tmp_path / "dal", "Első dal", "vocal_song")
+    wait(app, panel)
+    assert panel.path == tmp_path / "dal.cfamusic"
+
+    panel.label.setText("első")
+    panel.tempo.setValue(96)
+    panel.lyrics.setPlainText("Árvíztűrő sor")
+    panel.save_version()
+    wait(app, panel)
+    midi = tmp_path / "tema.mid"
+    midi.write_bytes(b"MThd test")
+    panel.import_file(midi)
+    wait(app, panel)
+
+    again = MusicPanel(host)
+    again.open_project(tmp_path / "dal.cfamusic")
+    wait(app, again)
+    assert (again.label.text(), again.tempo.value(), again.lyrics.toPlainText()) == ("első", 96, "Árvíztűrő sor")
+    again.assets.setCurrentRow(0)
+    again.export_file(tmp_path / "out.mid")
+    wait(app, again)
+    assert (tmp_path / "out.mid").read_bytes() == b"MThd test"
+    assert not host.errors
+
+
+def test_imported_audio_is_exported_as_flac(app: QApplication, tmp_path: Path) -> None:
+    host = Host()
+    panel = MusicPanel(host)
+    panel.create_project(tmp_path / "felvétel", "Felvétel", "imported_recording")
+    wait(app, panel)
+    source = tmp_path / "take.wav"
+    with wave.open(str(source), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(8000)
+        file.writeframes(b"\x00\x40" * 100)
+    panel.import_file(source)
+    wait(app, panel)
+    panel.assets.setCurrentRow(0)
+    panel.export_file(tmp_path / "out.flac", "flac")
+    wait(app, panel)
+    assert (tmp_path / "out.flac").read_bytes()[:4] == b"fLaC"
+    assert not host.errors
+
+
+def test_a_refused_file_is_reported_and_nothing_opens(app: QApplication, tmp_path: Path) -> None:
+    host = Host()
+    panel = MusicPanel(host)
+    bad = tmp_path / "bad.cfamusic"
+    bad.write_bytes(b"not a package")
+    panel.open_project(bad)
+    wait(app, panel)
+    assert panel.path is None and host.errors

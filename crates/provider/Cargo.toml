@@ -1,0 +1,15 @@
+[package]
+name = "cfa4-provider"
+description = "CFA4 AI provider policy (CFA4-AG-UI-INTEGRATION-001 F5): endpoint types, endpoint classes, capability records and the local server ports; no network, no I/O"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

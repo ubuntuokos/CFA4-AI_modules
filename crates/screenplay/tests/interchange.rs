@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use cfa4_screenplay::{Document, Element, ElementKind, Error, Origin, Profile, Span, Style, edit, fdx, fountain, json};
+use cfa4_screenplay::{Document, Element, ElementKind, Error, Origin, Profile, Span, Style, edit, fdx, fountain, json, text};
 use proptest::prelude::*;
 
 const FOUNTAIN: &str = "Title: Árvizek
@@ -224,5 +224,31 @@ proptest! {
         let _ = fountain::import(&text, Profile::Feature, true);
         let _ = fdx::import(&text, Profile::Feature, true);
         let _ = json::from_str(&text);
+    }
+}
+
+#[test]
+fn numbering_keeps_locked_numbers() {
+    let script = "INT. A - DAY\n\nOne.\n\nINT. B - DAY #7#\n\nTwo.\n\nINT. C - DAY\n\nThree.\n";
+    let (doc, _) = fountain::import(script, Profile::default(), false).unwrap();
+    let numbers = |d: &cfa4_screenplay::Document| d.scenes.iter().map(|s| s.number.clone().unwrap()).collect::<Vec<_>>();
+    assert_eq!(numbers(&edit::number_scenes(&doc).unwrap()), ["0A", "7", "7A"]);
+    let (plain, _) = fountain::import("INT. A - DAY\n\nOne.\n\nINT. B - DAY\n\nTwo.\n", Profile::default(), false).unwrap();
+    assert_eq!(numbers(&edit::number_scenes(&plain).unwrap()), ["1", "2"]);
+}
+
+#[test]
+fn text_export_numbers_the_pages_and_keeps_speeches_whole() {
+    let script = "INT. A - DAY\n\n".to_owned() + &"ANNA\nA line of speech.\n\n".repeat(40);
+    let (doc, _) = fountain::import(&script, Profile::default(), false).unwrap();
+    let (out, _) = text::export(&doc, false).unwrap();
+    let pages: Vec<&str> = out.split('\x0c').collect();
+    assert!(pages.len() > 1);
+    for (index, page) in pages.iter().enumerate() {
+        assert!(page.lines().count() <= text::PAGE_LINES + 2, "page {}", index + 1);
+        if index > 0 {
+            assert_eq!(page.lines().next().unwrap().trim(), format!("{}.", index + 1));
+            assert_eq!(page.lines().nth(2).unwrap().trim(), "ANNA");
+        }
     }
 }

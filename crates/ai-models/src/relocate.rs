@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use crate::error::ModelError;
 use crate::hash::{Sha256Hex, sha256_file};
 use crate::location::{SPACE_MARGIN, StoreLocation, free_space};
+use crate::view;
 
 fn io(e: impl std::fmt::Display) -> ModelError {
     ModelError::Io(e.to_string())
@@ -82,6 +83,10 @@ pub fn stored_hashes(loc: &StoreLocation) -> Vec<Sha256Hex> {
     let mut out = Vec::new();
     let Ok(dirs) = fs::read_dir(loc.store_dir()) else { return out };
     for d in dirs.flatten() {
+        // `.packages` and `.views` are not file folders
+        if d.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
         let Ok(files) = fs::read_dir(d.path()) else { continue };
         for f in files.flatten() {
             if let Some(h) = f.file_name().to_str().and_then(|n| Sha256Hex::parse(n).ok()) {
@@ -93,10 +98,21 @@ pub fn stored_hashes(loc: &StoreLocation) -> Vec<Sha256Hex> {
     out
 }
 
+fn package_busy(store: &StoreLocation, digest: &Sha256Hex, in_use: &dyn Fn(&Sha256Hex) -> bool) -> Result<bool, ModelError> {
+    Ok(in_use(digest) || view::read_package(store, digest)?.files().iter().any(|f| in_use(&f.sha256)))
+}
+
 /// Moves every model of `from` to `to` (a whole-store move on explicit command). Stops at the first
 /// error; models already moved stay moved, the rest stay in the source. Returns the hashes moved.
 pub fn move_all(from: &StoreLocation, to: &StoreLocation, in_use: &dyn Fn(&Sha256Hex) -> bool) -> Result<Vec<Sha256Hex>, ModelError> {
     let mut done = Vec::new();
+    // model folders first, each as a whole
+    for digest in view::packages(from) {
+        if package_busy(from, &digest, in_use)? {
+            return Err(ModelError::InUse(digest.as_str().to_owned()));
+        }
+        done.extend(view::move_package(from, to, &digest, &|_| false)?.moved);
+    }
     for h in stored_hashes(from) {
         move_model(from, to, &h, in_use)?;
         done.push(h);

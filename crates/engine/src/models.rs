@@ -7,6 +7,7 @@
 //! | `models.chooseStore` | adds a store the user chose (must exist, be writable and have room); creates only the three areas under it |
 //! | `models.moveModel` | moves one stored model from one store to another, on the user's explicit command only |
 //! | `models.download` | downloads one model on the user's explicit command: plan (terms accepted, source alive, files not yet stored), `cfa4-fetch`, then the normal import steps (hash, format, modelscan, quarantine) |
+//! | `models.import` | puts one model file the user already has into a chosen store, with the same import steps (module `models_import`) |
 //! | `models.fit` | the llmfit verdict of a language model on the given hardware (no network; unknown model = unknown) |
 //!
 //! Nothing here downloads. There is no default store: until the user chooses one, import and download
@@ -45,6 +46,7 @@ pub struct SavedModels {
     /// Store roots, oldest first.
     pub stores: Vec<String>,
     pub acceptances: Vec<SavedAcceptance>,
+    pub behaviours: Vec<crate::models_behaviour::SavedBehaviour>,
 }
 
 /// One file of a recorded model, with the store roots that hold it.
@@ -80,6 +82,29 @@ pub struct ModelEventRow {
     pub at: i64,
 }
 
+/// One check of a model's file (`ai.verification`): what was stated, what CFA4 measured.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelCheck {
+    pub sha256: String,
+    /// `hash`, `format` or `license`.
+    pub kind: &'static str,
+    /// `pass`, `fail` or `unknown`.
+    pub result: &'static str,
+    pub claimed: Option<String>,
+    pub measured: Option<String>,
+    pub detail: String,
+}
+
+/// What the checks of a model folder learned about one of its files.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FileDetail {
+    pub file_name: String,
+    /// The position of a shard of a sharded model.
+    pub shard_no: Option<u32>,
+    /// The summary of a weights file's inspection.
+    pub inspection: Option<Value>,
+}
+
 /// The persistent copy of the model manager's state (plan §12.3). The application wires in
 /// PostgreSQL (`cfa4-ai-store`, L5). The preferences stay the fallback: a failed write is reported
 /// by the implementation and never fails the user's command.
@@ -91,10 +116,25 @@ pub trait ModelJournal: Send + Sync {
     /// The user took an acceptance back (model id, weights hash, scope). Without this the database
     /// copy would bring the acceptance back at the next start.
     fn revoked(&self, _model: &str, _weight_sha256: &str, _scope: &Scope) {}
+    /// The user said how a recorded model behaves.
+    fn labelled(&self, _model: &str, _revision: &str, _label: &cfa4_ai_models::BehaviourLabel) {}
     /// A model's files were checked and are installed (or quarantined) in the store at `root`.
     fn imported(&self, record: &ModelRecord, root: &str);
+    /// [`Self::imported`] for a model folder, with what was read about its files. Default: only
+    /// the model and its files are kept.
+    fn imported_package(&self, record: &ModelRecord, root: &str, _details: &[FileDetail]) {
+        self.imported(record, root);
+    }
+    /// What the checks of the model `key` found. Default: nothing keeps it.
+    fn verified(&self, _key: &str, _checks: &[ModelCheck]) {}
     /// One file moved between two stores.
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str);
+    /// A file is now in the store at `root` as well.
+    fn copied(&self, _sha256: &str, _root: &str) {}
+    /// The model `key` was made from the file `source_sha256` by the converter.
+    fn converted(&self, _key: &str, _source_sha256: &str, _tool_version: &str) {}
+    /// The model `key` was deleted from the store at `root`, together with these files.
+    fn removed(&self, _key: &str, _deleted: &[String], _root: &str) {}
     /// The models the database records (not the removed ones).
     fn list(&self) -> std::result::Result<Vec<InstalledModel>, String>;
     /// The models the database links to `capability` (`ai.model_use`), every revision one entry
@@ -129,6 +169,11 @@ pub fn attach_journal(s: &mut Session, journal: Arc<dyn ModelJournal>, saved: Sa
         }
     }
     let mut changed = false;
+    for known in saved.behaviours {
+        let before = prefs.model_behaviours.clone();
+        crate::models_behaviour::keep(&mut prefs.model_behaviours, known);
+        changed |= before != prefs.model_behaviours;
+    }
     for root in saved.stores {
         if !prefs.model_stores.contains(&root) {
             prefs.model_stores.push(root);
@@ -155,7 +200,9 @@ pub(crate) fn accept_terms(s: &mut Session, rec: &ModelRecord, scope: Scope, war
     let saved = prefs
         .model_acceptances
         .iter()
-        .find(|(m, h, sc, _)| *m == rec.id.as_str() && Some(*h) == cfa4_ai_models::acceptance::weight_hash(rec).map(Sha256Hex::as_str) && **sc == scope)
+        .find(|(m, h, sc, _)| {
+            *m == rec.id.as_str() && Some(*h) == cfa4_ai_models::acceptance::weight_hash(rec).as_ref().map(Sha256Hex::as_str) && **sc == scope
+        })
         .map(|(m, h, sc, a)| SavedAcceptance { model: m.to_owned(), weight_sha256: h.to_owned(), scope: sc.clone(), acceptance: a.clone() });
     s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
     if let (Some(j), Some(a)) = (&s.model_journal, saved) {
@@ -175,7 +222,7 @@ fn journal_import(journal: Option<&Arc<dyn ModelJournal>>, rec: &ModelRecord, ou
     j.imported(&rec, root);
 }
 
-fn model_err(cmd: &str, e: impl std::fmt::Display) -> EngineError {
+pub(crate) fn model_err(cmd: &str, e: impl std::fmt::Display) -> EngineError {
     bad(cmd, e.to_string())
 }
 
@@ -202,7 +249,17 @@ fn installed(s: &mut Session, _: &Value) -> Result<Value> {
         return Ok(json!({"database": false, "models": []}));
     };
     let models = j.list().map_err(|e| bad("models.installed", e))?;
-    Ok(json!({"database": true, "models": models}))
+    let rows: Vec<Value> = models
+        .iter()
+        .map(|m| {
+            let mut row = json!(m);
+            if let Some(row) = row.as_object_mut() {
+                crate::models_behaviour::annotate(s, row, &m.id, &m.revision);
+            }
+            row
+        })
+        .collect();
+    Ok(json!({"database": true, "models": rows}))
 }
 
 /// The state history of one recorded model (plan 1.8, E2d): what changed, when and why. Only the
@@ -237,13 +294,14 @@ fn settings(s: &mut Session, _: &Value) -> Result<Value> {
         })
         .collect();
     let choices: Vec<Value> = s.prefs.model_choices.iter().map(|(c, m)| json!({"capability": c, "model": m.model, "revision": m.revision})).collect();
+    let behaviours = &s.prefs.model_behaviours;
     let run_approvals: Vec<Value> = s
         .prefs
         .model_run_approvals
         .iter()
         .map(|a| json!({"model": a.model, "weightSha256": a.weight_sha256, "module": a.module, "approvedAt": a.approved_at}))
         .collect();
-    Ok(json!({"stores": s.prefs.model_stores, "acceptances": acceptances, "choices": choices, "runApprovals": run_approvals}))
+    Ok(json!({"stores": s.prefs.model_stores, "acceptances": acceptances, "choices": choices, "runApprovals": run_approvals, "behaviours": behaviours}))
 }
 
 fn choose(s: &mut Session, p: &Value) -> Result<Value> {
@@ -265,12 +323,12 @@ fn choose(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"index": index, "root": root}))
 }
 
-fn index_p(p: &Value, key: &str, cmd: &str) -> Result<usize> {
+pub(crate) fn index_p(p: &Value, key: &str, cmd: &str) -> Result<usize> {
     u64_p(p, key).and_then(|v| usize::try_from(v).ok()).ok_or_else(|| bad(cmd, format!("`{key}` (a store index) is required")))
 }
 
 /// The store at a saved slot, re-checked now; an unmounted root is refused, not removed.
-fn open_store(s: &Session, index: usize, cmd: &str) -> Result<StoreLocation> {
+pub(crate) fn open_store(s: &Session, index: usize, cmd: &str) -> Result<StoreLocation> {
     let root = s.prefs.model_stores.get(index).ok_or_else(|| bad(cmd, "no such store: the user must choose one first"))?;
     StoreLocation::choose(Path::new(root), 0).map_err(|e| model_err(cmd, format!("store `{root}` is unavailable: {e}")))
 }
@@ -281,6 +339,9 @@ fn move_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let (from, to) = (index_p(p, "from", C)?, index_p(p, "to", C)?);
     let (a, b) = (open_store(s, from, C)?, open_store(s, to, C)?);
     // No model use is tracked in the engine yet; the caller must not move a model that a job runs.
+    if let Some(answer) = crate::models_package::move_if_package(s, &hash, &a, &b)? {
+        return Ok(answer);
+    }
     let moved = move_model(&a, &b, &hash, &|_| false).map_err(|e| model_err(C, e))?;
     if let Some(j) = &s.model_journal {
         j.moved(hash.as_str(), &a.root().to_string_lossy(), &b.root().to_string_lossy());
@@ -290,7 +351,7 @@ fn move_cmd(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The modelscan program the user installed (`CFA4_MODELSCAN`, an absolute path), if any. Without
 /// it a pickle or HDF5 file is refused after the download; the other formats still import.
-fn scanner() -> Option<ModelscanRunner> {
+pub(crate) fn scanner() -> Option<ModelscanRunner> {
     let path = std::path::PathBuf::from(std::env::var_os("CFA4_MODELSCAN")?);
     path.is_absolute().then(|| ModelscanRunner::new(path, std::time::Duration::from_secs(300)))
 }
@@ -311,8 +372,17 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
         // E5a (plan 1.7, R5.12): accepting terms is a human decision, not a flag any caller can pass.
         return Err(bad(C, "`acceptTerms` was removed: the user accepts with the human_only command `models.license.accept`"));
     }
-    let plan = plan_download(&rec, &store, &s.prefs.model_acceptances, project).map_err(|e| model_err(C, e))?;
-    if plan.files.is_empty() {
+    let plan = plan_download(&rec, &store, &s.prefs.model_acceptances, project).map_err(|e| {
+        if matches!(e, cfa4_ai_models::ModelError::NotAccepted(_)) {
+            crate::models_license::remember(&s.license_pending, &rec, project);
+        }
+        model_err(C, e)
+    })?;
+    // the label travels with the model: what is already known wins over a looser claim
+    crate::models_behaviour::remember(s, &rec)?;
+    let mut rec = rec;
+    rec.behaviour = crate::models_behaviour::label_of(s, rec.id.as_str(), rec.revision.as_str()).or(rec.behaviour);
+    if plan.files.is_empty() && !rec.is_package() {
         // already in this store: make sure the database knows it too
         if let Some(j) = &s.model_journal {
             let mut installed = rec.clone();
@@ -381,14 +451,25 @@ fn fetch_and_finish(
     if let Some(p) = progress {
         p.total.store(files.iter().map(|f| f.3).fold(0_u64, u64::saturating_add), Ordering::Relaxed);
     }
-    crate::security::download(&plan.dir, files, &mut |done, _total, file| {
-        if let Some(p) = progress {
-            p.done.store(done, Ordering::Relaxed);
-            *p.status.lock().unwrap_or_else(|e| e.into_inner()) = file.to_owned();
-            return !p.cancel.load(Ordering::Relaxed);
+    if !files.is_empty() {
+        crate::security::download(&plan.dir, files, &mut |done, _total, file| {
+            if let Some(p) = progress {
+                p.done.store(done, Ordering::Relaxed);
+                *p.status.lock().unwrap_or_else(|e| e.into_inner()) = file.to_owned();
+                return !p.cancel.load(Ordering::Relaxed);
+            }
+            true
+        })?;
+    }
+    if rec.is_package() {
+        let name = crate::models_import::staging_name();
+        let (staged, report, outcome) = cfa4_ai_models::finish_package(store, rec, plan, &name, &[]).map_err(|e| e.to_string())?;
+        let mut v = crate::models_import::settle(rec.clone(), store, &staged, &report, &outcome, journal)?;
+        if let Some(object) = v.as_object_mut() {
+            object.insert("downloaded".to_owned(), plan.files.len().into());
         }
-        true
-    })?;
+        return Ok(v);
+    }
     let runner = scanner();
     let outcomes = finish_download(store, rec, plan, runner.as_ref().map(|r| r as &dyn Scanner), &[]).map_err(|e| e.to_string())?;
     journal_import(journal, rec, &outcomes, &store.root().to_string_lossy());
@@ -437,14 +518,22 @@ fn fit(_: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => Some(v.as_f64().filter(|x| x.is_finite() && *x > 0.0).ok_or_else(|| bad(C, "`vramGb` must be a positive number"))?),
     };
     let hw = Hardware { ram_gb: ram, cpu_cores: cores, vram_gb: vram };
-    let (verdict, mismatch) = match file {
+    let (verdict, mismatch, gguf) = match file {
         Some(file) => {
             let measured = Measured { memory_gb: f64_p(p, "measuredRamGb"), tokens_per_s: f64_p(p, "measuredTokensPerS") };
-            (Engine::new().verdict_gguf(std::path::Path::new(file), measured, &hw), Vec::new())
+            let (verdict, report) = crate::models_gguf::report(std::path::Path::new(file), measured, &hw);
+            (verdict, Vec::new(), Some(report))
         }
-        None => Engine::new().verdict(model, kind, &hw),
+        None => {
+            let (verdict, mismatch) = Engine::new().verdict(model, kind, &hw);
+            (verdict, mismatch, None)
+        }
     };
-    Ok(json!({"model": model, "verdict": verdict, "differsFromDetection": mismatch}))
+    let mut out = json!({"model": model, "verdict": verdict, "differsFromDetection": mismatch});
+    if let Some(report) = gguf {
+        out["gguf"] = report;
+    }
+    Ok(out)
 }
 
 pub fn commands() -> Vec<CommandSpec> {
@@ -455,6 +544,8 @@ pub fn commands() -> Vec<CommandSpec> {
         q("models.history", "Model State History", r#"{"key":string}"#, history),
         q("models.settings", "Model Manager Settings", "{}", settings),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),
+        q("models.remove", "Remove Installed Model", r#"{"key":string}"#, crate::models_package::remove),
+        q("models.package.view", "Open Model Folder for a Runner", r#"{"package":sha256,"store":int}"#, crate::models_package::package_view),
         q("models.moveModel", "Move Model Between Stores", r#"{"hash":sha256,"from":int,"to":int}"#, move_cmd),
         q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"wait":bool=false}"#, download),
         q(

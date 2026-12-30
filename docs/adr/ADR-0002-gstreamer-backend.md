@@ -82,8 +82,6 @@ mindent tud, ami a 2–5. lépéshez kell (Vulkan Video dekódolás, `qml6glsink
   alá), amelyet csak a CFA4 használ, és a CFA4 saját csomagtárolójából (F3 kiadási lánc)
   terjesztünk. **Csak az adott funkcióhoz** veszi át a munkát; a sorrend: elkülönített
   futtatókörnyezet (ha telepítve van és a funkció igényli) → rendszer GStreamer → saját Rust-motor.
-  Ugyanezt a fordítást az AppImage is beépítheti; a Flatpak a futtatókörnyezete saját, évente
-  frissülő GStreamerét használja.
   - Csak a szükséges bővítmények kerülnek bele; **szabadalmilag korlátozott elemek és kodekek
     nem** (az `ugly` és a `libav` kimarad, fent, 7. pont). Ezeket továbbra is az Ubuntu adja, az
     Ubuntu-modell szerint (`cfa4-restricted-extras`, #57).
@@ -113,7 +111,7 @@ NVIDIA GPU-n). Ha ugyanarra a feladatra mindkettő képes, mérés dönti el az 
 | 3 | Hardveres kódolás exporthoz AMD/Intel GPU-n (`vah264enc`, `vah265enc`, `vaav1enc`) a `VideoEncoder` mögött | tervezett |
 | 4 | Qt6-előnézet `qml6glsink`-kel, az ADR F8 5. lépéséhez igazítva | tervezett |
 | 5 | Felvétel: PipeWire (képernyő, hang) és V4L2 (kamera, rögzítőkártya) | tervezett |
-| 6 | Csomagolás: `.deb` függőségek, AppImage-be csomagolás, Flatpak-futtatókörnyezet. **Döntés (2026-10-25, a 2026-10-24-i „GStreamer nélkül” helyett): a kiadott csomag GStreamerrel fordul**, a GStreamer az Ubuntu archívumából függőségként települ (`Depends` az alapkönyvtárakra, `Recommends` a bővítményekre), nem ágyazzuk be ([ADR 0005](ADR-0005-media-backends.md)). Újabb GStreamer csak elkülönített futtatókörnyezetként: lásd fent, „GStreamer-verzió és frissítés”. Megvalósítás: a `packaging/linux/package.sh` a `cfa4/gstreamer,cfa4-cli/gstreamer` funkcióval fordít; `.deb` `Depends`: `libgstreamer1.0-0`, `libgstreamer-plugins-base1.0-0`; `Recommends`: `gstreamer1.0-plugins-base`, `-good`, `-bad` (ebben vannak a `va*enc` kódolók). A `.tar.gz` és az AppImage a gépen telepített GStreamert használja; a Flatpak-futtatókörnyezet (`org.freedesktop.Platform`) tartalmazza. A munkaterületi alapértelmezés (`default = []`) nem változik | a csomagolás kész; a kiadási futón ellenőrizendő |
+| 6 | Csomagolás: `.deb` függőségek és `tar.gz` (a csomagformátumok: VISION.md, 2026-12-29). **Döntés (2026-10-25, a 2026-10-24-i „GStreamer nélkül” helyett): a kiadott csomag GStreamerrel fordul**, a GStreamer az Ubuntu archívumából függőségként települ (`Depends` az alapkönyvtárakra, `Recommends` a bővítményekre), nem ágyazzuk be ([ADR 0005](ADR-0005-media-backends.md)). Újabb GStreamer csak elkülönített futtatókörnyezetként: lásd fent, „GStreamer-verzió és frissítés”. Megvalósítás: a `packaging/linux/package.sh` a `cfa4/gstreamer,cfa4-cli/gstreamer` funkcióval fordít; `.deb` `Depends`: `libgstreamer1.0-0`, `libgstreamer-plugins-base1.0-0`; `Recommends`: `gstreamer1.0-plugins-base`, `-good`, `-bad` (ebben vannak a `va*enc` kódolók). A `.tar.gz` a gépen telepített GStreamert használja. A munkaterületi alapértelmezés (`default = []`) nem változik | a csomagolás kész; a kiadási futón ellenőrizendő |
 
 Minden lépés külön PR, tesztekkel, és csak akkor kerül be az alkalmazásba, ha a saját motor
 tartalékként megmarad.

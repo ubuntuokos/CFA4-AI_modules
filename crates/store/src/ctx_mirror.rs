@@ -12,6 +12,7 @@ use std::time::Duration;
 use cfa4_ctx::{CtxBackend, LogEntry, LogError, MAX_RETENTION_DAYS, Query, Stats};
 
 use crate::ctx::CtxLogStore;
+use crate::ctx_blob::BlobDir;
 use crate::{Store, StoreConfig, StoreError};
 
 /// Entries waiting for the writer thread.
@@ -37,10 +38,15 @@ impl CtxMirror {
     /// Connect, bring the schema up to date and start the writer thread; waits at most `startup`
     /// for that. An error means there is no durable log and the caller keeps its memory log.
     pub fn start(config: StoreConfig, startup: Duration) -> Result<CtxMirror, StoreError> {
-        Self::start_with(config, startup, EXPIRE_EVERY)
+        Self::start_in(config, startup, None)
     }
 
-    pub(crate) fn start_with(config: StoreConfig, startup: Duration, expire_every: Duration) -> Result<CtxMirror, StoreError> {
+    /// Like [`start`](Self::start); with `blobs` the complete body of a long entry is kept in files there.
+    pub fn start_in(config: StoreConfig, startup: Duration, blobs: Option<BlobDir>) -> Result<CtxMirror, StoreError> {
+        Self::start_with(config, startup, EXPIRE_EVERY, blobs)
+    }
+
+    pub(crate) fn start_with(config: StoreConfig, startup: Duration, expire_every: Duration, blobs: Option<BlobDir>) -> Result<CtxMirror, StoreError> {
         let (tx, rx) = sync_channel::<LogEntry>(QUEUE);
         let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), StoreError>>();
         let failed = Arc::new(AtomicU64::new(0));
@@ -49,7 +55,7 @@ impl CtxMirror {
             .name("cfa4-ctx-mirror".into())
             .spawn(move || {
                 // the writer must never take the process down
-                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(config, rx, ready_tx, thread_failed, expire_every)));
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(config, rx, ready_tx, thread_failed, expire_every, blobs)));
             })
             .map_err(StoreError::unavailable)?;
         match ready_rx.recv_timeout(startup) {
@@ -91,12 +97,20 @@ impl Drop for CtxMirror {
     }
 }
 
+fn with_blobs(log: CtxLogStore, blobs: Option<BlobDir>) -> CtxLogStore {
+    match blobs {
+        Some(b) => log.with_blobs(b),
+        None => log,
+    }
+}
+
 fn run(
     config: StoreConfig,
     rx: std::sync::mpsc::Receiver<LogEntry>,
     ready: std::sync::mpsc::Sender<Result<(), StoreError>>,
     failed: Arc<AtomicU64>,
     expire_every: Duration,
+    blobs: Option<BlobDir>,
 ) {
     let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(rt) => rt,
@@ -108,7 +122,7 @@ fn run(
     let opened = rt.block_on(async {
         let store = Store::connect(&config).await?;
         store.migrate().await?;
-        Ok::<_, StoreError>(store.ctx_log())
+        Ok::<_, StoreError>(with_blobs(store.ctx_log(), blobs))
     });
     let log = match opened {
         Ok(l) => {
@@ -189,13 +203,18 @@ impl PgCtxLog {
     /// Start the writer and the reader; waits at most `startup` for each. An error means there is
     /// no durable log and the caller keeps a memory log.
     pub fn start(config: StoreConfig, startup: Duration) -> Result<PgCtxLog, StoreError> {
-        let mirror = CtxMirror::start(config.clone(), startup)?;
+        Self::start_in(config, startup, None)
+    }
+
+    /// Like [`start`](Self::start); with `blobs` the complete body of a long entry is kept in files there.
+    pub fn start_in(config: StoreConfig, startup: Duration, blobs: Option<BlobDir>) -> Result<PgCtxLog, StoreError> {
+        let mirror = CtxMirror::start_in(config.clone(), startup, blobs.clone())?;
         let (jobs, rx) = sync_channel::<Job>(16);
         let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), StoreError>>();
         let worker = std::thread::Builder::new()
             .name("cfa4-ctx-reader".into())
             .spawn(move || {
-                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_loop(config, rx, ready_tx)));
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_loop(config, rx, ready_tx, blobs)));
             })
             .map_err(StoreError::unavailable)?;
         match ready_rx.recv_timeout(startup) {
@@ -224,7 +243,7 @@ impl PgCtxLog {
     }
 }
 
-fn read_loop(config: StoreConfig, rx: std::sync::mpsc::Receiver<Job>, ready: std::sync::mpsc::Sender<Result<(), StoreError>>) {
+fn read_loop(config: StoreConfig, rx: std::sync::mpsc::Receiver<Job>, ready: std::sync::mpsc::Sender<Result<(), StoreError>>, blobs: Option<BlobDir>) {
     let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(rt) => rt,
         Err(e) => {
@@ -233,7 +252,7 @@ fn read_loop(config: StoreConfig, rx: std::sync::mpsc::Receiver<Job>, ready: std
         }
     };
     let store = match rt.block_on(Store::connect(&config)) {
-        Ok(s) => s.ctx_log(),
+        Ok(s) => with_blobs(s.ctx_log(), blobs),
         Err(e) => {
             let _ = ready.send(Err(e));
             return;
@@ -321,7 +340,7 @@ mod tests {
         let config = store.config.clone();
         let now = now_ms();
         let dropped = tokio::task::spawn_blocking(move || {
-            let mirror = CtxMirror::start_with(config, Duration::from_secs(20), Duration::from_millis(100)).expect("start");
+            let mirror = CtxMirror::start_with(config, Duration::from_secs(20), Duration::from_millis(100), None).expect("start");
             mirror.record(entry(1, now));
             mirror.record(entry(2, now - 40 * 86_400_000));
             let dropped = mirror.dropped();

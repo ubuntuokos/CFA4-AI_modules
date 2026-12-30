@@ -18,7 +18,7 @@ use cfa4_smart_edit::copy_planner::{CutMode, PlanRefusal, SmartCutPlan, SmartCut
 use cfa4_smart_edit::media_index::{MediaIndex, SourceFingerprint, StreamIndex};
 use cfa4_smart_edit::plan::CopyGuarantee;
 use cfa4_smart_edit::timestamp::MediaTime;
-use cfa4_testkit::oracle::{ffmpeg_has_encoder, ffmpeg_or_skip, skip};
+use cfa4_testkit::oracle::ffmpeg_or_skip;
 
 use crate::mkv_source::{MkvVideo, index_mkv_video};
 use crate::smart_cut::SmartCutError;
@@ -44,11 +44,9 @@ pub(crate) struct Audio<'a> {
 pub(crate) fn source(name: &str, video: &[&str], audio: &[Audio<'_>], ext: &str) -> Option<PathBuf> {
     let context = format!("Smart Cut into Matroska {name}");
     let ff = ffmpeg_or_skip(&context)?;
-    for e in std::iter::once(video[0]).chain(audio.iter().map(|a| a.encoder)) {
-        if !ffmpeg_has_encoder(&ff, e) {
-            skip(&context, &format!("ffmpeg has no {e} encoder"));
-            return None;
-        }
+    let encoders: Vec<&str> = std::iter::once(video[0]).chain(audio.iter().map(|a| a.encoder)).collect();
+    if !cfa4_testkit::encoders_or_skip(&context, &ff, &encoders) {
+        return None;
     }
     let path = dir(name).join(format!("source.{ext}"));
     let mut c = Command::new(&ff);

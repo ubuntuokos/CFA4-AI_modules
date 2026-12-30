@@ -134,7 +134,8 @@ SUBCOMMANDS
   codecs                        what this machine decodes and encodes (software, hardware, GStreamer)
   codecs --markdown             the codec capability catalog as the table in docs/codec-parity.md
   media-backends                engine + FFmpeg / GStreamer backends, status, restricted codecs
-  mcp                           MCP server on stdio (headless, or --bridge to the live app)
+  mcp                           MCP server on stdio (headless, or --bridge to the live app);
+                                --ctx-log is the same work log as in `serve`
   serve [--autosave]            headless engine server for the CFA4 Qt 6 GUI: JSON lines on
                                 stdin/stdout with binary frames (docs/qt-gui.md); --autosave
                                 starts auto-save and the crash-recovery journal in the data dir
@@ -172,6 +173,26 @@ EXIT STATUS
 /// reader is gone, which would turn a usage error, a failure or a finished export into a crash.
 fn write_diag(w: &mut dyn std::io::Write, msg: std::fmt::Arguments<'_>) {
     let _ = writeln!(w, "{msg}");
+}
+
+/// The work log (C2): off unless `--ctx-log` asks for it; durable when PostgreSQL is there, else in memory.
+fn bind_ctx_log(s: &mut Session, a: &Args, who: &str) {
+    if !a.flag("--ctx-log") {
+        return;
+    }
+    if !a.flag("--no-db") {
+        // the complete text of a long entry goes to files in `<data dir>/ctx/` (owner only)
+        let blobs = a
+            .opt("--data-dir")
+            .map(std::path::PathBuf::from)
+            .or_else(cfa4_engine::autosave::default_data_dir)
+            .map(|d| cfa4_store::ctx_blob::BlobDir::new(d.join("ctx")));
+        match cfa4_store::StoreConfig::load().and_then(|c| cfa4_store::ctx_mirror::PgCtxLog::start_in(c, std::time::Duration::from_secs(5), blobs)) {
+            Ok(log) => s.ctx.set_backend(Box::new(log), true),
+            Err(e) => diag(format_args!("cfa4-cli {who}: the work log in PostgreSQL is off ({e}); it lives in memory until the session ends")),
+        }
+    }
+    s.set_ctx_recording(true);
 }
 
 fn diag(msg: std::fmt::Arguments<'_>) {
@@ -688,24 +709,7 @@ async fn cli() {
                     Err(e) => diag(format_args!("cfa4-cli serve: the model manager's record in PostgreSQL is off ({e}); the preferences keep it")),
                 }
             }
-            // the work log (C2): off unless asked for; durable when PostgreSQL is there, else in memory
-            if a.flag("--ctx-log") {
-                let durable = if a.flag("--no-db") {
-                    None
-                } else {
-                    match cfa4_store::StoreConfig::load().and_then(|c| cfa4_store::ctx_mirror::PgCtxLog::start(c, std::time::Duration::from_secs(5))) {
-                        Ok(log) => Some(log),
-                        Err(e) => {
-                            diag(format_args!("cfa4-cli serve: the work log in PostgreSQL is off ({e}); it lives in memory until the session ends"));
-                            None
-                        }
-                    }
-                };
-                if let Some(log) = durable {
-                    s.ctx.set_backend(Box::new(log), true);
-                }
-                s.set_ctx_recording(true);
-            }
+            bind_ctx_log(&mut s, &a, "serve");
             serve::run(*s);
         }
         "settings" => {
@@ -727,14 +731,17 @@ async fn cli() {
             }
         }
         "mcp" => {
-            if let Some(opt) = a.unknown_opt(&["--bridge", "--project", "--demo", "--data-dir", "--budget"]) {
+            if let Some(opt) = a.unknown_opt(&["--bridge", "--project", "--demo", "--data-dir", "--budget", "--no-db", "--ctx-log"]) {
                 usage(format!("unknown mcp option `{opt}`"));
             }
             let budget = a.opt("--budget").map(|b| b.parse::<usize>().unwrap_or_else(|_| usage(format!("mcp: --budget takes a byte count, got `{b}`"))));
             let server = match a.opt("--bridge") {
                 Some(addr) => cfa4_automation::Cfa4Mcp::bridge(addr).unwrap_or_else(|e| usage(e)),
                 None => match Backend::open(&a) {
-                    Backend::Local(s) => cfa4_automation::Cfa4Mcp::headless(*s),
+                    Backend::Local(mut s) => {
+                        bind_ctx_log(&mut s, &a, "mcp");
+                        cfa4_automation::Cfa4Mcp::headless(*s)
+                    }
                     Backend::Bridge(_) => usage("mcp: use --bridge ADDR to drive a running app"),
                 },
             };

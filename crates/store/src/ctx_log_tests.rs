@@ -4,7 +4,7 @@ use cfa4_ctx::{CtxBackend, DEFAULT_RETENTION_DAYS, Level, LogEntry, MemoryCtxLog
 
 use crate::Store;
 use crate::ctx::CtxLogStore;
-use crate::testdb::{setup, skip_or_fail};
+use crate::testdb::{count, setup, skip_or_fail};
 
 const DAY: i64 = 86_400_000;
 
@@ -195,4 +195,39 @@ async fn postgres_search_ignores_accents_when_the_extensions_exist() {
         assert_eq!(pg.find(&q).await, mem.find(&q).await, "{words}");
     }
     scenario(&mut store.ctx_log()).await;
+}
+
+/// A body over the preview size is kept whole in a file, read back whole, and the file goes with its
+/// last entry (purge); without a directory only the preview is stored.
+#[tokio::test]
+async fn a_long_body_is_kept_in_a_file_and_leaves_with_its_entry() {
+    use crate::ctx_blob::BlobDir;
+    let Some((_db, store)) = setup().await else { return };
+    let dir = std::env::temp_dir().join(format!("cfa4-ctx-blobs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let blobs = BlobDir::new(&dir);
+    let log = store.ctx_log().with_blobs(blobs.clone());
+    let long = "ő".repeat(60_000); // 120 000 bytes
+    let e = entry(1, 10, Source::Tool, Level::Info, "nagy kimenet", &long);
+    assert!(e.overflow.is_some());
+    log.record_batch(std::slice::from_ref(&e)).await.expect("record");
+    let stored = log.get(&e.id).await.expect("get").expect("there");
+    assert_eq!((stored.body.len() <= cfa4_ctx::MAX_BODY, stored.body_size), (true, long.len()));
+    assert_eq!(log.full_body(&e.id).await.expect("full").as_deref(), Some(long.as_str()));
+    assert_eq!(blobs.read(&e.body_sha256).expect("file").as_deref(), Some(long.as_str()));
+    // the same text twice is one file; a short entry has none
+    let twin = entry(2, 11, Source::Tool, Level::Info, "ugyanaz", &long);
+    log.record_batch(&[twin.clone(), entry(3, 12, Source::Tool, Level::Info, "rövid", "kicsi")]).await.expect("record");
+    assert_eq!(count(&store, "SELECT count(*) FROM ctx.blob").await, 1);
+    // the file stays while one entry still uses it, and goes with the last
+    log.purge("/p/a.fcproj", Some(11)).await.expect("purge");
+    assert!(blobs.read(&e.body_sha256).expect("read").is_some());
+    log.purge("/p/a.fcproj", None).await.expect("purge");
+    assert_eq!((blobs.read(&e.body_sha256).expect("read"), count(&store, "SELECT count(*) FROM ctx.blob").await), (None, 0));
+    // without a directory the preview is all there is
+    let plain = store.ctx_log();
+    plain.record_batch(&[entry(4, 13, Source::Tool, Level::Info, "nagy", &long)]).await.expect("record");
+    let id = entry(4, 13, Source::Tool, Level::Info, "nagy", &long).id;
+    assert!(plain.full_body(&id).await.expect("full").is_some_and(|b| b.len() <= cfa4_ctx::MAX_BODY));
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -19,6 +19,9 @@ cfa4-ai-model-registry = { workspace = true }
 cfa4-magnitude-adapter = { workspace = true }
 # The local language model provider (CFA4-DEV-OPENSET-LLM-002 H6).
 cfa4-llm-worker = { workspace = true }
+# AHTO hardware discovery with the NVML reader wired in (CFA4-AMPERITE-INTEGRATION-001 SZ1).
+cfa4-tasks = { workspace = true }
+cfa4-platform = { workspace = true }
 async-trait = "0.1.92"
 serde = { workspace = true }
 serde_json = { workspace = true }

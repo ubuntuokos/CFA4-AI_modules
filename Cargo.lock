@@ -295,7 +295,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
  "x11rb",
 ]
 
@@ -1249,6 +1249,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-agent-ui"
+version = "0.10.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "cfa4-ai-admission"
 version = "0.10.0"
 dependencies = [
@@ -1326,6 +1335,7 @@ name = "cfa4-ai-models"
 version = "0.10.0"
 dependencies = [
  "rustix 1.1.7",
+ "safetensors",
  "serde",
  "serde_json",
  "sha2",
@@ -1373,11 +1383,14 @@ dependencies = [
 name = "cfa4-ai-runner"
 version = "0.10.0"
 dependencies = [
+ "async-trait",
  "cfa4-ai-jobs",
  "cfa4-ai-store",
  "cfa4-ai-workers",
  "cfa4-store",
  "cfa4-tasks",
+ "cfa4-workforce",
+ "cfa4-workforce-ai",
  "serde_json",
  "tempfile",
  "tokio",
@@ -1405,6 +1418,8 @@ dependencies = [
  "cfa4-ai-runtime-api",
  "cfa4-llm-worker",
  "cfa4-magnitude-adapter",
+ "cfa4-platform",
+ "cfa4-tasks",
  "serde",
  "serde_json",
  "subtle",
@@ -1418,7 +1433,9 @@ name = "cfa4-ai-store"
 version = "0.10.0"
 dependencies = [
  "cfa4-ai-models",
+ "cfa4-ai-runtime-api",
  "cfa4-store",
+ "cfa4-workforce",
  "serde",
  "serde_json",
  "tokio",
@@ -1429,6 +1446,7 @@ dependencies = [
 name = "cfa4-ai-train"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-models",
  "rustix 1.1.7",
  "serde",
  "serde_json",
@@ -2570,6 +2588,7 @@ name = "cfa4-llm-worker"
 version = "0.10.0"
 dependencies = [
  "async-trait",
+ "cfa4-ai-models",
  "cfa4-ai-protocol",
  "cfa4-ai-runtime-api",
  "cfa4-runtime-supervisor",
@@ -2717,6 +2736,9 @@ dependencies = [
 name = "cfa4-music-compose"
 version = "0.10.0"
 dependencies = [
+ "cfa4-codecs",
+ "cfa4-flac",
+ "cfa4-media",
  "cfa4-time",
  "serde",
  "serde_json",
@@ -2872,6 +2894,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-provider"
+version = "0.10.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
+name = "cfa4-provider-host"
+version = "0.10.0"
+dependencies = [
+ "async-trait",
+ "cfa4-ai-runtime-api",
+ "cfa4-provider",
+ "cfa4-runtime-supervisor",
+ "cfa4-sandbox",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "cfa4-qc"
 version = "0.10.0"
 dependencies = [
@@ -2947,6 +2993,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-recon"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-workers",
+ "cfa4-sandbox",
+ "cfa4-spatial-model",
+ "cfa4-time",
+ "image",
+ "proptest",
+ "rustix 1.1.7",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "cfa4-render"
 version = "0.10.0"
 dependencies = [
@@ -3007,6 +3070,7 @@ version = "0.10.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.27",
 ]
 
@@ -3174,8 +3238,10 @@ version = "0.10.0"
 dependencies = [
  "cfa4-ctx",
  "cfa4-mi",
+ "cfa4-pmem",
  "cfa4-route",
  "cfa4-tasks",
+ "chrono",
  "deadpool-postgres",
  "futures-util",
  "log",
@@ -3531,6 +3597,24 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.27",
  "toml",
+]
+
+[[package]]
+name = "cfa4-workforce-store"
+version = "0.10.0"
+dependencies = [
+ "cfa4-route",
+ "cfa4-store",
+ "cfa4-tasks",
+ "cfa4-workforce",
+ "chrono",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.27",
+ "tokio",
+ "tokio-postgres",
 ]
 
 [[package]]
@@ -4618,7 +4702,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5145,7 +5229,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -8384,7 +8468,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -8442,7 +8526,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -9329,10 +9413,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.7",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -10582,7 +10666,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -11160,9 +11244,9 @@ dependencies = [
 
 [[package]]
 name = "zbus"
-version = "5.19.0"
+version = "5.19.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5db4be7c075cb421e4b7ee645541604239bd243ba7c357511f4ff3a74b555907"
+checksum = "ab2f4ff70bd33dde7eeb4f4cc8d227d919fdbb45227c26ea72e4e343fb9ffd7b"
 dependencies = [
  "async-broadcast",
  "async-executor",
@@ -11219,9 +11303,9 @@ dependencies = [
 
 [[package]]
 name = "zbus_macros"
-version = "5.19.0"
+version = "5.19.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2990635d09ade6df1868f72f8cac69a876a90981e8bd3c40b1be413f8dc88f40"
+checksum = "c7c03dd632319a517712c52b4839b3ea69b4fe702dc4d695886db808dc5307bd"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -11414,9 +11498,9 @@ dependencies = [
 
 [[package]]
 name = "zvariant"
-version = "5.15.0"
+version = "5.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1d34c27cc6cdd1f458427519dd6b8612f7b7e3f7b9a0b2355d041dda9869147"
+checksum = "e00fd8728c81d48b67a05acc60dae50faeefd3e22affd54593d1012f6d766346"
 dependencies = [
  "endi",
  "enumflags2",
@@ -11442,9 +11526,9 @@ dependencies = [
 
 [[package]]
 name = "zvariant_utils"
-version = "4.2.0"
+version = "4.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bad0294361a320b694a328460dc73add56c306150f5cb6bfafc44446120008a3"
+checksum = "4ffb822eb6f6c1e6270fb5b36ed350e44ac6ae864ac333f9e055d72007b507da"
 dependencies = [
  "proc-macro2",
  "quote",

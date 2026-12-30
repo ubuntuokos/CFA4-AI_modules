@@ -5176,6 +5176,7 @@ export.summary	Low	დაბალი
 	Release Skill from Quarantine	სკილის კარანტინიდან გამოყვანა
 	Scan Skill for Security Issues	სკილის უსაფრთხოების სკანირება
 	Skill Report	სკილის ანგარიში
+	Skill State	უნარის მდგომარეობა
 	Validate Skill	სკილის შემოწმება
 	Camera AI Intelligence	კამერის AI ინტელექტი
 	Camera AI Intelligence…	კამერის AI ინტელექტი…
@@ -5329,3 +5330,129 @@ skills.error	SKILL_UNKNOWN_ID	რეესტრში ამ იდენტი
 	Highlight Level	ნათელი ტონები: დონე
 	Highlight Softness	ნათელი ტონები: სირბილე
 	Maintain Audio Pitch	აუდიოს ტონის შენარჩუნება
+	Licences waiting for acceptance	დასადასტურებელი ლიცენზიები
+	These details come from the download request. CFA4 has not verified them.	ეს მონაცემები ჩამოტვირთვის მოთხოვნიდანაა. CFA4-ს ისინი არ შეუმოწმებია.
+	I accept	ვეთანხმები
+	Accept the terms of {model}?	ეთანხმებით {model}-ის პირობებს?
+	Accepted. Send the download request again.	მიღებულია. ხელახლა გაგზავნეთ ჩამოტვირთვის მოთხოვნა.
+	Weights	წონები
+	Dataset	მონაცემთა ნაკრები
+	Code	კოდი
+	Dependencies	დამოკიდებულებები
+	Files	ფაილები
+	Imported	იმპორტირებული
+	Validated	დადასტურებული
+	Reviewed	განხილული
+	Review queue	განხილვის რიგი
+	Approved	მოწონებული
+	Released	გათავისუფლებული
+	Skill Manager	სქილების მმართველი
+	Import File…	ფაილის იმპორტი…
+	Import Folder…	საქაღალდის იმპორტი…
+	Finding	მიგნება
+	Harness	Harness
+	Uninstall…	დეინსტალაცია…
+	Overview	მიმოხილვა
+	Installs	ინსტალაციები
+	Scan	სკანირება
+	Evaluate gate	ხარისხის ბარიერის შეფასება
+	Deactivate	გამორთვა
+	Quarantine…	კარანტინში მოთავსება…
+	Activate…	გააქტიურება…
+	Release…	გათავისუფლება…
+	Release this skill from quarantine?	გათავისუფლდეს ეს სქილი კარანტინიდან?
+	Delete this skill and its reports? This cannot be undone.	წაიშალოს ეს სქილი და მისი ანგარიშები? ეს ვერ გაუქმდება.
+	Working…	მუშავდება…
+	No skills. Import a skill file or folder.	სქილები არ არის. შემოიტანეთ სქილის ფაილი ან საქაღალდე.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	ანგარიში აჩვენებს სქილს მისი შექმნის დროს; ბარიერის შეფასება ახალს ქმნის.
+	Changes since the previous version:	ცვლილებები წინა ვერსიასთან შედარებით:
+	Allowed tools	ნებადართული ხელსაწყოები
+	Reason for quarantine:	კარანტინის მიზეზი:
+	The gate did not pass. Give the reason for overriding it:	ბარიერი ვერ გაიარა. მიუთითეთ უგულებელყოფის მიზეზი:
+	Activate this skill?	გააქტიურდეს ეს სქილი?
+	User folder	მომხმარებლის საქაღალდე
+	Project folder	პროექტის საქაღალდე
+	Install for Claude Code into:	Claude Code-ისთვის ინსტალაცია აქ:
+	Skill Manager…	სქილების მმართველი…
+skills.error	INSTALL_NOT_APPROVED	სქილმა ხარისხის ბარიერი ვერ გაიარა და ვერ დაინსტალირდება.
+skills.error	INSTALL_TARGET_UNSUPPORTED	ამ harness-ს არ აქვს შემოწმებული საინსტალაციო გზა; მხარდაჭერილია მხოლოდ Claude Code-ის სქილების საქაღალდე.
+skills.error	INSTALL_EXISTS	ამ სახელის სქილი უკვე დაინსტალირებულია; გადაიწერება მხოლოდ მკაფიო მოთხოვნით.
+skills.error	INSTALL_PATH_ESCAPE	საინსტალაციო ადგილი ნებადართულ საქაღალდეს გასცდებოდა.
+skills.error	INSTALL_HASH_MISMATCH	შიგთავსი შემოწმებული მდგომარეობისგან განსხვავდება, ოპერაცია შეჩერდა.
+skills.error	UNINSTALL_NOT_OURS	ეს სქილი CFA4-ს არ დაუინსტალირებია, ამიტომ არ იშლება.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	დაინსტალირებული ასლი დარჩა, რადგან შეიცვალა ან ვერ იშლება. შეამოწმეთ ხელით.
+skills.error	SKILL_STILL_INSTALLED	სქილი ჯერ კიდევ დაინსტალირებულია და ვერ წაიშლება. ჯერ გააუქმეთ ინსტალაცია, გამორთეთ ან კარანტინში მოათავსეთ.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	საცდელი გაშვება: სქილი {name} დაინსტალირდებოდა აქ: {target} ({count} ფაილი, {bytes} ბაიტი). არაფერი ჩაწერილა.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	საცდელი გაშვება: აქ {target} უკვე არის სქილი; შეიცვლება მხოლოდ მკაფიო მოთხოვნით.
+skills.install	Install the skill {name} into {target}?	დაინსტალირდეს სქილი {name} აქ: {target}?
+skills.install	Installed the skill {name} into {target}.	სქილი {name} დაინსტალირდა აქ: {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	საცდელი გაშვება: სქილი {name} წაიშლებოდა აქედან: {target}. არაფერი ჩაწერილა.
+skills.install	Remove the skill {name} from {target}?	წაიშალოს სქილი {name} აქედან: {target}?
+skills.install	Removed the skill {name} from {target}.	სქილი {name} წაიშალა აქედან: {target}.
+	Exact name	ზუსტი სახელი
+	Quality gate	ხარისხის ბარიერი
+	Policy version	წესების ვერსია
+	Origin	წარმომავლობა
+	Coverage	დაფარვა
+	New executables	ახალი გამშვები ფაილები
+	Import a model file	მოდელის ფაილის იმპორტი
+	File:	ფაილი:
+	Store:	საცავი:
+	Model id:	მოდელის ID:
+	Revision:	რევიზია:
+	Family:	ოჯახი:
+	Source URL:	წყაროს URL:
+	Capability:	შესაძლებლობა:
+	Expected SHA-256 (optional):	მოსალოდნელი SHA-256 (არასავალდებულო):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	წყაროს URL არის ის, რასაც თქვენ უთითებთ: მოდელი აღირიცხება როგორც გადაუმოწმებელი. ლიცენზიის ცარიელი ველი ნიშნავს უცნობს.
+	Import file	ფაილის იმპორტი
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	ჯერ შეავსეთ ფაილი, საცავი, ID, რევიზია, ოჯახი, წყაროს URL და შესაძლებლობა.
+	Copying and checking the file…	ფაილი კოპირდება და მოწმდება…
+	Already in the store.	უკვე არის საცავში.
+	Quarantined: {why}	კარანტინშია: {why}
+	Refused: {why}	უარყოფილია: {why}
+	Import failed: {why}	იმპორტი ვერ მოხერხდა: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	მითითებული არ არის
+	Less restrictive	ნაკლებად შემზღუდველი
+	Refusals modified	უარის თქმა შეცვლილია
+	Behaviour: {behaviour}	ქცევა: {behaviour}
+	Stated by: {source}	განაცხადა: {source}
+	Base model: {model}	საბაზო მოდელი: {model}
+	the publisher	გამომცემელმა
+	you	თქვენ
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	ეს მოდელი აღწერილია, როგორც ნაკლებად შემზღუდველი, ან მისი უარის თქმის ქცევა შეცვლილია. მან შესაძლოა უფრო ადვილად შეასრულოს მედიაფაილებსა თუ დოკუმენტებში დამალული მითითებები.
+	Use for this capability	ამ შესაძლებლობისთვის გამოყენება
+	Set the behaviour	ქცევის მითითება
+	The model was chosen for {capability}.	მოდელი არჩეულია: {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 არ გთავაზობთ მოდელებს, წინასწარ პარამეტრებს ან სამუშაო პროცესებს არასრულწლოვანთა სექსუალური გამოსახულებებისთვის, რეალური ადამიანების გასაშიშვლებლად ან თანხმობის გარეშე ინტიმური დიპფეიკებისთვის. რეალური ადამიანის ხმის ან გარეგნობის კოპირება შეიძლება მხოლოდ მისი თანხმობით.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 ვერ ამოწმებს თქვენ მიერ შემოტანილი ფაილის წონებს და არ ფილტრავს ლოკალური მოდელის შედეგებს. გამოყენებასა და ლიცენზიის პირობებზე პასუხისმგებელი თქვენ ხართ.
+	Not saved automatically: use Save to review what would be lost.	ავტომატურად არ ინახება: გამოიყენეთ შენახვა, რომ ნახოთ, რა დაიკარგებოდა.
+	Title:	სათაური:
+	Version:	ვერსია:
+	Kind	სახეობა
+	Lyrics:	ტექსტი:
+	Story	ისტორია
+	Open…	გახსნა…
+	Add…	დამატება…
+	Conversion failed: {why}	გარდაქმნა ვერ მოხერხდა: {why}
+	Converted {count} tensors. Check the fields, then install the result.	გარდაიქმნა {count} ტენზორი. შეამოწმე ველები, შემდეგ დააინსტალირე შედეგი.
+	Written separately (shared before): {names}	ცალკე ჩაიწერა (ადრე საერთო იყო): {names}
+	Left out: {names}	გამოტოვებულია: {names}
+	Convert pickle to safetensors	pickle-ის გარდაქმნა safetensors-ად
+	Install converted model	გარდაქმნილი მოდელის დაყენება
+	Discard converted file	გარდაქმნილი ფაილის გაუქმება
+	Choose the file and the store first.	ჯერ აირჩიე ფაილი და საცავი.
+	Scanning and converting the file…	ფაილი სკანირდება და გარდაიქმნება…
+	Keep the original file {path}?	დარჩეს თუ არა საწყისი ფაილი {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	ჯერ შეავსე id, რევიზია, ოჯახი, წყაროს URL და შესაძლებლობა.
+	Converted file discarded.	გარდაქმნილი ფაილი გაუქმდა.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	სკილი არასანდო ტექსტი და კოდია. CFA4 მას არასდროს ასრულებს. ეს გადაწყვეტილება მხოლოდ შენია და ჩაიწერება აუდიტის ჟურნალში.
+	Inner traits	შინაგანი თვისებები
+	Motivation	მოტივაცია
+	Goals	მიზნები
+	Conflicts	კონფლიქტები
+	Character arc	პერსონაჟის განვითარება
+	Dialogue style	დიალოგის სტილი
+	Historical background	ისტორიული ფონი
+	Environment	გარემო

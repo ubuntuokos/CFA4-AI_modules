@@ -8,19 +8,25 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use cfa4_ai_models::{Acceptance, ModelRecord, ModelState, Scope};
+use cfa4_ai_models::{Acceptance, Behaviour, BehaviourLabel, ClaimSource, ModelId, ModelRecord, ModelState, Scope};
 use cfa4_ai_store::{AiStore, Artifact, ModelLicense, NewModel};
-use cfa4_engine::models::{InstalledFile, InstalledModel, ModelEventRow, ModelJournal, SavedAcceptance, SavedModels};
+use cfa4_engine::models::{FileDetail, InstalledFile, InstalledModel, ModelCheck, ModelEventRow, ModelJournal, SavedAcceptance, SavedModels};
+use cfa4_engine::models_behaviour::SavedBehaviour;
 use cfa4_store::{Store, StoreConfig};
 
 /// Longest a user's command waits for the database.
 const WAIT: Duration = Duration::from_secs(10);
 
 enum Change {
+    Labelled(String, String, BehaviourLabel),
     Store(String),
     Accepted(SavedAcceptance),
-    Imported(Box<ModelRecord>, String),
+    Imported(Box<ModelRecord>, String, Vec<FileDetail>),
     Moved(String, String, String),
+    Verified(String, Vec<ModelCheck>),
+    Copied(String, String),
+    Removed(String, Vec<String>, String),
+    Converted(String, String, String),
     List(Sender<Result<Vec<InstalledModel>, String>>),
     ForCapability(String, Sender<Result<Vec<InstalledModel>, String>>),
     Events(String, Sender<Result<Vec<ModelEventRow>, String>>),
@@ -63,6 +69,9 @@ fn to_new_model(rec: &ModelRecord) -> Result<NewModel, String> {
                 size_bytes: i64::try_from(a.size_bytes).map_err(|e| e.to_string())?,
                 precision: a.precision.clone(),
                 quantization: a.quantization.clone(),
+                role: None,
+                shard_no: None,
+                inspection: None,
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -82,9 +91,28 @@ fn to_new_model(rec: &ModelRecord) -> Result<NewModel, String> {
         },
         vram_mib: mib(rec.vram_mib),
         ram_mib: mib(rec.ram_mib),
+        behaviour: rec.behaviour.as_ref().map(|l| l.behaviour.name().to_owned()),
+        behaviour_source: rec.behaviour.as_ref().map(|l| l.source.name().to_owned()),
+        base_model: rec.behaviour.as_ref().and_then(|l| l.base_model.as_ref()).map(|m| m.as_str().to_owned()),
         state: rec.state.name().to_owned(),
         artifacts,
     })
+}
+
+/// The role, shard position and inspection summary of a model folder's files.
+fn describe(row: &mut NewModel, rec: &ModelRecord, details: &[FileDetail]) -> Result<(), String> {
+    if !rec.is_package() {
+        return Ok(());
+    }
+    let manifest = rec.manifest().map_err(|e| e.to_string())?;
+    for a in &mut row.artifacts {
+        a.role = manifest.files().iter().find(|f| f.file_name == a.file_name).and_then(|f| f.role).map(name).transpose()?;
+        if let Some(d) = details.iter().find(|d| d.file_name == a.file_name) {
+            a.shard_no = d.shard_no.and_then(|n| i32::try_from(n).ok());
+            a.inspection = d.inspection.clone();
+        }
+    }
+    Ok(())
 }
 
 async fn store_id(ai: &AiStore, root: &str) -> Result<String, String> {
@@ -95,6 +123,10 @@ async fn store_id(ai: &AiStore, root: &str) -> Result<String, String> {
 async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
     let db = |e: cfa4_store::StoreError| e.to_string();
     match change {
+        Change::Labelled(model, revision, label) => {
+            let base = label.base_model.as_ref().map(|m| m.as_str());
+            ai.set_model_behaviour(&model, &revision, label.behaviour.name(), label.source.name(), base).await.map_err(db)?;
+        }
         Change::Store(root) => {
             store_id(ai, &root).await?;
         }
@@ -106,9 +138,11 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
             let id = id_for(&format!("acceptance\n{}\n{}\n{project}", a.model, a.weight_sha256))?;
             ai.accept_license(&id, &a.model, &a.weight_sha256, project, &a.acceptance.warning).await.map_err(db)?;
         }
-        Change::Imported(rec, root) => {
+        Change::Imported(rec, root, details) => {
             let store = store_id(ai, &root).await?;
-            ai.put_model(&to_new_model(&rec)?).await.map_err(db)?;
+            let mut row = to_new_model(&rec)?;
+            describe(&mut row, &rec, &details)?;
+            ai.put_model(&row).await.map_err(db)?;
             // a quarantined file is not in the store
             if rec.state == ModelState::Installed {
                 for a in &rec.artifacts {
@@ -116,11 +150,43 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
                 }
             }
         }
+        Change::Verified(key, checks) => {
+            for c in checks {
+                ai.add_verification(&key, &c.sha256, c.kind, c.result, c.claimed.as_deref(), c.measured.as_deref(), &c.detail).await.map_err(db)?;
+            }
+        }
         Change::Moved(sha256, from, to) => {
             let to = store_id(ai, &to).await?;
             ai.set_placement(&sha256, &to).await.map_err(db)?;
             let from = store_id(ai, &from).await?;
             ai.clear_placement(&sha256, &from).await.map_err(db)?;
+        }
+        Change::Copied(sha256, to) => {
+            let to = store_id(ai, &to).await?;
+            ai.set_placement(&sha256, &to).await.map_err(db)?;
+        }
+        Change::Removed(key, deleted, root) => {
+            let store = store_id(ai, &root).await?;
+            let state = ai.model_by_key(&key).await.map_err(db)?.map(|m| m.model.state);
+            // a model in two stores is reported once per store
+            if state.as_deref().is_some_and(|s| s != "removed") {
+                ai.transition_model(&key, "removing", "deleted by the user").await.map_err(db)?;
+                ai.transition_model(&key, "removed", "deleted by the user").await.map_err(db)?;
+            }
+            for sha in deleted {
+                ai.clear_placement(&sha, &store).await.map_err(db)?;
+            }
+        }
+        Change::Converted(key, source_sha256, tool_version) => {
+            let from = cfa4_ai_store::Lineage {
+                parent_key: format!("sha256:{source_sha256}"),
+                parent_package: Some(source_sha256),
+                relation: "converted_from".to_owned(),
+                tool: "cfa4 pickle converter (torch)".to_owned(),
+                tool_version,
+                params: serde_json::json!({}),
+            };
+            ai.add_lineage(&key, &from).await.map_err(db)?;
         }
         Change::List(answer) => {
             let _ = answer.send(list_models(ai).await);
@@ -184,7 +250,22 @@ async fn load(ai: &AiStore) -> Result<SavedModels, String> {
             acceptance: Acceptance { accepted_at: u64::try_from(a.accepted_at / 1000).unwrap_or(0), warning: a.commercial_warning },
         })
         .collect();
-    Ok(SavedModels { stores, acceptances })
+    let mut behaviours = Vec::new();
+    for m in ai.models().await.map_err(db)? {
+        let m = m.model;
+        let (Some(behaviour), Some(source)) = (m.behaviour.as_deref().and_then(Behaviour::parse), m.behaviour_source.as_deref().and_then(ClaimSource::parse))
+        else {
+            continue;
+        };
+        // `<id>@<revision>` keys hold the revision too
+        let model = m.key.split('@').next().unwrap_or_default().to_owned();
+        let base_model = m.base_model.as_deref().and_then(|b| ModelId::new(b).ok());
+        for a in m.artifacts {
+            let label = BehaviourLabel { behaviour, source, base_model: base_model.clone() };
+            behaviours.push(SavedBehaviour { model: model.clone(), revision: m.revision.clone(), weight_sha256: a.sha256, label });
+        }
+    }
+    Ok(SavedModels { stores, acceptances, behaviours })
 }
 
 impl ModelMirror {
@@ -226,8 +307,28 @@ impl ModelJournal for ModelMirror {
     fn accepted(&self, acceptance: &SavedAcceptance) {
         self.write(Change::Accepted(acceptance.clone()));
     }
+    fn labelled(&self, model: &str, revision: &str, label: &BehaviourLabel) {
+        self.write(Change::Labelled(model.to_owned(), revision.to_owned(), label.clone()));
+    }
+
+    fn converted(&self, key: &str, source_sha256: &str, tool_version: &str) {
+        self.write(Change::Converted(key.to_owned(), source_sha256.to_owned(), tool_version.to_owned()));
+    }
+    fn copied(&self, sha256: &str, root: &str) {
+        self.write(Change::Copied(sha256.to_owned(), root.to_owned()));
+    }
+    fn removed(&self, key: &str, deleted: &[String], root: &str) {
+        self.write(Change::Removed(key.to_owned(), deleted.to_vec(), root.to_owned()));
+    }
     fn imported(&self, record: &ModelRecord, root: &str) {
-        self.write(Change::Imported(Box::new(record.clone()), root.to_owned()));
+        self.write(Change::Imported(Box::new(record.clone()), root.to_owned(), Vec::new()));
+    }
+
+    fn imported_package(&self, record: &ModelRecord, root: &str, details: &[FileDetail]) {
+        self.write(Change::Imported(Box::new(record.clone()), root.to_owned(), details.to_vec()));
+    }
+    fn verified(&self, key: &str, checks: &[ModelCheck]) {
+        self.write(Change::Verified(key.to_owned(), checks.to_vec()));
     }
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str) {
         self.write(Change::Moved(sha256.to_owned(), from_root.to_owned(), to_root.to_owned()));
@@ -306,6 +407,7 @@ mod tests {
             capabilities: vec!["asr".into()],
             state: ModelState::Installed,
             vram_mib: None,
+            behaviour: None,
             ram_mib: Some(512),
         }
     }
@@ -337,9 +439,14 @@ mod tests {
         mirror.accepted(&acceptance);
         mirror.imported(&record(), "/srv/a");
         mirror.moved(&"a".repeat(64), "/srv/a", "/srv/b");
+        mirror.verified(
+            "openai/whisper-tiny",
+            &[ModelCheck { sha256: "a".repeat(64), kind: "hash", result: "pass", claimed: None, measured: Some("a".repeat(64)), detail: String::new() }],
+        );
         let ai = AiStore::new(store);
         let model = rt.block_on(ai.model_by_key("openai/whisper-tiny")).expect("query").expect("the model is stored");
         assert_eq!(model.model.state, "installed");
+        assert_eq!(rt.block_on(ai.verifications("openai/whisper-tiny")).expect("checks"), [("hash".to_owned(), "pass".to_owned())]);
         let stores = rt.block_on(ai.stores()).expect("stores");
         assert_eq!(stores.iter().map(|s| s.root.as_str()).collect::<Vec<_>>(), ["/srv/a", "/srv/b"]);
         let placed = rt.block_on(ai.placements(&"a".repeat(64))).expect("placements");

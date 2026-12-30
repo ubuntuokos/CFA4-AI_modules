@@ -5173,6 +5173,7 @@ export.summary	Low	nízká
 	Release Skill from Quarantine	Uvolnit skill z karantény
 	Scan Skill for Security Issues	Zkontrolovat zabezpečení skillu
 	Skill Report	Zpráva o skillu
+	Skill State	Stav skillu
 	Validate Skill	Ověřit skill
 	Camera AI Intelligence	AI inteligence kamery
 	Camera AI Intelligence…	AI inteligence kamery…
@@ -5326,3 +5327,129 @@ skills.error	SKILL_UNKNOWN_ID	V registru není skill s tímto identifikátorem.
 	Highlight Level	Světla: Úroveň
 	Highlight Softness	Světla: Měkkost
 	Maintain Audio Pitch	Zachovat výšku tónu
+	Licences waiting for acceptance	Licence čekající na přijetí
+	These details come from the download request. CFA4 has not verified them.	Tyto údaje pocházejí z požadavku na stažení. CFA4 je neověřil.
+	I accept	Přijímám
+	Accept the terms of {model}?	Přijmout podmínky modelu {model}?
+	Accepted. Send the download request again.	Přijato. Odešlete požadavek na stažení znovu.
+	Weights	Váhy
+	Dataset	Datová sada
+	Code	Kód
+	Dependencies	Závislosti
+	Files	Soubory
+	Imported	Importováno
+	Validated	Ověřeno
+	Reviewed	Zkontrolováno
+	Review queue	Fronta ke kontrole
+	Approved	Schváleno
+	Released	Uvolněno
+	Skill Manager	Správce skillů
+	Import File…	Importovat soubor…
+	Import Folder…	Importovat složku…
+	Finding	Nález
+	Harness	Harness
+	Uninstall…	Odinstalovat…
+	Overview	Přehled
+	Installs	Instalace
+	Scan	Skenovat
+	Evaluate gate	Vyhodnotit bránu kvality
+	Deactivate	Deaktivovat
+	Quarantine…	Dát do karantény…
+	Activate…	Aktivovat…
+	Release…	Uvolnit…
+	Release this skill from quarantine?	Uvolnit tento skill z karantény?
+	Delete this skill and its reports? This cannot be undone.	Smazat tento skill a jeho zprávy? Tuto akci nelze vrátit.
+	Working…	Probíhá…
+	No skills. Import a skill file or folder.	Žádné skilly. Importujte soubor nebo složku skillu.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Zpráva ukazuje skill v době jejího vytvoření; vyhodnocení brány vytvoří novou.
+	Changes since the previous version:	Změny oproti předchozí verzi:
+	Allowed tools	Povolené nástroje
+	Reason for quarantine:	Důvod karantény:
+	The gate did not pass. Give the reason for overriding it:	Brána neprošla. Uveďte důvod jejího obejití:
+	Activate this skill?	Aktivovat tento skill?
+	User folder	Složka uživatele
+	Project folder	Složka projektu
+	Install for Claude Code into:	Nainstalovat pro Claude Code do:
+	Skill Manager…	Správce skillů…
+skills.error	INSTALL_NOT_APPROVED	Skill neprošel bránou kvality a nelze jej nainstalovat.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Tento harness nemá ověřenou instalační cestu; podporována je jen složka skillů Claude Code.
+skills.error	INSTALL_EXISTS	Skill s tímto názvem je už nainstalován; přepíše se jen na výslovnou žádost.
+skills.error	INSTALL_PATH_ESCAPE	Cíl instalace by vedl mimo povolenou složku skillů.
+skills.error	INSTALL_HASH_MISMATCH	Obsah se liší od ověřeného stavu, operace byla zastavena.
+skills.error	UNINSTALL_NOT_OURS	CFA4 tento skill neinstalovalo, proto jej neodstraní.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Zůstala nainstalovaná kopie, protože byla změněna nebo ji nelze odstranit. Zkontrolujte ručně.
+skills.error	SKILL_STILL_INSTALLED	Skill je stále nainstalován a nelze jej smazat. Nejprve odinstalujte, deaktivujte nebo dejte do karantény.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Zkouška: skill {name} by se nainstaloval do {target} (souborů: {count}, bajtů: {bytes}). Nic se nezapsalo.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Zkouška: v {target} už skill je; nahradí se jen na výslovnou žádost.
+skills.install	Install the skill {name} into {target}?	Nainstalovat skill {name} do {target}?
+skills.install	Installed the skill {name} into {target}.	Skill {name} nainstalován do {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Zkouška: skill {name} by se odstranil z {target}. Nic se nezapsalo.
+skills.install	Remove the skill {name} from {target}?	Odstranit skill {name} z {target}?
+skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z {target}.
+	Exact name	Přesný název
+	Quality gate	Brána kvality
+	Policy version	Verze pravidel
+	Origin	Původ
+	Coverage	Pokrytí
+	New executables	Nové spustitelné soubory
+	Import a model file	Importovat soubor modelu
+	File:	Soubor:
+	Store:	Úložiště:
+	Model id:	ID modelu:
+	Revision:	Revize:
+	Family:	Rodina:
+	Source URL:	URL zdroje:
+	Capability:	Schopnost:
+	Expected SHA-256 (optional):	Očekávané SHA-256 (nepovinné):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL zdroje je to, co uvedete vy: model se zaznamená jako neověřený. Prázdné pole licence znamená neznámou.
+	Import file	Importovat soubor
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Nejprve vyplňte soubor, úložiště, ID, revizi, rodinu, URL zdroje a schopnost.
+	Copying and checking the file…	Soubor se kopíruje a kontroluje…
+	Already in the store.	Už je v úložišti.
+	Quarantined: {why}	V karanténě: {why}
+	Refused: {why}	Odmítnuto: {why}
+	Import failed: {why}	Import se nezdařil: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Neuvedeno
+	Less restrictive	Méně omezující
+	Refusals modified	Upravené odmítání
+	Behaviour: {behaviour}	Chování: {behaviour}
+	Stated by: {source}	Uvádí: {source}
+	Base model: {model}	Základní model: {model}
+	the publisher	vydavatel
+	you	vy
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Tento model je popsán jako méně omezující, nebo bylo upraveno jeho odmítání. Může snáze plnit pokyny skryté v médiích nebo dokumentech.
+	Use for this capability	Použít pro tuto schopnost
+	Set the behaviour	Nastavit chování
+	The model was chosen for {capability}.	Model byl vybrán pro {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 nenabízí žádné modely, předvolby ani pracovní postupy určené k sexuálnímu zobrazování nezletilých, svlékání skutečných osob nebo intimním deepfake bez souhlasu. Hlas nebo podobu skutečné osoby lze kopírovat jen s jejím souhlasem.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 nemůže zkontrolovat váhy importovaného souboru a nefiltruje, co vytváří místní model. Za použití a licenční podmínky odpovídáte vy.
+	Not saved automatically: use Save to review what would be lost.	Neukládá se automaticky: použijte Uložit a zkontrolujte, co by se ztratilo.
+	Title:	Název:
+	Version:	Verze:
+	Kind	Druh
+	Lyrics:	Text písně:
+	Story	Příběh
+	Open…	Otevřít…
+	Add…	Přidat…
+	Conversion failed: {why}	Převod selhal: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Převedeno tenzorů: {count}. Zkontrolujte pole a poté výsledek nainstalujte.
+	Written separately (shared before): {names}	Zapsáno zvlášť (dříve sdíleno): {names}
+	Left out: {names}	Vynecháno: {names}
+	Convert pickle to safetensors	Převést pickle na safetensors
+	Install converted model	Nainstalovat převedený model
+	Discard converted file	Zahodit převedený soubor
+	Choose the file and the store first.	Nejdřív vyberte soubor a úložiště.
+	Scanning and converting the file…	Prohledávání a převod souboru…
+	Keep the original file {path}?	Ponechat původní soubor {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Nejdřív vyplňte id, revizi, rodinu, zdrojovou URL a schopnost.
+	Converted file discarded.	Převedený soubor byl zahozen.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill je nedůvěryhodný text a kód. CFA4 jej nikdy nespouští. Toto rozhodnutí je výhradně tvé a zapisuje se do auditního záznamu.
+	Inner traits	Vnitřní vlastnosti
+	Motivation	Motivace
+	Goals	Cíle
+	Conflicts	Konflikty
+	Character arc	Vývoj postavy
+	Dialogue style	Styl dialogu
+	Historical background	Historické pozadí
+	Environment	Prostředí

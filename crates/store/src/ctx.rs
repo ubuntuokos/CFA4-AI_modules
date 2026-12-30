@@ -12,16 +12,18 @@
 use cfa4_ctx::{DEFAULT_RETENTION_DAYS, Level, LogEntry, MAX_HITS, MAX_RETENTION_DAYS, Query, RefKind, Reference, Source, Stats};
 use tokio_postgres::types::ToSql;
 
+use crate::ctx_blob::BlobDir;
 use crate::{Store, StoreError};
 
 /// The log of a store.
 pub struct CtxLogStore {
     store: Store,
+    blobs: Option<BlobDir>,
 }
 
 impl Store {
     pub fn ctx_log(&self) -> CtxLogStore {
-        CtxLogStore { store: self.clone() }
+        CtxLogStore { store: self.clone(), blobs: None }
     }
 }
 
@@ -92,6 +94,7 @@ fn entry_of(row: &tokio_postgres::Row) -> Result<LogEntry, StoreError> {
         title: text("title")?,
         body: text("body")?,
         body_sha256: text("body_sha256")?,
+        overflow: None,
         body_size: usize::try_from(size).map_err(|_| corrupt(&id, "negative body_size"))?,
         reference,
         id,
@@ -104,14 +107,66 @@ fn like_escape(word: &str) -> String {
 }
 
 impl CtxLogStore {
+    /// Keep the complete body of a long entry in files under `dir`; without it only the preview is stored.
+    #[must_use]
+    pub fn with_blobs(mut self, dir: BlobDir) -> Self {
+        self.blobs = Some(dir);
+        self
+    }
+
+    /// The complete body of an entry: the file when it has one, else the stored text (a file that
+    /// was swept or never written leaves the preview).
+    pub async fn full_body(&self, id: &str) -> Result<Option<String>, StoreError> {
+        let Some(e) = self.get(id).await? else { return Ok(None) };
+        if e.body_size > e.body.len()
+            && let Some(blobs) = &self.blobs
+            && let Some(full) = blobs.read(&e.body_sha256)?
+        {
+            return Ok(Some(full));
+        }
+        Ok(Some(e.body))
+    }
+
+    /// Removes the files no entry points at any more (and their ledger rows); returns how many.
+    async fn sweep_blobs(&self) -> Result<usize, StoreError> {
+        let Some(blobs) = &self.blobs else { return Ok(0) };
+        let client = self.store.client().await?;
+        let rows = client
+            .query("DELETE FROM ctx.blob b WHERE NOT EXISTS (SELECT 1 FROM ctx.entry e WHERE e.body_sha256 = b.sha256) RETURNING b.sha256", &[])
+            .await
+            .map_err(StoreError::query)?;
+        let mut n = 0;
+        for r in &rows {
+            let sha: String = r.try_get(0).map_err(StoreError::query)?;
+            blobs.remove(&sha)?;
+            n += 1;
+        }
+        Ok(n)
+    }
+
     /// Store `entries` in one transaction; an entry with a known id replaces the old one.
     pub async fn record_batch(&self, entries: &[LogEntry]) -> Result<(), StoreError> {
         if entries.is_empty() {
             return Ok(());
         }
+        if let Some(blobs) = &self.blobs {
+            for e in entries {
+                if let Some(full) = &e.overflow {
+                    blobs.put(&e.body_sha256, full)?;
+                }
+            }
+        }
         let mut client = self.store.client().await?;
         let tx = client.transaction().await.map_err(StoreError::query)?;
         for e in entries {
+            if self.blobs.is_some() && e.overflow.is_some() {
+                tx.execute(
+                    "INSERT INTO ctx.blob (sha256, size) VALUES ($1, $2) ON CONFLICT (sha256) DO NOTHING",
+                    &[&e.body_sha256, &i64::try_from(e.body_size).unwrap_or(i64::MAX)],
+                )
+                .await
+                .map_err(StoreError::query)?;
+            }
             let size = i64::try_from(e.body_size).unwrap_or(i64::MAX);
             let (kind, ref_id) = match &e.reference {
                 Some(r) => (Some(ref_kind(r.kind)), Some(r.id.as_str())),
@@ -200,6 +255,7 @@ impl CtxLogStore {
             )
             .await
             .map_err(StoreError::query)?;
+        self.sweep_blobs().await?;
         Ok(usize::try_from(n).unwrap_or(usize::MAX))
     }
 
@@ -248,6 +304,7 @@ impl CtxLogStore {
             )
             .await
             .map_err(StoreError::query)?;
+        self.sweep_blobs().await?;
         Ok(usize::try_from(n).unwrap_or(usize::MAX))
     }
 }

@@ -206,6 +206,42 @@ fn not_a_number_is_never_written() {
 }
 
 #[test]
+fn non_finite_reversed_and_oversize_values_are_refused() {
+    for (pointer_value, place) in [(f64::NAN, "detections[0]"), (f64::INFINITY, "detections[0]"), (f64::NEG_INFINITY, "detections[0]")] {
+        let mut doc = full();
+        doc.detections[0].geometry = Geometry::AxisBox { frame: PIXELS, rect: Rect::new(pointer_value, 0.0, 1.0, 1.0) };
+        assert!(matches!(doc.to_json(), Err(SpatialError::Invalid { at, .. }) if at == place), "{pointer_value}");
+    }
+    for score in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let mut doc = full();
+        doc.detections[0].score = score;
+        assert!(matches!(doc.to_json(), Err(SpatialError::Invalid { at, .. }) if at == "detections[0]"), "{score}");
+    }
+    for (w, h) in [(-5.0, 10.0), (10.0, -5.0), (0.0, 10.0), (10.0, 0.0)] {
+        let mut doc = full();
+        doc.detections[0].geometry = Geometry::AxisBox { frame: PIXELS, rect: Rect::new(10.0, 10.0, w, h) };
+        assert!(matches!(doc.to_json(), Err(SpatialError::Invalid { at, .. }) if at == "detections[0]"), "{w}x{h}");
+    }
+
+    let mut doc = full();
+    doc.frames = (0..=MAX_FRAMES as u32).map(|id| CoordinateFrame { id: FrameId(id), kind: FrameKind::SourcePixel, unit: Unit::Pixel, parent: None }).collect();
+    assert!(matches!(doc.to_json(), Err(SpatialError::Invalid { at, .. }) if at == "frames"));
+
+    let keypoint = Keypoint { index: 0, position: Vec2::default(), score: 0.5 };
+    let mut doc = full();
+    doc.detections[0].keypoints = vec![keypoint; MAX_KEYPOINTS + 1];
+    assert!(matches!(doc.to_json(), Err(SpatialError::Invalid { at, .. }) if at == "detections[0]"));
+
+    let mut doc = full();
+    doc.detections[2].geometry = Geometry::Polygon { frame: FrameId(4), points: vec![Vec2::default(); MAX_POLYGON_POINTS + 1] };
+    assert!(matches!(doc.to_json(), Err(SpatialError::Invalid { at, .. }) if at == "detections[2]"));
+
+    let mut doc = full();
+    doc.events[0].subjects = vec![header().track(7); MAX_SUBJECTS + 1];
+    assert!(matches!(doc.to_json(), Err(SpatialError::Invalid { at, .. }) if at == "events[0]"));
+}
+
+#[test]
 fn direction_is_unknown_for_a_still_object() {
     let sample = |velocity| TrajectorySample { time: Tick::ZERO, position: Vec3::default(), velocity, uncertainty: 0.0 };
     assert_eq!(sample(Some(Vec3::new(3.0, 4.0, 0.0))).direction(), Some(Vec3::new(0.6, 0.8, 0.0)));

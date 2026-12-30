@@ -8,6 +8,8 @@ use std::collections::{BTreeSet, HashSet};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::development::Development;
+
 pub const SCHEMA: &str = "cfa4.screenplay/1";
 /// Upper bound of a Fountain or FDX source.
 pub const MAX_SOURCE_BYTES: usize = 5 * 1024 * 1024;
@@ -49,10 +51,18 @@ pub enum Profile {
     Episodic,
     Commercial,
     LiveBroadcast,
+    Short,
+    Series,
+    Documentary,
+    MusicVideo,
+    Animation,
+    GameStory,
+    Interactive,
+    /// A custom project.
     Other,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ElementKind {
     Action,
@@ -114,6 +124,8 @@ pub enum SourceFormat {
     Native,
     Fountain,
     Fdx,
+    /// Export only (plain-text screenplay layout).
+    Text,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,11 +148,16 @@ pub struct Document {
     pub branch_id: String,
     pub revision: u64,
     pub profile: Profile,
+    /// Language of the script as a short tag such as `hu`; empty when not set.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language: String,
     pub title_lines: Vec<String>,
     /// Elements before the first scene heading (for example `FADE IN:`).
     pub preamble: Vec<Element>,
     pub scenes: Vec<Scene>,
     pub provenance: Provenance,
+    #[serde(default, skip_serializing_if = "Development::is_empty")]
+    pub development: Development,
 }
 
 impl Document {
@@ -152,10 +169,12 @@ impl Document {
             branch_id: "main".to_owned(),
             revision: 1,
             profile,
+            language: String::new(),
             title_lines: Vec::new(),
             preamble: Vec::new(),
             scenes: Vec::new(),
             provenance: Provenance::default(),
+            development: Development::default(),
         };
         doc.validate()?;
         Ok(doc)
@@ -176,10 +195,14 @@ impl Document {
         if self.schema != SCHEMA {
             return Err(invalid("unknown screenplay schema"));
         }
+        self.development.validate()?;
         check_id(&self.story_id, "story id")?;
         check_id(&self.branch_id, "branch id")?;
         if self.revision == 0 {
             return Err(invalid("revision starts at 1"));
+        }
+        if self.language.len() > 35 || !self.language.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err(invalid("invalid language tag"));
         }
         if self.title_lines.len() > MAX_TITLE_LINES {
             return Err(Error::Limit("title lines"));

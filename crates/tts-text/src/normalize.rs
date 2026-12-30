@@ -39,6 +39,20 @@ pub enum Lang {
     Sl,
     /// Estonian (`et.rs`).
     Et,
+    /// Lithuanian (`lt.rs`).
+    Lt,
+    /// Georgian (`ka.rs`).
+    Ka,
+    /// Kazakh (`kk.rs`).
+    Kk,
+    /// Vietnamese (`vi.rs`).
+    Vi,
+    /// Indonesian (`id.rs`).
+    Id,
+    /// Telugu (`te.rs`).
+    Te,
+    /// Croatian (`hr.rs`); no Piper voice exists yet.
+    Hr,
 }
 
 /// A piece of a normalized script.
@@ -117,6 +131,27 @@ pub fn normalize(text: &str, lang: Lang) -> Result<Vec<Token>, NormalizeError> {
     }
     if lang == Lang::Et {
         return crate::et::normalize(text);
+    }
+    if lang == Lang::Lt {
+        return crate::lt::normalize(text);
+    }
+    if lang == Lang::Ka {
+        return crate::ka::normalize(text);
+    }
+    if lang == Lang::Kk {
+        return crate::kk::normalize(text);
+    }
+    if lang == Lang::Vi {
+        return crate::vi::normalize(text);
+    }
+    if lang == Lang::Id {
+        return crate::id::normalize(text);
+    }
+    if lang == Lang::Te {
+        return crate::te::normalize(text);
+    }
+    if lang == Lang::Hr {
+        return crate::hr::normalize(text);
     }
     if lang == Lang::Tr {
         return crate::tr::normalize(text);
@@ -584,7 +619,14 @@ fn parse_date(rest: &str, lang: Lang) -> Option<(Vec<Token>, usize)> {
         | Lang::Bg
         | Lang::Sr
         | Lang::Sl
-        | Lang::Et => (b, a),
+        | Lang::Et
+        | Lang::Lt
+        | Lang::Ka
+        | Lang::Kk
+        | Lang::Vi
+        | Lang::Id
+        | Lang::Te
+        | Lang::Hr => (b, a),
     };
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
@@ -630,7 +672,14 @@ fn date_words(month: u64, day: u64, lang: Lang) -> Vec<Token> {
         | Lang::Bg
         | Lang::Sr
         | Lang::Sl
-        | Lang::Et => {
+        | Lang::Et
+        | Lang::Lt
+        | Lang::Ka
+        | Lang::Kk
+        | Lang::Vi
+        | Lang::Id
+        | Lang::Te
+        | Lang::Hr => {
             out.push(Token::Word("the".into()));
             out.push(Token::Word(english_ordinal(day)));
             out.push(Token::Word("of".into()));

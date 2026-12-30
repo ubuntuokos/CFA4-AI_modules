@@ -14,7 +14,7 @@ from typing import Any
 
 from . import audit, harness_install, lifecycle, registry, report
 from .errors import SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
-from .gate import load_policy
+from .gate import Policy, load_policy
 from .intake import read_skill
 from .scan import run_scan
 from .harness import HARNESSES
@@ -160,7 +160,21 @@ def _lifecycle(args: argparse.Namespace, root: Path) -> dict[str, Any]:
         return _envelope(True, {**data, "input_sha256": directory.name})
     else:
         data = lifecycle.release(directory, sink, args.actor)
+    if verb in ("gate", "activate"):
+        data.update(_fresh_report(directory, policy))
     return _envelope(True, {**data, "input_sha256": directory.name, "registry_path": str(directory)})
+
+
+def _fresh_report(directory: Path, policy: Policy) -> dict[str, str]:
+    """A report of the evidence this verdict or activation rests on. Without it an older report, made before the
+    scan or the review, stays the newest one and ``skill.state`` refuses the skill. The verb has already happened,
+    so a failure is named, not raised."""
+    try:
+        doc = report.build_report(directory, policy)
+        report.store_report(directory, doc)
+    except SkillQaError as exc:
+        return {"report_error": exc.code}
+    return {"report_id": str(doc["report_id"])}
 
 
 def _harness(args: argparse.Namespace, root: Path) -> dict[str, Any]:

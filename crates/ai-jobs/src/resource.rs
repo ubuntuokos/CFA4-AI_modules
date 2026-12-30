@@ -11,6 +11,10 @@
 //!   (lower precision, lower resolution, another runner or model) **ask a person** through the
 //!   approval port (AC-23). Every applied step is an audit event; a ladder that runs out ends with
 //!   `AIJOB_OOM_EXHAUSTED`.
+//!   Every step is a **fallback decision** (CFA4-NVIDIA-ADAPTIVE-INFERENCE-001 NAI-1, G10): the new
+//!   plan is evaluated again before the step is offered or applied ([`LadderRunner::replan`]), a
+//!   step whose plan cannot run is skipped with its reason, and the audit event says what changes,
+//!   why, whether the result changes, who decided and which plan is now valid.
 //! - [`decide_cpu_path`]: when the GPU is busy and the manifest proves a CPU path, the job waits
 //!   silently up to a threshold (2 minutes, configurable), then a card is shown or, if the person
 //!   allowed it for this capability, the switch is made **with a notice**. No decision switches
@@ -141,12 +145,47 @@ pub enum Attempt {
     OutOfMemory,
 }
 
+/// Longest plan id and longest reason a [`Replan`] may carry.
+pub const MAX_PLAN_TEXT: usize = 256;
+
+/// The evaluation of the plan a fallback would lead to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Replan {
+    /// The new plan can run; `plan` identifies it.
+    Ready {
+        /// The id of the evaluated execution plan.
+        plan: String,
+    },
+    /// The new plan cannot run (not compatible, not validated, not installed …).
+    Unavailable {
+        /// Why, for the audit chain and the person.
+        reason: String,
+    },
+}
+
+/// One applied fallback: what changed, why, and which plan is now valid.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FallbackDecision {
+    /// What changes.
+    pub step: LadderStep,
+    /// True when the result differs from the original plan's.
+    pub changes_result: bool,
+    /// True when a person had to agree (and did).
+    pub approval_required: bool,
+    /// The evaluated plan that is valid after this step.
+    pub plan: String,
+}
+
 /// Runs one attempt with the ladder steps applied so far.
 #[async_trait]
 pub trait LadderRunner: Send + Sync {
     /// Runs the job with `applied` steps in effect. A failure other than out-of-memory is an
     /// error and ends the run.
     async fn attempt(&self, applied: &[LadderStep]) -> Result<Attempt, AiJobsError>;
+
+    /// Evaluates the plan with `applied` in effect (compatibility, licence, validation, memory),
+    /// without running it. Called before every step, so a fallback is never applied unchecked.
+    async fn replan(&self, applied: &[LadderStep]) -> Result<Replan, AiJobsError>;
 }
 
 /// How a ladder run ended.
@@ -158,6 +197,8 @@ pub enum LadderOutcome {
         asset: String,
         /// The steps applied, in order.
         applied: Vec<LadderStep>,
+        /// The decision behind each applied step, in the same order.
+        decisions: Vec<FallbackDecision>,
     },
     /// The run was cancelled (before an attempt, or while a person was deciding).
     Cancelled {
@@ -183,20 +224,33 @@ pub async fn run_with_ladder(
     cancel: &CancellationToken,
 ) -> Result<LadderOutcome, AiJobsError> {
     let mut applied: Vec<LadderStep> = Vec::new();
+    let mut decisions: Vec<FallbackDecision> = Vec::new();
     let mut next = 0usize;
     loop {
         if cancel.is_cancelled() {
             return Ok(LadderOutcome::Cancelled { applied });
         }
         match runner.attempt(&applied).await? {
-            Attempt::Done(asset) => return Ok(LadderOutcome::Done { asset, applied }),
+            Attempt::Done(asset) => return Ok(LadderOutcome::Done { asset, applied, decisions }),
             Attempt::OutOfMemory => {}
         }
-        let Some(&step) = ladder.steps.get(next) else {
-            emit(chain, journal, "ai.job.ladder.exhausted", json!({"task_id": task_id, "steps": applied.len()}))?;
-            return Err(AiJobsError::OomExhausted);
+        // The next step whose new plan can run; the others are skipped with their reason.
+        let (step, version, plan) = loop {
+            let Some(&step) = ladder.steps.get(next) else {
+                emit(chain, journal, "ai.job.ladder.exhausted", json!({"task_id": task_id, "steps": applied.len()}))?;
+                return Err(AiJobsError::OomExhausted);
+            };
+            next = next.saturating_add(1);
+            let mut candidate = applied.clone();
+            candidate.push(step);
+            match runner.replan(&candidate).await? {
+                Replan::Ready { plan } => break (step, u32::try_from(next).unwrap_or(u32::MAX), checked_text(plan, "a plan id")?),
+                Replan::Unavailable { reason } => {
+                    let reason = checked_text(reason, "a fallback reason")?;
+                    emit(chain, journal, "ai.job.ladder.unavailable", json!({"task_id": task_id, "step": step.name(), "reason": reason}))?;
+                }
+            }
         };
-        let version = u32::try_from(next.saturating_add(1)).unwrap_or(u32::MAX);
         let mut decision = "automatic";
         if step.needs_approval() {
             let Some(port) = approval else {
@@ -207,7 +261,7 @@ pub async fn run_with_ladder(
                 task_id: format!("{task_id}-ladder"),
                 version,
                 tool: "ai.ladder".to_owned(),
-                input: json!({"step": step.name(), "applied": applied.iter().map(|s| s.name()).collect::<Vec<_>>()}),
+                input: json!({"step": step.name(), "plan": plan, "applied": applied.iter().map(|s| s.name()).collect::<Vec<_>>()}),
             };
             let answer = match port.request_review(&request).await? {
                 ApprovalStatus::Approved => ApprovalDecision::Approved,
@@ -222,10 +276,27 @@ pub async fn run_with_ladder(
                 ApprovalDecision::Cancelled => return Ok(LadderOutcome::Cancelled { applied }),
             }
         }
-        emit(chain, journal, "ai.job.ladder", json!({"task_id": task_id, "step": step.name(), "position": next, "decision": decision}))?;
+        let fallback = FallbackDecision { step, changes_result: step.needs_approval(), approval_required: step.needs_approval(), plan };
+        emit(
+            chain,
+            journal,
+            "ai.job.ladder",
+            json!({
+                "task_id": task_id, "step": step.name(), "position": version.saturating_sub(1), "decision": decision,
+                "cause": "out_of_memory", "changes_result": fallback.changes_result, "plan": fallback.plan,
+            }),
+        )?;
         applied.push(step);
-        next = next.saturating_add(1);
+        decisions.push(fallback);
     }
+}
+
+/// A plan id or reason from the runner: not empty, bounded, no control characters.
+fn checked_text(text: String, what: &'static str) -> Result<String, AiJobsError> {
+    if text.trim().is_empty() || text.len() > MAX_PLAN_TEXT || text.chars().any(char::is_control) {
+        return Err(AiJobsError::ResourceSetting(what));
+    }
+    Ok(text)
 }
 
 /// A GPU the job is bound to (the render node or device id, as `cfa4-tasks` names it).
@@ -252,7 +323,7 @@ impl DeviceId {
 /// The GPU request of `profile`, bound to `device`: the `cfa4-tasks` `Manager` keeps the VRAM
 /// ledger per GPU, this only names the device in the request. `None` for a CPU-only profile.
 pub fn gpu_request(profile: &JobProfile, device: Option<&DeviceId>) -> Option<GpuRequest> {
-    profile.vram_bytes.map(|vram_bytes| GpuRequest { vram_bytes, node: device.map(|d| d.as_str().to_owned()), vendor: profile.vendor })
+    profile.vram_bytes.map(|vram_bytes| GpuRequest { vram_bytes, node: device.map(|d| d.as_str().to_owned()), vendor: profile.vendor, exclusive: false })
 }
 
 /// What the person set for one capability when the GPU is busy.
@@ -378,6 +449,7 @@ mod tests {
     struct Runner {
         fits_after: usize,
         seen: Mutex<Vec<Vec<LadderStep>>>,
+        unavailable: Vec<LadderStep>,
     }
 
     #[async_trait]
@@ -385,6 +457,12 @@ mod tests {
         async fn attempt(&self, applied: &[LadderStep]) -> Result<Attempt, AiJobsError> {
             self.seen.lock().unwrap().push(applied.to_vec());
             if applied.len() >= self.fits_after { Ok(Attempt::Done("asset:x".into())) } else { Ok(Attempt::OutOfMemory) }
+        }
+        async fn replan(&self, applied: &[LadderStep]) -> Result<Replan, AiJobsError> {
+            Ok(match applied.last() {
+                Some(s) if self.unavailable.contains(s) => Replan::Unavailable { reason: "not validated".into() },
+                _ => Replan::Ready { plan: format!("plan-{}", applied.len()) },
+            })
         }
     }
 
@@ -405,7 +483,7 @@ mod tests {
     }
 
     async fn climb(fits_after: usize, approval: Option<&dyn ApprovalPort>) -> (Result<LadderOutcome, AiJobsError>, Journal, Runner) {
-        let runner = Runner { fits_after, seen: Mutex::new(Vec::new()) };
+        let runner = Runner { fits_after, seen: Mutex::new(Vec::new()), unavailable: Vec::new() };
         let mut journal = Journal::default();
         let mut chain = AuditChain::new();
         let result = run_with_ladder(&OomLadder::standard(), "t1", &runner, approval, 1000, &mut journal, &mut chain, &CancellationToken::new()).await;
@@ -460,9 +538,35 @@ mod tests {
         assert!(journal.audit.is_empty());
     }
 
+    // G10: every fallback is evaluated again, and says what changed and which plan is valid.
+    #[tokio::test]
+    async fn a_step_whose_plan_cannot_run_is_skipped_and_never_offered() {
+        let yes = Approval { decision: ApprovalDecision::Approved, asked: Mutex::new(Vec::new()) };
+        let runner = Runner { fits_after: 5, seen: Mutex::new(Vec::new()), unavailable: vec![LadderStep::TileWithOverlap, LadderStep::LowerPrecision] };
+        let (mut journal, mut chain) = (Journal::default(), AuditChain::new());
+        let result = run_with_ladder(&OomLadder::standard(), "t", &runner, Some(&yes), 1, &mut journal, &mut chain, &CancellationToken::new()).await;
+        let Ok(LadderOutcome::Done { applied, decisions, .. }) = result else { panic!("not done") };
+        assert_eq!(applied, [LadderStep::SmallerBatch, LadderStep::Chunk, LadderStep::OffloadToRam, LadderStep::LowerResolution, LadderStep::OtherRunner]);
+        assert_eq!(yes.asked.lock().unwrap().as_slice(), ["lower_resolution", "other_runner"]);
+        assert_eq!(actions(&journal).iter().filter(|a| *a == "ai.job.ladder.unavailable").count(), 2);
+        let steps: Vec<_> = decisions.iter().map(|d| d.step).collect();
+        assert_eq!(steps, applied);
+        let last = decisions.last().unwrap();
+        assert!(last.changes_result && last.approval_required && last.plan == "plan-5");
+        assert!(!decisions[0].changes_result);
+    }
+
+    #[test]
+    fn a_runner_text_is_bounded() {
+        assert!(checked_text("plan-1".into(), "a plan id").is_ok());
+        for bad in [String::new(), " ".into(), "a\nb".into(), "x".repeat(MAX_PLAN_TEXT + 1)] {
+            assert!(checked_text(bad, "a plan id").is_err());
+        }
+    }
+
     #[tokio::test]
     async fn a_cancel_stops_before_the_next_attempt() {
-        let runner = Runner { fits_after: 9, seen: Mutex::new(Vec::new()) };
+        let runner = Runner { fits_after: 9, seen: Mutex::new(Vec::new()), unavailable: Vec::new() };
         let (mut journal, mut chain, cancel) = (Journal::default(), AuditChain::new(), CancellationToken::new());
         cancel.cancel();
         let result = run_with_ladder(&OomLadder::standard(), "t", &runner, None, 1, &mut journal, &mut chain, &cancel).await;

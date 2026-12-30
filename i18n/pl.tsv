@@ -5173,6 +5173,7 @@ export.summary	Low	niska
 	Release Skill from Quarantine	Zwolnij skill z kwarantanny
 	Scan Skill for Security Issues	Przeskanuj skill pod kątem bezpieczeństwa
 	Skill Report	Raport skilla
+	Skill State	Stan umiejętności
 	Validate Skill	Zweryfikuj skill
 	Camera AI Intelligence	Inteligencja AI kamery
 	Camera AI Intelligence…	Inteligencja AI kamery…
@@ -5326,3 +5327,129 @@ skills.error	SKILL_UNKNOWN_ID	W rejestrze nie ma skilla o takim identyfikatorze.
 	Highlight Level	Światła: Poziom
 	Highlight Softness	Światła: Miękkość
 	Maintain Audio Pitch	Zachowaj wysokość dźwięku
+	Licences waiting for acceptance	Licencje oczekujące na akceptację
+	These details come from the download request. CFA4 has not verified them.	Te dane pochodzą z żądania pobrania. CFA4 ich nie zweryfikował.
+	I accept	Akceptuję
+	Accept the terms of {model}?	Zaakceptować warunki {model}?
+	Accepted. Send the download request again.	Zaakceptowano. Wyślij żądanie pobrania ponownie.
+	Weights	Wagi
+	Dataset	Zbiór danych
+	Code	Kod
+	Dependencies	Zależności
+	Files	Pliki
+	Imported	Zaimportowany
+	Validated	Zwalidowany
+	Reviewed	Przejrzany
+	Review queue	Kolejka przeglądu
+	Approved	Zatwierdzony
+	Released	Zwolniony
+	Skill Manager	Menedżer skilli
+	Import File…	Importuj plik…
+	Import Folder…	Importuj folder…
+	Finding	Znalezisko
+	Harness	Harness
+	Uninstall…	Odinstaluj…
+	Overview	Przegląd
+	Installs	Instalacje
+	Scan	Skanuj
+	Evaluate gate	Oceń bramkę jakości
+	Deactivate	Dezaktywuj
+	Quarantine…	Poddaj kwarantannie…
+	Activate…	Aktywuj…
+	Release…	Zwolnij…
+	Release this skill from quarantine?	Zwolnić ten skill z kwarantanny?
+	Delete this skill and its reports? This cannot be undone.	Usunąć ten skill i jego raporty? Tej operacji nie można cofnąć.
+	Working…	Trwa praca…
+	No skills. Import a skill file or folder.	Brak skilli. Zaimportuj plik lub folder skilla.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Raport pokazuje skill z chwili utworzenia raportu; ocena bramki tworzy nowy.
+	Changes since the previous version:	Zmiany względem poprzedniej wersji:
+	Allowed tools	Dozwolone narzędzia
+	Reason for quarantine:	Powód kwarantanny:
+	The gate did not pass. Give the reason for overriding it:	Bramka nie została zaliczona. Podaj powód jej pominięcia:
+	Activate this skill?	Aktywować ten skill?
+	User folder	Folder użytkownika
+	Project folder	Folder projektu
+	Install for Claude Code into:	Zainstaluj dla Claude Code w:
+	Skill Manager…	Menedżer skilli…
+skills.error	INSTALL_NOT_APPROVED	Skill nie przeszedł bramki jakości i nie można go zainstalować.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Ten harness nie ma sprawdzonej ścieżki instalacji; obsługiwany jest tylko folder skilli Claude Code.
+skills.error	INSTALL_EXISTS	Skill o tej nazwie jest już zainstalowany; zostanie nadpisany tylko na wyraźne żądanie.
+skills.error	INSTALL_PATH_ESCAPE	Cel instalacji wyszedłby poza dozwolony folder skilli.
+skills.error	INSTALL_HASH_MISMATCH	Zawartość różni się od sprawdzonego stanu, operację przerwano.
+skills.error	UNINSTALL_NOT_OURS	CFA4 nie instalował tego skilla, więc go nie usuwa.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Została zainstalowana kopia, bo ją zmieniono lub nie da się jej usunąć. Sprawdź ręcznie.
+skills.error	SKILL_STILL_INSTALLED	Skill jest nadal zainstalowany i nie można go usunąć. Najpierw odinstaluj, dezaktywuj lub poddaj kwarantannie.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Próba: skill {name} zostałby zainstalowany w {target} (pliki: {count}, bajty: {bytes}). Nic nie zapisano.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Próba: w {target} jest już skill; zostanie zastąpiony tylko na wyraźne żądanie.
+skills.install	Install the skill {name} into {target}?	Zainstalować skill {name} w {target}?
+skills.install	Installed the skill {name} into {target}.	Zainstalowano skill {name} w {target}.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Próba: skill {name} zostałby usunięty z {target}. Nic nie zapisano.
+skills.install	Remove the skill {name} from {target}?	Usunąć skill {name} z {target}?
+skills.install	Removed the skill {name} from {target}.	Usunięto skill {name} z {target}.
+	Exact name	Dokładna nazwa
+	Quality gate	Bramka jakości
+	Policy version	Wersja zasad
+	Origin	Pochodzenie
+	Coverage	Pokrycie
+	New executables	Nowe pliki wykonywalne
+	Import a model file	Importuj plik modelu
+	File:	Plik:
+	Store:	Magazyn:
+	Model id:	Identyfikator modelu:
+	Revision:	Rewizja:
+	Family:	Rodzina:
+	Source URL:	Adres URL źródła:
+	Capability:	Zdolność:
+	Expected SHA-256 (optional):	Oczekiwane SHA-256 (opcjonalnie):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Adres URL źródła to Twoje oświadczenie: model zostanie zapisany jako niezweryfikowany. Puste pole licencji oznacza nieznaną.
+	Import file	Importuj plik
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Najpierw wypełnij plik, magazyn, identyfikator, rewizję, rodzinę, adres URL źródła i zdolność.
+	Copying and checking the file…	Kopiowanie i sprawdzanie pliku…
+	Already in the store.	Jest już w magazynie.
+	Quarantined: {why}	W kwarantannie: {why}
+	Refused: {why}	Odrzucono: {why}
+	Import failed: {why}	Import nie powiódł się: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Nie podano
+	Less restrictive	Mniej restrykcyjny
+	Refusals modified	Zmienione odmowy
+	Behaviour: {behaviour}	Zachowanie: {behaviour}
+	Stated by: {source}	Podane przez: {source}
+	Base model: {model}	Model bazowy: {model}
+	the publisher	wydawcę
+	you	ciebie
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Ten model jest opisany jako mniej restrykcyjny albo zmieniono jego sposób odmawiania. Może łatwiej wykonywać instrukcje ukryte w multimediach lub dokumentach.
+	Use for this capability	Użyj do tej funkcji
+	Set the behaviour	Ustaw zachowanie
+	The model was chosen for {capability}.	Model wybrano dla funkcji {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 nie oferuje modeli, ustawień ani przepływów pracy służących do seksualnych obrazów nieletnich, rozbierania prawdziwych osób ani intymnych deepfake’ów bez zgody. Głos lub wizerunek prawdziwej osoby można kopiować tylko za jej zgodą.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 nie może sprawdzić wag importowanego pliku i nie filtruje tego, co tworzy model lokalny. Za użycie i warunki licencji odpowiadasz ty.
+	Not saved automatically: use Save to review what would be lost.	Nie zapisuje się automatycznie: użyj Zapisz, aby sprawdzić, co zostałoby utracone.
+	Title:	Tytuł:
+	Version:	Wersja:
+	Kind	Rodzaj
+	Lyrics:	Tekst piosenki:
+	Story	Historia
+	Open…	Otwórz…
+	Add…	Dodaj…
+	Conversion failed: {why}	Konwersja nie powiodła się: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Przekonwertowano tensory: {count}. Sprawdź pola, a potem zainstaluj wynik.
+	Written separately (shared before): {names}	Zapisane osobno (wcześniej współdzielone): {names}
+	Left out: {names}	Pominięte: {names}
+	Convert pickle to safetensors	Konwertuj pickle na safetensors
+	Install converted model	Zainstaluj przekonwertowany model
+	Discard converted file	Odrzuć przekonwertowany plik
+	Choose the file and the store first.	Najpierw wybierz plik i magazyn.
+	Scanning and converting the file…	Skanowanie i konwersja pliku…
+	Keep the original file {path}?	Zachować oryginalny plik {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Najpierw wypełnij identyfikator, rewizję, rodzinę, adres URL źródła i możliwość.
+	Converted file discarded.	Przekonwertowany plik odrzucono.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill to niezaufany tekst i kod. CFA4 nigdy go nie uruchamia. Ta decyzja należy wyłącznie do Ciebie i trafia do dziennika audytu.
+	Inner traits	Cechy wewnętrzne
+	Motivation	Motywacja
+	Goals	Cele
+	Conflicts	Konflikty
+	Character arc	Przemiana postaci
+	Dialogue style	Styl dialogów
+	Historical background	Tło historyczne
+	Environment	Otoczenie

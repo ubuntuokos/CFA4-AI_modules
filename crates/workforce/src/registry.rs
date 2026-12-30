@@ -94,6 +94,23 @@ pub struct WorkforceRoleManifest {
     /// Optional reference to a `cfa4-ai-jobs` `AgentManifest` role id.
     #[serde(default)]
     pub agent_manifest_id: Option<String>,
+    /// Agent skills this role is allowed to use (FINAL 1.3, 6.4). An allow-list, never an obligation:
+    /// missing or empty keeps the earlier behaviour and stays out of the serialized form. Holds no skill text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skills: Vec<RoleSkill>,
+}
+
+/// One allowed skill: `skill_id` is the full lowercase 64-hex `input_sha256` (no prefixes).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoleSkill {
+    pub skill_id: String,
+    pub input_sha256: String,
+}
+
+/// True for a full lowercase hexadecimal SHA-256.
+pub fn is_full_sha256(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 impl WorkforceRoleManifest {
@@ -134,6 +151,15 @@ impl WorkforceRoleManifest {
         for language in &self.languages {
             if !crate::language::is_supported_language(language) || !seen_languages.insert(language.as_str()) {
                 return Err(WorkforceError::Field("languages"));
+            }
+        }
+        if self.skills.len() > MAX_LIST {
+            return Err(WorkforceError::Limit("skills"));
+        }
+        let mut seen_skills = HashSet::new();
+        for skill in &self.skills {
+            if !is_full_sha256(&skill.input_sha256) || skill.skill_id != skill.input_sha256 || !seen_skills.insert(skill.input_sha256.as_str()) {
+                return Err(WorkforceError::Field("skills"));
             }
         }
         check_list("authority_scope", &self.authority_scope, true)?;

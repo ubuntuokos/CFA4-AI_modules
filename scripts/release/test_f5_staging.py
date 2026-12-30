@@ -52,24 +52,6 @@ class F5StagingTests(unittest.TestCase):
             ):
                 f5.library_inventory(exe, env=os.environ)
 
-    def test_flatpak_ref_rejects_wrong_architecture(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(f5, "invoke", side_effect=[
-            "",
-            "",
-            "app/io.github.ubuntuokos.cfa4/aarch64/stable\n",
-        ]), self.assertRaisesRegex(AuditError, "unexpected app refs"):
-            f5.stage_flatpak(Path(tmp) / "fixture.flatpak", Path(tmp), os.environ)
-
-    def test_flatpak_ref_accepts_exact_cfa4_amd64_id(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(f5, "invoke", side_effect=[
-            "",
-            "",
-            "app/io.github.ubuntuokos.cfa4/x86_64/stable\n",
-        ]):
-            result = f5.stage_flatpak(Path(tmp) / "fixture.flatpak", Path(tmp), os.environ)
-            self.assertIn("/x86_64/", result["ref"])
-            self.assertIn("NOT_FLATPAK_INSTALL", result["scope"])
-
     def fake_cli(self, tmp: Path, results: list[dict], *, write: int | None = None) -> Path:
         """A stand-in `cfa4-cli run` that prints `results` and writes the cut file."""
         cli = tmp / "cfa4-cli"

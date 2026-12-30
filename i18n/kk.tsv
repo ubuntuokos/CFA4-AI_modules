@@ -5175,6 +5175,7 @@ export.summary	Low	төмен
 	Release Skill from Quarantine	Skill-ді карантиннен шығару
 	Scan Skill for Security Issues	Skill қауіпсіздігін сканерлеу
 	Skill Report	Skill есебі
+	Skill State	Дағды күйі
 	Validate Skill	Skill тексеру
 	Camera AI Intelligence	Камера ЖИ зияткерлігі
 	Camera AI Intelligence…	Камера ЖИ зияткерлігі…
@@ -5328,3 +5329,129 @@ skills.error	SKILL_UNKNOWN_ID	Тізілімде мұндай идентифик
 	Highlight Level	Ашық аймақтар: Деңгей
 	Highlight Softness	Ашық аймақтар: Жұмсақтық
 	Maintain Audio Pitch	Дыбыс биіктігін сақтау
+	Licences waiting for acceptance	Қабылдауды күтіп тұрған лицензиялар
+	These details come from the download request. CFA4 has not verified them.	Бұл мәліметтер жүктеп алу сұрауынан алынған. CFA4 оларды тексерген жоқ.
+	I accept	Қабылдаймын
+	Accept the terms of {model}?	{model} шарттарын қабылдайсыз ба?
+	Accepted. Send the download request again.	Қабылданды. Жүктеп алу сұрауын қайта жіберіңіз.
+	Weights	Салмақтар
+	Dataset	Деректер жинағы
+	Code	Код
+	Dependencies	Тәуелділіктер
+	Files	Файлдар
+	Imported	Импортталды
+	Validated	Тексерілді
+	Reviewed	Қарап шығылды
+	Review queue	Қарау кезегі
+	Approved	Мақұлданды
+	Released	Босатылды
+	Skill Manager	Скилл менеджері
+	Import File…	Файлды импорттау…
+	Import Folder…	Қалтаны импорттау…
+	Finding	Табылған мәселе
+	Harness	Harness
+	Uninstall…	Жою (орнатуды)…
+	Overview	Шолу
+	Installs	Орнатулар
+	Scan	Сканерлеу
+	Evaluate gate	Сапа шлюзін бағалау
+	Deactivate	Өшіру
+	Quarantine…	Карантинге қою…
+	Activate…	Белсендіру…
+	Release…	Босату…
+	Release this skill from quarantine?	Бұл скиллді карантиннен босату керек пе?
+	Delete this skill and its reports? This cannot be undone.	Бұл скилл мен оның есептерін жою керек пе? Бұл әрекетті қайтару мүмкін емес.
+	Working…	Орындалуда…
+	No skills. Import a skill file or folder.	Скиллдер жоқ. Скилл файлын немесе қалтасын импорттаңыз.
+	The report shows the skill as it was when the report was made; evaluating the gate makes a new one.	Есеп скиллдің есеп жасалған кездегі күйін көрсетеді; шлюзді бағалау жаңасын жасайды.
+	Changes since the previous version:	Алдыңғы нұсқадан өзгерістер:
+	Allowed tools	Рұқсат етілген құралдар
+	Reason for quarantine:	Карантин себебі:
+	The gate did not pass. Give the reason for overriding it:	Шлюзден өтпеді. Елемеу себебін жазыңыз:
+	Activate this skill?	Бұл скиллді белсендіру керек пе?
+	User folder	Пайдаланушы қалтасы
+	Project folder	Жоба қалтасы
+	Install for Claude Code into:	Claude Code үшін мында орнату:
+	Skill Manager…	Скилл менеджері…
+skills.error	INSTALL_NOT_APPROVED	Скилл сапа шлюзінен өтпеді, сондықтан орнатылмайды.
+skills.error	INSTALL_TARGET_UNSUPPORTED	Бұл harness үшін тексерілген орнату жолы жоқ; тек Claude Code скилл қалтасына қолдау бар.
+skills.error	INSTALL_EXISTS	Осы атаумен скилл орнатылып қойған; тек анық сұралса ғана қайта жазылады.
+skills.error	INSTALL_PATH_ESCAPE	Орнату орны рұқсат етілген скилл қалтасынан шығып кетер еді.
+skills.error	INSTALL_HASH_MISMATCH	Мазмұны тексерілген күйден өзгеше, әрекет тоқтатылды.
+skills.error	UNINSTALL_NOT_OURS	Бұл скиллді CFA4 орнатпаған, сондықтан жойылмайды.
+skills.error	SKILL_INSTALL_LEFT_BEHIND	Орнатылған көшірме қалды, себебі ол өзгертілген немесе жойылмайды. Қолмен тексеріңіз.
+skills.error	SKILL_STILL_INSTALLED	Скилл әлі орнатулы, оны жою мүмкін емес. Алдымен орнатуды жойыңыз, өшіріңіз немесе карантинге қойыңыз.
+skills.install	Dry run: would install the skill {name} into {target} ({count} files, {bytes} bytes). Nothing was written.	Сынақ: {name} скиллі {target} орнына орнатылар еді ({count} файл, {bytes} байт). Ештеңе жазылмады.
+skills.install	Dry run: a skill already exists at {target}; it is replaced only on explicit request.	Сынақ: {target} орнында скилл бар; тек анық сұралса ғана ауыстырылады.
+skills.install	Install the skill {name} into {target}?	{name} скиллін {target} орнына орнату керек пе?
+skills.install	Installed the skill {name} into {target}.	{name} скиллі {target} орнына орнатылды.
+skills.install	Dry run: would remove the skill {name} from {target}. Nothing was written.	Сынақ: {name} скиллі {target} орнынан жойылар еді. Ештеңе жазылмады.
+skills.install	Remove the skill {name} from {target}?	{name} скиллін {target} орнынан жою керек пе?
+skills.install	Removed the skill {name} from {target}.	{name} скиллі {target} орнынан жойылды.
+	Exact name	Дәл атауы
+	Quality gate	Сапа шлюзі
+	Policy version	Саясат нұсқасы
+	Origin	Шығу тегі
+	Coverage	Қамту
+	New executables	Жаңа орындалатын файлдар
+	Import a model file	Модель файлын импорттау
+	File:	Файл:
+	Store:	Қойма:
+	Model id:	Модель идентификаторы:
+	Revision:	Ревизия:
+	Family:	Тұқымдас:
+	Source URL:	Дереккөз URL мекенжайы:
+	Capability:	Қабілет:
+	Expected SHA-256 (optional):	Күтілетін SHA-256 (міндетті емес):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Дереккөз URL мекенжайын өзіңіз көрсетесіз: модель тексерілмеген деп тіркеледі. Бос лицензия өрісі белгісіз дегенді білдіреді.
+	Import file	Файлды импорттау
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Алдымен файлды, қойманы, идентификаторды, ревизияны, тұқымдасты, дереккөз URL мекенжайын және қабілетті толтырыңыз.
+	Copying and checking the file…	Файл көшіріліп, тексерілуде…
+	Already in the store.	Қоймада бар.
+	Quarantined: {why}	Карантинде: {why}
+	Refused: {why}	Қабылданбады: {why}
+	Import failed: {why}	Импорттау сәтсіз аяқталды: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Көрсетілмеген
+	Less restrictive	Шектеуі азырақ
+	Refusals modified	Бас тарту мінезі өзгертілген
+	Behaviour: {behaviour}	Мінез: {behaviour}
+	Stated by: {source}	Мәлімдеген: {source}
+	Base model: {model}	Негізгі модель: {model}
+	the publisher	баспагер
+	you	сіз
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Бұл модель шектеуі азырақ деп сипатталған немесе оның бас тарту мінезі өзгертілген. Ол медиа немесе құжаттарда жасырылған нұсқауларды оңайырақ орындауы мүмкін.
+	Use for this capability	Осы мүмкіндікке қолдану
+	Set the behaviour	Мінезді белгілеу
+	The model was chosen for {capability}.	Модель {capability} үшін таңдалды.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 кәмелетке толмағандардың сексуалдық бейнелеріне, нақты адамдарды шешіндіруге немесе келісімсіз интимдік дипфейктерге арналған модельдерді, дайын баптауларды не жұмыс үдерістерін ұсынбайды. Нақты адамның даусын немесе бейнесін тек оның келісімімен көшіруге болады.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 сіз импорттаған файлдың салмақтарын тексере алмайды және жергілікті модель шығарған нәрсені сүзбейді. Қолдану мен лицензия шарттарына сіз жауаптысыз.
+	Not saved automatically: use Save to review what would be lost.	Автоматты түрде сақталмайды: нені жоғалтатыныңызды көру үшін Сақтау пәрменін пайдаланыңыз.
+	Title:	Атауы:
+	Version:	Нұсқа:
+	Kind	Түрі
+	Lyrics:	Өлең сөзі:
+	Story	Оқиға
+	Open…	Ашу…
+	Add…	Қосу…
+	Conversion failed: {why}	Түрлендіру сәтсіз аяқталды: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} тензор түрлендірілді. Өрістерді тексеріп, содан кейін нәтижені орнатыңыз.
+	Written separately (shared before): {names}	Бөлек жазылды (бұрын ортақ болған): {names}
+	Left out: {names}	Тасталды: {names}
+	Convert pickle to safetensors	pickle пішімін safetensors пішіміне түрлендіру
+	Install converted model	Түрлендірілген модельді орнату
+	Discard converted file	Түрлендірілген файлды қайтармау
+	Choose the file and the store first.	Алдымен файл мен қоймаңызды таңдаңыз.
+	Scanning and converting the file…	Файл сканерленіп, түрлендіріліп жатыр…
+	Keep the original file {path}?	Түпнұсқа файлды {path} сақтау керек пе?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Алдымен id, нұсқа, отбасы, дереккөз URL мекенжайы және мүмкіндікті толтырыңыз.
+	Converted file discarded.	Түрлендірілген файл қайтарылмады.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Скилл — сенімсіз мәтін және код. CFA4 оны ешқашан орындамайды. Бұл шешім тек сенікі және аудит журналына жазылады.
+	Inner traits	Ішкі қасиеттері
+	Motivation	Мотивация
+	Goals	Мақсаттар
+	Conflicts	Қақтығыстар
+	Character arc	Кейіпкердің дамуы
+	Dialogue style	Диалог стилі
+	Historical background	Тарихи алғышарттар
+	Environment	Орта
