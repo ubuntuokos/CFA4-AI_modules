@@ -1309,3 +1309,8 @@ pub fn truespeech(data: &[u8]) {
 pub fn gguf(data: &[u8]) {
     let _ = cfa4_ai_models::gguf::inspect_reader(data, data.len() as u64);
 }
+
+/// The SafeTensors inspection (CFA4-MODEL-MANAGER-001 ST-1): any bytes give a report, never a panic.
+pub fn safetensors(data: &[u8]) {
+    let _ = cfa4_ai_models::safetensors::inspect_reader(data, data.len() as u64, Default::default());
+}

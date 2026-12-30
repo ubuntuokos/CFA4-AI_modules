@@ -15,3 +15,5 @@ thiserror = { workspace = true }
 sha2 = "0.11"
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 serde_json = { workspace = true }
+# The official reader of the safetensors header (plan §15.3/A, D16); no tensor data is mapped.
+safetensors = "0.8"
