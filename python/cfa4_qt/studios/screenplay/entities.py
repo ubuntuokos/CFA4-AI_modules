@@ -71,6 +71,7 @@ class EntityTab(QWidget):
         self._names: dict[str, str] = {}  # entity id -> name
         self._scenes: dict[str, list[str]] = {}  # entity id -> headings
         self._stored: set[str] = set()
+        self._links: dict[str, list[str]] = {}  # entity id -> lines of the story graph
         prefix = f"studio.screenplay.{kind.lower()}"
 
         self.list = QListWidget()
@@ -96,12 +97,16 @@ class EntityTab(QWidget):
         self.scenes = QLabel()
         self.scenes.setObjectName(f"{prefix}.scenes")
         self.scenes.setWordWrap(True)
+        self.links = QLabel()
+        self.links.setObjectName(f"{prefix}.links")
+        self.links.setWordWrap(True)
         self.save_button = QPushButton(tr("Save profile"))
         self.save_button.setObjectName(f"{prefix}.save")
         self.save_button.clicked.connect(lambda _checked=False: self.save())
         right = QVBoxLayout()
         right.addLayout(form, 1)
         right.addWidget(self.scenes)
+        right.addWidget(self.links)
         right.addWidget(self.save_button)
 
         layout = QHBoxLayout(self)
@@ -122,7 +127,7 @@ class EntityTab(QWidget):
 
     def clear(self) -> None:
         self.story = ""
-        self._names, self._scenes, self._stored = {}, {}, set()
+        self._names, self._scenes, self._stored, self._links = {}, {}, set(), {}
         self.list.clear()
         self._fill("", 0, {})
 
@@ -135,7 +140,13 @@ class EntityTab(QWidget):
         self.current = ident
         headings = self._scenes.get(ident, [])
         self.scenes.setText(tr("Scenes: {list}").replace("{list}", ", ".join(headings)) if headings else "")
+        self.links.setText("\n".join(self._links.get(ident, [])))
         self._update_buttons()
+
+    def set_links(self, links: dict[str, list[str]]) -> None:
+        """``links``: name -> lines saying whom and where the script connects it with."""
+        self._links = {entity_id(self.kind, name): lines for name, lines in links.items()}
+        self.links.setText("\n".join(self._links.get(self.current, [])))
 
     def set_entries(self, story: str, found: list[tuple[str, list[str]]], stored: list[str]) -> None:
         """``found``: (name, scene headings) from the script; ``stored``: ids with a profile.
