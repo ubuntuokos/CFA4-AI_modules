@@ -46,7 +46,7 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    fn severity(self) -> Severity {
+    pub(crate) fn severity(self) -> Severity {
         match self {
             Self::Clean => Severity::Low,
             Self::Incomplete => Severity::Medium,
@@ -354,22 +354,10 @@ fn tensor_type(id: u32) -> Option<(&'static str, u64, u64)> {
 /// The numeric metadata kept for the report, after the architecture's name.
 const SHAPE_KEYS: [&str; 5] = [".context_length", ".block_count", ".embedding_length", ".attention.head_count", ".attention.head_count_kv"];
 
-/// Template text that reaches into the interpreter (server-side template injection).
-const ESCAPE_MARKERS: [&str; 6] = ["__subclasses__", "__globals__", "__builtins__", "__import__", "__mro__", "__base__"];
-
 fn check_template(report: &mut GgufReport, template: &[u8]) {
     report.chat_template_bytes = Some(template.len() as u64);
-    if template.len() as u64 > MAX_CHAT_TEMPLATE_BYTES {
-        report.flag(Verdict::Suspicious, "gguf-template-too-long", "the chat template is longer than the inspection bound");
-    }
-    let Ok(text) = std::str::from_utf8(template) else {
-        report.flag(Verdict::Suspicious, "gguf-template-not-utf8", "the chat template is not valid UTF-8");
-        return;
-    };
-    if ESCAPE_MARKERS.iter().any(|m| text.contains(m)) {
-        report.flag(Verdict::Malicious, "gguf-template-escape", "the chat template reaches into the template interpreter");
-    } else if text.contains("__") {
-        report.flag(Verdict::Suspicious, "gguf-template-dunder", "the chat template uses internal (double underscore) names");
+    for (verdict, id, description) in crate::template::check(template) {
+        report.flag(verdict, &format!("gguf-{id}"), description);
     }
 }
 
