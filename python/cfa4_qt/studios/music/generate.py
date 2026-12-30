@@ -28,7 +28,7 @@ LIBRARY_KEY = "music/library"
 class GenerateDialog(QDialog):
     def __init__(self, parent: QWidget, settings: QSettings) -> None:
         super().__init__(parent)
-        self.setWindowTitle(tr("Generate music"))
+        self.setWindowTitle(tr("Generate"))
         self.settings = settings
         self.prompt = QPlainTextEdit()
         self.prompt.setObjectName("music.generate.prompt")
@@ -36,6 +36,7 @@ class GenerateDialog(QDialog):
         self.seconds.setObjectName("music.generate.seconds")
         self.seconds.setRange(1, 600)
         self.seconds.setValue(30)
+        self.seconds.setSuffix(" s")
         self.model = QLineEdit(str(settings.value(MODEL_KEY, "")))
         self.model.setObjectName("music.generate.model")
         self.library = QLineEdit(str(settings.value(LIBRARY_KEY, "")))
@@ -51,19 +52,29 @@ class GenerateDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form = QFormLayout(self)
-        form.addRow(tr("Describe the music:"), self.prompt)
-        form.addRow(tr("Length (seconds):"), self.seconds)
-        form.addRow(tr("Model folder:"), self._path("music.generate.model.browse", self.model, True))
-        form.addRow(tr("libaudiocpp file:"), self._path("music.generate.library.browse", self.library, False))
+        form.addRow(tr("Description:"), self.prompt)
+        form.addRow(tr("Duration:"), self.seconds)
+        form.addRow(tr("Model:"), self._path("music.generate.model.browse", self.model, True))
+        form.addRow("libaudiocpp:", self._path("music.generate.library.browse", self.library, False))
         form.addRow(note)
         form.addRow(buttons)
+        ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
+
+        def complete() -> None:
+            filled = self.prompt.toPlainText(), self.model.text(), self.library.text()
+            ok.setEnabled(all(text.strip() for text in filled))
+
+        self.prompt.textChanged.connect(complete)
+        self.model.textChanged.connect(complete)
+        self.library.textChanged.connect(complete)
+        complete()
 
     def _path(self, name: str, field: QLineEdit, folder: bool) -> QHBoxLayout:
         def browse() -> None:
             if folder:
-                chosen = QFileDialog.getExistingDirectory(self, tr("Model folder:"), field.text())
+                chosen = QFileDialog.getExistingDirectory(self, tr("Model:"), field.text())
             else:
-                chosen, _ = QFileDialog.getOpenFileName(self, tr("libaudiocpp file:"), field.text())
+                chosen, _ = QFileDialog.getOpenFileName(self, "libaudiocpp", field.text())
             if chosen:
                 field.setText(chosen)
 

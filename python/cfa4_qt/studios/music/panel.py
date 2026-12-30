@@ -110,7 +110,8 @@ class MusicPanel(QWidget):
         self.video_button = self._button("music.video", "Add to Video…", self._choose_video)
         self.loudness_button = self._button("music.loudness", "Check Loudness", self.check_loudness)
 
-        self.generate_button = self._button("music.generate", "Generate…", self._choose_generate)
+        self.generate_button = self._button("music.generate", "Generate", self._choose_generate)
+        self.generate_button.setText(f"{tr('Generate')}…")
 
         top = QHBoxLayout()
         top.addWidget(self.new_button)
@@ -299,12 +300,9 @@ class MusicPanel(QWidget):
         if worker is None:
             self.host.log(f"{tr('The music program is not installed:')} {program.WORKER}", error=True)
             return
-        if not model.strip() or not library.strip():
-            self.host.log(tr("Choose the model folder and the libaudiocpp file."), error=True)
-            return
         args = ["--worker", str(worker.resolve()), "--model", str(Path(model.strip()).expanduser().resolve())]
         args += ["--library", str(Path(library.strip()).expanduser().resolve()), str(self.path)]
-        self.host.log(tr("Generating music…"))
+        self.host.log(f"{tr('Generate')}…")
         data = {"prompt": prompt, "durationSeconds": seconds}
         self._run(self.path, args, json.dumps(data), name=program.GENERATE)
 
