@@ -5415,6 +5415,10 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Lyrics:	歌詞：
 	Story	故事
 	Open…	開啟…
+	Three-act structure	三幕式結構
+	Act I: Setup	第一幕：鋪陳
+	Act II: Confrontation	第二幕：衝突
+	Act III: Resolution	第三幕：結局
 	Add…	新增…
 	Scene card…	場景卡片…
 	Scene card	場景卡片

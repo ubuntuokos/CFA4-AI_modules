@@ -5418,6 +5418,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Lyrics:	Laulusõnad:
 	Story	Lugu
 	Open…	Ava…
+	Three-act structure	Kolmevaatuseline ülesehitus
+	Act I: Setup	I vaatus: sissejuhatus
+	Act II: Confrontation	II vaatus: vastasseis
+	Act III: Resolution	III vaatus: lahendus
 	Add…	Lisa…
 	Scene card…	Stseenikaart…
 	Scene card	Stseenikaart

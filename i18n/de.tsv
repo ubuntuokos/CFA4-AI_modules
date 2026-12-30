@@ -5426,6 +5426,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} aus {target}
 	Lyrics:	Liedtext:
 	Story	Geschichte
 	Open…	Öffnen…
+	Three-act structure	Dreiaktstruktur
+	Act I: Setup	1. Akt: Einführung
+	Act II: Confrontation	2. Akt: Konfrontation
+	Act III: Resolution	3. Akt: Auflösung
 	Add…	Hinzufügen…
 	Scene card…	Szenenkarte…
 	Scene card	Szenenkarte
