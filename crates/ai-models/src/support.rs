@@ -75,14 +75,14 @@ pub struct SupportReport {
 }
 
 impl SupportReport {
-    fn flag(&mut self, verdict: Verdict, id: &str, description: &str) {
+    pub(crate) fn flag(&mut self, verdict: Verdict, id: &str, description: &str) {
         self.verdict = self.verdict.max(verdict);
         if !self.findings.iter().any(|f| f.id == id) {
             self.findings.push(Finding { id: id.to_owned(), severity: verdict.severity(), description: description.to_owned() });
         }
     }
 
-    fn warn(&mut self, id: &str, description: &str) {
+    pub(crate) fn warn(&mut self, id: &str, description: &str) {
         if !self.findings.iter().any(|f| f.id == id) {
             self.findings.push(Finding { id: id.to_owned(), severity: crate::import::Severity::Medium, description: description.to_owned() });
         }
@@ -134,7 +134,7 @@ fn template(report: &mut SupportReport, text: &[u8]) {
 /// there (CVE-2025-23304, CVE-2026-22584).
 const CODE_MARKERS: [&str; 6] = ["__import__", "eval(", "exec(", "os.system(", "subprocess.", "pickle.load"];
 
-fn looks_like_python(text: &str) -> bool {
+pub(crate) fn looks_like_python(text: &str) -> bool {
     CODE_MARKERS.iter().any(|m| text.contains(m))
         || text.lines().any(|line| {
             let line = line.trim();

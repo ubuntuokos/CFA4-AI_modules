@@ -126,6 +126,8 @@ struct Entry {
 struct Walk {
     tensors: Vec<(String, Entry)>,
     metadata: BTreeMap<String, String>,
+    /// A `__metadata__` entry holds something a library could run.
+    code: bool,
     stop: Option<Stop>,
     max_tensors: usize,
 }
@@ -201,6 +203,7 @@ impl<'de> Visitor<'de> for Strings<'_> {
                 return halt(walk, stop(Verdict::Error, "st.duplicate_key", format!("duplicate key `{}`", shown(&key))));
             }
             let value: String = map.next_value()?;
+            walk.code |= key == "_target_" || value.contains("\"_target_\"") || crate::support::looks_like_python(&value);
             if walk.metadata.len() < MAX_REPORT_KEYS {
                 walk.metadata.insert(key, value.chars().take(MAX_REPORT_VALUE_CHARS).collect());
             }
@@ -272,7 +275,7 @@ fn layout(walk: &Walk, data_len: u64, report: &mut SafetensorsReport) -> Result<
     Ok(())
 }
 
-fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut SafetensorsReport) -> io::Result<Option<Stop>> {
+fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut SafetensorsReport, names: &mut Vec<String>) -> io::Result<Option<Stop>> {
     let mut len = [0u8; 8];
     if file_len < 8 {
         return Ok(Some(stop(Verdict::Incomplete, "st.truncated", "shorter than the 8-byte header length")));
@@ -304,7 +307,10 @@ fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut Safete
     report.metadata = walk.metadata;
     // The official reader has the last word on what the format is.
     match serde_json::from_slice::<Metadata>(&header) {
-        Ok(m) if m.data_len() as u64 == data_len => Ok(None),
+        Ok(m) if m.data_len() as u64 == data_len => {
+            *names = walk.tensors.into_iter().map(|(name, _)| name).collect();
+            Ok(walk.code.then(|| stop(Verdict::Suspicious, "st.metadata_code", "`__metadata__` names code to run or holds Python source")))
+        }
         Ok(_) => Ok(Some(stop(Verdict::Error, "st.trailing", "the tensors do not cover the data area"))),
         Err(e) => Ok(Some(stop(Verdict::Error, "st.rejected", format!("the safetensors reader refused the header: {e}")))),
     }
@@ -312,13 +318,20 @@ fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut Safete
 
 /// Inspects `file_len` bytes of `reader`; only the header is consumed.
 pub fn inspect_reader(reader: impl Read, file_len: u64, limits: Limits) -> Result<SafetensorsReport, ModelError> {
+    inspect_tensors(reader, file_len, limits).map(|(report, _)| report)
+}
+
+/// [`inspect_reader`] that also gives the tensor names, for the check against a shard index. The
+/// list is empty when the header broke a structural rule.
+pub fn inspect_tensors(reader: impl Read, file_len: u64, limits: Limits) -> Result<(SafetensorsReport, Vec<String>), ModelError> {
     let mut report = SafetensorsReport::new();
-    match run(reader, file_len, limits, &mut report) {
+    let mut names = Vec::new();
+    match run(reader, file_len, limits, &mut report, &mut names) {
         Ok(None) => {}
         Ok(Some(s)) => report.flag(s),
         Err(e) => return Err(ModelError::Io(e.to_string())),
     }
-    Ok(report)
+    Ok((report, names))
 }
 
 /// Inspects the file at `path` with the default limits.

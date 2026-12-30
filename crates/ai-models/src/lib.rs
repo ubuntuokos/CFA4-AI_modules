@@ -33,6 +33,7 @@ pub mod record;
 pub mod relocate;
 pub mod run_approval;
 pub mod safetensors;
+pub mod shards;
 pub mod state;
 pub mod suggest;
 pub mod support;
