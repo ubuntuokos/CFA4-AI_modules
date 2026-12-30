@@ -17,11 +17,12 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ModelError;
-use crate::format::{ModelFormat, SAFETENSORS_MAX_HEADER};
+use crate::format::ModelFormat;
 use crate::gguf::{self, GgufReport, Verdict};
 use crate::hash::{Sha256Hex, sha256_file};
 use crate::location::{Promoted, StoreLocation};
 use crate::record::{Artifact, ModelId};
+use crate::safetensors::{self, SafetensorsReport};
 
 /// Severity of a scan finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,6 +84,9 @@ pub struct Verification {
     /// The GGUF inspection, for GGUF files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gguf: Option<GgufReport>,
+    /// The safetensors inspection, for safetensors files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safetensors: Option<SafetensorsReport>,
 }
 
 /// Why a staged file was refused (it stays in staging).
@@ -123,20 +127,8 @@ fn head(path: &Path, n: usize) -> Result<Vec<u8>, ModelError> {
 /// Structural check done by CFA4 itself for the formats modelscan does not cover.
 fn structure_ok(path: &Path, format: ModelFormat, size: u64) -> Result<bool, ModelError> {
     match format {
-        ModelFormat::Safetensors => {
-            let h = head(path, 8)?;
-            let Some(len) = h.get(..8).and_then(|b| <[u8; 8]>::try_from(b).ok()).map(u64::from_le_bytes) else {
-                return Ok(false);
-            };
-            if len == 0 || len > SAFETENSORS_MAX_HEADER || len.saturating_add(8) > size {
-                return Ok(false);
-            }
-            let total = usize::try_from(len.saturating_add(8)).map_err(io)?;
-            let all = head(path, total)?;
-            let Some(json) = all.get(8..) else { return Ok(false) };
-            Ok(matches!(serde_json::from_slice::<serde_json::Value>(json), Ok(serde_json::Value::Object(_))))
-        }
-        // Inspected as a whole by [`gguf::inspect`], with its own verdict.
+        // Inspected as a whole by [`safetensors::inspect`] and [`gguf::inspect`], each with its own verdict.
+        ModelFormat::Safetensors => Ok(true),
         ModelFormat::Gguf => Ok(true),
         ModelFormat::Ggml => {
             let h = head(path, 4)?;
@@ -174,7 +166,7 @@ pub fn import_staged(
     let refuse = |reason, v| Ok(ImportOutcome::Refused { reason, verification: v });
     let ext = path.extension().and_then(|e| e.to_str());
     let format = ModelFormat::detect(&head(&path, 64)?, ext);
-    let mut v = Verification { sha256: sha256.clone(), size_bytes, format, structure_ok: false, scan: None, overridden: None, gguf: None };
+    let mut v = Verification { sha256: sha256.clone(), size_bytes, format, structure_ok: false, scan: None, overridden: None, gguf: None, safetensors: None };
 
     if size_bytes != artifact.size_bytes {
         return refuse(Refusal::SizeMismatch, Some(v));
@@ -190,11 +182,23 @@ pub fn import_staged(
         return refuse(Refusal::BadStructure, Some(v));
     }
 
-    if format == ModelFormat::Gguf {
-        let report = gguf::inspect(&path)?;
-        let (verdict, findings) = (report.verdict, report.findings.clone());
+    let inspected = match format {
+        ModelFormat::Gguf => {
+            let report = gguf::inspect(&path)?;
+            let found = (report.verdict, report.findings.clone());
+            v.gguf = Some(report);
+            Some(found)
+        }
+        ModelFormat::Safetensors => {
+            let report = safetensors::inspect(&path)?;
+            let found = (report.verdict, report.findings.clone());
+            v.safetensors = Some(report);
+            Some(found)
+        }
+        _ => None,
+    };
+    if let Some((verdict, findings)) = inspected {
         v.structure_ok = matches!(verdict, Verdict::Clean | Verdict::Suspicious);
-        v.gguf = Some(report);
         if verdict != Verdict::Clean {
             // The user may approve a suspicious file, one hash at a time; nothing else.
             let approved = (verdict == Verdict::Suspicious).then(|| matching_override(overrides, model, &sha256, &findings)).flatten();
@@ -323,13 +327,19 @@ mod tests {
     }
 
     #[test]
-    fn broken_structure_is_refused() {
+    fn a_broken_safetensors_file_is_quarantined_and_cannot_be_approved() {
         // Header length says more than the file holds.
         let mut d = 1000u64.to_le_bytes().to_vec();
         d.extend_from_slice(b"{}");
         let loc = setup("m.safetensors", &d);
         let a = art("m.safetensors", &d, ModelFormat::Safetensors);
-        assert!(matches!(import_staged(&loc, "m.safetensors", &id(), &a, None, &[]).unwrap(), ImportOutcome::Refused { reason: Refusal::BadStructure, .. }));
+        let approval = ScanOverride { model: id(), sha256: a.sha256.clone(), finding_ids: vec!["st.truncated".into()], confirmed_at_unix: 1 };
+        let ImportOutcome::Quarantined { verification, .. } = import_staged(&loc, "m.safetensors", &id(), &a, None, &[approval]).unwrap() else {
+            panic!("not quarantined");
+        };
+        assert!(!verification.structure_ok);
+        assert_eq!(verification.safetensors.map(|r| r.verdict), Some(Verdict::Incomplete));
+        assert!(!loc.store_path(&a.sha256).exists());
     }
 
     #[test]

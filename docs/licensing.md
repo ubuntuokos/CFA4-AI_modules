@@ -302,6 +302,9 @@ program's file format, from its documentation and published source:
   library in `crates/ai-llmfit` for the fit verdict of language models only. Its `bench`, `providers`, `update` and `share`
   modules are never called (a test checks this); its HTTP client `ureq` is already in the lockfile through `cfa4-fetch`. No code
   is copied, so there is no row in the reused code register.
+- Model manager (CFA4-MODEL-MANAGER-001 ST-1): `safetensors` 0.8 (Apache-2.0,
+  <https://github.com/huggingface/safetensors>) reads the header of a model file in `crates/ai-models`. It was already in the
+  lockfile through `candle-core`. No code is copied, so there is no row in the reused code register.
 - Packages must ship `LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE` and the licences of
   bundled fonts and programs.
 - Control surfaces (CFA4-CONTROL-SURFACE-001). No code is taken from Ardour, Mixxx, GIMP or
