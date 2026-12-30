@@ -181,7 +181,13 @@ fn bind_ctx_log(s: &mut Session, a: &Args, who: &str) {
         return;
     }
     if !a.flag("--no-db") {
-        match cfa4_store::StoreConfig::load().and_then(|c| cfa4_store::ctx_mirror::PgCtxLog::start(c, std::time::Duration::from_secs(5))) {
+        // the complete text of a long entry goes to files in `<data dir>/ctx/` (owner only)
+        let blobs = a
+            .opt("--data-dir")
+            .map(std::path::PathBuf::from)
+            .or_else(cfa4_engine::autosave::default_data_dir)
+            .map(|d| cfa4_store::ctx_blob::BlobDir::new(d.join("ctx")));
+        match cfa4_store::StoreConfig::load().and_then(|c| cfa4_store::ctx_mirror::PgCtxLog::start_in(c, std::time::Duration::from_secs(5), blobs)) {
             Ok(log) => s.ctx.set_backend(Box::new(log), true),
             Err(e) => diag(format_args!("cfa4-cli {who}: the work log in PostgreSQL is off ({e}); it lives in memory until the session ends")),
         }
