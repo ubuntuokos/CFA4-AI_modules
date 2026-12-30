@@ -86,7 +86,7 @@ impl RunnerSpec {
 
 /// What of the caller's environment the entry point gets: the registry and scanner locations, and the audit
 /// database (without it every changing verb fails closed with `AUDIT_UNAVAILABLE`).
-const FORWARDED_ENV: [&str; 5] = ["HOME", "XDG_DATA_HOME", "CFA4_SKILLS_HOME", "CFA4_SKILLQA_SCANNER", "CFA4_DB_CONNINFO"];
+const FORWARDED_ENV: [&str; 5] = ["HOME", "XDG_DATA_HOME", "CFA4_SKILLS_HOME", "CFA4_SKILLSPECTOR_HOME", "CFA4_DB_CONNINFO"];
 
 fn signal_group(child: &Child, sig: Signal) {
     if let Some(pid) = Pid::from_raw(child.id().cast_signed()) {
@@ -204,6 +204,12 @@ mod tests {
     #[test]
     fn the_audit_database_reaches_the_entry_point() {
         assert!(super::FORWARDED_ENV.contains(&"CFA4_DB_CONNINFO"));
+    }
+
+    #[test]
+    fn the_scanner_location_reaches_the_entry_point() {
+        // skillqa/scan.py reads this name
+        assert!(super::FORWARDED_ENV.contains(&"CFA4_SKILLSPECTOR_HOME"));
     }
 
     /// A fake "python": a shell script that ignores the module arguments and runs `body`.
