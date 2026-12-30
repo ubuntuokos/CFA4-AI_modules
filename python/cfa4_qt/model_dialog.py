@@ -447,6 +447,10 @@ class ModelManagerDialog(QDialog):
         self.installed_refresh.setObjectName("modelManager.installed.refresh")
         self.installed_refresh.clicked.connect(self.run_installed)
         v.addWidget(self.installed_refresh)
+        self.installed_delete = QPushButton(tr("Delete model…"))
+        self.installed_delete.setObjectName("modelManager.installed.delete")
+        self.installed_delete.clicked.connect(self.run_delete)
+        v.addWidget(self.installed_delete)
         self._installed: list[dict[str, Any]] = []
         self._build_import(v)
 
@@ -639,6 +643,29 @@ class ModelManagerDialog(QDialog):
             self.installed_info.setText(tr("No models recorded yet."))
         else:
             self.installed_info.setText("")
+
+    def _confirm_delete(self, model: str) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setText(fmt("Delete the model {model}? Files that other models use stay.", model=model))
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
+    def run_delete(self) -> None:
+        row = self.installed_list.currentRow()
+        if not 0 <= row < len(self._installed):
+            self.status.setText(tr("Choose an installed model first."))
+            return
+        key = str(self._installed[row]["model"].get("id", ""))
+        if not self._confirm_delete(key):
+            return
+
+        def done(_r: Any, _b: bytes | None) -> None:
+            self.status.setText(tr("Model deleted."))
+            self.run_installed()
+
+        self.engine.execute("models.remove", {"key": key}, on_reply=done, on_error=self._failed)
 
     def _pick_installed(self, row: int) -> None:
         if not 0 <= row < len(self._installed):

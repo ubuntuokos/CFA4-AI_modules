@@ -534,3 +534,16 @@ def test_a_model_folder_shows_what_would_be_imported(app: Any, tmp_path: Any) ->
     text = d.import_preview.text()
     assert "model.safetensors" in text and "modeling.py" in text and "1.00" in text
     d.close()
+
+
+def test_delete_asks_first(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    w = FakeWindow()
+    d = ModelManagerDialog(w, w)
+    d._got_installed({"database": True, "models": [{"id": "test/a", "files": [{"sha256": "a" * 64}]}]}, None)
+    d.installed_list.setCurrentRow(0)
+    monkeypatch.setattr(d, "_confirm_delete", lambda _m: False)
+    d.run_delete()
+    assert not any(c[0] == "models.remove" for c in w.engine.calls)
+    monkeypatch.setattr(d, "_confirm_delete", lambda _m: True)
+    d.run_delete()
+    assert ("models.remove", {"key": "test/a"}) in w.engine.calls

@@ -5440,3 +5440,7 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Files to import: {count} ({size} GB)	Importálandó fájlok: {count} ({size} GB)
 	Left out: {names}	Kimarad: {names}
 	The weights are pickle files: they must be converted first.	A súlyok pickle fájlok: előbb át kell alakítani őket.
+Delete model…	Modell törlése…
+Delete the model {model}? Files that other models use stay.	Törlöd a(z) {model} modellt? Amit más modell is használ, megmarad.
+Choose an installed model first.	Előbb válassz egy telepített modellt.
+Model deleted.	A modell törölve.
