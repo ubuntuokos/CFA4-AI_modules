@@ -5432,3 +5432,11 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Fill in the id, the revision, the family, the source URL and the capability first.	Fyll först i id, revision, familj, käll-URL och förmåga.
 	Converted file discarded.	Den konverterade filen kasserades.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	En skill är opålitlig text och kod. CFA4 kör den aldrig. Det här beslutet är helt ditt och skrivs till granskningsloggen.
+	Inner traits	Inre egenskaper
+	Motivation	Motivation
+	Goals	Mål
+	Conflicts	Konflikter
+	Character arc	Karaktärsutveckling
+	Dialogue style	Dialogstil
+	Historical background	Historisk bakgrund
+	Environment	Miljö

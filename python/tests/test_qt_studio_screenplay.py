@@ -213,6 +213,7 @@ def test_character_and_location_profiles(app: QApplication, tmp_path: Any) -> No
     assert characters.current == entity_id("CHARACTER", "ÉVA") and "INT. KONYHA" in characters.scenes.text()
     assert characters.links.text() == "Appears at: KONYHA"
     characters.fields["clothing"].setPlainText("kék kabát")
+    characters.fields["motivation"].setPlainText("haza akar jutni")
     characters.save()
     wait(app, lambda: characters.version == 1 and not characters.dirty)
     characters.fields["clothing"].setPlainText("piros kabát")
@@ -231,6 +232,8 @@ def test_character_and_location_profiles(app: QApplication, tmp_path: Any) -> No
     characters.select("ÉVA")
     wait(app, lambda: characters.version == 2)
     assert characters.fields["clothing"].toPlainText() == "piros kabát"
+    assert characters.fields["motivation"].toPlainText() == "haza akar jutni"
+    assert "environment" in locations.fields and "motivation" not in locations.fields
     assert host.errors == []
 
 

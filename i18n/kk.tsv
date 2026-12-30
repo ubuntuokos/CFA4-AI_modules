@@ -5432,3 +5432,11 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Fill in the id, the revision, the family, the source URL and the capability first.	Алдымен id, нұсқа, отбасы, дереккөз URL мекенжайы және мүмкіндікті толтырыңыз.
 	Converted file discarded.	Түрлендірілген файл қайтарылмады.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Скилл — сенімсіз мәтін және код. CFA4 оны ешқашан орындамайды. Бұл шешім тек сенікі және аудит журналына жазылады.
+	Inner traits	Ішкі қасиеттері
+	Motivation	Мотивация
+	Goals	Мақсаттар
+	Conflicts	Қақтығыстар
+	Character arc	Кейіпкердің дамуы
+	Dialogue style	Диалог стилі
+	Historical background	Тарихи алғышарттар
+	Environment	Орта
