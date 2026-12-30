@@ -5512,3 +5512,6 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Open a sequence in the editor first.	Előbb nyisson meg egy szekvenciát a szerkesztőben.
 	The audio could not be imported.	A hangfájlt nem sikerült importálni.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	A skill nem megbízható szöveg és kód. A CFA4 soha nem futtatja. Ez a döntés kizárólag a tiéd, és bekerül a naplóba.
+	Check Loudness	Hangosság mérése
+	true peak	valódi csúcs
+	range	tartomány

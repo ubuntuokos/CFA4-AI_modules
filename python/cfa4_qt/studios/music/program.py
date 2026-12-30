@@ -62,6 +62,8 @@ def run(parent: QObject, args: list[str], stdin: str, on_reply: Success, on_erro
             on_error(tr("The music program did not answer."))
             return
         if isinstance(project, dict):
+            if "loudness" in reply:  # asked for by `loudness` only
+                project = {**project, "loudness": reply["loudness"]}
             on_reply(project)
         else:
             on_error(message)

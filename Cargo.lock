@@ -2735,6 +2735,7 @@ dependencies = [
 name = "cfa4-music-compose"
 version = "0.10.0"
 dependencies = [
+ "cfa4-audio-dsp",
  "cfa4-codecs",
  "cfa4-flac",
  "cfa4-media",
