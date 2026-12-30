@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cfa4_store::tasks::TaskStore;
 use cfa4_store::{Store, StoreError, ext};
-use cfa4_tasks::{MissedStart, NewTask, QueueConfig, QueueError, StartMode, State, UtcMs};
+use cfa4_tasks::{Denied, Estimate, MissedStart, NewTask, QueueConfig, QueueError, Request, StartMode, State, UtcMs};
 use cfa4_workforce::{
     CompletionEvent, DelegationClass, DirectorBlocker, DirectorPlanBundle, DirectorPorts, DirectorRunState, FailureClass, FailurePolicy, FrozenWorkPlan, Hold,
     HumanDecision, HumanDecisionKind, HumanGateRequest, MAX_SUBWORKFLOW_DEPTH, NodeType, OperationType, OrchestrationDirector, RUN_STATE_SCHEMA,
@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tokio_postgres::Transaction;
 
 use crate::ports::{Collect, Delegated, Gates, StepPlanner, Work};
+use crate::profile::{changes_result, check, next_request, requested, start_mode};
 use crate::{MAX_ATTEMPTS, OutputRef, OutputVerifier, RunError, SCHEMA_ID, SUBJECT_PREFIX};
 
 const MAX_ASSET_CHARS: usize = 4096;
@@ -49,6 +50,7 @@ pub struct RunReport {
     /// Steps whose earlier result no longer counts.
     pub invalidated: Vec<String>,
     pub blockers: Vec<DirectorBlocker>,
+    pub blocked: Vec<ResourceBlock>,
 }
 
 /// One attempt of one step.
@@ -65,6 +67,44 @@ pub struct StepRecord {
     pub failure_class: Option<FailureClass>,
     /// Parameters a person set for this step; the executor applies them over the frozen inputs.
     pub override_params: Option<Value>,
+    /// What was asked for (`requested`, `variant`, `precision`) and what happened at recovery. The
+    /// reservation that was granted is on the task.
+    pub recovery: Option<Value>,
+}
+
+/// A step whose task cannot run on this machine as asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResourceBlock {
+    pub step_id: String,
+    pub task_id: String,
+    pub denied: Denied,
+    /// A fallback exists that changes the result: [`WorkforceStore::approve_fallback`].
+    pub fallback_needs_approval: bool,
+}
+
+/// What one step of a run would ask for, shown before it starts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StepForecast {
+    pub step_id: String,
+    pub request: Request,
+    pub start: StartMode,
+    pub estimate: Option<Estimate>,
+}
+
+/// The requests and estimated durations of the steps of a run that is not created yet.
+pub fn forecast(bundle: &DirectorPlanBundle, profile: &RunProfile, planner: &dyn StepPlanner) -> Vec<StepForecast> {
+    let Some(frozen) = bundle.frozen.as_ref() else { return Vec::new() };
+    frozen
+        .plan()
+        .subtasks
+        .iter()
+        .filter(|s| s.node_type == NodeType::Action)
+        .filter_map(|step| {
+            let own = profile.steps.get(&step.id);
+            let task = requested(planner.plan(step)?, own).ok()?;
+            Some(StepForecast { step_id: step.id.clone(), request: task.request, start: start_mode(own, None), estimate: planner.estimate(step) })
+        })
+        .collect()
 }
 
 /// The parts of a [`DirectorPlanBundle`] that the WorkPlan does not hold.
@@ -83,6 +123,14 @@ struct Loaded {
     hold: Option<Hold>,
     depth: u16,
     created_by: String,
+}
+
+/// What makes a step run again.
+#[derive(Clone, Copy)]
+enum Change<'a> {
+    None,
+    Params(&'a Value, &'a HumanDecision),
+    Fallback(&'a HumanDecision),
 }
 
 /// Durable WorkPlan runs of a store.
@@ -114,6 +162,9 @@ impl WorkforceStore {
         let frozen = new.bundle.frozen.as_ref().ok_or(WorkforceError::Field("frozen"))?;
         let plan = frozen.plan();
         new.profile.validate_against(plan)?;
+        for step in new.profile.steps.values() {
+            check(step).map_err(|_| WorkforceError::Field("profile.id"))?;
+        }
         let run = self.director.start_run(new.bundle, new.correlation_id)?;
         let stored =
             StoredBundle { classification: new.bundle.classification.clone(), bindings: new.bundle.bindings.clone(), blockers: new.bundle.blockers.clone() };
@@ -456,7 +507,24 @@ impl WorkforceStore {
         confirmed_side_effects: bool,
         now: UtcMs,
     ) -> Result<Vec<String>, RunError> {
-        self.invalidate(run_id, step_id, planner, confirmed_side_effects, None, now).await
+        self.invalidate(run_id, step_id, planner, confirmed_side_effects, Change::None, now).await
+    }
+
+    /// A person allows the fallback profile of `step_id` although it changes the result; the step
+    /// and its dependents run again with it. Only a human actor is accepted (R5.12).
+    pub async fn approve_fallback(
+        &self,
+        run_id: &str,
+        step_id: &str,
+        planner: &dyn StepPlanner,
+        decision: &HumanDecision,
+        confirmed_side_effects: bool,
+        now: UtcMs,
+    ) -> Result<Vec<String>, RunError> {
+        if satisfy_human_gate(decision)? != HumanDecisionKind::Approved {
+            return Err(RunError::Refused("the fallback was not approved"));
+        }
+        self.invalidate(run_id, step_id, planner, confirmed_side_effects, Change::Fallback(decision), now).await
     }
 
     /// Change the parameters of a step that has run or is running, then run it and its dependents
@@ -476,7 +544,7 @@ impl WorkforceStore {
         if !params.is_object() || serde_json::to_vec(params).map_err(|e| WorkforceError::Parse(e.to_string()))?.len() > MAX_DETAIL_BYTES {
             return Err(WorkforceError::Field("override").into());
         }
-        self.invalidate(run_id, step_id, planner, true, Some((params, decision)), now).await
+        self.invalidate(run_id, step_id, planner, true, Change::Params(params, decision), now).await
     }
 
     async fn invalidate(
@@ -485,13 +553,13 @@ impl WorkforceStore {
         step_id: &str,
         planner: &dyn StepPlanner,
         confirmed_side_effects: bool,
-        change: Option<(&Value, &HumanDecision)>,
+        change: Change<'_>,
         now: UtcMs,
     ) -> Result<Vec<String>, RunError> {
         ext::check_uuid("run_id", run_id)?;
         let mut client = ext::client(&self.store).await?;
         let tx = client.transaction().await.map_err(ext::postgres_error)?;
-        let Loaded { bundle, mut run, hold, .. } = load(&tx, run_id).await?;
+        let Loaded { bundle, mut run, hold, profile, .. } = load(&tx, run_id).await?;
         if hold == Some(Hold::Stop) {
             return Err(RunError::Refused("the run is cancelled"));
         }
@@ -517,7 +585,10 @@ impl WorkforceStore {
             affected.extend(with_dependents(plan, reserves));
         }
         let current: Vec<StepRecord> = step_rows(&tx, run_id).await?.into_iter().filter(|r| r.superseded_by.is_none()).collect();
-        if change.is_some() && !current.iter().any(|r| r.step_id == step_id) {
+        if matches!(change, Change::Fallback(_)) && profile.steps.get(step_id).is_none_or(|p| p.fallback.is_none()) {
+            return Err(RunError::Refused("the step has no fallback profile"));
+        }
+        if !matches!(change, Change::None) && !current.iter().any(|r| r.step_id == step_id) {
             return Err(RunError::Refused("the step has not been attempted yet"));
         }
         for row in current.iter().filter(|r| affected.contains(&r.step_id)) {
@@ -531,7 +602,16 @@ impl WorkforceStore {
         run.instance.reopen()?;
         let mut cancel = Vec::new();
         for row in current.iter().filter(|r| affected.contains(&r.step_id)) {
-            if let Some((params, decision)) = change.filter(|_| row.step_id == step_id) {
+            let mut recovery = json!({ "reason": "run again on request", "useFallback": false });
+            if let Change::Fallback(decision) = change
+                && row.step_id == step_id
+            {
+                recovery = json!({ "reason": "fallback approved", "useFallback": true });
+                emit_decision(&tx, run_id, step_id, "fallback", decision).await?;
+            }
+            if let Change::Params(params, decision) = change
+                && row.step_id == step_id
+            {
                 let attempt = i32::try_from(row.attempt).unwrap_or(i32::MAX);
                 tx.execute(
                     "UPDATE tasks.workplan_step SET \"override\" = $4 WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
@@ -541,7 +621,7 @@ impl WorkforceStore {
                 .map_err(ext::postgres_error)?;
                 emit_decision(&tx, run_id, step_id, "override", decision).await?;
             }
-            supersede(&tx, run_id, row, &json!({ "reason": "run again on request" })).await?;
+            supersede(&tx, run_id, row, &recovery).await?;
             if row.state == "WAITING" {
                 cancel.push(row.task_id.clone());
             }
@@ -606,8 +686,14 @@ impl WorkforceStore {
             return Ok(report);
         }
         let Loaded { bundle, mut run, hold, profile, depth, project_id, created_by } = load(&tx, run_id).await?;
-        let mut report =
-            RunReport { state: run.instance.state.clone(), submitted: Vec::new(), gates: Vec::new(), invalidated: Vec::new(), blockers: Vec::new() };
+        let mut report = RunReport {
+            state: run.instance.state.clone(),
+            submitted: Vec::new(),
+            gates: Vec::new(),
+            invalidated: Vec::new(),
+            blockers: Vec::new(),
+            blocked: Vec::new(),
+        };
         let stopping = hold == Some(Hold::Stop) && !is_terminal(&run.instance.state);
         let recovering = run.instance.state == WorkPlanState::RecoveryRequired;
         if !is_active(&run.instance.state) && !stopping && !recovering {
@@ -659,6 +745,39 @@ impl WorkforceStore {
         }
 
         let mut cancel = Vec::new();
+        // a task over its time limit is stopped; it counts as a timeout when its worker has ended
+        let mut retarget = Vec::new();
+        for row in current.iter().filter(|r| r.state == "WAITING" && !r.task_id.starts_with(CHILD_PREFIX)) {
+            let Some(own) = profile.steps.get(&row.step_id) else { continue };
+            if own.timeout_ms.is_none() && own.fallback.is_none() && own.vram_min_bytes == 0 {
+                continue;
+            }
+            let Some(task) = self.tasks.get(&row.task_id).await? else { continue };
+            if task.state == State::Running
+                && let Some(limit) = own.timeout_ms
+                && task.log.iter().rev().find(|t| t.to == State::Running).is_some_and(|t| now.saturating_sub(t.at) > limit)
+            {
+                mark_timeout(&tx, run_id, row).await?;
+                cancel.push(row.task_id.clone());
+            }
+            if task.state == State::Blocked
+                && hold.is_none()
+                && let Some(denied @ Denied::NeverFits { .. }) = task.blocked_by.clone()
+            {
+                let step = find(plan, &row.step_id)?;
+                let primary = planner.plan(step).and_then(|base| requested(base, Some(own)).ok());
+                match primary.and_then(|p| next_request(&task.request, &p.request, own, planner.cpu_allowed(step))) {
+                    Some((request, fallback)) => retarget.push((row.step_id.clone(), row.attempt, task.id.clone(), task.version, request, fallback)),
+                    None => report.blocked.push(ResourceBlock {
+                        step_id: row.step_id.clone(),
+                        task_id: task.id.clone(),
+                        denied,
+                        fallback_needs_approval: own.fallback.as_ref().is_some_and(changes_result),
+                    }),
+                }
+            }
+        }
+
         // a lost task of a repeatable step is submitted again under the same id
         for row in lost {
             let step = find(plan, &row.step_id)?;
@@ -667,8 +786,11 @@ impl WorkforceStore {
                 Some(Hold::Pause) => {}
                 // a child run is written with its step; without it a person has to look
                 None if row.task_id.starts_with(CHILD_PREFIX) => reconcile(&mut run)?,
-                None => match planner.plan(step).filter(|_| repeatable(planner, step)) {
-                    Some(task) => {
+                None => match planner.plan(step).filter(|_| repeatable(planner, step)).and_then(|base| requested(base, profile.steps.get(&row.step_id)).ok()) {
+                    Some(mut task) => {
+                        if let Some(request) = asked(row) {
+                            task.request = request;
+                        }
                         self.submit(&tx, &row.task_id, task, StartMode::WhenResources, now).await?;
                         report.submitted.push(row.task_id.clone());
                     }
@@ -716,12 +838,18 @@ impl WorkforceStore {
             }
             let step = find(plan, &row.step_id)?;
             let operation = planner.operation(step);
+            let spare = profile
+                .steps
+                .get(&row.step_id)
+                .and_then(|p| p.fallback.as_ref())
+                .is_some_and(|f| !changes_result(f) && !used_fallback(row) && (!f.cpu_only || planner.cpu_allowed(step)));
             if let Some(class) = failure
-                && may_retry(class, operation, row.attempt)
+                && may_retry(class, operation, row.attempt, spare)
             {
                 let delay = retry_delay_ms(row.attempt);
                 finish_row(&tx, run_id, row, "FAILED", failure).await?;
-                supersede(&tx, run_id, row, &json!({ "reason": "retry", "delayMs": delay })).await?;
+                let fallback = used_fallback(row) || class == FailureClass::Resource;
+                supersede(&tx, run_id, row, &json!({ "reason": "retry", "delayMs": delay, "useFallback": fallback })).await?;
                 reset(&mut run, plan, &row.step_id)?;
                 delayed.insert(row.step_id.clone(), now.saturating_add(delay));
                 continue;
@@ -758,7 +886,8 @@ impl WorkforceStore {
         if !missing && hold.is_none() && is_active(&run.instance.state) {
             let mut lineage = ancestor_graphs(&tx, run_id).await?;
             lineage.push(run.graph_digest.clone());
-            let collect = || Collect { plan, planner, profile: &profile, depth, lineage: &lineage, delegated: Vec::new() };
+            let fallbacks: BTreeSet<String> = next_uses_fallback(&step_rows(&tx, run_id).await?);
+            let collect = || Collect { plan, planner, profile: &profile, fallbacks: &fallbacks, depth, lineage: &lineage, delegated: Vec::new() };
             let mut task_port = collect();
             let mut ai_port = collect();
             let mut gates = Gates::default();
@@ -768,7 +897,7 @@ impl WorkforceStore {
             report.blockers = dispatched.blockers;
             report.gates = gates.0;
             for delegated in task_port.delegated.into_iter().chain(ai_port.delegated) {
-                let start = delayed.get(&delegated.step_id).map_or(StartMode::WhenResources, |at| StartMode::AtWithResources { at: *at });
+                let start = start_mode(profile.steps.get(&delegated.step_id), delayed.get(&delegated.step_id).copied());
                 let origin = Origin { run_id, depth, project_id: &project_id, created_by: &created_by, correlation_id: &run.instance.correlation_id };
                 report.submitted.push(self.start_attempt(&tx, &origin, plan, &bundle, delegated, start, now).await?);
             }
@@ -780,6 +909,9 @@ impl WorkforceStore {
             save(&tx, run_id, &run, &before.instance.state).await?;
         }
         tx.commit().await.map_err(ext::postgres_error)?;
+        for (step_id, attempt, task_id, version, request, fallback) in retarget {
+            self.retarget(run_id, &step_id, attempt, &task_id, version, request, fallback, now).await?;
+        }
         // best effort: a superseded attempt's result is refused whether or not it stops
         for task_id in cancel {
             if let Err(error) = self.cancel_task(&task_id, now).await {
@@ -901,8 +1033,13 @@ impl WorkforceStore {
         let selected = bundle.bindings.iter().find(|b| b.subtask_id == step_id).map(|b| b.decision.decision_digest.clone());
         let step_digest = digest_of(&(step, selected))?;
 
+        let mut asked_for = None;
         match work {
-            Work::Task(task) => self.submit(tx, &task_id, task, start, now).await?,
+            Work::Task(chosen) => {
+                let variant = if chosen.fallback { "fallback" } else { "primary" };
+                asked_for = Some(json!({ "requested": to_json(&chosen.task.request)?, "variant": variant, "precision": chosen.precision }));
+                self.submit(tx, &task_id, chosen.task, start, now).await?;
+            }
             Work::Child(child) => {
                 let (bundle, profile) = *child;
                 let new = NewRun {
@@ -918,13 +1055,41 @@ impl WorkforceStore {
             }
         }
         tx.execute(
-            "INSERT INTO tasks.workplan_step (run_id, step_id, attempt, step_digest, input_digest, idempotency_key, task_id, state, \"override\") \
-             VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, 'WAITING', $8)",
-            &[&run_id, &step_id, &attempt, &step_digest, &input_digest, &key, &task_id, &override_params],
+            "INSERT INTO tasks.workplan_step (run_id, step_id, attempt, step_digest, input_digest, idempotency_key, task_id, state, \"override\", recovery) \
+             VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, 'WAITING', $8, $9)",
+            &[&run_id, &step_id, &attempt, &step_digest, &input_digest, &key, &task_id, &override_params, &asked_for],
         )
         .await
         .map_err(ext::postgres_error)?;
         Ok(task_id)
+    }
+
+    /// Ask again for a task that never fits, with a smaller request.
+    #[allow(clippy::too_many_arguments)]
+    async fn retarget(
+        &self,
+        run_id: &str,
+        step_id: &str,
+        attempt: u32,
+        task_id: &str,
+        version: u64,
+        request: Request,
+        fallback: bool,
+        now: UtcMs,
+    ) -> Result<(), RunError> {
+        let variant = if fallback { "fallback" } else { "primary" };
+        let asked_for = json!({ "requested": to_json(&request)?, "variant": variant });
+        self.tasks.unblock(task_id, version, request, now).await?;
+        let attempt = i32::try_from(attempt).unwrap_or(i32::MAX);
+        let client = ext::client(&self.store).await?;
+        client
+            .execute(
+                "UPDATE tasks.workplan_step SET recovery = COALESCE(recovery, '{}'::jsonb) || $4 WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
+                &[&run_id, &step_id, &attempt, &asked_for],
+            )
+            .await
+            .map_err(ext::postgres_error)?;
+        Ok(())
     }
 
     async fn cancel_task(&self, task_id: &str, now: UtcMs) -> Result<(), StoreError> {
@@ -965,7 +1130,7 @@ struct Origin<'a> {
 }
 
 fn empty_report(state: WorkPlanState) -> RunReport {
-    RunReport { state, submitted: Vec::new(), gates: Vec::new(), invalidated: Vec::new(), blockers: Vec::new() }
+    RunReport { state, submitted: Vec::new(), gates: Vec::new(), invalidated: Vec::new(), blockers: Vec::new(), blocked: Vec::new() }
 }
 
 /// A UUID made of a digest, so that the same attempt always names the same child run.
@@ -1187,7 +1352,7 @@ async fn task_state(tx: &Transaction<'_>, task_id: &str) -> Result<Option<String
 async fn step_rows(tx: &Transaction<'_>, run_id: &str) -> Result<Vec<StepRecord>, RunError> {
     let rows = tx
         .query(
-            "SELECT step_id, attempt, task_id, state, step_digest, input_digest, output_ref, superseded_by, failure_class, \"override\" FROM tasks.workplan_step \
+            "SELECT step_id, attempt, task_id, state, step_digest, input_digest, output_ref, superseded_by, failure_class, \"override\", recovery FROM tasks.workplan_step \
              WHERE run_id = $1::text::uuid ORDER BY step_id, attempt",
             &[&run_id],
         )
@@ -1214,6 +1379,7 @@ async fn step_rows(tx: &Transaction<'_>, run_id: &str) -> Result<Vec<StepRecord>
                 .transpose()
                 .map_err(|e| RunError::Corrupt { run_id: run_id.to_owned(), detail: e.to_string() })?,
             override_params: row.try_get(9).map_err(ext::query_error)?,
+            recovery: row.try_get(10).map_err(ext::query_error)?,
         });
     }
     Ok(steps)
@@ -1222,7 +1388,7 @@ async fn step_rows(tx: &Transaction<'_>, run_id: &str) -> Result<Vec<StepRecord>
 async fn supersede(tx: &Transaction<'_>, run_id: &str, row: &StepRecord, recovery: &Value) -> Result<(), RunError> {
     let attempt = i32::try_from(row.attempt).unwrap_or(i32::MAX);
     tx.execute(
-        "UPDATE tasks.workplan_step SET superseded_by = $4, recovery = $5, finished_at = COALESCE(finished_at, now()) \
+        "UPDATE tasks.workplan_step SET superseded_by = $4, recovery = COALESCE(recovery, '{}'::jsonb) || $5, finished_at = COALESCE(finished_at, now()) \
          WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
         &[&run_id, &row.step_id, &attempt, &attempt.saturating_add(1), recovery],
     )
@@ -1251,13 +1417,44 @@ fn class_name(class: FailureClass) -> Result<String, WorkforceError> {
 
 /// The failure class narrows, the retry matrix decides (plan 7.1). A resource failure needs the
 /// fallback profile, which the scheduler integration (W2) brings.
-fn may_retry(class: FailureClass, operation: OperationType, attempt: u32) -> bool {
+fn may_retry(class: FailureClass, operation: OperationType, attempt: u32, spare_fallback: bool) -> bool {
     let timed_out = match class.retry_allowance() {
         RetryAllowance::IfMatrixAllows => false,
         RetryAllowance::OnlyWithoutSideEffect if matches!(operation, OperationType::ReadOnly | OperationType::Deterministic) => true,
+        RetryAllowance::OnlyWithFallback if spare_fallback => false,
         RetryAllowance::OnlyWithoutSideEffect | RetryAllowance::OnlyWithFallback | RetryAllowance::Never => return false,
     };
     admit_retry(RetryRequest { operation, attempt, has_idempotency_key: true, resource_ok: true, timed_out }).is_ok()
+}
+
+/// The request an attempt was submitted with.
+fn asked(row: &StepRecord) -> Option<Request> {
+    serde_json::from_value(row.recovery.as_ref()?.get("requested")?.clone()).ok()
+}
+
+fn used_fallback(row: &StepRecord) -> bool {
+    row.recovery.as_ref().and_then(|r| r.get("variant")).and_then(Value::as_str) == Some("fallback")
+}
+
+/// The steps whose last attempt was set aside for the fallback profile. Rows come oldest first.
+fn next_uses_fallback(rows: &[StepRecord]) -> BTreeSet<String> {
+    let latest: BTreeMap<&str, &StepRecord> = rows.iter().map(|r| (r.step_id.as_str(), r)).collect();
+    latest
+        .into_values()
+        .filter(|r| r.superseded_by.is_some() && r.recovery.as_ref().and_then(|v| v.get("useFallback")).and_then(Value::as_bool) == Some(true))
+        .map(|r| r.step_id.clone())
+        .collect()
+}
+
+async fn mark_timeout(tx: &Transaction<'_>, run_id: &str, row: &StepRecord) -> Result<(), RunError> {
+    let attempt = i32::try_from(row.attempt).unwrap_or(i32::MAX);
+    tx.execute(
+        "UPDATE tasks.workplan_step SET failure_class = $4, failure_code = 'time_limit' WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
+        &[&run_id, &row.step_id, &attempt, &class_name(FailureClass::Timeout)?],
+    )
+    .await
+    .map_err(ext::postgres_error)?;
+    Ok(())
 }
 
 /// Puts a step back to `PENDING` so that the Director may delegate it again.

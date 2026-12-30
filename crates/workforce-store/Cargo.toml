@@ -12,6 +12,8 @@ workspace = true
 [dependencies]
 cfa4-store = { workspace = true }
 cfa4-tasks = { workspace = true }
+cfa4-route = { workspace = true }
+chrono = { workspace = true }
 cfa4-workforce = { workspace = true }
 log = { workspace = true }
 serde = { workspace = true }

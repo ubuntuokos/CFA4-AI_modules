@@ -55,6 +55,9 @@ pub struct GpuRequest {
     /// Only GPUs of this vendor (the runtime's: CUDA needs NVIDIA); `None`: any.
     #[serde(default)]
     pub vendor: Option<Vendor>,
+    /// The card is shared with no other CFA4 reservation while this one holds it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub exclusive: bool,
 }
 
 /// What one task needs, all at once.
@@ -295,8 +298,12 @@ impl Manager {
                     gpu_waits.push(WaitReason::Pressure { signal, level });
                     continue;
                 }
-                let free_in_budget = g.vram_bytes.saturating_sub(self.reserved_vram_bytes(&g.node));
-                if gpu.vram_bytes > free_in_budget {
+                let taken = self
+                    .held
+                    .iter()
+                    .any(|h| h.gpu_node.as_deref() == Some(g.node.as_str()) && h.request.gpu.as_ref().is_some_and(|q| q.exclusive || gpu.exclusive));
+                let free_in_budget = if taken { 0 } else { g.vram_bytes.saturating_sub(self.reserved_vram_bytes(&g.node)) };
+                if taken || gpu.vram_bytes > free_in_budget {
                     gpu_waits.push(WaitReason::Reserved { resource: Resource::Vram { node: Some(g.node.clone()) }, free_in_budget });
                     continue;
                 }
@@ -391,7 +398,12 @@ mod tests {
         let settings = BudgetSettings { ai_gpus: gpus.iter().map(on).collect(), ..BudgetSettings::default() };
         let mut m = Manager::new(Budget::new(&s.nominal, &settings));
         let monitor = Monitor::default();
-        let ask = Request { class: Class::Interactive, ram_bytes: 0, cpu_milli: 0, gpu: Some(GpuRequest { vram_bytes: 10 * GIB, node: None, vendor: None }) };
+        let ask = Request {
+            class: Class::Interactive,
+            ram_bytes: 0,
+            cpu_milli: 0,
+            gpu: Some(GpuRequest { vram_bytes: 10 * GIB, node: None, vendor: None, exclusive: false }),
+        };
         assert_eq!(m.try_reserve(&ask, &s, &monitor).unwrap().gpu_node.as_deref(), Some("renderD129"));
         assert_eq!(m.try_reserve(&ask, &s, &monitor).unwrap().gpu_node.as_deref(), Some("renderD128"), "the headless card is full");
     }
@@ -436,7 +448,12 @@ mod tests {
     }
 
     fn req(class: Class, ram_gib: u64, cpus: u64, vram_gib: Option<u64>) -> Request {
-        Request { class, ram_bytes: ram_gib * GIB, cpu_milli: cpus * 1000, gpu: vram_gib.map(|v| GpuRequest { vram_bytes: v * GIB, node: None, vendor: None }) }
+        Request {
+            class,
+            ram_bytes: ram_gib * GIB,
+            cpu_milli: cpus * 1000,
+            gpu: vram_gib.map(|v| GpuRequest { vram_bytes: v * GIB, node: None, vendor: None, exclusive: false }),
+        }
     }
 
     #[test]
@@ -469,8 +486,10 @@ mod tests {
         );
         assert!(matches!(m.try_reserve(&req(Class::Background, 64, 0, None), &snap, &mon), Err(Denied::NeverFits { resource: Resource::Ram, .. })));
         assert!(matches!(m.try_reserve(&req(Class::Background, 0, 32, None), &snap, &mon), Err(Denied::NeverFits { resource: Resource::Cpu, .. })));
-        let display =
-            Request { gpu: Some(GpuRequest { vram_bytes: GIB, node: Some("renderD128".into()), vendor: None }), ..req(Class::Background, 0, 0, None) };
+        let display = Request {
+            gpu: Some(GpuRequest { vram_bytes: GIB, node: Some("renderD128".into()), vendor: None, exclusive: false }),
+            ..req(Class::Background, 0, 0, None)
+        };
         assert!(
             matches!(m.try_reserve(&display, &snap, &mon), Err(Denied::NeverFits { resource: Resource::Gpu { .. }, .. })),
             "the display card has no budget"
@@ -488,8 +507,10 @@ mod tests {
         let mon = Monitor::default();
         let r = m.try_reserve(&req(Class::Background, 4, 1, None), &snap, &mon);
         assert!(matches!(&r, Err(Denied::Wait { reasons }) if matches!(reasons.as_slice(), [WaitReason::InUse { resource: Resource::Ram, .. }])), "{r:?}");
-        let pinned =
-            Request { gpu: Some(GpuRequest { vram_bytes: 4 * GIB, node: Some("renderD129".into()), vendor: None }), ..req(Class::Background, 1, 1, None) };
+        let pinned = Request {
+            gpu: Some(GpuRequest { vram_bytes: 4 * GIB, node: Some("renderD129".into()), vendor: None, exclusive: false }),
+            ..req(Class::Background, 1, 1, None)
+        };
         let r = m.try_reserve(&pinned, &snap, &mon);
         assert!(
             matches!(&r, Err(Denied::Wait { reasons }) if matches!(reasons.as_slice(), [WaitReason::InUse { resource: Resource::Vram { .. }, .. }])),
@@ -529,8 +550,10 @@ mod tests {
         }
         mon.observe(&snap);
         mon.observe(&snap);
-        let pinned =
-            Request { gpu: Some(GpuRequest { vram_bytes: GIB / 4, node: Some("renderD130".into()), vendor: None }), ..req(Class::Interactive, 0, 0, None) };
+        let pinned = Request {
+            gpu: Some(GpuRequest { vram_bytes: GIB / 4, node: Some("renderD130".into()), vendor: None, exclusive: false }),
+            ..req(Class::Interactive, 0, 0, None)
+        };
         let r = m.try_reserve(&pinned, &snap, &mon);
         assert!(matches!(&r, Err(Denied::Wait { reasons }) if matches!(reasons.first(), Some(WaitReason::Pressure { .. }))), "{r:?}");
     }
@@ -544,7 +567,7 @@ mod tests {
             class: Class::Background,
             ram_bytes: u64::MAX,
             cpu_milli: u64::MAX,
-            gpu: Some(GpuRequest { vram_bytes: u64::MAX, node: None, vendor: None }),
+            gpu: Some(GpuRequest { vram_bytes: u64::MAX, node: None, vendor: None, exclusive: false }),
         };
         assert!(matches!(m.try_reserve(&huge, &snap, &mon), Err(Denied::NeverFits { .. })));
         let mut m = Manager { next_id: u64::MAX - 1, ..manager(&snap) };
@@ -615,8 +638,10 @@ mod tests {
         let snap = machine(28, 9);
         let mut m = manager(&snap);
         let mon = Monitor::default();
-        let pin =
-            Request { gpu: Some(GpuRequest { vram_bytes: 2 * GIB, node: Some("renderD130".into()), vendor: None }), ..req(Class::Background, 0, 0, None) };
+        let pin = Request {
+            gpu: Some(GpuRequest { vram_bytes: 2 * GIB, node: Some("renderD130".into()), vendor: None, exclusive: false }),
+            ..req(Class::Background, 0, 0, None)
+        };
         m.try_reserve(&pin, &snap, &mon).unwrap();
         let any = m.try_reserve(&req(Class::Background, 0, 0, Some(1)), &snap, &mon).unwrap();
         assert_eq!(any.gpu_node.as_deref(), Some("renderD130"));
