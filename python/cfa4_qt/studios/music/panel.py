@@ -199,16 +199,30 @@ class MusicPanel(QWidget):
         item = self.assets.currentItem()
         if item is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, tr("Export File…"), Path(item.text()).name)
-        if path:
-            self.export_file(Path(path))
+        name = Path(item.text()).name
+        filters: dict[str, str | None] = {f"{tr('Original file')} (*)": None}
+        if KINDS.get(Path(name).suffix.lower(), "audio") == "audio":
+            filters["WAV 24 bit (*.wav)"] = "wav"
+            filters["FLAC 24 bit (*.flac)"] = "flac"
+        path, chosen = QFileDialog.getSaveFileName(self, tr("Export File…"), name, ";;".join(filters))
+        if not path:
+            return
+        form = filters.get(chosen)
+        if form and Path(path).suffix.lower() != f".{form}":
+            path = str(Path(path).with_suffix(f".{form}"))
+            if Path(path).exists():  # the dialog asked about another name
+                self.host.log(tr("The file already exists.") + " " + path, error=True)
+                return
+        self.export_file(Path(path), form)
 
-    def export_file(self, target: Path) -> None:
+    def export_file(self, target: Path, form: str | None = None) -> None:
+        """The stored file unchanged, or (``form``) converted to 24 bit ``wav`` or ``flac``."""
         item = self.assets.currentItem()
         if self.path is None or item is None:
             return
-        asset = item.data(Qt.ItemDataRole.UserRole)
-        self._run(self.path, ["export", "--asset", str(asset), str(self.path), str(target)])
+        asset = str(item.data(Qt.ItemDataRole.UserRole))
+        convert = ["--format", form] if form else []
+        self._run(self.path, ["export", "--asset", asset, *convert, str(self.path), str(target)])
 
     def _run(self, path: Path, args: list[str], stdin: str = "") -> None:
         if self.busy:

@@ -8,9 +8,11 @@
 //! cfa4-music-compose edit   PACKAGE   (stdin: {"label","tempoMilliBpm","key","lyrics"})
 //! cfa4-music-compose select --version N PACKAGE
 //! cfa4-music-compose import --kind audio|stem|midi|music_xml|abc PACKAGE SOURCE
-//! cfa4-music-compose export --asset SHA256 PACKAGE OUTPUT
+//! cfa4-music-compose export --asset SHA256 [--format wav|flac] PACKAGE OUTPUT
 //! ```
 //!
+//! `export` without `--format` copies the stored file unchanged; with it, the audio is decoded and
+//! written as 24 bit WAV or FLAC at its own sample rate.
 //! `edit` adds a version that keeps the current tracks and sections; no version is rewritten.
 //! Success: `{"ok":true,"project":{...}}`, exit 0. Failure: `{"ok":false,"error":{"code","message"}}`,
 //! exit 1 (2 for wrong arguments).
@@ -22,6 +24,8 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+
+mod convert;
 
 use cfa4_music_compose::{Asset, AssetKind, Limits, MusicError, MusicProject, MusicVersion, StartMode, open, save};
 use serde::Deserialize;
@@ -64,7 +68,7 @@ fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, Failure> {
     while let Some(arg) = raw.next() {
         match arg.as_str() {
             "--replace" => args.replace = true,
-            "--id" | "--title" | "--start-mode" | "--version" | "--kind" | "--asset" => {
+            "--id" | "--title" | "--start-mode" | "--version" | "--kind" | "--asset" | "--format" => {
                 let value = raw.next().ok_or_else(|| usage(&format!("{arg} needs a value")))?;
                 args.flags.insert(arg, value);
             }
@@ -181,7 +185,12 @@ fn run(args: &Args, input: impl Read) -> Result<MusicProject, Failure> {
             // Written beside the destination first, so a failure keeps the old file.
             let dir = output.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
             let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-            std::io::copy(&mut File::open(source)?, tmp.as_file_mut())?;
+            if args.flags.contains_key("--format") {
+                let name = project.assets().iter().find(|a| a.sha256 == asset).map(|a| a.name.as_str()).unwrap_or_default();
+                convert::convert(source, name, args.named("--format")?, tmp.as_file_mut())?;
+            } else {
+                std::io::copy(&mut File::open(source)?, tmp.as_file_mut())?;
+            }
             tmp.as_file().sync_all()?;
             tmp.persist(output).map_err(|e| MusicError::Io(e.error))?;
             return Ok(project);

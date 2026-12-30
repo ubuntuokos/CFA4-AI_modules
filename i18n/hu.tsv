@@ -5471,3 +5471,5 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Export File…	Fájl exportálása…
 	The music program (cfa4-music-compose) is not installed.	A zenei program (cfa4-music-compose) nincs telepítve.
 	The music program did not answer.	A zenei program nem válaszolt.
+	Original file	Eredeti fájl
+	The file already exists.	A fájl már létezik.
