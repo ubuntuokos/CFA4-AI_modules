@@ -1347,6 +1347,7 @@ version = "0.10.0"
 dependencies = [
  "cfa4-ai-jobs",
  "cfa4-ai-runner",
+ "cfa4-ai-runtime-api",
  "cfa4-ai-store",
  "cfa4-ai-workers",
  "cfa4-store",

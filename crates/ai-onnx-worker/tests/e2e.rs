@@ -55,6 +55,7 @@ fn runs_the_model_and_keeps_it_resident() {
         let want: Vec<f64> = data.as_array().unwrap().iter().map(|v| v.as_f64().unwrap().max(0.0)).collect();
         assert_eq!(out["shape"], json!([1, 4]));
         assert_eq!(out["data"], json!(want));
+        assert_eq!((&out["report"]["backend"], &out["report"]["device_used"]), (&json!("tract"), &json!("cpu")));
     }
     assert!(w.is_alive());
     w.shutdown();

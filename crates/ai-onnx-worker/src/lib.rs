@@ -23,6 +23,11 @@
 //!   `invalid_request`, never a silent run on the CPU (the provider is the ACS `plan()` decision, the worker only executes it);
 //! - the worker never opens a socket and never downloads a model.
 //!
+//! A `result` is `{"shape": …, "data": …, "report": …}`; `report` is the
+//! [`ExecutionReport`] of the run (MR-25): the backend, the device asked for and used, the model hash and
+//! the measured times. A value the worker cannot measure is `null`. A failed run answers an `error` line,
+//! which carries no report; the host writes that one.
+//!
 //! A `cancel` line that arrives while a run is in progress is read after the result and ignored:
 //! the tensor runs are short, a mid-run abort belongs to the larger workers (the supervisor
 //! kills after its grace period).
@@ -33,7 +38,9 @@
 use std::io::{BufRead, Cursor, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::time::Instant;
 
+use cfa4_ai_runtime_api::{BackendKind, DevicePreference, ExecutionReport};
 use cfa4_ai_workers::{FailureKind, FromWorker, MAX_LINE, PROTOCOL, ToWorker};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -60,6 +67,9 @@ struct OnnxInput {
     license_accepted: bool,
     shape: Vec<usize>,
     data: Vec<f32>,
+    /// The registry id of the model, for the report; absent means the report names it by its hash.
+    #[serde(default)]
+    model_id: Option<String>,
     /// Which runtime executes the model; absent means the tract CPU path.
     #[serde(default)]
     provider: Option<Provider>,
@@ -72,6 +82,35 @@ enum Provider {
     Cpu,
     Cuda,
     Migraphx,
+}
+
+impl Provider {
+    /// The device a report names: this worker always uses the first device of a GPU provider.
+    fn device(provider: Option<Self>) -> (&'static str, DevicePreference, &'static str) {
+        match provider {
+            None => ("tract", DevicePreference::CpuOnly, "cpu"),
+            Some(Self::Cpu) => ("onnxruntime", DevicePreference::CpuOnly, "cpu"),
+            Some(Self::Cuda) => ("onnxruntime", DevicePreference::Backend(BackendKind::Cuda), "cuda:0"),
+            Some(Self::Migraphx) => ("onnxruntime", DevicePreference::Backend(BackendKind::Rocm), "rocm:0"),
+        }
+    }
+}
+
+/// What ran: the CPU fallback is off for a GPU provider, so the device asked for is the device used.
+fn report(input: &OnnxInput, load_ms: Option<u64>, inference_ms: u64) -> ExecutionReport {
+    let (backend, requested, used) = Provider::device(input.provider);
+    let model_id = input.model_id.clone().unwrap_or_else(|| input.model_sha256.clone());
+    let mut report = ExecutionReport::new(backend, model_id);
+    report.model_sha256 = Some(input.model_sha256.clone());
+    report.device_requested = Some(requested);
+    report.device_used = Some(used.to_owned());
+    report.compile_ms = load_ms;
+    report.inference_ms = Some(inference_ms);
+    report
+}
+
+fn elapsed_ms(since: Instant) -> u64 {
+    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
 /// A failure of one run, in the Job Manager's terms.
@@ -126,7 +165,7 @@ impl OnnxWorker {
         Self::default()
     }
 
-    /// Runs one job's input; the output is `{"shape": [...], "data": [...]}`.
+    /// Runs one job's input; the output is `{"shape": [...], "data": [...], "report": {...}}`.
     pub fn run(&mut self, input: &Value) -> Result<Value, RunError> {
         let input: OnnxInput = serde_json::from_value(input.clone()).map_err(|e| err(FailureKind::InvalidRequest, format!("input: {e}")))?;
         if !input.license_accepted {
@@ -142,22 +181,28 @@ impl OnnxWorker {
         check_provider(input.provider)?;
         let resident =
             matches!(&self.resident, Some((sha, shape, provider, _)) if *sha == input.model_sha256 && *shape == input.shape && *provider == input.provider);
+        // the time to build the runnable model; unknown (absent) when the model was already resident
+        let mut load_ms = None;
         if !resident {
+            let started = Instant::now();
             let engine = load(&input)?;
+            load_ms = Some(elapsed_ms(started));
             self.resident = Some((input.model_sha256.clone(), input.shape.clone(), input.provider, engine));
         }
         let Some((_, _, _, engine)) = &mut self.resident else {
             return Err(err(FailureKind::WorkerCrash, "no resident model"));
         };
+        let started = Instant::now();
         let (shape, data) = match engine {
             Engine::Tract(plan) => run_tract(plan, &input)?,
             #[cfg(feature = "onnxruntime")]
             Engine::Ort(session) => session.run(&input.shape, &input.data).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e}")))?,
         };
+        let inference_ms = elapsed_ms(started);
         if data.len() > MAX_ELEMENTS || data.iter().any(|v| !v.is_finite()) {
             return Err(err(FailureKind::WorkerCrash, "the output is too large or not finite"));
         }
-        Ok(json!({ "shape": shape, "data": data }))
+        Ok(json!({ "shape": shape, "data": data, "report": report(&input, load_ms, inference_ms) }))
     }
 }
 
@@ -297,6 +342,22 @@ mod tests {
         let (code, out) = lines(&format!("{run}\n{{\"type\":\"shutdown\"}}\n"));
         assert_eq!(code, 0);
         assert!(out[1].contains(r#""kind":"license_missing""#), "{}", out[1]);
+    }
+
+    #[test]
+    fn a_report_names_the_backend_and_the_device_that_was_asked_for() {
+        let mut input: OnnxInput =
+            serde_json::from_value(json!({"modelPath": "/x", "modelSha256": "ab", "licenseAccepted": true, "shape": [1], "data": [1.0]})).unwrap();
+        let cpu = report(&input, Some(3), 1);
+        assert_eq!((cpu.backend.as_str(), cpu.device_used.as_deref(), cpu.compile_ms), ("tract", Some("cpu"), Some(3)));
+        assert_eq!(cpu.model_id, "ab");
+        assert!(cpu.validate().is_ok() && cpu.peak_vram_bytes.is_none() && cpu.fallback.is_none());
+        input.provider = Some(Provider::Cuda);
+        input.model_id = Some("segmenter".into());
+        let cuda = report(&input, None, 2);
+        assert_eq!((cuda.backend.as_str(), cuda.device_used.as_deref()), ("onnxruntime", Some("cuda:0")));
+        assert_eq!(cuda.device_requested, Some(DevicePreference::Backend(BackendKind::Cuda)));
+        assert_eq!((cuda.model_id.as_str(), cuda.compile_ms), ("segmenter", None));
     }
 
     #[test]

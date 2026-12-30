@@ -134,8 +134,10 @@ fn onnx_runtime_cpu_gives_the_same_output_as_tract() {
     let mut w = start(true);
     let RunOutcome::Done(tract) = run(&mut w, job(&path, &sha, None)).unwrap() else { panic!("tract: not done") };
     let RunOutcome::Done(ort) = run(&mut w, job(&path, &sha, Some("cpu"))).unwrap() else { panic!("ort: not done") };
-    assert_eq!(tract, ort);
+    assert_eq!((&tract["shape"], &tract["data"]), (&ort["shape"], &ort["data"]));
     assert_eq!(ort["data"], json!([1.0, 0.0, 3.0, 0.0]));
+    assert_eq!((&tract["report"]["backend"], &ort["report"]["backend"]), (&json!("tract"), &json!("onnxruntime")));
+    assert_eq!(ort["report"]["device_used"], json!("cpu"));
     w.shutdown();
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
