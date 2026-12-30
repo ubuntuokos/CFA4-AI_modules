@@ -33,6 +33,7 @@ pub mod migrate;
 pub mod mirror;
 pub mod outbox;
 pub mod pmem;
+pub mod pmem_api;
 pub(crate) mod role;
 pub mod setup;
 pub mod tasks;

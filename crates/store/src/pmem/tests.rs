@@ -8,9 +8,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use cfa4_pmem::{Actor, Category, KnowledgeType, NewRecord, ProjectContext, ProjectUuid, Provenance, Record, RecordId, RecordState};
 
+use serde_json::{Value, json};
+
 use super::{MemoryError, PmemStore, Resolution, require_version};
 use crate::testdb::{self, TestDb};
-use crate::{ErrorCode, Store, StoreError};
+use crate::{ErrorCode, Store, StoreError, pmem_api};
 
 /// A temporary `$XDG_DATA_HOME` with a place for project files.
 struct Home(PathBuf);
@@ -320,4 +322,43 @@ async fn an_old_server_refuses_the_memory() {
         return;
     }
     assert_eq!(code(store.pmem().open(&project(1), &home.file("film.fcproj"), &home.0).await), "DB_SERVER_TOO_OLD");
+}
+
+#[tokio::test]
+async fn the_memory_methods_stay_in_the_open_project_and_take_the_actor_from_the_host() {
+    let Some((_db, store, home)) = setup().await else { return };
+    let (_memory, a, b, ra, rb) = twins(&store, &home).await;
+    let call = async |ctx: &ProjectContext, actor: Actor, method: &str, params: Value| pmem_api::handle(&store, ctx, actor, method, &params).await;
+    let failed = |result: Result<Value, pmem_api::ApiError>| result.unwrap_err().code;
+
+    let added = call(&a, Actor::Agent, "memory.add", json!({ "record": note("Hangsáv: 48 kHz"), "actor": "user" })).await.unwrap();
+    assert_eq!(added["state"], "GENERATED");
+    let found = call(&a, Actor::Agent, "memory.search", json!({ "text": "" })).await.unwrap();
+    assert_eq!(found["records"].as_array().unwrap().len(), 2);
+    let status = call(&b, Actor::Agent, "memory.status", json!({})).await.unwrap();
+    assert_eq!(status["states"], json!([{ "state": "GENERATED", "count": 1 }]));
+
+    // another project's record is not there, whatever is asked about it
+    let theirs = json!({ "id": rb.record_id.as_str() });
+    let history = call(&a, Actor::User, "memory.history", theirs.clone()).await.unwrap();
+    assert_eq!(history["record"], Value::Null);
+    assert_eq!(history["versions"], json!([]));
+    for method in ["memory.reject", "memory.confirm"] {
+        assert_eq!(failed(call(&a, Actor::User, method, theirs.clone()).await), "PMEM_INVALID", "{method}");
+    }
+    let across = json!({ "id": ra.record_id.as_str(), "successorId": rb.record_id.as_str() });
+    assert_eq!(failed(call(&a, Actor::User, "memory.supersede", across).await), "PMEM_INVALID");
+
+    // confirmation is the user's gesture; a claimed actor in the parameters changes nothing
+    let mine = json!({ "id": ra.record_id.as_str(), "actor": "user" });
+    assert_eq!(failed(call(&a, Actor::Agent, "memory.confirm", mine.clone()).await), "PMEM_HUMAN_ONLY");
+    assert_eq!(call(&a, Actor::User, "memory.confirm", mine.clone()).await.unwrap()["state"], "USER_CONFIRMED");
+    assert_eq!(failed(call(&a, Actor::Agent, "memory.reject", mine).await), "PMEM_HUMAN_ONLY");
+
+    assert_eq!(failed(call(&a, Actor::User, "memory.history", json!({ "id": "1' OR true --" })).await), "MEMORY_BAD_PARAMS");
+    assert_eq!(failed(call(&a, Actor::User, "memory.search", json!({ "text": "x", "limit": -1 })).await), "MEMORY_BAD_PARAMS");
+    assert!(!pmem_api::owns("memory.transfer.apply"));
+
+    let moved = pmem_api::resolve(&store, &project(1), Actor::Agent, &json!({ "path": "/tmp/x.fcproj", "answer": "moved" })).await;
+    assert_eq!(moved.unwrap_err().code, "PMEM_HUMAN_ONLY");
 }
