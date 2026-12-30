@@ -1434,6 +1434,7 @@ dependencies = [
  "cfa4-ai-models",
  "cfa4-ai-runtime-api",
  "cfa4-store",
+ "cfa4-workforce",
  "serde",
  "serde_json",
  "tokio",
