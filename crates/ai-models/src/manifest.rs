@@ -308,7 +308,7 @@ fn walk(root: &Path, prefix: &str, listed: &BTreeSet<&str>, folders: &BTreeSet<&
 }
 
 /// Opens `relative` below `root`, following no symlink in any of its components.
-fn open_below(root: &Path, relative: &str) -> std::io::Result<std::fs::File> {
+pub(crate) fn open_below(root: &Path, relative: &str) -> std::io::Result<std::fs::File> {
     use rustix::fs::{Mode, OFlags};
     let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
     let mut folder = rustix::fs::open(root, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;

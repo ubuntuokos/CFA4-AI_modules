@@ -506,3 +506,31 @@ def test_import_form_sends_what_the_user_states_and_shows_the_outcome(app: Any) 
     assert "bad tensor" in d.import_result.text()
     assert d.import_button.isEnabled()
     d.close()
+
+
+def test_a_model_folder_shows_what_would_be_imported(app: Any, tmp_path: Any) -> None:
+    win = FakeWindow()
+    inner = win.engine.execute
+
+    def execute(command: str, params: Any = None, on_reply: Any = None, on_error: Any = None) -> int:
+        if command == "models.package.preview":
+            win.engine.calls.append((command, params or {}))
+            seen = {
+                "files": [{"path": "model.safetensors"}],
+                "skipped": [{"path": "modeling.py", "reason": "code"}],
+                "total_bytes": 1024**3,
+            }
+            on_reply(seen, None)
+            return 0
+        return inner(command, params, on_reply, on_error)
+
+    win.engine.execute = execute  # type: ignore[method-assign]
+    d = ModelManagerDialog(win)
+    d.import_path.setText(str(tmp_path / "missing"))
+    d.run_import_preview()  # not a folder: nothing is asked
+    assert not [c for c in win.engine.calls if c[0] == "models.package.preview"]
+    d.import_path.setText(str(tmp_path))
+    d.run_import_preview()
+    text = d.import_preview.text()
+    assert "model.safetensors" in text and "modeling.py" in text and "1.00" in text
+    d.close()

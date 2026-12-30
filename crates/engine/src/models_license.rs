@@ -43,7 +43,7 @@ pub(crate) fn remember(list: &PendingList, rec: &ModelRecord, project: Option<&s
         return;
     }
     let mut pending = lock(list);
-    pending.retain(|e| !(e.record.id == rec.id && weight_hash(&e.record) == Some(hash) && e.project.as_deref() == project));
+    pending.retain(|e| !(e.record.id == rec.id && weight_hash(&e.record).as_ref() == Some(&hash) && e.project.as_deref() == project));
     while pending.len() >= MAX_PENDING {
         pending.remove(0);
     }
@@ -63,7 +63,7 @@ fn pending(s: &mut Session, _p: &Value) -> Result<Value> {
                 "record": e.record,
                 "project": e.project,
                 "warnings": warnings,
-                "weightSha256": weight_hash(&e.record).map(|h| h.as_str()),
+                "weightSha256": weight_hash(&e.record).map(|h| h.as_str().to_owned()),
             })
         })
         .collect();
