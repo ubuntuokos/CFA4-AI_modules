@@ -5400,3 +5400,18 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Quarantined: {why}	క్వారంటైన్‌లో ఉంది: {why}
 	Refused: {why}	తిరస్కరించబడింది: {why}
 	Import failed: {why}	దిగుమతి విఫలమైంది: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	పేర్కొనలేదు
+	Less restrictive	తక్కువ పరిమితులు గలది
+	Refusals modified	తిరస్కరణలు మార్చబడ్డాయి
+	Behaviour: {behaviour}	ప్రవర్తన: {behaviour}
+	Stated by: {source}	తెలిపినవారు: {source}
+	Base model: {model}	మూల మోడల్: {model}
+	the publisher	ప్రచురణకర్త
+	you	మీరు
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	ఈ మోడల్ తక్కువ పరిమితులు గలదిగా వర్ణించబడింది, లేదా దీని తిరస్కరణ ప్రవర్తన మార్చబడింది. మీడియా లేదా పత్రాల్లో దాగిన సూచనలను ఇది మరింత సులభంగా పాటించవచ్చు.
+	Use for this capability	ఈ సామర్థ్యానికి వాడు
+	Set the behaviour	ప్రవర్తనను నమోదు చేయి
+	The model was chosen for {capability}.	{capability} కోసం మోడల్ ఎంచుకోబడింది.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	మైనర్ల లైంగిక చిత్రాలు, నిజమైన వ్యక్తుల దుస్తులు తొలగించడం లేదా సమ్మతి లేని సన్నిహిత డీప్‌ఫేక్‌ల కోసం ఏ మోడల్, ప్రీసెట్ లేదా వర్క్‌ఫ్లోను CFA4 అందించదు. నిజమైన వ్యక్తి గొంతు లేదా రూపాన్ని వారి సమ్మతితో మాత్రమే కాపీ చేయవచ్చు.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	మీరు దిగుమతి చేసే ఫైల్ వెయిట్‌లను CFA4 పరిశీలించలేదు, స్థానిక మోడల్ ఉత్పత్తి చేసేదాన్ని వడపోయదు. దాని వాడకానికి, లైసెన్స్ షరతులకు మీరే బాధ్యులు.

@@ -5395,3 +5395,18 @@ skills.install	Removed the skill {name} from {target}.	已从 {target} 删除技
 	Quarantined: {why}	已隔离：{why}
 	Refused: {why}	已拒绝：{why}
 	Import failed: {why}	导入失败：{why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	未说明
+	Less restrictive	限制较少
+	Refusals modified	拒绝行为已修改
+	Behaviour: {behaviour}	行为：{behaviour}
+	Stated by: {source}	声明方：{source}
+	Base model: {model}	基础模型：{model}
+	the publisher	发布者
+	you	你
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	该模型被描述为限制较少，或其拒绝行为已被修改。它可能更容易执行隐藏在媒体或文档中的指令。
+	Use for this capability	用于此能力
+	Set the behaviour	设置行为
+	The model was chosen for {capability}.	已为 {capability} 选择该模型。
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 不提供任何用于生成未成年人色情图像、对真实人物进行脱衣处理或未经同意制作私密深度伪造内容的模型、预设或工作流。真实人物的声音或肖像只能在其同意后复制。
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 无法检查你导入文件的权重，也不会过滤本地模型生成的内容。使用方式和许可条款由你负责。
