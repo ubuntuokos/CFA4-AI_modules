@@ -215,6 +215,19 @@ pub struct DecisionRecord {
     pub user_override: Option<UserOverrideRecord>,
     #[serde(default)]
     pub auto_refused: bool,
+    /// Skill basis of a skill-dependent decision (FINAL 1.3, SK-O4). Left out when no skill was requested,
+    /// so earlier records keep their digest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skill_basis: Vec<SkillBasis>,
+}
+
+/// One skill the decision took into account: its `input_sha256`, `report_id` and projected state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillBasis {
+    pub input_sha256: String,
+    pub report_id: Option<String>,
+    pub state: Option<crate::snapshot::SkillState>,
 }
 
 impl DecisionRecord {
