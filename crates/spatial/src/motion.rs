@@ -110,7 +110,7 @@ pub fn without_camera(path: &TrackPath, anchor: Anchor, views: &[CameraView], di
 }
 
 impl CameraView {
-    fn is_usable(&self) -> bool {
+    pub(crate) fn is_usable(&self) -> bool {
         let r = &self.rotation;
         let dot = |a: &[f64; 3], b: &[f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
         let det = r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1]) - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0])
@@ -122,7 +122,7 @@ impl CameraView {
     }
 
     /// From the camera to what it sees at `p`, `depth` away along the viewing direction, in world axes.
-    fn ray(&self, p: Vec2, depth: f64) -> Vec3 {
+    pub(crate) fn ray(&self, p: Vec2, depth: f64) -> Vec3 {
         let c = [(p.x - self.center.x) / self.focal.x * depth, -(p.y - self.center.y) / self.focal.y * depth, -depth];
         let row = |r: &[f64; 3]| r[0] * c[0] + r[1] * c[1] + r[2] * c[2];
         let [x, y, z] = &self.rotation;
