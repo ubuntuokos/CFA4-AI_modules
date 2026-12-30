@@ -9,10 +9,12 @@
 //! cfa4-music-compose select --version N PACKAGE
 //! cfa4-music-compose import --kind audio|stem|midi|music_xml|abc PACKAGE SOURCE
 //! cfa4-music-compose export --asset SHA256 [--format wav|flac] PACKAGE OUTPUT
+//! cfa4-music-compose loudness --asset SHA256 PACKAGE
 //! ```
 //!
 //! `export` without `--format` copies the stored file unchanged; with it, the audio is decoded and
 //! written as 24 bit WAV or FLAC at its own sample rate.
+//! `loudness` adds `"loudness":{"integratedLufs","truePeakDbtp","loudnessRangeLu"}` to the reply.
 //! `edit` adds a version that keeps the current tracks and sections; no version is rewritten.
 //! Success: `{"ok":true,"project":{...}}`, exit 0. Failure: `{"ok":false,"error":{"code","message"}}`,
 //! exit 1 (2 for wrong arguments).
@@ -64,7 +66,8 @@ struct Args {
 }
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, Failure> {
-    let mut args = Args { command: raw.next().ok_or_else(|| usage("missing command: new, info, edit, select, import or export"))?, ..Args::default() };
+    let mut args =
+        Args { command: raw.next().ok_or_else(|| usage("missing command: new, info, edit, select, import, export or loudness"))?, ..Args::default() };
     while let Some(arg) = raw.next() {
         match arg.as_str() {
             "--replace" => args.replace = true,
@@ -148,7 +151,7 @@ fn edited(project: &MusicProject, edit: Edit) -> MusicVersion {
     version
 }
 
-fn run(args: &Args, input: impl Read) -> Result<MusicProject, Failure> {
+fn run(args: &Args, input: impl Read) -> Result<(MusicProject, Option<Value>), Failure> {
     if args.command == "new" {
         let dest = args.path(0)?;
         if !args.replace && dest.try_exists()? {
@@ -156,14 +159,21 @@ fn run(args: &Args, input: impl Read) -> Result<MusicProject, Failure> {
         }
         let project = MusicProject::new(args.flag("--id")?, args.flag("--title")?, args.named::<StartMode>("--start-mode")?)?;
         save(dest, &project, &BTreeMap::new())?;
-        return Ok(project);
+        return Ok((project, None));
     }
     let package = args.path(0)?;
     // Assets are unpacked for this run only, beside nothing of the user's.
     let scratch = tempfile::tempdir()?;
     let (mut project, mut files) = open(package, &scratch.path().join("assets"))?;
     match args.command.as_str() {
-        "info" => return Ok(project),
+        "info" => return Ok((project, None)),
+        "loudness" => {
+            let asset = args.flag("--asset")?;
+            let source = files.get(asset).ok_or_else(|| MusicError::Invalid("unknown asset".into()))?;
+            let name = project.assets().iter().find(|a| a.sha256 == asset).map(|a| a.name.as_str()).unwrap_or_default();
+            let measured = convert::loudness(source, name)?;
+            return Ok((project, Some(measured)));
+        }
         "edit" => {
             let mut text = String::new();
             input.take(MAX_INPUT).read_to_string(&mut text)?;
@@ -193,18 +203,19 @@ fn run(args: &Args, input: impl Read) -> Result<MusicProject, Failure> {
             }
             tmp.as_file().sync_all()?;
             tmp.persist(output).map_err(|e| MusicError::Io(e.error))?;
-            return Ok(project);
+            return Ok((project, None));
         }
         other => return Err(usage(&format!("unknown command: {other}"))),
     }
     save(package, &project, &files)?;
-    Ok(project)
+    Ok((project, None))
 }
 
 fn main() -> ExitCode {
     let result = parse_args(std::env::args().skip(1)).and_then(|args| run(&args, std::io::stdin().lock()));
     let (reply, exit) = match result {
-        Ok(project) => (json!({"ok": true, "project": project}), 0),
+        Ok((project, None)) => (json!({"ok": true, "project": project}), 0),
+        Ok((project, Some(loudness))) => (json!({"ok": true, "project": project, "loudness": loudness}), 0),
         Err(failure) => {
             let (code, message, exit) = match failure {
                 Failure::Usage(message) => ("USAGE", message, 2),

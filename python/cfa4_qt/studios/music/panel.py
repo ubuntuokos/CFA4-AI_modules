@@ -107,6 +107,7 @@ class MusicPanel(QWidget):
         self.import_button = self._button("music.import", "Import File…", self._choose_import)
         self.export_button = self._button("music.export", "Export File…", self._choose_export)
         self.video_button = self._button("music.video", "Add to Video…", self._choose_video)
+        self.loudness_button = self._button("music.loudness", "Check Loudness", self.check_loudness)
 
         top = QHBoxLayout()
         top.addWidget(self.new_button)
@@ -121,6 +122,7 @@ class MusicPanel(QWidget):
         files.addWidget(self.import_button)
         files.addWidget(self.export_button)
         files.addWidget(self.video_button)
+        files.addWidget(self.loudness_button)
         layout = QVBoxLayout(self)
         layout.addLayout(top)
         layout.addWidget(self.name)
@@ -149,7 +151,9 @@ class MusicPanel(QWidget):
             widget.setEnabled(opened)
         item = self.assets.currentItem()
         self.export_button.setEnabled(opened and item is not None)
-        self.video_button.setEnabled(opened and item is not None and _kind(item.text()) == "audio")
+        audio = opened and item is not None and _kind(item.text()) == "audio"
+        self.video_button.setEnabled(audio)
+        self.loudness_button.setEnabled(audio)
 
     def new_project(self) -> None:
         if self.busy:
@@ -248,6 +252,29 @@ class MusicPanel(QWidget):
     def _placed(self, error: str) -> None:
         self.busy = False
         self.host.log(error or tr("Added to the timeline on a new audio track."), error=bool(error))
+        self._enable()
+
+    def check_loudness(self) -> None:
+        """BS.1770 / EBU R128 values of the chosen audio, written to the log."""
+        item = self.assets.currentItem()
+        if self.path is None or item is None:
+            return
+        asset = str(item.data(Qt.ItemDataRole.UserRole))
+        name = item.text()
+        self._run(self.path, ["loudness", "--asset", asset, str(self.path)], then=lambda: self._measured(name))
+
+    def _measured(self, name: str) -> None:
+        values = self.project.get("loudness", {})
+
+        def shown(key: str) -> str:
+            value = values.get(key)
+            return "–" if value is None else f"{value:.1f}"
+
+        self.busy = False
+        self.host.log(
+            f"{name}: {tr('Loudness')} {shown('integratedLufs')} LUFS, "
+            f"{tr('true peak')} {shown('truePeakDbtp')} dBTP, {tr('range')} {shown('loudnessRangeLu')} LU"
+        )
         self._enable()
 
     def export_file(self, target: Path, form: str | None = None, then: Callable[[], None] | None = None) -> None:

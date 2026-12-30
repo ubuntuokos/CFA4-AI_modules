@@ -95,6 +95,26 @@ def test_imported_audio_is_exported_as_flac(app: QApplication, tmp_path: Path) -
     assert not host.errors
 
 
+def test_the_loudness_of_imported_audio_is_logged(app: QApplication, tmp_path: Path) -> None:
+    host = Host()
+    panel = MusicPanel(host)
+    panel.create_project(tmp_path / "hang", "Hang", "vocal_song")
+    wait(app, panel)
+    source = tmp_path / "csend.wav"
+    with wave.open(str(source), "wb") as out:
+        out.setnchannels(2)
+        out.setsampwidth(2)
+        out.setframerate(48_000)
+        out.writeframes(bytes(4 * 48_000))
+    panel.import_file(source)
+    wait(app, panel)
+    panel.assets.setCurrentRow(0)
+    assert panel.loudness_button.isEnabled()
+    panel.check_loudness()
+    wait(app, panel)
+    assert host.errors and "LUFS" in host.errors[-1] and "csend.wav" in host.errors[-1]
+
+
 def test_a_refused_file_is_reported_and_nothing_opens(app: QApplication, tmp_path: Path) -> None:
     host = Host()
     panel = MusicPanel(host)

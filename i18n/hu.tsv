@@ -5520,3 +5520,6 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Dialogue style	Dialógusstílus
 	Historical background	Történeti háttér
 	Environment	Környezet
+	Check Loudness	Hangosság mérése
+	true peak	valódi csúcs
+	range	tartomány

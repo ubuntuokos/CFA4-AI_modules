@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! An imported audio file as 24 bit WAV or FLAC (MC-04). The sample rate and channels stay.
+//! An imported audio file as 24 bit WAV or FLAC (MC-04), and its loudness (MC-14). The sample rate
+//! and channels stay.
 
 use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::Arc;
 
+use cfa4_audio_dsp::loudness::LoudnessMeter;
 use cfa4_codecs::AudioFileSource;
 use cfa4_media::MediaSource;
 use cfa4_music_compose::MusicError;
 use serde::Deserialize;
+use serde_json::{Value, json};
 
 /// The source and the decoded sound are held in memory.
 const MAX_SOURCE: u64 = 512 * 1024 * 1024;
@@ -32,8 +35,15 @@ fn sample(value: f32) -> i32 {
     (value * 8_388_608.0).round().clamp(-8_388_608.0, PEAK) as i32
 }
 
-/// Decodes `source` (its format is told by the extension of `name`) and writes it to `out`.
-pub fn convert(source: &Path, name: &str, format: Format, out: &mut (impl Write + Seek)) -> Result<(), MusicError> {
+struct Decoded {
+    audio: AudioFileSource,
+    rate: u32,
+    channels: u16,
+    frames: usize,
+}
+
+/// Decodes `source`; its format is told by the extension of `name`.
+fn decode(source: &Path, name: &str) -> Result<Decoded, MusicError> {
     if source.metadata()?.len() > MAX_SOURCE {
         return Err(MusicError::Limit("audio size for conversion"));
     }
@@ -43,7 +53,33 @@ pub fn convert(source: &Path, name: &str, format: Format, out: &mut (impl Write 
     let rate = stream.sample_rate;
     let channels = u16::try_from(stream.channels).ok().filter(|c| (1..=8).contains(c)).ok_or_else(|| refused("1 to 8 channels"))?;
     let frames = usize::try_from(info.duration.to_units_floor(i64::from(rate))).map_err(|_| refused("duration"))?;
+    Ok(Decoded { audio, rate, channels, frames })
+}
 
+/// BS.1770 / EBU R128 values of a whole file; `null` where the sound is too quiet or too short.
+pub fn loudness(source: &Path, name: &str) -> Result<Value, MusicError> {
+    let Decoded { audio, rate, channels, frames } = decode(source, name)?;
+    let mut meter = LoudnessMeter::new(f64::from(rate), usize::from(channels));
+    let mut done = 0usize;
+    while done < frames {
+        let count = CHUNK.min(frames - done);
+        let buffer = audio.audio(done as i64, count, rate).map_err(refused)?;
+        let planar: Vec<&[f32]> = buffer.channels.iter().map(Vec::as_slice).collect();
+        meter.process(&planar);
+        done += count;
+    }
+    let summary = meter.summary();
+    let value = |v: f64| if v.is_finite() && v > -120.0 { json!(v) } else { Value::Null };
+    Ok(json!({
+        "integratedLufs": value(summary.integrated_lufs),
+        "truePeakDbtp": value(summary.true_peak_dbtp),
+        "loudnessRangeLu": if summary.loudness_range_lu.is_finite() { json!(summary.loudness_range_lu) } else { Value::Null },
+    }))
+}
+
+/// Decodes `source` and writes it to `out`.
+pub fn convert(source: &Path, name: &str, format: Format, out: &mut (impl Write + Seek)) -> Result<(), MusicError> {
+    let Decoded { audio, rate, channels, frames } = decode(source, name)?;
     let mut flac = match format {
         Format::Flac => {
             let config = cfa4_flac::EncoderConfig::new(rate, channels as u8, BITS);

@@ -92,3 +92,39 @@ fn imported_audio_is_exported_as_wav_and_flac_with_the_same_samples() {
     assert_eq!(run(&["export", "--asset", &asset, "--format", "wav", text(&package), text(&bad)], "").0, Some(1));
     assert!(!bad.exists());
 }
+
+#[test]
+fn loudness_of_an_imported_file_is_measured() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = dir.path().join("l.cfamusic");
+    assert_eq!(run(&["new", "--id", "l", "--title", "L", "--start-mode", "vocal_song", text(&package)], "").0, Some(0));
+    // Two seconds of a 997 Hz sine at -20 dBFS in both channels: -20 LUFS.
+    let samples: Vec<i16> = (0..96_000)
+        .flat_map(|i| {
+            let v = ((i as f64 * 997.0 / 48_000.0 * std::f64::consts::TAU).sin() * 3276.8).round() as i16;
+            [v, v]
+        })
+        .collect();
+    let data = (samples.len() * 2) as u32;
+    let mut wav = b"RIFF".to_vec();
+    wav.extend_from_slice(&(36 + data).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt \x10\0\0\0\x01\0\x02\0");
+    wav.extend_from_slice(&48_000u32.to_le_bytes());
+    wav.extend_from_slice(&192_000u32.to_le_bytes());
+    wav.extend_from_slice(b"\x04\0\x10\0data");
+    wav.extend_from_slice(&data.to_le_bytes());
+    wav.extend(samples.iter().flat_map(|s| s.to_le_bytes()));
+    let tone = dir.path().join("tone.wav");
+    std::fs::write(&tone, wav).unwrap();
+    let (_, reply) = run(&["import", "--kind", "audio", text(&package), text(&tone)], "");
+    let asset = reply["project"]["assets"][0]["sha256"].as_str().unwrap().to_owned();
+    let before = std::fs::read(&package).unwrap();
+
+    let (code, reply) = run(&["loudness", "--asset", &asset, text(&package)], "");
+    assert_eq!(code, Some(0), "{reply}");
+    let lufs = reply["loudness"]["integratedLufs"].as_f64().unwrap();
+    assert!((lufs + 20.0).abs() < 0.2, "{lufs}");
+    assert!((reply["loudness"]["truePeakDbtp"].as_f64().unwrap() + 20.0).abs() < 0.2);
+    assert_eq!(std::fs::read(&package).unwrap(), before);
+    assert_eq!(run(&["loudness", "--asset", "0000", text(&package)], "").0, Some(1));
+}
