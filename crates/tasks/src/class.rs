@@ -88,6 +88,17 @@ pub fn cpu_llm_floor(nominal: &Nominal) -> AiFloor {
     floor(nominal, |g| g.vram_total_bytes.is_some_and(|v| v >= VRAM_CPU_LLM_FLOOR_BYTES))
 }
 
+/// The floor of machine translation (CFA4-HUNGARIAN-TRANSLATION-ENGINE-001, J2): 16 GB RAM and no
+/// GPU requirement (the worker runs on the processor; measured peak 2.3 GiB). Unknown RAM gives
+/// [`AiFloor::Unknown`], never "enough". `gpus` of a met floor is empty: no GPU is required.
+pub fn translation_floor(nominal: &Nominal) -> AiFloor {
+    match nominal.ram_effective_bytes() {
+        Some(ram) if ram < RAM_MINIMUM_BYTES => AiFloor::NotMet { reasons: vec![FloorReason::RamBelowMinimum { effective_bytes: ram }] },
+        Some(_) => AiFloor::Met { gpus: Vec::new() },
+        None => AiFloor::Unknown { missing: vec!["ram".to_owned()] },
+    }
+}
+
 fn floor(nominal: &Nominal, qualifies: fn(&crate::resources::GpuNominal) -> bool) -> AiFloor {
     let mut reasons = Vec::new();
     let mut missing = Vec::new();
@@ -206,5 +217,20 @@ mod tests {
         assert!(matches!(cpu_llm_floor(&little_ram), AiFloor::NotMet { .. }));
         let unknown = machine(Some(16), None, vec![gpu("renderD128", None, Some(true))]);
         assert!(matches!(cpu_llm_floor(&unknown), AiFloor::Unknown { .. }));
+    }
+
+    #[test]
+    fn translation_needs_16_gb_ram_and_no_gpu() {
+        assert_eq!(translation_floor(&machine(Some(16), None, vec![])), AiFloor::Met { gpus: vec![] });
+        assert_eq!(translation_floor(&machine(Some(32), None, vec![gpu("renderD128", Some(2), Some(true))])), AiFloor::Met { gpus: vec![] });
+        assert_eq!(
+            translation_floor(&machine(Some(8), None, vec![])),
+            AiFloor::NotMet { reasons: vec![FloorReason::RamBelowMinimum { effective_bytes: 8 * GIB }] }
+        );
+        assert_eq!(
+            translation_floor(&machine(Some(512), Some(8), vec![])),
+            AiFloor::NotMet { reasons: vec![FloorReason::RamBelowMinimum { effective_bytes: 8 * GIB }] }
+        );
+        assert_eq!(translation_floor(&machine(None, None, vec![])), AiFloor::Unknown { missing: vec!["ram".into()] });
     }
 }
