@@ -242,6 +242,40 @@ fn fake_library_abi_is_accepted_and_wrong_major_is_refused() {
     assert!(bad_text.contains("ABI") || bad_text.contains("not accepted"), "{bad_text}");
 }
 
+#[tokio::test]
+async fn adapter_passes_generation_options_for_a_model_directory() {
+    let shm = tempfile::tempdir().unwrap();
+    let model = tempfile::tempdir().unwrap();
+    let rt = AudioRuntime::new(AudioRuntimeConfig {
+        worker_bin: worker_bin(),
+        backend: WorkerBackend::Mock,
+        library: None,
+        shm_dir: shm.path().to_path_buf(),
+        hardware: above_floor(),
+        startup_timeout: Duration::from_secs(5),
+    })
+    .unwrap();
+    rt.start(runtime_config(shm.path())).await.unwrap();
+
+    // A directory is refused for a speech model and accepted for a generation model.
+    rt.register_local_path("m".into(), model.path().to_path_buf()).await.unwrap();
+    assert!(rt.load_model(&"m".into(), None, CancellationToken::new()).await.is_err());
+    rt.register_generation_path("g".into(), model.path().to_path_buf()).await.unwrap();
+    rt.load_model(&"g".into(), None, CancellationToken::new()).await.unwrap();
+
+    let mut request = tts_request("j1", "g");
+    request.task = InferenceTask::AudioGeneration;
+    request.options.seed = Some(7);
+    request.input = InferenceInput::Structured { payload: serde_json::json!({ "text": "calm strings", "options": { "lyrics": "la la", "bpm": 90 } }) };
+    let response = rt.submit(request.clone(), CancellationToken::new()).await.unwrap();
+    let InferenceOutput::Mixed { metadata, .. } = response.output else { panic!("audio metadata") };
+    assert_eq!(metadata["result"]["options"], serde_json::json!({ "bpm": "90", "lyrics": "la la", "seed": "7" }));
+
+    request.input = InferenceInput::Structured { payload: serde_json::json!({ "text": "x", "options": { "lyrics": ["a"] } }) };
+    assert!(rt.submit(request, CancellationToken::new()).await.is_err());
+    rt.shutdown().await.unwrap();
+}
+
 #[test]
 fn vad_reads_shm_metadata() {
     let shm = tempfile::tempdir().unwrap();

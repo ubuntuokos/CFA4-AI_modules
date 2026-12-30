@@ -1,6 +1,6 @@
 //! JSON-lines serve loop with a persistent session and cooperative cancel.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -117,7 +117,7 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
             }
             ToWorker::Load { id, model_id, path, task } => {
                 let p = PathBuf::from(&path);
-                if !p.is_absolute() || !p.is_file() {
+                if !p.is_absolute() || !(p.is_file() || task == "gen" && p.is_dir()) {
                     write_event(writer, &error(nid(&mut next_id), Some(id), None, "model_missing", "model path must be an existing absolute file"))?;
                     continue;
                 }
@@ -137,7 +137,7 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
                 }
                 write_event(writer, &WorkerEvent::Unloaded { id: nid(&mut next_id), reply_to: id, model_id })?;
             }
-            ToWorker::Run { id, job_id, model_id, task, text, language, shm_in, shm_out, sample_rate, channels } => {
+            ToWorker::Run { id, job_id, model_id, task, text, language, shm_in, shm_out, sample_rate, channels, options } => {
                 if !loaded.contains_key(&model_id) {
                     write_event(writer, &error(nid(&mut next_id), Some(id), Some(job_id), "invalid", "model is not loaded"))?;
                     continue;
@@ -154,8 +154,15 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
                 } else {
                     None
                 };
+                // A native engine decides the output format itself; the mock echoes the request.
+                let mut out_format = (sample_rate, channels);
                 let outcome = if let Some(n) = native.as_mut() {
-                    run_native(n, &task, text.as_deref(), language.as_deref(), pcm_in.as_deref(), sample_rate, channels)
+                    run_native(n, &task, text.as_deref(), language.as_deref(), &options, pcm_in.as_deref(), sample_rate, channels).map(
+                        |(pcm, out_text, format)| {
+                            out_format = format.unwrap_or(out_format);
+                            (pcm, out_text, None)
+                        },
+                    )
                 } else if delay_ms == 0 {
                     match run_mock(&task, text.as_deref(), language.as_deref(), pcm_in.as_deref(), sample_rate, channels, &cancel, 0) {
                         Ok(v) => Ok(v),
@@ -178,8 +185,12 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
                         delay_ms,
                     )
                 };
+                let (sample_rate, channels) = out_format;
                 match outcome {
-                    Ok((pcm, out_text, json)) => {
+                    Ok((pcm, out_text, mut json)) => {
+                        if native.is_none() && !options.is_empty() {
+                            json = Some(serde_json::json!({ "options": options }));
+                        }
                         let mut frames = 0u64;
                         let mut out_name = None;
                         if !pcm.is_empty()
@@ -244,23 +255,30 @@ enum RunFail {
     Shutdown,
 }
 
+/// Text, and the sample rate and channel count the engine produced (none without audio).
+type NativeOutput = (Vec<f32>, Option<String>, Option<(u32, u16)>);
+
 fn run_native(
     native: &mut NativeBackend,
     task: &str,
     text: Option<&str>,
     language: Option<&str>,
+    options: &BTreeMap<String, String>,
     pcm: Option<&[f32]>,
     sample_rate: u32,
     channels: u16,
-) -> Result<(Vec<f32>, Option<String>, Option<serde_json::Value>), RunFail> {
+) -> Result<NativeOutput, RunFail> {
     let result = if matches!(task, "tts" | "vdes" | "gen") {
-        native.run_tts(text.unwrap_or(""), language)
+        native.run_tts(text.unwrap_or(""), language, options)
     } else {
         let samples = pcm.ok_or_else(|| RunFail::Msg("invalid", "native audio task needs PCM".into()))?;
         native.run_audio(samples, sample_rate as i32, i32::from(channels))
     };
     match result {
-        Ok((out, _rate, _ch, out_text)) => Ok((out, out_text, None)),
+        Ok((out, rate, ch, out_text)) => {
+            let format = if out.is_empty() { None } else { u32::try_from(rate).ok().zip(u16::try_from(ch).ok()) };
+            Ok((out, out_text, format))
+        }
         Err(e) => Err(RunFail::Msg("unavailable", e.to_string())),
     }
 }
