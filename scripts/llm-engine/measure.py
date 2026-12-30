@@ -182,6 +182,7 @@ class Engine:
         self.log = work / f"engine-{threads}.log"
         self.key = secrets.token_hex(32)
         env = {"LLAMA_API_KEY": self.key, "CUDA_VISIBLE_DEVICES": "", "LLAMA_RESUME": "0"}
+        env["OMP_WAIT_POLICY"] = "PASSIVE"  # as crates/llm-worker starts it
         env.update(vulkan_env())
         args = [str(binary), "-m", str(model), "--host", self.socket, "--no-webui", "-ngl", "999" if device else "0"]
         args += ["--device", device] if device else []
@@ -457,8 +458,6 @@ def main() -> None:
     )
     parser.add_argument("--settings", help="with --tune: only these settings, e.g. alap,poll-0")
     args = parser.parse_args()
-    # The engine inherits it: measure what the product runs (crates/llm-worker sets the same).
-    os.environ["OMP_WAIT_POLICY"] = "PASSIVE"
     args.engine = args.engine.resolve()
     if not args.engine.is_file():
         fail(f"no engine at {args.engine}; build it with scripts/llm-engine/build.sh")
