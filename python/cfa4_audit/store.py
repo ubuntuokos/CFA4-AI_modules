@@ -121,7 +121,8 @@ def record(
 
     ``personal`` maps a field name to ``{"old": …, "new": …}`` of values that must not enter the chain: the chain gets
     their salted digests, ``personal_detail`` the values and the salt. Must be the last step before ``COMMIT``.
-    Raises :class:`ChainConflict`, :class:`WriteDenied` or :class:`DatabaseUnavailable`; never leaves a half-written
+    Raises :class:`ChainBroken` (no chain head or genesis event), :class:`ChainConflict`, :class:`WriteDenied` or
+    :class:`DatabaseUnavailable`; never leaves a half-written
     event (the caller's rollback undoes it).
     """
     if personal:
@@ -131,11 +132,14 @@ def record(
         salt = b""
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT seq, hash, head_recorded_at, now_utc FROM cfa4_audit.lock_head()")
+            # head_recorded_at is not selected: it is '-infinity' before the genesis event, which psycopg cannot load.
+            cur.execute("SELECT seq, hash, now_utc FROM cfa4_audit.lock_head()")
             head = cur.fetchone()
             if head is None:
                 raise ChainBroken("the chain head is missing")
-            seq, prev_hash, recorded_at = int(head[0]) + 1, bytes(head[1]), head[3]
+            if int(head[0]) < 1:  # an event at seq 1 would take the genesis event's place for good (append-only)
+                raise ChainBroken("the genesis event is missing: install the schema with cfa4_audit.migrate.install()")
+            seq, prev_hash, recorded_at = int(head[0]) + 1, bytes(head[1]), head[2]
             body = event.hashable(seq=seq, recorded_at=recorded_at, prev_hash=prev_hash)
             digest = event_hash(body)
             cur.execute("SELECT cfa4_audit.append(%s::jsonb, %s, %s, %s)", (Jsonb(body), digest, prev_hash, seq))
