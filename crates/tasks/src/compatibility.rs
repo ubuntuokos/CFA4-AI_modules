@@ -24,10 +24,10 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use cfa4_ai_runtime_api::{
-    BackendKind, BlockerKind, CompatibilityEvaluator, CompatibilityGate, CompatibilityReport, CompatibilityResult, ComponentRole, DecisionRecord, DeviceKind,
-    DeviceProfile, DeviceRoleAssignment, DriverAccessMode, EstimateConfidence, ExecutionMode, ExecutionPlan, ExecutionPlanner, FallbackPlan, GateEvaluation,
-    GateStatus, GpuRole, IoStorageStrategy, KernelSelection, RoleSource, RuntimeError, SelectedDeviceRole, TaskRequirements, TechnologyDescriptor,
-    TechnologyStatus, UserDeviceSelection, ValidationContext, ValidationEvidence, ValidationLevel, resolve_gpu_role,
+    BackendKind, BenchmarkRecord, BlockerKind, CompatibilityEvaluator, CompatibilityGate, CompatibilityReport, CompatibilityResult, ComponentRole,
+    DecisionRecord, DeviceKind, DeviceProfile, DeviceRoleAssignment, DriverAccessMode, EstimateConfidence, ExecutionMode, ExecutionPlan, ExecutionPlanner,
+    FallbackPlan, GateEvaluation, GateStatus, GpuRole, IoStorageStrategy, KernelSelection, OptimizationProfile, RoleSource, RuntimeError, SelectedDeviceRole,
+    TaskRequirements, TechnologyDescriptor, TechnologyStatus, UserDeviceSelection, ValidationContext, ValidationEvidence, ValidationLevel, resolve_gpu_role,
 };
 
 /// Maximum length of the persisted plan/decision rationale (hostile inputs).
@@ -669,6 +669,67 @@ fn candidate_description(technology: &TechnologyDescriptor, device: &DeviceProfi
     truncate_chars(&format!("{} {} on {}: {:?} (suitability {rank})", technology.id, technology.version, device.id, report.result), MAX_CANDIDATE_CHARS)
 }
 
+/// Best measured speed (decode tokens/s) and worst measured VRAM peak of one
+/// technology on one device; `None` when no benchmark recorded it.
+fn measured(benchmarks: &[BenchmarkRecord], technology: &TechnologyDescriptor, device: &DeviceProfile) -> (Option<u64>, Option<u64>) {
+    let mut speed: Option<u64> = None;
+    let mut vram: Option<u64> = None;
+    for record in benchmarks.iter().filter(|b| b.technology_id == technology.id && b.device_id == device.id) {
+        if let Some(value) = record.decode_tokens_per_sec {
+            speed = Some(speed.map_or(value, |current| current.max(value)));
+        }
+        if let Some(value) = record.peak_vram_bytes {
+            vram = Some(vram.map_or(value, |current| current.max(value)));
+        }
+    }
+    (speed, vram)
+}
+
+fn precision_rank(precision: &str) -> u8 {
+    match precision.to_ascii_lowercase().as_str() {
+        "fp32" => 6,
+        "bf16" => 5,
+        "fp16" => 4,
+        "fp8" => 3,
+        "int8" => 2,
+        "int4" => 1,
+        _ => 0,
+    }
+}
+
+/// `Some(true)` when the new candidate is better for the profile, `Some(false)`
+/// when the current one is, `None` when the profile cannot tell them apart
+/// (then the stable identity tie-break decides). A measured value always beats
+/// an unmeasured one.
+fn profile_prefers(
+    profile: OptimizationProfile,
+    benchmarks: &[BenchmarkRecord],
+    new: (&TechnologyDescriptor, &DeviceProfile, &str),
+    current: (&TechnologyDescriptor, &DeviceProfile, &str),
+) -> Option<bool> {
+    fn higher(a: Option<u64>, b: Option<u64>) -> Option<bool> {
+        match (a, b) {
+            (Some(x), Some(y)) if x != y => Some(x > y),
+            (Some(_), None) => Some(true),
+            (None, Some(_)) => Some(false),
+            _ => None,
+        }
+    }
+    let (new_speed, new_vram) = measured(benchmarks, new.0, new.1);
+    let (cur_speed, cur_vram) = measured(benchmarks, current.0, current.1);
+    let by_speed = || higher(new_speed, cur_speed);
+    let by_vram = || higher(new_vram.map(|v| u64::MAX - v), cur_vram.map(|v| u64::MAX - v));
+    match profile {
+        OptimizationProfile::Quality => {
+            let (a, b) = (precision_rank(new.2), precision_rank(current.2));
+            (a != b).then_some(a > b)
+        }
+        OptimizationProfile::Performance => by_speed(),
+        OptimizationProfile::MemoryEfficient => by_vram(),
+        OptimizationProfile::Balanced => by_speed().or_else(by_vram),
+    }
+}
+
 struct PlanningChoice<'a> {
     technology: &'a TechnologyDescriptor,
     device: &'a DeviceProfile,
@@ -789,6 +850,7 @@ impl DefaultExecutionPlanner {
         requirements: &TaskRequirements,
         candidates: &'a [TechnologyDescriptor],
         devices: &'a [DeviceProfile],
+        benchmarks: &[BenchmarkRecord],
     ) -> Result<PlannedDecision<'a>, RuntimeError> {
         let evaluator = CapabilityCompatibilityEvaluator;
         let mut best: Option<PlanningChoice<'a>> = None;
@@ -825,6 +887,13 @@ impl DefaultExecutionPlanner {
                             let current_preferred = preferred_device(requirements, &current.device.id);
                             if preferred != current_preferred {
                                 preferred
+                            } else if let Some(by_profile) = profile_prefers(
+                                requirements.optimization_profile,
+                                benchmarks,
+                                (technology, device, &precision),
+                                (current.technology, current.device, &current.precision),
+                            ) {
+                                by_profile
                             } else {
                                 candidate_key(technology, device) < candidate_key(current.technology, current.device)
                             }
@@ -867,7 +936,22 @@ impl DefaultExecutionPlanner {
         decision_id: impl Into<String>,
         timestamp_ms: u64,
     ) -> Result<(ExecutionPlan, DecisionRecord), RuntimeError> {
-        let outcome = self.plan_outcome(requirements, candidates, devices).await?;
+        self.plan_with_decision_measured(requirements, candidates, devices, &[], decision_id, timestamp_ms).await
+    }
+
+    /// Like [`Self::plan_with_decision`], with measured benchmarks that order
+    /// the validated paths by the task's [`OptimizationProfile`]. Benchmarks
+    /// never admit a path: only validated, in-tolerance candidates compete.
+    pub async fn plan_with_decision_measured(
+        &self,
+        requirements: &TaskRequirements,
+        candidates: &[TechnologyDescriptor],
+        devices: &[DeviceProfile],
+        benchmarks: &[BenchmarkRecord],
+        decision_id: impl Into<String>,
+        timestamp_ms: u64,
+    ) -> Result<(ExecutionPlan, DecisionRecord), RuntimeError> {
+        let outcome = self.plan_outcome(requirements, candidates, devices, benchmarks).await?;
         let plan = build_plan(requirements, &outcome, devices);
         let mut rejected_candidates: Vec<String> = outcome.alternatives.iter().chain(outcome.rejected.iter()).cloned().collect();
         rejected_candidates.sort();
@@ -894,7 +978,7 @@ impl ExecutionPlanner for DefaultExecutionPlanner {
         candidates: &[TechnologyDescriptor],
         devices: &[DeviceProfile],
     ) -> Result<ExecutionPlan, RuntimeError> {
-        let outcome = self.plan_outcome(requirements, candidates, devices).await?;
+        let outcome = self.plan_outcome(requirements, candidates, devices, &[]).await?;
         Ok(build_plan(requirements, &outcome, devices))
     }
 }
@@ -919,7 +1003,9 @@ impl BackendName for TechnologyDescriptor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cfa4_ai_runtime_api::{ComputeCapability, GpuArchitecture, InferenceTask, MemoryModel, MemoryProfile, TechnologyBlocker, TopologyProfile, Vendor};
+    use cfa4_ai_runtime_api::{
+        BenchmarkRecord, ComputeCapability, GpuArchitecture, InferenceTask, MemoryModel, MemoryProfile, TechnologyBlocker, TopologyProfile, Vendor,
+    };
 
     fn gpu(model: &str, vendor: Vendor, major: u8, minor: u8) -> DeviceProfile {
         let mut profile = DeviceProfile::empty(format!("gpu:uuid:{model}"), DeviceKind::Gpu, vendor, model.to_string());
@@ -999,6 +1085,7 @@ mod tests {
             required_validation_level: Some(ValidationLevel::L3Functional),
             allow_display_gpu_compute: false,
             priority: 0,
+            optimization_profile: OptimizationProfile::default(),
         }
     }
 
@@ -1496,5 +1583,132 @@ mod tests {
         other_req.model_id = Some("model-b".into());
         let other_plan = DefaultExecutionPlanner.plan(&other_req, std::slice::from_ref(&tech), std::slice::from_ref(&a4000)).await.unwrap();
         assert_ne!(other_plan.plan_id, plan.plan_id, "plan identity includes the task/model context");
+    }
+
+    fn validated_tech(id: &str, precisions: &[&str], device: &DeviceProfile) -> TechnologyDescriptor {
+        let mut tech = descriptor(sm86());
+        tech.id = id.into();
+        tech.supported_precisions = precisions.iter().map(|p| p.to_string()).collect();
+        let mut proof = evidence(device);
+        proof.technology_id = id.into();
+        tech.validation_evidence.push(proof);
+        tech
+    }
+
+    fn benchmark(technology: &str, device: &DeviceProfile, decode: Option<u64>, vram: Option<u64>) -> BenchmarkRecord {
+        BenchmarkRecord {
+            record_id: format!("b-{technology}"),
+            technology_id: technology.into(),
+            upstream_commit: None,
+            adapter_version: None,
+            device_id: device.id.clone(),
+            driver_version: None,
+            runtime_version: None,
+            cpu: None,
+            ram_bytes: None,
+            numa_node: None,
+            storage: None,
+            backend_version: "0.1".into(),
+            model_id: None,
+            model_hash: None,
+            quantization: None,
+            prompt_tokens: None,
+            output_tokens: None,
+            context_length: None,
+            batch_size: None,
+            concurrency: None,
+            cache_policy: None,
+            multi_gpu_mode: None,
+            temperature_celsius: None,
+            repeats: 3,
+            cold_start_ms: None,
+            warm_ttft_ms: None,
+            prefill_tokens_per_sec: None,
+            decode_tokens_per_sec: decode,
+            peak_vram_bytes: vram,
+            peak_ram_bytes: None,
+        }
+    }
+
+    async fn chosen(profile: OptimizationProfile, techs: &[TechnologyDescriptor], device: &DeviceProfile, benchmarks: &[BenchmarkRecord]) -> String {
+        let mut req = requirements(Some(8 << 30));
+        req.optimization_profile = profile;
+        let (plan, _) = DefaultExecutionPlanner.plan_with_decision_measured(&req, techs, std::slice::from_ref(device), benchmarks, "d", 1).await.unwrap();
+        plan.backend_id
+    }
+
+    #[tokio::test]
+    async fn profiles_order_validated_paths_by_measurements_and_precision() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        // "aaa" would win the identity tie-break; the profile must override it.
+        let fast = validated_tech("zzz-fast", &["fp16"], &a4000);
+        let small = validated_tech("mmm-small", &["fp16"], &a4000);
+        let fidelity = validated_tech("aaa-fidelity", &["fp32", "fp16"], &a4000);
+        let techs = [fast, small, fidelity];
+        let marks = [
+            benchmark("zzz-fast", &a4000, Some(120), Some(10 << 30)),
+            benchmark("mmm-small", &a4000, Some(60), Some(4 << 30)),
+            benchmark("aaa-fidelity", &a4000, Some(30), Some(14 << 30)),
+        ];
+        assert_eq!(chosen(OptimizationProfile::Performance, &techs, &a4000, &marks).await, "zzz-fast");
+        assert_eq!(chosen(OptimizationProfile::Balanced, &techs, &a4000, &marks).await, "zzz-fast");
+        assert_eq!(chosen(OptimizationProfile::MemoryEfficient, &techs, &a4000, &marks).await, "mmm-small");
+        assert_eq!(chosen(OptimizationProfile::Quality, &techs, &a4000, &marks).await, "aaa-fidelity");
+        // Without measurements the profile cannot tell the paths apart: the
+        // stable identity tie-break decides, as before.
+        assert_eq!(chosen(OptimizationProfile::Performance, &techs, &a4000, &[]).await, "aaa-fidelity");
+        // A measured path beats an unmeasured one.
+        let only_small = [benchmark("mmm-small", &a4000, Some(60), Some(4 << 30))];
+        assert_eq!(chosen(OptimizationProfile::Performance, &techs, &a4000, &only_small).await, "mmm-small");
+    }
+
+    #[tokio::test]
+    async fn a_profile_never_admits_an_unvalidated_path_even_if_it_is_faster() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let validated = validated_tech("slow-validated", &["fp16"], &a4000);
+        let mut unvalidated = descriptor(sm86());
+        unvalidated.id = "fast-unvalidated".into();
+        let marks = [benchmark("slow-validated", &a4000, Some(10), None), benchmark("fast-unvalidated", &a4000, Some(500), None)];
+        for profile in [OptimizationProfile::Performance, OptimizationProfile::Balanced, OptimizationProfile::MemoryEfficient, OptimizationProfile::Quality] {
+            assert_eq!(chosen(profile, &[unvalidated.clone(), validated.clone()], &a4000, &marks).await, "slow-validated");
+        }
+    }
+
+    #[tokio::test]
+    async fn there_is_no_silent_cpu_path_for_a_gpu_task() {
+        let cpu = DeviceProfile::empty("cpu:0".into(), DeviceKind::Cpu, Vendor::Unknown, "CPU".into());
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let tech = validated_tech("amperite", &["fp16"], &a4000);
+        let req = requirements(Some(8 << 30));
+        assert!(req.requires_gpu);
+        let error = DefaultExecutionPlanner.plan(&req, std::slice::from_ref(&tech), std::slice::from_ref(&cpu)).await.unwrap_err();
+        assert!(matches!(error, RuntimeError::ResourceRejected(_)), "{error:?}");
+        // With a GPU present the CPU is only an announced fallback, never the choice.
+        let plan = DefaultExecutionPlanner.plan(&req, std::slice::from_ref(&tech), &[cpu, a4000.clone()]).await.unwrap();
+        assert_eq!(plan.selected_devices, vec![a4000.id.clone()]);
+        let fallback = plan.fallback_plan.expect("announced fallback");
+        assert!(fallback.requires_user_notice);
+    }
+
+    #[tokio::test]
+    async fn failure_cases_map_to_the_documented_results() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let tech = validated_tech("amperite", &["fp16"], &a4000);
+        // Unsupported GPU: another architecture.
+        let sm80 = gpu("NVIDIA A100", Vendor::Nvidia, 8, 0);
+        assert_eq!(evaluate(&tech, Some(&sm80), &requirements(None)).await.result, CompatibilityResult::Unsupported);
+        // Driver too old: a missing dependency, never validated.
+        let mut old_driver = a4000.clone();
+        old_driver.driver_version = Some("500.1".into());
+        let report = evaluate(&tech, Some(&old_driver), &requirements(None)).await;
+        assert_eq!(report.result, CompatibilityResult::MissingDependency, "{:?}", report.reasons);
+        // Numeric deviation ends validation: evidence for a changed driver does not carry over.
+        let mut changed = a4000.clone();
+        changed.driver_version = Some("620.80.00".into());
+        let report = evaluate(&tech, Some(&changed), &requirements(None)).await;
+        assert!(!report.is_auto_selectable());
+        // Insufficient VRAM is a rejection, not a quiet downgrade.
+        let report = evaluate(&tech, Some(&a4000), &requirements(Some(64 << 30))).await;
+        assert!(!report.is_auto_selectable(), "{:?}", report.result);
     }
 }
