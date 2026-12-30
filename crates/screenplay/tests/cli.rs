@@ -86,3 +86,21 @@ fn index_lists_characters_and_locations() {
     assert_eq!(names("characters"), [("ANNA", 2), ("BÉLA", 1)]);
     assert_eq!(names("locations"), [("CAR", 2), ("KITCHEN", 1)]);
 }
+
+#[test]
+fn scenes_are_listed_and_moved() {
+    let script = "INT. KITCHEN - NIGHT\n\nANNA\nHi.\n\nEXT. GARDEN - DAY\n\nBEN\nHey.\n";
+    let (imported, code) = run(&["import", "--format", "fountain"], script.as_bytes());
+    assert_eq!(code, 0, "{imported}");
+    let doc = imported["document"].to_string();
+    let (reply, _) = run(&["index"], doc.as_bytes());
+    let second = &reply["scenes"][1];
+    assert_eq!((&second["location"], &second["time"], &second["characters"][0]), (&"GARDEN".into(), &"DAY".into(), &"BEN".into()));
+
+    let id = second["id"].as_str().unwrap();
+    let (moved, code) = run(&["move-scene", "--scene-id", id, "--by", "-5"], doc.as_bytes());
+    assert_eq!(code, 0, "{moved}");
+    assert_eq!(moved["document"]["scenes"][0]["id"], id);
+    let (reply, code) = run(&["move-scene", "--scene-id", "none", "--by", "1"], doc.as_bytes());
+    assert_eq!((code, reply["error"]["code"].as_str()), (1, Some("INVALID")));
+}

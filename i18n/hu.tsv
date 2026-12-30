@@ -5411,3 +5411,8 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Quarantined: {why}	Karanténba került: {why}
 	Refused: {why}	Elutasítva: {why}
 	Import failed: {why}	Az importálás nem sikerült: {why}
+# Story & Screenplay studio: scenes (CFA4-CREATIVE-AI-WORKFLOW-001 B)
+	Time of day	Napszak
+	Move up	Feljebb
+	Move down	Lejjebb
+	Show in text	Megjelenítés a szövegben

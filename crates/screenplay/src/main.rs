@@ -8,6 +8,7 @@
 //! cfa4-screenplay export --format fountain|fdx [--allow-loss]     (stdin: CFA4 JSON)
 //! cfa4-screenplay check                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay index                                            (stdin: CFA4 JSON)
+//! cfa4-screenplay move-scene --scene-id ID --by N   (stdin: CFA4 JSON)
 //! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
 //! cfa4-screenplay fork   --branch-id NAME                          (stdin: CFA4 JSON)
 //! ```
@@ -30,11 +31,13 @@ struct Args {
     story_id: Option<String>,
     branch_id: Option<String>,
     profile: Profile,
+    scene_id: Option<String>,
+    by: Option<i32>,
     allow_loss: bool,
 }
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut args = Args { command: raw.next().ok_or("missing command: new, import, export, check, index, revise or fork")?, ..Args::default() };
+    let mut args = Args { command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, revise or fork")?, ..Args::default() };
     while let Some(flag) = raw.next() {
         let mut value = || raw.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
@@ -45,6 +48,8 @@ fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
                 let name = value()?;
                 args.profile = serde_json::from_value(Value::String(name.clone())).map_err(|_| format!("unknown profile: {name}"))?;
             }
+            "--scene-id" => args.scene_id = Some(value()?),
+            "--by" => args.by = Some(value()?.parse().map_err(|_| "--by needs a whole number".to_owned())?),
             "--allow-loss" => args.allow_loss = true,
             _ => return Err(format!("unknown argument: {flag}")),
         }
@@ -109,9 +114,14 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             let (text, receipt) = export(&json::from_str(input)?, args.allow_loss)?;
             Ok(object!({"ok": true, "text": text, "receipt": receipt}))
         }
+        "move-scene" => {
+            let scene = args.scene_id.as_deref().ok_or_else(|| usage("move-scene needs --scene-id"))?;
+            let by = args.by.ok_or_else(|| usage("move-scene needs --by"))?;
+            document_reply(&index::move_scene(&json::from_str(input)?, scene, by)?)
+        }
         "index" => {
             let found = index::index(&json::from_str(input)?)?;
-            Ok(object!({"ok": true, "characters": found.characters, "locations": found.locations}))
+            Ok(object!({"ok": true, "scenes": found.scenes, "characters": found.characters, "locations": found.locations}))
         }
         "revise" => {
             let request: Revise = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid revise request: {e}")))?;
