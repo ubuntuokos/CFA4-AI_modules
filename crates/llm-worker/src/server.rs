@@ -143,6 +143,28 @@ fn inspect(model: &Path) -> Result<(), LoadError> {
     Ok(())
 }
 
+/// `(MemTotal, MemAvailable)` in bytes from the text of `/proc/meminfo`.
+fn meminfo(text: &str) -> Option<(u64, u64)> {
+    let field = |name: &str| {
+        let line = text.lines().find(|l| l.starts_with(name))?;
+        line.split_whitespace().nth(1)?.parse::<u64>().ok()?.checked_mul(1024)
+    };
+    Some((field("MemTotal:")?, field("MemAvailable:")?))
+}
+
+/// No start on unknown memory (CFA4-AGENTIC-INTELLIGENCE-001 E4): without a measured figure the
+/// engine is not started, and a model larger than all of the RAM is not started on the processor.
+/// A card's memory is the engine's own to fill (no `-ngl`), so only the processor is compared.
+fn check_memory(text: Option<&str>, model_bytes: u64, on_cpu: bool) -> Result<(), LoadError> {
+    let Some((total, _)) = text.and_then(meminfo) else {
+        return Err(LoadError::Unsupported("the free memory of this computer cannot be measured: the model is not started".into()));
+    };
+    if on_cpu && model_bytes > total {
+        return Err(LoadError::Oom(format!("the model file ({model_bytes} bytes) is larger than the memory of this computer ({total} bytes)")));
+    }
+    Ok(())
+}
+
 impl Backend for LlamaServerBackend {
     fn load(&self, weights_dir: &Path, device: Device, abort: &dyn Fn() -> bool) -> Result<Box<dyn Model>, LoadError> {
         let c = &self.config;
@@ -154,6 +176,8 @@ impl Backend for LlamaServerBackend {
         let model = find_gguf(weights_dir)?;
         let model = fs::canonicalize(&model).map_err(|e| LoadError::Missing(format!("cannot read {}: {e}", model.display())))?;
         inspect(&model)?;
+        let bytes = fs::metadata(&model).map_err(|e| LoadError::Missing(format!("cannot read {}: {e}", model.display())))?.len();
+        check_memory(fs::read_to_string("/proc/meminfo").ok().as_deref(), bytes, matches!(device, Device::Cpu))?;
         if cpu_path().is_none() {
             return Err(LoadError::Unsupported("this processor has no AVX2: the local language model needs it".into()));
         }
@@ -460,7 +484,19 @@ impl Model for LlamaServerModel {
 
 #[cfg(test)]
 mod tests {
-    use super::{cpu_path_from, vulkan_index};
+    use super::{LoadError, check_memory, cpu_path_from, vulkan_index};
+
+    #[test]
+    fn nothing_starts_on_unknown_memory_and_too_large_a_model_is_refused_on_the_processor() {
+        let info = "MemTotal:  8 kB\nMemFree: 1 kB\nMemAvailable:  4 kB\n";
+        assert!(check_memory(Some(info), 8192, true).is_ok());
+        assert!(matches!(check_memory(Some(info), 8193, true), Err(LoadError::Oom(_))));
+        // on a card the engine fills the card's memory first
+        assert!(check_memory(Some(info), 8193, false).is_ok());
+        for bad in [None, Some(""), Some("MemTotal: 8 kB\n"), Some("MemTotal: x kB\nMemAvailable: 4 kB\n")] {
+            assert!(matches!(check_memory(bad, 1, false), Err(LoadError::Unsupported(_))), "{bad:?}");
+        }
+    }
 
     #[test]
     fn the_hosts_gpu_number_picks_from_its_visible_list() {
