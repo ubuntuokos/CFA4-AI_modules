@@ -5507,3 +5507,7 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	The file already exists.	A fájl már létezik.
 	Fill in the file, the store, the id, the revision, the family, the source URL 	Előbb töltsd ki a fájlt, a tárat, az azonosítót, a revíziót, a családot, a forrás URL-t 
 	The source URL is what you state: the model is recorded as unverified. 	A forrás URL-t te adod meg: a modell ellenőrizetlenként kerül nyilvántartásba. 
+	Add to Video…	Hozzáadás a videóhoz…
+	Added to the timeline on a new audio track.	Az idővonalra került, új hangsávon.
+	Open a sequence in the editor first.	Előbb nyisson meg egy szekvenciát a szerkesztőben.
+	The audio could not be imported.	A hangfájlt nem sikerült importálni.
