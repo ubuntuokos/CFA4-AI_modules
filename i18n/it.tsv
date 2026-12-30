@@ -5464,3 +5464,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} rimossa da {
 	Dialogue style	Stile dei dialoghi
 	Historical background	Contesto storico
 	Environment	Ambiente
+	Adapter of: {model}	Adattatore di: {model}
+	Converted from: {model}	Convertito da: {model}
+	Merged from: {model}	Unito da: {model}
+	Quantized from: {model}	Quantizzato da: {model}
+	Adapters: {names}	Adattatori: {names}
+	Attach to base model	Collega al modello base
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Le dimensioni corrispondono al modello base. Questo non prova che l’adattatore sia stato addestrato su di esso.

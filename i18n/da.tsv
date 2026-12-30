@@ -5463,3 +5463,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	Dialogue style	Dialogstil
 	Historical background	Historisk baggrund
 	Environment	Miljø
+	Adapter of: {model}	Adapter til: {model}
+	Converted from: {model}	Konverteret fra: {model}
+	Merged from: {model}	Flettet fra: {model}
+	Quantized from: {model}	Kvantiseret fra: {model}
+	Adapters: {names}	Adaptere: {names}
+	Attach to base model	Tilknyt basismodel
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Størrelserne passer til basismodellen. Det beviser ikke, at adapteren er trænet på den.

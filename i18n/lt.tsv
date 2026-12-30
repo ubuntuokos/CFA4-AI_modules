@@ -5464,3 +5464,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Dialogue style	Dialogo stilius
 	Historical background	Istorinis fonas
 	Environment	Aplinka
+	Adapter of: {model}	Adapteris modeliui: {model}
+	Converted from: {model}	Konvertuota iš: {model}
+	Merged from: {model}	Sulieta iš: {model}
+	Quantized from: {model}	Kvantuota iš: {model}
+	Adapters: {names}	Adapteriai: {names}
+	Attach to base model	Susieti su baziniu modeliu
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Dydžiai atitinka bazinį modelį. Tai neįrodo, kad adapteris buvo apmokytas su juo.

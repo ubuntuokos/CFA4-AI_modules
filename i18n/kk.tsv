@@ -5463,3 +5463,10 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Dialogue style	Диалог стилі
 	Historical background	Тарихи алғышарттар
 	Environment	Орта
+	Adapter of: {model}	Адаптердің негізі: {model}
+	Converted from: {model}	Мынадан түрлендірілген: {model}
+	Merged from: {model}	Мынадан біріктірілген: {model}
+	Quantized from: {model}	Мынадан квантталған: {model}
+	Adapters: {names}	Адаптерлер: {names}
+	Attach to base model	Негізгі модельге байланыстыру
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Өлшемдері негізгі модельге сәйкес келеді. Бұл адаптердің сол модельде оқытылғанын дәлелдемейді.

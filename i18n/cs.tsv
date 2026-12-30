@@ -5461,3 +5461,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Dialogue style	Styl dialogu
 	Historical background	Historické pozadí
 	Environment	Prostředí
+	Adapter of: {model}	Adaptér k: {model}
+	Converted from: {model}	Převedeno z: {model}
+	Merged from: {model}	Sloučeno z: {model}
+	Quantized from: {model}	Kvantizováno z: {model}
+	Adapters: {names}	Adaptéry: {names}
+	Attach to base model	Připojit k základnímu modelu
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Velikosti odpovídají základnímu modelu. To nedokazuje, že byl adaptér na něm natrénován.

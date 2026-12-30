@@ -5471,3 +5471,10 @@ export.summary	Medium	Media
 	Dialogue style	Estilo de diálogo
 	Historical background	Contexto histórico
 	Environment	Entorno
+	Adapter of: {model}	Adaptador de: {model}
+	Converted from: {model}	Convertido desde: {model}
+	Merged from: {model}	Fusionado desde: {model}
+	Quantized from: {model}	Cuantizado desde: {model}
+	Adapters: {names}	Adaptadores: {names}
+	Attach to base model	Vincular al modelo base
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Los tamaños coinciden con el modelo base. Esto no demuestra que el adaptador se entrenara con él.

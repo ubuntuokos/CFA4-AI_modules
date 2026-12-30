@@ -1378,7 +1378,11 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     assert!(!ai.add_lineage("test/unknown", &from).await.expect("unknown model"));
     assert!(ai.add_lineage("test/sharded", &Lineage { relation: "copied".into(), ..from.clone() }).await.is_err());
     // the parent was never stored: the row names it all the same
-    assert_eq!(ai.lineage("test/sharded").await.expect("read"), vec![from]);
+    assert_eq!(ai.lineage("test/sharded").await.expect("read"), vec![from.clone()]);
+    assert!(ai.adapters_of("test/parent-of-none").await.expect("none").is_empty());
+    let adapter = Lineage { relation: "adapter_of".into(), ..from };
+    assert!(ai.add_lineage("test/sharded", &adapter).await.expect("kept"));
+    assert_eq!(ai.adapters_of(&adapter.parent_key).await.expect("read"), ["test/sharded"]);
 
     // v15 (G2) and v14 (LU-1) roll back cleanly; v13 (ST-3) cannot: the old key cannot hold two files with one hash.
     assert_eq!(store.rollback("ai").await.expect("G2 down"), Some(15));

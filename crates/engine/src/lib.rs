@@ -65,6 +65,7 @@ pub mod media_route;
 pub mod media_watch;
 pub mod mixer;
 pub mod models;
+mod models_adapter;
 pub mod models_behaviour;
 pub mod models_capability;
 pub mod models_catalog;

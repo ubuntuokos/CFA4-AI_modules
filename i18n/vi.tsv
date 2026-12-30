@@ -5461,3 +5461,10 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Dialogue style	Phong cách đối thoại
 	Historical background	Bối cảnh lịch sử
 	Environment	Môi trường
+	Adapter of: {model}	Bộ điều hợp của: {model}
+	Converted from: {model}	Chuyển đổi từ: {model}
+	Merged from: {model}	Hợp nhất từ: {model}
+	Quantized from: {model}	Lượng tử hóa từ: {model}
+	Adapters: {names}	Bộ điều hợp: {names}
+	Attach to base model	Gắn với mô hình gốc
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Kích thước khớp với mô hình gốc. Điều này không chứng minh bộ điều hợp được huấn luyện trên mô hình đó.
