@@ -17,8 +17,20 @@ pub struct Entry {
     pub scenes: Vec<String>,
 }
 
+/// One scene of the script, in reading order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SceneRow {
+    pub id: String,
+    pub heading: String,
+    pub location: String,
+    /// What follows the last ` - ` of the heading (`NIGHT`), or empty.
+    pub time: String,
+    pub characters: Vec<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Index {
+    pub scenes: Vec<SceneRow>,
     pub characters: Vec<Entry>,
     pub locations: Vec<Entry>,
 }
@@ -66,9 +78,39 @@ pub fn index(doc: &Document) -> Result<Index> {
             add(&mut characters, character(&element.text), scene);
         }
     }
+    let mut rows = Vec::with_capacity(doc.scenes.len());
     for scene in &doc.scenes {
-        add(&mut locations, location(&scene.heading), Some(&scene.id));
+        let place = location(&scene.heading);
+        add(&mut locations, place.clone(), Some(&scene.id));
+        let mut speakers: Vec<String> = Vec::new();
+        for element in scene.elements.iter().filter(|e| e.kind == ElementKind::Character) {
+            let name = character(&element.text);
+            if !name.is_empty() && !speakers.contains(&name) {
+                speakers.push(name);
+            }
+        }
+        rows.push(SceneRow {
+            id: scene.id.clone(),
+            heading: scene.heading.clone(),
+            location: place,
+            time: scene.heading.rsplit_once(" - ").map_or(String::new(), |(_, time)| time.trim().to_uppercase()),
+            characters: speakers,
+        });
     }
     let entries = |map: BTreeMap<String, Vec<String>>| map.into_iter().map(|(name, scenes)| Entry { name, scenes }).collect();
-    Ok(Index { characters: entries(characters), locations: entries(locations) })
+    Ok(Index { scenes: rows, characters: entries(characters), locations: entries(locations) })
+}
+
+/// The document with one scene moved `by` places (negative: earlier). Ids do not change; a move
+/// past either end stops there.
+pub fn move_scene(doc: &Document, scene_id: &str, by: i32) -> Result<Document> {
+    doc.validate()?;
+    let from = doc.scenes.iter().position(|s| s.id == scene_id).ok_or_else(|| crate::model::invalid(format!("unknown scene: {scene_id}")))?;
+    let step = usize::try_from(by.unsigned_abs()).unwrap_or(usize::MAX);
+    let to = if by < 0 { from.saturating_sub(step) } else { from.saturating_add(step).min(doc.scenes.len().saturating_sub(1)) };
+    let mut moved = doc.clone();
+    let scene = moved.scenes.remove(from);
+    moved.scenes.insert(to, scene);
+    moved.validate()?;
+    Ok(moved)
 }

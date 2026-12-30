@@ -211,3 +211,33 @@ def test_entity_id() -> None:
     assert entity_id("LOCATION", "KONYHA") == "L:KONYHA"
     long = entity_id("PROP", "A" * 200)
     assert len(long) == 80 and long != entity_id("PROP", "A" * 201)
+
+
+def test_scenes_are_listed_shown_and_moved(app: QApplication, tmp_path: Any) -> None:
+    host = Host()
+    panel = ScreenplayPanel(host)
+    source = tmp_path / "in.fountain"
+    source.write_text("INT. KONYHA - NAP\n\nÉVA\nSzia.\n\nEXT. KERT - ESTE\n\nPÉTER\nHelló.\n", encoding="utf-8")
+    panel.create_screenplay("s", "FEATURE", source)
+    scenes = panel.scenes
+
+    def cell(row: int, column: int) -> str:
+        item = scenes.table.item(row, column)
+        return "" if item is None else item.text()
+
+    wait(app, lambda: scenes.table.rowCount() == 2)
+    assert [cell(1, c) for c in range(4)] == ["EXT. KERT - ESTE", "KERT", "ESTE", "PÉTER"]
+
+    scenes.table.selectRow(1)
+    scenes.open_current()
+    assert panel.tabs.currentWidget() is panel.editor
+    assert panel.editor.textCursor().block().text() == "EXT. KERT - ESTE"
+
+    head = panel.head
+    scenes.up_button.click()
+    wait(app, lambda: panel.head == head + 1 and cell(0, 1) == "KERT")
+    assert panel.editor.toPlainText().index("KERT") < panel.editor.toPlainText().index("KONYHA")
+    assert scenes.current() == 0 and not scenes.up_button.isEnabled() and not panel.dirty
+    panel.editor.appendPlainText("\nVége.")
+    assert not scenes.down_button.isEnabled()
+    assert host.errors == []
