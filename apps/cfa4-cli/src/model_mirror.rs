@@ -64,6 +64,9 @@ fn to_new_model(rec: &ModelRecord) -> Result<NewModel, String> {
                 size_bytes: i64::try_from(a.size_bytes).map_err(|e| e.to_string())?,
                 precision: a.precision.clone(),
                 quantization: a.quantization.clone(),
+                role: None,
+                shard_no: None,
+                inspection: None,
             })
         })
         .collect::<Result<Vec<_>, String>>()?;

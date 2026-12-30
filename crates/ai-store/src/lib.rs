@@ -31,7 +31,7 @@ const MAX_ROUTE_BYTES: usize = 64 * 1024;
 /// At most this many rows come back from a list.
 const MAX_ROWS: i64 = 1_000;
 /// A model has at most this many files.
-const MAX_ARTIFACTS: usize = 64;
+const MAX_ARTIFACTS: usize = cfa4_ai_models::record::MAX_ARTIFACTS;
 /// A journalled step or audit event is at most this large (hostile input).
 const MAX_DOC_BYTES: usize = 1024 * 1024;
 
@@ -188,6 +188,30 @@ pub struct Artifact {
     pub size_bytes: i64,
     pub precision: Option<String>,
     pub quantization: Option<String>,
+    /// `weights`, `index`, `config`, `tokenizer`, `adapter` or `other_data`; `None` when not recorded.
+    #[serde(default)]
+    pub role: Option<String>,
+    /// The number of a shard, from 0.
+    #[serde(default)]
+    pub shard_no: Option<i32>,
+    /// What the inspection of the file read (at most 64 KiB), with its own schema version.
+    #[serde(default)]
+    pub inspection: Option<Value>,
+}
+
+/// What one model was made from (`ai.model_lineage`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Lineage {
+    /// The parent's model key; it stays when the parent is removed.
+    pub parent_key: String,
+    /// The package id of the parent (the manifest digest or the single file's hash).
+    pub parent_package: Option<String>,
+    /// `adapter_of`, `converted_from`, `merged_from` or `quantized_from`.
+    pub relation: String,
+    pub tool: String,
+    pub tool_version: String,
+    pub params: Value,
 }
 
 /// A model revision (the registry row; its files are `artifacts`).
@@ -383,7 +407,9 @@ const JOB_COLS: &str = "id::text AS id, task_id, capability, implementation, rou
      (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
 const MODEL_COLS: &str = "id::text AS id, model_key, family, revision, source_url, source_trust, source_status, license_weights, license_dataset, license_code, \
      license_dependencies, vram_mib, ram_mib, state, (extract(epoch from created_at) * 1000)::bigint AS created_ms, (extract(epoch from updated_at) * 1000)::bigint AS updated_ms";
-const ARTIFACT_COLS: &str = "sha256, file_name, format, size_bytes, precision, quantization";
+const ARTIFACT_COLS: &str = "sha256, file_name, format, size_bytes, precision, quantization, role, shard_no, inspection";
+const MAX_INSPECTION_BYTES: usize = 64 * 1024;
+const ROLES: [&str; 6] = ["weights", "index", "config", "tokenizer", "adapter", "other_data"];
 const STORE_COLS: &str = "id::text AS id, root, label, (extract(epoch from created_at) * 1000)::bigint AS created_ms";
 const ACCEPT_COLS: &str =
     "id::text AS id, implementation, weight_sha256, project_ref, (extract(epoch from accepted_at) * 1000)::bigint AS accepted_ms, commercial_warning";
@@ -464,6 +490,9 @@ fn artifact_from(id: &str, row: &Row) -> Result<Artifact, StoreError> {
         size_bytes: row.try_get("size_bytes").map_err(get)?,
         precision: row.try_get("precision").map_err(get)?,
         quantization: row.try_get("quantization").map_err(get)?,
+        role: row.try_get("role").map_err(get)?,
+        shard_no: row.try_get("shard_no").map_err(get)?,
+        inspection: row.try_get("inspection").map_err(get)?,
     })
 }
 
@@ -832,9 +861,27 @@ impl AiStore {
         if new.artifacts.is_empty() || new.artifacts.len() > MAX_ARTIFACTS {
             return Err(StoreError::Query { detail: format!("a model needs 1..={MAX_ARTIFACTS} files") });
         }
+        let mut names = std::collections::BTreeSet::new();
         for a in &new.artifacts {
             check_sha256("artifact sha256", &a.sha256)?;
             check_text("file name", &a.file_name, 1, 255)?;
+            if !cfa4_ai_models::manifest::is_safe_path(&a.file_name) {
+                return Err(StoreError::Query { detail: "a file name must be a safe relative path".into() });
+            }
+            if !names.insert(a.file_name.as_str()) {
+                return Err(StoreError::Query { detail: "a file is listed twice".into() });
+            }
+            if let Some(role) = &a.role {
+                one_of("role", role, &ROLES)?;
+            }
+            if a.shard_no.is_some_and(|n| n < 0) {
+                return Err(StoreError::Query { detail: "a shard number must not be negative".into() });
+            }
+            if let Some(doc) = &a.inspection
+                && serde_json::to_vec(doc).map_err(cfa4_store::ext::query_error)?.len() > MAX_INSPECTION_BYTES
+            {
+                return Err(StoreError::Query { detail: format!("an inspection is larger than {MAX_INSPECTION_BYTES} bytes") });
+            }
             one_of("format", &a.format, &FORMATS)?;
             if a.size_bytes <= 0 {
                 return Err(StoreError::Query { detail: "file size must be positive".into() });
@@ -887,9 +934,9 @@ impl AiStore {
         tx.execute("DELETE FROM ai.model_artifact WHERE model_id = $1::text::uuid", &[&model.model.id]).await.map_err(cfa4_store::ext::postgres_error)?;
         for a in &new.artifacts {
             tx.execute(
-                "INSERT INTO ai.model_artifact (model_id, sha256, file_name, format, size_bytes, precision, quantization) \
-                 VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7)",
-                &[&model.model.id, &a.sha256, &a.file_name, &a.format, &a.size_bytes, &a.precision, &a.quantization],
+                "INSERT INTO ai.model_artifact (model_id, sha256, file_name, format, size_bytes, precision, quantization, role, shard_no, inspection) \
+                 VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                &[&model.model.id, &a.sha256, &a.file_name, &a.format, &a.size_bytes, &a.precision, &a.quantization, &a.role, &a.shard_no, &a.inspection],
             )
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
@@ -994,6 +1041,63 @@ impl AiStore {
             .map_err(cfa4_store::ext::postgres_error)?;
         tx.commit().await.map_err(cfa4_store::ext::postgres_error)?;
         Ok(true)
+    }
+
+    /// Keep what a model was made from; the same parent and relation is written once. `false`:
+    /// unknown model.
+    pub async fn add_lineage(&self, key: &str, from: &Lineage) -> Result<bool, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        check_text("parent key", &from.parent_key, 1, MAX_MODEL_KEY)?;
+        if let Some(package) = &from.parent_package {
+            check_sha256("parent package", package)?;
+        }
+        one_of("relation", &from.relation, &["adapter_of", "converted_from", "merged_from", "quantized_from"])?;
+        check_text("tool", &from.tool, 0, 128)?;
+        check_text("tool version", &from.tool_version, 0, 128)?;
+        if serde_json::to_vec(&from.params).map_err(cfa4_store::ext::query_error)?.len() > MAX_INSPECTION_BYTES {
+            return Err(StoreError::Query { detail: format!("lineage parameters are larger than {MAX_INSPECTION_BYTES} bytes") });
+        }
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let known = client.query_opt("SELECT 1 FROM ai.model WHERE model_key = $1", &[&key]).await.map_err(cfa4_store::ext::postgres_error)?;
+        if known.is_none() {
+            return Ok(false);
+        }
+        client
+            .execute(
+                "INSERT INTO ai.model_lineage (model_id, parent_key, parent_package, relation, tool, tool_version, params) \
+                 SELECT id, $2, $3, $4, $5, $6, $7 FROM ai.model WHERE model_key = $1 ON CONFLICT (model_id, parent_key, relation) DO NOTHING",
+                &[&key, &from.parent_key, &from.parent_package, &from.relation, &from.tool, &from.tool_version, &from.params],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        Ok(true)
+    }
+
+    /// What a model was made from, oldest first (at most 1000).
+    pub async fn lineage(&self, key: &str) -> Result<Vec<Lineage>, StoreError> {
+        check_text("model key", key, 1, MAX_MODEL_KEY)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT l.parent_key, l.parent_package, l.relation, l.tool, l.tool_version, l.params FROM ai.model_lineage l \
+                 JOIN ai.model m ON m.id = l.model_id WHERE m.model_key = $1 ORDER BY l.id LIMIT $2",
+                &[&key, &MAX_ROWS],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        let get = cfa4_store::ext::postgres_error;
+        rows.iter()
+            .map(|r| {
+                Ok(Lineage {
+                    parent_key: r.try_get(0).map_err(get)?,
+                    parent_package: r.try_get(1).map_err(get)?,
+                    relation: r.try_get(2).map_err(get)?,
+                    tool: r.try_get(3).map_err(get)?,
+                    tool_version: r.try_get(4).map_err(get)?,
+                    params: r.try_get(5).map_err(get)?,
+                })
+            })
+            .collect()
     }
 
     /// Keep what one check of a model's file found. `false`: unknown model.
