@@ -139,3 +139,25 @@ fn a_huge_sparse_file_is_judged_from_its_header() {
     assert_eq!((r.verdict, r.data_bytes, r.parameter_count), (Verdict::Clean, DATA, DATA), "{:?}", r.findings);
     eprintln!("100 GiB sparse file inspected in {:?}", started.elapsed());
 }
+
+#[test]
+fn code_in_metadata_is_suspicious_even_behind_the_report_bounds() {
+    for metadata in [r#""_target_":"os.system""#, r#""config":"{\"_target_\":\"x\"}""#, r#""a":"import os""#] {
+        let header = format!(r#"{{"__metadata__":{{{metadata}}}}}"#);
+        let r = report(&header, 0);
+        assert_eq!(r.verdict, Verdict::Suspicious, "{header} {:?}", r.findings);
+    }
+    let long = format!(r#"{{"__metadata__":{{"a":"{} eval(x)"}}}}"#, "x".repeat(1000));
+    assert_eq!(report(&long, 0).verdict, Verdict::Suspicious);
+}
+
+#[test]
+fn tensor_names_come_only_from_a_sound_header() {
+    let header = one("F32", "[1]", 0, 4);
+    let file = bytes(&header, 4);
+    let (r, names) = inspect_tensors(file.as_slice(), file.len() as u64, Limits::default()).unwrap();
+    assert_eq!((r.verdict, names.len()), (Verdict::Clean, 1));
+    let file = bytes(&header, 8);
+    let (r, names) = inspect_tensors(file.as_slice(), file.len() as u64, Limits::default()).unwrap();
+    assert_eq!((r.verdict, names.len()), (Verdict::Error, 0));
+}

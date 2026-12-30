@@ -33,8 +33,11 @@ pub mod record;
 pub mod relocate;
 pub mod run_approval;
 pub mod safetensors;
+pub mod shards;
 pub mod state;
 pub mod suggest;
+pub mod support;
+mod template;
 
 pub use acceptance::{Acceptance, Acceptances, Scope};
 pub use audio::{
@@ -50,7 +53,7 @@ pub use hash::{Sha256Hex, sha256_file, sha256_reader};
 pub use import::{Finding, ImportOutcome, Refusal, ScanOutcome, ScanOverride, Scanner, Severity, Verification, import_staged};
 pub use license::{LicenseInfo, LicensePart, LicenseText};
 pub use location::{Promoted, StoreLocation, Stores};
-pub use manifest::{FileKind, ManifestFile, ModelManifest};
+pub use manifest::{FileKind, FileRole, ManifestFile, ModelManifest};
 pub use modelscan::{Confinement, ModelscanRunner, parse_report};
 pub use record::{Artifact, ModelId, ModelRecord, Revision, Source};
 pub use relocate::{Moved, move_all, move_model};
@@ -58,3 +61,4 @@ pub use run_approval::{RunApproval, RunApprovals};
 pub use safetensors::SafetensorsReport;
 pub use state::{ModelState, SourceStatus, SourceTrust};
 pub use suggest::{Card, Suggestion, suggest};
+pub use support::{Disposition, LeftOut, SupportReport};
