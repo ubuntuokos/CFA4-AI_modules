@@ -60,7 +60,9 @@ class ScanResult:
 
 # The same relative place in a checkout (<root>/python/...) and in the package (/usr/lib/cfa4/python/...), so the
 # command a user is told to run exists in both.
-INSTALLER = Path(__file__).resolve().parents[3] / "scripts" / "dev" / "install-skillspector.sh"
+_ROOT = Path(__file__).resolve().parents[3]  # the checkout, or <prefix>/lib/cfa4 when installed
+_PACKAGED = _ROOT / "skills" / "install-scanner"
+INSTALLER = _PACKAGED if _PACKAGED.is_file() else _ROOT / "scripts" / "dev" / "install-skillspector.sh"
 
 
 def tool_home() -> Path:
