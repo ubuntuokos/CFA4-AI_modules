@@ -5410,3 +5410,4 @@ skills.install	Removed the skill {name} from {target}.	已从 {target} 删除技
 	The model was chosen for {capability}.	已为 {capability} 选择该模型。
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 不提供任何用于生成未成年人色情图像、对真实人物进行脱衣处理或未经同意制作私密深度伪造内容的模型、预设或工作流。真实人物的声音或肖像只能在其同意后复制。
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 无法检查你导入文件的权重，也不会过滤本地模型生成的内容。使用方式和许可条款由你负责。
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	技能是不受信任的文本和代码。CFA4 绝不会运行它。这一决定完全由你做出，并会写入审计日志。

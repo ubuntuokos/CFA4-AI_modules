@@ -5492,3 +5492,4 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	A CFA4 nem tudja megvizsgálni az általad importált fájl súlyait, és nem szűri, amit egy helyi modell előállít. A használatért és a licencfeltételek betartásáért te felelsz.
 	Original file	Eredeti fájl
 	The file already exists.	A fájl már létezik.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	A skill nem megbízható szöveg és kód. A CFA4 soha nem futtatja. Ez a döntés kizárólag a tiéd, és bekerül a naplóba.
