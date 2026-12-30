@@ -5415,6 +5415,10 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Lyrics:	歌詞：
 	Story	故事
 	Open…	開啟…
+	Three-act structure	三幕式結構
+	Act I: Setup	第一幕：鋪陳
+	Act II: Confrontation	第二幕：衝突
+	Act III: Resolution	第三幕：結局
 	Add…	新增…
 	Conversion failed: {why}	轉換失敗:{why}
 	Converted {count} tensors. Check the fields, then install the result.	已轉換 {count} 個張量。請檢查各欄位,然後安裝結果。

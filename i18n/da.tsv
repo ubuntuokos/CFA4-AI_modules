@@ -5418,6 +5418,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	Lyrics:	Sangtekst:
 	Story	Historie
 	Open…	Åbn…
+	Three-act structure	Treaktsstruktur
+	Act I: Setup	1. akt: optakt
+	Act II: Confrontation	2. akt: konfrontation
+	Act III: Resolution	3. akt: forløsning
 	Add…	Tilføj…
 	Conversion failed: {why}	Konverteringen mislykkedes: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} tensorer konverteret. Kontrollér felterne, og installér derefter resultatet.

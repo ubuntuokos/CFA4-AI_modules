@@ -5427,6 +5427,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Lyrics:	Lirik:
 	Story	Cerita
 	Open…	Buka…
+	Three-act structure	Struktur tiga babak
+	Act I: Setup	Babak I: Pengenalan
+	Act II: Confrontation	Babak II: Konfrontasi
+	Act III: Resolution	Babak III: Penyelesaian
 	Add…	Tambah…
 	Conversion failed: {why}	Konversi gagal: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} tensor dikonversi. Periksa kolom, lalu pasang hasilnya.

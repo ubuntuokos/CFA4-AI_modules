@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...i18n import tr
+from ...i18n import N_, tr
 from . import program
 from .development import StoryTab
 from .entities import EntityTab
@@ -172,6 +172,10 @@ def write_pdf(path: str, text: str) -> None:
         raise OSError(file.errorString())
 
 
+# plan 29.2, new project: an empty screenplay or one that starts from a story outline
+TEMPLATES: dict[str, tuple[str, ...]] = {"": (), "three_act": (N_("Act I: Setup"), N_("Act II: Confrontation"), N_("Act III: Resolution"))}
+
+
 class NewScreenplayDialog(QDialog):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -184,6 +188,10 @@ class NewScreenplayDialog(QDialog):
         self.profile.setObjectName("studio.screenplay.dialog.profile")
         self.language = language_box("")
         self.language.setObjectName("studio.screenplay.dialog.language")
+        self.template = QComboBox()
+        self.template.setObjectName("studio.screenplay.dialog.template")
+        self.template.addItem(tr("Empty screenplay"), "")
+        self.template.addItem(tr("Three-act structure"), "three_act")
         self.source = QLineEdit()
         self.source.setObjectName("studio.screenplay.dialog.source")
         self.source.setPlaceholderText(tr("Empty screenplay"))
@@ -202,6 +210,7 @@ class NewScreenplayDialog(QDialog):
         form.addRow(tr("Name"), self.name)
         form.addRow(tr("Type"), self.profile)
         form.addRow(tr("Language"), self.language)
+        form.addRow(tr("Template"), self.template)
         form.addRow(tr("Import file"), row)
         form.addRow(buttons)
 
@@ -664,9 +673,10 @@ class ScreenplayPanel(QWidget):
             str(dialog.profile.currentData()),
             Path(source) if source else None,
             str(dialog.language.currentData()),
+            str(dialog.template.currentData()),
         )
 
-    def create_screenplay(self, name: str, profile: str, source: Path | None = None, language: str = "") -> None:
+    def create_screenplay(self, name: str, profile: str, source: Path | None = None, language: str = "", template: str = "") -> None:
         new_id = story_id(name)
         args = ["--story-id", new_id, "--profile", profile]
         if language:
@@ -693,10 +703,14 @@ class ScreenplayPanel(QWidget):
 
         def converted(reply: dict[str, Any]) -> None:
             doc = reply["document"]
-            if doc.get("title_lines"):
+            acts = TEMPLATES.get(template, ())
+            if doc.get("title_lines") and not acts:
                 stored(reply)
                 return
-            doc["title_lines"] = ["Title: " + " ".join(name.split())]
+            if not doc.get("title_lines"):
+                doc["title_lines"] = ["Title: " + " ".join(name.split())]
+            if acts:
+                doc["development"] = {"notes": [{"kind": "ACT", "title": tr(act), "text": ""} for act in acts]}
             self._convert(["check"], json.dumps(doc), stored)
 
         self._convert(args, stdin, converted)

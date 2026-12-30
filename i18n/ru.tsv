@@ -5402,6 +5402,10 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Lyrics:	Текст песни:
 	Story	История
 	Open…	Открыть…
+	Three-act structure	Трёхактная структура
+	Act I: Setup	Акт I: завязка
+	Act II: Confrontation	Акт II: противостояние
+	Act III: Resolution	Акт III: развязка
 	Add…	Добавить…
 	Conversion failed: {why}	Преобразование не удалось: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Преобразовано тензоров: {count}. Проверьте поля, затем установите результат.

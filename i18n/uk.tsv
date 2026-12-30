@@ -5402,6 +5402,10 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Lyrics:	Текст пісні:
 	Story	Історія
 	Open…	Відкрити…
+	Three-act structure	Триактна структура
+	Act I: Setup	Дія I: зав’язка
+	Act II: Confrontation	Дія II: протистояння
+	Act III: Resolution	Дія III: розв’язка
 	Add…	Додати…
 	Conversion failed: {why}	Перетворення не вдалося: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Перетворено тензорів: {count}. Перевірте поля, потім установіть результат.

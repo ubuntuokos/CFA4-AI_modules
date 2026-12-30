@@ -5416,6 +5416,10 @@ skills.install	Removed the skill {name} from {target}.	Usunięto skill {name} z 
 	Lyrics:	Tekst piosenki:
 	Story	Historia
 	Open…	Otwórz…
+	Three-act structure	Struktura trzyaktowa
+	Act I: Setup	Akt I: ekspozycja
+	Act II: Confrontation	Akt II: konfrontacja
+	Act III: Resolution	Akt III: rozwiązanie
 	Add…	Dodaj…
 	Conversion failed: {why}	Konwersja nie powiodła się: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Przekonwertowano tensory: {count}. Sprawdź pola, a potem zainstaluj wynik.

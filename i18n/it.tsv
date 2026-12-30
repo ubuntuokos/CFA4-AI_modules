@@ -5419,6 +5419,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} rimossa da {
 	Lyrics:	Testo:
 	Story	Storia
 	Open…	Apri…
+	Three-act structure	Struttura in tre atti
+	Act I: Setup	Atto I: impostazione
+	Act II: Confrontation	Atto II: confronto
+	Act III: Resolution	Atto III: risoluzione
 	Add…	Aggiungi…
 	Conversion failed: {why}	Conversione non riuscita: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Convertiti {count} tensori. Controlla i campi, poi installa il risultato.

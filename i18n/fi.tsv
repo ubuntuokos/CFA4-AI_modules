@@ -5418,6 +5418,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Lyrics:	Sanat:
 	Story	Tarina
 	Open…	Avaa…
+	Three-act structure	Kolmen näytöksen rakenne
+	Act I: Setup	I näytös: asetelma
+	Act II: Confrontation	II näytös: yhteenotto
+	Act III: Resolution	III näytös: ratkaisu
 	Add…	Lisää…
 	Conversion failed: {why}	Muunnos epäonnistui: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} tensoria muunnettu. Tarkista kentät ja asenna sitten tulos.

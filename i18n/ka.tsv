@@ -5419,6 +5419,10 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Lyrics:	ტექსტი:
 	Story	ისტორია
 	Open…	გახსნა…
+	Three-act structure	სამმოქმედებიანი სტრუქტურა
+	Act I: Setup	I მოქმედება: შესავალი
+	Act II: Confrontation	II მოქმედება: დაპირისპირება
+	Act III: Resolution	III მოქმედება: გადაწყვეტა
 	Add…	დამატება…
 	Conversion failed: {why}	გარდაქმნა ვერ მოხერხდა: {why}
 	Converted {count} tensors. Check the fields, then install the result.	გარდაიქმნა {count} ტენზორი. შეამოწმე ველები, შემდეგ დააინსტალირე შედეგი.

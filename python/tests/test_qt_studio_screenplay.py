@@ -169,6 +169,20 @@ def test_typed_text_is_saved_automatically(app: QApplication) -> None:
     assert not panel.dirty and host.errors == []
 
 
+def test_a_template_starts_with_a_story_outline(app: QApplication) -> None:
+    host = Host()
+    panel = ScreenplayPanel(host)
+    panel.create_screenplay("t", "FEATURE", template="three_act")
+    wait(app, lambda: panel.doc is not None)
+    assert panel.doc is not None
+    assert [(n["kind"], n["title"]) for n in panel.doc["development"]["notes"]] == [
+        ("ACT", "Act I: Setup"),
+        ("ACT", "Act II: Confrontation"),
+        ("ACT", "Act III: Resolution"),
+    ]
+    assert host.errors == []
+
+
 def test_refused_save_keeps_the_text(app: QApplication) -> None:
     host = Host()
     panel = ScreenplayPanel(host)
