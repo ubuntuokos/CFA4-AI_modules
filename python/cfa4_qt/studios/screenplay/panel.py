@@ -38,6 +38,7 @@ from ...i18n import tr
 from . import program
 from .entities import EntityTab
 from .history import HistoryDialog
+from .links import links
 from .scenes import SceneTab
 
 MAX_SOURCE_BYTES = 5 * 1024 * 1024  # cfa4-screenplay's own limit
@@ -446,6 +447,9 @@ class ScreenplayPanel(QWidget):
 
         def indexed(found: dict[str, Any]) -> None:
             self.scenes.set_scenes(found.get("scenes") or [])
+            of_characters, of_locations = links(found.get("scenes") or [])
+            self.entities["CHARACTER"].set_links(of_characters)
+            self.entities["LOCATION"].set_links(of_locations)
 
             def listed(result: dict[str, Any]) -> None:
                 rows = result.get("entities") or []
