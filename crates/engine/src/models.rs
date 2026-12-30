@@ -131,6 +131,8 @@ pub trait ModelJournal: Send + Sync {
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str);
     /// A file is now in the store at `root` as well.
     fn copied(&self, _sha256: &str, _root: &str) {}
+    /// The model `key` was made from the file `source_sha256` by the converter.
+    fn converted(&self, _key: &str, _source_sha256: &str, _tool_version: &str) {}
     /// The model `key` was deleted from the store at `root`, together with these files.
     fn removed(&self, _key: &str, _deleted: &[String], _root: &str) {}
     /// The models the database records (not the removed ones).

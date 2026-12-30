@@ -16,8 +16,8 @@ use std::sync::{Arc, Mutex};
 use cfa4_ai_models::manifest::ManifestFile;
 use cfa4_ai_models::package::{self, PackageOutcome, PackageReport, Preview};
 use cfa4_ai_models::{
-    Acceptances, Artifact, FileKind, ImportOutcome, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Scanner, Sha256Hex,
-    Source, SourceStatus, SourceTrust, StoreLocation, import_staged, sha256_file,
+    Acceptances, Artifact, FileKind, ImportOutcome, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Refusal, Revision, Scanner,
+    Sha256Hex, Source, SourceStatus, SourceTrust, StoreLocation, import_staged, sha256_file,
 };
 use serde_json::{Value, json};
 
@@ -32,7 +32,7 @@ const MAX_CHECK_TEXT: usize = 1024;
 const CHUNK: usize = 1 << 20;
 
 /// What the caller stated; size, hash and format are filled in from the file.
-struct Request {
+pub(crate) struct Request {
     source_file: PathBuf,
     size: u64,
     /// The extension of the user's file: format detection needs it for ONNX.
@@ -40,6 +40,12 @@ struct Request {
     record: ModelRecord,
     expected: Option<Sha256Hex>,
     project: Option<String>,
+}
+
+impl Request {
+    pub(crate) fn model_id(&self) -> &str {
+        self.record.id.as_str()
+    }
 }
 
 fn extension_of(path: &Path) -> Option<String> {
@@ -92,7 +98,7 @@ fn source_path(p: &Value) -> Result<PathBuf> {
 }
 
 /// Every mandatory field is checked here, before anything is written.
-fn request(p: &Value) -> Result<Request> {
+pub(crate) fn request(p: &Value) -> Result<Request> {
     let source_file = source_path(p)?;
     // `metadata` first: opening a pipe or a device could block or never end.
     let meta = fs::metadata(&source_file).map_err(|e| bad(C, format!("the file cannot be read: {e}")))?;
@@ -201,7 +207,7 @@ fn checks(rec: &ModelRecord, expected: Option<&Sha256Hex>, format_passed: bool, 
 }
 
 /// The whole import, off the session: copy, measure, check, record.
-fn run(
+pub(crate) fn run(
     mut req: Request,
     store: &StoreLocation,
     acceptances: &Acceptances,
@@ -239,6 +245,9 @@ fn run(
             let what = findings.iter().map(|f| f.description.as_str()).collect::<Vec<_>>().join("; ");
             ("quarantined", what, ModelState::Quarantined)
         }
+        ImportOutcome::Refused { reason: Refusal::NeedsConversion, .. } => {
+            return Ok(result(&req.record, "refused", "NeedsConversion: pickle weights are converted to safetensors first (models.convert)".to_owned()));
+        }
         ImportOutcome::Refused { reason, .. } => return Ok(result(&req.record, "refused", format!("{reason:?}"))),
     };
     if let Some(j) = journal {
@@ -267,7 +276,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Runs the import now (`wait`) or as a background job that `jobs.list` shows and `jobs.cancel` stops.
-fn start(
+pub(crate) fn start(
     s: &mut Session,
     model: String,
     wait: bool,

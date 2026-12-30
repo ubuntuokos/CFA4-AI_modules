@@ -26,6 +26,7 @@ enum Change {
     Verified(String, Vec<ModelCheck>),
     Copied(String, String),
     Removed(String, Vec<String>, String),
+    Converted(String, String, String),
     List(Sender<Result<Vec<InstalledModel>, String>>),
     ForCapability(String, Sender<Result<Vec<InstalledModel>, String>>),
     Events(String, Sender<Result<Vec<ModelEventRow>, String>>),
@@ -176,6 +177,17 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
                 ai.clear_placement(&sha, &store).await.map_err(db)?;
             }
         }
+        Change::Converted(key, source_sha256, tool_version) => {
+            let from = cfa4_ai_store::Lineage {
+                parent_key: format!("sha256:{source_sha256}"),
+                parent_package: Some(source_sha256),
+                relation: "converted_from".to_owned(),
+                tool: "cfa4 pickle converter (torch)".to_owned(),
+                tool_version,
+                params: serde_json::json!({}),
+            };
+            ai.add_lineage(&key, &from).await.map_err(db)?;
+        }
         Change::List(answer) => {
             let _ = answer.send(list_models(ai).await);
         }
@@ -299,6 +311,9 @@ impl ModelJournal for ModelMirror {
         self.write(Change::Labelled(model.to_owned(), revision.to_owned(), label.clone()));
     }
 
+    fn converted(&self, key: &str, source_sha256: &str, tool_version: &str) {
+        self.write(Change::Converted(key.to_owned(), source_sha256.to_owned(), tool_version.to_owned()));
+    }
     fn copied(&self, sha256: &str, root: &str) {
         self.write(Change::Copied(sha256.to_owned(), root.to_owned()));
     }
