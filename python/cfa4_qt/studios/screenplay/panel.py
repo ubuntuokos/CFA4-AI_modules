@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QIODevice, QMarginsF, QPointF, QSaveFile
+from PySide6.QtCore import QIODevice, QMarginsF, QPointF, QSaveFile, QTimer
 from PySide6.QtGui import QFontDatabase, QFontMetricsF, QPageLayout, QPageSize, QPainter, QPdfWriter, QTextCursor
 from PySide6.QtWidgets import (
     QComboBox,
@@ -212,6 +212,8 @@ class NewScreenplayDialog(QDialog):
 
 
 class ScreenplayPanel(QWidget):
+    AUTOSAVE_MS = 30_000  # after the last keystroke
+
     def __init__(self, host: Any) -> None:
         super().__init__()
         self._host = host
@@ -221,6 +223,7 @@ class ScreenplayPanel(QWidget):
         self.doc: dict[str, Any] | None = None
         self.content_hash = ""
         self._saved_text = ""
+        self._saving = -1  # the selection a save is running for
         self._generation = 0  # replies for an earlier selection are dropped
         self._loaded_list = False
         self.history_dialog: HistoryDialog | None = None
@@ -245,6 +248,11 @@ class ScreenplayPanel(QWidget):
         self.editor.setObjectName("studio.screenplay.text")
         self.editor.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.editor.textChanged.connect(self._update_buttons)
+        self.autosave_timer = QTimer(self)
+        self.autosave_timer.setSingleShot(True)
+        self.autosave_timer.setInterval(self.AUTOSAVE_MS)
+        self.autosave_timer.timeout.connect(self.autosave)
+        self.editor.textChanged.connect(lambda: self.autosave_timer.start())
         self.status = QLabel()
         self.status.setObjectName("studio.screenplay.status")
         self.status.setWordWrap(True)
@@ -344,6 +352,7 @@ class ScreenplayPanel(QWidget):
         done: Callable[[dict[str, Any]], None],
         *,
         any_selection: bool = False,
+        on_fail: Callable[[], None] | None = None,
     ) -> None:
         """``any_selection``: the reply is used even if another screenplay was opened meanwhile."""
         generation = None if any_selection else self._generation
@@ -353,6 +362,8 @@ class ScreenplayPanel(QWidget):
                 done(result)
 
         def failed(message: str) -> None:
+            if on_fail is not None:
+                on_fail()
             if generation in (None, self._generation):
                 self._show(message, error=True)
 
@@ -364,6 +375,8 @@ class ScreenplayPanel(QWidget):
         stdin: str,
         done: Callable[[dict[str, Any]], None],
         allow_loss: bool = False,
+        on_fail: Callable[[], None] | None = None,
+        ask: bool = True,
     ) -> None:
         """Run the program; a lossy conversion is repeated only if the user agrees."""
         generation = self._generation
@@ -376,10 +389,17 @@ class ScreenplayPanel(QWidget):
             if generation != self._generation:
                 return
             if code == "FIDELITY" and not allow_loss:
-                if self._confirm_losses(losses):
-                    self._convert(args, stdin, done, allow_loss=True)
-                return
-            self._show(message, error=True)
+                if not ask:
+                    message = tr("Not saved automatically: use Save to review what would be lost.")
+                elif self._confirm_losses(losses):
+                    self._convert(args, stdin, done, allow_loss=True, on_fail=on_fail)
+                    return
+                else:
+                    message = ""
+            if on_fail is not None:
+                on_fail()
+            if message:
+                self._show(message, error=ask)
 
         program.run(self, [*args, *(["--allow-loss"] if allow_loss else [])], stdin, reply, failed)
 
@@ -673,9 +693,14 @@ class ScreenplayPanel(QWidget):
 
         self._convert(args, stdin, converted)
 
-    def save(self) -> None:
-        if not self.dirty:
+    def autosave(self) -> None:
+        """Save what was typed, without ever opening a dialog."""
+        self.save(ask=False)
+
+    def save(self, ask: bool = True) -> None:
+        if not self.dirty or self._saving == self._generation:
             return
+        self._saving = self._generation
         text = self.editor.toPlainText()
         head, branch = self.head, self.branch
 
@@ -684,6 +709,7 @@ class ScreenplayPanel(QWidget):
                 self.doc, self.content_hash = reply["document"], str(reply["contentHash"])
                 self.head = int(result.get("revision", head + 1))
                 self._saved_text = text
+                self._saving = -1
                 self._update_buttons()
                 self._show(tr("Revision {number}").replace("{number}", str(self.head)))
                 self._index()
@@ -695,9 +721,13 @@ class ScreenplayPanel(QWidget):
                 "doc": reply["document"],
                 "contentHash": reply["contentHash"],
             }
-            self._call("story.revision.save", params, saved)
+            self._call("story.revision.save", params, saved, on_fail=done)
 
-        self._convert(["revise"], json.dumps({"base": self.doc, "fountain": text}), revised)
+        def done() -> None:
+            self._saving = -1
+
+        request = json.dumps({"base": self.doc, "fountain": text})
+        self._convert(["revise"], request, revised, on_fail=done, ask=ask)
 
     def new_branch(self) -> None:
         if self.doc is None or self.dirty:
