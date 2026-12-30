@@ -163,6 +163,8 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    assert_eq!(count(&store, tables).await, 23);
+    assert_eq!(store.rollback("ai").await.expect("down to v10"), Some(11));
     assert_eq!(count(&store, tables).await, 22);
     assert_eq!(store.rollback("ai").await.expect("down to v9"), Some(10));
     assert_eq!(count(&store, tables).await, 20);
@@ -196,10 +198,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 7),
             ("ai".to_owned(), 8),
             ("ai".to_owned(), 9),
-            ("ai".to_owned(), 10)
+            ("ai".to_owned(), 10),
+            ("ai".to_owned(), 11)
         ]
     );
-    assert_eq!(count(&store, tables).await, 22);
+    assert_eq!(count(&store, tables).await, 23);
 }
 
 #[tokio::test]
@@ -1020,4 +1023,180 @@ async fn discovered_runtimes_are_recorded_once_and_never_selectable() {
     assert_eq!(matrix.len(), 1);
     assert_eq!(matrix[0].status, TechnologyStatus::Discovered);
     assert!(!matrix[0].is_auto_selectable());
+}
+
+fn cache_key_input() -> EngineCacheKeyInput {
+    EngineCacheKeyInput {
+        model_sha256: "a".repeat(64),
+        provider_id: "onnx-migraphx".into(),
+        runtime_version: "1.23.0".into(),
+        compiler_version: "7.1".into(),
+        driver_version: "6.8".into(),
+        device_arch: "gfx1100".into(),
+        opset: "21".into(),
+        input_shapes: vec!["1x3x224x224".into()],
+        precision: "fp16".into(),
+        profile: "balanced".into(),
+        options: std::collections::BTreeMap::from([("level".into(), "3".into()), ("fast".into(), "1".into())]),
+    }
+}
+
+fn cache_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("cfa4-engine-cache-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    dir
+}
+
+fn cache_entry(key: &str, path: &std::path::Path, bytes: &[u8]) -> NewEngineCacheEntry {
+    let (hash, _) = cfa4_ai_models::sha256_reader(bytes).expect("hash");
+    NewEngineCacheEntry {
+        key_sha256: key.into(),
+        model_id: "m1".into(),
+        provider_id: "onnx-migraphx".into(),
+        device_arch: "gfx1100".into(),
+        runtime_version: "1.23.0".into(),
+        compiler_version: "7.1".into(),
+        driver_version: "6.8".into(),
+        precision: "fp16".into(),
+        profile: "balanced".into(),
+        artifact_path: path.to_string_lossy().into_owned(),
+        artifact_sha256: hash.as_str().into(),
+        size_bytes: i64::try_from(bytes.len()).expect("len"),
+        compile_ms: 1200,
+    }
+}
+
+#[test]
+fn the_cache_key_covers_every_input_and_ignores_the_option_order() {
+    let base = cache_key_input();
+    let key = base.key();
+    assert_eq!(key.len(), 64);
+    let mut reordered = base.clone();
+    reordered.options = std::collections::BTreeMap::from([("fast".into(), "1".into()), ("level".into(), "3".into())]);
+    assert_eq!(reordered.key(), key, "option order is not part of the key");
+    let changes: [fn(&mut EngineCacheKeyInput); 9] = [
+        |i| i.model_sha256 = "b".repeat(64),
+        |i| i.provider_id = "onnx-tensorrt".into(),
+        |i| i.runtime_version = "1.24.0".into(),
+        |i| i.compiler_version = "7.2".into(),
+        |i| i.driver_version = "6.9".into(),
+        |i| i.device_arch = "gfx1030".into(),
+        |i| i.precision = "fp32".into(),
+        |i| i.input_shapes = vec!["1x3x256x256".into()],
+        |i| {
+            i.options.insert("level".into(), "2".into());
+        },
+    ];
+    for change in changes {
+        let mut other = base.clone();
+        change(&mut other);
+        assert_ne!(other.key(), key);
+    }
+    let mut slid = base.clone();
+    slid.profile = "balance".into();
+    slid.precision = "fp16d".into();
+    let mut plain = base.clone();
+    plain.profile = "dbalance".into();
+    plain.precision = "fp16".into();
+    assert_ne!(slid.key(), plain.key(), "a value cannot slide into its neighbour");
+}
+
+#[test]
+fn a_damaged_foreign_or_linked_cache_file_is_never_loaded() {
+    let root = cache_dir("verify");
+    let key = cache_key_input().key();
+    let dir = prepare_engine_cache_dir(&root, "amd", &key).expect("dir");
+    let mode = std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&dir).expect("meta").permissions());
+    assert_eq!(mode & 0o777, 0o700);
+    assert!(prepare_engine_cache_dir(&root, "../x", &key).is_err());
+    assert!(prepare_engine_cache_dir(&root, "amd", "nothex").is_err());
+    let file = dir.join("model.engine");
+    std::fs::write(&file, b"compiled").expect("write");
+    let entry = |path: &std::path::Path, bytes: &[u8]| {
+        let new = cache_entry(&key, path, bytes);
+        EngineCacheEntry {
+            key_sha256: new.key_sha256,
+            model_id: new.model_id,
+            provider_id: new.provider_id,
+            device_arch: new.device_arch,
+            runtime_version: new.runtime_version,
+            compiler_version: new.compiler_version,
+            driver_version: new.driver_version,
+            precision: new.precision,
+            profile: new.profile,
+            artifact_path: new.artifact_path,
+            artifact_sha256: new.artifact_sha256,
+            size_bytes: new.size_bytes,
+            compile_ms: new.compile_ms,
+            created_ms: 0,
+            last_used_ms: 0,
+            state: "ready".into(),
+        }
+    };
+    assert_eq!(verify_engine_artifact(&root, &entry(&file, b"compiled")), Ok(()));
+    std::fs::write(&file, b"tampered").expect("damage");
+    assert!(verify_engine_artifact(&root, &entry(&file, b"compiled")).is_err(), "another content with the same size");
+    std::fs::write(&file, b"short").expect("damage");
+    assert!(verify_engine_artifact(&root, &entry(&file, b"compiled")).is_err(), "another size");
+    std::fs::remove_file(&file).expect("remove");
+    assert!(verify_engine_artifact(&root, &entry(&file, b"compiled")).is_err(), "missing file");
+    let outside = cache_dir("outside");
+    let foreign = outside.join("foreign.engine");
+    std::fs::write(&foreign, b"compiled").expect("write");
+    assert!(verify_engine_artifact(&root, &entry(&foreign, b"compiled")).is_err(), "a file outside the cache root");
+    std::os::unix::fs::symlink(&foreign, &file).expect("link");
+    assert!(verify_engine_artifact(&root, &entry(&file, b"compiled")).is_err(), "a link into the cache");
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&outside);
+}
+
+#[tokio::test]
+async fn the_engine_cache_keeps_one_ready_entry_per_key_and_evicts_the_oldest_first() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let root = cache_dir("rows");
+    let key_a = "a".repeat(64);
+    let key_b = "b".repeat(64);
+    let key_c = "c".repeat(64);
+    let path = root.join("x.engine");
+    assert!(ai.use_engine_cache(&key_a).await.expect("miss").is_none());
+    let first = ai.put_engine_cache(&cache_entry(&key_a, &path, b"one")).await.expect("put");
+    assert_eq!((first.state.as_str(), first.size_bytes), ("ready", 3));
+    // a concurrent second compile of the same key loses: the first row stays as it is
+    let mut second = cache_entry(&key_a, &path, b"other-bytes");
+    second.compile_ms = 9;
+    let kept = ai.put_engine_cache(&second).await.expect("second put");
+    assert_eq!((kept.artifact_sha256.as_str(), kept.compile_ms), (first.artifact_sha256.as_str(), 1200));
+    ai.put_engine_cache(&cache_entry(&key_b, &path, b"twotwo")).await.expect("b");
+    ai.put_engine_cache(&cache_entry(&key_c, &path, b"333")).await.expect("c");
+    assert_eq!(ai.engine_cache_total_bytes().await.expect("total"), 12);
+    assert!(ai.put_engine_cache(&cache_entry("short", &path, b"x")).await.is_err());
+    // the use of `a` makes `b` the oldest
+    ai.use_engine_cache(&key_a).await.expect("use").expect("ready");
+    let removed = ai.evict_engine_cache(9).await.expect("evict");
+    assert_eq!(removed.iter().map(|e| e.key_sha256.as_str()).collect::<Vec<_>>(), [key_b.as_str()]);
+    assert_eq!(ai.engine_cache_total_bytes().await.expect("total"), 6);
+    assert!(ai.evict_engine_cache(DEFAULT_ENGINE_CACHE_LIMIT_BYTES).await.expect("nothing to do").is_empty());
+    // an invalid entry is never used again, leaves first, and its key can be compiled again
+    assert!(ai.invalidate_engine_cache(&key_a).await.expect("invalidate"));
+    assert!(ai.use_engine_cache(&key_a).await.expect("use").is_none());
+    let removed = ai.evict_engine_cache(DEFAULT_ENGINE_CACHE_LIMIT_BYTES).await.expect("evict invalid");
+    assert_eq!(removed.len(), 1);
+    assert_eq!(removed[0].key_sha256, key_a);
+    ai.put_engine_cache(&cache_entry(&key_a, &path, b"again")).await.expect("recompile");
+    assert!(ai.invalidate_engine_cache(&key_c).await.expect("invalidate"));
+    let replaced = ai.put_engine_cache(&cache_entry(&key_c, &path, b"new-c")).await.expect("replace invalid");
+    assert_eq!((replaced.state.as_str(), replaced.size_bytes), ("ready", 5));
+    assert!(ai.delete_engine_cache(&key_c).await.expect("delete"));
+    assert!(!ai.delete_engine_cache(&key_c).await.expect("again"));
+    assert_eq!(ai.engine_cache_entries().await.expect("list").len(), 1);
+    // two compiles of one new key finishing together leave one row, and both callers see the same winner
+    let key_d = "d".repeat(64);
+    let (entry_left, entry_right) = (cache_entry(&key_d, &path, b"left"), cache_entry(&key_d, &path, b"right"));
+    let (left, right) = tokio::join!(ai.put_engine_cache(&entry_left), ai.put_engine_cache(&entry_right));
+    let (left, right) = (left.expect("left"), right.expect("right"));
+    assert_eq!(left.artifact_sha256, right.artifact_sha256);
+    assert_eq!(ai.engine_cache_entries().await.expect("list").len(), 2);
+    let _ = std::fs::remove_dir_all(&root);
 }

@@ -39,6 +39,8 @@ pub enum RunError {
     Conflict(String),
     #[error("step {step} attempt {attempt} does not take a result: {reason}")]
     OutputRefused { step: String, attempt: u32, reason: &'static str },
+    #[error("refused: {0}")]
+    Refused(&'static str),
     #[error("stored run {run_id} is damaged: {detail}")]
     Corrupt { run_id: String, detail: String },
 }

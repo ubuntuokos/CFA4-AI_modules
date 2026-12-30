@@ -5379,3 +5379,20 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Origin	Шығу тегі
 	Coverage	Қамту
 	New executables	Жаңа орындалатын файлдар
+	Import a model file	Модель файлын импорттау
+	File:	Файл:
+	Store:	Қойма:
+	Model id:	Модель идентификаторы:
+	Revision:	Ревизия:
+	Family:	Тұқымдас:
+	Source URL:	Дереккөз URL мекенжайы:
+	Capability:	Қабілет:
+	Expected SHA-256 (optional):	Күтілетін SHA-256 (міндетті емес):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Дереккөз URL мекенжайын өзіңіз көрсетесіз: модель тексерілмеген деп тіркеледі. Бос лицензия өрісі белгісіз дегенді білдіреді.
+	Import file	Файлды импорттау
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Алдымен файлды, қойманы, идентификаторды, ревизияны, тұқымдасты, дереккөз URL мекенжайын және қабілетті толтырыңыз.
+	Copying and checking the file…	Файл көшіріліп, тексерілуде…
+	Already in the store.	Қоймада бар.
+	Quarantined: {why}	Карантинде: {why}
+	Refused: {why}	Қабылданбады: {why}
+	Import failed: {why}	Импорттау сәтсіз аяқталды: {why}

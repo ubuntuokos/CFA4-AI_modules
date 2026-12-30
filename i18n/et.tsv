@@ -5379,3 +5379,20 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Origin	Päritolu
 	Coverage	Kaetus
 	New executables	Uued käivitatavad failid
+	Import a model file	Impordi mudelifail
+	File:	Fail:
+	Store:	Hoidla:
+	Model id:	Mudeli ID:
+	Revision:	Redaktsioon:
+	Family:	Perekond:
+	Source URL:	Allika URL:
+	Capability:	Võimekus:
+	Expected SHA-256 (optional):	Oodatav SHA-256 (valikuline):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	Allika URL on see, mille teie märgite: mudel salvestatakse kontrollimata mudelina. Tühi litsentsiväli tähendab tundmatut.
+	Import file	Impordi fail
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Täitke esmalt fail, hoidla, ID, redaktsioon, perekond, allika URL ja võimekus.
+	Copying and checking the file…	Faili kopeeritakse ja kontrollitakse…
+	Already in the store.	Juba hoidlas.
+	Quarantined: {why}	Karantiinis: {why}
+	Refused: {why}	Tagasi lükatud: {why}
+	Import failed: {why}	Importimine ebaõnnestus: {why}

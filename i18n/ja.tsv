@@ -5389,3 +5389,20 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Origin	入手元
 	Coverage	カバレッジ
 	New executables	新しい実行ファイル
+	Import a model file	モデルファイルを取り込む
+	File:	ファイル:
+	Store:	ストア:
+	Model id:	モデル ID:
+	Revision:	リビジョン:
+	Family:	ファミリー:
+	Source URL:	ソース URL:
+	Capability:	機能:
+	Expected SHA-256 (optional):	期待する SHA-256（任意）:
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	ソース URL は利用者の申告です。モデルは未検証として記録されます。ライセンス欄が空の場合は不明になります。
+	Import file	ファイルを取り込む
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	先にファイル、ストア、ID、リビジョン、ファミリー、ソース URL、機能を入力してください。
+	Copying and checking the file…	ファイルをコピーして検査しています…
+	Already in the store.	すでにストアにあります。
+	Quarantined: {why}	隔離しました: {why}
+	Refused: {why}	拒否しました: {why}
+	Import failed: {why}	取り込みに失敗しました: {why}

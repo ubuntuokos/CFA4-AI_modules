@@ -37,11 +37,14 @@ pub enum ProcessKind {
     /// CFA4-SPATIAL-MOTION-INTELLIGENCE-001 7.4): reads one prepared dataset, writes only its own
     /// folder, sees only the graphics cards it was given, no network.
     ReconEngine,
+    /// `cfa4-provider-host` (CFA4-AG-UI-INTEGRATION-001 F5): talks to the user's local AI servers;
+    /// TCP to the configured ports, its private socket directory, no user file, no program start.
+    ProviderHost,
 }
 
 impl ProcessKind {
     /// Every kind, in the order of plan IV.2.
-    pub const ALL: [ProcessKind; 12] = [
+    pub const ALL: [ProcessKind; 13] = [
         ProcessKind::QtGui,
         ProcessKind::Engine,
         ProcessKind::MediaHost,
@@ -54,6 +57,7 @@ impl ProcessKind {
         ProcessKind::AgentHost,
         ProcessKind::LlmEngine,
         ProcessKind::ReconEngine,
+        ProcessKind::ProviderHost,
     ];
 
     /// Stable id (serde name), for `security.status` and logs.
@@ -71,6 +75,7 @@ impl ProcessKind {
             ProcessKind::AgentHost => "agentHost",
             ProcessKind::LlmEngine => "llmEngine",
             ProcessKind::ReconEngine => "reconEngine",
+            ProcessKind::ProviderHost => "providerHost",
         }
     }
 
@@ -89,6 +94,7 @@ impl ProcessKind {
             ProcessKind::AgentHost => "Agent host (AI job tools)",
             ProcessKind::LlmEngine => "Local language model engine",
             ProcessKind::ReconEngine => "3D reconstruction engine",
+            ProcessKind::ProviderHost => "AI provider host",
         }
     }
 
@@ -329,6 +335,11 @@ impl Profile {
                     read.push("/proc/driver/nvidia".into());
                 }
                 (Network::None, false)
+            }
+            ProcessKind::ProviderHost => {
+                // `runtime_dir` is the engine's private socket directory, not `$XDG_RUNTIME_DIR`
+                write.extend(some(&ctx.runtime_dir));
+                (Network::Loopback { ports: ctx.loopback_ports.clone() }, false)
             }
         };
         Profile { kind, read, write, outputs, exec, network, devices, gpu }

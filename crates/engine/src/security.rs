@@ -68,7 +68,8 @@ mod tests {
                 "modelConverter",
                 "agentHost",
                 "llmEngine",
-                "reconEngine"
+                "reconEngine",
+                "providerHost"
             ]
         );
         // the engine process itself is not confined yet (phase B3)

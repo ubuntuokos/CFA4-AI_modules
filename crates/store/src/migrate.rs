@@ -761,6 +761,35 @@ DROP TABLE ai.execution_plan;
 DROP FUNCTION ai.execution_plan_append_only();
 "#,
     },
+    Step {
+        version: 11,
+        // CFA4-MODEL-RUNTIME-MANAGER-001 2.3, MR-17 (plan §4 2.0 addition, §11): the index of the shared engine cache.
+        // The compiled binaries stay in the file system (`~/.cache/cfa4/ai-engines/<vendor>/<key>/`), never in the
+        // database. One row per key (the SHA-256 of the canonical compile inputs); a row is `invalid` when the file failed
+        // its check and is never loaded again. No foreign key: the model may leave the registry while the file stays.
+        up: r#"
+CREATE TABLE ai.engine_cache (
+    key_sha256 text PRIMARY KEY CHECK (key_sha256 ~ '^[0-9a-f]{64}$'),
+    model_id text NOT NULL CHECK (length(model_id) BETWEEN 1 AND 256),
+    provider_id text NOT NULL CHECK (provider_id ~ '^[a-z][a-z0-9_-]{0,63}$'),
+    device_arch text NOT NULL CHECK (length(device_arch) BETWEEN 1 AND 128),
+    runtime_version text NOT NULL CHECK (length(runtime_version) BETWEEN 1 AND 128),
+    compiler_version text NOT NULL CHECK (length(compiler_version) BETWEEN 1 AND 128),
+    driver_version text NOT NULL DEFAULT '' CHECK (length(driver_version) <= 128),
+    precision text NOT NULL CHECK (length(precision) BETWEEN 1 AND 32),
+    profile text NOT NULL CHECK (length(profile) BETWEEN 1 AND 64),
+    artifact_path text NOT NULL CHECK (length(artifact_path) BETWEEN 1 AND 4096),
+    artifact_sha256 text NOT NULL CHECK (artifact_sha256 ~ '^[0-9a-f]{64}$'),
+    size_bytes bigint NOT NULL CHECK (size_bytes >= 0),
+    compile_ms bigint NOT NULL CHECK (compile_ms >= 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_used_at timestamptz NOT NULL DEFAULT now(),
+    state text NOT NULL DEFAULT 'ready' CHECK (state IN ('ready', 'invalid'))
+);
+CREATE INDEX engine_cache_last_used ON ai.engine_cache (last_used_at);
+"#,
+        down: "DROP TABLE ai.engine_cache;",
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

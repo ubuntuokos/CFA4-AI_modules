@@ -23,7 +23,7 @@ use cfa4_smart_edit::media_index::{MediaIndex, Packet, SourceFingerprint, Stream
 use cfa4_smart_edit::mpeg2_index::index_mpeg2;
 use cfa4_smart_edit::plan::CopyGuarantee;
 use cfa4_smart_edit::timestamp::{MediaTime, Rational};
-use cfa4_testkit::oracle::{ffmpeg_has_encoder, ffmpeg_or_skip, ffprobe_or_skip, skip};
+use cfa4_testkit::oracle::{ffmpeg_or_skip, ffprobe_or_skip};
 
 use crate::mkv_source::{MkvSourceError, container, index_mkv_video};
 
@@ -41,8 +41,7 @@ fn dir(name: &str) -> PathBuf {
 fn sources(name: &str, encoder: &str, args: &[&str], ext: &str) -> Option<(PathBuf, PathBuf)> {
     let context = format!("Smart Cut Matroska source {name}");
     let ff = ffmpeg_or_skip(&context)?;
-    if !ffmpeg_has_encoder(&ff, encoder) {
-        skip(&context, &format!("ffmpeg has no {encoder} encoder"));
+    if !cfa4_testkit::encoders_or_skip(&context, &ff, &[encoder]) {
         return None;
     }
     let d = dir(name);

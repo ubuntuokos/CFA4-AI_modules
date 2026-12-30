@@ -1248,6 +1248,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-agent-ui"
+version = "0.10.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "cfa4-ai-admission"
 version = "0.10.0"
 dependencies = [
@@ -2872,6 +2881,31 @@ dependencies = [
  "cfa4-testkit",
  "rayon",
  "thiserror 2.0.27",
+]
+
+[[package]]
+name = "cfa4-provider"
+version = "0.10.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
+name = "cfa4-provider-host"
+version = "0.10.0"
+dependencies = [
+ "async-trait",
+ "cfa4-ai-runtime-api",
+ "cfa4-llm-worker",
+ "cfa4-provider",
+ "cfa4-runtime-supervisor",
+ "cfa4-sandbox",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

@@ -73,3 +73,16 @@ fn revise_keeps_what_did_not_change() {
     assert_eq!(forked["document"]["revision"], 1);
     assert_eq!(forked["document"]["provenance"]["parent_sha256"], revised["contentHash"]);
 }
+
+#[test]
+fn index_lists_characters_and_locations() {
+    let script = "INT./EXT. CAR - NIGHT\n\nANNA (V.O.)\nHi.\n\nint. kitchen - day\n\nAnna comes in.\n\n@Anna\nHello.\n\nBÉLA\nHey.\n\nINT. CAR - DAY\n";
+    let (imported, code) = run(&["import", "--format", "fountain", "--allow-loss"], script.as_bytes());
+    assert_eq!(code, 0, "{imported}");
+    let (reply, code) = run(&["index"], imported["document"].to_string().as_bytes());
+    assert_eq!(code, 0, "{reply}");
+    let names =
+        |key: &str| reply[key].as_array().unwrap().iter().map(|e| (e["name"].as_str().unwrap(), e["scenes"].as_array().unwrap().len())).collect::<Vec<_>>();
+    assert_eq!(names("characters"), [("ANNA", 2), ("BÉLA", 1)]);
+    assert_eq!(names("locations"), [("CAR", 2), ("KITCHEN", 1)]);
+}

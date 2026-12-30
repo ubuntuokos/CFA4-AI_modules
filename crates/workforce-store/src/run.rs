@@ -5,10 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cfa4_store::tasks::TaskStore;
 use cfa4_store::{Store, StoreError, ext};
-use cfa4_tasks::{MissedStart, NewTask, QueueConfig, QueueError, StartMode, UtcMs};
+use cfa4_tasks::{MissedStart, NewTask, QueueConfig, QueueError, StartMode, State, UtcMs};
 use cfa4_workforce::{
-    CompletionEvent, DelegationClass, DirectorBlocker, DirectorPlanBundle, DirectorPorts, DirectorRunState, FrozenWorkPlan, HumanGateRequest,
-    OrchestrationDirector, RunProfile, RunStateDocument, StepBinding, Subtask, SubtaskState, WorkPlan, WorkPlanState, WorkforceError, digest_of, retry_rule,
+    CompletionEvent, DelegationClass, DirectorBlocker, DirectorPlanBundle, DirectorPorts, DirectorRunState, FailureClass, FailurePolicy, FrozenWorkPlan, Hold,
+    HumanDecision, HumanDecisionKind, HumanGateRequest, OperationType, OrchestrationDirector, RetryAllowance, RetryRequest, RunProfile, RunStateDocument,
+    StepBinding, Subtask, SubtaskState, WorkPlan, WorkPlanState, WorkforceError, admit_retry, digest_of, retry_delay_ms, retry_rule, satisfy_human_gate,
     sha256_hex,
 };
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,8 @@ use crate::ports::{Collect, Delegated, Gates, StepPlanner};
 use crate::{MAX_ATTEMPTS, OutputRef, OutputVerifier, RunError, SCHEMA_ID, SUBJECT_PREFIX};
 
 const MAX_ASSET_CHARS: usize = 4096;
+const MAX_CODE_CHARS: usize = 128;
+const MAX_DETAIL_BYTES: usize = 4096;
 /// Most open runs one [`WorkforceStore::open_runs`] call returns.
 const MAX_OPEN_RUNS: i64 = 1000;
 
@@ -57,6 +60,9 @@ pub struct StepRecord {
     pub input_digest: String,
     pub output: Option<OutputRef>,
     pub superseded_by: Option<u32>,
+    pub failure_class: Option<FailureClass>,
+    /// Parameters a person set for this step; the executor applies them over the frozen inputs.
+    pub override_params: Option<Value>,
 }
 
 /// The parts of a [`DirectorPlanBundle`] that the WorkPlan does not hold.
@@ -72,6 +78,7 @@ struct Loaded {
     run: DirectorRunState,
     profile: RunProfile,
     project_id: String,
+    hold: Option<Hold>,
 }
 
 /// Durable WorkPlan runs of a store.
@@ -207,6 +214,224 @@ impl WorkforceStore {
         }
     }
 
+    /// Record why the running attempt failed; the executor calls this before its task fails.
+    /// Without it the failure counts as `internal` and is not retried. `detail` must hold no
+    /// secret and no content.
+    pub async fn record_failure(&self, run_id: &str, step_id: &str, attempt: u32, class: FailureClass, code: &str, detail: &str) -> Result<(), RunError> {
+        ext::check_uuid("run_id", run_id)?;
+        ext::check_text("step_id", step_id, 1, 256)?;
+        ext::check_text("code", code, 1, MAX_CODE_CHARS)?;
+        if detail.len() > MAX_DETAIL_BYTES || detail.contains('\0') {
+            return Err(WorkforceError::Limit("failure.detail").into());
+        }
+        let attempt_column = i32::try_from(attempt).unwrap_or(i32::MAX);
+        let client = ext::client(&self.store).await?;
+        let updated = client
+            .execute(
+                "UPDATE tasks.workplan_step SET failure_class = $4, failure_code = $5, failure_detail = $6 \
+                 WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3 AND superseded_by IS NULL AND state = 'WAITING'",
+                &[&run_id, &step_id, &attempt_column, &class_name(class)?, &code, &detail],
+            )
+            .await
+            .map_err(ext::postgres_error)?;
+        if updated == 1 { Ok(()) } else { Err(RunError::Refused("not the running attempt")) }
+    }
+
+    /// Stop the run: no new step, active tasks are cancelled, finished results stay. It reaches
+    /// `CANCELLED` in the [`WorkforceStore::advance`] that finds no task active any more.
+    pub async fn cancel(&self, run_id: &str, planner: &dyn StepPlanner, verifier: &dyn OutputVerifier, now: UtcMs) -> Result<RunReport, RunError> {
+        self.set_hold(run_id, Some(Hold::Stop)).await?;
+        self.advance(run_id, planner, verifier, now).await?;
+        self.advance(run_id, planner, verifier, now).await
+    }
+
+    /// Pause the run: no new step, waiting tasks are paused. Returns the tasks that are running
+    /// and will finish.
+    pub async fn pause(&self, run_id: &str, now: UtcMs) -> Result<Vec<String>, RunError> {
+        self.set_hold(run_id, Some(Hold::Pause)).await?;
+        let mut running = Vec::new();
+        for task_id in self.active_tasks(run_id).await? {
+            let Some(task) = self.tasks.get(&task_id).await? else { continue };
+            if matches!(task.state, State::Queued | State::Waiting) {
+                self.tasks.pause(&task_id, task.version, now).await?;
+            } else if !task.state.is_terminal() && task.state != State::Paused {
+                running.push(task_id);
+            }
+        }
+        Ok(running)
+    }
+
+    /// Lift a pause; the next [`WorkforceStore::advance`] dispatches again.
+    pub async fn unpause(&self, run_id: &str, now: UtcMs) -> Result<(), RunError> {
+        self.set_hold(run_id, None).await?;
+        for task_id in self.active_tasks(run_id).await? {
+            let Some(task) = self.tasks.get(&task_id).await? else { continue };
+            if task.state == State::Paused {
+                self.tasks.resume(&task_id, task.version, now).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A person's decision on a step that waits for approval. Only a human actor is accepted
+    /// (R5.12); the caller is the GUI's own gesture path.
+    pub async fn resolve_gate(&self, run_id: &str, step_id: &str, decision: &HumanDecision) -> Result<(), RunError> {
+        ext::check_uuid("run_id", run_id)?;
+        let mut client = ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(ext::postgres_error)?;
+        let Loaded { bundle, run, hold, .. } = load(&tx, run_id).await?;
+        if hold == Some(Hold::Stop) {
+            return Err(RunError::Refused("the run is being cancelled"));
+        }
+        let before = run.instance.state.clone();
+        let run = self.director.apply_gate_decision(run, &bundle, step_id, decision)?;
+        save(&tx, run_id, &run, &before).await?;
+        emit_decision(&tx, run_id, step_id, "gate", decision).await?;
+        tx.commit().await.map_err(ext::postgres_error)?;
+        Ok(())
+    }
+
+    /// Run `step_id` and everything that depends on it again; other branches keep their results.
+    /// A step that may have had an effect outside CFA4 runs again only with
+    /// `confirmed_side_effects`, which a person gives. Returns the invalidated steps.
+    pub async fn rerun(
+        &self,
+        run_id: &str,
+        step_id: &str,
+        planner: &dyn StepPlanner,
+        confirmed_side_effects: bool,
+        now: UtcMs,
+    ) -> Result<Vec<String>, RunError> {
+        self.invalidate(run_id, step_id, planner, confirmed_side_effects, None, now).await
+    }
+
+    /// Change the parameters of a step that has run or is running, then run it and its dependents
+    /// again. The frozen plan does not change; earlier approvals of those steps lapse.
+    pub async fn override_step(
+        &self,
+        run_id: &str,
+        step_id: &str,
+        params: &Value,
+        planner: &dyn StepPlanner,
+        decision: &HumanDecision,
+        now: UtcMs,
+    ) -> Result<Vec<String>, RunError> {
+        if satisfy_human_gate(decision)? != HumanDecisionKind::Approved {
+            return Err(RunError::Refused("the change was not approved"));
+        }
+        if !params.is_object() || serde_json::to_vec(params).map_err(|e| WorkforceError::Parse(e.to_string()))?.len() > MAX_DETAIL_BYTES {
+            return Err(WorkforceError::Field("override").into());
+        }
+        self.invalidate(run_id, step_id, planner, true, Some((params, decision)), now).await
+    }
+
+    async fn invalidate(
+        &self,
+        run_id: &str,
+        step_id: &str,
+        planner: &dyn StepPlanner,
+        confirmed_side_effects: bool,
+        change: Option<(&Value, &HumanDecision)>,
+        now: UtcMs,
+    ) -> Result<Vec<String>, RunError> {
+        ext::check_uuid("run_id", run_id)?;
+        let mut client = ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(ext::postgres_error)?;
+        let Loaded { bundle, mut run, hold, .. } = load(&tx, run_id).await?;
+        if hold == Some(Hold::Stop) {
+            return Err(RunError::Refused("the run is cancelled"));
+        }
+        let before = run.instance.state.clone();
+        let frozen = bundle.frozen.as_ref().ok_or(WorkforceError::Field("frozen"))?;
+        let plan = frozen.plan();
+        find(plan, step_id)?;
+        let mut affected = with_dependents(plan, BTreeSet::from([step_id.to_owned()]));
+        // the reserve of an invalidated step is invalid with it
+        loop {
+            let reserves: BTreeSet<String> = plan
+                .subtasks
+                .iter()
+                .filter(|s| affected.contains(&s.id))
+                .filter_map(|s| match &s.failure_policy {
+                    FailurePolicy::Alternate { subtask_id } if !affected.contains(subtask_id) => Some(subtask_id.clone()),
+                    _ => None,
+                })
+                .collect();
+            if reserves.is_empty() {
+                break;
+            }
+            affected.extend(with_dependents(plan, reserves));
+        }
+        let current: Vec<StepRecord> = step_rows(&tx, run_id).await?.into_iter().filter(|r| r.superseded_by.is_none()).collect();
+        if change.is_some() && !current.iter().any(|r| r.step_id == step_id) {
+            return Err(RunError::Refused("the step has not been attempted yet"));
+        }
+        for row in current.iter().filter(|r| affected.contains(&r.step_id)) {
+            if row.attempt >= MAX_ATTEMPTS {
+                return Err(WorkforceError::Limit("step.attempts").into());
+            }
+            if !confirmed_side_effects && !repeatable(planner, find(plan, &row.step_id)?) {
+                return Err(RunError::Refused("a step with side effects needs a person's confirmation"));
+            }
+        }
+        run.instance.reopen()?;
+        let mut cancel = Vec::new();
+        for row in current.iter().filter(|r| affected.contains(&r.step_id)) {
+            if let Some((params, decision)) = change.filter(|_| row.step_id == step_id) {
+                let attempt = i32::try_from(row.attempt).unwrap_or(i32::MAX);
+                tx.execute(
+                    "UPDATE tasks.workplan_step SET \"override\" = $4 WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
+                    &[&run_id, &row.step_id, &attempt, params],
+                )
+                .await
+                .map_err(ext::postgres_error)?;
+                emit_decision(&tx, run_id, step_id, "override", decision).await?;
+            }
+            supersede(&tx, run_id, row, &json!({ "reason": "run again on request" })).await?;
+            if row.state == "WAITING" {
+                cancel.push(row.task_id.clone());
+            }
+        }
+        for id in &affected {
+            reset(&mut run, plan, id)?;
+            run.approved.remove(id);
+        }
+        save(&tx, run_id, &run, &before).await?;
+        tx.commit().await.map_err(ext::postgres_error)?;
+        for task_id in cancel {
+            if let Err(error) = self.cancel_task(&task_id, now).await {
+                log::warn!("could not cancel superseded task {task_id}: {error}");
+            }
+        }
+        Ok(affected.into_iter().collect())
+    }
+
+    /// `Stop` is final: a cancelled run cannot be paused or continued.
+    async fn set_hold(&self, run_id: &str, hold: Option<Hold>) -> Result<(), RunError> {
+        ext::check_uuid("run_id", run_id)?;
+        let mut client = ext::client(&self.store).await?;
+        let tx = client.transaction().await.map_err(ext::postgres_error)?;
+        let loaded = load(&tx, run_id).await?;
+        if is_terminal(&loaded.run.instance.state) {
+            return Err(RunError::Refused("the run has ended"));
+        }
+        if loaded.hold == Some(Hold::Stop) && hold != Some(Hold::Stop) {
+            return Err(RunError::Refused("the run is being cancelled"));
+        }
+        let column = hold.map(|h| to_json(&h)).transpose()?;
+        let column = column.as_ref().and_then(Value::as_str);
+        tx.execute("UPDATE tasks.workplan_run SET hold = $2, updated_at = now() WHERE run_id = $1::text::uuid", &[&run_id, &column])
+            .await
+            .map_err(ext::postgres_error)?;
+        tx.commit().await.map_err(ext::postgres_error)?;
+        Ok(())
+    }
+
+    /// Task ids of the attempts that are not finished.
+    async fn active_tasks(&self, run_id: &str) -> Result<Vec<String>, RunError> {
+        Ok(self.steps(run_id).await?.into_iter().filter(|r| r.superseded_by.is_none() && r.state == "WAITING").map(|r| r.task_id).collect())
+    }
+
     /// Apply finished tasks and submit what became ready. Safe to call at any time and repeatedly.
     pub async fn advance(&self, run_id: &str, planner: &dyn StepPlanner, verifier: &dyn OutputVerifier, now: UtcMs) -> Result<RunReport, RunError> {
         self.step(run_id, planner, verifier, now, false).await
@@ -221,10 +446,11 @@ impl WorkforceStore {
         ext::check_uuid("run_id", run_id)?;
         let mut client = ext::client(&self.store).await?;
         let tx = client.transaction().await.map_err(ext::postgres_error)?;
-        let Loaded { bundle, mut run, .. } = load(&tx, run_id).await?;
+        let Loaded { bundle, mut run, hold, .. } = load(&tx, run_id).await?;
         let mut report =
             RunReport { state: run.instance.state.clone(), submitted: Vec::new(), gates: Vec::new(), invalidated: Vec::new(), blockers: Vec::new() };
-        if !is_active(&run.instance.state) {
+        let stopping = hold == Some(Hold::Stop) && !is_terminal(&run.instance.state);
+        if !is_active(&run.instance.state) && !stopping {
             return Ok(report);
         }
         let before = run.clone();
@@ -243,11 +469,12 @@ impl WorkforceStore {
                     broken.insert(row.step_id.clone());
                 }
                 "WAITING" => match task_state(&tx, &row.task_id).await?.as_deref() {
-                    Some("succeeded") if intact() => finished.push((row, true)),
+                    Some("succeeded") if intact() => finished.push((row, None)),
                     Some("succeeded") => {
                         broken.insert(row.step_id.clone());
                     }
-                    Some("failed" | "cancelled") => finished.push((row, false)),
+                    Some("failed") => finished.push((row, Some(row.failure_class.unwrap_or(FailureClass::Internal)))),
+                    Some("cancelled") => finished.push((row, Some(row.failure_class.unwrap_or(FailureClass::UserCancel)))),
                     Some(_) => {}
                     None => lost.push(row),
                 },
@@ -255,19 +482,22 @@ impl WorkforceStore {
             }
         }
 
+        let mut cancel = Vec::new();
         // a lost task of a repeatable step is submitted again under the same id
         for row in lost {
             let step = find(plan, &row.step_id)?;
-            match planner.plan(step).filter(|_| repeatable(planner, step)) {
-                Some(task) => {
-                    self.submit(&tx, &row.task_id, task, now).await?;
-                    report.submitted.push(row.task_id.clone());
-                }
-                None => reconcile(&mut run)?,
+            match hold {
+                Some(Hold::Stop) => finished.push((row, Some(FailureClass::UserCancel))),
+                Some(Hold::Pause) => {}
+                None => match planner.plan(step).filter(|_| repeatable(planner, step)) {
+                    Some(task) => {
+                        self.submit(&tx, &row.task_id, task, StartMode::WhenResources, now).await?;
+                        report.submitted.push(row.task_id.clone());
+                    }
+                    None => reconcile(&mut run)?,
+                },
             }
         }
-
-        let mut cancel = Vec::new();
         if !broken.is_empty() && is_active(&run.instance.state) {
             let affected = with_dependents(plan, broken);
             let rows: Vec<&StepRecord> = current.iter().filter(|r| affected.contains(&r.step_id)).collect();
@@ -277,18 +507,13 @@ impl WorkforceStore {
             }
             if safe {
                 for row in rows {
-                    supersede(&tx, run_id, row).await?;
+                    supersede(&tx, run_id, row, &json!({ "reason": "result missing or changed" })).await?;
                     if row.state == "WAITING" {
                         cancel.push(row.task_id.clone());
                     }
                 }
                 for step_id in &affected {
-                    if let Some(state) = run.subtasks.get_mut(step_id) {
-                        *state = SubtaskState::Pending;
-                    }
-                    if let Some(key) = &find(plan, step_id)?.idempotency_key {
-                        run.dispatched_keys.remove(key);
-                    }
+                    reset(&mut run, plan, step_id)?;
                 }
                 finished.retain(|(row, _)| !affected.contains(&row.step_id));
                 report.invalidated = affected.into_iter().collect();
@@ -297,15 +522,53 @@ impl WorkforceStore {
             }
         }
 
-        for (row, succeeded) in finished {
-            if !is_active(&run.instance.state) {
-                break;
+        let mut delayed = BTreeMap::new();
+        for (row, failure) in finished {
+            if hold == Some(Hold::Stop) && failure.is_some() {
+                run.subtasks.insert(row.step_id.clone(), SubtaskState::Cancelled);
+                finish_row(&tx, run_id, row, "CANCELLED", failure).await?;
+                continue;
             }
-            run = self.complete(run, &bundle, row, succeeded)?;
-            finish_row(&tx, run_id, row, succeeded).await?;
+            if !matches!(run.instance.state, WorkPlanState::Running | WorkPlanState::Waiting { .. }) {
+                if hold == Some(Hold::Stop) {
+                    run.subtasks.insert(row.step_id.clone(), SubtaskState::Succeeded);
+                    finish_row(&tx, run_id, row, "SUCCEEDED", None).await?;
+                }
+                continue;
+            }
+            let step = find(plan, &row.step_id)?;
+            let operation = planner.operation(step);
+            if let Some(class) = failure
+                && may_retry(class, operation, row.attempt)
+            {
+                let delay = retry_delay_ms(row.attempt);
+                finish_row(&tx, run_id, row, "FAILED", failure).await?;
+                supersede(&tx, run_id, row, &json!({ "reason": "retry", "delayMs": delay })).await?;
+                reset(&mut run, plan, &row.step_id)?;
+                delayed.insert(row.step_id.clone(), now.saturating_add(delay));
+                continue;
+            }
+            // a timeout of an operation that may have had an effect is for a person to judge
+            let timed_out = failure == Some(FailureClass::Timeout) && retry_rule(operation).reconcile_on_timeout;
+            run = self.complete(run, &bundle, row, failure.is_none(), timed_out)?;
+            finish_row(&tx, run_id, row, if failure.is_none() { "SUCCEEDED" } else { "FAILED" }, failure).await?;
         }
 
-        if matches!(run.instance.state, WorkPlanState::Ready | WorkPlanState::Running | WorkPlanState::Waiting { .. }) {
+        if hold == Some(Hold::Stop) && !is_terminal(&run.instance.state) {
+            let active: Vec<String> =
+                step_rows(&tx, run_id).await?.into_iter().filter(|r| r.superseded_by.is_none() && r.state == "WAITING").map(|r| r.task_id).collect();
+            if active.is_empty() {
+                for state in run.subtasks.values_mut() {
+                    if !matches!(state, SubtaskState::Succeeded | SubtaskState::Failed | SubtaskState::Skipped) {
+                        *state = SubtaskState::Cancelled;
+                    }
+                }
+                run.instance.transition(WorkPlanState::Cancelled)?;
+            }
+            cancel.extend(active);
+        }
+
+        if hold.is_none() && matches!(run.instance.state, WorkPlanState::Ready | WorkPlanState::Running | WorkPlanState::Waiting { .. }) {
             let mut task_port = Collect { plan, planner, delegated: Vec::new() };
             let mut ai_port = Collect { plan, planner, delegated: Vec::new() };
             let mut gates = Gates::default();
@@ -315,25 +578,17 @@ impl WorkforceStore {
             report.blockers = dispatched.blockers;
             report.gates = gates.0;
             for delegated in task_port.delegated.into_iter().chain(ai_port.delegated) {
-                report.submitted.push(self.start_attempt(&tx, run_id, plan, &bundle, delegated, now).await?);
+                let start = delayed.get(&delegated.step_id).map_or(StartMode::WhenResources, |at| StartMode::AtWithResources { at: *at });
+                report.submitted.push(self.start_attempt(&tx, run_id, plan, &bundle, delegated, start, now).await?);
             }
         }
 
         report.state = run.instance.state.clone();
-        if run != before || !report.submitted.is_empty() {
-            let (state, wait_reason) = state_columns(&run.instance.state)?;
-            tx.execute(
-                "UPDATE tasks.workplan_run SET state = $2, wait_reason = $3, state_doc = $4, version = version + 1, updated_at = now() \
-                 WHERE run_id = $1::text::uuid",
-                &[&run_id, &state, &wait_reason, &state_doc(&run)?],
-            )
-            .await
-            .map_err(ext::postgres_error)?;
-            if run.instance.state != before.instance.state {
-                emit_state(&tx, run_id, &run.instance.state).await?;
-            }
-            tx.commit().await.map_err(ext::postgres_error)?;
+        // rows of finished steps changed even when the run state did not
+        if run != before {
+            save(&tx, run_id, &run, &before.instance.state).await?;
         }
+        tx.commit().await.map_err(ext::postgres_error)?;
         // best effort: a superseded attempt's result is refused whether or not it stops
         for task_id in cancel {
             if let Err(error) = self.cancel_task(&task_id, now).await {
@@ -343,7 +598,14 @@ impl WorkforceStore {
         Ok(report)
     }
 
-    fn complete(&self, run: DirectorRunState, bundle: &DirectorPlanBundle, row: &StepRecord, succeeded: bool) -> Result<DirectorRunState, RunError> {
+    fn complete(
+        &self,
+        run: DirectorRunState,
+        bundle: &DirectorPlanBundle,
+        row: &StepRecord,
+        succeeded: bool,
+        timed_out: bool,
+    ) -> Result<DirectorRunState, RunError> {
         let digest = sha256_hex(format!("{}\n{}", row.task_id, row.attempt).as_bytes());
         let event = CompletionEvent {
             event_id: format!("evt-{}", digest.get(..32).unwrap_or(&digest)),
@@ -353,7 +615,7 @@ impl WorkforceStore {
             subtask_id: row.step_id.clone(),
             graph_digest: run.graph_digest.clone(),
             succeeded,
-            timed_out: false,
+            timed_out,
             evidence_refs: row.output.iter().map(|o| format!("sha256:{}", o.sha256)).collect(),
         };
         use cfa4_workforce::ResumeOutcome as Outcome;
@@ -366,12 +628,12 @@ impl WorkforceStore {
         })
     }
 
-    async fn submit(&self, tx: &Transaction<'_>, task_id: &str, plan: crate::TaskPlan, now: UtcMs) -> Result<(), RunError> {
+    async fn submit(&self, tx: &Transaction<'_>, task_id: &str, plan: crate::TaskPlan, start: StartMode, now: UtcMs) -> Result<(), RunError> {
         let new = NewTask {
             id: task_id.to_owned(),
             request: plan.request,
             priority: plan.priority,
-            start: StartMode::WhenResources,
+            start,
             missed: MissedStart::RunLate,
             resumable: plan.resumable,
             time_zone: None,
@@ -391,6 +653,7 @@ impl WorkforceStore {
         plan: &WorkPlan,
         bundle: &DirectorPlanBundle,
         delegated: Delegated,
+        start: StartMode,
         now: UtcMs,
     ) -> Result<String, RunError> {
         let Delegated { step_id, plan: task } = delegated;
@@ -424,15 +687,30 @@ impl WorkforceStore {
             };
             upstream.insert(dependency.clone(), sha);
         }
-        let input_digest = digest_of(&(&step.inputs, &upstream))?;
+        // a person's parameters stay with every later attempt of the step
+        let previous = tx
+            .query_opt(
+                "SELECT \"override\" FROM tasks.workplan_step WHERE run_id = $1::text::uuid AND step_id = $2 ORDER BY attempt DESC LIMIT 1",
+                &[&run_id, &step_id],
+            )
+            .await
+            .map_err(ext::postgres_error)?;
+        let override_params: Option<Value> = match previous {
+            Some(row) => row.try_get(0).map_err(ext::query_error)?,
+            None => None,
+        };
+        let input_digest = match &override_params {
+            Some(params) => digest_of(&(&step.inputs, &upstream, params))?,
+            None => digest_of(&(&step.inputs, &upstream))?,
+        };
         let selected = bundle.bindings.iter().find(|b| b.subtask_id == step_id).map(|b| b.decision.decision_digest.clone());
         let step_digest = digest_of(&(step, selected))?;
 
-        self.submit(tx, &task_id, task, now).await?;
+        self.submit(tx, &task_id, task, start, now).await?;
         tx.execute(
-            "INSERT INTO tasks.workplan_step (run_id, step_id, attempt, step_digest, input_digest, idempotency_key, task_id, state) \
-             VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, 'WAITING')",
-            &[&run_id, &step_id, &attempt, &step_digest, &input_digest, &key, &task_id],
+            "INSERT INTO tasks.workplan_step (run_id, step_id, attempt, step_digest, input_digest, idempotency_key, task_id, state, \"override\") \
+             VALUES ($1::text::uuid, $2, $3, $4, $5, $6, $7, 'WAITING', $8)",
+            &[&run_id, &step_id, &attempt, &step_digest, &input_digest, &key, &task_id, &override_params],
         )
         .await
         .map_err(ext::postgres_error)?;
@@ -496,6 +774,21 @@ fn state_columns(state: &WorkPlanState) -> Result<(String, Option<String>), Work
     Ok((name, value.get("reason").and_then(Value::as_str).map(str::to_owned)))
 }
 
+/// Who decided what, for the audit trail; no parameter values.
+async fn emit_decision(tx: &Transaction<'_>, run_id: &str, step_id: &str, kind: &str, decision: &HumanDecision) -> Result<(), RunError> {
+    let data = json!({
+        "runId": run_id,
+        "stepId": step_id,
+        "kind": kind,
+        "decision": decision.decision,
+        "decidedBy": decision.decided_by,
+        "decidedAt": decision.decided_at,
+        "policyVersion": decision.policy_version,
+    });
+    ext::emit_event(tx, run_id, &format!("{SUBJECT_PREFIX}.decision"), SCHEMA_ID, &data).await?;
+    Ok(())
+}
+
 async fn emit_state(tx: &Transaction<'_>, run_id: &str, state: &WorkPlanState) -> Result<(), RunError> {
     let (name, reason) = state_columns(state)?;
     let subject = format!("{SUBJECT_PREFIX}.{}", name.to_ascii_lowercase());
@@ -507,7 +800,7 @@ async fn emit_state(tx: &Transaction<'_>, run_id: &str, state: &WorkPlanState) -
 async fn load(tx: &Transaction<'_>, run_id: &str) -> Result<Loaded, RunError> {
     let row = tx
         .query_opt(
-            "SELECT plan, bindings, profile, profile_digest, state_doc, graph_digest, project_uuid FROM tasks.workplan_run \
+            "SELECT plan, bindings, profile, profile_digest, state_doc, graph_digest, project_uuid, hold FROM tasks.workplan_run \
              WHERE run_id = $1::text::uuid FOR UPDATE",
             &[&run_id],
         )
@@ -545,7 +838,9 @@ async fn load(tx: &Transaction<'_>, run_id: &str) -> Result<Loaded, RunError> {
         bindings: stored.bindings,
         blockers: stored.blockers,
     };
-    Ok(Loaded { bundle, run, profile, project_id: text_column(6)? })
+    let hold: Option<String> = row.try_get(7).map_err(|e| corrupt(e.to_string()))?;
+    let hold = hold.map(|h| serde_json::from_value(Value::String(h))).transpose().map_err(|e| corrupt(e.to_string()))?;
+    Ok(Loaded { bundle, run, profile, project_id: text_column(6)?, hold })
 }
 
 async fn task_state(tx: &Transaction<'_>, task_id: &str) -> Result<Option<String>, RunError> {
@@ -559,7 +854,7 @@ async fn task_state(tx: &Transaction<'_>, task_id: &str) -> Result<Option<String
 async fn step_rows(tx: &Transaction<'_>, run_id: &str) -> Result<Vec<StepRecord>, RunError> {
     let rows = tx
         .query(
-            "SELECT step_id, attempt, task_id, state, step_digest, input_digest, output_ref, superseded_by FROM tasks.workplan_step \
+            "SELECT step_id, attempt, task_id, state, step_digest, input_digest, output_ref, superseded_by, failure_class, \"override\" FROM tasks.workplan_step \
              WHERE run_id = $1::text::uuid ORDER BY step_id, attempt",
             &[&run_id],
         )
@@ -579,31 +874,86 @@ async fn step_rows(tx: &Transaction<'_>, run_id: &str) -> Result<Vec<StepRecord>
             input_digest: row.try_get(5).map_err(ext::query_error)?,
             output: output.map(serde_json::from_value).transpose().map_err(|e| RunError::Corrupt { run_id: run_id.to_owned(), detail: e.to_string() })?,
             superseded_by: superseded.and_then(|v| u32::try_from(v).ok()),
+            failure_class: row
+                .try_get::<_, Option<String>>(8)
+                .map_err(ext::query_error)?
+                .map(|c| serde_json::from_value(Value::String(c)))
+                .transpose()
+                .map_err(|e| RunError::Corrupt { run_id: run_id.to_owned(), detail: e.to_string() })?,
+            override_params: row.try_get(9).map_err(ext::query_error)?,
         });
     }
     Ok(steps)
 }
 
-async fn supersede(tx: &Transaction<'_>, run_id: &str, row: &StepRecord) -> Result<(), RunError> {
+async fn supersede(tx: &Transaction<'_>, run_id: &str, row: &StepRecord, recovery: &Value) -> Result<(), RunError> {
     let attempt = i32::try_from(row.attempt).unwrap_or(i32::MAX);
     tx.execute(
         "UPDATE tasks.workplan_step SET superseded_by = $4, recovery = $5, finished_at = COALESCE(finished_at, now()) \
          WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
-        &[&run_id, &row.step_id, &attempt, &attempt.saturating_add(1), &json!({ "reason": "result missing or changed" })],
+        &[&run_id, &row.step_id, &attempt, &attempt.saturating_add(1), recovery],
     )
     .await
     .map_err(ext::postgres_error)?;
     Ok(())
 }
 
-async fn finish_row(tx: &Transaction<'_>, run_id: &str, row: &StepRecord, succeeded: bool) -> Result<(), RunError> {
+async fn finish_row(tx: &Transaction<'_>, run_id: &str, row: &StepRecord, state: &str, failure: Option<FailureClass>) -> Result<(), RunError> {
     let attempt = i32::try_from(row.attempt).unwrap_or(i32::MAX);
-    let (state, code) = if succeeded { ("SUCCEEDED", None) } else { ("FAILED", Some("task_failed")) };
+    let code = failure.map(|_| "task_failed");
+    let class = failure.map(class_name).transpose()?;
     tx.execute(
-        "UPDATE tasks.workplan_step SET state = $4, failure_code = $5, finished_at = now() WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
-        &[&run_id, &row.step_id, &attempt, &state, &code],
+        "UPDATE tasks.workplan_step SET state = $4, failure_code = COALESCE(failure_code, $5), failure_class = $6, finished_at = now() \
+         WHERE run_id = $1::text::uuid AND step_id = $2 AND attempt = $3",
+        &[&run_id, &row.step_id, &attempt, &state, &code, &class],
     )
     .await
     .map_err(ext::postgres_error)?;
+    Ok(())
+}
+
+fn class_name(class: FailureClass) -> Result<String, WorkforceError> {
+    to_json(&class)?.as_str().map(str::to_owned).ok_or(WorkforceError::Field("failure_class"))
+}
+
+/// The failure class narrows, the retry matrix decides (plan 7.1). A resource failure needs the
+/// fallback profile, which the scheduler integration (W2) brings.
+fn may_retry(class: FailureClass, operation: OperationType, attempt: u32) -> bool {
+    let timed_out = match class.retry_allowance() {
+        RetryAllowance::IfMatrixAllows => false,
+        RetryAllowance::OnlyWithoutSideEffect if matches!(operation, OperationType::ReadOnly | OperationType::Deterministic) => true,
+        RetryAllowance::OnlyWithoutSideEffect | RetryAllowance::OnlyWithFallback | RetryAllowance::Never => return false,
+    };
+    admit_retry(RetryRequest { operation, attempt, has_idempotency_key: true, resource_ok: true, timed_out }).is_ok()
+}
+
+/// Puts a step back to `PENDING` so that the Director may delegate it again.
+fn reset(run: &mut DirectorRunState, plan: &WorkPlan, step_id: &str) -> Result<(), WorkforceError> {
+    if let Some(state) = run.subtasks.get_mut(step_id) {
+        *state = SubtaskState::Pending;
+    }
+    if let Some(key) = &find(plan, step_id)?.idempotency_key {
+        run.dispatched_keys.remove(key);
+    }
+    Ok(())
+}
+
+fn is_terminal(state: &WorkPlanState) -> bool {
+    matches!(state, WorkPlanState::Succeeded | WorkPlanState::Failed | WorkPlanState::Cancelled)
+}
+
+/// Write the run state and, when the state changed, its event.
+async fn save(tx: &Transaction<'_>, run_id: &str, run: &DirectorRunState, before: &WorkPlanState) -> Result<(), RunError> {
+    let (state, wait_reason) = state_columns(&run.instance.state)?;
+    tx.execute(
+        "UPDATE tasks.workplan_run SET state = $2, wait_reason = $3, state_doc = $4, version = version + 1, updated_at = now() \
+         WHERE run_id = $1::text::uuid",
+        &[&run_id, &state, &wait_reason, &state_doc(run)?],
+    )
+    .await
+    .map_err(ext::postgres_error)?;
+    if &run.instance.state != before {
+        emit_state(tx, run_id, &run.instance.state).await?;
+    }
     Ok(())
 }

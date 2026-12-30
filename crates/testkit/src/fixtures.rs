@@ -46,11 +46,16 @@ pub fn temp_path(out: &Path) -> PathBuf {
     out.with_file_name(name)
 }
 
-/// Return `out` if it already exists (non-empty); otherwise run `make(tmp)` on a [`temp_path`]
-/// and atomically rename the result into place. Concurrent generators race harmlessly.
-/// `None` when `make` reports failure (the temporary file is removed).
+/// Whether [`generate`] would use `out` as it is (it exists and is not empty) instead of making it.
+pub fn is_cached(out: &Path) -> bool {
+    std::fs::metadata(out).is_ok_and(|m| m.is_file() && m.len() > 0)
+}
+
+/// Return `out` if it already exists (non-empty, [`is_cached`]); otherwise run `make(tmp)` on a
+/// [`temp_path`] and atomically rename the result into place. Concurrent generators race
+/// harmlessly. `None` when `make` reports failure (the temporary file is removed).
 pub fn generate(out: &Path, make: impl FnOnce(&Path) -> bool) -> Option<PathBuf> {
-    if std::fs::metadata(out).is_ok_and(|m| m.len() > 0) {
+    if is_cached(out) {
         return Some(out.to_path_buf());
     }
     if let Some(dir) = out.parent() {
@@ -102,6 +107,17 @@ pub fn generate_and_report<T>(name: &str, outputs: &[PathBuf], generate: impl Fn
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_non_empty_file_is_cached() {
+        let out = temp_path(&std::env::temp_dir().join("cfa4-is-cached.bin"));
+        assert!(!is_cached(&out));
+        std::fs::write(&out, b"").unwrap();
+        assert!(!is_cached(&out), "an empty file is made again");
+        std::fs::write(&out, b"x").unwrap();
+        assert!(is_cached(&out));
+        let _ = std::fs::remove_file(&out);
+    }
 
     #[test]
     fn root_is_the_workspace() {

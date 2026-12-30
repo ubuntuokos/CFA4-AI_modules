@@ -5387,3 +5387,20 @@ export.summary	Medium	Media
 	Origin	Origen
 	Coverage	Cobertura
 	New executables	Nuevos ejecutables
+	Import a model file	Importar un archivo de modelo
+	File:	Archivo:
+	Store:	Almacén:
+	Model id:	ID del modelo:
+	Revision:	Revisión:
+	Family:	Familia:
+	Source URL:	URL de origen:
+	Capability:	Capacidad:
+	Expected SHA-256 (optional):	SHA-256 esperado (opcional):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	La URL de origen es la que usted indica: el modelo se registra como no verificado. Un campo de licencia vacío significa desconocida.
+	Import file	Importar archivo
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Rellene primero el archivo, el almacén, el ID, la revisión, la familia, la URL de origen y la capacidad.
+	Copying and checking the file…	Copiando y comprobando el archivo…
+	Already in the store.	Ya está en el almacén.
+	Quarantined: {why}	En cuarentena: {why}
+	Refused: {why}	Rechazado: {why}
+	Import failed: {why}	Error al importar: {why}

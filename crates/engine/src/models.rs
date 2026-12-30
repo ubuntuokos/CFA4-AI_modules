@@ -7,6 +7,7 @@
 //! | `models.chooseStore` | adds a store the user chose (must exist, be writable and have room); creates only the three areas under it |
 //! | `models.moveModel` | moves one stored model from one store to another, on the user's explicit command only |
 //! | `models.download` | downloads one model on the user's explicit command: plan (terms accepted, source alive, files not yet stored), `cfa4-fetch`, then the normal import steps (hash, format, modelscan, quarantine) |
+//! | `models.import` | puts one model file the user already has into a chosen store, with the same import steps (module `models_import`) |
 //! | `models.fit` | the llmfit verdict of a language model on the given hardware (no network; unknown model = unknown) |
 //!
 //! Nothing here downloads. There is no default store: until the user chooses one, import and download
@@ -80,6 +81,19 @@ pub struct ModelEventRow {
     pub at: i64,
 }
 
+/// One check of a model's file (`ai.verification`): what was stated, what CFA4 measured.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelCheck {
+    pub sha256: String,
+    /// `hash`, `format` or `license`.
+    pub kind: &'static str,
+    /// `pass`, `fail` or `unknown`.
+    pub result: &'static str,
+    pub claimed: Option<String>,
+    pub measured: Option<String>,
+    pub detail: String,
+}
+
 /// The persistent copy of the model manager's state (plan §12.3). The application wires in
 /// PostgreSQL (`cfa4-ai-store`, L5). The preferences stay the fallback: a failed write is reported
 /// by the implementation and never fails the user's command.
@@ -93,6 +107,8 @@ pub trait ModelJournal: Send + Sync {
     fn revoked(&self, _model: &str, _weight_sha256: &str, _scope: &Scope) {}
     /// A model's files were checked and are installed (or quarantined) in the store at `root`.
     fn imported(&self, record: &ModelRecord, root: &str);
+    /// What the checks of the model `key` found. Default: nothing keeps it.
+    fn verified(&self, _key: &str, _checks: &[ModelCheck]) {}
     /// One file moved between two stores.
     fn moved(&self, sha256: &str, from_root: &str, to_root: &str);
     /// The models the database records (not the removed ones).
@@ -265,12 +281,12 @@ fn choose(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"index": index, "root": root}))
 }
 
-fn index_p(p: &Value, key: &str, cmd: &str) -> Result<usize> {
+pub(crate) fn index_p(p: &Value, key: &str, cmd: &str) -> Result<usize> {
     u64_p(p, key).and_then(|v| usize::try_from(v).ok()).ok_or_else(|| bad(cmd, format!("`{key}` (a store index) is required")))
 }
 
 /// The store at a saved slot, re-checked now; an unmounted root is refused, not removed.
-fn open_store(s: &Session, index: usize, cmd: &str) -> Result<StoreLocation> {
+pub(crate) fn open_store(s: &Session, index: usize, cmd: &str) -> Result<StoreLocation> {
     let root = s.prefs.model_stores.get(index).ok_or_else(|| bad(cmd, "no such store: the user must choose one first"))?;
     StoreLocation::choose(Path::new(root), 0).map_err(|e| model_err(cmd, format!("store `{root}` is unavailable: {e}")))
 }
@@ -290,7 +306,7 @@ fn move_cmd(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The modelscan program the user installed (`CFA4_MODELSCAN`, an absolute path), if any. Without
 /// it a pickle or HDF5 file is refused after the download; the other formats still import.
-fn scanner() -> Option<ModelscanRunner> {
+pub(crate) fn scanner() -> Option<ModelscanRunner> {
     let path = std::path::PathBuf::from(std::env::var_os("CFA4_MODELSCAN")?);
     path.is_absolute().then(|| ModelscanRunner::new(path, std::time::Duration::from_secs(300)))
 }
@@ -313,7 +329,7 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let plan = plan_download(&rec, &store, &s.prefs.model_acceptances, project).map_err(|e| {
         if matches!(e, cfa4_ai_models::ModelError::NotAccepted(_)) {
-            crate::models_license::remember(s, &rec, project);
+            crate::models_license::remember(&s.license_pending, &rec, project);
         }
         model_err(C, e)
     })?;

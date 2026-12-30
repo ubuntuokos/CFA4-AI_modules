@@ -7,6 +7,7 @@
 //! cfa4-screenplay import --format fountain|fdx [--story-id ID] [--profile PROFILE] [--allow-loss]
 //! cfa4-screenplay export --format fountain|fdx [--allow-loss]     (stdin: CFA4 JSON)
 //! cfa4-screenplay check                                            (stdin: CFA4 JSON)
+//! cfa4-screenplay index                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
 //! cfa4-screenplay fork   --branch-id NAME                          (stdin: CFA4 JSON)
 //! ```
@@ -19,7 +20,7 @@
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
-use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, edit, fdx, fountain, json};
+use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, edit, fdx, fountain, index, json};
 use serde_json::{Value, json as object};
 
 #[derive(Default)]
@@ -33,7 +34,7 @@ struct Args {
 }
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut args = Args { command: raw.next().ok_or("missing command: new, import, export, check, revise or fork")?, ..Args::default() };
+    let mut args = Args { command: raw.next().ok_or("missing command: new, import, export, check, index, revise or fork")?, ..Args::default() };
     while let Some(flag) = raw.next() {
         let mut value = || raw.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
@@ -107,6 +108,10 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             };
             let (text, receipt) = export(&json::from_str(input)?, args.allow_loss)?;
             Ok(object!({"ok": true, "text": text, "receipt": receipt}))
+        }
+        "index" => {
+            let found = index::index(&json::from_str(input)?)?;
+            Ok(object!({"ok": true, "characters": found.characters, "locations": found.locations}))
         }
         "revise" => {
             let request: Revise = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid revise request: {e}")))?;

@@ -75,7 +75,7 @@ impl RunnerSpec {
         }
         let mut spec = Self::new(python);
         spec.python_path = python_path.or(packaged);
-        for key in ["HOME", "XDG_DATA_HOME", "CFA4_SKILLS_HOME", "CFA4_SKILLQA_SCANNER"] {
+        for key in FORWARDED_ENV {
             if let Ok(v) = std::env::var(key) {
                 spec.env.push((key.to_string(), v));
             }
@@ -83,6 +83,10 @@ impl RunnerSpec {
         Ok(spec)
     }
 }
+
+/// What of the caller's environment the entry point gets: the registry and scanner locations, and the audit
+/// database (without it every changing verb fails closed with `AUDIT_UNAVAILABLE`).
+const FORWARDED_ENV: [&str; 5] = ["HOME", "XDG_DATA_HOME", "CFA4_SKILLS_HOME", "CFA4_SKILLQA_SCANNER", "CFA4_DB_CONNINFO"];
 
 fn signal_group(child: &Child, sig: Signal) {
     if let Some(pid) = Pid::from_raw(child.id().cast_signed()) {
@@ -195,6 +199,11 @@ mod tests {
         assert!(matches!(r, Err(SkillsError::Crashed(_))));
         let r = RunnerSpec::resolve(Some(t.path().join("missing")), None, None, None, &sys);
         assert!(matches!(r, Err(SkillsError::Crashed(_))));
+    }
+
+    #[test]
+    fn the_audit_database_reaches_the_entry_point() {
+        assert!(super::FORWARDED_ENV.contains(&"CFA4_DB_CONNINFO"));
     }
 
     /// A fake "python": a shell script that ignores the module arguments and runs `body`.

@@ -5363,3 +5363,20 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Origin	Происхождение
 	Coverage	Охват
 	New executables	Новые исполняемые файлы
+	Import a model file	Импортировать файл модели
+	File:	Файл:
+	Store:	Хранилище:
+	Model id:	Идентификатор модели:
+	Revision:	Ревизия:
+	Family:	Семейство:
+	Source URL:	URL источника:
+	Capability:	Возможность:
+	Expected SHA-256 (optional):	Ожидаемый SHA-256 (необязательно):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	URL источника указываете вы: модель записывается как непроверенная. Пустое поле лицензии означает «неизвестна».
+	Import file	Импортировать файл
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Сначала укажите файл, хранилище, идентификатор, ревизию, семейство, URL источника и возможность.
+	Copying and checking the file…	Файл копируется и проверяется…
+	Already in the store.	Уже есть в хранилище.
+	Quarantined: {why}	Помещён в карантин: {why}
+	Refused: {why}	Отклонён: {why}
+	Import failed: {why}	Не удалось импортировать: {why}

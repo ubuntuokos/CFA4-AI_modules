@@ -253,7 +253,7 @@ impl RunStateDocument {
         if !is_sha256_hex(&run.graph_digest) {
             return Err(WorkforceError::Field("run.graph_digest"));
         }
-        if run.subtasks.len() > MAX_SUBTASKS || run.dispatched_keys.len() > MAX_SUBTASKS {
+        if run.subtasks.len() > MAX_SUBTASKS || run.dispatched_keys.len() > MAX_SUBTASKS || run.approved.len() > MAX_SUBTASKS {
             return Err(WorkforceError::Limit("run.subtasks"));
         }
         if run.evidence_refs.len() > MAX_SUBTASKS.saturating_mul(MAX_LIST) {

@@ -6,8 +6,10 @@
 //! `models.license.status` only reads. A licence still warns and asks, it never blocks (D2), and
 //! nothing here downloads or runs a model.
 //!
-//! `models.license.pending` (plan 6j, E5e) lists the records `models.download` refused for want of an
+//! `models.license.pending` (plan 6j, E5e) lists the records `models.download` and `models.import` refused for want of an
 //! acceptance, so the user can read and accept them in the GUI. The list lives in memory only.
+
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use cfa4_ai_models::{ModelRecord, Scope, acceptance::weight_hash};
 use serde_json::{Value, json};
@@ -27,25 +29,33 @@ pub struct PendingLicense {
     project: Option<String>,
 }
 
-/// Notes a refused download. The oldest entry goes when the list is full.
-pub(crate) fn remember(s: &mut Session, rec: &ModelRecord, project: Option<&str>) {
+/// The refused requests of this session; a background job (`models.import`) adds to it too.
+pub type PendingList = Arc<Mutex<Vec<PendingLicense>>>;
+
+fn lock(list: &PendingList) -> MutexGuard<'_, Vec<PendingLicense>> {
+    list.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Notes a refused download or import. The oldest entry goes when the list is full.
+pub(crate) fn remember(list: &PendingList, rec: &ModelRecord, project: Option<&str>) {
     let Some(hash) = weight_hash(rec) else { return };
     if project.is_some_and(|p| p.len() > MAX_PROJECT_REF) {
         return;
     }
-    s.license_pending.retain(|e| !(e.record.id == rec.id && weight_hash(&e.record) == Some(hash) && e.project.as_deref() == project));
-    while s.license_pending.len() >= MAX_PENDING {
-        s.license_pending.remove(0);
+    let mut pending = lock(list);
+    pending.retain(|e| !(e.record.id == rec.id && weight_hash(&e.record) == Some(hash) && e.project.as_deref() == project));
+    while pending.len() >= MAX_PENDING {
+        pending.remove(0);
     }
-    s.license_pending.push(PendingLicense { record: rec.clone(), project: project.map(str::to_owned) });
+    pending.push(PendingLicense { record: rec.clone(), project: project.map(str::to_owned) });
 }
 
 /// The refused downloads that still wait for the user.
 fn pending(s: &mut Session, _p: &Value) -> Result<Value> {
     let accepted = &s.prefs.model_acceptances;
-    s.license_pending.retain(|e| accepted.needs_acceptance(&e.record, e.project.as_deref()));
-    let entries: Vec<Value> = s
-        .license_pending
+    let mut pending = lock(&s.license_pending);
+    pending.retain(|e| accepted.needs_acceptance(&e.record, e.project.as_deref()));
+    let entries: Vec<Value> = pending
         .iter()
         .map(|e| {
             let warnings: Vec<String> = e.record.license.warnings().iter().map(|w| format!("{w:?}")).collect();

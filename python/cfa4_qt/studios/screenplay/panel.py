@@ -29,12 +29,14 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from ...i18n import tr
 from . import program
+from .entities import EntityTab
 
 MAX_SOURCE_BYTES = 5 * 1024 * 1024  # cfa4-screenplay's own limit
 MAX_LISTED_LOSSES = 12
@@ -148,9 +150,18 @@ class ScreenplayPanel(QWidget):
         self.status.setObjectName("studio.screenplay.status")
         self.status.setWordWrap(True)
 
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("studio.screenplay.tabs")
+        self.tabs.addTab(self.editor, tr("Text"))
+        self.entities: dict[str, EntityTab] = {}
+        for kind, label in (("CHARACTER", "Characters"), ("LOCATION", "Locations"), ("PROP", "Props")):
+            tab = EntityTab(kind, self._call, self._show, self._ask_discard_profile)
+            self.entities[kind] = tab
+            self.tabs.addTab(tab, tr(label))
+
         layout = QVBoxLayout(self)
         layout.addLayout(top)
-        layout.addWidget(self.editor, 1)
+        layout.addWidget(self.tabs, 1)
         layout.addWidget(self.status)
         layout.addLayout(buttons)
         self._update_buttons()
@@ -186,12 +197,18 @@ class ScreenplayPanel(QWidget):
             self._host.log(message, error=True)
 
     def _may_discard(self) -> bool:
-        if not self.dirty:
+        if not self.dirty and not any(tab.dirty for tab in self.entities.values()):
             return True
+        return self._ask(tr("Discard the unsaved changes of the screenplay?"))
+
+    def _ask_discard_profile(self) -> bool:
+        return self._ask(tr("Discard the unsaved changes of the profile?"))
+
+    def _ask(self, question: str) -> bool:
         answer = QMessageBox.question(
             self,
             tr("Unsaved changes"),
-            tr("Discard the unsaved changes of the screenplay?"),
+            question,
             QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Cancel,
         )
@@ -294,6 +311,8 @@ class ScreenplayPanel(QWidget):
         self._saved_text = ""
         self.editor.clear()
         self.branches.clear()
+        for tab in self.entities.values():
+            tab.clear()
         self._update_buttons()
         self.stories.setCurrentIndex(self.stories.findText(story))
 
@@ -326,11 +345,33 @@ class ScreenplayPanel(QWidget):
                 if losses:
                     message += " – " + tr("some formatting is not visible in the text")
                 self._show(message)
+                self._index()
 
             # showing the text loses nothing: what it cannot express is kept on save
             self._convert(["export", "--format", "fountain"], json.dumps(doc), exported, allow_loss=True)
 
         self._call("story.revision.load", {"storyId": self.story, "branchId": branch}, loaded)
+
+    def _index(self) -> None:
+        """Fill the character, location and prop lists of the loaded revision."""
+        if self.doc is None:
+            return
+        headings = {str(s.get("id")): str(s.get("heading", "")) for s in self.doc.get("scenes") or []}
+
+        def indexed(found: dict[str, Any]) -> None:
+            def listed(result: dict[str, Any]) -> None:
+                rows = result.get("entities") or []
+                for kind, key in (("CHARACTER", "characters"), ("LOCATION", "locations"), ("PROP", "")):
+                    names = [
+                        (str(e["name"]), [headings.get(str(s), str(s)) for s in e["scenes"]])
+                        for e in found.get(key) or []
+                    ]
+                    stored = [str(r["entityId"]) for r in rows if r.get("kind") == kind]
+                    self.entities[kind].set_entries(self.story, names, stored)
+
+            self._call("story.entity.list", {"storyId": self.story}, listed)
+
+        self._convert(["index"], json.dumps(self.doc), indexed)
 
     # ----- changes -----
     def new_screenplay(self) -> None:
@@ -389,6 +430,7 @@ class ScreenplayPanel(QWidget):
                 self._saved_text = text
                 self._update_buttons()
                 self._show(tr("Revision {number}").replace("{number}", str(self.head)))
+                self._index()
 
             params = {
                 "storyId": self.story,

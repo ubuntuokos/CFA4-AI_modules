@@ -5377,3 +5377,20 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Origin	Herkomst
 	Coverage	Dekking
 	New executables	Nieuwe uitvoerbare bestanden
+	Import a model file	Een modelbestand importeren
+	File:	Bestand:
+	Store:	Opslag:
+	Model id:	Model-ID:
+	Revision:	Revisie:
+	Family:	Familie:
+	Source URL:	Bron-URL:
+	Capability:	Vaardigheid:
+	Expected SHA-256 (optional):	Verwachte SHA-256 (optioneel):
+	The source URL is what you state: the model is recorded as unverified. An empty licence field means unknown.	De bron-URL is wat u opgeeft: het model wordt als niet geverifieerd vastgelegd. Een leeg licentieveld betekent onbekend.
+	Import file	Bestand importeren
+	Fill in the file, the store, the id, the revision, the family, the source URL and the capability first.	Vul eerst bestand, opslag, ID, revisie, familie, bron-URL en vaardigheid in.
+	Copying and checking the file…	Het bestand wordt gekopieerd en gecontroleerd…
+	Already in the store.	Staat al in de opslag.
+	Quarantined: {why}	In quarantaine: {why}
+	Refused: {why}	Geweigerd: {why}
+	Import failed: {why}	Importeren mislukt: {why}

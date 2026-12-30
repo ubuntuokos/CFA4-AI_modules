@@ -11,6 +11,7 @@ Every widget has an automation id (``modelManager.*``) and the state is readable
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -29,6 +30,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTabWidget,
     QVBoxLayout,
@@ -146,6 +148,28 @@ def pending_details(entry: dict[str, Any]) -> str:
     if isinstance(warnings, list) and warnings:
         lines.append(f"{tr('Warnings')}: {', '.join(str(w) for w in warnings)}")
     return "\n".join(lines)
+
+
+def import_outcome(job: dict[str, Any]) -> str:
+    """The finished ``models.import`` job as one line."""
+    result = job.get("result")
+    error = result.get("error") if isinstance(result, dict) else None
+    if error == "cancelled":
+        return tr("Cancelled")
+    if error:
+        return fmt("Import failed: {why}", why=str(error))
+    try:
+        first = json.loads(str(job.get("status") or ""))["results"][0]
+        status, why = str(first["status"]), str(first.get("detail") or "")
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return fmt("Import failed: {why}", why="?")
+    if status == "installed":
+        return tr("Installed")
+    if status == "alreadyPresent":
+        return tr("Already in the store.")
+    if status == "quarantined":
+        return fmt("Quarantined: {why}", why=why)
+    return fmt("Refused: {why}", why=why)
 
 
 def state_text(state: Any) -> str:
@@ -405,6 +429,136 @@ class ModelManagerDialog(QDialog):
         self.installed_refresh.clicked.connect(self.run_installed)
         v.addWidget(self.installed_refresh)
         self._installed: list[dict[str, Any]] = []
+        self._build_import(v)
+
+    def _build_import(self, v: QVBoxLayout) -> None:
+        """A model file the user already has (``models.import``, plan 1.12 F3-b). The engine measures
+        and checks the file; the form only sends what the user states."""
+        self.import_toggle = QPushButton(tr("Import a model file"))
+        self.import_toggle.setObjectName("modelManager.import.open")
+        self.import_toggle.setCheckable(True)
+        v.addWidget(self.import_toggle)
+        form = QWidget()
+        f = QFormLayout(form)
+        row = QHBoxLayout()
+        self.import_path = QLineEdit()
+        self.import_path.setObjectName("modelManager.import.path")
+        browse = QPushButton(tr("Browse…"))
+        browse.setObjectName("modelManager.import.browse")
+        browse.clicked.connect(self._browse_import)
+        row.addWidget(self.import_path, 1)
+        row.addWidget(browse)
+        f.addRow(tr("File:"), row)
+        self.import_store = QComboBox()
+        self.import_store.setObjectName("modelManager.import.store")
+        f.addRow(tr("Store:"), self.import_store)
+        # engine parameter -> field
+        self.import_fields: dict[str, QLineEdit] = {}
+        for key, label in (
+            ("id", tr("Model id:")),
+            ("revision", tr("Revision:")),
+            ("family", tr("Family:")),
+            ("sourceUrl", tr("Source URL:")),
+            ("capability", tr("Capability:")),
+            ("licenseWeights", tr("Weights")),
+            ("licenseDataset", tr("Dataset")),
+            ("licenseCode", tr("Code")),
+            ("licenseDependencies", tr("Dependencies")),
+            ("expectedSha256", tr("Expected SHA-256 (optional):")),
+        ):
+            edit = QLineEdit()
+            edit.setObjectName(f"modelManager.import.{key}")
+            self.import_fields[key] = edit
+            f.addRow(label, edit)
+        note = QLabel(
+            tr(
+                "The source URL is what you state: the model is recorded as unverified. "
+                "An empty licence field means unknown."
+            )
+        )
+        note.setWordWrap(True)
+        f.addRow(note)
+        self.import_button = QPushButton(tr("Import file"))
+        self.import_button.setObjectName("modelManager.import.run")
+        self.import_button.clicked.connect(self.run_import)
+        f.addRow(self.import_button)
+        self.import_cancel = QPushButton(tr("Cancel"))
+        self.import_cancel.setObjectName("modelManager.import.cancel")
+        self.import_cancel.clicked.connect(self.run_import_cancel)
+        f.addRow(self.import_cancel)
+        self.import_result = QLabel("")
+        self.import_result.setObjectName("modelManager.import.result")
+        self.import_result.setTextFormat(Qt.TextFormat.PlainText)
+        self.import_result.setWordWrap(True)
+        f.addRow(self.import_result)
+        scroll = QScrollArea()
+        scroll.setObjectName("modelManager.import.form")
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(form)
+        scroll.setVisible(False)
+        self.import_toggle.toggled.connect(scroll.setVisible)
+        v.addWidget(scroll, 3)
+        self.import_form = scroll
+        self._import_job: int | None = None
+
+    def _browse_import(self) -> None:
+        name, _ = QFileDialog.getOpenFileName(self, tr("Browse…"), self.import_path.text())
+        if name:
+            self.import_path.setText(name)
+
+    def params_import(self) -> dict[str, Any] | None:
+        """The request of ``models.import``, or None while a mandatory field is empty."""
+        values = {k: e.text().strip() for k, e in self.import_fields.items()}
+        path = self.import_path.text().strip()
+        store = self.import_store.currentData()
+        mandatory = ("id", "revision", "family", "sourceUrl", "capability")
+        if not path or store is None or not all(values[k] for k in mandatory):
+            return None
+        return {"path": path, "store": store, **{k: v for k, v in values.items() if v}}
+
+    def run_import(self) -> None:
+        params = self.params_import()
+        if params is None:
+            self.import_result.setText(
+                tr(
+                    "Fill in the file, the store, the id, the revision, the family, the source URL "
+                    "and the capability first."
+                )
+            )
+            return
+
+        def done(reply: Any, _b: bytes | None) -> None:
+            job = reply.get("job") if isinstance(reply, dict) else None
+            self._import_job = job if isinstance(job, int) else None
+            self.import_button.setEnabled(self._import_job is None)
+            self.import_result.setText(tr("Copying and checking the file…"))
+            self.run_downloads_refresh()
+
+        def refused(message: str) -> None:
+            self.import_result.setText(message)
+
+        self.engine.execute("models.import", params, on_reply=done, on_error=refused)
+
+    def run_import_cancel(self) -> None:
+        if self._import_job is None:
+            return
+        self.engine.execute(
+            "jobs.cancel",
+            {"job": self._import_job},
+            on_reply=lambda _r, _b: self.run_downloads_refresh(),
+            on_error=self._failed,
+        )
+
+    def _follow_import(self, jobs: list[dict[str, Any]]) -> None:
+        """Says how the running import ended (its job in ``jobs.list``)."""
+        job = next((j for j in jobs if self._import_job is not None and j.get("id") == self._import_job), None)
+        if job is None or not job.get("finished"):
+            return
+        self._import_job = None
+        self.import_button.setEnabled(True)
+        self.import_result.setText(import_outcome(job))
+        self.run_installed()
+        self.run_licenses()
 
     def run_installed(self) -> None:
         self.engine.execute("models.installed", {}, on_reply=self._got_installed, on_error=self._failed)
@@ -654,6 +808,7 @@ class ModelManagerDialog(QDialog):
 
     def _got_downloads(self, reply: Any, _blob: bytes | None) -> None:
         jobs = [j for j in (reply if isinstance(reply, list) else []) if isinstance(j, dict)]
+        self._follow_import(jobs)
         self._downloads = [j for j in jobs if str(j.get("label", "")).startswith(DOWNLOAD_PREFIX)]
         keep = self.download_list.currentRow()
         self.download_list.clear()
@@ -740,7 +895,7 @@ class ModelManagerDialog(QDialog):
         self._stores = [s for s in reply.get("stores", []) if isinstance(s, dict)]
         self._suggested = reply.get("suggested") if isinstance(reply.get("suggested"), str) else None
         self.stores.clear()
-        for box in (self.source, self.target):
+        for box in (self.source, self.target, self.import_store):
             box.clear()
         for s in self._stores:
             free = s.get("freeBytes")
@@ -748,7 +903,7 @@ class ModelManagerDialog(QDialog):
             if isinstance(free, int):
                 label += "  " + fmt("({free} GB free)", free=round(free / GIB, 1))
             self.stores.addItem(label)
-            for box in (self.source, self.target):
+            for box in (self.source, self.target, self.import_store):
                 box.addItem(label, s.get("index"))
         if not self._stores:
             self.suggestion.setText(
