@@ -191,6 +191,32 @@ def import_outcome(job: dict[str, Any]) -> str:
     return fmt("Refused: {why}", why=why)
 
 
+BEHAVIOURS = ("unknown", "standard", "low_restriction", "refusal_modified")
+RESTRICTED = ("low_restriction", "refusal_modified")
+
+
+def behaviour_text(behaviour: Any) -> str:
+    words = {
+        "unknown": tr("Not stated"),
+        "standard": tr("Standard"),
+        "low_restriction": tr("Less restrictive"),
+        "refusal_modified": tr("Refusals modified"),
+    }
+    return words.get(str(behaviour), str(behaviour))
+
+
+def label_text(model: dict[str, Any]) -> str:
+    """The claimed refusal behaviour of one ``models.installed`` row, with who claimed it."""
+    lines = [fmt("Behaviour: {behaviour}", behaviour=behaviour_text(model.get("behaviour") or "unknown"))]
+    source = model.get("behaviourSource")
+    if source:
+        who = tr("the publisher") if source == "publisher" else tr("you")
+        lines.append(fmt("Stated by: {source}", source=who))
+    if model.get("baseModel"):
+        lines.append(fmt("Base model: {model}", model=model["baseModel"]))
+    return "\n".join(lines)
+
+
 def state_text(state: Any) -> str:
     """A recorded model state as a word; an unknown one is shown as it is."""
     words = {
@@ -452,7 +478,84 @@ class ModelManagerDialog(QDialog):
         self.installed_delete.clicked.connect(self.run_delete)
         v.addWidget(self.installed_delete)
         self._installed: list[dict[str, Any]] = []
+        self._build_behaviour(v)
         self._build_import(v)
+
+    def _build_behaviour(self, v: QVBoxLayout) -> None:
+        """The label of the chosen model, and the two decisions only the user takes: the model of a
+        capability (``models.capability.choose``) and the label (``models.behaviour.set``)."""
+        self.behaviour_label = QLabel("")
+        self.behaviour_label.setObjectName("modelManager.installed.behaviour")
+        self.behaviour_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.behaviour_label.setWordWrap(True)
+        v.addWidget(self.behaviour_label)
+        self.behaviour_warning = QLabel(
+            tr("This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.")
+        )
+        self.behaviour_warning.setObjectName("modelManager.installed.warning")
+        self.behaviour_warning.setWordWrap(True)
+        self.behaviour_warning.setVisible(False)
+        v.addWidget(self.behaviour_warning)
+        row = QHBoxLayout()
+        self.capability_name = QLineEdit()
+        self.capability_name.setObjectName("modelManager.installed.capability")
+        self.capability_name.setPlaceholderText(tr("Capability:"))
+        self.capability_choose = QPushButton(tr("Use for this capability"))
+        self.capability_choose.setObjectName("modelManager.installed.choose")
+        self.capability_choose.setAutoDefault(False)
+        self.capability_choose.clicked.connect(self.run_choose_model)
+        row.addWidget(self.capability_name, 1)
+        row.addWidget(self.capability_choose)
+        v.addLayout(row)
+        row = QHBoxLayout()
+        self.behaviour_value = QComboBox()
+        self.behaviour_value.setObjectName("modelManager.installed.behaviourValue")
+        for value in BEHAVIOURS:
+            self.behaviour_value.addItem(behaviour_text(value), value)
+        self.behaviour_set = QPushButton(tr("Set the behaviour"))
+        self.behaviour_set.setObjectName("modelManager.installed.setBehaviour")
+        self.behaviour_set.setAutoDefault(False)
+        self.behaviour_set.clicked.connect(self.run_set_behaviour)
+        row.addWidget(self.behaviour_value, 1)
+        row.addWidget(self.behaviour_set)
+        v.addLayout(row)
+        for w in (self.capability_name, self.capability_choose, self.behaviour_value, self.behaviour_set):
+            w.setProperty(HUMAN_ONLY, True)
+        self._show_behaviour(None)
+
+    def _show_behaviour(self, model: dict[str, Any] | None) -> None:
+        self.behaviour_label.setText(label_text(model) if model else "")
+        behaviour = str(model.get("behaviour") or "unknown") if model else "unknown"
+        self.behaviour_warning.setVisible(behaviour in RESTRICTED)
+        self.behaviour_value.setCurrentIndex(max(0, self.behaviour_value.findData(behaviour)))
+        for w in (self.capability_name, self.capability_choose, self.behaviour_value, self.behaviour_set):
+            w.setEnabled(model is not None)
+
+    def _picked_model(self) -> dict[str, Any] | None:
+        row = self.installed_list.currentRow()
+        return self._installed[row]["model"] if 0 <= row < len(self._installed) else None
+
+    def run_choose_model(self) -> None:
+        m, capability = self._picked_model(), self.capability_name.text().strip()
+        if m is None or not capability:
+            return
+        params = {"capability": capability, "model": m.get("id"), "revision": m.get("revision")}
+
+        def done(_reply: Any, _blob: bytes | None) -> None:
+            self.installed_info.setText(fmt("The model was chosen for {capability}.", capability=capability))
+
+        self.engine.execute_human("models.capability.choose", params, on_reply=done, on_error=self._failed)
+
+    def run_set_behaviour(self) -> None:
+        m = self._picked_model()
+        if m is None:
+            return
+        params = {"model": m.get("id"), "revision": m.get("revision"), "behaviour": self.behaviour_value.currentData()}
+
+        def done(_reply: Any, _blob: bytes | None) -> None:
+            self.run_installed()
+
+        self.engine.execute_human("models.behaviour.set", params, on_reply=done, on_error=self._failed)
 
     def _build_import(self, v: QVBoxLayout) -> None:
         """A model file the user already has (``models.import``, plan 1.12 F3-b). The engine measures
@@ -669,7 +772,9 @@ class ModelManagerDialog(QDialog):
 
     def _pick_installed(self, row: int) -> None:
         if not 0 <= row < len(self._installed):
+            self._show_behaviour(None)
             return
+        self._show_behaviour(self._installed[row]["model"])
         f = self._installed[row]["file"]
         self.model_hash.setText(str(f.get("sha256", "")))
         roots = f.get("stores") or []
@@ -744,6 +849,17 @@ class ModelManagerDialog(QDialog):
         self.settings_info.setObjectName("modelManager.settings.info")
         self.settings_info.setWordWrap(True)
         v.addWidget(self.settings_info)
+        self.content_rules = QLabel(
+            "\n\n".join(
+                (
+                    tr("CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent."),
+                    tr("CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms."),
+                )
+            )
+        )
+        self.content_rules.setObjectName("modelManager.settings.contentRules")
+        self.content_rules.setWordWrap(True)
+        v.addWidget(self.content_rules)
         refresh = QPushButton(tr("Refresh"))
         refresh.setObjectName("modelManager.settings.refresh")
         refresh.clicked.connect(self.run_settings)

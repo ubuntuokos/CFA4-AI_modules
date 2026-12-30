@@ -5404,3 +5404,18 @@ export.summary	Medium	Media
 	Quarantined: {why}	En cuarentena: {why}
 	Refused: {why}	Rechazado: {why}
 	Import failed: {why}	Error al importar: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	No indicado
+	Less restrictive	Menos restrictivo
+	Refusals modified	Negativas modificadas
+	Behaviour: {behaviour}	Comportamiento: {behaviour}
+	Stated by: {source}	Declarado por: {source}
+	Base model: {model}	Modelo base: {model}
+	the publisher	el editor
+	you	usted
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Este modelo se describe como menos restrictivo o se ha modificado su forma de negarse. Puede seguir con más facilidad instrucciones ocultas en medios o documentos.
+	Use for this capability	Usar para esta capacidad
+	Set the behaviour	Fijar el comportamiento
+	The model was chosen for {capability}.	El modelo se ha elegido para {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 no ofrece ningún modelo, ajuste preestablecido ni flujo de trabajo destinado a imágenes sexuales de menores, a desnudar a personas reales o a deepfakes íntimos sin consentimiento. La voz o la imagen de una persona real solo puede copiarse con su consentimiento.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 no puede inspeccionar los pesos de un archivo que usted importe ni filtra lo que produce un modelo local. Usted es responsable de su uso y de las condiciones de su licencia.

@@ -5397,3 +5397,18 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Quarantined: {why}	Под карантина: {why}
 	Refused: {why}	Отхвърлен: {why}
 	Import failed: {why}	Импортирането не успя: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Не е посочено
+	Less restrictive	По-малко ограничаващ
+	Refusals modified	Променени откази
+	Behaviour: {behaviour}	Поведение: {behaviour}
+	Stated by: {source}	Заявено от: {source}
+	Base model: {model}	Базов модел: {model}
+	the publisher	издателя
+	you	вас
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Този модел е описан като по-малко ограничаващ или поведението му при отказ е променено. Той може по-лесно да следва инструкции, скрити в медии или документи.
+	Use for this capability	Използвай за тази способност
+	Set the behaviour	Задай поведението
+	The model was chosen for {capability}.	Моделът е избран за {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 не предлага модели, настройки или работни потоци за сексуални изображения на непълнолетни, за събличане на реални хора или за интимни дийпфейкове без съгласие. Гласът или образът на реален човек може да се копира само с негово съгласие.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 не може да проверява теглата на внесен от вас файл и не филтрира това, което създава локален модел. Вие носите отговорност за употребата и лицензните условия.

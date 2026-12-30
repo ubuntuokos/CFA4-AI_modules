@@ -13,7 +13,8 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6 import QtWidgets  # noqa: E402
+from PySide6 import QtCore, QtWidgets  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 
 from cfa4_qt.control import ControlError, refuse_human_only  # noqa: E402
 from cfa4_qt.human_only import HUMAN_ONLY  # noqa: E402
@@ -547,3 +548,45 @@ def test_delete_asks_first(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(d, "_confirm_delete", lambda _m: True)
     d.run_delete()
     assert ("models.remove", {"key": "test/a"}) in w.engine.calls
+
+
+def _installed(behaviour: str, source: str | None = "publisher") -> dict[str, Any]:
+    model: dict[str, Any] = {"id": "org/m", "revision": "v1", "state": "installed", "behaviour": behaviour}
+    if source:
+        model["behaviourSource"] = source
+        model["baseModel"] = "org/base"
+    model["files"] = [{"sha256": "a" * 64, "fileName": "m.gguf", "sizeBytes": 1, "stores": []}]
+    return {"database": True, "models": [model]}
+
+
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-AC-06: the label, its source and the warning; keyboard only.
+def test_a_restricted_model_shows_its_label_and_is_chosen_from_the_keyboard(app: Any) -> None:
+    w = FakeWindow()
+    w.engine.installed = _installed("refusal_modified")
+    d = ModelManagerDialog(w, w)
+    d.run_installed()
+    assert not d.capability_choose.isEnabled() and d.behaviour_warning.isHidden()
+    d.installed_list.setCurrentRow(0)
+    text = d.behaviour_label.text()
+    assert "Refusals modified" in text and "the publisher" in text and "org/base" in text
+    assert not d.behaviour_warning.isHidden()
+    for widget in (d.capability_name, d.capability_choose, d.behaviour_value, d.behaviour_set):
+        assert widget.property(HUMAN_ONLY) and widget.focusPolicy() & QtCore.Qt.FocusPolicy.TabFocus
+    QTest.keyClicks(d.capability_name, "llm")
+    QTest.keyClick(d.capability_choose, QtCore.Qt.Key.Key_Space)
+    assert w.engine.human == [("models.capability.choose", {"capability": "llm", "model": "org/m", "revision": "v1"})]
+    assert not any(c[0] == "models.capability.choose" for c in w.engine.calls)
+    assert "llm" in d.installed_info.text()
+
+
+def test_an_unlabelled_model_has_no_warning_and_only_the_user_sets_the_label(app: Any) -> None:
+    w = FakeWindow()
+    w.engine.installed = _installed("unknown", None)
+    d = ModelManagerDialog(w, w)
+    d.run_installed()
+    d.installed_list.setCurrentRow(0)
+    assert "Not stated" in d.behaviour_label.text() and d.behaviour_warning.isHidden()
+    d.behaviour_value.setCurrentIndex(d.behaviour_value.findData("low_restriction"))
+    QTest.keyClick(d.behaviour_set, QtCore.Qt.Key.Key_Space)
+    assert w.engine.human == [("models.behaviour.set", {"model": "org/m", "revision": "v1", "behaviour": "low_restriction"})]
+    assert "does not filter" in d.content_rules.text()
