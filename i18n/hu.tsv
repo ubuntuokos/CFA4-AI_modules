@@ -5501,3 +5501,5 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Keep the original file {path}?	Megmaradjon az eredeti fájl ({path})?
 	Fill in the id, the revision, the family, the source URL and the capability first.	Előbb töltsd ki az azonosítót, a revíziót, a családot, a forrás URL-jét és a képességet.
 	Converted file discarded.	Az átalakított fájl elvetve.
+	Original file	Eredeti fájl
+	The file already exists.	A fájl már létezik.
