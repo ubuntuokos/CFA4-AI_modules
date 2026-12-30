@@ -41,9 +41,13 @@ pub fn route_snapshots(candidate: &Candidate) -> RouteSnapshots {
             Some(false),
         ),
         Code::ModelMissing | Code::ModelBlocked => (ModelEligibility::Ineligible { reason: reason(name) }, AdmissionDecision::Uncertain, None),
-        Code::Excluded | Code::OtherPinned | Code::LanguageNotCovered | Code::NoValidatedPath | Code::InvalidPaths | Code::DoesNotFit => {
-            (ModelEligibility::Uncertain, AdmissionDecision::Reject { reason: reason(&format!("{name}: {}", candidate.detail)) }, None)
-        }
+        Code::Excluded
+        | Code::OtherPinned
+        | Code::BehaviourNeedsPin
+        | Code::LanguageNotCovered
+        | Code::NoValidatedPath
+        | Code::InvalidPaths
+        | Code::DoesNotFit => (ModelEligibility::Uncertain, AdmissionDecision::Reject { reason: reason(&format!("{name}: {}", candidate.detail)) }, None),
     };
     RouteSnapshots { model, admission, model_licence_needs_acceptance: acceptance }
 }

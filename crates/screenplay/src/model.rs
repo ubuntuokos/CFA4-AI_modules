@@ -8,6 +8,8 @@ use std::collections::{BTreeSet, HashSet};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::development::Development;
+
 pub const SCHEMA: &str = "cfa4.screenplay/1";
 /// Upper bound of a Fountain or FDX source.
 pub const MAX_SOURCE_BYTES: usize = 5 * 1024 * 1024;
@@ -143,6 +145,8 @@ pub struct Document {
     pub preamble: Vec<Element>,
     pub scenes: Vec<Scene>,
     pub provenance: Provenance,
+    #[serde(default, skip_serializing_if = "Development::is_empty")]
+    pub development: Development,
 }
 
 impl Document {
@@ -158,6 +162,7 @@ impl Document {
             preamble: Vec::new(),
             scenes: Vec::new(),
             provenance: Provenance::default(),
+            development: Development::default(),
         };
         doc.validate()?;
         Ok(doc)
@@ -178,6 +183,7 @@ impl Document {
         if self.schema != SCHEMA {
             return Err(invalid("unknown screenplay schema"));
         }
+        self.development.validate()?;
         check_id(&self.story_id, "story id")?;
         check_id(&self.branch_id, "branch id")?;
         if self.revision == 0 {

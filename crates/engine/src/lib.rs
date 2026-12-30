@@ -63,6 +63,7 @@ pub mod media_route;
 pub mod media_watch;
 pub mod mixer;
 pub mod models;
+pub mod models_behaviour;
 pub mod models_capability;
 pub mod models_catalog;
 mod models_gguf;
@@ -1617,6 +1618,8 @@ mod media_watch_tests;
 mod mixer_tests;
 #[cfg(test)]
 mod mlt_import_tests;
+#[cfg(test)]
+mod models_behaviour_tests;
 #[cfg(test)]
 mod models_catalog_tests;
 #[cfg(test)]
