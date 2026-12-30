@@ -63,3 +63,8 @@ fn broken_and_hostile_json_is_an_error() {
     let endless = inspect("model.safetensors.index.json", FileRole::Index, std::io::repeat(b' '));
     assert_eq!(ids(&endless), ["support-too-large"]);
 }
+
+#[test]
+fn sentencepiece_spm_is_data() {
+    assert!(matches!(classify("source.spm"), Disposition::Include(FileKind::Data, _)));
+}
