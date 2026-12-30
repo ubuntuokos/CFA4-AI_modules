@@ -5412,3 +5412,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	The model was chosen for {capability}.	Modelis parinktas galimybei {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 nesiūlo modelių, išankstinių nuostatų ar darbo eigų, skirtų seksualiniams nepilnamečių vaizdams, tikrų žmonių nurengimui ar intymioms suklastotėms be sutikimo. Tikro žmogaus balsą ar atvaizdą galima kopijuoti tik su jo sutikimu.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 negali patikrinti jūsų importuoto failo svorių ir nefiltruoja vietinio modelio rezultatų. Už naudojimą ir licencijos sąlygas atsakote jūs.
+	Conversion failed: {why}	Konvertavimas nepavyko: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Konvertuota tenzorių: {count}. Patikrinkite laukus, tada įdiekite rezultatą.
+	Written separately (shared before): {names}	Įrašyta atskirai (anksčiau bendra): {names}
+	Left out: {names}	Praleista: {names}
+	Convert pickle to safetensors	Konvertuoti pickle į safetensors
+	Install converted model	Įdiegti konvertuotą modelį
+	Discard converted file	Atmesti konvertuotą failą
+	Choose the file and the store first.	Pirmiausia pasirinkite failą ir saugyklą.
+	Scanning and converting the file…	Failas tikrinamas ir konvertuojamas…
+	Keep the original file {path}?	Palikti originalų failą {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Pirmiausia užpildykite id, reviziją, šeimą, šaltinio URL ir galimybę.
+	Converted file discarded.	Konvertuotas failas atmestas.

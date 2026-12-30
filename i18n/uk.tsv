@@ -5395,3 +5395,15 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	The model was chosen for {capability}.	Модель вибрано для {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 не пропонує моделей, пресетів чи робочих процесів для сексуальних зображень неповнолітніх, роздягання реальних людей або інтимних дипфейків без згоди. Голос чи зовнішність реальної людини можна копіювати лише за її згодою.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 не може перевірити ваги імпортованого вами файлу і не фільтрує те, що створює локальна модель. За використання й умови ліцензії відповідаєте ви.
+	Conversion failed: {why}	Перетворення не вдалося: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Перетворено тензорів: {count}. Перевірте поля, потім установіть результат.
+	Written separately (shared before): {names}	Записано окремо (раніше спільні): {names}
+	Left out: {names}	Пропущено: {names}
+	Convert pickle to safetensors	Перетворити pickle на safetensors
+	Install converted model	Установити перетворену модель
+	Discard converted file	Відкинути перетворений файл
+	Choose the file and the store first.	Спершу виберіть файл і сховище.
+	Scanning and converting the file…	Перевірка та перетворення файлу…
+	Keep the original file {path}?	Зберегти вихідний файл {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Спершу заповніть id, ревізію, родину, вихідний URL і можливість.
+	Converted file discarded.	Перетворений файл відкинуто.

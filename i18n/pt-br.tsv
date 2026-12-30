@@ -5422,3 +5422,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} removida de 
 	The model was chosen for {capability}.	O modelo foi escolhido para {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	O CFA4 não oferece modelos, predefinições ou fluxos de trabalho feitos para imagens sexuais de menores, para despir pessoas reais ou para deepfakes íntimos sem consentimento. A voz ou a imagem de uma pessoa real só pode ser copiada com o consentimento dela.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	O CFA4 não consegue inspecionar os pesos de um arquivo que você importa e não filtra o que um modelo local produz. Você é responsável pelo uso e pelos termos da licença.
+	Conversion failed: {why}	A conversão falhou: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensores convertidos. Confira os campos e depois instale o resultado.
+	Written separately (shared before): {names}	Gravados separadamente (antes compartilhados): {names}
+	Left out: {names}	Omitidos: {names}
+	Convert pickle to safetensors	Converter pickle em safetensors
+	Install converted model	Instalar o modelo convertido
+	Discard converted file	Descartar o arquivo convertido
+	Choose the file and the store first.	Escolha primeiro o arquivo e o armazenamento.
+	Scanning and converting the file…	Verificando e convertendo o arquivo…
+	Keep the original file {path}?	Manter o arquivo original {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Preencha primeiro o id, a revisão, a família, a URL de origem e a capacidade.
+	Converted file discarded.	Arquivo convertido descartado.

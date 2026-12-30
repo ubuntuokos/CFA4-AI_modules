@@ -5411,3 +5411,15 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	The model was chosen for {capability}.	Модель {capability} үшін таңдалды.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 кәмелетке толмағандардың сексуалдық бейнелеріне, нақты адамдарды шешіндіруге немесе келісімсіз интимдік дипфейктерге арналған модельдерді, дайын баптауларды не жұмыс үдерістерін ұсынбайды. Нақты адамның даусын немесе бейнесін тек оның келісімімен көшіруге болады.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 сіз импорттаған файлдың салмақтарын тексере алмайды және жергілікті модель шығарған нәрсені сүзбейді. Қолдану мен лицензия шарттарына сіз жауаптысыз.
+	Conversion failed: {why}	Түрлендіру сәтсіз аяқталды: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} тензор түрлендірілді. Өрістерді тексеріп, содан кейін нәтижені орнатыңыз.
+	Written separately (shared before): {names}	Бөлек жазылды (бұрын ортақ болған): {names}
+	Left out: {names}	Тасталды: {names}
+	Convert pickle to safetensors	pickle пішімін safetensors пішіміне түрлендіру
+	Install converted model	Түрлендірілген модельді орнату
+	Discard converted file	Түрлендірілген файлды қайтармау
+	Choose the file and the store first.	Алдымен файл мен қоймаңызды таңдаңыз.
+	Scanning and converting the file…	Файл сканерленіп, түрлендіріліп жатыр…
+	Keep the original file {path}?	Түпнұсқа файлды {path} сақтау керек пе?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Алдымен id, нұсқа, отбасы, дереккөз URL мекенжайы және мүмкіндікті толтырыңыз.
+	Converted file discarded.	Түрлендірілген файл қайтарылмады.

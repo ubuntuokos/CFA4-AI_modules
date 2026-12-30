@@ -5411,3 +5411,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	The model was chosen for {capability}.	Model je izabran za {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 ne nudi modele, predloške ni tokove rada namenjene seksualnim prikazima maloletnika, svlačenju stvarnih osoba ili intimnim dipfejk sadržajima bez pristanka. Glas ili lik stvarne osobe sme se kopirati samo uz njen pristanak.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 ne može da pregleda težine datoteke koju uvezete i ne filtrira ono što lokalni model stvara. Za korišćenje i uslove licence odgovorni ste vi.
+	Conversion failed: {why}	Konverzija nije uspela: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Konvertovano tenzora: {count}. Proveri polja pa instaliraj rezultat.
+	Written separately (shared before): {names}	Zapisano zasebno (ranije deljeno): {names}
+	Left out: {names}	Izostavljeno: {names}
+	Convert pickle to safetensors	Konvertuj pickle u safetensors
+	Install converted model	Instaliraj konvertovani model
+	Discard converted file	Odbaci konvertovanu datoteku
+	Choose the file and the store first.	Prvo izaberi datoteku i skladište.
+	Scanning and converting the file…	Skeniranje i konvertovanje datoteke…
+	Keep the original file {path}?	Zadržati originalnu datoteku {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Prvo popuni id, reviziju, porodicu, izvorni URL i mogućnost.
+	Converted file discarded.	Konvertovana datoteka je odbačena.

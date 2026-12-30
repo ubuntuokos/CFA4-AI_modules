@@ -5411,3 +5411,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	The model was chosen for {capability}.	Mudel valiti võime {capability} jaoks.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 ei paku mudeleid, eelseadistusi ega töövooge, mis on mõeldud alaealiste seksuaalseks kujutamiseks, päris inimeste lahtiriietamiseks või nõusolekuta intiimseteks süvavõltsinguteks. Päris inimese häält või välimust tohib kopeerida ainult tema nõusolekul.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 ei saa kontrollida teie imporditud faili kaalusid ega filtreeri kohaliku mudeli loodut. Kasutamise ja litsentsitingimuste eest vastutate teie.
+	Conversion failed: {why}	Teisendamine ebaõnnestus: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Teisendati {count} tensorit. Kontrolli välju ja installi siis tulemus.
+	Written separately (shared before): {names}	Kirjutatud eraldi (varem jagatud): {names}
+	Left out: {names}	Välja jäetud: {names}
+	Convert pickle to safetensors	Teisenda pickle safetensorsiks
+	Install converted model	Installi teisendatud mudel
+	Discard converted file	Loobu teisendatud failist
+	Choose the file and the store first.	Vali kõigepealt fail ja hoidla.
+	Scanning and converting the file…	Faili skannimine ja teisendamine…
+	Keep the original file {path}?	Kas säilitada algne fail {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Täida kõigepealt id, redaktsioon, perekond, allika URL ja võimekus.
+	Converted file discarded.	Teisendatud fail visati ära.

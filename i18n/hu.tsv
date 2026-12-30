@@ -5503,3 +5503,5 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Converted file discarded.	Az átalakított fájl elvetve.
 	Original file	Eredeti fájl
 	The file already exists.	A fájl már létezik.
+	Fill in the file, the store, the id, the revision, the family, the source URL 	Előbb töltsd ki a fájlt, a tárat, az azonosítót, a revíziót, a családot, a forrás URL-t 
+	The source URL is what you state: the model is recorded as unverified. 	A forrás URL-t te adod meg: a modell ellenőrizetlenként kerül nyilvántartásba. 

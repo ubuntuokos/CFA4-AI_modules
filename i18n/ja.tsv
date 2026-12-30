@@ -5421,3 +5421,15 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	The model was chosen for {capability}.	{capability} にこのモデルを選びました。
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 は、未成年者の性的な画像、実在の人物の脱衣、同意のない性的なディープフェイクを目的としたモデル、プリセット、ワークフローを提供しません。実在の人物の声や容姿は、本人の同意がある場合にのみ複製できます。
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 は読み込んだファイルの重みを検査できず、ローカルモデルの出力もフィルタリングしません。使用とライセンス条件についてはあなたが責任を負います。
+	Conversion failed: {why}	変換に失敗しました: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} 個のテンソルを変換しました。項目を確認してから、結果をインストールしてください。
+	Written separately (shared before): {names}	別々に書き出したもの (以前は共有): {names}
+	Left out: {names}	除外したもの: {names}
+	Convert pickle to safetensors	pickle を safetensors に変換
+	Install converted model	変換したモデルをインストール
+	Discard converted file	変換したファイルを破棄
+	Choose the file and the store first.	先にファイルと保存先を選んでください。
+	Scanning and converting the file…	ファイルをスキャンして変換しています…
+	Keep the original file {path}?	元のファイル {path} を残しますか?
+	Fill in the id, the revision, the family, the source URL and the capability first.	先に ID、リビジョン、ファミリー、ソース URL、機能を入力してください。
+	Converted file discarded.	変換したファイルを破棄しました。

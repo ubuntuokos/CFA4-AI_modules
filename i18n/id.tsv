@@ -5420,3 +5420,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	The model was chosen for {capability}.	Model telah dipilih untuk {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 tidak menyediakan model, prasetel, atau alur kerja untuk gambar seksual anak di bawah umur, untuk menelanjangi orang nyata, atau untuk deepfake intim tanpa persetujuan. Suara atau rupa orang nyata hanya boleh disalin dengan persetujuannya.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 tidak dapat memeriksa bobot berkas yang Anda impor dan tidak menyaring hasil model lokal. Anda bertanggung jawab atas penggunaannya dan ketentuan lisensinya.
+	Conversion failed: {why}	Konversi gagal: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensor dikonversi. Periksa kolom, lalu pasang hasilnya.
+	Written separately (shared before): {names}	Ditulis terpisah (sebelumnya dibagikan): {names}
+	Left out: {names}	Dilewati: {names}
+	Convert pickle to safetensors	Konversi pickle ke safetensors
+	Install converted model	Pasang model hasil konversi
+	Discard converted file	Buang berkas hasil konversi
+	Choose the file and the store first.	Pilih berkas dan penyimpanan terlebih dahulu.
+	Scanning and converting the file…	Memindai dan mengonversi berkas…
+	Keep the original file {path}?	Simpan berkas asli {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Isi dulu id, revisi, keluarga, URL sumber, dan kemampuan.
+	Converted file discarded.	Berkas hasil konversi dibuang.
