@@ -43,7 +43,7 @@ class InstallTests(unittest.TestCase):
         # Stand-ins that record how they were started. As in a release tarball, bin/cfa4 is a copy of
         # the Qt GUI's launcher (Q4.3: no package carries or starts egui).
         recorder = '#!/bin/sh\nprintf \'%s\\n\' "$0" "$@" > "$(dirname "$0")/launched"\n'
-        for name in ("cfa4", "cfa4-cli", "cfa4-qt"):
+        for name in ("cfa4", "cfa4-cli", "cfa4-convert-launch", "cfa4-qt"):
             (self.bundle / "bin" / name).write_text(recorder)
         package = self.bundle / "lib/cfa4/python/cfa4_qt"
         package.mkdir(parents=True)
@@ -70,7 +70,7 @@ class InstallTests(unittest.TestCase):
             (self.bundle / "share/doc/cfa4/LICENSE-MIT").write_text(version)
             result = self.install("--prefix", prefix)
             self.assertEqual(result.returncode, 0, result.stderr)
-            for name in ("cfa4", "cfa4-cli", "cfa4-qt"):
+            for name in ("cfa4", "cfa4-cli", "cfa4-convert-launch", "cfa4-qt"):
                 self.assertTrue(os.access(prefix / "bin" / name, os.X_OK))
                 self.assertEqual(
                     (prefix / "bin" / name).read_bytes(), (self.bundle / "bin" / name).read_bytes()
