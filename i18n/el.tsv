@@ -5419,3 +5419,15 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Story	Ιστορία
 	Open…	Άνοιγμα…
 	Add…	Προσθήκη…
+	Conversion failed: {why}	Η μετατροπή απέτυχε: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Μετατράπηκαν {count} τανυστές. Ελέγξτε τα πεδία και μετά εγκαταστήστε το αποτέλεσμα.
+	Written separately (shared before): {names}	Γράφτηκαν ξεχωριστά (πριν κοινόχρηστοι): {names}
+	Left out: {names}	Παραλείφθηκαν: {names}
+	Convert pickle to safetensors	Μετατροπή pickle σε safetensors
+	Install converted model	Εγκατάσταση του μετατρεμμένου μοντέλου
+	Discard converted file	Απόρριψη του μετατρεμμένου αρχείου
+	Choose the file and the store first.	Επιλέξτε πρώτα το αρχείο και τον χώρο αποθήκευσης.
+	Scanning and converting the file…	Σάρωση και μετατροπή του αρχείου…
+	Keep the original file {path}?	Να διατηρηθεί το αρχικό αρχείο {path};
+	Fill in the id, the revision, the family, the source URL and the capability first.	Συμπληρώστε πρώτα το id, την αναθεώρηση, την οικογένεια, το URL πηγής και τη δυνατότητα.
+	Converted file discarded.	Το μετατρεμμένο αρχείο απορρίφθηκε.

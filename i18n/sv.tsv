@@ -5419,3 +5419,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Story	Berättelse
 	Open…	Öppna…
 	Add…	Lägg till…
+	Conversion failed: {why}	Konverteringen misslyckades: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensorer konverterade. Kontrollera fälten och installera sedan resultatet.
+	Written separately (shared before): {names}	Skrivna separat (delades tidigare): {names}
+	Left out: {names}	Utelämnade: {names}
+	Convert pickle to safetensors	Konvertera pickle till safetensors
+	Install converted model	Installera den konverterade modellen
+	Discard converted file	Kassera den konverterade filen
+	Choose the file and the store first.	Välj först filen och lagringen.
+	Scanning and converting the file…	Skannar och konverterar filen…
+	Keep the original file {path}?	Behålla originalfilen {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Fyll först i id, revision, familj, käll-URL och förmåga.
+	Converted file discarded.	Den konverterade filen kasserades.

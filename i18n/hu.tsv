@@ -5492,5 +5492,18 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	The model was chosen for {capability}.	A modell ki lett választva ehhez: {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	A CFA4 nem kínál olyan modellt, sablont vagy munkafolyamatot, amely kiskorúak szexuális ábrázolására, valós személyek levetkőztetésére vagy beleegyezés nélküli intim deepfake készítésére szolgál. Valós személy hangja vagy képmása csak az illető hozzájárulásával másolható.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	A CFA4 nem tudja megvizsgálni az általad importált fájl súlyait, és nem szűri, amit egy helyi modell előállít. A használatért és a licencfeltételek betartásáért te felelsz.
+	Conversion failed: {why}	Az átalakítás nem sikerült: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tenzor átalakítva. Ellenőrizd a mezőket, majd telepítsd az eredményt.
+	Written separately (shared before): {names}	Külön kiírva (eddig közös volt): {names}
+	Convert pickle to safetensors	Pickle átalakítása safetensorsra
+	Install converted model	Átalakított modell telepítése
+	Discard converted file	Átalakított fájl elvetése
+	Choose the file and the store first.	Előbb válaszd ki a fájlt és a tárat.
+	Scanning and converting the file…	A fájl vizsgálata és átalakítása…
+	Keep the original file {path}?	Megmaradjon az eredeti fájl ({path})?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Előbb töltsd ki az azonosítót, a revíziót, a családot, a forrás URL-jét és a képességet.
+	Converted file discarded.	Az átalakított fájl elvetve.
 	Original file	Eredeti fájl
 	The file already exists.	A fájl már létezik.
+	Fill in the file, the store, the id, the revision, the family, the source URL 	Előbb töltsd ki a fájlt, a tárat, az azonosítót, a revíziót, a családot, a forrás URL-t 
+	The source URL is what you state: the model is recorded as unverified. 	A forrás URL-t te adod meg: a modell ellenőrizetlenként kerül nyilvántartásba. 

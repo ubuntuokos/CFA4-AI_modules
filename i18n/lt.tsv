@@ -5420,3 +5420,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Story	Istorija
 	Open…	Atverti…
 	Add…	Pridėti…
+	Conversion failed: {why}	Konvertavimas nepavyko: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Konvertuota tenzorių: {count}. Patikrinkite laukus, tada įdiekite rezultatą.
+	Written separately (shared before): {names}	Įrašyta atskirai (anksčiau bendra): {names}
+	Left out: {names}	Praleista: {names}
+	Convert pickle to safetensors	Konvertuoti pickle į safetensors
+	Install converted model	Įdiegti konvertuotą modelį
+	Discard converted file	Atmesti konvertuotą failą
+	Choose the file and the store first.	Pirmiausia pasirinkite failą ir saugyklą.
+	Scanning and converting the file…	Failas tikrinamas ir konvertuojamas…
+	Keep the original file {path}?	Palikti originalų failą {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Pirmiausia užpildykite id, reviziją, šeimą, šaltinio URL ir galimybę.
+	Converted file discarded.	Konvertuotas failas atmestas.

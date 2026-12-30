@@ -5420,3 +5420,15 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Story	ისტორია
 	Open…	გახსნა…
 	Add…	დამატება…
+	Conversion failed: {why}	გარდაქმნა ვერ მოხერხდა: {why}
+	Converted {count} tensors. Check the fields, then install the result.	გარდაიქმნა {count} ტენზორი. შეამოწმე ველები, შემდეგ დააინსტალირე შედეგი.
+	Written separately (shared before): {names}	ცალკე ჩაიწერა (ადრე საერთო იყო): {names}
+	Left out: {names}	გამოტოვებულია: {names}
+	Convert pickle to safetensors	pickle-ის გარდაქმნა safetensors-ად
+	Install converted model	გარდაქმნილი მოდელის დაყენება
+	Discard converted file	გარდაქმნილი ფაილის გაუქმება
+	Choose the file and the store first.	ჯერ აირჩიე ფაილი და საცავი.
+	Scanning and converting the file…	ფაილი სკანირდება და გარდაიქმნება…
+	Keep the original file {path}?	დარჩეს თუ არა საწყისი ფაილი {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	ჯერ შეავსე id, რევიზია, ოჯახი, წყაროს URL და შესაძლებლობა.
+	Converted file discarded.	გარდაქმნილი ფაილი გაუქმდა.

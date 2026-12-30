@@ -5418,3 +5418,15 @@ skills.install	Removed the skill {name} from {target}.	{name} skill {target} kon
 	Story	Hikâye
 	Open…	Aç…
 	Add…	Ekle…
+	Conversion failed: {why}	Dönüştürme başarısız: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensör dönüştürüldü. Alanları denetleyin, sonra sonucu yükleyin.
+	Written separately (shared before): {names}	Ayrı yazıldı (önceden paylaşılıyordu): {names}
+	Left out: {names}	Dışarıda bırakıldı: {names}
+	Convert pickle to safetensors	Pickle'ı safetensors'a dönüştür
+	Install converted model	Dönüştürülen modeli yükle
+	Discard converted file	Dönüştürülen dosyayı at
+	Choose the file and the store first.	Önce dosyayı ve depoyu seçin.
+	Scanning and converting the file…	Dosya taranıp dönüştürülüyor…
+	Keep the original file {path}?	{path} özgün dosyası saklansın mı?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Önce kimliği, revizyonu, aileyi, kaynak URL'sini ve yeteneği doldurun.
+	Converted file discarded.	Dönüştürülen dosya atıldı.

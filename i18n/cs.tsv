@@ -5417,3 +5417,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Story	Příběh
 	Open…	Otevřít…
 	Add…	Přidat…
+	Conversion failed: {why}	Převod selhal: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Převedeno tenzorů: {count}. Zkontrolujte pole a poté výsledek nainstalujte.
+	Written separately (shared before): {names}	Zapsáno zvlášť (dříve sdíleno): {names}
+	Left out: {names}	Vynecháno: {names}
+	Convert pickle to safetensors	Převést pickle na safetensors
+	Install converted model	Nainstalovat převedený model
+	Discard converted file	Zahodit převedený soubor
+	Choose the file and the store first.	Nejdřív vyberte soubor a úložiště.
+	Scanning and converting the file…	Prohledávání a převod souboru…
+	Keep the original file {path}?	Ponechat původní soubor {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Nejdřív vyplňte id, revizi, rodinu, zdrojovou URL a schopnost.
+	Converted file discarded.	Převedený soubor byl zahozen.

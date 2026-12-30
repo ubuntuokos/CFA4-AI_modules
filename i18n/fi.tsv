@@ -5419,3 +5419,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Story	Tarina
 	Open…	Avaa…
 	Add…	Lisää…
+	Conversion failed: {why}	Muunnos epäonnistui: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensoria muunnettu. Tarkista kentät ja asenna sitten tulos.
+	Written separately (shared before): {names}	Kirjoitettu erikseen (aiemmin jaettu): {names}
+	Left out: {names}	Jätetty pois: {names}
+	Convert pickle to safetensors	Muunna pickle safetensors-muotoon
+	Install converted model	Asenna muunnettu malli
+	Discard converted file	Hylkää muunnettu tiedosto
+	Choose the file and the store first.	Valitse ensin tiedosto ja säilö.
+	Scanning and converting the file…	Tarkistetaan ja muunnetaan tiedostoa…
+	Keep the original file {path}?	Säilytetäänkö alkuperäinen tiedosto {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Täytä ensin tunnus, versio, perhe, lähde-URL ja ominaisuus.
+	Converted file discarded.	Muunnettu tiedosto hylätty.

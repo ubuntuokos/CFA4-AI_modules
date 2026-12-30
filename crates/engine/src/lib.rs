@@ -66,6 +66,7 @@ pub mod models;
 pub mod models_behaviour;
 pub mod models_capability;
 pub mod models_catalog;
+mod models_convert;
 mod models_gguf;
 mod models_import;
 pub mod models_license;

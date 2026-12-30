@@ -5403,3 +5403,15 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Story	История
 	Open…	Открыть…
 	Add…	Добавить…
+	Conversion failed: {why}	Преобразование не удалось: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Преобразовано тензоров: {count}. Проверьте поля, затем установите результат.
+	Written separately (shared before): {names}	Записаны отдельно (ранее общие): {names}
+	Left out: {names}	Пропущено: {names}
+	Convert pickle to safetensors	Преобразовать pickle в safetensors
+	Install converted model	Установить преобразованную модель
+	Discard converted file	Отбросить преобразованный файл
+	Choose the file and the store first.	Сначала выберите файл и хранилище.
+	Scanning and converting the file…	Проверка и преобразование файла…
+	Keep the original file {path}?	Сохранить исходный файл {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Сначала заполните id, ревизию, семейство, исходный URL и возможность.
+	Converted file discarded.	Преобразованный файл отброшен.

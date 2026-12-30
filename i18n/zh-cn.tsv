@@ -5418,3 +5418,15 @@ skills.install	Removed the skill {name} from {target}.	已从 {target} 删除技
 	Story	故事
 	Open…	打开…
 	Add…	添加…
+	Conversion failed: {why}	转换失败:{why}
+	Converted {count} tensors. Check the fields, then install the result.	已转换 {count} 个张量。请检查各字段,然后安装结果。
+	Written separately (shared before): {names}	单独写出(此前共享):{names}
+	Left out: {names}	已略去:{names}
+	Convert pickle to safetensors	将 pickle 转换为 safetensors
+	Install converted model	安装转换后的模型
+	Discard converted file	丢弃转换后的文件
+	Choose the file and the store first.	请先选择文件和存储位置。
+	Scanning and converting the file…	正在扫描并转换文件…
+	Keep the original file {path}?	保留原始文件 {path} 吗?
+	Fill in the id, the revision, the family, the source URL and the capability first.	请先填写 ID、修订版本、系列、来源 URL 和能力。
+	Converted file discarded.	已丢弃转换后的文件。

@@ -5419,3 +5419,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Story	Lugu
 	Open…	Ava…
 	Add…	Lisa…
+	Conversion failed: {why}	Teisendamine ebaõnnestus: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Teisendati {count} tensorit. Kontrolli välju ja installi siis tulemus.
+	Written separately (shared before): {names}	Kirjutatud eraldi (varem jagatud): {names}
+	Left out: {names}	Välja jäetud: {names}
+	Convert pickle to safetensors	Teisenda pickle safetensorsiks
+	Install converted model	Installi teisendatud mudel
+	Discard converted file	Loobu teisendatud failist
+	Choose the file and the store first.	Vali kõigepealt fail ja hoidla.
+	Scanning and converting the file…	Faili skannimine ja teisendamine…
+	Keep the original file {path}?	Kas säilitada algne fail {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Täida kõigepealt id, redaktsioon, perekond, allika URL ja võimekus.
+	Converted file discarded.	Teisendatud fail visati ära.

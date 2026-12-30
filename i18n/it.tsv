@@ -5420,3 +5420,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} rimossa da {
 	Story	Storia
 	Open…	Apri…
 	Add…	Aggiungi…
+	Conversion failed: {why}	Conversione non riuscita: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Convertiti {count} tensori. Controlla i campi, poi installa il risultato.
+	Written separately (shared before): {names}	Scritti separatamente (prima condivisi): {names}
+	Left out: {names}	Omessi: {names}
+	Convert pickle to safetensors	Converti pickle in safetensors
+	Install converted model	Installa il modello convertito
+	Discard converted file	Scarta il file convertito
+	Choose the file and the store first.	Scegli prima il file e l'archivio.
+	Scanning and converting the file…	Analisi e conversione del file…
+	Keep the original file {path}?	Conservare il file originale {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Compila prima id, revisione, famiglia, URL di origine e capacità.
+	Converted file discarded.	File convertito scartato.

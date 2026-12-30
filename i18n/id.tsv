@@ -5428,3 +5428,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Story	Cerita
 	Open…	Buka…
 	Add…	Tambah…
+	Conversion failed: {why}	Konversi gagal: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensor dikonversi. Periksa kolom, lalu pasang hasilnya.
+	Written separately (shared before): {names}	Ditulis terpisah (sebelumnya dibagikan): {names}
+	Left out: {names}	Dilewati: {names}
+	Convert pickle to safetensors	Konversi pickle ke safetensors
+	Install converted model	Pasang model hasil konversi
+	Discard converted file	Buang berkas hasil konversi
+	Choose the file and the store first.	Pilih berkas dan penyimpanan terlebih dahulu.
+	Scanning and converting the file…	Memindai dan mengonversi berkas…
+	Keep the original file {path}?	Simpan berkas asli {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Isi dulu id, revisi, keluarga, URL sumber, dan kemampuan.
+	Converted file discarded.	Berkas hasil konversi dibuang.

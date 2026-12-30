@@ -5420,3 +5420,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstranjen i
 	Story	Zgodba
 	Open…	Odpri…
 	Add…	Dodaj…
+	Conversion failed: {why}	Pretvorba ni uspela: {why}
+	Converted {count} tensors. Check the fields, then install the result.	Pretvorjenih tenzorjev: {count}. Preveri polja in nato namesti rezultat.
+	Written separately (shared before): {names}	Zapisano ločeno (prej v skupni rabi): {names}
+	Left out: {names}	Izpuščeno: {names}
+	Convert pickle to safetensors	Pretvori pickle v safetensors
+	Install converted model	Namesti pretvorjeni model
+	Discard converted file	Zavrzi pretvorjeno datoteko
+	Choose the file and the store first.	Najprej izberi datoteko in shrambo.
+	Scanning and converting the file…	Pregledovanje in pretvarjanje datoteke…
+	Keep the original file {path}?	Obdržim izvirno datoteko {path}?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Najprej izpolni ID, revizijo, družino, izvorni URL in zmožnost.
+	Converted file discarded.	Pretvorjena datoteka je zavržena.

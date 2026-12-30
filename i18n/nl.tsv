@@ -5417,3 +5417,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Story	Verhaal
 	Open…	Openen…
 	Add…	Toevoegen…
+	Conversion failed: {why}	Conversie mislukt: {why}
+	Converted {count} tensors. Check the fields, then install the result.	{count} tensors geconverteerd. Controleer de velden en installeer dan het resultaat.
+	Written separately (shared before): {names}	Apart weggeschreven (eerder gedeeld): {names}
+	Left out: {names}	Weggelaten: {names}
+	Convert pickle to safetensors	Pickle naar safetensors converteren
+	Install converted model	Geconverteerd model installeren
+	Discard converted file	Geconverteerd bestand weggooien
+	Choose the file and the store first.	Kies eerst het bestand en de opslag.
+	Scanning and converting the file…	Bestand wordt gescand en geconverteerd…
+	Keep the original file {path}?	Het originele bestand {path} bewaren?
+	Fill in the id, the revision, the family, the source URL and the capability first.	Vul eerst id, revisie, familie, bron-URL en mogelijkheid in.
+	Converted file discarded.	Geconverteerd bestand weggegooid.

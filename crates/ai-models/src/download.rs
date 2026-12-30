@@ -152,6 +152,7 @@ mod tests {
     use super::*;
     use crate::acceptance::Scope;
     use crate::format::ModelFormat;
+    use crate::import::Refusal;
     use crate::import::ScanOutcome;
     use crate::license::LicenseText;
     use crate::record::tests::sample;
@@ -258,7 +259,8 @@ mod tests {
             }
         }
         let out = download_one("pickle", "weights.pt", ModelFormat::Pickle, &[0x80, 0x04, 0x95, 0x2e], Some(&NeedsExtension));
-        assert!(matches!(out, ImportOutcome::Installed { .. }), "{out:?}");
+        // scanned (the extension was kept), and still not installed (D23)
+        assert!(matches!(out, ImportOutcome::Refused { reason: Refusal::NeedsConversion, .. }), "{out:?}");
     }
 
     #[test]
