@@ -40,7 +40,9 @@ A lokális célkönyvtár vizsgálata a wrapperen keresztül történik:
 
 A parancs a rögzített, elkülönített venv binárisát használja; nem esik vissza a PATH-on talált másik skillspectorra. Ha a bináris hiányzik, a wrapper leáll, és megadja a kifejezett telepítési parancsot. A telepítést nem indítja el.
 
-Az online OSV.dev ellenőrzés a függőségi neveket és verziókat továbbíthatja. Offline vagy részleges elemzés nem tekinthető teljes ellenőrzésnek. A szkenner nem futtatja a vizsgált skillt; ez nem sandbox, és nem bizonyítja, hogy a skill futtatáskor biztonságos.
+Az online OSV.dev ellenőrzés a függőségi neveket és verziókat továbbíthatja. Offline vagy részleges elemzés nem tekinthető teljes ellenőrzésnek. A szkenner nem futtatja a vizsgált skillt; ez nem bizonyítja, hogy a skill futtatáskor biztonságos.
+
+**Elszigetelés (S3-2).** A `skillqa` a szkennert csak a `cfa4-skillscan-launch` indítóval futtatja (`ProcessKind::SkillScanner`, Landlock + seccomp): csak a vizsgált skill-mappát és a saját programfájljait olvashatja, csak a saját munkamappájába írhat, hálózata nincs, és csak a megadott interpretert indíthatja. Az indító helye: `CFA4_SKILLSCAN_LAUNCHER`, a csomagban `lib/cfa4/bin/` (a csomagolás ezt még nem szállítja: külön lépés), fejlesztői fán `target/release/`. Indító nélkül, vagy ha a kernel nem tud szigetelni, a szkenner el sem indul: az eredmény `SCAN_UNCONFINED`, nem teljes, soha nem PASS. Mivel nincs hálózat, az OSV.dev-ellenőrzés nem fut, a vizsgálat `partial` lehet.
 
 ## Adatkezelés
 
