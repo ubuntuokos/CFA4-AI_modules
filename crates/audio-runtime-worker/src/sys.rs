@@ -3,6 +3,7 @@
 
 #![allow(unsafe_code)]
 
+use std::collections::BTreeMap;
 use std::ffi::{CStr, CString};
 use std::path::Path;
 use std::ptr;
@@ -48,6 +49,7 @@ pub struct Api {
     request_free: FnRequestFree,
     request_set_text: FnRequestSetText,
     request_set_audio: FnRequestSetAudio,
+    request_set_option: FnRequestSetOption,
     result_free: FnResultFree,
     result_audio: FnResultAudio,
     result_text: FnResultText,
@@ -85,6 +87,7 @@ impl Api {
                 request_free: symbol(&lib, b"audiocpp_request_free\0")?,
                 request_set_text: symbol(&lib, b"audiocpp_request_set_text\0")?,
                 request_set_audio: symbol(&lib, b"audiocpp_request_set_audio\0")?,
+                request_set_option: symbol(&lib, b"audiocpp_request_set_option\0")?,
                 result_free: symbol(&lib, b"audiocpp_result_free\0")?,
                 result_audio: symbol(&lib, b"audiocpp_result_audio\0")?,
                 result_text: symbol(&lib, b"audiocpp_result_text\0")?,
@@ -158,7 +161,12 @@ impl NativeSession {
         Ok(Self { api, registry, model, session })
     }
 
-    pub fn run_tts(&mut self, text: &str, language: Option<&str>) -> Result<(Vec<f32>, i32, i32, Option<String>), NativeError> {
+    pub fn run_tts(
+        &mut self,
+        text: &str,
+        language: Option<&str>,
+        options: &BTreeMap<String, String>,
+    ) -> Result<(Vec<f32>, i32, i32, Option<String>), NativeError> {
         let text_c = CString::new(text).map_err(|e| NativeError::Runtime(e.to_string()))?;
         let lang_c = language.map(CString::new).transpose().map_err(|e| NativeError::Runtime(e.to_string()))?;
         // SAFETY: request_create returns an owned handle or null.
@@ -170,6 +178,11 @@ impl NativeSession {
         // SAFETY: req is owned; text/lang pointers stay valid for the call.
         let set = unsafe { (self.api.request_set_text)(req, text_c.as_ptr(), lang_ptr) };
         if let Err(e) = self.api.check(set) {
+            // SAFETY: `req` is the handle created above and is freed once on this error path.
+            unsafe { (self.api.request_free)(req) };
+            return Err(e);
+        }
+        if let Err(e) = self.set_options(req, options) {
             // SAFETY: `req` is the handle created above and is freed once on this error path.
             unsafe { (self.api.request_free)(req) };
             return Err(e);
@@ -187,6 +200,16 @@ impl NativeSession {
         // SAFETY: result is owned by this call.
         unsafe { (self.api.result_free)(result) };
         copied
+    }
+
+    fn set_options(&self, req: *mut audiocpp_request, options: &BTreeMap<String, String>) -> Result<(), NativeError> {
+        for (key, value) in options {
+            let key = CString::new(key.as_str()).map_err(|e| NativeError::Runtime(e.to_string()))?;
+            let value = CString::new(value.as_str()).map_err(|e| NativeError::Runtime(e.to_string()))?;
+            // SAFETY: `req` is live and owned by the caller; the C API copies both strings.
+            self.api.check(unsafe { (self.api.request_set_option)(req, key.as_ptr(), value.as_ptr()) })?;
+        }
+        Ok(())
     }
 
     pub fn run_audio(&mut self, samples: &[f32], sample_rate: i32, channels: i32) -> Result<(Vec<f32>, i32, i32, Option<String>), NativeError> {

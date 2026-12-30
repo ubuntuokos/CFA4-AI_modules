@@ -54,6 +54,7 @@ pub type FnSessionRun = unsafe extern "C" fn(*mut audiocpp_session, *const audio
 pub type FnRequestCreate = unsafe extern "C" fn() -> *mut audiocpp_request;
 pub type FnRequestFree = unsafe extern "C" fn(*mut audiocpp_request);
 pub type FnRequestSetText = unsafe extern "C" fn(*mut audiocpp_request, *const c_char, *const c_char) -> c_int;
+pub type FnRequestSetOption = unsafe extern "C" fn(*mut audiocpp_request, *const c_char, *const c_char) -> c_int;
 pub type FnRequestSetAudio = unsafe extern "C" fn(*mut audiocpp_request, *const f32, usize, c_int, c_int) -> c_int;
 pub type FnResultFree = unsafe extern "C" fn(*mut audiocpp_result);
 pub type FnResultAudio = unsafe extern "C" fn(*const audiocpp_result, *mut *const f32, *mut usize, *mut c_int, *mut c_int) -> c_int;

@@ -1,5 +1,7 @@
 //! JSON-lines protocol between the adapter and `cfa4-audio-runtime-worker`.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// Protocol version spoken on stdin/stdout.
@@ -36,6 +38,9 @@ pub enum ToWorker {
         shm_out: Option<String>,
         sample_rate: u32,
         channels: u16,
+        /// Request options of generation models (`lyrics`, `seed`, `bpm`, …).
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        options: BTreeMap<String, String>,
     },
     Cancel {
         id: u64,
