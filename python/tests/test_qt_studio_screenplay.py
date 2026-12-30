@@ -372,3 +372,20 @@ def test_story_development_is_saved_as_a_revision(app: QApplication) -> None:
     wait(app, lambda: panel.doc is not None and panel.head == 2)
     assert tab.prose["logline"].toPlainText() == "Egy sor." and tab.list.count() == 1
     assert not tab.dirty and host.errors == []
+
+
+def test_an_exported_json_document_imports_as_a_new_screenplay(app: QApplication, tmp_path: Any) -> None:
+    panel = ScreenplayPanel(Host())
+    source = tmp_path / "in.fountain"
+    source.write_text("INT. KONYHA - NAP\n\nANNA\nSzia.\n", encoding="utf-8")
+    panel.create_screenplay("Eredeti", "SHORT", source)
+    wait(app, lambda: panel.doc is not None)
+    assert panel.doc is not None
+    original = panel.doc
+    exported = tmp_path / "out.json"
+    panel.export_to(str(exported), "json")
+    wait(app, exported.exists)
+
+    panel.create_screenplay("Masolat", "FEATURE", exported)
+    wait(app, lambda: panel.story == "Masolat" and panel.doc is not None)
+    assert panel.doc == {**original, "story_id": "Masolat"}

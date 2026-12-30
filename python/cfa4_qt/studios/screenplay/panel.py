@@ -43,6 +43,7 @@ from .links import links
 from .scenes import SceneTab
 
 MAX_SOURCE_BYTES = 5 * 1024 * 1024  # cfa4-screenplay's own limit
+MAX_JSON_BYTES = 32 * 1024 * 1024  # the CLI's own limit; it reports a larger file
 MAX_LISTED_LOSSES = 12
 PROFILES = (
     ("FEATURE", "Feature film"),
@@ -150,10 +151,11 @@ def story_id(name: str) -> str:
 
 
 def read_source(path: Path) -> str:
-    """A Fountain or FDX file, bounded. Raises OSError or ValueError."""
+    """A Fountain, FDX or CFA4 JSON file, bounded. Raises OSError or ValueError."""
+    json_file = path.suffix.lower() == ".json"
     with path.open("rb") as file:
-        data = file.read(MAX_SOURCE_BYTES + 1)
-    if len(data) > MAX_SOURCE_BYTES:
+        data = file.read((MAX_JSON_BYTES if json_file else MAX_SOURCE_BYTES) + 1)
+    if not json_file and len(data) > MAX_SOURCE_BYTES:
         raise ValueError(tr("The file is larger than 5 MiB."))
     return data.decode("utf-8-sig")
 
@@ -246,7 +248,7 @@ class NewScreenplayDialog(QDialog):
         form.addRow(buttons)
 
     def _browse(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, tr("Import file"), "", "Fountain, FDX (*.fountain *.txt *.fdx)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Import file"), "", "Fountain, FDX, CFA4 JSON (*.fountain *.txt *.fdx *.json)")
         if path:
             self.source.setText(path)
             if not self.name.text():
@@ -733,8 +735,11 @@ class ScreenplayPanel(QWidget):
             except (OSError, ValueError) as error:
                 self._show(str(error), error=True)
                 return
-            form = "fdx" if source.suffix.lower() == ".fdx" else "fountain"
-            args = ["import", "--format", form, *args]
+            suffix = source.suffix.lower()
+            if suffix == ".json":
+                args = ["check"]  # our own document: validated, not converted
+            else:
+                args = ["import", "--format", "fdx" if suffix == ".fdx" else "fountain", *args]
 
         def stored(reply: dict[str, Any]) -> None:
             def created(_result: dict[str, Any]) -> None:
@@ -746,8 +751,12 @@ class ScreenplayPanel(QWidget):
 
         def converted(reply: dict[str, Any]) -> None:
             doc = reply["document"]
-            acts = TEMPLATES.get(template, ())
-            if doc.get("title_lines") and not acts:
+            copied = source is not None and source.suffix.lower() == ".json"
+            if copied:  # a new screenplay with the file's content, type and language
+                doc.update(story_id=new_id, branch_id="main", revision=1)
+            notes = doc.get("development", {}).get("notes")
+            acts = () if notes else TEMPLATES.get(template, ())
+            if doc.get("title_lines") and not acts and not copied:
                 stored(reply)
                 return
             if not doc.get("title_lines"):
