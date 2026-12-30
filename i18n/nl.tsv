@@ -5416,7 +5416,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Lyrics:	Songtekst:
 	Story	Verhaal
 	Open…	Openen…
+	Three-act structure	Structuur in drie bedrijven
+	Act I: Setup	Bedrijf I: opzet
+	Act II: Confrontation	Bedrijf II: confrontatie
+	Act III: Resolution	Bedrijf III: ontknoping
 	Add…	Toevoegen…
+	Scene card…	Scènekaart…
+	Scene card	Scènekaart
+	Scene function	Functie van de scène
+	Scene state	Status van de scène
 	Conversion failed: {why}	Conversie mislukt: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} tensors geconverteerd. Controleer de velden en installeer dan het resultaat.
 	Written separately (shared before): {names}	Apart weggeschreven (eerder gedeeld): {names}

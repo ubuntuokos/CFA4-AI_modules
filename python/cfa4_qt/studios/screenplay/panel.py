@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QIODevice, QMarginsF, QPointF, QSaveFile, QTimer
+from PySide6.QtCore import Qt, QIODevice, QMarginsF, QPointF, QSaveFile, QTimer
 from PySide6.QtGui import QFontDatabase, QFontMetricsF, QPageLayout, QPageSize, QPainter, QPdfWriter, QTextCursor
 from PySide6.QtWidgets import (
     QComboBox,
@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...i18n import tr
+from ...i18n import N_, tr
 from . import program
 from .development import StoryTab
 from .entities import EntityTab
@@ -112,6 +112,37 @@ class SettingsDialog(QDialog):
         form.addRow(buttons)
 
 
+class SceneCardDialog(QDialog):
+    """What the writer notes about one scene: its function, state and a comment."""
+
+    def __init__(self, parent: QWidget, heading: str, card: dict[str, Any]) -> None:
+        super().__init__(parent)
+        self.setObjectName("studio.screenplay.scene.card.dialog")
+        self.setWindowTitle(tr("Scene card"))
+        self.function = QLineEdit(str(card.get("function", "")))
+        self.function.setObjectName("studio.screenplay.scene.card.function")
+        self.state = QLineEdit(str(card.get("state", "")))
+        self.state.setObjectName("studio.screenplay.scene.card.state")
+        self.comment = QPlainTextEdit(str(card.get("comment", "")))
+        self.comment.setObjectName("studio.screenplay.scene.card.comment")
+        self.comment.setTabChangesFocus(True)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form = QFormLayout(self)
+        title = QLabel(heading)
+        title.setWordWrap(True)
+        title.setTextFormat(Qt.TextFormat.PlainText)
+        form.addRow(title)
+        form.addRow(tr("Scene function"), self.function)
+        form.addRow(tr("Scene state"), self.state)
+        form.addRow(tr("Comment"), self.comment)
+        form.addRow(buttons)
+
+    def card(self) -> dict[str, str]:
+        return {"function": self.function.text().strip(), "state": self.state.text().strip(), "comment": self.comment.toPlainText().strip()}
+
+
 def story_id(name: str) -> str:
     """A story id (``[A-Za-z0-9._-]``, at most 80 characters) from the name the user typed."""
     plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
@@ -172,6 +203,10 @@ def write_pdf(path: str, text: str) -> None:
         raise OSError(file.errorString())
 
 
+# plan 29.2, new project: an empty screenplay or one that starts from a story outline
+TEMPLATES: dict[str, tuple[str, ...]] = {"": (), "three_act": (N_("Act I: Setup"), N_("Act II: Confrontation"), N_("Act III: Resolution"))}
+
+
 class NewScreenplayDialog(QDialog):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -184,6 +219,10 @@ class NewScreenplayDialog(QDialog):
         self.profile.setObjectName("studio.screenplay.dialog.profile")
         self.language = language_box("")
         self.language.setObjectName("studio.screenplay.dialog.language")
+        self.template = QComboBox()
+        self.template.setObjectName("studio.screenplay.dialog.template")
+        self.template.addItem(tr("Empty screenplay"), "")
+        self.template.addItem(tr("Three-act structure"), "three_act")
         self.source = QLineEdit()
         self.source.setObjectName("studio.screenplay.dialog.source")
         self.source.setPlaceholderText(tr("Empty screenplay"))
@@ -202,6 +241,7 @@ class NewScreenplayDialog(QDialog):
         form.addRow(tr("Name"), self.name)
         form.addRow(tr("Type"), self.profile)
         form.addRow(tr("Language"), self.language)
+        form.addRow(tr("Template"), self.template)
         form.addRow(tr("Import file"), row)
         form.addRow(buttons)
 
@@ -264,7 +304,7 @@ class ScreenplayPanel(QWidget):
         self.tabs.addTab(self.editor, tr("Text"))
         self.development = StoryTab(self.save_development, self._update_buttons)
         self.tabs.addTab(self.development, tr("Story"))
-        self.scenes = SceneTab(self.move_scene, self.show_scene, self.number_scenes)
+        self.scenes = SceneTab(self.move_scene, self.show_scene, self.number_scenes, self.scene_card)
         self.tabs.addTab(self.scenes, tr("Scenes"))
         self.entities: dict[str, EntityTab] = {}
         for kind, label in (("CHARACTER", "Characters"), ("LOCATION", "Locations"), ("PROP", "Props")):
@@ -475,7 +515,7 @@ class ScreenplayPanel(QWidget):
                 self._update_buttons()
                 message = tr("Revision {number}").replace("{number}", str(self.head))
                 losses = (reply.get("receipt") or {}).get("losses") or []
-                if any(loss.get("at") != "story development" for loss in losses):
+                if any(loss.get("at") not in ("story development", "scene cards") for loss in losses):
                     message += " – " + tr("some formatting is not visible in the text")
                 self._show(message)
                 self._index()
@@ -587,7 +627,18 @@ class ScreenplayPanel(QWidget):
         """Save the screenplay with a number on every scene; existing numbers stay."""
         self._change_scenes(["number-scenes"])
 
-    def _change_scenes(self, args: list[str]) -> None:
+    def scene_card(self, scene: dict[str, Any]) -> None:
+        if self.doc is None or self.dirty or self.development.dirty:
+            return
+        dialog = SceneCardDialog(self, str(scene["heading"]), scene.get("card") or {})
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.card() != {k: str((scene.get("card") or {}).get(k, "")) for k in dialog.card()}:
+            self.set_scene_card(str(scene["id"]), dialog.card())
+
+    def set_scene_card(self, scene_id: str, card: dict[str, str]) -> None:
+        """Save another card of one scene as a new revision."""
+        self._change_scenes(["scene-card", "--scene-id", scene_id], {"card": card})
+
+    def _change_scenes(self, args: list[str], extra: dict[str, Any] | None = None) -> None:
         if self.doc is None or self.dirty or self.development.dirty:
             return
         head, branch = self.head, self.branch
@@ -608,7 +659,8 @@ class ScreenplayPanel(QWidget):
             }
             self._call("story.revision.save", params, saved)
 
-        self._convert(args, json.dumps(self.doc), moved)
+        request = self.doc if extra is None else {"base": self.doc, **extra}
+        self._convert(args, json.dumps(request), moved)
 
     def show_scene(self, heading: str, nth: int) -> None:
         """Put the cursor on the ``nth`` (from 0) line of the text that holds ``heading``."""
@@ -664,9 +716,10 @@ class ScreenplayPanel(QWidget):
             str(dialog.profile.currentData()),
             Path(source) if source else None,
             str(dialog.language.currentData()),
+            str(dialog.template.currentData()),
         )
 
-    def create_screenplay(self, name: str, profile: str, source: Path | None = None, language: str = "") -> None:
+    def create_screenplay(self, name: str, profile: str, source: Path | None = None, language: str = "", template: str = "") -> None:
         new_id = story_id(name)
         args = ["--story-id", new_id, "--profile", profile]
         if language:
@@ -693,10 +746,14 @@ class ScreenplayPanel(QWidget):
 
         def converted(reply: dict[str, Any]) -> None:
             doc = reply["document"]
-            if doc.get("title_lines"):
+            acts = TEMPLATES.get(template, ())
+            if doc.get("title_lines") and not acts:
                 stored(reply)
                 return
-            doc["title_lines"] = ["Title: " + " ".join(name.split())]
+            if not doc.get("title_lines"):
+                doc["title_lines"] = ["Title: " + " ".join(name.split())]
+            if acts:
+                doc["development"] = {"notes": [{"kind": "ACT", "title": tr(act), "text": ""} for act in acts]}
             self._convert(["check"], json.dumps(doc), stored)
 
         self._convert(args, stdin, converted)

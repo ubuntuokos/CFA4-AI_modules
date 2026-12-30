@@ -5429,7 +5429,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} removida de 
 	Lyrics:	Letra:
 	Story	História
 	Open…	Abrir…
+	Three-act structure	Estrutura em três atos
+	Act I: Setup	Ato I: apresentação
+	Act II: Confrontation	Ato II: confronto
+	Act III: Resolution	Ato III: resolução
 	Add…	Adicionar…
+	Scene card…	Ficha da cena…
+	Scene card	Ficha da cena
+	Scene function	Função da cena
+	Scene state	Estado da cena
 	Conversion failed: {why}	A conversão falhou: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} tensores convertidos. Confira os campos e depois instale o resultado.
 	Written separately (shared before): {names}	Gravados separadamente (antes compartilhados): {names}

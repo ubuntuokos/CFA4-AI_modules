@@ -90,8 +90,9 @@ pub enum Gpu {
 }
 
 impl OrtSession {
-    /// Loads the already hash-checked model bytes; `gpu` registers that provider with `error_on_failure`,
-    /// so a missing driver or library is an error and never a silent run on the CPU.
+    /// Loads the already hash-checked model bytes; `gpu` registers that provider with `error_on_failure`
+    /// and turns ONNX Runtime's implicit CPU fallback off, so a missing driver or library, or a node the
+    /// provider cannot run, is an error and never a silent run on the CPU.
     pub fn load(bytes: &[u8], gpu: Option<Gpu>) -> Result<Self, LoadError> {
         let env = init().map_err(LoadError::Other)?;
         let mut builder = Session::builder(env).map_err(|e| LoadError::Other(e.to_string()))?;
@@ -101,6 +102,8 @@ impl OrtSession {
                 Gpu::Migraphx => ep::MIGraphX::default().build().error_on_failure(),
             };
             builder = builder.with_execution_providers([provider]).map_err(|e| LoadError::ProviderUnavailable(e.to_string()))?;
+            // `session.disable_cpu_ep_fallback`: `error_on_failure` only covers the registration.
+            builder = builder.with_disable_cpu_fallback().map_err(|e| LoadError::Other(e.to_string()))?;
         }
         builder.commit_from_memory(bytes).map(Self).map_err(|e| LoadError::Other(e.to_string()))
     }

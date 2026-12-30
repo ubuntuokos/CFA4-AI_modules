@@ -5416,7 +5416,15 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Lyrics:	Lời bài hát:
 	Story	Câu chuyện
 	Open…	Mở…
+	Three-act structure	Cấu trúc ba hồi
+	Act I: Setup	Hồi I: Thiết lập
+	Act II: Confrontation	Hồi II: Đối đầu
+	Act III: Resolution	Hồi III: Giải quyết
 	Add…	Thêm…
+	Scene card…	Thẻ cảnh…
+	Scene card	Thẻ cảnh
+	Scene function	Chức năng của cảnh
+	Scene state	Trạng thái cảnh
 	Conversion failed: {why}	Chuyển đổi thất bại: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Đã chuyển đổi {count} tensor. Kiểm tra các trường rồi cài đặt kết quả.
 	Written separately (shared before): {names}	Ghi riêng (trước đây dùng chung): {names}

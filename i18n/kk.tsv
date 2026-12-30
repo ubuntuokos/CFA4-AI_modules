@@ -5418,7 +5418,15 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Lyrics:	Өлең сөзі:
 	Story	Оқиға
 	Open…	Ашу…
+	Three-act structure	Үш актілі құрылым
+	Act I: Setup	I акт: бастау
+	Act II: Confrontation	II акт: қақтығыс
+	Act III: Resolution	III акт: шешім
 	Add…	Қосу…
+	Scene card…	Көрініс картасы…
+	Scene card	Көрініс картасы
+	Scene function	Көріністің қызметі
+	Scene state	Көріністің күйі
 	Conversion failed: {why}	Түрлендіру сәтсіз аяқталды: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} тензор түрлендірілді. Өрістерді тексеріп, содан кейін нәтижені орнатыңыз.
 	Written separately (shared before): {names}	Бөлек жазылды (бұрын ортақ болған): {names}

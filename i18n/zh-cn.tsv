@@ -5417,7 +5417,15 @@ skills.install	Removed the skill {name} from {target}.	已从 {target} 删除技
 	Lyrics:	歌词：
 	Story	故事
 	Open…	打开…
+	Three-act structure	三幕式结构
+	Act I: Setup	第一幕：铺垫
+	Act II: Confrontation	第二幕：对抗
+	Act III: Resolution	第三幕：结局
 	Add…	添加…
+	Scene card…	场景卡片…
+	Scene card	场景卡片
+	Scene function	场景功能
+	Scene state	场景状态
 	Conversion failed: {why}	转换失败:{why}
 	Converted {count} tensors. Check the fields, then install the result.	已转换 {count} 个张量。请检查各字段,然后安装结果。
 	Written separately (shared before): {names}	单独写出(此前共享):{names}

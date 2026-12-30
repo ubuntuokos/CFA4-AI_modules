@@ -5426,7 +5426,15 @@ export.summary	Medium	Media
 	Lyrics:	Letra:
 	Story	Historia
 	Open…	Abrir…
+	Three-act structure	Estructura en tres actos
+	Act I: Setup	Acto I: planteamiento
+	Act II: Confrontation	Acto II: confrontación
+	Act III: Resolution	Acto III: resolución
 	Add…	Añadir…
+	Scene card…	Ficha de escena…
+	Scene card	Ficha de escena
+	Scene function	Función de la escena
+	Scene state	Estado de la escena
 	Conversion failed: {why}	Falló la conversión: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Se convirtieron {count} tensores. Revisa los campos y luego instala el resultado.
 	Written separately (shared before): {names}	Escritos por separado (antes compartidos): {names}

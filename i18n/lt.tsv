@@ -5419,7 +5419,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Lyrics:	Dainos žodžiai:
 	Story	Istorija
 	Open…	Atverti…
+	Three-act structure	Trijų veiksmų struktūra
+	Act I: Setup	I veiksmas: ekspozicija
+	Act II: Confrontation	II veiksmas: konfrontacija
+	Act III: Resolution	III veiksmas: atomazga
 	Add…	Pridėti…
+	Scene card…	Scenos kortelė…
+	Scene card	Scenos kortelė
+	Scene function	Scenos funkcija
+	Scene state	Scenos būsena
 	Conversion failed: {why}	Konvertavimas nepavyko: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Konvertuota tenzorių: {count}. Patikrinkite laukus, tada įdiekite rezultatą.
 	Written separately (shared before): {names}	Įrašyta atskirai (anksčiau bendra): {names}

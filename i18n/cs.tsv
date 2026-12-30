@@ -5416,7 +5416,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Lyrics:	Text písně:
 	Story	Příběh
 	Open…	Otevřít…
+	Three-act structure	Tříaktová struktura
+	Act I: Setup	1. dějství: expozice
+	Act II: Confrontation	2. dějství: konfrontace
+	Act III: Resolution	3. dějství: rozuzlení
 	Add…	Přidat…
+	Scene card…	Karta scény…
+	Scene card	Karta scény
+	Scene function	Funkce scény
+	Scene state	Stav scény
 	Conversion failed: {why}	Převod selhal: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Převedeno tenzorů: {count}. Zkontrolujte pole a poté výsledek nainstalujte.
 	Written separately (shared before): {names}	Zapsáno zvlášť (dříve sdíleno): {names}

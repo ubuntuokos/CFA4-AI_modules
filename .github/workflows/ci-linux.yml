@@ -341,6 +341,21 @@ jobs:
         env:
           CFA4_REQUIRE_ORACLES: "1"
         run: cargo test --workspace --exclude cfa4-ui --release --locked --timings
+      # MR-25 (CFA4-MODEL-RUNTIME-MANAGER-001): the workspace run above builds the ONNX worker without
+      # ONNX Runtime, so the backend is linted and tested here, on the CPU, with the pinned library.
+      # The tests skip without a library, so the download and both hashes are checked first.
+      - name: ONNX worker with ONNX Runtime (packaging/onnxruntime-version.env)
+        run: |
+          . packaging/onnxruntime-version.env
+          dir="$RUNNER_TEMP/onnxruntime"
+          mkdir -p "$dir"
+          curl -sSfL --retry 3 -o "$dir/ort.tgz" "$CFA4_ONNXRUNTIME_URL"
+          echo "$CFA4_ONNXRUNTIME_ARCHIVE_SHA256  $dir/ort.tgz" | sha256sum -c
+          tar -xzf "$dir/ort.tgz" -C "$dir"
+          echo "$CFA4_ONNXRUNTIME_LIB_SHA256  $dir/$CFA4_ONNXRUNTIME_LIB_PATH" | sha256sum -c
+          export ORT_DYLIB_PATH="$dir/$CFA4_ONNXRUNTIME_LIB_PATH"
+          cargo clippy --locked --release -p cfa4-ai-onnx-worker --all-targets --features onnxruntime -- -D warnings
+          cargo test --locked --release -p cfa4-ai-onnx-worker --features onnxruntime
 
   # P15 (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DATA-PG-001-1.0.md §10, PG-1/PG-2): the store's tests need a real
   # PostgreSQL 18, the reference machine's major version (P11). Until this job existed every
@@ -389,6 +404,9 @@ jobs:
           cargo --version
       - name: cfa4-store tests on throw-away PostgreSQL 18 clusters
         run: cargo test --locked -p cfa4-store --lib
+      # MR-25.3 (CFA4-MODEL-RUNTIME-MANAGER-001): the AI service records the hardware probe here.
+      - name: cfa4-ai-service database tests
+        run: cargo test --locked -p cfa4-ai-service --test database
 
   # The `cfa4-db-setup` idempotence gate (PG-1 gate 3). Owner decision 2026-11-26: non-blocking
   # until its first green CI run; that run happened on 2026-11-27 (#1865), so the job is now part

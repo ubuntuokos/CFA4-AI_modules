@@ -21,6 +21,7 @@ default = []
 onnxruntime = ["dep:ort"]
 
 [dependencies]
+cfa4-ai-runtime-api = { workspace = true }
 cfa4-ai-workers = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

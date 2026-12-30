@@ -5419,7 +5419,15 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Lyrics:	Текст на песента:
 	Story	История
 	Open…	Отваряне…
+	Three-act structure	Триактна структура
+	Act I: Setup	Първо действие: завръзка
+	Act II: Confrontation	Второ действие: сблъсък
+	Act III: Resolution	Трето действие: развръзка
 	Add…	Добавяне…
+	Scene card…	Карта на сцената…
+	Scene card	Карта на сцената
+	Scene function	Функция на сцената
+	Scene state	Състояние на сцената
 	Conversion failed: {why}	Преобразуването не успя: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Преобразувани тензори: {count}. Проверете полетата и после инсталирайте резултата.
 	Written separately (shared before): {names}	Записани отделно (преди споделени): {names}

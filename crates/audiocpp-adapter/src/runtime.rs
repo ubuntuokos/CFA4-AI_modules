@@ -1,6 +1,6 @@
 //! `InferenceRuntime` over the isolated audio worker process.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -43,6 +43,8 @@ struct Inner {
     stdout: BufReader<ChildStdout>,
     next_id: AtomicU64,
     models: HashMap<ModelId, PathBuf>,
+    /// Models registered for the `gen` task.
+    generation: HashSet<ModelId>,
     resident: HashMap<ModelId, ()>,
 }
 
@@ -113,7 +115,15 @@ impl AudioRuntime {
         let mut child = cmd.spawn().map_err(|e| RuntimeError::StartupFailed(e.to_string()))?;
         let stdin = child.stdin.take().ok_or_else(|| RuntimeError::StartupFailed("worker stdin missing".into()))?;
         let stdout = child.stdout.take().ok_or_else(|| RuntimeError::StartupFailed("worker stdout missing".into()))?;
-        let mut inner = Inner { child, stdin, stdout: BufReader::new(stdout), next_id: AtomicU64::new(1), models: HashMap::new(), resident: HashMap::new() };
+        let mut inner = Inner {
+            child,
+            stdin,
+            stdout: BufReader::new(stdout),
+            next_id: AtomicU64::new(1),
+            models: HashMap::new(),
+            generation: HashSet::new(),
+            resident: HashMap::new(),
+        };
         let id = inner.next_id.fetch_add(1, Ordering::Relaxed);
         write_msg(&mut inner.stdin, &ToWorker::Hello { id, protocol: PROTOCOL }).await?;
         let ev = tokio::time::timeout(self.config.startup_timeout, read_event(&mut inner.stdout))
@@ -237,11 +247,16 @@ impl InferenceRuntime for AudioRuntime {
         let mut guard = self.inner.lock().await;
         let inner = guard.as_mut().ok_or(RuntimeError::RuntimeUnavailable)?;
         let path = inner.models.get(model_id).cloned().ok_or_else(|| RuntimeError::ModelIntegrity(format!("model {model_id} is not registered")))?;
-        if !path.is_file() {
+        let generation = inner.generation.contains(model_id);
+        if !(path.is_file() || generation && path.is_dir()) {
             return Err(RuntimeError::ModelIntegrity(format!("missing model file {}", path.display())));
         }
         let id = inner.next_id.fetch_add(1, Ordering::Relaxed);
-        write_msg(&mut inner.stdin, &ToWorker::Load { id, model_id: model_id.clone(), path: path.display().to_string(), task: "tts".into() }).await?;
+        write_msg(
+            &mut inner.stdin,
+            &ToWorker::Load { id, model_id: model_id.clone(), path: path.display().to_string(), task: if generation { "gen" } else { "tts" }.into() },
+        )
+        .await?;
         match read_event(&mut inner.stdout).await? {
             WorkerEvent::Loaded { .. } => {
                 inner.resident.insert(model_id.clone(), ());
@@ -274,6 +289,7 @@ impl InferenceRuntime for AudioRuntime {
         admit_ai(self.config.hardware)?;
         let token = task_token(&request.task)?;
         let (text, language, shm_in) = extract_input(&request, &self.config.shm_dir)?;
+        let options = request_options(&request)?;
         let shm_out = format!("cfa4-ai-out-{}", sanitize_id(&request.job_id));
         let mut guard = self.inner.lock().await;
         let inner = guard.as_mut().ok_or(RuntimeError::RuntimeUnavailable)?;
@@ -294,6 +310,7 @@ impl InferenceRuntime for AudioRuntime {
                 shm_out: Some(shm_out.clone()),
                 sample_rate: default_rate(),
                 channels: 1,
+                options,
             },
         )
         .await?;
@@ -396,6 +413,15 @@ impl AudioRuntime {
         Ok(())
     }
 
+    /// Registers a user-installed music or sound generation model (ACE-Step is a
+    /// directory). Its session is opened for the `gen` task. Never downloads.
+    pub async fn register_generation_path(&self, model_id: ModelId, path: PathBuf) -> Result<(), RuntimeError> {
+        self.register_local_path(model_id.clone(), path).await?;
+        let mut guard = self.inner.lock().await;
+        guard.as_mut().ok_or(RuntimeError::RuntimeUnavailable)?.generation.insert(model_id);
+        Ok(())
+    }
+
     /// Test helper: ask the worker to abort so crash isolation can be observed.
     pub async fn crash_test(&self) -> Result<(), RuntimeError> {
         let mut guard = self.inner.lock().await;
@@ -445,6 +471,45 @@ fn model_status(id: &str, path: &Path, state: ModelState) -> ModelStatus {
         resident_devices: vec!["cpu0".into()],
         last_error: None,
     }
+}
+
+/// Most request options one generation job may carry, and the longest value.
+const MAX_OPTIONS: usize = 32;
+const MAX_OPTION_VALUE: usize = 64 * 1024;
+
+/// The model options of a request: the `options` object of a structured input, plus the seed.
+/// Only `gen` jobs take options; anything that is not a short scalar is refused.
+fn request_options(request: &InferenceRequest) -> Result<BTreeMap<String, String>, RuntimeError> {
+    let mut out = BTreeMap::new();
+    if task_token(&request.task)? != "gen" {
+        return Ok(out);
+    }
+    let bad = |what: &str| RuntimeError::InvalidRequest(format!("generation option {what}"));
+    if let InferenceInput::Structured { payload } = &request.input
+        && let Some(options) = payload.get("options")
+    {
+        let map = options.as_object().ok_or_else(|| bad("list is not an object"))?;
+        if map.len() > MAX_OPTIONS {
+            return Err(bad("list is too long"));
+        }
+        for (key, value) in map {
+            let value = match value {
+                serde_json::Value::String(s) => s.clone(),
+                serde_json::Value::Number(n) => n.to_string(),
+                serde_json::Value::Bool(b) => b.to_string(),
+                _ => return Err(bad(key)),
+            };
+            let plain_key = !key.is_empty() && key.len() <= 64 && key.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+            if !plain_key || value.len() > MAX_OPTION_VALUE || value.contains('\0') {
+                return Err(bad("name or value"));
+            }
+            out.insert(key.clone(), value);
+        }
+    }
+    if let Some(seed) = request.options.seed {
+        out.insert("seed".into(), seed.to_string());
+    }
+    Ok(out)
 }
 
 fn sanitize_id(id: &str) -> String {

@@ -6,6 +6,12 @@ The worker process for [`cfa4-ai-workers`](../ai-workers/README.md): `cfa4-ai-on
 
 `run` input: `{"modelPath", "modelSha256", "licenseAccepted", "shape", "data"}`; output `{"shape", "data"}`.
 
+A tensor that does not fit in one protocol line (1 MiB; an image) travels as a file of little-endian `f32` values without a header (CFA4-SPATIAL-MOTION-INTELLIGENCE-001 K-9):
+
+- input: `"dataFile": {"path", "sha256"}` instead of `data`. The path is absolute, a regular file of exactly four bytes per element, and the hash is checked on the bytes that are used;
+- output: with `"outputDir"` (an existing absolute directory) the result is `{"shape", "dataFile": {"path", "sha256", "bytes"}}`, written as `<sha256>.f32` through a temporary file and a rename;
+- the worker never deletes these files; the host owns both places.
+
 - The model file is read once, its SHA-256 is checked and **the same bytes** are loaded (`model_integrity` on any mismatch, missing file or unloadable model).
 - `licenseAccepted` must be `true` (`license_missing`). The worker cannot know the user's acceptance itself: the Job Manager sets the flag only from `ai.license_acceptance`.
 - Hostile input: unknown fields refused, rank ≤ 8, element count ≤ 16 Mi with checked multiplication, model ≤ 1 GiB, non-finite output refused (`invalid_request` / `worker_crash`).

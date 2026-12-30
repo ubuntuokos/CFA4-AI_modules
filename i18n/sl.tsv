@@ -5419,7 +5419,15 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstranjen i
 	Lyrics:	Besedilo:
 	Story	Zgodba
 	Open…	Odpri…
+	Three-act structure	Tridejanska zgradba
+	Act I: Setup	I. dejanje: zasnova
+	Act II: Confrontation	II. dejanje: spopad
+	Act III: Resolution	III. dejanje: razplet
 	Add…	Dodaj…
+	Scene card…	Kartica prizora…
+	Scene card	Kartica prizora
+	Scene function	Funkcija prizora
+	Scene state	Stanje prizora
 	Conversion failed: {why}	Pretvorba ni uspela: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Pretvorjenih tenzorjev: {count}. Preveri polja in nato namesti rezultat.
 	Written separately (shared before): {names}	Zapisano ločeno (prej v skupni rabi): {names}

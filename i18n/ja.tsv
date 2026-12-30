@@ -5428,7 +5428,15 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Lyrics:	歌詞:
 	Story	ストーリー
 	Open…	開く…
+	Three-act structure	三幕構成
+	Act I: Setup	第1幕：設定
+	Act II: Confrontation	第2幕：対立
+	Act III: Resolution	第3幕：解決
 	Add…	追加…
+	Scene card…	シーンカード…
+	Scene card	シーンカード
+	Scene function	シーンの役割
+	Scene state	シーンの状態
 	Conversion failed: {why}	変換に失敗しました: {why}
 	Converted {count} tensors. Check the fields, then install the result.	{count} 個のテンソルを変換しました。項目を確認してから、結果をインストールしてください。
 	Written separately (shared before): {names}	別々に書き出したもの (以前は共有): {names}

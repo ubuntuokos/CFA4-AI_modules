@@ -5398,6 +5398,10 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Locations	Helyszínek
 	Props	Kellékek
 	Add…	Hozzáadás…
+	Scene card…	Jelenetkártya…
+	Scene card	Jelenetkártya
+	Scene function	A jelenet funkciója
+	Scene state	A jelenet állapota
 	Profile saved	Adatlap elmentve
 	Clothing	Ruházat
 	Scenes: {list}	Jelenetek: {list}
@@ -5453,6 +5457,10 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Music Project…	Zenei projekt…
 	New Project…	Új projekt…
 	Open…	Megnyitás…
+	Three-act structure	Háromfelvonásos szerkezet
+	Act I: Setup	I. felvonás: expozíció
+	Act II: Confrontation	II. felvonás: konfrontáció
+	Act III: Resolution	III. felvonás: megoldás
 	New music project	Új zenei projekt
 	Title:	Cím:
 	Start with:	Indítás módja:
@@ -5520,3 +5528,6 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Dialogue style	Dialógusstílus
 	Historical background	Történeti háttér
 	Environment	Környezet
+	Check Loudness	Hangosság mérése
+	true peak	valódi csúcs
+	range	tartomány

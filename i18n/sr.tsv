@@ -5416,7 +5416,15 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} укл�
 	Lyrics:	Текст песме:
 	Story	Прича
 	Open…	Отвори…
+	Three-act structure	Структура у три чина
+	Act I: Setup	I чин: увод
+	Act II: Confrontation	II чин: сукоб
+	Act III: Resolution	III чин: расплет
 	Add…	Додај…
+	Scene card…	Картица сцене…
+	Scene card	Картица сцене
+	Scene function	Функција сцене
+	Scene state	Стање сцене
 	Conversion failed: {why}	Конверзија није успела: {why}
 	Converted {count} tensors. Check the fields, then install the result.	Конвертовано тензора: {count}. Провери поља па инсталирај резултат.
 	Written separately (shared before): {names}	Записано засебно (раније дељено): {names}

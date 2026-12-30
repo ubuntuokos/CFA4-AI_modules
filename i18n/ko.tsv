@@ -5413,7 +5413,15 @@ skills.install	Removed the skill {name} from {target}.	스킬 {name}을(를) {ta
 	Lyrics:	가사:
 	Story	이야기
 	Open…	열기…
+	Three-act structure	3막 구조
+	Act I: Setup	1막: 설정
+	Act II: Confrontation	2막: 대립
+	Act III: Resolution	3막: 해결
 	Add…	추가…
+	Scene card…	장면 카드…
+	Scene card	장면 카드
+	Scene function	장면의 기능
+	Scene state	장면 상태
 	Conversion failed: {why}	변환하지 못했습니다: {why}
 	Converted {count} tensors. Check the fields, then install the result.	텐서 {count}개를 변환했습니다. 항목을 확인한 뒤 결과를 설치하세요.
 	Written separately (shared before): {names}	따로 기록됨 (이전에는 공유): {names}
