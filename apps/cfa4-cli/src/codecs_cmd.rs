@@ -218,6 +218,8 @@ const NOT_CODECS: &[&str] = &[
     "rawadapter",
     "vdb",
     "expr",
+    "provider",
+    "provider-host",
     "cfx",
     "audio-dsp",
     "hrtf",
