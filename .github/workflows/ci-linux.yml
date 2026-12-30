@@ -404,6 +404,9 @@ jobs:
           cargo --version
       - name: cfa4-store tests on throw-away PostgreSQL 18 clusters
         run: cargo test --locked -p cfa4-store --lib
+      # MR-25.3 (CFA4-MODEL-RUNTIME-MANAGER-001): the AI service records the hardware probe here.
+      - name: cfa4-ai-service database tests
+        run: cargo test --locked -p cfa4-ai-service --test database
 
   # The `cfa4-db-setup` idempotence gate (PG-1 gate 3). Owner decision 2026-11-26: non-blocking
   # until its first green CI run; that run happened on 2026-11-27 (#1865), so the job is now part

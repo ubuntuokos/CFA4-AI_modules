@@ -4,6 +4,7 @@
 //! licence acceptance is deliberately absent from this API (R5.12).
 
 pub mod api;
+pub mod database;
 pub mod hardware;
 pub mod jobs;
 pub mod local;
