@@ -5,7 +5,7 @@
 > Ha egy terv, PR vagy audit ellentmond ennek a dokumentumnak, ez a dokumentum az irányadó,
 > és az ellentmondást jelezni kell a tulajdonosnak (`ubuntuokos`), nem csendben feloldani.
 
-**Utolsó módosítás:** 2026-11-28 · **Tulajdonos:** ubuntuokos
+**Utolsó módosítás:** 2026-12-30 · **Tulajdonos:** ubuntuokos
 
 ## 1. Mi a CFA4?
 
@@ -33,11 +33,11 @@ támogatási idő. A CFA4 **önkéntes adománnyal** támogatható. A licencszab
 1. **Qt6-felület az első prioritás.** A célfelület Qt6 (Qt6 Widgets + PySide6). A meglévő Rust
    motor (projekt, idővonal, lejátszás, render, kodekek, GPU, export) marad alatta.
    Részletek: `docs/adr/ADR-F8-QT6-RUST-ENGINE-2026-10-23.md`.
-   Az örökölt egui-szerkesztő addig marad a működő program, amíg a Qt6-os változat **pontról pontra**
-   nem tudja ugyanazt, amit az egui (lista és bizonyítékok: `docs/qt-parity.md`). Addig az egui
-   befagyasztva: csak hibajavítás kerülhet bele, új funkció csak a Qt6-os felületbe
-   (tulajdonosi döntés, 2026-10-24). Törölni csak a tulajdonos kifejezett jóváhagyásával lehet.
-   A **saját Rust-motor az alap**. Mellette kiegészítő háttérmotorok: az **FFmpeg** (legalább a `packaging/ffmpeg-version.env` `CFA4_FFMPEG_MIN_VERSION` értéke)
+   Az örökölt egui-szerkesztőt a tulajdonos kifejezett utasítására 2026-12-24-én eltávolítottuk
+   (`crates/ui-egui`, `apps/cfa4`, `vendor/cfa4-libs/ui`); a Qt6-os felület az egyetlen
+   szerkesztőfelület. Hogy az egui tudásából mi van meg a Qt6-ban, és mely sorok nyitottak még:
+   `docs/qt-parity.md`.
+   A **saját Rust-motor az alap**. Mellette kiegészítő háttérmotorok: az **FFmpeg** (legalább a `packaging/ffmpeg-version.env` `CFA4_FFMPEG_MIN_VERSION` értéke; az előre fordított csomag helye: [`docs/ffmpeg.md`](docs/ffmpeg.md))
    és a **GStreamer** (hardveres kódolás nem NVIDIA GPU-n, VP9/AV1 hardveres dekódolás,
    Qt6-előnézet, felvétel, egyéb formátumok), később további motorok is. Alapértelmezés az Ubuntu
    tárolóiból telepített rendszer-GStreamer; elkülönített, CFA4 saját futtatókörnyezete csak akkor
@@ -63,7 +63,7 @@ támogatási idő. A CFA4 **önkéntes adománnyal** támogatható. A licencszab
    csomagjával együtt települ: külön kódbázis vagy külön motor nem készül. A munka egy lépésben
    átadható a külön indított rész és a CFA4 között, oda és vissza. Hogy a külön alkalmazás saját
    programfájl vagy a `cfa4` program saját indítási módja legyen, az adott terület terve dönti el.
-   Első alkalmazása: a feliratozó terve (`docs/plans/SUBTITLE-STUDIO-PLAN-001-FINAL-1.2.md`, D1).
+   Első alkalmazása: a feliratozó terve ([`SUBTITLE-STUDIO-PLAN-001-FINAL-1.2`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/SUBTITLE-STUDIO-PLAN-001-FINAL-1.2.md), D1).
 
 ## 3. Célplatform: minden grafikus Ubuntu-változat
 
@@ -123,6 +123,7 @@ További, eddig hiányzó területek:
 - **Publikálás:** kész videó előkészítése és feltöltése videómegosztókra, platformonkénti előbeállításokkal.
 - **Szinkronizálás:** átirat → fordítás → helyi gépi hang vagy saját felvétel → időzítés az eredeti szájmozgáshoz és vágáshoz.
 - **3D animáció:** 3D-s jelenetek, címek és animáció (a pontos mélység külön döntés).
+- **3D karakter-assetek:** importált, csontvázas 3D-modellek beolvasása, ellenőrzése és lejátszása a videóprojektben; a karakterszerkesztés (rig, IK, retargeting, mocap) a 3D Studio (`CFA4-THREEJS-PLAN-001` 3D-07) hatóköre.
 - **Élő adás:** a CFA4 grafikái (stáblista, alsó harmad, címek, szponzorkártya) élő
   műsorban is használhatók: előnézet és program, előre felkészített elemek (cue-k) betöltése,
   indítása (TAKE), léptetése (NEXT) és levétele (OUT), élő adatfrissítés (C10). Amíg a CFA4 élő
@@ -131,7 +132,7 @@ További, eddig hiányzó területek:
   Tulajdonosi döntés (2026-11-09): az **OBS Studio képességeit teljesen átveszi** a CFA4 egy
   önálló „Élő” munkaterületen (jelenetek, források, stúdió mód, műsorterv, kimenetek, kódolók),
   most a libobs-szal külön folyamatban, később részenként saját Rust kódra cserélve. Terv és
-  ütemezés: [`docs/plans/CFA4-LIVE-STUDIO-001.md`](docs/plans/CFA4-LIVE-STUDIO-001.md).
+  ütemezés: [`CFA4-LIVE-STUDIO-001`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-LIVE-STUDIO-001.md).
 
 ## 5. MI-funkciók (alapvetően helyi)
 
@@ -181,7 +182,8 @@ A dokumentumok és a hozzájuk tartozó kód a `main`-ben vannak (#35, 2026-10-2
 
 ## 8. Nyitott döntések
 
-- A 3D animáció és VFX mélysége (egyszerű 3D címek vagy teljes 3D jelenetszerkesztés).
+- A 3D és a VFX mélysége: **eldöntve.** A 3D videó-projekt-függő: a projektben akkor van 3D, ha a felhasználó 3D-tartalmat importált bele, a 3D-tartalom nélküli projekteket nem érinti. Az első lépés a render-terv szerinti külső EXR-csere, a natív 3D-szerkesztés később jön. A kódot érintő fázisok (VFX-8, OpenUSD U1/U2, ARF-2, pontfelhő) egyenként külön tulajdonosi engedéllyel indulnak. Részletek: [CFA4-VFX-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-VFX-001.md), [CFA4-OPENUSD-3D-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-OPENUSD-3D-001-1.1.md).
 - Mely videómegosztókra lehessen publikálni.
-- Mennyi MI-modell kerüljön a csomagba, és melyik legyen külön letölthető (a felhasználó jóváhagyásával).
+- Mennyi MI-modell kerüljön a csomagba: **eldöntve** (tulajdonosi döntés, 2026-12-20, `AGENTS.md` R4.7). A CFA4 a modelleket nem terjeszti, csak az azokat használó alkalmazásokat; a csomag modellt nem tartalmaz. A felhasználó felelőssége, hogy a modell felhasználói feltételeit megismerje, és az első alkalommal magának töltse le.
 - Az „alapvetően helyi” MI mellett megengedett-e kivételesen, kifejezett felhasználói engedéllyel felhős szolgáltatás.
+  - Külső videóforrás (erre a területre eldöntve, tulajdonosi döntés V-5, 2026-11-15; [CFA4-VIDEO-EXTERNAL-SOURCES-001](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-editor/docs/plans/CFA4-VIDEO-EXTERNAL-SOURCES-001-1.0.md)): oEmbed-metaadat és ÁSZF-engedélyes letöltés kapcsolhatóan, külön folyamatban (`cfa4-fetch`), alapból kikapcsolva, kérésenkénti jóváhagyással és naplózással. A felhős MI kérdése más területekre nyitott marad.
