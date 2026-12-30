@@ -4,8 +4,9 @@
 
 use cfa4_tasks::{Priority, Request};
 use cfa4_workforce::{
-    AiJobDelegationPort, DelegatedAiJobRequest, DelegatedTaskRequest, DelegationAck, DelegationStatus, HumanApprovalPort, HumanDecision, HumanDecisionKind,
-    HumanGateRequest, OperationType, Subtask, TaskDelegationPort, WorkPlan, WorkforceError,
+    AiJobDelegationPort, ChildRef, DelegatedAiJobRequest, DelegatedTaskRequest, DelegationAck, DelegationStatus, DirectorPlanBundle, HumanApprovalPort,
+    HumanDecision, HumanDecisionKind, HumanGateRequest, MAX_SUBWORKFLOW_DEPTH, OperationType, RunProfile, Subtask, TaskDelegationPort, WorkPlan,
+    WorkforceError,
 };
 
 /// The resources of one step's task.
@@ -22,31 +23,76 @@ pub trait StepPlanner {
     fn plan(&self, step: &Subtask) -> Option<TaskPlan>;
     /// Decides whether a lost or damaged step may run again without a person.
     fn operation(&self, step: &Subtask) -> OperationType;
+
+    /// Whether this installation can still run `step` with the provider the run recorded.
+    fn available(&self, _step: &Subtask, _provider_id: Option<&str>) -> bool {
+        true
+    }
+
+    /// The child plan a step's profile refers to, with its run profile.
+    fn child(&self, _child: &ChildRef) -> Option<(DirectorPlanBundle, RunProfile)> {
+        None
+    }
+}
+
+/// What a delegated step becomes.
+pub(crate) enum Work {
+    Task(TaskPlan),
+    Child(Box<(DirectorPlanBundle, RunProfile)>),
 }
 
 /// A step the Director delegated and the store still has to submit.
 pub(crate) struct Delegated {
     pub step_id: String,
-    pub plan: TaskPlan,
+    pub work: Work,
 }
 
 pub(crate) struct Collect<'a> {
     pub plan: &'a WorkPlan,
     pub planner: &'a dyn StepPlanner,
+    pub profile: &'a RunProfile,
+    /// Depth of this run, and the graphs of this run and its ancestors: a child may not repeat one.
+    pub depth: u16,
+    pub lineage: &'a [String],
     pub delegated: Vec<Delegated>,
 }
 
 impl Collect<'_> {
     fn take(&mut self, step_id: &str, idempotency_key: &str) -> Result<DelegationAck, WorkforceError> {
         let step = self.plan.subtasks.iter().find(|s| s.id == step_id).ok_or_else(|| WorkforceError::MissingRef(step_id.to_owned()))?;
-        let (status, reason) = match self.planner.plan(step) {
-            Some(plan) => {
-                self.delegated.push(Delegated { step_id: step_id.to_owned(), plan });
+        let work = match self.profile.steps.get(step_id).and_then(|p| p.subworkflow.as_ref()) {
+            Some(child) => self.child(child),
+            None => self.planner.plan(step).map(Work::Task).ok_or("no resource plan for this step"),
+        };
+        let (status, reason) = match work {
+            Ok(work) => {
+                self.delegated.push(Delegated { step_id: step_id.to_owned(), work });
                 (DelegationStatus::Accepted, None)
             }
-            None => (DelegationStatus::Rejected, Some("no resource plan for this step".to_owned())),
+            Err(reason) => (DelegationStatus::Rejected, Some(reason.to_owned())),
         };
         Ok(DelegationAck { subtask_id: step_id.to_owned(), idempotency_key: idempotency_key.to_owned(), status, reason })
+    }
+}
+
+impl Collect<'_> {
+    fn child(&self, child: &ChildRef) -> Result<Work, &'static str> {
+        if self.depth >= MAX_SUBWORKFLOW_DEPTH {
+            return Err("subworkflow too deep");
+        }
+        if self.lineage.contains(&child.graph_digest) {
+            return Err("circular subworkflow");
+        }
+        let found = self.planner.child(child).ok_or("child plan not available")?;
+        let plan = found.0.frozen.as_ref().map(|f| (f.plan(), f.graph_digest()));
+        match plan {
+            Some((plan, digest))
+                if plan.workplan_id == child.workplan_id && plan.workplan_version == child.workplan_version && digest == child.graph_digest =>
+            {
+                Ok(Work::Child(Box::new(found)))
+            }
+            _ => Err("child plan does not match its reference"),
+        }
     }
 }
 

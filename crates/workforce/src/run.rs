@@ -106,6 +106,18 @@ pub struct FallbackProfile {
     pub changes_result: bool,
 }
 
+/// A child WorkPlan that does the work of one step (plan 7.4). The child is pinned by its digest.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChildRef {
+    pub workplan_id: String,
+    pub workplan_version: u32,
+    pub graph_digest: String,
+}
+
+/// Deepest a child run may be below its root run.
+pub const MAX_SUBWORKFLOW_DEPTH: u16 = 2;
+
 /// Requested resources of one step. The granted reservation is stored by the scheduler, not here.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -134,12 +146,20 @@ pub struct StepProfile {
     pub fallback: Option<FallbackProfile>,
     #[serde(default)]
     pub resource_class: Option<String>,
+    /// The step runs this child plan instead of a task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subworkflow: Option<ChildRef>,
 }
 
 impl StepProfile {
     fn validate(&self) -> Result<(), WorkforceError> {
         if self.vram_recommended_bytes != 0 && self.vram_recommended_bytes < self.vram_min_bytes {
             return Err(WorkforceError::Field("profile.vram_recommended_bytes"));
+        }
+        if let Some(child) = &self.subworkflow
+            && (child.workplan_id.len() > MAX_ID_CHARS || !is_id(&child.workplan_id) || !is_sha256_hex(&child.graph_digest))
+        {
+            return Err(WorkforceError::Field("profile.subworkflow"));
         }
         if self.timeout_ms == Some(0) {
             return Err(WorkforceError::Field("profile.timeout_ms"));

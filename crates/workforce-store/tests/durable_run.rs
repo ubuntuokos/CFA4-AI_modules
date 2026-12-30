@@ -1,4 +1,4 @@
-//! W1 of `CFA4-DONOR-UPSTASH-WORKFLOW-001`: the durable run against a real PostgreSQL (V1–V5, V19, V20).
+//! `CFA4-DONOR-UPSTASH-WORKFLOW-001`: the durable run against a real PostgreSQL (W1, W3 and W4 of the plan).
 
 use std::path::{Path, PathBuf};
 
@@ -6,10 +6,10 @@ use cfa4_store::testdb::{TestDb, count, setup};
 use cfa4_store::{Store, StoreError, ext};
 use cfa4_tasks::{Class, Priority, QueueConfig, Request};
 use cfa4_workforce::{
-    ActorKind, AdmissionDecision, ApprovalNeed, DirectorIntent, DirectorPlanBundle, DirectorRunState, DirectorSnapshots, EvidenceState, FailureClass,
+    ActorKind, AdmissionDecision, ApprovalNeed, ChildRef, DirectorIntent, DirectorPlanBundle, DirectorRunState, DirectorSnapshots, EvidenceState, FailureClass,
     FailurePolicy, FrozenWorkPlan, Health, HumanDecision, HumanDecisionKind, ModelEligibility, OperationType, OrchestrationDirector, OutputContract,
     PLATFORM_TARGET, PlatformSnapshot, QualityProfile, ResourceProfile, RoutingCandidate, RoutingMode, RunProfile, RuntimeSnapshot, SecuritySnapshot,
-    SkillState, SoftMetrics, Subtask, SubtaskState, WorkPlanState, WorkforceError, WorkforceRegistry, WorkforceRoleManifest, sha256_hex,
+    SkillState, SoftMetrics, StepProfile, Subtask, SubtaskState, WorkPlanState, WorkforceError, WorkforceRegistry, WorkforceRoleManifest, sha256_hex,
 };
 use cfa4_workforce_store::{FileVerifier, NewRun, OutputRef, RunError, RunReport, StepPlanner, StepRecord, TaskPlan, WorkforceStore};
 
@@ -701,4 +701,197 @@ async fn v6_only_the_affected_steps_run_again() {
     let changed = current(&wf, "c").await.expect("c");
     assert_eq!(changed.override_params, Some(params));
     assert_ne!(changed.input_digest, before);
+}
+
+/// A planner that knows child plans and can lose a capability, as after an update.
+struct Family {
+    children: Vec<(DirectorPlanBundle, RunProfile)>,
+    missing: Option<&'static str>,
+}
+
+impl StepPlanner for Family {
+    fn plan(&self, step: &Subtask) -> Option<TaskPlan> {
+        SAFE.plan(step)
+    }
+
+    fn operation(&self, step: &Subtask) -> OperationType {
+        SAFE.operation(step)
+    }
+
+    fn available(&self, step: &Subtask, _: Option<&str>) -> bool {
+        self.missing != Some(step.id.as_str())
+    }
+
+    fn child(&self, child: &ChildRef) -> Option<(DirectorPlanBundle, RunProfile)> {
+        self.children.iter().find(|(b, _)| b.graph_digest.as_deref() == Some(child.graph_digest.as_str())).cloned()
+    }
+}
+
+fn reference(bundle: &DirectorPlanBundle) -> ChildRef {
+    let plan = bundle.frozen.as_ref().expect("frozen").plan();
+    ChildRef { workplan_id: plan.workplan_id.clone(), workplan_version: plan.workplan_version, graph_digest: bundle.graph_digest.clone().expect("digest") }
+}
+
+/// A profile whose step `step` runs `child`.
+fn nested(step: &str, child: &DirectorPlanBundle) -> RunProfile {
+    let mut profile = RunProfile::default();
+    let step_profile = StepProfile { subworkflow: Some(reference(child)), ..StepProfile::default() };
+    profile.steps.insert(step.to_owned(), step_profile);
+    profile
+}
+
+const CHILD: &[Spec] = &[("inner", &[], None, false)];
+const PARENT: &[Spec] = &[("outer", &[], None, false), ("after", &["outer"], None, false)];
+
+async fn start_with(wf: &WorkforceStore, specs: &[Spec], profile: &RunProfile, planner: &Family, files: &Files) -> RunReport {
+    let bundle = plan_of(specs);
+    wf.create_run(&NewRun { run_id: RUN, bundle: &bundle, profile, project_id: "proj-1", created_by: "tester", correlation_id: "corr-1" })
+        .await
+        .expect("create");
+    wf.advance(RUN, planner, &files.verifier(), NOW).await.expect("advance")
+}
+
+/// The child run a step was started as.
+async fn child_of(wf: &WorkforceStore, run_id: &str, step_id: &str) -> String {
+    let step = wf.steps(run_id).await.expect("steps").into_iter().find(|s| s.step_id == step_id && s.superseded_by.is_none()).expect("step");
+    step.task_id.strip_prefix("sub-").expect("a child run").to_owned()
+}
+
+#[tokio::test]
+async fn v8_a_step_runs_its_child_plan_and_the_child_result_is_the_step_result() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v8");
+    let wf = workforce(&store);
+    let child = plan_of(CHILD);
+    let profile = nested("outer", &child);
+    let planner = Family { children: vec![(child, RunProfile::default())], missing: None };
+    start_with(&wf, PARENT, &profile, &planner, &files).await;
+    assert_eq!(tasks(&store).await, 0, "the step is a run, not a task");
+    let inner = child_of(&wf, RUN, "outer").await;
+    wf.advance(&inner, &planner, &files.verifier(), NOW).await.expect("child");
+    execute(&wf, &store, &files, &inner).await;
+    assert_eq!(wf.advance(&inner, &planner, &files.verifier(), NOW).await.expect("child").state, WorkPlanState::Succeeded);
+    let report = wf.advance(RUN, &planner, &files.verifier(), NOW).await.expect("parent");
+    assert_eq!(report.submitted.len(), 1, "what depends on the step starts: {report:?}");
+    execute(&wf, &store, &files, RUN).await;
+    assert_eq!(wf.advance(RUN, &planner, &files.verifier(), NOW).await.expect("parent").state, WorkPlanState::Succeeded);
+}
+
+#[tokio::test]
+async fn v8_a_failed_child_fails_the_step_and_cancel_reaches_the_child() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v8f");
+    let wf = workforce(&store);
+    let child = plan_of(CHILD);
+    let profile = nested("outer", &child);
+    let planner = Family { children: vec![(child, RunProfile::default())], missing: None };
+    start_with(&wf, PARENT, &profile, &planner, &files).await;
+    let inner = child_of(&wf, RUN, "outer").await;
+    wf.advance(&inner, &planner, &files.verifier(), NOW).await.expect("child");
+    let task = wf.steps(&inner).await.expect("steps")[0].task_id.clone();
+    set_task(&store, &task, "failed").await;
+    assert_eq!(wf.advance(&inner, &planner, &files.verifier(), NOW).await.expect("child").state, WorkPlanState::Failed);
+    assert_eq!(wf.advance(RUN, &planner, &files.verifier(), NOW).await.expect("parent").state, WorkPlanState::Failed);
+
+    // the step again, then cancel the parent: the child stops with it
+    wf.rerun(RUN, "outer", &planner, false, NOW).await.expect("rerun");
+    wf.advance(RUN, &planner, &files.verifier(), NOW).await.expect("parent");
+    let again = child_of(&wf, RUN, "outer").await;
+    assert_ne!(again, inner);
+    wf.advance(&again, &planner, &files.verifier(), NOW).await.expect("child");
+    assert!(wf.pause(RUN, NOW).await.expect("pause").is_empty());
+    assert_eq!(count(&store, "SELECT count(*) FROM tasks.task WHERE state = 'paused'").await, 1);
+    wf.unpause(RUN, NOW).await.expect("unpause");
+    assert_eq!(count(&store, "SELECT count(*) FROM tasks.task WHERE state = 'paused'").await, 0);
+    let report = wf.cancel(RUN, &planner, &files.verifier(), NOW).await.expect("cancel");
+    assert_eq!(report.state, WorkPlanState::Cancelled, "{report:?}");
+    assert_eq!(wf.run_state(&again).await.expect("child").instance.state, WorkPlanState::Cancelled);
+}
+
+#[tokio::test]
+async fn v8_a_child_that_repeats_an_ancestor_or_goes_too_deep_is_refused() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v8d");
+    let wf = workforce(&store);
+    // the plan refers to itself
+    let own = plan_of(CHILD);
+    let planner = Family { children: vec![(own.clone(), nested("inner", &own))], missing: None };
+    let report = start_with(&wf, CHILD, &nested("inner", &own), &planner, &files).await;
+    assert!(report.submitted.is_empty(), "{report:?}");
+    assert!(report.blockers.iter().any(|b| format!("{b:?}").contains("circular")), "{report:?}");
+
+    // three levels below the root
+    const A: &[Spec] = &[("a", &[], None, false)];
+    const B: &[Spec] = &[("b", &[], None, false)];
+    const C: &[Spec] = &[("c", &[], None, false)];
+    let (a, b, c) = (plan_of(A), plan_of(B), plan_of(C));
+    let planner = Family { children: vec![(a.clone(), nested("a", &b)), (b.clone(), nested("b", &c)), (c.clone(), RunProfile::default())], missing: None };
+    wf.create_run(&NewRun {
+        run_id: SECOND,
+        bundle: &plan_of(PARENT),
+        profile: &nested("outer", &a),
+        project_id: "proj-1",
+        created_by: "tester",
+        correlation_id: "corr-1",
+    })
+    .await
+    .expect("create");
+    wf.advance(SECOND, &planner, &files.verifier(), NOW).await.expect("root");
+    let first = child_of(&wf, SECOND, "outer").await;
+    wf.advance(&first, &planner, &files.verifier(), NOW).await.expect("depth 1");
+    let second = child_of(&wf, &first, "a").await;
+    let report = wf.advance(&second, &planner, &files.verifier(), NOW).await.expect("depth 2");
+    assert!(report.submitted.is_empty(), "{report:?}");
+    assert!(report.blockers.iter().any(|b| format!("{b:?}").contains("too deep")), "{report:?}");
+}
+
+#[tokio::test]
+async fn v17_after_a_capability_is_gone_the_run_waits_for_a_person_and_keeps_its_results() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v17");
+    let wf = workforce(&store);
+    let mut planner = Family { children: Vec::new(), missing: None };
+    start_with(&wf, BRANCHES, &RunProfile::default(), &planner, &files).await;
+    succeed(&wf, &store, &files, "a").await;
+    // an update removed what `b` needs; `a` was running and still counts
+    planner.missing = Some("b");
+    let report = wf.advance(RUN, &planner, &files.verifier(), NOW).await.expect("advance");
+    assert_eq!(report.state, WorkPlanState::RecoveryRequired, "{report:?}");
+    assert!(report.submitted.is_empty());
+    assert_eq!(current(&wf, "a").await.expect("a").state, "SUCCEEDED");
+    assert_eq!(wf.advance(RUN, &planner, &files.verifier(), NOW).await.expect("again").state, WorkPlanState::RecoveryRequired);
+
+    // the choice: a new run with the results that are still good
+    let reused = wf.restart_reusing(RUN, SECOND, &files.verifier(), "istvan", "corr-2").await.expect("restart");
+    assert_eq!(reused, ["a"]);
+    planner.missing = None;
+    let report = wf.advance(SECOND, &planner, &files.verifier(), NOW).await.expect("new run");
+    assert_eq!(report.submitted.len(), 2, "b and c start, a is kept: {report:?}");
+
+    // and the old run goes on by itself once the capability is back
+    let report = wf.advance(RUN, &planner, &files.verifier(), NOW).await.expect("old run");
+    assert!(matches!(report.state, WorkPlanState::Waiting { .. } | WorkPlanState::Running), "{report:?}");
+}
+
+#[tokio::test]
+async fn v18_an_unknown_state_schema_is_never_migrated() {
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("v18");
+    let wf = workforce(&store);
+    start(&wf, &files, BRANCHES).await;
+    succeed(&wf, &store, &files, "a").await;
+    advance(&wf, &files).await;
+    sql(&store, "UPDATE tasks.workplan_run SET state_schema = 99, state_doc = jsonb_set(state_doc, '{stateSchema}', '99')").await;
+    let document = "SELECT count(*) FROM tasks.workplan_run WHERE state_doc->>'stateSchema' = '99'";
+    let before = tasks(&store).await;
+    assert_eq!(advance(&wf, &files).await.state, WorkPlanState::RecoveryRequired);
+    assert_eq!(advance(&wf, &files).await.state, WorkPlanState::RecoveryRequired);
+    assert_eq!(tasks(&store).await, before, "nothing starts");
+    assert_eq!(count(&store, document).await, 1, "the stored state is left as it is");
+    assert!(wf.run_state(RUN).await.is_err());
+
+    let reused = wf.restart_reusing(RUN, SECOND, &files.verifier(), "istvan", "corr-2").await.expect("restart");
+    assert_eq!(reused, ["a"]);
+    assert_eq!(wf.cancel(RUN, &SAFE, &files.verifier(), NOW).await.expect("cancel").state, WorkPlanState::Cancelled);
+    assert_eq!(count(&store, document).await, 1);
 }
