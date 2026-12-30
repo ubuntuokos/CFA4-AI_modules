@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import shiboken6
 from PySide6.QtCore import QObject, QProcess, QTimer
 
 from ...i18n import tr
@@ -45,7 +46,8 @@ def _parse(output: bytes) -> dict[str, Any]:
 
 
 def run(parent: QObject, args: list[str], stdin: str, on_reply: Success, on_error: Failure) -> None:
-    """One program run; exactly one of the callbacks is called, later."""
+    """One program run; exactly one of the callbacks is called, later
+    (none if ``parent`` is destroyed first)."""
     program = locate()
     if program is None:
         on_error("PROGRAM", tr("The screenplay program (cfa4-screenplay) is not installed."), [])
@@ -55,7 +57,7 @@ def run(parent: QObject, args: list[str], stdin: str, on_reply: Success, on_erro
 
     def finish(*_ignored: object) -> None:
         nonlocal done
-        if done:
+        if done or not shiboken6.isValid(process):  # the panel was closed meanwhile
             return
         done = True
         process.deleteLater()
