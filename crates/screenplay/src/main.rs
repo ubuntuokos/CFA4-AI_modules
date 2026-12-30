@@ -3,13 +3,14 @@
 //! (ADR 0025 point 3). One command per run: input on stdin, one JSON object on stdout.
 //!
 //! ```text
-//! cfa4-screenplay new    --story-id ID [--profile PROFILE]
+//! cfa4-screenplay new    --story-id ID [--profile PROFILE] [--language TAG]
 //! cfa4-screenplay import --format fountain|fdx [--story-id ID] [--profile PROFILE] [--allow-loss]
 //! cfa4-screenplay export --format fountain|fdx|text [--allow-loss] (stdin: CFA4 JSON)
 //! cfa4-screenplay check                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay index                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay move-scene --scene-id ID --by N   (stdin: CFA4 JSON)
 //! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
+//! cfa4-screenplay settings [--profile PROFILE] [--language TAG]   (stdin: CFA4 JSON)
 //! cfa4-screenplay develop   (stdin: {"base": CFA4 JSON, "development": {...}})
 //! cfa4-screenplay fork   --branch-id NAME                          (stdin: CFA4 JSON)
 //! ```
@@ -33,7 +34,8 @@ struct Args {
     format: Option<String>,
     story_id: Option<String>,
     branch_id: Option<String>,
-    profile: Profile,
+    profile: Option<Profile>,
+    language: Option<String>,
     scene_id: Option<String>,
     by: Option<i32>,
     allow_loss: bool,
@@ -41,7 +43,7 @@ struct Args {
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
     let mut args =
-        Args { command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, revise, develop or fork")?, ..Args::default() };
+        Args { command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, revise, settings, develop or fork")?, ..Args::default() };
     while let Some(flag) = raw.next() {
         let mut value = || raw.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
@@ -50,8 +52,9 @@ fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
             "--branch-id" => args.branch_id = Some(value()?),
             "--profile" => {
                 let name = value()?;
-                args.profile = serde_json::from_value(Value::String(name.clone())).map_err(|_| format!("unknown profile: {name}"))?;
+                args.profile = Some(serde_json::from_value(Value::String(name.clone())).map_err(|_| format!("unknown profile: {name}"))?);
             }
+            "--language" => args.language = Some(value()?),
             "--scene-id" => args.scene_id = Some(value()?),
             "--by" => args.by = Some(value()?.parse().map_err(|_| "--by needs a whole number".to_owned())?),
             "--allow-loss" => args.allow_loss = true,
@@ -95,7 +98,10 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
     match args.command.as_str() {
         "new" => {
             let story_id = args.story_id.as_deref().ok_or_else(|| usage("new needs --story-id"))?;
-            document_reply(&Document::new(story_id, args.profile)?)
+            let mut doc = Document::new(story_id, args.profile.unwrap_or_default())?;
+            doc.language = args.language.clone().unwrap_or_default();
+            doc.validate()?;
+            document_reply(&doc)
         }
         "check" => document_reply(&json::from_str(input)?),
         "import" => {
@@ -104,12 +110,13 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
                 Some("fdx") => fdx::import,
                 _ => return Err(usage("import needs --format fountain or fdx")),
             };
-            let (mut doc, receipt) = import(input, args.profile, args.allow_loss)?;
+            let (mut doc, receipt) = import(input, args.profile.unwrap_or_default(), args.allow_loss)?;
             // The derived story id repeats for identical scripts; a project supplies its own.
             if let Some(story_id) = &args.story_id {
                 doc.story_id.clone_from(story_id);
-                doc.validate()?;
             }
+            doc.language = args.language.clone().unwrap_or_default();
+            doc.validate()?;
             let mut reply = document_reply(&doc)?;
             if let Some(map) = reply.as_object_mut() {
                 map.insert("receipt".to_owned(), object!(receipt));
@@ -145,6 +152,7 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             }
             Ok(reply)
         }
+        "settings" => document_reply(&edit::settings(&json::from_str(input)?, args.profile, args.language.as_deref())?),
         "develop" => {
             let request: Develop = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid develop request: {e}")))?;
             let base = json::from_str(&request.base.to_string())?;
