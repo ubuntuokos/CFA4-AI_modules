@@ -5494,3 +5494,11 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	A CFA4 nem tudja megvizsgálni az általad importált fájl súlyait, és nem szűri, amit egy helyi modell előállít. A használatért és a licencfeltételek betartásáért te felelsz.
 	Original file	Eredeti fájl
 	The file already exists.	A fájl már létezik.
+	Inner traits	Belső tulajdonságok
+	Motivation	Motiváció
+	Goals	Célok
+	Conflicts	Konfliktusok
+	Character arc	Karakterív
+	Dialogue style	Dialógusstílus
+	Historical background	Történeti háttér
+	Environment	Környezet

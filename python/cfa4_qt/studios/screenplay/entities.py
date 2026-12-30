@@ -15,6 +15,7 @@ from typing import Any
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -22,16 +23,35 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
-from ...i18n import tr
+from ...i18n import N_, tr
 
 SCHEMA = "cfa4.story.entity/1"
 MAX_ID = 80  # the store's limit
-CHARACTER_FIELDS = (("description", "Description"), ("appearance", "Appearance"), ("clothing", "Clothing"))
-PLAIN_FIELDS = (("description", "Description"),)
+FIELDS = {  # plan 29.2: Character Studio and World & Location Studio
+    "CHARACTER": (
+        ("description", "Description"),
+        ("appearance", "Appearance"),
+        ("clothing", "Clothing"),
+        ("inner_traits", N_("Inner traits")),
+        ("motivation", N_("Motivation")),
+        ("goals", N_("Goals")),
+        ("conflicts", N_("Conflicts")),
+        ("arc", N_("Character arc")),
+        ("history", "History"),
+        ("dialogue_style", N_("Dialogue style")),
+    ),
+    "LOCATION": (
+        ("description", "Description"),
+        ("history", N_("Historical background")),
+        ("environment", N_("Environment")),
+    ),
+    "PROP": (("description", "Description"),),
+}
 
 Call = Callable[[str, dict[str, Any], Callable[[dict[str, Any]], None]], None]
 
@@ -87,13 +107,19 @@ class EntityTab(QWidget):
         self.fields: dict[str, QPlainTextEdit] = {}
         form = QFormLayout()
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-        for key, label in CHARACTER_FIELDS if kind == "CHARACTER" else PLAIN_FIELDS:
+        for key, label in FIELDS[kind]:
             edit = QPlainTextEdit()
             edit.setObjectName(f"{prefix}.{key}")
             edit.setTabChangesFocus(True)
             edit.textChanged.connect(self._update_buttons)
             self.fields[key] = edit
             form.addRow(tr(label), edit)
+        holder = QWidget()
+        holder.setLayout(form)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(holder)
         self.scenes = QLabel()
         self.scenes.setObjectName(f"{prefix}.scenes")
         self.scenes.setWordWrap(True)
@@ -104,7 +130,7 @@ class EntityTab(QWidget):
         self.save_button.setObjectName(f"{prefix}.save")
         self.save_button.clicked.connect(lambda _checked=False: self.save())
         right = QVBoxLayout()
-        right.addLayout(form, 1)
+        right.addWidget(scroll, 1)
         right.addWidget(self.scenes)
         right.addWidget(self.links)
         right.addWidget(self.save_button)
