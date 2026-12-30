@@ -22,6 +22,9 @@ fn artifact(sha: &str, name: &str) -> Artifact {
 
 fn model(n: u32, key: &str, files: Vec<Artifact>) -> NewModel {
     NewModel {
+        behaviour: None,
+        behaviour_source: None,
+        base_model: None,
         id: uuid(n),
         key: key.into(),
         family: "whisper".into(),
@@ -159,10 +162,30 @@ async fn hostile_input_is_an_error_not_a_panic_and_nothing_is_written() {
     assert_eq!(count(&store, "SELECT (SELECT count(*) FROM ai.job) + (SELECT count(*) FROM ai.model) + (SELECT count(*) FROM ai.model_artifact) + (SELECT count(*) FROM ai.license_acceptance)").await, 0);
 }
 
+// CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-1: the label survives a re-import that says nothing.
+#[tokio::test]
+async fn the_behaviour_label_is_kept_and_the_user_can_set_it() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store);
+    let plain = model(1, "org/m", vec![artifact(SHA_A, "a.onnx")]);
+    let labelled = NewModel { behaviour: Some("refusal_modified".into()), behaviour_source: Some("publisher".into()), ..plain.clone() };
+    ai.put_model(&labelled).await.expect("labelled");
+    let kept = ai.put_model(&plain).await.expect("re-import");
+    assert_eq!(kept.model.behaviour.as_deref(), Some("refusal_modified"));
+    assert!(ai.set_model_behaviour("org/m", &plain.revision, "standard", "user", Some("org/base")).await.expect("set"));
+    assert!(!ai.set_model_behaviour("org/other", &plain.revision, "standard", "user", None).await.expect("unknown model"));
+    assert!(ai.set_model_behaviour("org/m", &plain.revision, "uncensored", "user", None).await.is_err());
+    let found = ai.models().await.expect("models");
+    let m = &found.first().expect("one").model;
+    assert_eq!((m.behaviour.as_deref(), m.behaviour_source.as_deref(), m.base_model.as_deref()), (Some("standard"), Some("user"), Some("org/base")));
+}
+
 #[tokio::test]
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
+    assert_eq!(count(&store, tables).await, 23);
+    assert_eq!(store.rollback("ai").await.expect("down to v11"), Some(12));
     assert_eq!(count(&store, tables).await, 23);
     assert_eq!(store.rollback("ai").await.expect("down to v10"), Some(11));
     assert_eq!(count(&store, tables).await, 22);
@@ -199,7 +222,8 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 8),
             ("ai".to_owned(), 9),
             ("ai".to_owned(), 10),
-            ("ai".to_owned(), 11)
+            ("ai".to_owned(), 11),
+            ("ai".to_owned(), 12)
         ]
     );
     assert_eq!(count(&store, tables).await, 23);

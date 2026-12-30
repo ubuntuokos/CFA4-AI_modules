@@ -90,6 +90,7 @@ fn request(p: &Value) -> Result<Request> {
         state: ModelState::Discovered,
         vram_mib: None,
         ram_mib: None,
+        behaviour: None,
     };
     record.validate().map_err(invalid)?;
     record.state = ModelState::Verifying;

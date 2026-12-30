@@ -790,6 +790,19 @@ CREATE INDEX engine_cache_last_used ON ai.engine_cache (last_used_at);
 "#,
         down: "DROP TABLE ai.engine_cache;",
     },
+    Step {
+        version: 12,
+        // CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-1 (4.1): the claimed refusal behaviour of a
+        // model. NULL = the source says nothing (shown as unknown).
+        up: r#"
+ALTER TABLE ai.model ADD COLUMN behaviour text CHECK (behaviour IN ('unknown', 'standard', 'low_restriction', 'refusal_modified'));
+ALTER TABLE ai.model ADD COLUMN behaviour_source text CHECK (behaviour_source IN ('publisher', 'user'));
+ALTER TABLE ai.model ADD COLUMN base_model text CHECK (length(base_model) BETWEEN 1 AND 128);
+"#,
+        down: r#"
+ALTER TABLE ai.model DROP COLUMN behaviour, DROP COLUMN behaviour_source, DROP COLUMN base_model;
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

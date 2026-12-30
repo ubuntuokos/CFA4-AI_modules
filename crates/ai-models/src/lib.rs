@@ -18,6 +18,7 @@
 
 pub mod acceptance;
 pub mod audio;
+pub mod behaviour;
 pub mod catalog;
 pub mod download;
 pub mod error;
@@ -41,6 +42,7 @@ pub use audio::{
     AudioLanguageCoverage, P0_KOKORO_ID, P0_PIPER_HU_ID, P0_SILERO_ID, P0_WHISPER_ID, P1_F5_TTS_ID, P1_OMNIVOICE_ID, P1_QWEN3_TTS_ID, P1VoiceModelMeta,
     admit_audio_model, admit_p1_voice_model, p0_audio_catalog, p1_voice_model, p1_voice_models, refuse_auto_download, select_tts_model, verify_sha256,
 };
+pub use behaviour::{Behaviour, BehaviourLabel, ClaimSource};
 pub use catalog::{Catalog, Filter};
 pub use download::{DownloadPlan, PlannedFile, finish_download, plan_download};
 pub use error::ModelError;

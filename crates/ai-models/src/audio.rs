@@ -81,6 +81,7 @@ fn record(id: &str, family: &str, revision: &str, url: &str, license: LicenseInf
         capabilities: capabilities.iter().map(|c| (*c).to_owned()).collect(),
         state: ModelState::Discovered,
         vram_mib: None,
+        behaviour: None,
         ram_mib: None,
     };
     rec.validate()?;

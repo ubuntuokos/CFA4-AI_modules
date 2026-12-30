@@ -46,6 +46,7 @@ pub struct SavedModels {
     /// Store roots, oldest first.
     pub stores: Vec<String>,
     pub acceptances: Vec<SavedAcceptance>,
+    pub behaviours: Vec<crate::models_behaviour::SavedBehaviour>,
 }
 
 /// One file of a recorded model, with the store roots that hold it.
@@ -105,6 +106,8 @@ pub trait ModelJournal: Send + Sync {
     /// The user took an acceptance back (model id, weights hash, scope). Without this the database
     /// copy would bring the acceptance back at the next start.
     fn revoked(&self, _model: &str, _weight_sha256: &str, _scope: &Scope) {}
+    /// The user said how a recorded model behaves.
+    fn labelled(&self, _model: &str, _revision: &str, _label: &cfa4_ai_models::BehaviourLabel) {}
     /// A model's files were checked and are installed (or quarantined) in the store at `root`.
     fn imported(&self, record: &ModelRecord, root: &str);
     /// What the checks of the model `key` found. Default: nothing keeps it.
@@ -145,6 +148,11 @@ pub fn attach_journal(s: &mut Session, journal: Arc<dyn ModelJournal>, saved: Sa
         }
     }
     let mut changed = false;
+    for known in saved.behaviours {
+        let before = prefs.model_behaviours.clone();
+        crate::models_behaviour::keep(&mut prefs.model_behaviours, known);
+        changed |= before != prefs.model_behaviours;
+    }
     for root in saved.stores {
         if !prefs.model_stores.contains(&root) {
             prefs.model_stores.push(root);
@@ -218,7 +226,17 @@ fn installed(s: &mut Session, _: &Value) -> Result<Value> {
         return Ok(json!({"database": false, "models": []}));
     };
     let models = j.list().map_err(|e| bad("models.installed", e))?;
-    Ok(json!({"database": true, "models": models}))
+    let rows: Vec<Value> = models
+        .iter()
+        .map(|m| {
+            let mut row = json!(m);
+            if let Some(row) = row.as_object_mut() {
+                crate::models_behaviour::annotate(s, row, &m.id, &m.revision);
+            }
+            row
+        })
+        .collect();
+    Ok(json!({"database": true, "models": rows}))
 }
 
 /// The state history of one recorded model (plan 1.8, E2d): what changed, when and why. Only the
@@ -253,13 +271,14 @@ fn settings(s: &mut Session, _: &Value) -> Result<Value> {
         })
         .collect();
     let choices: Vec<Value> = s.prefs.model_choices.iter().map(|(c, m)| json!({"capability": c, "model": m.model, "revision": m.revision})).collect();
+    let behaviours = &s.prefs.model_behaviours;
     let run_approvals: Vec<Value> = s
         .prefs
         .model_run_approvals
         .iter()
         .map(|a| json!({"model": a.model, "weightSha256": a.weight_sha256, "module": a.module, "approvedAt": a.approved_at}))
         .collect();
-    Ok(json!({"stores": s.prefs.model_stores, "acceptances": acceptances, "choices": choices, "runApprovals": run_approvals}))
+    Ok(json!({"stores": s.prefs.model_stores, "acceptances": acceptances, "choices": choices, "runApprovals": run_approvals, "behaviours": behaviours}))
 }
 
 fn choose(s: &mut Session, p: &Value) -> Result<Value> {
@@ -333,6 +352,10 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
         }
         model_err(C, e)
     })?;
+    // the label travels with the model: what is already known wins over a looser claim
+    crate::models_behaviour::remember(s, &rec)?;
+    let mut rec = rec;
+    rec.behaviour = crate::models_behaviour::label_of(s, rec.id.as_str(), rec.revision.as_str()).or(rec.behaviour);
     if plan.files.is_empty() {
         // already in this store: make sure the database knows it too
         if let Some(j) = &s.model_journal {

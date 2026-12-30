@@ -8,15 +8,17 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use cfa4_ai_models::{Acceptance, ModelRecord, ModelState, Scope};
+use cfa4_ai_models::{Acceptance, Behaviour, BehaviourLabel, ClaimSource, ModelId, ModelRecord, ModelState, Scope};
 use cfa4_ai_store::{AiStore, Artifact, ModelLicense, NewModel};
 use cfa4_engine::models::{InstalledFile, InstalledModel, ModelCheck, ModelEventRow, ModelJournal, SavedAcceptance, SavedModels};
+use cfa4_engine::models_behaviour::SavedBehaviour;
 use cfa4_store::{Store, StoreConfig};
 
 /// Longest a user's command waits for the database.
 const WAIT: Duration = Duration::from_secs(10);
 
 enum Change {
+    Labelled(String, String, BehaviourLabel),
     Store(String),
     Accepted(SavedAcceptance),
     Imported(Box<ModelRecord>, String),
@@ -83,6 +85,9 @@ fn to_new_model(rec: &ModelRecord) -> Result<NewModel, String> {
         },
         vram_mib: mib(rec.vram_mib),
         ram_mib: mib(rec.ram_mib),
+        behaviour: rec.behaviour.as_ref().map(|l| l.behaviour.name().to_owned()),
+        behaviour_source: rec.behaviour.as_ref().map(|l| l.source.name().to_owned()),
+        base_model: rec.behaviour.as_ref().and_then(|l| l.base_model.as_ref()).map(|m| m.as_str().to_owned()),
         state: rec.state.name().to_owned(),
         artifacts,
     })
@@ -96,6 +101,10 @@ async fn store_id(ai: &AiStore, root: &str) -> Result<String, String> {
 async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
     let db = |e: cfa4_store::StoreError| e.to_string();
     match change {
+        Change::Labelled(model, revision, label) => {
+            let base = label.base_model.as_ref().map(|m| m.as_str());
+            ai.set_model_behaviour(&model, &revision, label.behaviour.name(), label.source.name(), base).await.map_err(db)?;
+        }
         Change::Store(root) => {
             store_id(ai, &root).await?;
         }
@@ -190,7 +199,22 @@ async fn load(ai: &AiStore) -> Result<SavedModels, String> {
             acceptance: Acceptance { accepted_at: u64::try_from(a.accepted_at / 1000).unwrap_or(0), warning: a.commercial_warning },
         })
         .collect();
-    Ok(SavedModels { stores, acceptances })
+    let mut behaviours = Vec::new();
+    for m in ai.models().await.map_err(db)? {
+        let m = m.model;
+        let (Some(behaviour), Some(source)) = (m.behaviour.as_deref().and_then(Behaviour::parse), m.behaviour_source.as_deref().and_then(ClaimSource::parse))
+        else {
+            continue;
+        };
+        // `<id>@<revision>` keys hold the revision too
+        let model = m.key.split('@').next().unwrap_or_default().to_owned();
+        let base_model = m.base_model.as_deref().and_then(|b| ModelId::new(b).ok());
+        for a in m.artifacts {
+            let label = BehaviourLabel { behaviour, source, base_model: base_model.clone() };
+            behaviours.push(SavedBehaviour { model: model.clone(), revision: m.revision.clone(), weight_sha256: a.sha256, label });
+        }
+    }
+    Ok(SavedModels { stores, acceptances, behaviours })
 }
 
 impl ModelMirror {
@@ -232,6 +256,10 @@ impl ModelJournal for ModelMirror {
     fn accepted(&self, acceptance: &SavedAcceptance) {
         self.write(Change::Accepted(acceptance.clone()));
     }
+    fn labelled(&self, model: &str, revision: &str, label: &BehaviourLabel) {
+        self.write(Change::Labelled(model.to_owned(), revision.to_owned(), label.clone()));
+    }
+
     fn imported(&self, record: &ModelRecord, root: &str) {
         self.write(Change::Imported(Box::new(record.clone()), root.to_owned()));
     }
@@ -315,6 +343,7 @@ mod tests {
             capabilities: vec!["asr".into()],
             state: ModelState::Installed,
             vram_mib: None,
+            behaviour: None,
             ram_mib: Some(512),
         }
     }
