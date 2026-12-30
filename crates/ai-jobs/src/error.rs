@@ -117,6 +117,10 @@ pub enum AiJobsError {
     /// The cache key could not be made: the job spec or the analysis scope is invalid (J10).
     #[error("cache key refused: {0}")]
     CacheKey(String),
+    /// The result cache port could not look up or keep an entry (J10, WP7). The cache is only a
+    /// speed-up, so a caller treats this as a miss.
+    #[error("result cache: {0}")]
+    Cache(String),
     /// The media declaration (colour space, pixel/sample format) is missing or malformed (J10);
     /// the job is refused rather than silently converted.
     #[error("media declaration refused: {0}")]
@@ -186,6 +190,7 @@ impl AiJobsError {
             Self::AssetRef => "AIJOB_ASSET_REF",
             Self::ApplyUndoSteps(_) => "AIJOB_APPLY_UNDO_STEPS",
             Self::CacheKey(_) => "AIJOB_CACHE_KEY",
+            Self::Cache(_) => "AIJOB_CACHE",
             Self::MediaDecl(_) => "AIJOB_MEDIA_DECL",
             Self::ModelCheck(_) => "AIJOB_MODEL_CHECK",
             Self::OomExhausted => "AIJOB_OOM_EXHAUSTED",
