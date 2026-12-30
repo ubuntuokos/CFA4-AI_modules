@@ -206,7 +206,7 @@ minden átvett kód bekerül a `docs/licensing.md` §5 nyilvántartásába.
 - **`unsafe` kód növekedése.** Minden FFI-crate szűk, ellenőrzött határfelület mögött van
   (ADR 0001 minta), mutációs fuzz-tesztekkel.
 - **Rendszerfüggőségek.** Az új könyvtárak opcionális Cargo-funkció mögött vannak; nélkülük a
-  munkaterület fordul és tesztelhető, a csomagolás (`.deb`, AppImage, Flatpak, `tar.gz`) külön
+  munkaterület fordul és tesztelhető, a csomagolás (`.deb`, `tar.gz`) külön
   ellenőrzést kap.
 - **Licenc fájlonként.** Nagy projektekben vegyes licencek vannak; GPL-2.0-only fájl nem kerülhet
   be. A `cargo deny` és a §5 nyilvántartás ezt őrzi.

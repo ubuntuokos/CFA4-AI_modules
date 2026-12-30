@@ -35,7 +35,7 @@ tesztelést hoz.
 2. **Az Ubuntu tárolójának `postgresql` alapcsomagja**, rendszercsomagként, nem beágyazva. Ez a
    GStreamer-szabály mintája (`ADR-0005`: alapból az Ubuntué).
    - A `.deb` függőségként hozza.
-   - Az AppImage, a Flatpak és a `tar.gz` a rendszerre telepített PostgreSQL-t használja. Ha hiányzik,
+   - A `tar.gz` a rendszerre telepített PostgreSQL-t használja. Ha hiányzik,
      kezelhető hibaüzenetet ad a telepítés módjával, és nem omlik össze (`docs/rules/never-crash.md` §0).
    - A BacklotHub saját adatbázis-klasztert használ, nem a rendszer alapértelmezett példányát. A
      telepítés és az indítás pontos módja (rendszer- vagy felhasználói szolgáltatás) a BacklotHub első
