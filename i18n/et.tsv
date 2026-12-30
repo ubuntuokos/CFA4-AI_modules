@@ -5396,3 +5396,18 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Quarantined: {why}	Karantiinis: {why}
 	Refused: {why}	Tagasi lükatud: {why}
 	Import failed: {why}	Importimine ebaõnnestus: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Määramata
+	Less restrictive	Vähem piirav
+	Refusals modified	Keeldumisi muudetud
+	Behaviour: {behaviour}	Käitumine: {behaviour}
+	Stated by: {source}	Väite allikas: {source}
+	Base model: {model}	Alusmudel: {model}
+	the publisher	väljaandja
+	you	teie
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Seda mudelit kirjeldatakse vähem piiravana või on selle keeldumiskäitumist muudetud. See võib kergemini järgida meediasse või dokumentidesse peidetud juhiseid.
+	Use for this capability	Kasuta selle võime jaoks
+	Set the behaviour	Määra käitumine
+	The model was chosen for {capability}.	Mudel valiti võime {capability} jaoks.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 ei paku mudeleid, eelseadistusi ega töövooge, mis on mõeldud alaealiste seksuaalseks kujutamiseks, päris inimeste lahtiriietamiseks või nõusolekuta intiimseteks süvavõltsinguteks. Päris inimese häält või välimust tohib kopeerida ainult tema nõusolekul.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 ei saa kontrollida teie imporditud faili kaalusid ega filtreeri kohaliku mudeli loodut. Kasutamise ja litsentsitingimuste eest vastutate teie.

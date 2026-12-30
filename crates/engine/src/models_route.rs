@@ -11,7 +11,7 @@
 
 use std::fs::File;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -19,7 +19,7 @@ use async_trait::async_trait;
 use cfa4_ai_jobs::AiJobsError;
 use cfa4_ai_jobs::prepare::{LicenceState, ModelCheckPort, ModelFacts, ScanVerdict};
 use cfa4_ai_model_registry::route::{CapabilityRoute, RouteRequest, canonical_capability};
-use cfa4_ai_models::{Acceptances, ModelFormat, Scope, Sha256Hex, StoreLocation};
+use cfa4_ai_models::{Acceptances, FileKind, ModelFormat, Scope, Sha256Hex, StoreLocation, view};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -72,13 +72,21 @@ fn format_name(path: &Path) -> String {
     serde_json::to_value(format).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_else(|| "unknown".into())
 }
 
+/// The first weight file of an installed model folder, asked about by its package hash.
+fn package_weights(store: &StoreLocation, digest: &Sha256Hex) -> Option<PathBuf> {
+    let manifest = view::read_package(store, digest).ok()?;
+    let all = manifest.files().iter().all(|f| store.store_path(&f.sha256).is_file());
+    let weights = manifest.files().iter().find(|f| matches!(f.kind, FileKind::Weights(_)))?;
+    all.then(|| store.store_path(&weights.sha256))
+}
+
 #[async_trait]
 impl ModelCheckPort for StoreFacts<'_> {
     async fn inspect(&self, model_sha256: &str) -> std::result::Result<ModelFacts, AiJobsError> {
         let hash = Sha256Hex::parse(model_sha256).map_err(|e| AiJobsError::ModelCheck(e.to_string()))?;
         let stores = || self.roots.iter().filter_map(|r| location(r));
-        let stored = stores().map(|s| s.store_path(&hash)).find(|p| p.is_file());
-        let quarantined = stored.is_none() && stores().any(|s| s.quarantine_dir().join(hash.as_str()).is_file());
+        let stored = stores().map(|s| s.store_path(&hash)).find(|p| p.is_file()).or_else(|| stores().find_map(|s| package_weights(&s, &hash)));
+        let quarantined = stored.is_none() && stores().any(|s| s.quarantine_dir().join(hash.as_str()).exists());
         let mut scopes = self.acceptances.iter().filter(|(_, h, _, _)| *h == hash.as_str()).map(|(_, _, scope, _)| scope).peekable();
         let accepted = scopes.peek().is_none() || scopes.any(|s| *s == Scope::Everywhere);
         Ok(ModelFacts {
@@ -91,6 +99,13 @@ impl ModelCheckPort for StoreFacts<'_> {
             accepted,
         })
     }
+}
+
+/// What a runner check is told about a model, for tests.
+#[cfg(test)]
+pub(crate) fn package_facts(roots: &[String], sha256: &str) -> Option<ModelFacts> {
+    let acceptances = Acceptances::default();
+    now(StoreFacts { roots, acceptances: &acceptances }.inspect(sha256)).and_then(std::result::Result::ok)
 }
 
 /// The store answers are ready at once, so the future is polled once; a runtime is not needed and

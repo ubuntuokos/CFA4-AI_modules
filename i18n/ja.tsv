@@ -5406,3 +5406,18 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Quarantined: {why}	隔離しました: {why}
 	Refused: {why}	拒否しました: {why}
 	Import failed: {why}	取り込みに失敗しました: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	記載なし
+	Less restrictive	制限が少ない
+	Refusals modified	拒否動作を改変
+	Behaviour: {behaviour}	動作: {behaviour}
+	Stated by: {source}	申告者: {source}
+	Base model: {model}	ベースモデル: {model}
+	the publisher	配布元
+	you	あなた
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	このモデルは制限が少ないとされているか、拒否動作が改変されています。メディアや文書に隠された指示に従いやすい可能性があります。
+	Use for this capability	この機能に使う
+	Set the behaviour	動作を設定
+	The model was chosen for {capability}.	{capability} にこのモデルを選びました。
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 は、未成年者の性的な画像、実在の人物の脱衣、同意のない性的なディープフェイクを目的としたモデル、プリセット、ワークフローを提供しません。実在の人物の声や容姿は、本人の同意がある場合にのみ複製できます。
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 は読み込んだファイルの重みを検査できず、ローカルモデルの出力もフィルタリングしません。使用とライセンス条件についてはあなたが責任を負います。

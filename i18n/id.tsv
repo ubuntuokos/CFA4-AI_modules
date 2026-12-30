@@ -5405,3 +5405,18 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Quarantined: {why}	Dikarantina: {why}
 	Refused: {why}	Ditolak: {why}
 	Import failed: {why}	Impor gagal: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Tidak disebutkan
+	Less restrictive	Kurang membatasi
+	Refusals modified	Penolakan diubah
+	Behaviour: {behaviour}	Perilaku: {behaviour}
+	Stated by: {source}	Dinyatakan oleh: {source}
+	Base model: {model}	Model dasar: {model}
+	the publisher	penerbit
+	you	Anda
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Model ini digambarkan kurang membatasi, atau perilaku penolakannya telah diubah. Model ini dapat lebih mudah mengikuti instruksi yang tersembunyi dalam media atau dokumen.
+	Use for this capability	Gunakan untuk kemampuan ini
+	Set the behaviour	Tetapkan perilaku
+	The model was chosen for {capability}.	Model telah dipilih untuk {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 tidak menyediakan model, prasetel, atau alur kerja untuk gambar seksual anak di bawah umur, untuk menelanjangi orang nyata, atau untuk deepfake intim tanpa persetujuan. Suara atau rupa orang nyata hanya boleh disalin dengan persetujuannya.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 tidak dapat memeriksa bobot berkas yang Anda impor dan tidak menyaring hasil model lokal. Anda bertanggung jawab atas penggunaannya dan ketentuan lisensinya.

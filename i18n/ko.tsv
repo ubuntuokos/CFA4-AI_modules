@@ -5391,3 +5391,18 @@ skills.install	Removed the skill {name} from {target}.	스킬 {name}을(를) {ta
 	Quarantined: {why}	격리됨: {why}
 	Refused: {why}	거부됨: {why}
 	Import failed: {why}	가져오기 실패: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	명시되지 않음
+	Less restrictive	제한이 적음
+	Refusals modified	거부 동작 수정됨
+	Behaviour: {behaviour}	동작: {behaviour}
+	Stated by: {source}	명시한 주체: {source}
+	Base model: {model}	기반 모델: {model}
+	the publisher	게시자
+	you	사용자
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	이 모델은 제한이 적다고 소개되었거나 거부 동작이 수정되었습니다. 미디어나 문서에 숨겨진 지시를 더 쉽게 따를 수 있습니다.
+	Use for this capability	이 기능에 사용
+	Set the behaviour	동작 지정
+	The model was chosen for {capability}.	{capability}에 사용할 모델로 선택했습니다.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4는 미성년자의 성적 이미지, 실존 인물의 옷 벗기기, 동의 없는 성적 딥페이크를 위한 모델, 프리셋, 작업 흐름을 제공하지 않습니다. 실존 인물의 목소리나 모습은 본인의 동의가 있을 때만 복제할 수 있습니다.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4는 가져온 파일의 가중치를 검사할 수 없으며 로컬 모델의 출력을 걸러내지 않습니다. 사용과 라이선스 조건에 대한 책임은 사용자에게 있습니다.

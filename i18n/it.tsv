@@ -5397,3 +5397,18 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} rimossa da {
 	Quarantined: {why}	In quarantena: {why}
 	Refused: {why}	Rifiutato: {why}
 	Import failed: {why}	Importazione non riuscita: {why}
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Non indicato
+	Less restrictive	Meno restrittivo
+	Refusals modified	Rifiuti modificati
+	Behaviour: {behaviour}	Comportamento: {behaviour}
+	Stated by: {source}	Dichiarato da: {source}
+	Base model: {model}	Modello di base: {model}
+	the publisher	l’editore
+	you	te
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Questo modello è descritto come meno restrittivo, oppure il suo comportamento di rifiuto è stato modificato. Può seguire più facilmente istruzioni nascoste in file multimediali o documenti.
+	Use for this capability	Usa per questa capacità
+	Set the behaviour	Imposta il comportamento
+	The model was chosen for {capability}.	Il modello è stato scelto per {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 non offre modelli, preimpostazioni o flussi di lavoro destinati a immagini sessuali di minori, a svestire persone reali o a deepfake intimi senza consenso. La voce o l’immagine di una persona reale può essere copiata solo con il suo consenso.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 non può esaminare i pesi di un file importato e non filtra ciò che produce un modello locale. L’uso e le condizioni di licenza sono sotto la tua responsabilità.

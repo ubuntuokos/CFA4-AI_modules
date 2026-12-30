@@ -40,6 +40,7 @@ pub mod state;
 pub mod suggest;
 pub mod support;
 mod template;
+pub mod view;
 
 pub use acceptance::{Acceptance, Acceptances, Scope};
 pub use audio::{
