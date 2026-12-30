@@ -5442,3 +5442,11 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Fill in the id, the revision, the family, the source URL and the capability first.	先に ID、リビジョン、ファミリー、ソース URL、機能を入力してください。
 	Converted file discarded.	変換したファイルを破棄しました。
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	スキルは信頼できないテキストとコードです。CFA4 がそれを実行することはありません。この決定はあなただけのものであり、監査ログに記録されます。
+	Inner traits	内面の特徴
+	Motivation	動機
+	Goals	目標
+	Conflicts	葛藤
+	Character arc	キャラクターアーク
+	Dialogue style	台詞のスタイル
+	Historical background	歴史的背景
+	Environment	環境

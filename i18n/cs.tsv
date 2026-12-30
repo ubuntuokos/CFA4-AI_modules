@@ -5430,3 +5430,11 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Fill in the id, the revision, the family, the source URL and the capability first.	Nejdřív vyplňte id, revizi, rodinu, zdrojovou URL a schopnost.
 	Converted file discarded.	Převedený soubor byl zahozen.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill je nedůvěryhodný text a kód. CFA4 jej nikdy nespouští. Toto rozhodnutí je výhradně tvé a zapisuje se do auditního záznamu.
+	Inner traits	Vnitřní vlastnosti
+	Motivation	Motivace
+	Goals	Cíle
+	Conflicts	Konflikty
+	Character arc	Vývoj postavy
+	Dialogue style	Styl dialogu
+	Historical background	Historické pozadí
+	Environment	Prostředí

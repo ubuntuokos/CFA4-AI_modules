@@ -5429,3 +5429,11 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Fill in the id, the revision, the family, the source URL and the capability first.	請先填寫 ID、修訂版本、系列、來源 URL 和能力。
 	Converted file discarded.	已捨棄轉換後的檔案。
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	技能是不受信任的文字與程式碼。CFA4 絕不會執行它。這項決定完全由你做出，並會寫入稽核記錄。
+	Inner traits	內在特質
+	Motivation	動機
+	Goals	目標
+	Conflicts	衝突
+	Character arc	人物弧線
+	Dialogue style	對白風格
+	Historical background	歷史背景
+	Environment	環境

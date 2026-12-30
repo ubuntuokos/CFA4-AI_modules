@@ -5430,3 +5430,11 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Fill in the id, the revision, the family, the source URL and the capability first.	Hãy điền trước id, bản sửa đổi, họ, URL nguồn và khả năng.
 	Converted file discarded.	Đã bỏ tệp đã chuyển đổi.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill là văn bản và mã không đáng tin cậy. CFA4 không bao giờ chạy nó. Quyết định này hoàn toàn của bạn và được ghi vào nhật ký kiểm toán.
+	Inner traits	Đặc điểm nội tâm
+	Motivation	Động cơ
+	Goals	Mục tiêu
+	Conflicts	Xung đột
+	Character arc	Hành trình nhân vật
+	Dialogue style	Phong cách đối thoại
+	Historical background	Bối cảnh lịch sử
+	Environment	Môi trường

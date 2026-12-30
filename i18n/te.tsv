@@ -5436,3 +5436,11 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Fill in the id, the revision, the family, the source URL and the capability first.	ముందుగా id, రివిజన్, కుటుంబం, మూల URL మరియు సామర్థ్యాన్ని నింపండి.
 	Converted file discarded.	మార్చిన ఫైల్ విస్మరించబడింది.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	స్కిల్ అనేది విశ్వసించలేని టెక్స్ట్ మరియు కోడ్. CFA4 దానిని ఎప్పుడూ అమలు చేయదు. ఈ నిర్ణయం పూర్తిగా మీదే, మరియు ఇది ఆడిట్ లాగ్‌లో నమోదు అవుతుంది.
+	Inner traits	అంతర్గత లక్షణాలు
+	Motivation	ప్రేరణ
+	Goals	లక్ష్యాలు
+	Conflicts	సంఘర్షణలు
+	Character arc	పాత్ర పరిణామం
+	Dialogue style	సంభాషణ శైలి
+	Historical background	చారిత్రక నేపథ్యం
+	Environment	పరిసరాలు

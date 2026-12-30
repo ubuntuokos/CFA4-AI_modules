@@ -5441,3 +5441,11 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Fill in the id, the revision, the family, the source URL and the capability first.	Isi dulu id, revisi, keluarga, URL sumber, dan kemampuan.
 	Converted file discarded.	Berkas hasil konversi dibuang.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill adalah teks dan kode yang tidak tepercaya. CFA4 tidak pernah menjalankannya. Keputusan ini sepenuhnya milikmu dan dicatat di log audit.
+	Inner traits	Sifat batin
+	Motivation	Motivasi
+	Goals	Tujuan
+	Conflicts	Konflik
+	Character arc	Perkembangan karakter
+	Dialogue style	Gaya dialog
+	Historical background	Latar sejarah
+	Environment	Lingkungan

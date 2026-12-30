@@ -5431,3 +5431,11 @@ skills.install	Removed the skill {name} from {target}.	{name} skill {target} kon
 	Fill in the id, the revision, the family, the source URL and the capability first.	Önce kimliği, revizyonu, aileyi, kaynak URL'sini ve yeteneği doldurun.
 	Converted file discarded.	Dönüştürülen dosya atıldı.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Bir skill güvenilmeyen metin ve koddur. CFA4 onu asla çalıştırmaz. Bu karar yalnızca sana aittir ve denetim günlüğüne yazılır.
+	Inner traits	İç özellikler
+	Motivation	Motivasyon
+	Goals	Hedefler
+	Conflicts	Çatışmalar
+	Character arc	Karakter gelişimi
+	Dialogue style	Diyalog tarzı
+	Historical background	Tarihî arka plan
+	Environment	Çevre

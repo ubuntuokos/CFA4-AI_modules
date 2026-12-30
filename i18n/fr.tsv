@@ -5438,3 +5438,11 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} supprimé de
 	Fill in the id, the revision, the family, the source URL and the capability first.	Renseignez d'abord l'id, la révision, la famille, l'URL source et la capacité.
 	Converted file discarded.	Fichier converti supprimé.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Un skill est un texte et un code non fiables. CFA4 ne l'exécute jamais. Cette décision t'appartient seul et est inscrite dans le journal d'audit.
+	Inner traits	Traits intérieurs
+	Motivation	Motivation
+	Goals	Objectifs
+	Conflicts	Conflits
+	Character arc	Arc du personnage
+	Dialogue style	Style de dialogue
+	Historical background	Contexte historique
+	Environment	Environnement

@@ -5432,3 +5432,11 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Fill in the id, the revision, the family, the source URL and the capability first.	Prvo popuni id, reviziju, porodicu, izvorni URL i mogućnost.
 	Converted file discarded.	Konvertovana datoteka je odbačena.
 	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill je nepouzdan tekst i kod. CFA4 ga nikada ne izvršava. Ova odluka je isključivo tvoja i upisuje se u revizijski dnevnik.
+	Inner traits	Unutrašnje osobine
+	Motivation	Motivacija
+	Goals	Ciljevi
+	Conflicts	Sukobi
+	Character arc	Razvoj lika
+	Dialogue style	Stil dijaloga
+	Historical background	Istorijska pozadina
+	Environment	Okruženje
