@@ -63,6 +63,8 @@ STATES = (
     ("released", N_("Released")),
 )
 GATES = ("PASS", "WARN", "REVIEW", "BLOCK")
+# CFA4-SKILLEVALUATOR-001 29.5 P3-A / SKILLS-PLAN SK-N5: said, whole, in every human decision
+HUMAN_WARNING = N_("A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.")
 
 
 def clean(value: Any, limit: int = MAX_LINE_GRAPHEMES) -> str:
@@ -441,7 +443,7 @@ class SkillsDialog(QDialog):
         box.setWindowTitle(tr("Skill Manager"))
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(question)
-        box.setInformativeText(details)
+        box.setInformativeText(f"{tr(HUMAN_WARNING)}\n\n{details}")
         box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         box.setDefaultButton(QMessageBox.StandardButton.No)
         return box.exec() == QMessageBox.StandardButton.Yes

@@ -5432,3 +5432,4 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Keep the original file {path}?	დარჩეს თუ არა საწყისი ფაილი {path}?
 	Fill in the id, the revision, the family, the source URL and the capability first.	ჯერ შეავსე id, რევიზია, ოჯახი, წყაროს URL და შესაძლებლობა.
 	Converted file discarded.	გარდაქმნილი ფაილი გაუქმდა.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	სკილი არასანდო ტექსტი და კოდია. CFA4 მას არასდროს ასრულებს. ეს გადაწყვეტილება მხოლოდ შენია და ჩაიწერება აუდიტის ჟურნალში.

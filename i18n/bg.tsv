@@ -5432,3 +5432,4 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Keep the original file {path}?	Да се запази ли оригиналният файл {path}?
 	Fill in the id, the revision, the family, the source URL and the capability first.	Първо попълнете идентификатора, ревизията, семейството, изходния URL и възможността.
 	Converted file discarded.	Преобразуваният файл е отхвърлен.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Скилът е ненадежден текст и код. CFA4 никога не го изпълнява. Това решение е изцяло твое и се записва в одитния дневник.

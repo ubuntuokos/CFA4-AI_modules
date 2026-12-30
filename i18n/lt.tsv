@@ -5432,3 +5432,4 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Keep the original file {path}?	Palikti originalų failą {path}?
 	Fill in the id, the revision, the family, the source URL and the capability first.	Pirmiausia užpildykite id, reviziją, šeimą, šaltinio URL ir galimybę.
 	Converted file discarded.	Konvertuotas failas atmestas.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill yra nepatikimas tekstas ir kodas. CFA4 jo niekada nevykdo. Šis sprendimas tik tavo ir įrašomas į audito žurnalą.

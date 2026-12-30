@@ -5431,3 +5431,4 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Keep the original file {path}?	Kas säilitada algne fail {path}?
 	Fill in the id, the revision, the family, the source URL and the capability first.	Täida kõigepealt id, redaktsioon, perekond, allika URL ja võimekus.
 	Converted file discarded.	Teisendatud fail visati ära.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill on ebausaldusväärne tekst ja kood. CFA4 ei käivita seda kunagi. See otsus on ainult sinu oma ja kirjutatakse auditilogisse.

@@ -5432,3 +5432,4 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstranjen i
 	Keep the original file {path}?	Obdržim izvirno datoteko {path}?
 	Fill in the id, the revision, the family, the source URL and the capability first.	Najprej izpolni ID, revizijo, družino, izvorni URL in zmožnost.
 	Converted file discarded.	Pretvorjena datoteka je zavržena.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Skill je nezaupanja vredno besedilo in koda. CFA4 je nikoli ne izvede. Ta odločitev je samo tvoja in se zapiše v revizijsko dnevniško datoteko.

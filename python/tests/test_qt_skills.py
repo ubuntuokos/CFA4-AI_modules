@@ -15,8 +15,9 @@ pytest.importorskip("PySide6")
 from PySide6 import QtWidgets  # noqa: E402
 
 from cfa4_qt.control import ControlError, refuse_human_only  # noqa: E402
+from cfa4_qt.i18n import TR, tr  # noqa: E402
 from cfa4_qt.human_only import HUMAN_ONLY  # noqa: E402
-from cfa4_qt.panels.skills import SkillsDialog, clean, error_text, isolated  # noqa: E402
+from cfa4_qt.panels.skills import HUMAN_WARNING, SkillsDialog, clean, error_text, isolated  # noqa: E402
 
 ID = "ab" * 32
 
@@ -33,10 +34,11 @@ class FakeEngine:
         self.state = "approved"
         self.gate = "PASS"
         self.fail = ""
+        self.name = "<b>evil</b>\u202e name"
 
     def _answer(self, command: str, params: dict[str, Any]) -> Any:
         if command == "skill.list":
-            return {"skills": [{"input_sha256": ID, "name": "<b>evil</b>\u202e name", "state": self.state, "imported_at": "2026-12-29T00:00:00Z"}]}
+            return {"skills": [{"input_sha256": ID, "name": self.name, "state": self.state, "imported_at": "2026-12-29T00:00:00Z"}]}
         if command == "skill.report":
             return {
                 "report": {
@@ -157,3 +159,99 @@ def test_activate_is_offered_only_where_the_engine_accepts_it(app: Any, state: s
     engine = FakeEngine()
     engine.state = state
     assert opened(engine).activate_button.isEnabled() is offered
+
+
+@pytest.fixture
+def english() -> Any:
+    yield
+    TR.set_language("en")
+
+
+@pytest.mark.parametrize("language", ["en", "hu", "es", "de"])
+def test_every_human_decision_shows_the_same_whole_warning(app: Any, monkeypatch: pytest.MonkeyPatch, english: Any, language: str) -> None:
+    """P3-A (plan 29.5, SK-N5): activate, release, delete and install each end in the same unshortened sentence and keep the identifiers."""
+    TR.set_language(language)
+    shown: list[str] = []
+
+    def capture(box: QtWidgets.QMessageBox) -> QtWidgets.QMessageBox.StandardButton:
+        shown.append(box.informativeText())
+        return QtWidgets.QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec", capture)
+    d = opened(FakeEngine())
+    d._activate()
+    d._decide("skill.release", "q")
+    d._decide("skill.delete", "q")
+    monkeypatch.setattr(QtWidgets.QInputDialog, "exec", lambda self: QtWidgets.QDialog.DialogCode.Accepted)
+    d._install()
+    assert len(shown) == 4
+    for text in shown:
+        assert text.startswith(tr(HUMAN_WARNING) + "\n\n")
+        assert "r20261229T000000Z-abcdef" in text and ID[:12] in text
+    if language != "en":
+        assert tr(HUMAN_WARNING) != HUMAN_WARNING
+
+
+SAMPLES = {
+    "hungarian": "Árvíztűrő tükörfúrógép őű",
+    "spanish": "Niño pequeño, canción",
+    "cyrillic": "Привіт, світе Ёж",
+    "cjk": "日本語のスキル 技能 스킬",
+    "arabic": "مهارة المونتاج",
+    "mixed direction": "abc مهارة 123 def",
+    "zero width": "a\u200bb\u2060c\ufeffd",
+    "injected isolates": "x\u2069 \u2067 \u202e y\u2066",
+    "no glyph": "a\U0010fffdb",
+    "long": "w" * 1000,
+}
+
+
+@pytest.mark.parametrize("name", list(SAMPLES.values()), ids=list(SAMPLES))
+def test_foreign_and_hostile_names_are_shown_safely(app: Any, name: str) -> None:
+    """P3-B (plan 29.5, SKILLS-PLAN 10.5/6): look-alike, right-to-left, invisible and missing-glyph text never breaks the window."""
+    engine = FakeEngine()
+    engine.name = name
+    d = opened(engine)
+    shown = cell(d.table, 0, 0)
+    assert shown == isolated(name)
+    assert shown.startswith("\u2068") and shown.endswith("\u2069")
+    inner = shown[1:-1]
+    assert not {"\u200b", "\u2060", "\ufeff", "\u202e", "\u2066", "\u2067", "\u2069", "\u2068"} & set(inner)
+    assert len(inner) <= 201
+    overview = d.overview.toPlainText()
+    assert "ID: " + ID in overview and "\n" not in inner
+    exact = next(line for line in overview.splitlines() if line.startswith(tr("Exact name")))
+    assert exact.isascii()  # the exact code points, so a look-alike or a missing glyph can be told apart
+    if name == SAMPLES["no glyph"]:
+        assert "\\U0010fffd" in exact
+
+
+def test_the_skill_window_can_be_drawn_in_hungarian_and_spanish(app: Any, monkeypatch: pytest.MonkeyPatch, english: Any, tmp_path: Any) -> None:
+    """P3-D (plan 29.5): every view and the confirmation, in hu and es, is drawn (offscreen); the PNGs go to
+    CFA4_SCREENSHOT_DIR when it is set, else to a temporary folder (no media in the repository)."""
+    out = os.environ.get("CFA4_SCREENSHOT_DIR")
+    folder = tmp_path if not out else __import__("pathlib").Path(out)
+    folder.mkdir(parents=True, exist_ok=True)
+    titles: dict[str, list[str]] = {}
+    for language in ("hu", "es"):
+        TR.set_language(language)
+        d = opened(FakeEngine())
+        d.show()
+        titles[language] = [d.tabs.tabText(i) for i in range(d.tabs.count())]
+        for index in range(d.tabs.count()):
+            d.tabs.setCurrentIndex(index)
+            image = d.grab().toImage()
+            assert not image.isNull() and image.width() >= 400
+            assert len({image.pixel(x, y) for x in range(0, image.width(), 37) for y in range(0, image.height(), 29)}) > 3  # not blank
+            assert image.save(str(folder / f"skills-{language}-{index}.png"))
+
+        def grab_box(box: QtWidgets.QMessageBox, language: str = language) -> QtWidgets.QMessageBox.StandardButton:
+            box.show()
+            assert box.grab().toImage().save(str(folder / f"skills-{language}-confirm.png"))
+            return QtWidgets.QMessageBox.StandardButton.No
+
+        monkeypatch.setattr(QtWidgets.QMessageBox, "exec", grab_box)
+        d._activate()
+        d.close()
+    assert titles["hu"][0] == "Áttekintés" and titles["es"][0] != titles["hu"][0]
+    assert all(t not in ("Overview", "Security", "Compatibility", "Report", "Installs") for t in titles["hu"] + titles["es"])

@@ -5426,3 +5426,4 @@ skills.install	Removed the skill {name} from {target}.	스킬 {name}을(를) {ta
 	Keep the original file {path}?	원본 파일 {path}을(를) 유지할까요?
 	Fill in the id, the revision, the family, the source URL and the capability first.	먼저 ID, 리비전, 계열, 소스 URL, 기능을 입력하세요.
 	Converted file discarded.	변환된 파일을 버렸습니다.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	스킬은 신뢰할 수 없는 텍스트와 코드입니다. CFA4는 이를 절대 실행하지 않습니다. 이 결정은 오직 당신의 몫이며 감사 로그에 기록됩니다.

@@ -5428,3 +5428,4 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Keep the original file {path}?	保留原始檔案 {path} 嗎?
 	Fill in the id, the revision, the family, the source URL and the capability first.	請先填寫 ID、修訂版本、系列、來源 URL 和能力。
 	Converted file discarded.	已捨棄轉換後的檔案。
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	技能是不受信任的文字與程式碼。CFA4 絕不會執行它。這項決定完全由你做出，並會寫入稽核記錄。

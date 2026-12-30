@@ -5415,3 +5415,4 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Keep the original file {path}?	Сохранить исходный файл {path}?
 	Fill in the id, the revision, the family, the source URL and the capability first.	Сначала заполните id, ревизию, семейство, исходный URL и возможность.
 	Converted file discarded.	Преобразованный файл отброшен.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Скилл — это недоверенный текст и код. CFA4 никогда его не запускает. Это решение принимаешь только ты, и оно записывается в журнал аудита.

@@ -5429,3 +5429,4 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Keep the original file {path}?	Het originele bestand {path} bewaren?
 	Fill in the id, the revision, the family, the source URL and the capability first.	Vul eerst id, revisie, familie, bron-URL en mogelijkheid in.
 	Converted file discarded.	Geconverteerd bestand weggegooid.
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	Een skill is onbetrouwbare tekst en code. CFA4 voert hem nooit uit. Deze beslissing is helemaal van jou en wordt in het auditlogboek vastgelegd.

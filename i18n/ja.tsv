@@ -5441,3 +5441,4 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Keep the original file {path}?	元のファイル {path} を残しますか?
 	Fill in the id, the revision, the family, the source URL and the capability first.	先に ID、リビジョン、ファミリー、ソース URL、機能を入力してください。
 	Converted file discarded.	変換したファイルを破棄しました。
+	A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.	スキルは信頼できないテキストとコードです。CFA4 がそれを実行することはありません。この決定はあなただけのものであり、監査ログに記録されます。
