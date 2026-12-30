@@ -121,3 +121,15 @@ fn text_export_uses_the_screenplay_layout() {
     );
     assert_eq!(out, expected);
 }
+
+#[test]
+fn project_type_and_language_change_without_losing_the_script() {
+    let (made, _) = run(&["import", "--format", "fountain", "--story-id", "s", "--profile", "MUSIC_VIDEO", "--language", "hu"], b"INT. A - DAY\n\nSzia.\n");
+    assert_eq!((made["document"]["profile"].as_str(), made["document"]["language"].as_str()), (Some("MUSIC_VIDEO"), Some("hu")));
+    let doc = made["document"].to_string();
+    let (changed, code) = run(&["settings", "--profile", "ANIMATION"], doc.as_bytes());
+    assert_eq!(code, 0, "{changed}");
+    assert_eq!((changed["document"]["profile"].as_str(), changed["document"]["language"].as_str()), (Some("ANIMATION"), Some("hu")));
+    assert_eq!(changed["document"]["scenes"], made["document"]["scenes"]);
+    assert_eq!(run(&["settings", "--language", "h u"], doc.as_bytes()).1, 1);
+}

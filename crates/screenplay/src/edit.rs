@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::model::invalid;
-use crate::{Document, Element, ElementKind, Origin, Result, Scene, SourceFormat};
+use crate::{Document, Element, ElementKind, Origin, Profile, Result, Scene, SourceFormat};
 
 /// The next revision of `base` with the content of `text` (the same script re-imported after
 /// editing). Unchanged scenes and elements keep their ids, origin and what the text format cannot
@@ -95,6 +95,21 @@ pub fn fork_branch(doc: &Document, branch_id: &str) -> Result<Document> {
     out.revision = 1;
     out.provenance.parent_sha256 = Some(doc.digest()?);
     out.provenance.parent_branch = Some(doc.branch_id.clone());
+    out.provenance.last_changed_scene = None;
+    out.validate()?;
+    Ok(out)
+}
+
+/// A new revision with another project type and/or language; the script is not touched.
+pub fn settings(doc: &Document, profile: Option<Profile>, language: Option<&str>) -> Result<Document> {
+    doc.validate()?;
+    let mut out = doc.clone();
+    out.profile = profile.unwrap_or(doc.profile);
+    if let Some(language) = language {
+        out.language = language.to_owned();
+    }
+    out.revision = doc.revision.checked_add(1).ok_or_else(|| invalid("revision overflow"))?;
+    out.provenance.parent_sha256 = Some(doc.digest()?);
     out.provenance.last_changed_scene = None;
     out.validate()?;
     Ok(out)

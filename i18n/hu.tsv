@@ -5339,6 +5339,13 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Other	Egyéb
 	Revision {number}	{number}. mentett állapot
 	Series episode	Sorozatepizód
+	Short film	Rövidfilm
+	Series	Filmsorozat
+	Documentary	Dokumentumfilm
+	Music video	Videoklip
+	Game story	Játéktörténet
+	Screenplay settings	Forgatókönyv beállításai
+	Settings…	Beállítások…
 	Some content cannot be carried over completely:	Néhány tartalom nem vihető át teljesen:
 	TV movie	Tévéfilm
 	The file is larger than 5 MiB.	A fájl nagyobb 5 MiB-nál.

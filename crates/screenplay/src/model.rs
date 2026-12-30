@@ -49,6 +49,14 @@ pub enum Profile {
     Episodic,
     Commercial,
     LiveBroadcast,
+    Short,
+    Series,
+    Documentary,
+    MusicVideo,
+    Animation,
+    GameStory,
+    Interactive,
+    /// A custom project.
     Other,
 }
 
@@ -138,6 +146,9 @@ pub struct Document {
     pub branch_id: String,
     pub revision: u64,
     pub profile: Profile,
+    /// Language of the script as a short tag such as `hu`; empty when not set.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language: String,
     pub title_lines: Vec<String>,
     /// Elements before the first scene heading (for example `FADE IN:`).
     pub preamble: Vec<Element>,
@@ -154,6 +165,7 @@ impl Document {
             branch_id: "main".to_owned(),
             revision: 1,
             profile,
+            language: String::new(),
             title_lines: Vec::new(),
             preamble: Vec::new(),
             scenes: Vec::new(),
@@ -182,6 +194,9 @@ impl Document {
         check_id(&self.branch_id, "branch id")?;
         if self.revision == 0 {
             return Err(invalid("revision starts at 1"));
+        }
+        if self.language.len() > 35 || !self.language.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err(invalid("invalid language tag"));
         }
         if self.title_lines.len() > MAX_TITLE_LINES {
             return Err(Error::Limit("title lines"));
