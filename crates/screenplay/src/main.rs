@@ -42,8 +42,10 @@ struct Args {
 }
 
 fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut args =
-        Args { command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, revise, settings, develop or fork")?, ..Args::default() };
+    let mut args = Args {
+        command: raw.next().ok_or("missing command: new, import, export, check, index, move-scene, revise, settings, develop or fork")?,
+        ..Args::default()
+    };
     while let Some(flag) = raw.next() {
         let mut value = || raw.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
