@@ -804,3 +804,10 @@ path = "fuzz_targets/workforce_contracts.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "safetensors"
+path = "fuzz_targets/safetensors.rs"
+test = false
+doc = false
+bench = false

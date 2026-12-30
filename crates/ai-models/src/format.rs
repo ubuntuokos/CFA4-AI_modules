@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Largest safetensors JSON header accepted (the format's own reference limit is 100 MB).
-pub const SAFETENSORS_MAX_HEADER: u64 = 100 * 1024 * 1024;
+/// Largest safetensors JSON header accepted: the format's own reference limit.
+pub const SAFETENSORS_MAX_HEADER: u64 = 100_000_000;
 
 /// What a model file really is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

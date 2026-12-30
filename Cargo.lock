@@ -1334,6 +1334,7 @@ name = "cfa4-ai-models"
 version = "0.10.0"
 dependencies = [
  "rustix 1.1.7",
+ "safetensors",
  "serde",
  "serde_json",
  "sha2",
@@ -1440,6 +1441,7 @@ dependencies = [
 name = "cfa4-ai-train"
 version = "0.10.0"
 dependencies = [
+ "cfa4-ai-models",
  "rustix 1.1.7",
  "serde",
  "serde_json",
