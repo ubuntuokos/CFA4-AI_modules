@@ -64,7 +64,7 @@ fn attaching_merges_both_ways_and_keeps_the_users_store_order() {
     assert!(prefs.model_acceptances.restore("a/local", &"a".repeat(64), Scope::Everywhere, saved("a/local").acceptance));
     s.set_prefs(prefs).unwrap();
     let journal = Arc::new(Fake::default());
-    let db = SavedModels { stores: vec!["/both".into(), "/only/db".into()], acceptances: vec![saved("b/db")] };
+    let db = SavedModels { stores: vec!["/both".into(), "/only/db".into()], acceptances: vec![saved("b/db")], behaviours: Vec::new() };
     attach_journal(&mut s, journal.clone(), db).unwrap();
     assert_eq!(s.prefs.model_stores, ["/only/here", "/both", "/only/db"]);
     assert_eq!(s.prefs.model_acceptances.iter().count(), 2);

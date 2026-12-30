@@ -5,7 +5,14 @@ use cfa4_workforce::{AdmissionDecision, EvidenceState, ModelEligibility};
 use cfa4_workforce_ai::snapshots::{MAX_REASON_CHARS, admission_snapshot, evidence_state, platform_snapshot, route_snapshots};
 
 fn candidate(code: Code, detail: &str) -> Candidate {
-    Candidate { implementation: "align-wav2vec2".into(), version: "0.2.1".into(), code, detail: detail.into(), would_run: code == Code::Runnable }
+    Candidate {
+        implementation: "align-wav2vec2".into(),
+        version: "0.2.1".into(),
+        code,
+        detail: detail.into(),
+        would_run: code == Code::Runnable,
+        behaviour: None,
+    }
 }
 
 #[test]

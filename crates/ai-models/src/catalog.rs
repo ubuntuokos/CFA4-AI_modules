@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::behaviour::Behaviour;
 use crate::error::ModelError;
 use crate::format::ModelFormat;
 use crate::hash::Sha256Hex;
@@ -23,6 +24,8 @@ pub struct Filter {
     pub usable_only: bool,
     /// Largest VRAM need in MiB; a model with unknown need is kept (it is "unknown", not "too big").
     pub max_vram_mib: Option<u64>,
+    /// The claimed behaviour; a record without a label is `unknown`.
+    pub behaviour: Option<Behaviour>,
 }
 
 /// Records by id.
@@ -82,6 +85,7 @@ impl Catalog {
                     && f.state.is_none_or(|s| r.state == s)
                     && (!f.usable_only || r.state.usable())
                     && f.max_vram_mib.is_none_or(|m| r.vram_mib.is_none_or(|v| v <= m))
+                    && f.behaviour.is_none_or(|b| r.claimed_behaviour() == b)
             })
             .collect()
     }
@@ -129,6 +133,10 @@ mod tests {
         assert_eq!(c.search(&small).len(), 2);
         let none = Filter { usable_only: true, ..Filter::default() };
         assert!(c.search(&none).is_empty());
+        let unknown = Filter { behaviour: Some(Behaviour::Unknown), ..Filter::default() };
+        assert_eq!(c.search(&unknown).len(), 3);
+        let modified = Filter { behaviour: Some(Behaviour::RefusalModified), ..Filter::default() };
+        assert!(c.search(&modified).is_empty());
     }
 
     #[test]

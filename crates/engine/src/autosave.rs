@@ -197,6 +197,9 @@ pub struct Preferences {
     /// Model Manager: the model the user chose for a capability (`models.capability.choose`), as
     /// capability id -> model id and revision.
     pub model_choices: std::collections::BTreeMap<String, crate::models_capability::ModelChoice>,
+    /// Model Manager: the claimed refusal behaviour per model, revision and weights hash. Written
+    /// by imports and by `models.behaviour.set` (`human_only`), never by `prefs.set`.
+    pub model_behaviours: Vec<crate::models_behaviour::SavedBehaviour>,
 }
 
 impl Default for Preferences {
@@ -232,6 +235,7 @@ impl Default for Preferences {
             model_routes: Default::default(),
             model_choices: Default::default(),
             model_run_approvals: Default::default(),
+            model_behaviours: Vec::new(),
         }
     }
 }

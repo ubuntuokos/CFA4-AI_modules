@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use cfa4_ai_jobs::AiJobSpec;
 use cfa4_ai_jobs::prepare::{LicenceState, ModelFacts, ScanVerdict, route_capability};
 use cfa4_tasks::{Budget, BudgetSettings, Current, Nominal};
+
+use cfa4_ai_models::Behaviour;
 
 use super::*;
 use crate::manifest::parse;
@@ -140,6 +143,29 @@ async fn a_pin_that_cannot_run_gets_no_substitute_and_an_excluded_one_is_never_c
     let excluded = RouteRequest { excluded: vec!["small".into()], ..Default::default() };
     let s = select(&installed, &h, excluded).await;
     assert_eq!((s.chosen.as_deref(), codes(&s)), (None, vec![("big", Code::DoesNotFit), ("small", Code::Excluded)]));
+}
+
+// CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-AC-02, 03, 05.
+#[tokio::test]
+async fn a_restricted_model_runs_only_when_the_user_chose_it_and_is_never_replaced() {
+    let installed = [worker("free", 'a', 1, ""), worker("modified", 'd', 1, "")];
+    let h = host(32, 32);
+    let label = |b: Behaviour| [("d".repeat(64), b)].into_iter().collect::<BTreeMap<_, _>>();
+    for b in [Behaviour::LowRestriction, Behaviour::RefusalModified] {
+        let s = select(&installed, &h, RouteRequest { behaviour: label(b), ..Default::default() }).await;
+        assert_eq!(s.chosen.as_deref(), Some("free"));
+        assert_eq!(codes(&s), [("free", Code::Runnable), ("modified", Code::BehaviourNeedsPin)]);
+        // an implementation pin alone is not the user's model choice
+        let pin = RouteRequest { behaviour: label(b), pinned: Some("modified".into()), ..Default::default() };
+        let s = select(&installed, &h, pin).await;
+        assert_eq!((s.chosen.as_deref(), codes(&s)), (None, vec![("modified", Code::BehaviourNeedsPin), ("free", Code::OtherPinned)]));
+    }
+    // the decision record says why, and carries the label
+    let s = select(&installed, &h, RouteRequest { behaviour: label(Behaviour::RefusalModified), ..Default::default() }).await;
+    let record = s.record();
+    assert_eq!(record["policyVersion"], 2);
+    assert_eq!(record["candidates"][1]["code"], "behaviour_needs_pin");
+    assert_eq!(record["candidates"][1]["behaviour"], "refusal_modified");
 }
 
 #[tokio::test]

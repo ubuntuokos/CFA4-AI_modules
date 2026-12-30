@@ -5,7 +5,8 @@
 //! | `models.capability.list` | the models the database links to a capability (every revision its own entry) and the user's choice; without `capability` only the choices |
 //! | `models.capability.choose` | the user picks one revision of one model for a capability (`model: null` clears it); the choice is kept in the preferences |
 //!
-//! Neither command is a security decision, so neither is `human_only`. Neither downloads or runs a
+//! Neither command is `human_only`, with one exception: only a person can choose a
+//! `low_restriction` or `refusal_modified` model (`models_behaviour`). Neither downloads or runs a
 //! model, and the choice is not a database schema: it lives in the preferences and stays across a
 //! restart.
 
@@ -57,7 +58,14 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .map(|m| {
             let is_chosen = chosen.as_ref().is_some_and(|c| c.model == m.id && c.revision == m.revision);
-            json!({"id": m.id, "family": m.family, "revision": m.revision, "state": m.state, "chosen": is_chosen})
+            let mut row = serde_json::Map::new();
+            for (k, v) in
+                [("id", json!(m.id)), ("family", json!(m.family)), ("revision", json!(m.revision)), ("state", json!(m.state)), ("chosen", json!(is_chosen))]
+            {
+                row.insert(k.to_owned(), v);
+            }
+            crate::models_behaviour::annotate(s, &mut row, &m.id, &m.revision);
+            Value::Object(row)
         })
         .collect();
     Ok(json!({"database": true, "capability": capability, "chosen": chosen, "models": marked}))
@@ -78,6 +86,9 @@ fn choose(s: &mut Session, p: &Value) -> Result<Value> {
         };
         if found.state != "installed" {
             return Err(bad(C, format!("`{model}@{revision}` is `{}`, not installed", found.state)));
+        }
+        if !s.human_gesture && crate::models_behaviour::needs_choice(s, &model, &revision) {
+            return Err(EngineError::HumanOnly(C.to_owned()));
         }
         if prefs.model_choices.len() >= MAX_CHOICES && !prefs.model_choices.contains_key(&capability) {
             return Err(bad(C, "too many capabilities with a choice"));
