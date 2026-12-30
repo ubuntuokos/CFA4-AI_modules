@@ -21,13 +21,44 @@ use serde_json::{Value, json};
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
+/// One NVIDIA card at a fixed address; `fail` stands for a computer whose probes all fail.
+struct FakeHardware {
+    fail: bool,
+}
+
+#[async_trait::async_trait]
+impl HardwareProvider for FakeHardware {
+    async fn probe(&self) -> Result<HardwareProbeResult, HardwareDiscoveryError> {
+        if self.fail {
+            return Err(HardwareDiscoveryError::ProviderUnavailable { provider: "nvml".into(), reason: "no library".into() });
+        }
+        let mut card = DeviceProfile::empty("gpu:pci:0000:07:00.0".into(), DeviceKind::Gpu, Vendor::Nvidia, "card".into());
+        card.topology.pci_bus_id = Some("0000:07:00.0".into());
+        Ok(HardwareProbeResult { devices: vec![card], partial: false, errors: Vec::new() })
+    }
+}
+
 fn start_server() -> (SocketAddr, tokio::runtime::Runtime) {
+    start_with(StreamScript::Complete, false)
+}
+
+fn start_scripted(script: StreamScript) -> (SocketAddr, tokio::runtime::Runtime) {
+    start_with(script, false)
+}
+
+fn start_server_with(no_hardware: bool) -> (SocketAddr, tokio::runtime::Runtime) {
+    start_with(StreamScript::Complete, no_hardware)
+}
+
+fn start_with(script: StreamScript, no_hardware: bool) -> (SocketAddr, tokio::runtime::Runtime) {
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let svc = Arc::new(Service {
-        runtime: Arc::new(MockRuntime::new(StreamScript::Complete)),
+        runtime: Arc::new(MockRuntime::new(script)),
         registry: Arc::new(LocalModelRegistry::new()),
         accept_license: Arc::new(|id: &str| if id == "m" { Ok(()) } else { Err(RuntimeError::InvalidRequest("unknown model".into())) }),
+        hardware: Arc::new(FakeHardware { fail: no_hardware }),
         rt: rt.handle().clone(),
+        jobs: Default::default(),
     });
     let handler: Arc<Handler> = Arc::new(move |r| svc.handle(&r));
     let listener = server::bind_loopback(0).unwrap();
@@ -143,6 +174,62 @@ fn runtime_lifecycle_and_inference_round_trip() {
     assert_eq!(call(a, "POST", "/v1/runtime/stop", Some(TOKEN), "").0, 200);
 }
 
+fn text_request(job: &str) -> String {
+    json!({
+        "job_id": job, "model_id": "m", "task": InferenceTask::TextGeneration,
+        "input": InferenceInput::Text { prompt: "hi".into() },
+        "options": {"max_output_tokens": null, "temperature": null, "top_p": null, "seed": null,
+                    "stop_sequences": [], "stream": true, "structured_output_schema": null},
+        "device_preference": DevicePreference::Auto, "resource_policy": ResourcePolicy::Balanced,
+        "deadline_ms": null, "trace_id": "t"
+    })
+    .to_string()
+}
+
+/// Polls until the job is done, returning every chunk and the final reply.
+fn drain(a: SocketAddr, job: &str) -> (Vec<Value>, Value) {
+    let mut chunks = Vec::new();
+    for _ in 0..500 {
+        let body = json!({"job_id": job, "after": chunks.len()}).to_string();
+        let (s, b) = call(a, "POST", "/v1/infer/poll", Some(TOKEN), &body);
+        assert_eq!(s, 200, "{b}");
+        chunks.extend(b["chunks"].as_array().unwrap().iter().cloned());
+        if b["done"] == json!(true) {
+            return (chunks, b);
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the job never finished");
+}
+
+#[test]
+fn a_streamed_job_is_read_in_parts_and_forgotten_when_done() {
+    for (script, chunks_expected, error) in
+        [(StreamScript::Complete, 3, None), (StreamScript::Fail, 1, Some("engine_crashed")), (StreamScript::SilentEnd, 2, Some("engine_crashed"))]
+    {
+        let (a, _rt) = start_scripted(script);
+        let (s, b) = call(a, "POST", "/v1/infer/start", Some(TOKEN), &text_request("j1"));
+        assert_eq!(s, 200, "{b}");
+        assert_eq!(b["job_id"], "j1");
+        let (chunks, last) = drain(a, "j1");
+        assert_eq!(chunks.len(), chunks_expected, "{chunks:?}");
+        assert_eq!(last["error"]["kind"].as_str(), error, "{last}");
+        assert_eq!(call(a, "POST", "/v1/infer/poll", Some(TOKEN), r#"{"job_id":"j1"}"#).0, 400);
+    }
+}
+
+#[test]
+fn job_routes_need_the_token_and_a_known_job() {
+    let (a, _rt) = start_server();
+    for p in ["/v1/infer/start", "/v1/infer/poll"] {
+        assert_eq!(call(a, "POST", p, None, "{}").0, 401, "{p}");
+        assert_eq!(call(a, "POST", p, Some(TOKEN), "{}").0, 400, "{p}");
+        assert_eq!(call(a, "GET", p, Some(TOKEN), "").0, 405, "{p}");
+    }
+    assert_eq!(call(a, "POST", "/v1/infer/poll", Some(TOKEN), r#"{"job_id":"none","after":7}"#).0, 400);
+    assert_eq!(call(a, "POST", "/v1/infer/start", Some(TOKEN), &text_request("")).0, 400);
+}
+
 #[test]
 fn the_binary_needs_a_strong_token_listens_on_loopback_and_stops_with_stdin() {
     let exe = env!("CARGO_BIN_EXE_cfa4-ai-service");
@@ -213,4 +300,31 @@ fn the_local_model_provider_needs_no_magnitude_but_needs_its_engine() {
     assert_eq!(out.status.code(), Some(2));
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("the local language model is not installed"), "{err}");
+}
+
+#[test]
+fn hardware_report_applies_the_editor_card_switches() {
+    let (a, _rt) = start_server();
+    assert_eq!(call(a, "GET", "/v1/hardware", None, "").0, 401);
+    let role = |method: &str, body: &str| {
+        let (status, v) = call(a, method, "/v1/hardware", Some(TOKEN), body);
+        assert_eq!(status, 200, "{v}");
+        v["devices"][0]["role"].clone()
+    };
+    let auto = role("GET", "");
+    let off = role("POST", r#"{"cards":{"0000:07:00.0/10de:24b0":false}}"#);
+    let on = role("POST", r#"{"cards":{"00000000:07:00.0":true}}"#);
+    assert!(auto != off && auto != on && off != on, "{auto} {off} {on}");
+    // Nothing is stored, and a card that is not named stays as it was.
+    assert_eq!(role("POST", r#"{"cards":{"0000:08:00.0":false}}"#), auto);
+    assert_eq!(role("GET", ""), auto);
+    // A key that names no card is refused, not silently dropped.
+    assert_eq!(call(a, "POST", "/v1/hardware", Some(TOKEN), r#"{"cards":{"A4000":false}}"#).0, 400);
+}
+
+#[test]
+fn a_failed_hardware_probe_is_an_error_not_a_supported_card() {
+    let (a, _rt) = start_server_with(true);
+    let (status, v) = call(a, "GET", "/v1/hardware", Some(TOKEN), "");
+    assert!(status >= 400 && v["error"]["message"].is_string(), "{status} {v}");
 }

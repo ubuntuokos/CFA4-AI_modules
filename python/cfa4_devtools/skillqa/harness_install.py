@@ -16,7 +16,7 @@ Verbs ``skill.harness.install`` / ``skill.harness.uninstall`` (plan 23.2). Rules
    logged, unchanged install is removed.
 
 The copy is made from the bytes of the registry copy (never from the original path), as private plain files (0600, folders 0700) without the
-executable bit. Nothing of the skill is run. The engine command that installs is ``human_only`` (R5.12, ADR 0017).
+executable bit. Nothing of the skill is run. The engine command that installs is ``human_only`` (R5.12, ADR 0026).
 
 A withdrawal (quarantine, deactivation, a gate that turns ``review`` or ``blocked``) removes every logged copy that is
 still unchanged (:func:`withdraw`); a changed copy is left alone and reported (CFA4-SKILLS-PLAN-001 13.4). A harness

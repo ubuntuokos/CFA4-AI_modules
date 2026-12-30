@@ -66,16 +66,15 @@ TASKS: list[dict[str, str]] = [
 
 
 # The tuning settings of the plan (10.3, H11-H13): name -> (command put before the engine, extra engine arguments).
-# The NUMA ones, poll-0 and omp-passive (waiting threads sleep instead of spinning, which matters on a loaded
-# machine: --poll covers ggml's own waits, OMP_WAIT_POLICY those of the OpenMP runtime the engine is built with)
-# are measured at every thread count, the others at the first one only.
+# The NUMA ones and poll-0 are measured at every thread count, the others at the first one only. Every setting
+# runs with OMP_WAIT_POLICY=PASSIVE, as the worker starts the engine (--poll covers ggml's own waits, this
+# those of the OpenMP runtime the engine is built with).
 NUMA_SETTINGS: dict[str, tuple[list[str], list[str]]] = {
     "alap": ([], []),
     "numa-distribute": ([], ["--numa", "distribute"]),
     "numa-isolate": ([], ["--numa", "isolate"]),
     "numa-interleave": (["numactl", "--interleave=all"], []),
     "poll-0": ([], ["--poll", "0"]),
-    "omp-passive": (["env", "OMP_WAIT_POLICY=PASSIVE"], []),
 }
 OTHER_SETTINGS: dict[str, tuple[list[str], list[str]]] = {
     "kv-q8": ([], ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]),
@@ -183,6 +182,7 @@ class Engine:
         self.log = work / f"engine-{threads}.log"
         self.key = secrets.token_hex(32)
         env = {"LLAMA_API_KEY": self.key, "CUDA_VISIBLE_DEVICES": "", "LLAMA_RESUME": "0"}
+        env["OMP_WAIT_POLICY"] = "PASSIVE"  # as crates/llm-worker starts it
         env.update(vulkan_env())
         args = [str(binary), "-m", str(model), "--host", self.socket, "--no-webui", "-ngl", "999" if device else "0"]
         args += ["--device", device] if device else []
