@@ -41,6 +41,7 @@ pub mod state;
 pub mod suggest;
 pub mod support;
 mod template;
+pub mod translation;
 pub mod view;
 
 pub use acceptance::{Acceptance, Acceptances, Scope};
@@ -67,3 +68,4 @@ pub use safetensors::SafetensorsReport;
 pub use state::{ModelState, SourceStatus, SourceTrust};
 pub use suggest::{Card, Suggestion, suggest};
 pub use support::{Disposition, LeftOut, SupportReport};
+pub use translation::{OPUS_MT_HU_EN_ID, OPUS_MT_HU_EN_REVISION, opus_mt_hu_en_file_url, opus_mt_hu_en_record, translation_catalog};
