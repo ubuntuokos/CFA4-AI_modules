@@ -5490,3 +5490,5 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	The model was chosen for {capability}.	A modell ki lett választva ehhez: {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	A CFA4 nem kínál olyan modellt, sablont vagy munkafolyamatot, amely kiskorúak szexuális ábrázolására, valós személyek levetkőztetésére vagy beleegyezés nélküli intim deepfake készítésére szolgál. Valós személy hangja vagy képmása csak az illető hozzájárulásával másolható.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	A CFA4 nem tudja megvizsgálni az általad importált fájl súlyait, és nem szűri, amit egy helyi modell előállít. A használatért és a licencfeltételek betartásáért te felelsz.
+	Original file	Eredeti fájl
+	The file already exists.	A fájl már létezik.
