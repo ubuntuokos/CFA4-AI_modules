@@ -15,5 +15,6 @@ pub mod fountain;
 pub mod index;
 pub mod json;
 mod model;
+pub mod text;
 
 pub use model::*;

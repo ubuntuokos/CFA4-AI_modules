@@ -65,7 +65,14 @@ fn run() -> Result<(), String> {
         let reg = registry.clone();
         Arc::new(move |id: &str| reg.accept_license(id))
     };
-    let service = Arc::new(Service { runtime, registry, accept_license: accept, rt: tokio_rt.handle().clone() });
+    let service = Arc::new(Service {
+        runtime,
+        registry,
+        accept_license: accept,
+        hardware: cfa4_ai_service::hardware::system_provider(),
+        rt: tokio_rt.handle().clone(),
+        jobs: Default::default(),
+    });
     let handler: Arc<Handler> = Arc::new(move |req| service.handle(&req));
     let listener = server::bind_loopback(port).map_err(|e| e.to_string())?;
     let bound = listener.local_addr().map_err(|e| e.to_string())?.port();

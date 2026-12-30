@@ -368,7 +368,7 @@ mod tests {
         assert!(harness_install(&mut s, &json!({"id": "deadbeef", "dry_run": "no"})).is_err());
     }
 
-    /// The four commands that widen or erase what an agent may load (editor ADR 0017, amendment 1).
+    /// The four commands that widen or erase what an agent may load (editor ADR 0026, amendment 1).
     const HUMAN: [&str; 4] = ["skill.activate", "skill.release", "skill.delete", "skill.harness.install"];
 
     #[test]

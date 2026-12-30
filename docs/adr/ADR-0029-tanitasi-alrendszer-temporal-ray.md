@@ -85,4 +85,4 @@ A tulajdonos ezt az ADR-t 2026-12-26-án kifejezetten jóváhagyta („jóváhag
 - [`CFA4-AI-FERMION-RUNTIME-001.md`](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI-FERMION-RUNTIME-001.md) (CFA4-Plans, FINAL 1.7): III. rész 19.9, 19.13 (FD-PAR-5, FD-PAR-5b); IV. rész 20.3, 20.9, 20.10, 20.11, 20.12, 20.13 (T-1, T-2), 20.14 (FD-TRAIN-1…10); V.1, V.3, V.5
 - `CFA4-AI-TRAINING-OPTIMIZATION-001` (1.0 FINAL): a tervezet négy pillére
 - WORKFORCE 42 és 5. fejezet: egy scheduler, egy adatbázis, nincs második workflow-authority
-- ADR 0017 – Human-only parancsok (R5.12 `human_only` szabály)
+- ADR 0026 – Human-only parancsok (R5.12 `human_only` szabály)

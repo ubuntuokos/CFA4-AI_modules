@@ -12,6 +12,8 @@ use crate::state::{ModelState, SourceStatus, SourceTrust};
 
 /// Most artifacts, capabilities and similar list entries one record may carry.
 pub const MAX_LIST: usize = 64;
+/// Most files of one model: a sharded model has more than [`MAX_LIST`].
+pub const MAX_ARTIFACTS: usize = crate::manifest::MAX_MANIFEST_FILES;
 
 fn check_text(field: &'static str, s: &str, max: usize, allow: impl Fn(char) -> bool) -> Result<(), ModelError> {
     if s.is_empty() {
@@ -176,8 +178,8 @@ impl ModelRecord {
     pub fn validate(&self) -> Result<(), ModelError> {
         check_text("family", &self.family, 64, |c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ' '))?;
         self.source.validate()?;
-        if self.artifacts.is_empty() || self.artifacts.len() > MAX_LIST {
-            return Err(ModelError::Invalid { field: "artifacts", reason: "need 1 to 64" });
+        if self.artifacts.is_empty() || self.artifacts.len() > MAX_ARTIFACTS {
+            return Err(ModelError::Invalid { field: "artifacts", reason: "need 1 to 512" });
         }
         for a in &self.artifacts {
             a.validate()?;
@@ -322,6 +324,16 @@ pub(crate) mod tests {
         assert!(json.contains("refusal_modified"));
         assert_eq!(serde_json::from_str::<ModelRecord>(&json).unwrap(), r);
         assert!(serde_json::from_str::<ModelRecord>(&json.replace("refusal_modified", "uncensored")).is_err());
+    }
+
+    #[test]
+    fn a_sharded_model_may_have_many_files() {
+        let mut r = sample("big/model");
+        let one = r.artifacts[0].clone();
+        r.artifacts = vec![one.clone(); MAX_ARTIFACTS];
+        assert!(r.validate().is_ok());
+        r.artifacts.push(one);
+        assert!(r.validate().is_err());
     }
 
     #[test]

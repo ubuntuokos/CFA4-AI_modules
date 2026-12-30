@@ -114,6 +114,8 @@ pub enum SourceFormat {
     Native,
     Fountain,
     Fdx,
+    /// Export only (plain-text screenplay layout).
+    Text,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

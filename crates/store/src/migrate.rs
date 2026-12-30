@@ -792,6 +792,55 @@ CREATE INDEX engine_cache_last_used ON ai.engine_cache (last_used_at);
     },
     Step {
         version: 12,
+        // CFA4-DONOR-UPSTASH-WORKFLOW-001 8.4 (G1): what came of a decision and how it was judged.
+        // Both are append-only. An unknown measurement is NULL.
+        up: r#"
+CREATE TABLE ai.decision_outcome (
+    decision_id text NOT NULL REFERENCES ai.decision_record (decision_id),
+    attempt integer NOT NULL CHECK (attempt >= 1),
+    status text NOT NULL CHECK (status IN ('succeeded', 'failed', 'cancelled')),
+    failure_class text CHECK (length(failure_class) BETWEEN 1 AND 256),
+    device text CHECK (length(device) BETWEEN 1 AND 256),
+    peak_vram_bytes bigint CHECK (peak_vram_bytes >= 0),
+    peak_ram_bytes bigint CHECK (peak_ram_bytes >= 0),
+    run_ms bigint CHECK (run_ms >= 0),
+    load_ms bigint CHECK (load_ms >= 0),
+    energy_mj bigint CHECK (energy_mj >= 0),
+    estimated_vram_bytes bigint CHECK (estimated_vram_bytes >= 0),
+    fallback text CHECK (length(fallback) BETWEEN 1 AND 4096),
+    report_ref text CHECK (length(report_ref) BETWEEN 1 AND 4096),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (decision_id, attempt),
+    CHECK ((status = 'failed') = (failure_class IS NOT NULL))
+);
+CREATE FUNCTION ai.decision_outcome_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.decision_outcome is append-only'; END $$;
+CREATE TRIGGER decision_outcome_append_only BEFORE UPDATE OR DELETE ON ai.decision_outcome
+    FOR EACH ROW EXECUTE FUNCTION ai.decision_outcome_append_only();
+CREATE TABLE ai.decision_review (
+    review_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    decision_id text NOT NULL REFERENCES ai.decision_record (decision_id),
+    verdict text NOT NULL CHECK (verdict IN ('validated', 'rejected')),
+    reviewer_kind text NOT NULL CHECK (reviewer_kind IN ('human', 'check')),
+    reviewed_by text NOT NULL CHECK (length(reviewed_by) BETWEEN 1 AND 256),
+    reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 4096),
+    reviewed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX decision_review_decision ON ai.decision_review (decision_id, review_id);
+CREATE FUNCTION ai.decision_review_append_only() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'ai.decision_review is append-only'; END $$;
+CREATE TRIGGER decision_review_append_only BEFORE UPDATE OR DELETE ON ai.decision_review
+    FOR EACH ROW EXECUTE FUNCTION ai.decision_review_append_only();
+"#,
+        down: r#"
+DROP TABLE ai.decision_review;
+DROP FUNCTION ai.decision_review_append_only();
+DROP TABLE ai.decision_outcome;
+DROP FUNCTION ai.decision_outcome_append_only();
+"#,
+    },
+    Step {
+        version: 14,
         // CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-1 (4.1): the claimed refusal behaviour of a
         // model. NULL = the source says nothing (shown as unknown).
         up: r#"

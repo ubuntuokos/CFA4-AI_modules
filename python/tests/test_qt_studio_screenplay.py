@@ -19,6 +19,7 @@ pytest.importorskip("PySide6")
 
 from cfa4_qt.studios.screenplay import program  # noqa: E402
 from cfa4_qt.studios.screenplay.entities import entity_id  # noqa: E402
+from cfa4_qt.studios.screenplay.links import links  # noqa: E402
 from cfa4_qt.studios.screenplay.panel import ScreenplayPanel, story_id  # noqa: E402
 from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
@@ -144,6 +145,14 @@ def test_create_edit_branch_and_export(app: QApplication, tmp_path: Any) -> None
         panel.export_to(str(path), form)
         wait(app, path.is_file)
         assert needle in path.read_text(encoding="utf-8")
+    text = tmp_path / "out.txt"
+    panel.export_to(str(text), "text")
+    wait(app, text.is_file)
+    assert "\n" + " " * 22 + "ANNA\n" + " " * 10 + "Szia.\n" in text.read_text(encoding="utf-8")
+    pdf = tmp_path / "out.pdf"
+    panel.export_to(str(pdf), "pdf")
+    wait(app, pdf.is_file)
+    assert pdf.read_bytes().startswith(b"%PDF-")
     assert host.errors == []
 
 
@@ -189,6 +198,7 @@ def test_character_and_location_profiles(app: QApplication, tmp_path: Any) -> No
 
     characters.select("ÉVA")
     assert characters.current == entity_id("CHARACTER", "ÉVA") and "INT. KONYHA" in characters.scenes.text()
+    assert characters.links.text() == "Appears at: KONYHA"
     characters.fields["clothing"].setPlainText("kék kabát")
     characters.save()
     wait(app, lambda: characters.version == 1 and not characters.dirty)
@@ -273,3 +283,16 @@ def test_an_earlier_state_is_restored_as_a_new_revision(app: QApplication) -> No
     dialog.restore_button.click()
     wait(app, lambda: panel.head == 4 and "ELSO" in panel.editor.toPlainText())
     assert "MASODIK" not in panel.editor.toPlainText() and host.errors == []
+
+
+def test_links_follow_the_script() -> None:
+    scenes = [
+        {"location": "KITCHEN", "characters": ["ANNA", "BEN"]},
+        {"location": "GARDEN", "characters": ["ANNA", "BEN"]},
+        {"location": "KITCHEN", "characters": ["ANNA", "CARL"]},
+        {"location": "", "characters": ["DORA"]},
+    ]
+    characters, locations = links(scenes)
+    assert characters["ANNA"] == ["Shares scenes with: BEN (2), CARL", "Appears at: KITCHEN (2), GARDEN"]
+    assert characters["DORA"] == []
+    assert locations["KITCHEN"] == ["Who is here: ANNA (2), BEN, CARL"]

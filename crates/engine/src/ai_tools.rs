@@ -27,7 +27,7 @@ use crate::security;
 /// The stable code of a refused tool call (`AiJobsError::ToolDenied`).
 pub const TOOL_DENIED: &str = "AIJOB_TOOL_DENIED";
 
-/// Commands only a person may call (ADR-0017, R5.12): an agent never calls them.
+/// Commands only a person may call (ADR-0026, R5.12): an agent never calls them.
 pub const HUMAN_ONLY: &[&str] = &[
     "expr.approve",
     "expr.revoke",
@@ -39,7 +39,7 @@ pub const HUMAN_ONLY: &[&str] = &[
     "models.run.approve",
     "models.run.revoke",
     "models.behaviour.set",
-    // editor ADR 0017, amendment 1: what widens, or erases the record of, the skills an agent may load
+    // editor ADR 0026, amendment 1: what widens, or erases the record of, the skills an agent may load
     "skill.activate",
     "skill.release",
     "skill.delete",

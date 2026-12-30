@@ -22,6 +22,8 @@ mod engine_cache;
 pub use engine_cache::{
     DEFAULT_ENGINE_CACHE_LIMIT_BYTES, EngineCacheEntry, EngineCacheKeyInput, NewEngineCacheEntry, prepare_engine_cache_dir, verify_engine_artifact,
 };
+mod outcome;
+pub use outcome::{Confidence, DecisionContext, DecisionOutcome, DecisionState, OutcomeStatus, Reviewer};
 mod technology;
 
 /// A route decision larger than this is refused (hostile input).

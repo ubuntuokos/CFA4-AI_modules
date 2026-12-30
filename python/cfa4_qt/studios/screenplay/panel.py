@@ -14,8 +14,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QIODevice, QSaveFile
-from PySide6.QtGui import QFontDatabase, QTextCursor
+from PySide6.QtCore import QIODevice, QMarginsF, QPointF, QSaveFile
+from PySide6.QtGui import QFontDatabase, QFontMetricsF, QPageLayout, QPageSize, QPainter, QPdfWriter, QTextCursor
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -38,6 +38,7 @@ from ...i18n import tr
 from . import program
 from .entities import EntityTab
 from .history import HistoryDialog
+from .links import links
 from .scenes import SceneTab
 
 MAX_SOURCE_BYTES = 5 * 1024 * 1024  # cfa4-screenplay's own limit
@@ -73,6 +74,39 @@ def write_file(path: str, text: str) -> None:
     if not file.open(QIODevice.OpenModeFlag.WriteOnly):
         raise OSError(file.errorString())
     file.write(text.encode("utf-8"))
+    if not file.commit():
+        raise OSError(file.errorString())
+
+
+def write_pdf(path: str, text: str) -> None:
+    """The text export's lines on A4 pages in the system's monospaced font; atomic."""
+    file = QSaveFile(path)
+    if not file.open(QIODevice.OpenModeFlag.WriteOnly):
+        raise OSError(file.errorString())
+    writer = QPdfWriter(file)
+    writer.setResolution(72)
+    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    writer.setPageMargins(QMarginsF(72, 72, 72, 72), QPageLayout.Unit.Point)
+    painter = QPainter()
+    if not painter.begin(writer):
+        file.cancelWriting()
+        raise OSError(file.errorString())
+    font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+    font.setPointSize(11)
+    painter.setFont(font)
+    metrics = QFontMetricsF(font, writer)
+    bottom = writer.pageLayout().paintRectPixels(writer.resolution()).height()
+    y = metrics.ascent()
+    for line in text.rstrip("\n").split("\n"):
+        if y + metrics.descent() > bottom:
+            if not writer.newPage():
+                painter.end()
+                file.cancelWriting()
+                raise OSError(file.errorString())
+            y = metrics.ascent()
+        painter.drawText(QPointF(0, y), line)
+        y += metrics.lineSpacing()
+    painter.end()
     if not file.commit():
         raise OSError(file.errorString())
 
@@ -446,6 +480,9 @@ class ScreenplayPanel(QWidget):
 
         def indexed(found: dict[str, Any]) -> None:
             self.scenes.set_scenes(found.get("scenes") or [])
+            of_characters, of_locations = links(found.get("scenes") or [])
+            self.entities["CHARACTER"].set_links(of_characters)
+            self.entities["LOCATION"].set_links(of_locations)
 
             def listed(result: dict[str, Any]) -> None:
                 rows = result.get("entities") or []
@@ -558,12 +595,14 @@ class ScreenplayPanel(QWidget):
         if self.doc is None or self.dirty:
             return
         filters = {"Fountain (*.fountain)": "fountain", "FDX (*.fdx)": "fdx", "CFA4 JSON (*.json)": "json"}
+        filters |= {"Text (*.txt)": "text", "PDF (*.pdf)": "pdf"}
         path, chosen = QFileDialog.getSaveFileName(self, tr("Export…"), self.story, ";;".join(filters))
         if not path:
             return
         form = filters.get(chosen, "fountain")
-        if not path.lower().endswith(f".{form}"):
-            path = f"{path}.{form}"
+        suffix = "txt" if form == "text" else form
+        if not path.lower().endswith(f".{suffix}"):
+            path = f"{path}.{suffix}"
         self.export_to(path, form)
 
     def export_to(self, path: str, form: str) -> None:
@@ -575,7 +614,17 @@ class ScreenplayPanel(QWidget):
                 return
             self._show(tr("Exported to {path}").replace("{path}", path))
 
-        if form == "json":
+        def render(text: str) -> None:
+            try:
+                write_pdf(path, text)
+            except OSError as error:
+                self._show(str(error), error=True)
+                return
+            self._show(tr("Exported to {path}").replace("{path}", path))
+
+        if form == "pdf":
+            self._convert(["export", "--format", "text"], json.dumps(self.doc), lambda reply: render(str(reply["text"])))
+        elif form == "json":
             write(json.dumps(self.doc, ensure_ascii=False, indent=2) + "\n")
         else:
             self._convert(["export", "--format", form], json.dumps(self.doc), lambda reply: write(str(reply["text"])))

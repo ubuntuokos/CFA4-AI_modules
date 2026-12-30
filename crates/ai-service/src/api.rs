@@ -10,20 +10,27 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
-use crate::server::Request;
+use crate::{
+    hardware::{CardSwitches, apply_switches},
+    jobs::{Jobs, Poll},
+    server::Request,
+};
 
-const KNOWN: [&str; 12] = [
+const KNOWN: [&str; 15] = [
     "/health",
     "/v1/status",
     "/v1/runtime/start",
     "/v1/runtime/stop",
     "/v1/devices",
+    "/v1/hardware",
     "/v1/models",
     "/v1/models/register",
     "/v1/models/load",
     "/v1/models/unload",
     "/v1/models/accept-license",
     "/v1/infer",
+    "/v1/infer/start",
+    "/v1/infer/poll",
     "/v1/cancel",
 ];
 
@@ -36,7 +43,10 @@ pub struct Service {
     pub runtime: Arc<dyn InferenceRuntime>,
     pub registry: Arc<dyn ModelRegistry>,
     pub accept_license: Arc<AcceptLicense>,
+    pub hardware: Arc<dyn HardwareProvider>,
     pub rt: tokio::runtime::Handle,
+    /// Streamed answers waiting to be polled.
+    pub jobs: Jobs,
 }
 
 #[derive(Deserialize)]
@@ -54,6 +64,14 @@ struct ModelBody {
 #[derive(Deserialize)]
 struct JobBody {
     job_id: JobId,
+}
+
+#[derive(Deserialize)]
+struct PollBody {
+    job_id: JobId,
+    /// Chunks the caller already has.
+    #[serde(default)]
+    after: usize,
 }
 
 fn error_kind(e: &RuntimeError) -> (&'static str, u16) {
@@ -108,6 +126,16 @@ impl Service {
         r.unwrap_or_else(|_| fail(&RuntimeError::Internal("handler panicked".into())))
     }
 
+    async fn hardware_report(&self, switches: &CardSwitches) -> (u16, String) {
+        match self.hardware.probe().await {
+            Ok(mut report) => match apply_switches(&mut report, switches) {
+                Ok(()) => ok(&report),
+                Err(m) => bad(&m),
+            },
+            Err(e) => fail(&e.into()),
+        }
+    }
+
     async fn route(&self, req: &Request) -> (u16, String) {
         let none = CancellationToken::new;
         match (req.method.as_str(), req.path.as_str()) {
@@ -122,6 +150,11 @@ impl Service {
             },
             ("POST", "/v1/runtime/stop") => self.runtime.shutdown().await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
             ("GET", "/v1/devices") => self.runtime.enumerate_devices().await.map_or_else(|e| fail(&e), |d| ok(&d)),
+            ("GET", "/v1/hardware") => self.hardware_report(&CardSwitches::default()).await,
+            ("POST", "/v1/hardware") => match parse::<CardSwitches>(&req.body) {
+                Ok(s) => self.hardware_report(&s).await,
+                Err(r) => r,
+            },
             ("GET", "/v1/models") => self.registry.list().await.map_or_else(|e| fail(&e), |m| ok(&m)),
             ("POST", "/v1/models/register") => match parse::<ModelManifest>(&req.body) {
                 Ok(m) => self.registry.register_local(m).await.map_or_else(|e| fail(&e), |id| (200, json!({"model_id": id}).to_string())),
@@ -143,14 +176,50 @@ impl Service {
                 Ok(r) => self.runtime.submit(r, none()).await.map_or_else(|e| fail(&e), |o| ok(&o)),
                 Err(r) => r,
             },
+            ("POST", "/v1/infer/start") => match parse::<InferenceRequest>(&req.body) {
+                Ok(r) => self.start_job(r).await,
+                Err(r) => r,
+            },
+            ("POST", "/v1/infer/poll") => match parse::<PollBody>(&req.body) {
+                Ok(b) => self.jobs.poll(&b.job_id, b.after).map_or_else(|e| fail(&e), |p| poll_reply(&p)),
+                Err(r) => r,
+            },
             ("POST", "/v1/cancel") => match parse::<JobBody>(&req.body) {
-                Ok(b) => self.runtime.cancel_job(&b.job_id).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
+                Ok(b) => {
+                    self.jobs.cancel(&b.job_id);
+                    self.runtime.cancel_job(&b.job_id).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string()))
+                }
                 Err(r) => r,
             },
             (_, p) if KNOWN.contains(&p) => (405, json!({"error": {"kind": "method_not_allowed", "message": "method not allowed"}}).to_string()),
             _ => (404, json!({"error": {"kind": "not_found", "message": "no such route"}}).to_string()),
         }
     }
+
+    /// Starts a streamed inference and returns at once; `/v1/infer/poll` reads it.
+    async fn start_job(&self, request: InferenceRequest) -> (u16, String) {
+        let id = request.job_id.clone();
+        let cancel = match self.jobs.reserve(&id) {
+            Ok(c) => c,
+            Err(e) => return fail(&e),
+        };
+        match self.runtime.submit_stream(request, cancel).await {
+            Ok(stream) => {
+                self.rt.spawn(self.jobs.clone().collect(id.clone(), stream));
+                (200, json!({"job_id": id}).to_string())
+            }
+            Err(e) => {
+                self.jobs.release(&id);
+                fail(&e)
+            }
+        }
+    }
+}
+
+/// A failed job is still a successful poll: the partial answer comes with the error.
+fn poll_reply(p: &Poll) -> (u16, String) {
+    let error = p.error.as_ref().map(|e| json!({"kind": error_kind(e).0, "message": e.to_string()}));
+    ok(&json!({"chunks": p.chunks, "next": p.next, "done": p.done, "error": error}))
 }
 
 /// The line the binary prints once it listens (the editor reads the port from it).
