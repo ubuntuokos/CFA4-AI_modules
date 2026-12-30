@@ -4,6 +4,7 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+use cfa4_screenplay::{Profile, fountain, text};
 use serde_json::Value;
 
 fn run(args: &[&str], input: &[u8]) -> (Value, i32) {
@@ -103,4 +104,20 @@ fn scenes_are_listed_and_moved() {
     assert_eq!(moved["document"]["scenes"][0]["id"], id);
     let (reply, code) = run(&["move-scene", "--scene-id", "none", "--by", "1"], doc.as_bytes());
     assert_eq!((code, reply["error"]["code"].as_str()), (1, Some("INVALID")));
+}
+
+#[test]
+fn text_export_uses_the_screenplay_layout() {
+    let source = "INT. ROOM - DAY\n\nANNA\n(quietly)\nWe wait here until the others come back to us.\n\n> CUT TO:\n";
+    let imported = fountain::import(source, Profile::Feature, false).unwrap().0;
+    let (out, receipt) = text::export(&imported, false).unwrap();
+    assert!(!receipt.is_lossy());
+    let expected = format!(
+        "INT. ROOM - DAY\n\n{c}ANNA\n{p}(quietly)\n{d}We wait here until the others come\n{d}back to us.\n\n{t}CUT TO:\n",
+        c = " ".repeat(22),
+        p = " ".repeat(16),
+        d = " ".repeat(10),
+        t = " ".repeat(53),
+    );
+    assert_eq!(out, expected);
 }
