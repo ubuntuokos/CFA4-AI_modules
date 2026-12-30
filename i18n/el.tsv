@@ -5411,3 +5411,11 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	The model was chosen for {capability}.	Το μοντέλο επιλέχθηκε για {capability}.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	Το CFA4 δεν προσφέρει μοντέλα, προεπιλογές ή ροές εργασίας για σεξουαλικές εικόνες ανηλίκων, για το γδύσιμο πραγματικών προσώπων ή για προσωπικά deepfake χωρίς συναίνεση. Η φωνή ή η μορφή πραγματικού προσώπου αντιγράφεται μόνο με τη συναίνεσή του.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	Το CFA4 δεν μπορεί να ελέγξει τα βάρη ενός αρχείου που εισάγετε και δεν φιλτράρει όσα παράγει ένα τοπικό μοντέλο. Εσείς ευθύνεστε για τη χρήση και τους όρους της άδειας.
+	Not saved automatically: use Save to review what would be lost.	Δεν αποθηκεύεται αυτόματα: χρησιμοποιήστε την Αποθήκευση για να δείτε τι θα χανόταν.
+	Title:	Τίτλος:
+	Version:	Έκδοση:
+	Kind	Είδος
+	Lyrics:	Στίχοι:
+	Story	Ιστορία
+	Open…	Άνοιγμα…
+	Add…	Προσθήκη…

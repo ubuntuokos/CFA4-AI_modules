@@ -5411,3 +5411,11 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	The model was chosen for {capability}.	Mudel valiti võime {capability} jaoks.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	CFA4 ei paku mudeleid, eelseadistusi ega töövooge, mis on mõeldud alaealiste seksuaalseks kujutamiseks, päris inimeste lahtiriietamiseks või nõusolekuta intiimseteks süvavõltsinguteks. Päris inimese häält või välimust tohib kopeerida ainult tema nõusolekul.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	CFA4 ei saa kontrollida teie imporditud faili kaalusid ega filtreeri kohaliku mudeli loodut. Kasutamise ja litsentsitingimuste eest vastutate teie.
+	Not saved automatically: use Save to review what would be lost.	Ei salvestata automaatselt: kasutage Salvesta, et näha, mis läheks kaotsi.
+	Title:	Pealkiri:
+	Version:	Versioon:
+	Kind	Liik
+	Lyrics:	Laulusõnad:
+	Story	Lugu
+	Open…	Ava…
+	Add…	Lisa…

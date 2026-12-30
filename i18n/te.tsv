@@ -5415,3 +5415,11 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	The model was chosen for {capability}.	{capability} కోసం మోడల్ ఎంచుకోబడింది.
 	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	మైనర్ల లైంగిక చిత్రాలు, నిజమైన వ్యక్తుల దుస్తులు తొలగించడం లేదా సమ్మతి లేని సన్నిహిత డీప్‌ఫేక్‌ల కోసం ఏ మోడల్, ప్రీసెట్ లేదా వర్క్‌ఫ్లోను CFA4 అందించదు. నిజమైన వ్యక్తి గొంతు లేదా రూపాన్ని వారి సమ్మతితో మాత్రమే కాపీ చేయవచ్చు.
 	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	మీరు దిగుమతి చేసే ఫైల్ వెయిట్‌లను CFA4 పరిశీలించలేదు, స్థానిక మోడల్ ఉత్పత్తి చేసేదాన్ని వడపోయదు. దాని వాడకానికి, లైసెన్స్ షరతులకు మీరే బాధ్యులు.
+	Not saved automatically: use Save to review what would be lost.	స్వయంచాలకంగా సేవ్ కాదు: కోల్పోయేవి చూడటానికి సేవ్ ఉపయోగించండి.
+	Title:	శీర్షిక:
+	Version:	వెర్షన్:
+	Kind	రకం
+	Lyrics:	పాట సాహిత్యం:
+	Story	కథ
+	Open…	తెరవండి…
+	Add…	జోడించండి…
