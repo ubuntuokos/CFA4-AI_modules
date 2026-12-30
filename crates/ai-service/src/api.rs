@@ -11,16 +11,18 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
+    hardware::{CardSwitches, apply_switches},
     jobs::{Jobs, Poll},
     server::Request,
 };
 
-const KNOWN: [&str; 14] = [
+const KNOWN: [&str; 15] = [
     "/health",
     "/v1/status",
     "/v1/runtime/start",
     "/v1/runtime/stop",
     "/v1/devices",
+    "/v1/hardware",
     "/v1/models",
     "/v1/models/register",
     "/v1/models/load",
@@ -41,6 +43,7 @@ pub struct Service {
     pub runtime: Arc<dyn InferenceRuntime>,
     pub registry: Arc<dyn ModelRegistry>,
     pub accept_license: Arc<AcceptLicense>,
+    pub hardware: Arc<dyn HardwareProvider>,
     pub rt: tokio::runtime::Handle,
     /// Streamed answers waiting to be polled.
     pub jobs: Jobs,
@@ -123,6 +126,16 @@ impl Service {
         r.unwrap_or_else(|_| fail(&RuntimeError::Internal("handler panicked".into())))
     }
 
+    async fn hardware_report(&self, switches: &CardSwitches) -> (u16, String) {
+        match self.hardware.probe().await {
+            Ok(mut report) => match apply_switches(&mut report, switches) {
+                Ok(()) => ok(&report),
+                Err(m) => bad(&m),
+            },
+            Err(e) => fail(&e.into()),
+        }
+    }
+
     async fn route(&self, req: &Request) -> (u16, String) {
         let none = CancellationToken::new;
         match (req.method.as_str(), req.path.as_str()) {
@@ -137,6 +150,11 @@ impl Service {
             },
             ("POST", "/v1/runtime/stop") => self.runtime.shutdown().await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
             ("GET", "/v1/devices") => self.runtime.enumerate_devices().await.map_or_else(|e| fail(&e), |d| ok(&d)),
+            ("GET", "/v1/hardware") => self.hardware_report(&CardSwitches::default()).await,
+            ("POST", "/v1/hardware") => match parse::<CardSwitches>(&req.body) {
+                Ok(s) => self.hardware_report(&s).await,
+                Err(r) => r,
+            },
             ("GET", "/v1/models") => self.registry.list().await.map_or_else(|e| fail(&e), |m| ok(&m)),
             ("POST", "/v1/models/register") => match parse::<ModelManifest>(&req.body) {
                 Ok(m) => self.registry.register_local(m).await.map_or_else(|e| fail(&e), |id| (200, json!({"model_id": id}).to_string())),
