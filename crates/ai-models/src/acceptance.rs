@@ -31,12 +31,11 @@ pub struct Acceptance {
 }
 
 /// The hash an acceptance is tied to: the package digest of a model folder, otherwise the first
-/// artifact of the record.
+/// artifact of the record. A record with data files that is not a model folder (the natural voices,
+/// whose weights are pickle) keeps its first artifact too.
 pub fn weight_hash(rec: &ModelRecord) -> Option<Sha256Hex> {
-    if rec.is_package() {
-        return rec.manifest().and_then(|m| m.digest()).ok();
-    }
-    rec.artifacts.first().map(|a| a.sha256.clone())
+    let package = rec.is_package().then(|| rec.manifest().and_then(|m| m.digest()).ok()).flatten();
+    package.or_else(|| rec.artifacts.first().map(|a| a.sha256.clone()))
 }
 
 /// All acceptances.
@@ -108,6 +107,7 @@ impl Acceptances {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::format::ModelFormat;
     use crate::license::LicenseText;
     use crate::record::tests::sample;
 
@@ -115,6 +115,20 @@ mod tests {
         let mut r = sample(id);
         r.license.weights = LicenseText::new("unknown").unwrap();
         r
+    }
+
+    #[test]
+    fn a_folder_is_accepted_by_its_digest_and_other_records_by_their_first_file() {
+        let mut rec = sample("a/b");
+        rec.artifacts[0].file_name = "model.onnx".into();
+        let mut data = rec.artifacts[0].clone();
+        data.file_name = "config.json".into();
+        data.format = ModelFormat::Unknown;
+        rec.artifacts.push(data);
+        assert_eq!(weight_hash(&rec), rec.manifest().unwrap().digest().ok());
+        // pickle weights: not a model folder
+        rec.artifacts[0].format = ModelFormat::Pickle;
+        assert_eq!(weight_hash(&rec).as_ref(), Some(&rec.artifacts[0].sha256));
     }
 
     #[test]
