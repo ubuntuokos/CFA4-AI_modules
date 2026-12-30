@@ -8,7 +8,7 @@ use cfa4_ai_models::{ModelRecord, sha256_reader};
 use serde_json::{Value, json};
 
 use crate::Session;
-use crate::models::{InstalledModel, ModelCheck, ModelJournal, SavedAcceptance};
+use crate::models::{InstalledFile, InstalledModel, ModelCheck, ModelJournal, SavedAcceptance};
 
 #[derive(Default)]
 struct Journal {
@@ -182,7 +182,8 @@ fn a_sharded_model_folder_is_installed_whole_with_its_package_hash() {
     assert_eq!(r["results"][0]["status"], "installed", "{r}");
     assert_eq!(r["package"].as_str().map(str::len), Some(64));
     assert_eq!(*journal.imported.lock().unwrap(), [("test/local".to_owned(), "installed".to_owned())]);
-    assert_eq!(files(&store).len(), 2);
+    // two store files, the package descriptor and the view's two links
+    assert_eq!(files(&store).len(), 5);
     assert!(model.join("config.json").is_file());
 }
 
@@ -200,4 +201,74 @@ fn a_folder_with_a_broken_weight_file_installs_nothing() {
     let r = s.execute("models.import", params(&model, "MIT")).unwrap();
     assert_eq!(r["results"][0]["status"], "quarantined", "{r}");
     assert!(files(&store).iter().all(|p| p.components().any(|c| c.as_os_str() == ".quarantine")));
+}
+
+/// A journal that lists what was imported, for the commands that ask what else uses a file.
+#[derive(Default)]
+struct Listed(Mutex<Vec<InstalledModel>>);
+
+impl ModelJournal for Listed {
+    fn store_chosen(&self, _: &str) {}
+    fn accepted(&self, _: &SavedAcceptance) {}
+    fn imported(&self, record: &ModelRecord, root: &str) {
+        let files = record
+            .artifacts
+            .iter()
+            .map(|a| InstalledFile { sha256: a.sha256.as_str().into(), file_name: a.file_name.clone(), size_bytes: a.size_bytes, stores: vec![root.into()] })
+            .collect();
+        let model = InstalledModel {
+            id: record.id.as_str().into(),
+            family: record.family.clone(),
+            revision: record.revision.as_str().into(),
+            state: record.state.name().into(),
+            files,
+        };
+        self.0.lock().unwrap().push(model);
+    }
+    fn moved(&self, _: &str, _: &str, _: &str) {}
+    fn removed(&self, key: &str, _: &[String], _: &str) {
+        self.0.lock().unwrap().retain(|m| m.id != key);
+    }
+    fn list(&self) -> Result<Vec<InstalledModel>, String> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+}
+
+#[test]
+fn a_model_folder_is_handed_over_and_deleted_without_touching_shared_files() {
+    let dir = tmp("remove");
+    let store = dir.join("store");
+    fs::create_dir_all(&store).unwrap();
+    let mut s = Session { model_journal: Some(Arc::new(Listed::default())), ..Default::default() };
+    s.execute("models.chooseStore", json!({"path": store})).unwrap();
+    for (id, config) in [("test/one", "{\"a\":1}"), ("test/two", "{\"a\":2}")] {
+        let folder = dir.join(config.len().to_string() + &id[5..]);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("model.safetensors"), safetensors()).unwrap();
+        fs::write(folder.join("config.json"), config).unwrap();
+        let mut p = params(&folder, "MIT");
+        p["id"] = json!(id);
+        let done = s.execute("models.import", p).unwrap();
+        assert_eq!(done["results"][0]["status"], "installed", "{done}");
+    }
+    let installed = |files: &[PathBuf]| files.iter().filter(|p| p.components().any(|c| c.as_os_str() == ".packages")).count();
+    assert_eq!(installed(&files(&store)), 2);
+    let digest = files(&store)
+        .into_iter()
+        .find(|p| p.parent().is_some_and(|d| d.ends_with(".packages")))
+        .and_then(|p| p.file_stem().and_then(|n| n.to_str()).map(str::to_owned))
+        .unwrap();
+    let view = s.execute("models.package.view", json!({"package": digest, "store": 0})).unwrap();
+    assert!(Path::new(view["path"].as_str().unwrap()).join("model.safetensors").is_file());
+
+    // a runner check asks by the package hash
+    let roots = [store.to_string_lossy().into_owned()];
+    let facts = crate::models_route::package_facts(&roots, &digest).unwrap();
+    assert!(facts.present && facts.format == "safetensors", "{facts:?}");
+
+    let done = s.execute("models.remove", json!({"key": "test/one"})).unwrap();
+    // the weights are shared with the other model
+    assert_eq!(done["deletedFiles"], 1);
+    assert_eq!(installed(&files(&store)), 1);
+    assert!(s.execute("models.remove", json!({"key": "test/one"})).is_err());
 }

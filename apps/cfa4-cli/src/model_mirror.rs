@@ -24,6 +24,8 @@ enum Change {
     Imported(Box<ModelRecord>, String, Vec<FileDetail>),
     Moved(String, String, String),
     Verified(String, Vec<ModelCheck>),
+    Copied(String, String),
+    Removed(String, Vec<String>, String),
     List(Sender<Result<Vec<InstalledModel>, String>>),
     ForCapability(String, Sender<Result<Vec<InstalledModel>, String>>),
     Events(String, Sender<Result<Vec<ModelEventRow>, String>>),
@@ -158,6 +160,22 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
             let from = store_id(ai, &from).await?;
             ai.clear_placement(&sha256, &from).await.map_err(db)?;
         }
+        Change::Copied(sha256, to) => {
+            let to = store_id(ai, &to).await?;
+            ai.set_placement(&sha256, &to).await.map_err(db)?;
+        }
+        Change::Removed(key, deleted, root) => {
+            let store = store_id(ai, &root).await?;
+            let state = ai.model_by_key(&key).await.map_err(db)?.map(|m| m.model.state);
+            // a model in two stores is reported once per store
+            if state.as_deref().is_some_and(|s| s != "removed") {
+                ai.transition_model(&key, "removing", "deleted by the user").await.map_err(db)?;
+                ai.transition_model(&key, "removed", "deleted by the user").await.map_err(db)?;
+            }
+            for sha in deleted {
+                ai.clear_placement(&sha, &store).await.map_err(db)?;
+            }
+        }
         Change::List(answer) => {
             let _ = answer.send(list_models(ai).await);
         }
@@ -281,6 +299,12 @@ impl ModelJournal for ModelMirror {
         self.write(Change::Labelled(model.to_owned(), revision.to_owned(), label.clone()));
     }
 
+    fn copied(&self, sha256: &str, root: &str) {
+        self.write(Change::Copied(sha256.to_owned(), root.to_owned()));
+    }
+    fn removed(&self, key: &str, deleted: &[String], root: &str) {
+        self.write(Change::Removed(key.to_owned(), deleted.to_vec(), root.to_owned()));
+    }
     fn imported(&self, record: &ModelRecord, root: &str) {
         self.write(Change::Imported(Box::new(record.clone()), root.to_owned(), Vec::new()));
     }

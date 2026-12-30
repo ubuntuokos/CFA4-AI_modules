@@ -5471,3 +5471,22 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Export File…	Fájl exportálása…
 	The music program (cfa4-music-compose) is not installed.	A zenei program (cfa4-music-compose) nincs telepítve.
 	The music program did not answer.	A zenei program nem válaszolt.
+	Delete model…	Modell törlése…
+	Delete the model {model}? Files that other models use stay.	Törlöd a(z) {model} modellt? Amit más modell is használ, megmarad.
+	Choose an installed model first.	Előbb válassz egy telepített modellt.
+	Model deleted.	A modell törölve.
+# CFA4-LOCALLY-UNCENSORED-ADAPTATION-001 LU-2: model behaviour label
+	Not stated	Nincs megadva
+	Less restrictive	Kevésbé korlátozó
+	Refusals modified	Módosított elutasítás
+	Behaviour: {behaviour}	Viselkedés: {behaviour}
+	Stated by: {source}	Az állítás forrása: {source}
+	Base model: {model}	Alapmodell: {model}
+	the publisher	a kiadó
+	you	te
+	This model is described as less restrictive, or its refusal behaviour was changed. It can follow instructions hidden in media or documents more easily.	Ezt a modellt kevésbé korlátozónak írják le, vagy a megtagadási viselkedését módosították. Könnyebben követheti a médiafájlokba vagy dokumentumokba rejtett utasításokat.
+	Use for this capability	Használat ehhez a képességhez
+	Set the behaviour	Viselkedés rögzítése
+	The model was chosen for {capability}.	A modell ki lett választva ehhez: {capability}.
+	CFA4 offers no model, preset or workflow made for sexual images of minors, for undressing real people, or for intimate deepfakes without consent. A real person's voice or likeness may only be copied with their consent.	A CFA4 nem kínál olyan modellt, sablont vagy munkafolyamatot, amely kiskorúak szexuális ábrázolására, valós személyek levetkőztetésére vagy beleegyezés nélküli intim deepfake készítésére szolgál. Valós személy hangja vagy képmása csak az illető hozzájárulásával másolható.
+	CFA4 cannot inspect the weights of a file you import and does not filter what a local model produces. You are responsible for its use and its licence terms.	A CFA4 nem tudja megvizsgálni az általad importált fájl súlyait, és nem szűri, amit egy helyi modell előállít. A használatért és a licencfeltételek betartásáért te felelsz.

@@ -24,6 +24,7 @@ use crate::record::{MAX_ARTIFACTS, ModelId};
 use crate::safetensors::{self, Limits};
 use crate::shards::{self, Shard};
 use crate::support::{self, Disposition, LeftOut};
+use crate::view;
 
 /// Most entries (files and folders) a model folder may hold, so a walk always ends soon.
 pub const MAX_FOLDER_ENTRIES: usize = 4096;
@@ -376,6 +377,10 @@ pub fn finish(
         }
         return Ok(PackageOutcome::Quarantined(to));
     }
+    // checked before anything moves: without hard links there is no view for a runner
+    if staged.manifest.files().len() > 1 && !view::can_link(store) {
+        return Err(view::no_links());
+    }
     for f in staged.manifest.files() {
         let to = store.store_path(&f.sha256);
         if to.exists() {
@@ -387,6 +392,8 @@ pub fn finish(
         // Hashed when it was staged; nothing else writes into the staging folder.
         fs::rename(staged.dir.join(&f.file_name), &to).map_err(io)?;
     }
+    view::write_package(store, &staged.manifest)?;
+    view::build_view(store, &digest)?;
     Ok(PackageOutcome::Installed)
 }
 
