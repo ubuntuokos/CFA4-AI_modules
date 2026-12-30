@@ -5,7 +5,7 @@
 //! ```text
 //! cfa4-screenplay new    --story-id ID [--profile PROFILE]
 //! cfa4-screenplay import --format fountain|fdx [--story-id ID] [--profile PROFILE] [--allow-loss]
-//! cfa4-screenplay export --format fountain|fdx [--allow-loss]     (stdin: CFA4 JSON)
+//! cfa4-screenplay export --format fountain|fdx|text [--allow-loss] (stdin: CFA4 JSON)
 //! cfa4-screenplay check                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay index                                            (stdin: CFA4 JSON)
 //! cfa4-screenplay move-scene --scene-id ID --by N   (stdin: CFA4 JSON)
@@ -21,7 +21,7 @@
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
-use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, edit, fdx, fountain, index, json};
+use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, edit, fdx, fountain, index, json, text};
 use serde_json::{Value, json as object};
 
 #[derive(Default)]
@@ -109,7 +109,8 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             let export = match args.format.as_deref() {
                 Some("fountain") => fountain::export,
                 Some("fdx") => fdx::export,
-                _ => return Err(usage("export needs --format fountain or fdx")),
+                Some("text") => text::export,
+                _ => return Err(usage("export needs --format fountain, fdx or text")),
             };
             let (text, receipt) = export(&json::from_str(input)?, args.allow_loss)?;
             Ok(object!({"ok": true, "text": text, "receipt": receipt}))

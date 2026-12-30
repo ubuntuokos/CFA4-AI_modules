@@ -144,6 +144,14 @@ def test_create_edit_branch_and_export(app: QApplication, tmp_path: Any) -> None
         panel.export_to(str(path), form)
         wait(app, path.is_file)
         assert needle in path.read_text(encoding="utf-8")
+    text = tmp_path / "out.txt"
+    panel.export_to(str(text), "text")
+    wait(app, text.is_file)
+    assert "\n" + " " * 22 + "ANNA\n" + " " * 10 + "Szia.\n" in text.read_text(encoding="utf-8")
+    pdf = tmp_path / "out.pdf"
+    panel.export_to(str(pdf), "pdf")
+    wait(app, pdf.is_file)
+    assert pdf.read_bytes().startswith(b"%PDF-")
     assert host.errors == []
 
 
