@@ -59,6 +59,7 @@ fn start_with(script: StreamScript, no_hardware: bool) -> (SocketAddr, tokio::ru
         hardware: Arc::new(FakeHardware { fail: no_hardware }),
         rt: rt.handle().clone(),
         jobs: Default::default(),
+        onnx: Default::default(),
     });
     let handler: Arc<Handler> = Arc::new(move |r| svc.handle(&r));
     let listener = server::bind_loopback(0).unwrap();

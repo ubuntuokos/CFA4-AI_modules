@@ -13,10 +13,11 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     hardware::{CardSwitches, apply_switches},
     jobs::{Jobs, Poll},
+    onnx_jobs::{OnnxJobs, OnnxStart},
     server::Request,
 };
 
-const KNOWN: [&str; 15] = [
+const KNOWN: [&str; 18] = [
     "/health",
     "/v1/status",
     "/v1/runtime/start",
@@ -32,6 +33,9 @@ const KNOWN: [&str; 15] = [
     "/v1/infer/start",
     "/v1/infer/poll",
     "/v1/cancel",
+    "/v1/jobs/start",
+    "/v1/jobs/status",
+    "/v1/jobs/cancel",
 ];
 
 /// Records the user's acceptance of one model's licence. Reachable only through the service token,
@@ -47,6 +51,8 @@ pub struct Service {
     pub rt: tokio::runtime::Handle,
     /// Streamed answers waiting to be polled.
     pub jobs: Jobs,
+    /// ONNX jobs run by the job runner and the ONNX worker.
+    pub onnx: Arc<OnnxJobs>,
 }
 
 #[derive(Deserialize)]
@@ -189,6 +195,18 @@ impl Service {
                     self.jobs.cancel(&b.job_id);
                     self.runtime.cancel_job(&b.job_id).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string()))
                 }
+                Err(r) => r,
+            },
+            ("POST", "/v1/jobs/start") => match parse::<OnnxStart>(&req.body) {
+                Ok(r) => self.onnx.start(r, self.registry.as_ref(), self.hardware.as_ref()).await.map_or_else(|e| fail(&e), |s| ok(&s)),
+                Err(r) => r,
+            },
+            ("POST", "/v1/jobs/status") => match parse::<JobBody>(&req.body) {
+                Ok(b) => self.onnx.status(&b.job_id).map_or_else(|e| fail(&e), |s| ok(&s)),
+                Err(r) => r,
+            },
+            ("POST", "/v1/jobs/cancel") => match parse::<JobBody>(&req.body) {
+                Ok(b) => self.onnx.cancel(&b.job_id).map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
                 Err(r) => r,
             },
             (_, p) if KNOWN.contains(&p) => (405, json!({"error": {"kind": "method_not_allowed", "message": "method not allowed"}}).to_string()),

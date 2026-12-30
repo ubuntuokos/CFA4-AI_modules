@@ -22,6 +22,15 @@ cfa4-llm-worker = { workspace = true }
 # AHTO hardware discovery with the NVML reader wired in (CFA4-AMPERITE-INTEGRATION-001 SZ1).
 cfa4-tasks = { workspace = true }
 cfa4-platform = { workspace = true }
+# The existing CFA4 database (CFA4-MODEL-RUNTIME-MANAGER-001 MR-25.3).
+cfa4-store = { workspace = true }
+cfa4-ai-store = { workspace = true }
+# ONNX jobs from end to end (MR-25.4).
+cfa4-ai-jobs = { workspace = true }
+cfa4-ai-runner = { workspace = true }
+cfa4-ai-workers = { workspace = true }
+cfa4-ctx = { workspace = true }
+sha2 = { workspace = true }
 async-trait = "0.1.92"
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -31,5 +40,12 @@ tokio-util = { version = "0.7.19", default-features = false }
 
 [dev-dependencies]
 tempfile = "3.27"
+# The end-to-end test runs the real ONNX worker (it starts itself as the worker).
+cfa4-ai-onnx-worker = { workspace = true }
 tokio = { version = "1.54.1", features = ["sync", "rt", "rt-multi-thread", "time", "macros"] }
 cfa4-ai-runtime-api = { workspace = true, features = ["mock"] }
+cfa4-store = { workspace = true, features = ["test-support"] }
+
+[[test]]
+name = "onnx_jobs"
+harness = false
