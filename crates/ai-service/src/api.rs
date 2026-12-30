@@ -10,9 +10,12 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
-use crate::server::Request;
+use crate::{
+    jobs::{Jobs, Poll},
+    server::Request,
+};
 
-const KNOWN: [&str; 12] = [
+const KNOWN: [&str; 14] = [
     "/health",
     "/v1/status",
     "/v1/runtime/start",
@@ -24,6 +27,8 @@ const KNOWN: [&str; 12] = [
     "/v1/models/unload",
     "/v1/models/accept-license",
     "/v1/infer",
+    "/v1/infer/start",
+    "/v1/infer/poll",
     "/v1/cancel",
 ];
 
@@ -37,6 +42,8 @@ pub struct Service {
     pub registry: Arc<dyn ModelRegistry>,
     pub accept_license: Arc<AcceptLicense>,
     pub rt: tokio::runtime::Handle,
+    /// Streamed answers waiting to be polled.
+    pub jobs: Jobs,
 }
 
 #[derive(Deserialize)]
@@ -54,6 +61,14 @@ struct ModelBody {
 #[derive(Deserialize)]
 struct JobBody {
     job_id: JobId,
+}
+
+#[derive(Deserialize)]
+struct PollBody {
+    job_id: JobId,
+    /// Chunks the caller already has.
+    #[serde(default)]
+    after: usize,
 }
 
 fn error_kind(e: &RuntimeError) -> (&'static str, u16) {
@@ -143,14 +158,50 @@ impl Service {
                 Ok(r) => self.runtime.submit(r, none()).await.map_or_else(|e| fail(&e), |o| ok(&o)),
                 Err(r) => r,
             },
+            ("POST", "/v1/infer/start") => match parse::<InferenceRequest>(&req.body) {
+                Ok(r) => self.start_job(r).await,
+                Err(r) => r,
+            },
+            ("POST", "/v1/infer/poll") => match parse::<PollBody>(&req.body) {
+                Ok(b) => self.jobs.poll(&b.job_id, b.after).map_or_else(|e| fail(&e), |p| poll_reply(&p)),
+                Err(r) => r,
+            },
             ("POST", "/v1/cancel") => match parse::<JobBody>(&req.body) {
-                Ok(b) => self.runtime.cancel_job(&b.job_id).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
+                Ok(b) => {
+                    self.jobs.cancel(&b.job_id);
+                    self.runtime.cancel_job(&b.job_id).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string()))
+                }
                 Err(r) => r,
             },
             (_, p) if KNOWN.contains(&p) => (405, json!({"error": {"kind": "method_not_allowed", "message": "method not allowed"}}).to_string()),
             _ => (404, json!({"error": {"kind": "not_found", "message": "no such route"}}).to_string()),
         }
     }
+
+    /// Starts a streamed inference and returns at once; `/v1/infer/poll` reads it.
+    async fn start_job(&self, request: InferenceRequest) -> (u16, String) {
+        let id = request.job_id.clone();
+        let cancel = match self.jobs.reserve(&id) {
+            Ok(c) => c,
+            Err(e) => return fail(&e),
+        };
+        match self.runtime.submit_stream(request, cancel).await {
+            Ok(stream) => {
+                self.rt.spawn(self.jobs.clone().collect(id.clone(), stream));
+                (200, json!({"job_id": id}).to_string())
+            }
+            Err(e) => {
+                self.jobs.release(&id);
+                fail(&e)
+            }
+        }
+    }
+}
+
+/// A failed job is still a successful poll: the partial answer comes with the error.
+fn poll_reply(p: &Poll) -> (u16, String) {
+    let error = p.error.as_ref().map(|e| json!({"kind": error_kind(e).0, "message": e.to_string()}));
+    ok(&json!({"chunks": p.chunks, "next": p.next, "done": p.done, "error": error}))
 }
 
 /// The line the binary prints once it listens (the editor reads the port from it).
