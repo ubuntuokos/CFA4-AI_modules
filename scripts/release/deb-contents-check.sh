@@ -33,6 +33,9 @@ rm -rf "$STAGE" "$FFMPEG_DEB"
 install -d "$STAGE/usr/bin"
 printf '#!/bin/sh\necho "cfa4-cli %s (deb-contents-check stand-in)"\n' "$VERSION" >"$STAGE/usr/bin/cfa4-cli"
 chmod 755 "$STAGE/usr/bin/cfa4-cli"
+# ST-6: nfpm.yaml also ships the pickle-converter launcher (package.sh stages it next to cfa4-cli)
+printf '#!/bin/sh\necho "cfa4-convert-launch %s (deb-contents-check stand-in)"\n' "$VERSION" >"$STAGE/usr/bin/cfa4-convert-launch"
+chmod 755 "$STAGE/usr/bin/cfa4-convert-launch"
 # shellcheck source=packaging/ffmpeg-version.env
 . "$ROOT/packaging/ffmpeg-version.env"
 ffmpeg="$FFMPEG_DEB/opt/cfa4/ffmpeg-$CFA4_FFMPEG_VERSION"

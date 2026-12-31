@@ -44,6 +44,7 @@ class FourFormatArtifactTests(unittest.TestCase):
             # Q4.3: `cfa4` is a copy of the Qt GUI's launcher, unless the test plants the egui editor
             "bin/cfa4": b"\x7fELF native egui editor" if egui else b"#!/usr/bin/python3\nqt launcher\n",
             "bin/cfa4-cli": b"native cli",
+            "bin/cfa4-convert-launch": b"native launcher",
             "bin/cfa4-qt": b"#!/usr/bin/python3\nqt launcher\n",
             f"share/applications/{audit.APP_ID}.desktop":
                 f"[Desktop Entry]\nName=CFA4\nIcon={audit.APP_ID}\n".encode(),
@@ -70,7 +71,7 @@ class FourFormatArtifactTests(unittest.TestCase):
                 if filename in remove:
                     continue
                 info = tarfile.TarInfo(f"{ROOT_NAME}/{filename}")
-                info.mode = 0o755 if filename in ("install.sh", "bin/cfa4", "bin/cfa4-cli", "bin/cfa4-qt") else 0o644
+                info.mode = 0o755 if filename in ("install.sh", "bin/cfa4", "bin/cfa4-cli", "bin/cfa4-convert-launch", "bin/cfa4-qt") else 0o644
                 info.size = len(content)
                 archive.addfile(info, BytesIO(content))
             if unsafe:
@@ -108,7 +109,7 @@ class FourFormatArtifactTests(unittest.TestCase):
     def test_deb_listing_needs_licence_files(self):
         def listing(skip=(), cfa4_size=9):
             files = {
-                "usr/bin/cfa4": cfa4_size, "usr/bin/cfa4-cli": 9, "usr/bin/cfa4-qt": 9,
+                "usr/bin/cfa4": cfa4_size, "usr/bin/cfa4-cli": 9, "usr/bin/cfa4-convert-launch": 9, "usr/bin/cfa4-qt": 9,
                 "usr/lib/udev/rules.d/70-cfa4-surfaces.rules": 9,
                 "usr/lib/cfa4/python/cfa4_qt/__main__.py": 9,
                 f"usr/share/applications/{audit.APP_ID}.desktop": 9,
