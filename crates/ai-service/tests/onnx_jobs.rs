@@ -137,6 +137,7 @@ fn a_machine_without_a_cuda_gpu_is_refused() {
     let mut svc = service(&rt, registry, OnnxJobs::new(None, std::env::current_exe().unwrap(), env));
     svc.hardware = Arc::new(CpuOnly);
     refused(&svc, &request("j", "relu", "cuda", true), "device_unavailable", "no CUDA GPU");
+    refused(&svc, &request("j", "relu", "tensorrt", true), "device_unavailable", "no CUDA GPU");
 }
 
 fn from_the_route_to_the_output_and_back_from_the_database() {
@@ -160,6 +161,7 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     registry.accept_license("relu").unwrap();
     // no ONNX Runtime library configured: CUDA is a missing dependency, never a run on the CPU
     refused(&svc, &request("j0", "relu", "cuda", true), "startup_failed", "ORT_DYLIB_PATH");
+    refused(&svc, &request("j0", "relu", "tensorrt", true), "startup_failed", "ORT_DYLIB_PATH");
     // nothing validated this path: it runs only on the user's choice
     refused(&svc, &request("j0", "relu", "cpu", false), "resource_rejected", "allow_experimental");
 

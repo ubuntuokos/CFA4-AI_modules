@@ -86,6 +86,7 @@ pub enum LoadError {
 #[derive(Clone, Copy)]
 pub enum Gpu {
     Cuda,
+    Tensorrt,
     Migraphx,
 }
 
@@ -99,6 +100,9 @@ impl OrtSession {
         if let Some(gpu) = gpu {
             let provider = match gpu {
                 Gpu::Cuda => ep::CUDA::default().build().error_on_failure(),
+                // FP32 is fixed, so the result can be compared with the reference. No engine cache yet: how the
+                // provider saves and reloads an engine has to be proven on the hardware first (plan, chapter 11).
+                Gpu::Tensorrt => ep::TensorRT::default().with_fp16(false).build().error_on_failure(),
                 Gpu::Migraphx => ep::MIGraphX::default().build().error_on_failure(),
             };
             builder = builder.with_execution_providers([provider]).map_err(|e| LoadError::ProviderUnavailable(e.to_string()))?;
