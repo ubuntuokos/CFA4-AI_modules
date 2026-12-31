@@ -454,9 +454,19 @@ CHAR_STYLE_KEYS = {
     "faux_bold": "bold",
     "faux_italic": "italic",
     "underline": "underline",
+    "strikethrough": "strikethrough",
     "tracking": "tracking",
     "baseline_shift": "baselineShift",
     "caps": "caps",
+    # per-character strokes (upstream #3938)
+    "stroke": "stroke",
+    "stroke_color": "strokeColor",
+    "stroke_width": "strokeWidth",
+    "stroke_type": "strokeType",
+    "stroke2": "stroke2",
+    "stroke2_color": "stroke2Color",
+    "stroke2_width": "stroke2Width",
+    "stroke2_type": "stroke2Type",
 }
 
 
@@ -535,6 +545,20 @@ class GraphicEditor(QWidget):
             return None
         r = self.panel.text_selection(self.clip, self.layer)
         return r if isinstance(r, tuple) and len(r) == 2 else None
+
+    def shown(self, pid: str) -> Any:
+        """The value a Style button shows: the layer's, or with characters selected the value
+        all of them share (own override, else the layer's); None when they differ (upstream #3673)."""
+        chars, key = self.char_range(), CHAR_STYLE_KEYS.get(pid)
+        if chars is None or key is None or chars[1] <= chars[0]:
+            return self.param(pid)
+        layer = next((x for x in self.data.get("layers") or [] if isinstance(x, dict) and x.get("layer") == self.layer), {})
+        values = [self.param(pid)] * (chars[1] - chars[0])
+        for run in layer.get("styles") or []:
+            if isinstance(run, dict) and key in run:
+                for i in range(max(chars[0], int(run.get("start") or 0)), min(chars[1], int(run.get("end") or 0))):
+                    values[i - chars[0]] = run[key]
+        return values[0] if all(v == values[0] for v in values) else None
 
     def selection_changed(self) -> None:
         """The Type tool's selection moved: stopwatches follow it (queued: it is noticed while painting)."""
@@ -1098,14 +1122,14 @@ class GraphicEditor(QWidget):
             if css:
                 b.setStyleSheet(f"QToolButton {{ {css} }}")
             if pid == "all_caps":
-                is_on: Callable[[], bool] = lambda: self.param("caps") == 1
-                b.clicked.connect(lambda _c=False: self.set("caps", 0 if self.param("caps") == 1 else 1))
+                is_on: Callable[[], bool] = lambda: self.shown("caps") == 1
+                b.clicked.connect(lambda _c=False: self.set("caps", 0 if self.shown("caps") == 1 else 1))
             elif pid == "small_caps":
-                is_on = lambda: self.param("caps") == 2
-                b.clicked.connect(lambda _c=False: self.set("caps", 0 if self.param("caps") == 2 else 2))
+                is_on = lambda: self.shown("caps") == 2
+                b.clicked.connect(lambda _c=False: self.set("caps", 0 if self.shown("caps") == 2 else 2))
             else:
-                is_on = lambda p=pid: bool(self.param(p))
-                b.clicked.connect(lambda _c=False, p=pid: self.set(p, not bool(self.param(p))))
+                is_on = lambda p=pid: bool(self.shown(p))
+                b.clicked.connect(lambda _c=False, p=pid: self.set(p, not bool(self.shown(p))))
             row.addWidget(b)
             letters.append((b, is_on))
         row.addStretch(1)

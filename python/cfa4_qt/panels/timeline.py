@@ -18,7 +18,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -547,6 +547,8 @@ class TimelineCanvas(QWidget):
         self.tool = "selection"
         self._drag: Drag | None = None
         self._drop_preview: tuple[int, Row] | None = None
+        # how many (video, audio) tracks the hovering drag fills; None: not known (yet)
+        self._drop_lanes: tuple[int, int] | None = None
         self._effect_target: tuple[Row, dict[str, Any], str] | None = None  # an effect dragged over a clip
         self.last_dialog: QDialog | None = None
         # the main window: runs the context menus' commands, knows which are enabled
@@ -840,10 +842,10 @@ class TimelineCanvas(QWidget):
 
     def track_select(self, row: Row, t: int, forward: bool, single_track: bool) -> list[Any]:
         """Track Select Forward/Backward: every clip ending after (starting before) ``t``, on
-        all tracks or (Shift) only the clicked one, as the egui editor does."""
+        all tracks or (Shift) only the clicked one. Locked tracks are skipped (upstream #2223)."""
         ids = []
         for r in self.rows:
-            if single_track and r is not row:
+            if single_track and r is not row or r.track.get("locked"):
                 continue
             for c in r.track.get("items") or []:
                 if (int(c.get("end") or 0) > t) if forward else (int(c.get("start") or 0) < t):
@@ -973,9 +975,10 @@ class TimelineCanvas(QWidget):
                     if edge:
                         x = r.left() if edge == "in" else r.right()
                         p.fillRect(QRectF(x - 1.5, r.top(), 3, r.height()), accent)
-                if self._drop_preview and self._drop_preview[1].kind == kind:
-                    t, row = self._drop_preview
-                    x = self.x_of(t)
+                for row in self.drop_rows():
+                    if row.kind != kind or self._drop_preview is None:
+                        continue
+                    x = self.x_of(self._drop_preview[0])
                     if row.track_id == "new":  # egui: the band of the track the drop adds
                         p.fillRect(QRectF(HEADER_W, row.top, self.width() - HEADER_W, row.height), QColor(255, 255, 255, 18))
                     p.fillRect(QRectF(x, row.top, 3, row.height), QColor("#ffd54a"))
@@ -2990,8 +2993,57 @@ class TimelineCanvas(QWidget):
         e.accept()
 
     # ----- drag and drop from the Project panel -----
+    def _ask_lanes(self, m: QMimeData) -> None:
+        """The tracks a drag fills: a Source span's streams, or the engine's answer for a
+        Project item (the first one dragged)."""
+        self._drop_lanes = None
+        if m.hasFormat(SOURCE_MIME):
+            source = source_payload(m.data(SOURCE_MIME))
+            if source is not None:
+                self._drop_lanes = (int(bool(source["video"])), int(bool(source["audio"])))
+            return
+        if not m.hasFormat(ITEM_MIME):
+            return
+        try:
+            item = int(bytes(m.data(ITEM_MIME).data()).decode().split(",")[0])
+        except ValueError:
+            return
+        engine = getattr(self.window(), "engine", None)
+        if engine is None or not getattr(engine, "running", False):
+            return
+
+        def got(r: Any, _b: bytes | None) -> None:
+            video, audio = (r or {}).get("video"), (r or {}).get("audio")
+            if isinstance(video, int) and isinstance(audio, int):
+                self._drop_lanes = (video, audio)
+                self.update()
+
+        engine.execute("timeline.placementLanes", {"item": item}, on_reply=got, on_error=lambda _m: None)
+
+    def drop_rows(self) -> list[Row]:
+        """The rows the hovering drop fills: the picture from the video destination up, the sound
+        from the audio destination down. The destinations are the hovered track and the track of
+        the same number of the other kind, as ``timeline.place`` pairs them."""
+        if self._drop_preview is None:
+            return []
+        row = self._drop_preview[1]
+        if self._drop_lanes is None or row.track_id == "new":
+            return [row]
+        seq = self.sequence or {}
+        ids = {k: [t.get("id") for t in seq.get(k) or [] if isinstance(t, dict)] for k in ("video", "audio")}
+        if row.track_id not in ids[row.kind]:
+            return [row]
+        index = ids[row.kind].index(row.track_id)
+        out: list[Row] = []
+        for kind, lanes in zip(("video", "audio"), self._drop_lanes, strict=True):
+            first = index if kind == row.kind or index < len(ids[kind]) else 0
+            wanted = ids[kind][first : first + max(0, lanes)]
+            out += [r for r in self.rows if r.kind == kind and r.track_id in wanted]
+        return out
+
     def dragEnterEvent(self, e) -> None:
         m = e.mimeData()
+        self._ask_lanes(m)
         ours = m.hasFormat(ITEM_MIME) or m.hasFormat(SOURCE_MIME) or m.hasFormat(FILES_MIME) or m.hasFormat(TEMPLATE_MIME) or m.hasFormat(EFFECT_MIME)
         if (ours or m.hasUrls()) and self.sequence:
             e.acceptProposedAction()

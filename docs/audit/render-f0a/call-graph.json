@@ -2412,6 +2412,13 @@
    "class": "other",
    "crate": "cfa4-audio-dsp",
    "kind": "struct",
+   "module": "stretch.rs",
+   "name": "Wsola"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-audio-dsp",
+   "kind": "struct",
    "module": "sync.rs",
    "name": "SyncOptions"
   },
@@ -5144,6 +5151,20 @@
    "kind": "struct",
    "module": "graphic.rs",
    "name": "ShapeProps"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-project",
+   "kind": "struct",
+   "module": "graphic.rs",
+   "name": "Stroke"
+  },
+  {
+   "class": "other",
+   "crate": "cfa4-project",
+   "kind": "struct",
+   "module": "graphic.rs",
+   "name": "StrokeStyle"
   },
   {
    "class": "other",
@@ -8006,6 +8027,11 @@
   },
   {
    "from": "cfa4-engine/aaf_omf.rs",
+   "item": "BinId",
+   "to": "cfa4-project"
+  },
+  {
+   "from": "cfa4-engine/aaf_omf.rs",
    "item": "ClipId",
    "to": "cfa4-project"
   },
@@ -8981,11 +9007,6 @@
   },
   {
    "from": "cfa4-engine/dialog_defaults.rs",
-   "item": "graphic",
-   "to": "cfa4-project"
-  },
-  {
-   "from": "cfa4-engine/dialog_defaults.rs",
    "item": "TimeDisplay",
    "to": "cfa4-time"
   },
@@ -9466,7 +9487,7 @@
   },
   {
    "from": "cfa4-engine/interchange.rs",
-   "item": "ItemId",
+   "item": "BinId",
    "to": "cfa4-project"
   },
   {
@@ -13861,6 +13882,26 @@
   },
   {
    "from": "cfa4-render/remix.rs",
+   "item": "Tick",
+   "to": "cfa4-time"
+  },
+  {
+   "from": "cfa4-render/stretch.rs",
+   "item": "stretch",
+   "to": "cfa4-audio-dsp"
+  },
+  {
+   "from": "cfa4-render/stretch.rs",
+   "item": "AudioBuffer",
+   "to": "cfa4-frame"
+  },
+  {
+   "from": "cfa4-render/stretch.rs",
+   "item": "TrackItem",
+   "to": "cfa4-project"
+  },
+  {
+   "from": "cfa4-render/stretch.rs",
    "item": "Tick",
    "to": "cfa4-time"
   },

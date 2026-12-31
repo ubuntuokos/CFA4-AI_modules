@@ -5298,6 +5298,21 @@ skills.error	SKILL_UNKNOWN_ID	В реестре нет навыка с таки�
 	shared system memory: {total} GB	общая системная память: {total} ГБ
 	No device could be detected.	Не удалось обнаружить ни одного устройства.
 	Some hardware could not be read: the list may be incomplete.	Часть оборудования не удалось прочитать: список может быть неполным.
+	Ticked attributes are removed.	Отмеченные атрибуты удаляются.
+	Three-Way Color Corrector	Трёхполосный цветокорректор
+	Tonal Range	Тональный диапазон
+	Shadow Hue	Тени: Тон
+	Shadow Balance	Тени: Баланс
+	Shadow Level	Тени: Уровень
+	Shadow Softness	Тени: Мягкость
+	Midtone Hue	Средние тона: Тон
+	Midtone Balance	Средние тона: Баланс
+	Midtone Level	Средние тона: Уровень
+	Highlight Hue	Света: Тон
+	Highlight Balance	Света: Баланс
+	Highlight Level	Света: Уровень
+	Highlight Softness	Света: Мягкость
+	Maintain Audio Pitch	Сохранять высоту тона
 	Licences waiting for acceptance	Лицензии, ожидающие принятия
 	These details come from the download request. CFA4 has not verified them.	Эти сведения взяты из запроса на загрузку. CFA4 их не проверял.
 	I accept	Принимаю

@@ -340,3 +340,12 @@ A CFA4-AI_modules-ban átvéve (terv 12.5, D11): #2474, #4029, #4115, #4170, #42
 A CFA4-AI_modules-ban átvéve (terv 12.5, D11; a jogosultak a `NOTICE`-ban). A CFA4-editor saját P6.1 Strict Copy
 munkája (többek közt a fűzött blokkok csak-fejléc olvasása és az eldobott blokkokra adott figyelmeztetés) nincs ebben a
 tárolóban; az ezekre épülő sorok kimaradtak, a 32 bites blokkméret-korlát bekerült.
+
+### U1-B (a CFA4-editor #1931): upstream hibajavítások és gyorsítások
+
+A CFA4-AI_modules-ban átvéve (terv 12.5, D11):
+#936, #1354, #1684, #1700, #1887, #2036, #2066, #2103, #2106, #2218, #2223, #2255, #2801, #2838, #2845,
+#3465, #3673, #3768, #3854, #3871, #3900, #3938, #4003, #4030, #4038, #4046, #4050, #4052, #4059, #4062,
+#4063, #4068, #4070, #4112, #4190, #4198, #4201, #4208, #4233, #4712.
+A csak az editorban meglévő funkciók (ASS/SMPTE-TT felirat, rétegfény, betűnkénti felfedés stb.) nincsenek ebben a
+tárolóban; az ezekre épülő részek kimaradtak.

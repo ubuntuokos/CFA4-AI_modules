@@ -101,7 +101,7 @@ fn text_colors(app: &Appearance) -> Vec<[f32; 4]> {
         (Some(g), _) => vec![g.start, g.end],
         (None, Some(f)) => vec![f],
         // no fill: the letters are their outline
-        (None, None) => app.strokes.last().map(|s| vec![s.0]).unwrap_or_default(),
+        (None, None) => app.strokes.last().map(|s| vec![s.style.color]).unwrap_or_default(),
     }
 }
 
@@ -134,9 +134,10 @@ fn layer_contrast(spec: &LayerSpec, size_px: f64, bg: &[[f64; 3]]) -> Option<f64
         let mut ratio = ratios.get(k).copied().unwrap_or(1.0);
         // an outline wide enough separates the letters from the picture
         if spec.appearance.fill.is_some() || spec.appearance.gradient.is_some() {
-            let outline = spec.appearance.strokes.iter().rfind(|s| s.2 == 0 && f64::from(s.1) >= (size_px * OUTLINE).max(1.5));
-            if let Some((sc, _, _)) = outline {
-                let s = over(linear_rgb(*sc), f64::from(sc[3]) * opacity, [0.0; 3]);
+            let outline =
+                spec.appearance.strokes.iter().rfind(|s| s.style.active() && s.style.kind == 0 && f64::from(s.style.width) >= (size_px * OUTLINE).max(1.5));
+            if let Some(sc) = outline.map(|s| s.style.color) {
+                let s = over(linear_rgb(sc), f64::from(sc[3]) * opacity, [0.0; 3]);
                 let t = over(lin, alpha, s);
                 let ring = if sc[3] >= 0.9 { contrast_ratio(luminance(t[0], t[1], t[2]), luminance(s[0], s[1], s[2])) } else { 1.0 };
                 ratio = ratio.max(ring);

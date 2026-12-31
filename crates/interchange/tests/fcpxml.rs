@@ -258,6 +258,7 @@ fn roundtrip_all_versions() {
         assert!(text.contains("tcFormat=\"DF\""));
         assert!(!rep.has_warnings(), "{rep}");
         let si = only_seq(&imp);
+
         let q = &imp.project;
         for kind in [TrackKind::Video, TrackKind::Audio] {
             assert_eq!(structure(q, si, kind), structure(&p, s, kind), "{text}");
@@ -371,5 +372,15 @@ proptest! {
         prop_assert_eq!(structure(&imp.project, si, TrackKind::Video), structure(&p, s, TrackKind::Video), "{}", text);
         prop_assert_eq!(structure(&imp.project, si, TrackKind::Audio), structure(&p, s, TrackKind::Audio), "{}", text);
         prop_assert_eq!(links(&imp.project, si), links(&p, s));
+    }
+}
+
+/// A `lane` that is not an integer that fits (`1.5`, `99999999999`) used to drop the clip without a word.
+#[test]
+fn a_lane_that_is_not_an_i32_is_reported_not_silently_dropped() {
+    for bad in ["1.5", "99999999999", "x"] {
+        let d = doc().replace("lane=\"1\"", &format!("lane=\"{bad}\""));
+        let (_, rep) = import(d.as_bytes(), Format::Fcpxml, Some("/proj")).unwrap();
+        assert!(rep.warnings().any(|w| w.message.contains(&format!("lane \"{bad}\""))), "{bad}: {rep}");
     }
 }

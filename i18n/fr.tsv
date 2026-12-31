@@ -5320,6 +5320,21 @@ skills.error	SKILL_UNKNOWN_ID	Aucun skill avec cet identifiant dans le registre.
 	shared system memory: {total} GB	mémoire système partagée : {total} Go
 	No device could be detected.	Aucun périphérique n’a pu être détecté.
 	Some hardware could not be read: the list may be incomplete.	Une partie du matériel n’a pas pu être lue : la liste est peut-être incomplète.
+	Ticked attributes are removed.	Les attributs cochés sont supprimés.
+	Three-Way Color Corrector	Correcteur colorimétrique trois voies
+	Tonal Range	Plage tonale
+	Shadow Hue	Tons foncés: Teinte
+	Shadow Balance	Tons foncés: Balance
+	Shadow Level	Tons foncés: Niveau
+	Shadow Softness	Tons foncés: Adoucissement
+	Midtone Hue	Tons moyens: Teinte
+	Midtone Balance	Tons moyens: Balance
+	Midtone Level	Tons moyens: Niveau
+	Highlight Hue	Tons clairs: Teinte
+	Highlight Balance	Tons clairs: Balance
+	Highlight Level	Tons clairs: Niveau
+	Highlight Softness	Tons clairs: Adoucissement
+	Maintain Audio Pitch	Conserver la hauteur du son
 	Licences waiting for acceptance	Licences en attente d’acceptation
 	These details come from the download request. CFA4 has not verified them.	Ces informations proviennent de la demande de téléchargement. CFA4 ne les a pas vérifiées.
 	I accept	J’accepte

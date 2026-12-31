@@ -178,7 +178,7 @@ graph LR
 | `cfa4-cli/studio_feeds.rs` | `cfa4-media` | `FrameRequest`, `MediaSource` |
 | `cfa4-cli/studio_feeds.rs` | `cfa4-time` | `FrameRate`, `TICKS_PER_SECOND`, `Tick` |
 | `cfa4-engine/aaf_omf.rs` | `cfa4-export` | `ExportSettings`, `Format`, `OutputSink`, `export` |
-| `cfa4-engine/aaf_omf.rs` | `cfa4-project` | `ClipId` |
+| `cfa4-engine/aaf_omf.rs` | `cfa4-project` | `BinId`, `ClipId` |
 | `cfa4-engine/aaf_omf.rs` | `cfa4-time` | `Tick` |
 | `cfa4-engine/as02_import.rs` | `cfa4-project` | `BinId` |
 | `cfa4-engine/as02_import.rs` | `cfa4-time` | `Tick` |
@@ -247,7 +247,7 @@ graph LR
 | `cfa4-engine/demo.rs` | `cfa4-time` | `FrameRate` |
 | `cfa4-engine/dialog_defaults.rs` | `cfa4-color` | `ColorPipeline`, `WorkingSpace`, `to_hex` |
 | `cfa4-engine/dialog_defaults.rs` | `cfa4-media` | `Generator` |
-| `cfa4-engine/dialog_defaults.rs` | `cfa4-project` | `AudioChannelMap`, `EffectInstance`, `FieldProcessing`, `FindOp`, `MediaRef`, `TimeInterpolation`, `find`, `graphic` |
+| `cfa4-engine/dialog_defaults.rs` | `cfa4-project` | `AudioChannelMap`, `EffectInstance`, `FieldProcessing`, `FindOp`, `MediaRef`, `TimeInterpolation`, `find` |
 | `cfa4-engine/dialog_defaults.rs` | `cfa4-time` | `TimeDisplay`, `format_time`, `format_timecode_frames` |
 | `cfa4-engine/essential_sound.rs` | `cfa4-audio-dsp` | `LoudnessMeter`, `ducking`, `normalize_gain_db` |
 | `cfa4-engine/essential_sound.rs` | `cfa4-project` | `ClipId`, `essential` |
@@ -273,7 +273,7 @@ graph LR
 | `cfa4-engine/graphics.rs` | `cfa4-project` | `ClipId`, `EffectInstance`, `Project`, `Track`, `TrackId`, `TrackItem`, `find_effect`, `graphic`, `graphic_design`, `resolve_auto_points`, `text_animator` |
 | `cfa4-engine/graphics.rs` | `cfa4-render` | `graphic_clip`, `motion_matrix` |
 | `cfa4-engine/graphics.rs` | `cfa4-time` | `FrameRate`, `Tick` |
-| `cfa4-engine/interchange.rs` | `cfa4-project` | `ItemId`, `ProjectItem` |
+| `cfa4-engine/interchange.rs` | `cfa4-project` | `BinId`, `ProjectItem` |
 | `cfa4-engine/keyboard.rs` | `cfa4-export` | `still` |
 | `cfa4-engine/keyboard.rs` | `cfa4-geom` | `Vec2` |
 | `cfa4-engine/keyboard.rs` | `cfa4-media` | `pending` |
@@ -708,6 +708,10 @@ graph LR
 | `cfa4-render/remix.rs` | `cfa4-frame` | `AudioBuffer` |
 | `cfa4-render/remix.rs` | `cfa4-project` | `EffectInstance` |
 | `cfa4-render/remix.rs` | `cfa4-time` | `Tick` |
+| `cfa4-render/stretch.rs` | `cfa4-audio-dsp` | `stretch` |
+| `cfa4-render/stretch.rs` | `cfa4-frame` | `AudioBuffer` |
+| `cfa4-render/stretch.rs` | `cfa4-project` | `TrackItem` |
+| `cfa4-render/stretch.rs` | `cfa4-time` | `Tick` |
 | `cfa4-render/subspace.rs` | `cfa4-geom` | `Vec2` |
 | `cfa4-render/track.rs` | `cfa4-geom` | `Affine` |
 | `cfa4-render/track.rs` | `cfa4-project` | `TrackMethod` |
@@ -866,7 +870,7 @@ graph LR
 
 ## 4. Nyilvános típusok osztályonként
 
-A többi 694 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
+A többi 697 nyilvános típus („other” osztály) csak a `call-graph.json`-ban szerepel.
 
 ### Képkocka, kép, pixel (33)
 

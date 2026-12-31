@@ -74,12 +74,13 @@ fn analysis_then_synthesis_reconstructs_the_input() {
     let input = signal(48_000, 1, 48_000).remove(0);
     let mut x = [0f32; 512];
     let mut v = [0f32; 1024];
+    let mut pos = 0;
     let mut out = Vec::new();
     for chunk in input.chunks(32) {
         let mut s = [0f32; 32];
         analyse(&mut x, chunk, &mut s);
         let mut o = [0f32; 32];
-        crate::synthesize(&mut v, tables::matrix(), tables::window(), &s, &mut o);
+        crate::synthesize(&mut v, &mut pos, tables::matrix_t(), tables::window(), &s, &mut o);
         out.extend_from_slice(&o);
     }
     out.resize(input.len() + DELAY, 0.0);

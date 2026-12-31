@@ -5311,6 +5311,21 @@ skills.error	SKILL_UNKNOWN_ID	登錄檔中沒有此識別符號的技能。
 	shared system memory: {total} GB	共用系統記憶體：{total} GB
 	No device could be detected.	無法偵測到任何裝置。
 	Some hardware could not be read: the list may be incomplete.	部分硬體無法讀取：清單可能不完整。
+	Ticked attributes are removed.	勾選的屬性會被移除。
+	Three-Way Color Corrector	三向色彩校正器
+	Tonal Range	色調範圍
+	Shadow Hue	陰影：色相
+	Shadow Balance	陰影：平衡
+	Shadow Level	陰影：位準
+	Shadow Softness	陰影：柔和度
+	Midtone Hue	中間調：色相
+	Midtone Balance	中間調：平衡
+	Midtone Level	中間調：位準
+	Highlight Hue	亮部：色相
+	Highlight Balance	亮部：平衡
+	Highlight Level	亮部：位準
+	Highlight Softness	亮部：柔和度
+	Maintain Audio Pitch	維持音訊音高
 	Licences waiting for acceptance	等待接受的授權
 	These details come from the download request. CFA4 has not verified them.	這些資訊來自下載要求，CFA4 尚未查證。
 	I accept	我接受

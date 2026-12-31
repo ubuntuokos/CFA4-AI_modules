@@ -105,9 +105,11 @@ def channel_map(fmt_name: str, channels: int) -> list[list[int]]:
     return [list(range(n))]
 
 
-def finish(command: str, params: dict[str, Any]) -> dict[str, Any]:
+def finish(command: str, params: dict[str, Any], info: dict[str, Any] | None = None) -> dict[str, Any]:
     """The parameters sent on OK (dialog-only fields dropped, as egui's ``finish``)."""
     p = dict(params)
+    if command == "clip.speedDuration" and info is not None and p.get("maintainPitch") == info.get("maintainPitch"):
+        p.pop("maintainPitch", None)  # untouched: a mixed selection keeps each clip's own setting
     if command == "file.newOfflineFile" and p.get("name") == "":
         p.pop("name", None)
     elif command == "clip.modifyTimecode" and p.get("reset") is True or command == "clip.frameHoldOptions" and p.get("holdOn") not in ("sourceTimecode", "sequenceTime"):
@@ -288,6 +290,11 @@ class ClipDialog(QDialog):
     # ----- the dialogs -----
     def _attributes(self) -> None:
         v, a = self.info.get("video") is not False, self.info.get("audio") is not False
+        if self.command == "edit.removeAttributes":
+            # a ticked box means "remove" (upstream #4003)
+            hint = QLabel(tr("Ticked attributes are removed."), self)
+            hint.setObjectName(f"{self.pre}.hint")
+            self.body_lay.addWidget(hint)
         self._heading(N_("Video Attributes"))
         for k, label in INTRINSIC_VIDEO:
             self.check(k, label, v)
@@ -508,6 +515,7 @@ class ClipDialog(QDialog):
         row.addWidget(self.duration)
         row.addStretch(1)
         self.check("reverse", N_("Reverse Speed"))
+        self.check("maintainPitch", N_("Maintain Audio Pitch"))
         self.check("ripple", N_("Ripple Edit, Shifting Trailing Clips"))
         self._heading(N_("Time Interpolation"))
         self.radios("interpolation", INTERPOLATION)
@@ -529,7 +537,7 @@ class ClipDialog(QDialog):
 
     # ----- OK -----
     def apply(self) -> None:
-        params = finish(self.command, self.params)
+        params = finish(self.command, self.params, self.info)
         self.sent.append(params)
         self.ok.setEnabled(False)
 

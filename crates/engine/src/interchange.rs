@@ -5,7 +5,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use cfa4_interchange::{ExportOptions, Format, ImportOptions};
-use cfa4_project::{ItemId, ItemKind, MediaRef};
+use cfa4_project::{BinId, ItemId, ItemKind, MediaRef};
 
 use crate::{EngineError, Result, Session};
 
@@ -53,8 +53,10 @@ fn write_embedded_audio(s: &Session, path: &str, wav: &[u8]) -> Result<String> {
 }
 
 /// Import a document: merge its bins, media and sequences into the project (one undo step), then
-/// link each media file that exists on disk. Returns the new sequences.
-pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format) -> Result<Value> {
+/// link each media file that exists on disk. Returns the new sequences. The document's items go
+/// into `bin` (the Project panel's current bin, as for media files); the root when it is `None`
+/// or no longer exists.
+pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, bin: Option<BinId>) -> Result<Value> {
     let p = std::path::Path::new(path);
     let opts = ImportOptions {
         base_dir: p.parent().map(|d| d.to_string_lossy().to_string()),
@@ -89,7 +91,7 @@ pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format) -> Resu
     let before: std::collections::HashSet<ItemId> = s.project.items.keys().copied().collect();
     let name = opts.name.clone().unwrap_or_else(|| format.name().to_string());
     let (seqs, sized) = s.edit(&format!("Import {name}"), |proj, _| {
-        let (seqs, sized) = cfa4_interchange::merge_into_sized(proj, fragment, None);
+        let (seqs, sized) = cfa4_interchange::merge_into_sized(proj, fragment, bin);
         // A document that sets only some Motion parameters leaves the others at their "auto"
         // (NaN) defaults. Resolve them as placing a clip does, for every format. A media file's
         // picture size is only what the document says so far (an EDL says nothing: the importer

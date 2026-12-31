@@ -5312,6 +5312,21 @@ skills.error	SKILL_UNKNOWN_ID	У регистру нема скила са ти�
 	shared system memory: {total} GB	дељена системска меморија: {total} GB
 	No device could be detected.	Није откривен ниједан уређај.
 	Some hardware could not be read: the list may be incomplete.	Део хардвера није могао да се очита: списак је можда непотпун.
+	Ticked attributes are removed.	Означени атрибути се уклањају.
+	Three-Way Color Corrector	Тросмерни коректор боја
+	Tonal Range	Тонски опсег
+	Shadow Hue	Сенке: Нијанса
+	Shadow Balance	Сенке: Баланс
+	Shadow Level	Сенке: Ниво
+	Shadow Softness	Сенке: Мекоћа
+	Midtone Hue	Средњи тонови: Нијанса
+	Midtone Balance	Средњи тонови: Баланс
+	Midtone Level	Средњи тонови: Ниво
+	Highlight Hue	Светли тонови: Нијанса
+	Highlight Balance	Светли тонови: Баланс
+	Highlight Level	Светли тонови: Ниво
+	Highlight Softness	Светли тонови: Мекоћа
+	Maintain Audio Pitch	Задржи висину тона
 	Licences waiting for acceptance	Лиценце које чекају прихватање
 	These details come from the download request. CFA4 has not verified them.	Ови подаци потичу из захтева за преузимање. CFA4 их није проверио.
 	I accept	Прихватам

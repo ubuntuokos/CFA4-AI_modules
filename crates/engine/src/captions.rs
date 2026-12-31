@@ -110,10 +110,11 @@ pub fn detect(path: &str, bytes: &[u8]) -> Option<Format> {
 }
 
 /// Import a caption file as a new caption track in the active sequence (a new sequence is made
-/// when none is open), snapped to the sequence's frames. One undo step.
-pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, name: Option<&str>) -> Result<Value> {
+/// when none is open), snapped to the sequence's frames. The track's language is `language`, else
+/// the file's (TTML `xml:lang`), else `en`. One undo step.
+pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, name: Option<&str>, language: Option<&str>) -> Result<Value> {
     let doc = cfa4_captions::parse(bytes, format).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    import_document(s, path, doc, format.name(), format.track_format(), format == Format::Scc, name)
+    import_document(s, path, doc, format.name(), format.track_format(), format == Format::Scc, name, language)
 }
 
 /// Bytes of a timed text document read from an MXF file, at most this many.
@@ -365,7 +366,7 @@ fn import_reel(s: &mut Session, path: &str, td: TimedTextDoc, name: Option<&str>
     let TimedTextDoc { doc, format, images, intrinsic_resolution, .. } = td;
     let stem = std::path::Path::new(path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Subtitles".into());
     let mut report = if !doc.cues.is_empty() || images.is_empty() {
-        import_document(s, path, doc, format, CaptionFormat::Subtitle, false, name)?
+        import_document(s, path, doc, format, CaptionFormat::Subtitle, false, name, None)?
     } else {
         let seq = target_sequence(s, &stem)?;
         json!({"format": format, "sequence": seq.0, "captions": 0, "warnings": doc.warnings})
@@ -584,7 +585,7 @@ pub fn import_anc_captions(s: &mut Session, path: &str) -> Option<Result<Vec<Val
             // the file's warnings go with its first track
             let doc = Document { cues: ch.cues, warnings: std::mem::take(&mut warnings), ..Default::default() };
             let format = if ch.cea708 { CaptionFormat::Cea708 } else { CaptionFormat::Cea608 };
-            match import_document(s, path, doc, "MXF ANC captions", format, false, Some(&format!("{stem} ({})", ch.name))) {
+            match import_document(s, path, doc, "MXF ANC captions", format, false, Some(&format!("{stem} ({})", ch.name)), None) {
                 Ok(r) => reports.push(r),
                 Err(e) => return Some(Err(e)),
             }
@@ -602,7 +603,7 @@ pub fn import_anc_captions(s: &mut Session, path: &str) -> Option<Result<Vec<Val
             continue;
         }
         let doc = Document { cues, warnings: std::mem::take(&mut warnings), ..Default::default() };
-        match import_document(s, path, doc, "MXF line 21 captions", CaptionFormat::Cea608, false, Some(&format!("{stem} ({name})"))) {
+        match import_document(s, path, doc, "MXF line 21 captions", CaptionFormat::Cea608, false, Some(&format!("{stem} ({name})")), None) {
             Ok(r) => reports.push(r),
             Err(e) => return Some(Err(e)),
         }
@@ -664,6 +665,7 @@ fn import_document(
     track_format: CaptionFormat,
     black_background: bool,
     name: Option<&str>,
+    language: Option<&str>,
 ) -> Result<Value> {
     let stem = std::path::Path::new(path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Captions".into());
     let track_name = name.map(str::to_string).unwrap_or_else(|| stem.clone());
@@ -672,7 +674,7 @@ fn import_document(
     doc.snap_to_frames(rate);
     let n = doc.cues.len();
     let warnings = doc.warnings.clone();
-    let tid = s.edit(&format!("Import Captions {stem}"), |p, st| {
+    let (tid, language) = s.edit(&format!("Import Captions {stem}"), |p, st| {
         let tid = TrackId(p.alloc_id());
         let mut next = p.next_id;
         let mut alloc = || {
@@ -681,6 +683,10 @@ fn import_document(
             v
         };
         let mut track = cfa4_captions::track_from_document(&doc, tid, &track_name, track_format, &mut alloc);
+        if let Some(language) = language {
+            track.language = language.to_string();
+        }
+        let language = track.language.clone();
         if black_background {
             track.style.background_color = [0, 0, 0, 255];
         }
@@ -689,9 +695,9 @@ fn import_document(
         q.caption_tracks.insert(0, track);
         q.check().map_err(EngineError::Other)?;
         st.caption_selection.clear();
-        Ok(tid)
+        Ok((tid, language))
     })?;
-    Ok(json!({"format": format_name, "sequence": seq_id.0, "track": tid.0, "captions": n, "warnings": warnings}))
+    Ok(json!({"format": format_name, "sequence": seq_id.0, "track": tid.0, "language": language, "captions": n, "warnings": warnings}))
 }
 
 /// Delete captions (Clear / Ripple Delete with captions selected).
@@ -1134,12 +1140,12 @@ pub fn commands() -> Vec<CommandSpec> {
         spec("captions.previous", "Go to Previous Caption Segment", &["Sequence", "Captions"], Some("Cmd+Alt+Up"), "{}", has_captions, |s, _| step(s, false)),
         spec("captions.showAll", "Show All Caption Tracks", &["Sequence", "Captions"], None, "{}", has_caption_track, |s, _| show_all(s, true)),
         spec("captions.hideAll", "Hide All Caption Tracks", &["Sequence", "Captions"], None, "{}", has_caption_track, |s, _| show_all(s, false)),
-        spec("captions.import", "Import Captions…", &[], None, r#"{"path":str,"name":str?}"#, always, |s, p| {
+        spec("captions.import", "Import Captions…", &[], None, r#"{"path":str,"name":str?,"language":str?}"#, always, |s, p| {
             let path = str_p(p, "path").ok_or_else(|| bad("captions.import", "need `path`"))?.to_string();
             let bytes = s.services.read_file(&path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
             let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
             let format = cfa4_captions::detect(&bytes, ext.as_deref()).ok_or_else(|| EngineError::Other(format!("{path}: not a caption file")))?;
-            import(s, &path, &bytes, format, str_p(p, "name"))
+            import(s, &path, &bytes, format, str_p(p, "name"), str_p(p, "language"))
         }),
         spec(
             "captions.export",

@@ -243,6 +243,7 @@ fn freeform_stacks_and_arrangements() {
     let x0 = project_panel::parse_pos(s.project.item(ids[0]).unwrap().metadata.get(FREEFORM_POS).unwrap()).unwrap().0;
     assert_eq!(x0, 400.0);
     assert!(s.execute("project.freeform.restoreArrangement", json!({"name": "Nope", "bin": bin})).is_err());
+    assert!(s.execute("project.freeform.saveArrangement", json!({"name": "Rough", "bin": 999_999})).is_err(), "an unknown bin is refused");
     s.execute("project.freeform.deleteArrangement", json!({"name": "Rough", "bin": bin})).unwrap();
     assert_eq!(s.execute("project.freeform.arrangements", json!({"bin": bin})).unwrap()["arrangements"], json!([]));
 }
