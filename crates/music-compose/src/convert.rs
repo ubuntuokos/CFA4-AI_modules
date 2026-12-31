@@ -60,6 +60,10 @@ fn decode(source: &Path, name: &str) -> Result<Decoded, MusicError> {
 pub fn loudness(source: &Path, name: &str) -> Result<Value, MusicError> {
     let Decoded { audio, rate, channels, frames } = decode(source, name)?;
     let mut meter = LoudnessMeter::new(f64::from(rate), usize::from(channels));
+    // Four channels are read as quad (L R Ls Rs): the meter's defaults do not weigh its surrounds.
+    if channels == 4 {
+        meter.set_channel_weights(&[1.0, 1.0, 1.41, 1.41]);
+    }
     let mut done = 0usize;
     while done < frames {
         let count = CHUNK.min(frames - done);
@@ -70,10 +74,16 @@ pub fn loudness(source: &Path, name: &str) -> Result<Value, MusicError> {
     }
     let summary = meter.summary();
     let value = |v: f64| if v.is_finite() && v > -120.0 { json!(v) } else { Value::Null };
+    let integrated = Some(summary.integrated_lufs).filter(|v| v.is_finite() && *v > -70.0);
     Ok(json!({
         "integratedLufs": value(summary.integrated_lufs),
         "truePeakDbtp": value(summary.true_peak_dbtp),
-        "loudnessRangeLu": if summary.loudness_range_lu.is_finite() { json!(summary.loudness_range_lu) } else { Value::Null },
+        // A range needs a 3 s window that was not gated out; the meter says 0 when it has none.
+        "loudnessRangeLu": if frames >= (rate as usize).saturating_mul(3) && integrated.is_some() {
+            json!(summary.loudness_range_lu)
+        } else {
+            Value::Null
+        },
     }))
 }
 
