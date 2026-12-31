@@ -40,11 +40,16 @@ pub enum ProcessKind {
     /// `cfa4-provider-host` (CFA4-AG-UI-INTEGRATION-001 F5): talks to the user's local AI servers;
     /// TCP to the configured ports, its private socket directory, no user file, no program start.
     ProviderHost,
+    /// The skill scanner (CFA4-SKILLS-PLAN-001 S3-2, `cfa4-skillscan-launch`): reads the one skill
+    /// folder under review and its own program files, writes only its private work folder, no
+    /// network, starts only the programs it was given. Offline, so an analysis that needs the
+    /// network ends `INCOMPLETE`, never `PASS`.
+    SkillScanner,
 }
 
 impl ProcessKind {
     /// Every kind, in the order of plan IV.2.
-    pub const ALL: [ProcessKind; 13] = [
+    pub const ALL: [ProcessKind; 14] = [
         ProcessKind::QtGui,
         ProcessKind::Engine,
         ProcessKind::MediaHost,
@@ -58,6 +63,7 @@ impl ProcessKind {
         ProcessKind::LlmEngine,
         ProcessKind::ReconEngine,
         ProcessKind::ProviderHost,
+        ProcessKind::SkillScanner,
     ];
 
     /// Stable id (serde name), for `security.status` and logs.
@@ -76,6 +82,7 @@ impl ProcessKind {
             ProcessKind::LlmEngine => "llmEngine",
             ProcessKind::ReconEngine => "reconEngine",
             ProcessKind::ProviderHost => "providerHost",
+            ProcessKind::SkillScanner => "skillScanner",
         }
     }
 
@@ -95,6 +102,7 @@ impl ProcessKind {
             ProcessKind::LlmEngine => "Local language model engine",
             ProcessKind::ReconEngine => "3D reconstruction engine",
             ProcessKind::ProviderHost => "AI provider host",
+            ProcessKind::SkillScanner => "Skill scanner",
         }
     }
 
@@ -340,6 +348,15 @@ impl Profile {
                 // `runtime_dir` is the engine's private socket directory, not `$XDG_RUNTIME_DIR`
                 write.extend(some(&ctx.runtime_dir));
                 (Network::Loopback { ports: ctx.loopback_ports.clone() }, false)
+            }
+            ProcessKind::SkillScanner => {
+                // `model_source` is the skill folder under review (read), `runtime_dir` the scanner's
+                // private work folder (read-write), `helper_exes` the programs it may start (its own
+                // entry script and interpreter); the project, the media and `$HOME` stay closed
+                read.extend(some(&ctx.model_source));
+                write.extend(some(&ctx.runtime_dir));
+                exec.extend(ctx.helper_exes.iter().cloned());
+                (Network::None, false)
             }
         };
         Profile { kind, read, write, outputs, exec, network, devices, gpu }

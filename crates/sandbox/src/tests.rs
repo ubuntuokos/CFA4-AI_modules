@@ -254,3 +254,23 @@ fn the_provider_host_gets_its_ports_and_its_socket_directory_only() {
     assert_eq!(p.write, vec![std::path::PathBuf::from("/run/cfa4-provider")]);
     assert!(p.read.is_empty() && p.outputs.is_empty() && p.exec.is_empty() && p.devices.is_empty() && !p.gpu);
 }
+
+#[test]
+fn the_skill_scanner_reads_one_skill_writes_its_work_folder_and_has_no_network() {
+    let ctx = Context {
+        model_source: Some("/home/u/.local/share/cfa4/skills/abc/source".into()),
+        runtime_dir: Some("/tmp/skillqa-scan-x".into()),
+        helper_exes: vec!["/home/u/.local/share/cfa4/tools/skillspector/2.13.7/venv/bin/skillspector".into()],
+        project_dirs: vec!["/home/u/p".into()],
+        media: vec!["/media/rushes".into()],
+        ..Context::default()
+    };
+    let p = Profile::for_process(ProcessKind::SkillScanner, &ctx);
+    assert_eq!(p.network, Network::None);
+    assert_eq!(p.read, vec![std::path::PathBuf::from("/home/u/.local/share/cfa4/skills/abc/source")]);
+    assert_eq!(p.write, vec![std::path::PathBuf::from("/tmp/skillqa-scan-x")]);
+    assert_eq!(p.exec, ctx.helper_exes);
+    assert!(!p.covers(std::path::Path::new("/home/u/p")) && !p.covers(std::path::Path::new("/media/rushes")), "no project, no media");
+    assert!(p.outputs.is_empty() && p.devices.is_empty() && !p.gpu);
+    assert_eq!(ProcessKind::from_id("skillScanner"), Some(ProcessKind::SkillScanner));
+}

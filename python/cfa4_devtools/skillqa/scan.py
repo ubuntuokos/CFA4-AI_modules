@@ -5,6 +5,11 @@ Rules (plan 6a.3): filtered environment, time and output limits, strict JSON che
 --fail-on-incomplete``. A missing, partial or failed scan is ``incomplete`` and can never lead to PASS or WARN.
 The skill is only read by the scanner; it is never run here. The online OSV check is not requested here
 (D-Q7): offline or partial results are reported as ``partial``.
+
+Confinement (CFA4-SKILLS-PLAN-001 S3-2): the scanner starts only through ``cfa4-skillscan-launch``
+(``ProcessKind::SkillScanner``: reads the one skill folder and its own program files, writes only its work
+folder, no network). Without the launcher the scanner is not started at all: the result is ``none``/incomplete
+(``SCAN_UNCONFINED``), never PASS. A launcher that cannot confine (kernel without Landlock) ends the same way.
 """
 from __future__ import annotations
 
@@ -25,6 +30,8 @@ DEFAULT_TIMEOUT_S = 300.0
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 MAX_FINDINGS = 2000
 MAX_TEXT = 2000
+LAUNCHER_NAME = "cfa4-skillscan-launch"
+MAX_LAUNCHER_MESSAGE = 4096
 ENV_ALLOW = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "CFA4_SKILLSPECTOR_HOME")
 SEVERITY_MAP = {
     "critical": "CRITICAL",
@@ -71,6 +78,16 @@ def tool_home() -> Path:
         return Path(override)
     data = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
     return Path(data) / "cfa4" / "tools"
+
+
+def find_launcher() -> Path | None:
+    """The confining launcher: ``CFA4_SKILLSCAN_LAUNCHER``, else beside the packaged programs, else a built checkout."""
+    candidates = []
+    override = os.environ.get("CFA4_SKILLSCAN_LAUNCHER")
+    if override:
+        candidates.append(Path(override))
+    candidates += [_ROOT / "bin" / LAUNCHER_NAME, _ROOT / "target" / "release" / LAUNCHER_NAME]
+    return next((c for c in candidates if c.is_file() and os.access(c, os.X_OK)), None)
 
 
 def find_scanner() -> Path:
@@ -164,22 +181,59 @@ def parse_report(raw: bytes) -> ScanResult:
     )
 
 
-def run_scan(skill_dir: Path, *, scanner: Path | None = None, timeout_s: float = DEFAULT_TIMEOUT_S, max_output: int = MAX_OUTPUT_BYTES) -> ScanResult:
+def _unconfined() -> ScanResult:
+    return ScanResult({"name": SCANNER_NAME, "version": SCANNER_VERSION}, "none", True, [], ["SCAN_UNCONFINED"])
+
+
+def _confined_argv(launcher: Path, cli: Path, skill_dir: Path, work: Path, scan_args: list[str]) -> list[str]:
+    """The launcher's command line: the skill folder and the scanner's own files readable, only its interpreter startable."""
+    home = cli.parent.parent  # <tool home>/skillspector/<version>/venv
+    interpreters = {str(cli.parent), str(cli.resolve())}
+    for name in ("python", "python3"):
+        candidate = cli.parent / name
+        if candidate.exists():
+            interpreters.update({str(candidate), str(candidate.resolve())})
+    argv = [str(launcher), "--read", str(skill_dir.resolve()), "--read", str(home.parent)]
+    for path in sorted(interpreters):
+        argv += ["--exec", path]
+    return argv + ["--work", str(work), "--", str(cli), *scan_args]
+
+
+def run_scan(
+    skill_dir: Path,
+    *,
+    scanner: Path | None = None,
+    timeout_s: float = DEFAULT_TIMEOUT_S,
+    max_output: int = MAX_OUTPUT_BYTES,
+    launcher: Path | None = None,
+    confine: bool = True,
+) -> ScanResult:
+    """Scan one skill folder. ``confine=False`` is for tests with a fake scanner only: the product never passes it."""
     cli = scanner or find_scanner()
+    if confine:
+        launcher = launcher or find_launcher()
+        if launcher is None:
+            return _unconfined()  # never start the scanner outside its sandbox
     with tempfile.TemporaryDirectory(prefix="skillqa-scan-") as tmp:
         os.chmod(tmp, 0o700)
         report = Path(tmp) / "report.json"
-        argv = [str(cli), "scan", str(skill_dir), "--no-llm", "--fail-on-incomplete", "--format", "json", "--output", str(report)]
+        launcher_out = Path(tmp) / "launcher.out"
+        scan_args = ["scan", str(skill_dir), "--no-llm", "--fail-on-incomplete", "--format", "json", "--output", str(report)]
+        if confine and launcher is not None:
+            argv = _confined_argv(launcher, cli, skill_dir, Path(tmp), scan_args)
+        else:
+            argv = [str(cli), *scan_args]
         try:
-            proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
-                argv,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                env=_clean_env(),
-                cwd=tmp,
-                start_new_session=True,
-            )
+            with open(launcher_out, "wb") as out:
+                proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+                    argv,
+                    stdin=subprocess.DEVNULL,
+                    stdout=out,
+                    stderr=subprocess.DEVNULL,
+                    env=_clean_env(),
+                    cwd=tmp,
+                    start_new_session=True,
+                )
         except OSError as exc:
             raise SkillQaError(SCANNER_MISSING, f"cannot start the scanner: {exc.strerror}") from exc
         try:
@@ -194,6 +248,8 @@ def run_scan(skill_dir: Path, *, scanner: Path | None = None, timeout_s: float =
         try:
             size = report.stat().st_size
         except OSError:
+            if confine and proc.returncode == 2 and launcher_out.read_bytes()[:MAX_LAUNCHER_MESSAGE].startswith(b'{"ok":false'):
+                return _unconfined()  # the launcher could not confine the scanner: nothing ran
             # --fail-on-incomplete exits non-zero without a report when nothing could be analysed
             return ScanResult({"name": SCANNER_NAME, "version": SCANNER_VERSION}, "none", True, [], ["SCAN_NO_REPORT"])
         if size > max_output:
