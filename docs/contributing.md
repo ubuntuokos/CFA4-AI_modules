@@ -1,5 +1,7 @@
 # Contributing
 
+> **2026-12-24: the egui frontend (`crates/ui-egui`, `apps/cfa4`, `vendor/cfa4-libs/ui`) was removed.** Mentions of egui, `cfa4-ui-egui`, `cargo xtask bench` / `bench-playback` and the egui UI tests below are historical; the Qt 6 GUI (`python/cfa4_qt/`, [qt-gui.md](qt-gui.md)) is the frontend. See [qt-parity.md](qt-parity.md).
+
 Read [AGENTS.md](../AGENTS.md) first. Its rules on assets, clean-room code and licences are
 absolute and override everything here. Then read [architecture.md](architecture.md) and the README
 of the crate you will change.
@@ -114,10 +116,9 @@ Every commit must pass all of these:
 | Assets | `cargo xtask assets` |
 | All of the above except tests | `cargo xtask ci` (run the tests separately) |
 
-These are the commands CI runs. The vendored `cfa4-ui` has its own test job
-(`scripts/dev/test-vendored-ui.sh`).
+These are the commands CI runs.
 
-`cargo xtask wasm` (checks every L0–L4 crate and `cfa4-ui-egui` for `wasm32-unknown-unknown`) is opt-in legacy, not a gate: WASM is not a CFA4 target.
+`cargo xtask wasm` (checks every L0–L4 crate for `wasm32-unknown-unknown`) is opt-in legacy, not a gate: WASM is not a CFA4 target.
 
 Run them with `CFA4_FONTS_DIR` set too when you change font code ([extra-fonts](#building-with-extra-fonts)).
 

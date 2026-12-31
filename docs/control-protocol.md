@@ -1,5 +1,7 @@
 # Control protocol & MCP
 
+> **2026-12-24: the egui frontend (`crates/ui-egui`, `apps/cfa4`, `vendor/cfa4-libs/ui`) was removed.** Mentions of egui, `cfa4-ui-egui`, `cargo xtask bench` / `bench-playback` and the egui UI tests below are historical; the Qt 6 GUI (`python/cfa4_qt/`, [qt-gui.md](qt-gui.md)) is the frontend. See [qt-parity.md](qt-parity.md).
+
 ## Desktop control channel
 `cfa4 --control 9876` (or `CFA4_CONTROL_PORT`) listens on `127.0.0.1:<port>` (loopback only).
 The listener requires `CFA4_CONTROL_TOKEN`: 64 random hex characters shared with authorized

@@ -146,15 +146,11 @@ is traced or derived from Adobe artwork.
 
 | Asset | Where |
 |---|---|
-| UI icons (tools, transport, panels, header) | `crates/ui-egui/src/icons.rs`: vector paths on a 16×16 grid |
-| Source and Program range braces and trim hover cues | `crates/ui-egui/src/panels/monitor.rs` and `source_range.rs`: original generic vector shapes by upstream contributors, MIT OR Apache-2.0; no third-party artwork |
-| Align / distribute / paragraph-alignment glyphs in the graphics panel | `crates/ui-egui/src/panels/graphics.rs` (`align_glyph`): bars and lines drawn with the egui painter |
 | Demo footage (ocean sunset, aurora, city night, dunes, forest, plasma), bars and tone, counting leader, colour matte | `crates/media/src/generators.rs` |
 | Built-in graphics templates (Lower Third – Slab / Rule, Ticker – Crawl, Title – Centered / Boxed, End Credits – Roll, Callout – Pointer / Tag) and their placeholder text | `crates/project/src/gtemplate.rs` (`builtin_templates`): original designs defined in code with the bundled Inter font; thumbnails are rendered at runtime, no template, image or font files |
 | Built-in credits templates (Classic Roll, Cards and Roll, News Crawl, Cast Portraits) and their sample sheets | `crates/credits/src/template.rs` (`builtin_templates`): original styles and placeholder rows defined in code by CFA4 contributors, MIT OR Apache-2.0 (owner's decision for built-in templates); no template, image or font files |
 | Lumetri "Look" presets (Teal & Orange, Warm Film, …) | `crates/render/src/effects.rs` (`apply_look`): procedural colour transforms, not LUT files |
 | Lumetri Presets (Effects panel: Cinematic, Film Emulation, Monochrome, Technical) and their preview picture | `crates/render/src/lumetri_presets.rs`: Lumetri parameter values chosen by contributors, descriptive names, and a procedural preview picture (dusk sky, ridges, lake, grey ramp, colour chips) |
-| Colour palette and layout metrics | `crates/ui-egui/src/theme.rs`: colour values and sizes only; no artwork |
 | Qt GUI icons and glyphs: tools and transport icons, track-header padlock, eye, speaker and sync marks, Effects panel fx / transition / preset glyphs, align glyphs, Lumetri wheels and curves, Essential Sound and Effect Controls drawings | `python/cfa4_qt/panels/`: `tools.py`, `transport.py`, `timeline.py`, `effects.py`, `essential_graphics.py`, `lumetri.py`, `essential_sound.py`, `effect_controls.py`: original shapes drawn with QPainter by CFA4 contributors, GPL-3.0-or-later; no image files, no third-party artwork |
 
 ## Optional build input: extra-fonts

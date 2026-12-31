@@ -315,7 +315,6 @@ const NOT_CODECS: &[&str] = &[
     "time",
     "tts",
     "tts-text",
-    "ui-egui",
     "pmem",
     "screenplay",
     "music-compose",

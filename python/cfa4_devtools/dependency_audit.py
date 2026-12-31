@@ -18,7 +18,6 @@ UPSTREAM = "https://github.com/storytold/craft-libs"
 APPROVED_GIT: dict[str, str] = {}
 VENDORED = {
     "cfa4-docpath": "vendor/cfa4-libs/docpath",
-    "cfa4-ui": "vendor/cfa4-libs/ui",
     # the FFmpeg bindings of cfa4-ffmpeg (ADR 0005), scripts/dev/vendor_ffmpeg_bindings.py
     "rusty_ffmpeg": "vendor/ffmpeg-bindings/rusty_ffmpeg",
     "rsmpeg": "vendor/ffmpeg-bindings/rsmpeg",

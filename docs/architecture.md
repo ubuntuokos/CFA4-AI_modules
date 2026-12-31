@@ -1,9 +1,11 @@
 # Architecture
 
+> **2026-12-24: the egui frontend (`crates/ui-egui`, `apps/cfa4`, `vendor/cfa4-libs/ui`) was removed.** Mentions of egui, `cfa4-ui-egui`, `cargo xtask bench` / `bench-playback` and the egui UI tests below are historical; the Qt 6 GUI (`python/cfa4_qt/`, [qt-gui.md](qt-gui.md)) is the frontend. See [qt-parity.md](qt-parity.md).
+
 > **Last reviewed:** 2026-10-27 · **Last updated:** 2026-10-27 · **Change:** minor (Ubuntu 26.04 only: VideoToolbox, Media Foundation and the macOS menu removed) · **Target:** Adobe Premiere Pro 2026 (26.5.2)
 
 CFA4 is a Cargo workspace of small crates with strictly enforced layering. The engine is
-headless: every feature can be reached without a window, and the egui UI is one client among the
+headless: every feature can be reached without a window, and the Qt GUI is one client among the
 CLI, the JSON control channel and the MCP server.
 
 Design principles:
@@ -24,8 +26,8 @@ Design principles:
 ## 1. Layers
 
 ```text
- L6  apps/cfa4 · apps/cfa4-cli · apps/cfa4-studio-host · apps/cfa4-fetch
- L5  ui-egui · automation · store (cfa4-store) · tcsync-io · surface · surface-adapters · platform · gstreamer (cfa4-gstreamer, optional) · ffmpeg (cfa4-ffmpeg, optional) · obs (cfa4-obs)
+ L6  apps/cfa4-cli · apps/cfa4-studio-host · apps/cfa4-fetch
+ L5  automation · store (cfa4-store) · tcsync-io · surface · surface-adapters · platform · gstreamer (cfa4-gstreamer, optional) · ffmpeg (cfa4-ffmpeg, optional) · obs (cfa4-obs)
  L4  engine · audio-runtime-worker · recon
  L3  render · gpu · export · speech-worker · piper-worker · llm-worker · audiocpp-adapter · audio-pipeline · golden (test-only)
  L2  edit · objtrack · codecs · interchange · captions · credits · speech · tts · tts-text · piper · conlang · workforce · spatial-model · pmem · spatial · agent-ui
@@ -181,7 +183,6 @@ Crates are named `cfa4-<dir>` (`crates/time` is `cfa4-time`); new CFA4 crates ar
 | `smart-edit` | L3 | `cfa4-smart-edit`: Smart Cut / Smart Render planning: media capability registry (WP-01), later GOP index and render plans; decides, never executes ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-SMART-CUT-RENDER-R1.md), [baseline](audit/smart-edit-baseline.md), [README](../crates/smart-edit/README.md)) |
 | `pmem` | L2 | `cfa4-pmem`: project memory core (CFA4-AGENTIC-INTELLIGENCE-001 chapter 6): project identity, the `ProjectContext` every memory operation needs, record states and who may change them, approved copy-only transfer between projects; pure logic, no database (the `pmem` schema belongs to `cfa4-store`) ([README](../crates/pmem/README.md)) |
 | `engine` | L4 | `Session`, command registry, undo history, media pool, jobs, interchange glue |
-| `ui-egui` | L5 | the egui frontend: docking, panels, timeline, monitors, playback, control-channel handlers |
 | `gstreamer` | L5 | `cfa4-gstreamer`: optional GStreamer backend (feature `gstreamer`): installation probe with plugin licences, media discovery; supplements the Rust engine ([ADR 0002](adr/ADR-0002-gstreamer-backend.md), [README](../crates/gstreamer/README.md)) |
 | `ffmpeg` | L5 | `cfa4-ffmpeg`: FFmpeg (≥ `MIN_VERSION`, from `packaging/ffmpeg-version.env`; GPL-3 build) supplementary backend (feature `ffmpeg`): probe with licence and restricted-codec check, native-bit-depth decoding of what the engine cannot read yet, first fallback before GStreamer, `ffmpeg` route ([ADR 0005](adr/ADR-0005-media-backends.md), [README](../crates/ffmpeg/README.md)) |
 | `obs` | L5 | `cfa4-obs`: live studio core (CFA4-LIVE-STUDIO-001 S0–S1): the `StudioBackend` trait, scenes of still and moving layers (frame-ring feeds of a playing video and of the live graphics program), the libobs 33.0.1 binding (loaded at run time; `unsafe` only in `libobs::sys`, ADR 0001 addendum 2026-11-07; scenes of a CFA4 picture source registered from Rust), the pure-Rust software backend (the fallback and the reference compositor of a scene's layers), the shared-memory frame ring and the supervisor of `cfa4-studio-host` ([plan](https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-LIVE-STUDIO-001.md), [README](../crates/obs/README.md)) |
