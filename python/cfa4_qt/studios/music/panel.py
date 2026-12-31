@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 
 from ...i18n import tr
 from . import program
+from .generate import GenerateDialog
 from .timeline import place_on_timeline
 
 SUFFIX = ".cfamusic"
@@ -109,6 +110,9 @@ class MusicPanel(QWidget):
         self.video_button = self._button("music.video", "Add to Video…", self._choose_video)
         self.loudness_button = self._button("music.loudness", "Check Loudness", self.check_loudness)
 
+        self.generate_button = self._button("music.generate", "Generate", self._choose_generate)
+        self.generate_button.setText(f"{tr('Generate')}…")
+
         top = QHBoxLayout()
         top.addWidget(self.new_button)
         top.addWidget(self.open_button)
@@ -128,6 +132,7 @@ class MusicPanel(QWidget):
         layout.addWidget(self.name)
         layout.addLayout(form)
         layout.addWidget(self.save_button)
+        layout.addWidget(self.generate_button)
         layout.addWidget(self.assets)
         layout.addLayout(files)
         self.assets.currentRowChanged.connect(lambda _row: self._enable())
@@ -147,7 +152,7 @@ class MusicPanel(QWidget):
         opened = ready and self.path is not None
         self.new_button.setEnabled(ready)
         self.open_button.setEnabled(ready)
-        for widget in (self.version, self.save_button, self.import_button):
+        for widget in (self.version, self.save_button, self.import_button, self.generate_button):
             widget.setEnabled(opened)
         item = self.assets.currentItem()
         self.export_button.setEnabled(opened and item is not None)
@@ -277,6 +282,30 @@ class MusicPanel(QWidget):
         )
         self._enable()
 
+    def _choose_generate(self) -> None:
+        if self.path is None or self.busy:
+            return
+        dialog = GenerateDialog(self, QSettings("CFA4", "CFA4-Qt"))
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.generate(
+                dialog.prompt.toPlainText(), dialog.seconds.value(), dialog.model.text(), dialog.library.text()
+            )
+
+    def generate(self, prompt: str, seconds: int, model: str, library: str) -> None:
+        """A new version with a generated sound, made from the current version by
+        ``cfa4-music-generate``. It can take minutes; nothing is overwritten."""
+        if self.path is None:
+            return
+        worker = program.locate(program.WORKER)
+        if worker is None:
+            self.host.log(f"{tr('The music program is not installed:')} {program.WORKER}", error=True)
+            return
+        args = ["--worker", str(worker.resolve()), "--model", str(Path(model.strip()).expanduser().resolve())]
+        args += ["--library", str(Path(library.strip()).expanduser().resolve()), str(self.path)]
+        self.host.log(f"{tr('Generate')}…")
+        data = {"prompt": prompt, "durationSeconds": seconds}
+        self._run(self.path, args, json.dumps(data), name=program.GENERATE)
+
     def export_file(self, target: Path, form: str | None = None, then: Callable[[], None] | None = None) -> None:
         """The stored file unchanged, or (``form``) converted to 24 bit ``wav`` or ``flac``."""
         item = self.assets.currentItem()
@@ -286,7 +315,14 @@ class MusicPanel(QWidget):
         convert = ["--format", form] if form else []
         self._run(self.path, ["export", "--asset", asset, *convert, str(self.path), str(target)], then=then)
 
-    def _run(self, path: Path, args: list[str], stdin: str = "", then: Callable[[], None] | None = None) -> None:
+    def _run(
+        self,
+        path: Path,
+        args: list[str],
+        stdin: str = "",
+        then: Callable[[], None] | None = None,
+        name: str = program.NAME,
+    ) -> None:
         if self.busy:
             return
         self.busy = True
@@ -306,7 +342,7 @@ class MusicPanel(QWidget):
             self.host.log(message, error=True)
             self._enable()
 
-        program.run(self, args, stdin, done, failed)
+        program.run(self, args, stdin, done, failed, name)
 
     def _show(self, project: dict[str, Any]) -> None:
         self.project = project

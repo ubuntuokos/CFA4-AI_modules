@@ -123,3 +123,23 @@ def test_a_refused_file_is_reported_and_nothing_opens(app: QApplication, tmp_pat
     panel.open_project(bad)
     wait(app, panel)
     assert panel.path is None and host.errors
+
+
+def test_generated_music_becomes_a_new_version(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    generator = program.locate(program.GENERATE)
+    if generator is None or program.locate(program.WORKER) is None:
+        pytest.skip("cfa4-music-generate and the audio worker are not built")
+    mock = tmp_path / "mock-generate"
+    mock.write_text(f'#!/bin/sh\nexec "{generator}" --mock "$@"\n')
+    mock.chmod(0o755)
+    monkeypatch.setenv("CFA4_MUSIC_GENERATE", str(mock))
+    host = Host()
+    panel = MusicPanel(host)
+    panel.create_project(tmp_path / "uj", "Új", "instrumental")
+    wait(app, panel)
+    panel.generate("nyugodt vonósok", 5, str(tmp_path), str(tmp_path / "libaudiocpp.so"))
+    wait(app, panel)
+    assert panel.label.text() == "AI" and panel.assets.count() == 1
+    assert panel.assets.item(0).text() == "generated-1.wav"

@@ -318,6 +318,7 @@ const NOT_CODECS: &[&str] = &[
     "pmem",
     "screenplay",
     "music-compose",
+    "music-generate",
 ];
 
 /// The report: the hardware decoder found, the GStreamer backend, and one row per codec.

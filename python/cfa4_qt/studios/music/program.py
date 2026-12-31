@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Runs ``cfa4-music-compose`` (``crates/music-compose``) without blocking the window."""
+"""Runs the Music Studio programs (``cfa4-music-compose``, ``cfa4-music-generate``) without
+blocking the window."""
 
 from __future__ import annotations
 
@@ -16,33 +17,36 @@ from PySide6.QtCore import QObject, QProcess
 from ...i18n import tr
 
 NAME = "cfa4-music-compose"
+GENERATE = "cfa4-music-generate"
+WORKER = "cfa4-audio-runtime-worker"
+_ENV = {NAME: "CFA4_MUSIC_COMPOSE", GENERATE: "CFA4_MUSIC_GENERATE", WORKER: "CFA4_AUDIO_WORKER"}
 
 Success = Callable[[dict[str, Any]], None]
 Failure = Callable[[str], None]
 
 
-def locate() -> Path | None:
-    """``$CFA4_MUSIC_COMPOSE``, else the checkout's build, else ``PATH``; nothing is downloaded."""
-    chosen = os.environ.get("CFA4_MUSIC_COMPOSE")
+def locate(name: str = NAME) -> Path | None:
+    """The program's environment variable (``$CFA4_MUSIC_COMPOSE``, …), else the checkout's build, else ``PATH``; nothing is downloaded."""
+    chosen = os.environ.get(_ENV[name])
     if chosen:
         return Path(chosen).expanduser()
     parents = Path(__file__).resolve().parents
     if len(parents) > 4:
         for build in ("target/release", "target/debug"):
-            candidate = parents[4] / build / NAME
+            candidate = parents[4] / build / name
             if candidate.is_file():
                 return candidate
-    found = shutil.which(NAME)
+    found = shutil.which(name)
     return Path(found) if found else None
 
 
-def run(parent: QObject, args: list[str], stdin: str, on_reply: Success, on_error: Failure) -> None:
+def run(parent: QObject, args: list[str], stdin: str, on_reply: Success, on_error: Failure, name: str = NAME) -> None:
     """One program run; exactly one of the callbacks is called, later (none if ``parent`` is
     destroyed first). No timeout: a large asset may take long to copy, and the package is only
     replaced once the new one is complete."""
-    program = locate()
+    program = locate(name)
     if program is None:
-        on_error(tr("The music program (cfa4-music-compose) is not installed."))
+        on_error(f"{tr('The music program is not installed:')} {name}")
         return
     process = QProcess(parent)
     done = False
