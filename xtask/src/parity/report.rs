@@ -132,7 +132,7 @@ impl Report {
         let n = self.items.len();
         let area = self.area;
         let (title, column) = match area {
-            Area::Menus | Area::MenusEgui => ("Menu", "Menu"),
+            Area::Menus => ("Menu", "Menu"),
             Area::Commands => ("Command", "Menu"),
             Area::Panels => ("Panel", "Group"),
             Area::Effects => ("Effect", "Folder"),
@@ -147,7 +147,7 @@ impl Report {
             self.out_of_scope.values().sum::<usize>(),
             area.ours(),
             match area {
-                Area::Menus | Area::MenusEgui => "",
+                Area::Menus => "",
                 Area::Panels => " A panel is matched by its title. A panel that is only a placeholder dock, or only listed in the Window menu, is an automatic stub: present, but not the real panel.",
                 Area::Commands => " A bare name with no menu in the reference is matched by label alone; queries are left out.",
                 Area::Effects | Area::Transitions => " A bare name with no folder in the reference is matched by name alone.",

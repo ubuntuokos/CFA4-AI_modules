@@ -123,7 +123,7 @@ pub(super) fn norm(label: &str) -> String {
 /// Why a reference item is not counted, if it isn't.
 pub(super) fn out_of_scope(area: Area, path: &[String]) -> Option<&'static str> {
     match area {
-        Area::Menus | Area::MenusEgui => menu_out_of_scope(path),
+        Area::Menus => menu_out_of_scope(path),
         Area::Commands | Area::Panels => None,
         Area::Effects | Area::Transitions => {
             let top = norm(path.first()?);

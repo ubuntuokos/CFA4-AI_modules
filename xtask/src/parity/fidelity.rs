@@ -23,7 +23,7 @@ pub(super) const FIDELITY_FILE: &str = "xtask/parity/fidelity.json";
 /// Longest note or evidence text (bytes).
 const MAX_TEXT_BYTES: usize = 1024;
 /// The area names an entry may carry.
-const AREAS: [Area; 6] = [Area::Menus, Area::MenusEgui, Area::Commands, Area::Panels, Area::Effects, Area::Transitions];
+const AREAS: [Area; 5] = [Area::Menus, Area::Commands, Area::Panels, Area::Effects, Area::Transitions];
 
 /// How faithful a present item is. `Unrated` is the default: no evidence, no claim.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

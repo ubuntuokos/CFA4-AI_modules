@@ -1,5 +1,7 @@
 # Keyboard parity with Premiere Pro
 
+> **2026-12-24: the egui frontend (`crates/ui-egui`, `apps/cfa4`, `vendor/cfa4-libs/ui`) was removed.** Mentions of egui, `cfa4-ui-egui`, `cargo xtask bench` / `bench-playback` and the egui UI tests below are historical; the Qt 6 GUI (`python/cfa4_qt/`, [qt-gui.md](qt-gui.md)) is the frontend. See [qt-parity.md](qt-parity.md).
+
 CFA4's **Premiere Pro Compatible** shortcut preset (Edit ▸ Keyboard Shortcuts…) follows
 Premiere's default keyboard (macOS). The table lives in `crates/engine/src/shortcut_presets.rs`:
 `PREMIERE` (application-wide keys and a few panel keys) and `PREMIERE_PANEL` (panel-scoped keys

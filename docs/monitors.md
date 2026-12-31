@@ -1,5 +1,7 @@
 # Monitor view options
 
+> **2026-12-24: the egui frontend (`crates/ui-egui`, `apps/cfa4`, `vendor/cfa4-libs/ui`) was removed.** Mentions of egui, `cfa4-ui-egui`, `cargo xtask bench` / `bench-playback` and the egui UI tests below are historical; the Qt 6 GUI (`python/cfa4_qt/`, [qt-gui.md](qt-gui.md)) is the frontend. See [qt-parity.md](qt-parity.md).
+
 The View menu and each monitor's wrench menu set how the Source and Program monitors show their
 picture. It is all UI state (`MonitorView` in `crates/ui-egui/src/state.rs`, serde): agents read
 it with `ui.inspect` (`ui.program`, `ui.source`) and set it with `ui.set {"program": {…}}`, or run

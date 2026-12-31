@@ -1,5 +1,7 @@
 # Contributors in the About window
 
+> **2026-12-24: the egui frontend (`crates/ui-egui`, `apps/cfa4`, `vendor/cfa4-libs/ui`) was removed.** Mentions of egui, `cfa4-ui-egui`, `cargo xtask bench` / `bench-playback` and the egui UI tests below are historical; the Qt 6 GUI (`python/cfa4_qt/`, [qt-gui.md](qt-gui.md)) is the frontend. See [qt-parity.md](qt-parity.md).
+
 **About ▸ Contributors** credits everyone who contributed to CFA4, and **About ▸ Models** credits
 the AI models named in `Co-Authored-By` trailers. This page records the decision.
 

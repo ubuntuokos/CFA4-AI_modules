@@ -2,17 +2,15 @@
 //!
 //! - `layers`: enforces the dependency layering of `docs/architecture.md` §1 (downward-only edges,
 //!   listed same-layer edges, L0 codec crates depend on `bitstream` only, no UI/OS crates below L5).
-//! - `wasm`: `cargo check --target wasm32-unknown-unknown` for every crate in L0–L4 and the egui
-//!   UI.
+//! - `wasm`: `cargo check --target wasm32-unknown-unknown` for every crate in L0–L4.
 //! - `assets`: every asset file (image, icon, font, LUT, audio, video…) has a complete
 //!   `<file>.attribution` sidecar and an entry in `ATTRIBUTION.md` (docs/rules/assets.md §1).
 //! - `fixtures [crate…]`: pre-generate the ffmpeg fixture matrix of the oracle tests (runs each
 //!   crate's ignored `generate_fixtures` test, i.e. the same generators the tests use; the `qc`
 //!   patterns need no ffmpeg) and print
 //!   what was made, reused or skipped.
-//! - `parity [--area menus|commands|panels|effects|transitions|menus-egui|all] [--reference FILE|--committed] [--out FILE] [--min PERCENT] [--min-exact COUNT]`:
-//!   measured parity of the Qt 6 GUI menu bar or panels (the frozen egui menu bar as
-//!   `menus-egui`), of the engine's commands, or of the effects / transitions the Effects panel lists, against a reference list (default: the local `plan/premiere/<area>.json`), presence and
+//! - `parity [--area menus|commands|panels|effects|transitions|all] [--reference FILE|--committed] [--out FILE] [--min PERCENT] [--min-exact COUNT]`:
+//!   measured parity of the Qt 6 GUI menu bar or panels, of the engine's commands, or of the effects / transitions the Effects panel lists, against a reference list (default: the local `plan/premiere/<area>.json`), presence and
 //!   placement reported separately (`parity/`, docs/gaps.md G7); `parity --check-reference` (part of
 //!   `ci`) checks the committed references in `xtask/parity/reference/` against their source docs;
 //!   `parity --ci` adds the thresholds, `--check-ratchet --base REF` forbids lowering them and `--check-checklist`
@@ -233,7 +231,6 @@ const LAYERS: &[(&str, u8)] = &[
     ("gstreamer", 5),
     ("ffmpeg", 5),
     ("obs", 5),
-    ("ui-egui", 5),
     ("automation", 5),
     ("cfa4", 6),
     ("cli", 6),
@@ -429,16 +426,13 @@ fn run(cmd: &mut Command) -> Result<(), String> {
     if st.success() { Ok(()) } else { Err(format!("failed: {cmd:?}")) }
 }
 
-/// Crates above L4 that must also build for the web.
-const WEB_CRATES: &[&str] = &["cfa4-ui-egui"];
-
 fn wasm() -> Result<(), String> {
     let md = metadata()?;
     let mut cmd = Command::new(env!("CARGO"));
     cmd.args(["check", "--target", "wasm32-unknown-unknown"]);
     let mut n = 0;
     for (name, _) in workspace_crates(&md) {
-        if layer_of(&name).is_some_and(|l| l <= 4) || WEB_CRATES.contains(&name.as_str()) {
+        if layer_of(&name).is_some_and(|l| l <= 4) {
             cmd.args(["-p", &name]);
             n += 1;
         }
@@ -539,29 +533,12 @@ fn ci() -> Result<(), String> {
     }
     let cargo = env!("CARGO");
     fmt_check()?;
-    // cfa4-ui retains upstream visual tests, run with isolated test-only dependencies in vendored-ui CI.
-    // It remains a dependency of the main workspace; exclude only its test targets.
-    run(Command::new(cargo).args(["clippy", "--workspace", "--exclude", "cfa4-ui", "--all-targets", "--release", "--", "-D", "warnings"]))?;
+    run(Command::new(cargo).args(["clippy", "--workspace", "--all-targets", "--release", "--", "-D", "warnings"]))?;
     // Full optimized release tests (including FFmpeg oracles) run in the dedicated CI job.
     layers()?;
     assets()?;
     parity::run(&root(), &["--check-reference"])?;
     parity::run(&root(), &["--check-checklist"])
-}
-
-/// The headless playback benchmark (`crates/ui-egui/examples/bench_playback.rs`); extra
-/// arguments go to the benchmark (`cargo xtask bench-playback --scenario stack3 --res full`).
-fn bench_playback() -> Result<(), String> {
-    let extra: Vec<String> = std::env::args().skip(2).collect();
-    run(Command::new(env!("CARGO")).args(["run", "--release", "-p", "cfa4-ui-egui", "--example", "bench_playback", "--"]).args(&extra))
-}
-
-/// The benchmark suite (`crates/ui-egui/examples/bench/`): decode, playback, scrubbing, timeline
-/// UI, export, project save/open and peak memory, written to `target/bench/bench-<label>.{json,md}`
-/// (`cargo xtask bench --sections decode,scrub --repeat 3 --label after`). See docs/performance.md.
-fn bench() -> Result<(), String> {
-    let extra: Vec<String> = std::env::args().skip(2).collect();
-    run(Command::new(env!("CARGO")).args(["run", "--release", "-p", "cfa4-ui-egui", "--example", "bench", "--"]).args(&extra))
 }
 
 /// The external DCP / IMF test oracles (CINECERT WP01-A): asdcplib, Photon, Clairmeta and the
@@ -634,9 +611,7 @@ fn main() -> ExitCode {
         "fmt-check" => fmt_check(),
         "fuzz-targets" => fuzz_targets(),
         "ci" => ci(),
-        "bench" => bench(),
         "cinema-oracles" => cinema_oracles(),
-        "bench-playback" => bench_playback(),
         "version" => {
             let rest: Vec<String> = std::env::args().skip(2).collect();
             version::run(&root(), &rest.iter().map(String::as_str).collect::<Vec<_>>())
@@ -646,7 +621,7 @@ fn main() -> ExitCode {
             parity::run(&root(), &rest.iter().map(String::as_str).collect::<Vec<_>>())
         }
         _ => Err(
-            "usage: cargo xtask <layers|assets|wasm|fuzz-targets|fixtures [crate…]|parity [--area menus|commands|panels|effects|transitions|menus-egui] [--reference FILE] [--out FILE] [--min PERCENT] [--min-exact COUNT]|parity --area all [--committed]|parity --ci|parity --check-reference|parity --check-ratchet --base REF|parity --check-checklist|parity --write-checklist|version [set X.Y.Z]|ci|bench [args]|bench-playback [args]|cinema-oracles [--check|--install …|--corpus|--print-env]>"
+            "usage: cargo xtask <layers|assets|wasm|fuzz-targets|fixtures [crate…]|parity [--area menus|commands|panels|effects|transitions] [--reference FILE] [--out FILE] [--min PERCENT] [--min-exact COUNT]|parity --area all [--committed]|parity --ci|parity --check-reference|parity --check-ratchet --base REF|parity --check-checklist|parity --write-checklist|version [set X.Y.Z]|ci|cinema-oracles [--check|--install …|--corpus|--print-env]>"
                 .into(),
         ),
     };

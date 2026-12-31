@@ -31,7 +31,7 @@ combines **Rust / Cargo**, **Python**, and **Qt 6**.
 | Rust tooling | Pinned 1.97.1, Cargo workspace, existing xtask gates |
 | Python tooling | Isolated venv, lint/tests, environment diagnostics |
 | Qt 6 | Experimental PySide6 Widgets shell and offscreen CI smoke |
-| Desktop editing GUI | Inherited egui implementation still in source; Qt port not complete |
+| Desktop editing GUI | Qt 6 / PySide6 GUI (`python/cfa4_qt/`); the egui frontend was removed on 2026-12-24 |
 | CI | Linux AMD64: automatic static checks; full Rust/Python/Qt6/FFmpeg validation only on manual dispatch or PR label |
 | Releases | Paused until packaging verification and a successful Linux build |
 

@@ -33,7 +33,7 @@ class SourceDetachmentTests(unittest.TestCase):
             )
 
     def test_upstream_revisions_are_full_shas(self) -> None:
-        for crate in ("docpath", "ui"):
+        for crate in ("docpath",):
             manifest = ROOT / "vendor" / "cfa4-libs" / crate / "SOURCE_MANIFEST.json"
             sha = json.loads(manifest.read_text(encoding="utf-8"))["source_commit"]
             self.assertEqual(len(sha), 40)
