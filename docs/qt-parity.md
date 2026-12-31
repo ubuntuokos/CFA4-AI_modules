@@ -1,5 +1,11 @@
 # Qt 6 GUI ↔ egui parity (point by point)
 
+> **2026-12-24: egui removed.** At the owner's explicit order ("töröld az eguit") `crates/ui-egui`,
+> `apps/cfa4` (the egui desktop app) and `vendor/cfa4-libs/ui` (its widget library) were deleted, with their
+> Cargo/CI/deny/dependabot wiring. The rows below stay as the record of what the egui editor did and where the Qt
+> GUI stands; the manual rows 1.9, 1.10 and 5.5 were still open when egui was removed. `git revert` of the removal
+> commit restores everything. References to egui files below are historical.
+
 **Owner decision (2026-10-24):** the egui editor (`crates/ui-egui`, `apps/cfa4`) is deleted
 **only when the Qt 6 GUI does, point by point, everything the egui editor does.** Until then:
 

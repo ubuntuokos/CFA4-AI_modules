@@ -22,7 +22,6 @@ for script in \
   scripts/ci/read-ffmpeg-audit-sha256.sh \
   scripts/ci/test-ffmpeg-audit-sha256.sh \
   scripts/ci/test-gpu-hardware-log.sh \
-  scripts/dev/test-vendored-ui.sh \
   scripts/ci/check-package-docs.sh \
   scripts/ci/install-ffmpeg-oracle-deps.sh \
   scripts/ci/install-ffmpeg.sh \

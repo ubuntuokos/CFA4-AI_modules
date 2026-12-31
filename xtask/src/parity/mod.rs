@@ -1,4 +1,4 @@
-//! `cargo xtask parity [--area menus|commands|panels|effects|transitions|menus-egui|all]
+//! `cargo xtask parity [--area menus|commands|panels|effects|transitions|all]
 //! [--reference FILE | --committed] [--ours FILE] [--out FILE] [--min PERCENT] [--min-exact COUNT]
 //! [--fidelity FILE]`: measured parity (docs/gaps.md G7);
 //! `cargo xtask parity --check-reference` checks the committed references (see [`schema`]).
@@ -12,8 +12,6 @@
 //!   `scripts/dev/qt_ui_inventory.py --menus` (run with `.venv/bin/python`; needs a built
 //!   `cfa4-cli`); paths are menu paths. App, Apple and Help menus, recent-file lists, account /
 //!   cloud items and macOS system items are counted out of scope.
-//! - `menus-egui`: the same measurement of the frozen egui menu bar
-//!   (`crates/ui-egui/examples/menu_tree.rs`), against the same reference (`menus.json`).
 //! - `panels`: the panels of the Qt 6 GUI (`qt_ui_inventory.py --panels`): the docks, the central
 //!   Program monitor and the panels the Window menu lists. A panel is matched by its title. A
 //!   panel that is only a placeholder dock, or only listed in the Window menu with no dock, is an
@@ -91,7 +89,6 @@ const QT_DUMP: &str = "scripts/dev/qt_ui_inventory.py";
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Area {
     Menus,
-    MenusEgui,
     Commands,
     Panels,
     Effects,
@@ -114,19 +111,17 @@ impl Area {
     fn parse(s: &str) -> Result<Self, String> {
         match s {
             "menus" => Ok(Area::Menus),
-            "menus-egui" => Ok(Area::MenusEgui),
             "commands" => Ok(Area::Commands),
             "panels" => Ok(Area::Panels),
             "effects" => Ok(Area::Effects),
             "transitions" => Ok(Area::Transitions),
-            other => Err(format!("--area {other}: expected menus, commands, panels, effects, transitions, menus-egui or all")),
+            other => Err(format!("--area {other}: expected menus, commands, panels, effects, transitions or all")),
         }
     }
 
     fn name(self) -> &'static str {
         match self {
             Area::Menus => "menus",
-            Area::MenusEgui => "menus-egui",
             Area::Commands => "commands",
             Area::Panels => "panels",
             Area::Effects => "effects",
@@ -134,20 +129,15 @@ impl Area {
         }
     }
 
-    /// The reference file name in `plan/premiere/`: the egui menu bar is measured against the
-    /// same menu reference as the Qt one.
+    /// The reference file name in `plan/premiere/`.
     fn reference_name(self) -> &'static str {
-        match self {
-            Area::MenusEgui => Area::Menus.name(),
-            other => other.name(),
-        }
+        self.name()
     }
 
     /// Our side, as the report names it.
     fn ours(self) -> &'static str {
         match self {
             Area::Menus => "Qt 6 GUI menu bar",
-            Area::MenusEgui => "frozen egui menu bar",
             Area::Commands => "engine commands",
             Area::Panels => "Qt 6 GUI panels",
             Area::Effects => "Effects panel effects",
@@ -158,7 +148,7 @@ impl Area {
     /// What a path is made of: "menu path" or "folder".
     fn place(self) -> &'static str {
         match self {
-            Area::Menus | Area::MenusEgui | Area::Commands => "menu path",
+            Area::Menus | Area::Commands => "menu path",
             Area::Panels => "group",
             Area::Effects | Area::Transitions => "folder",
         }
@@ -175,14 +165,14 @@ impl Area {
     /// bare name.
     fn min_len(self) -> usize {
         match self {
-            Area::Menus | Area::MenusEgui => 2,
+            Area::Menus => 2,
             Area::Commands | Area::Panels | Area::Effects | Area::Transitions => 1,
         }
     }
 
     fn wrapper_keys(self) -> &'static [&'static str] {
         match self {
-            Area::Menus | Area::MenusEgui => &MENU_WRAPPER_KEYS,
+            Area::Menus => &MENU_WRAPPER_KEYS,
             Area::Commands => &COMMAND_WRAPPER_KEYS,
             Area::Panels => &PANEL_WRAPPER_KEYS,
             Area::Effects | Area::Transitions => &EFFECT_WRAPPER_KEYS,
@@ -192,7 +182,7 @@ impl Area {
     /// The effect kinds (`EffectKind` names in the catalog dump) this area counts.
     fn kinds(self) -> &'static [&'static str] {
         match self {
-            Area::Menus | Area::MenusEgui | Area::Commands | Area::Panels => &[],
+            Area::Menus | Area::Commands | Area::Panels => &[],
             Area::Effects => &["Video", "Audio"],
             Area::Transitions => &["VideoTransition", "AudioTransition"],
         }
@@ -201,7 +191,7 @@ impl Area {
     /// The group a path is tallied under in the report: the top-level menu, or the folder path.
     fn group(self, path: &[String]) -> String {
         match self {
-            Area::Menus | Area::MenusEgui => path.first().cloned().unwrap_or_default(),
+            Area::Menus => path.first().cloned().unwrap_or_default(),
             Area::Panels => match path.split_last() {
                 Some((_, groups)) if !groups.is_empty() => show(groups),
                 _ => "Panels".into(),
@@ -299,7 +289,7 @@ fn parse_args(args: &[&str]) -> Result<Args, String> {
             }
             other => {
                 return Err(format!(
-                    "parity: unknown argument {other} (usage: cargo xtask parity [--area menus|commands|panels|effects|transitions|menus-egui|all] [--reference FILE | --committed] [--ours FILE] [--out FILE] [--min PERCENT] [--min-exact COUNT] [--fidelity FILE] | --ci | --check-reference | --check-ratchet --base REF | --check-checklist | --write-checklist)"
+                    "parity: unknown argument {other} (usage: cargo xtask parity [--area menus|commands|panels|effects|transitions|all] [--reference FILE | --committed] [--ours FILE] [--out FILE] [--min PERCENT] [--min-exact COUNT] [--fidelity FILE] | --ci | --check-reference | --check-ratchet --base REF | --check-checklist | --write-checklist)"
                 ));
             }
         }
@@ -307,7 +297,7 @@ fn parse_args(args: &[&str]) -> Result<Args, String> {
     Ok(a)
 }
 
-/// The areas `--area all` measures (the frozen egui menu bar is not one of them).
+/// The areas `--area all` measures .
 const ALL_AREAS: [Area; 5] = [Area::Menus, Area::Commands, Area::Panels, Area::Effects, Area::Transitions];
 
 /// Where a reference came from. Only a committed one may be written into the repository.
@@ -413,7 +403,7 @@ fn measure(root: &Path, args: &Args, area: Area, fidelity: &fidelity::Fidelity, 
     };
     let ours_value: Value = serde_json::from_str(&ours_json).map_err(|e| format!("our {} dump: {e}", area.name()))?;
     let mut ours = match area {
-        Area::Menus | Area::MenusEgui => our_items(&ours_value)?,
+        Area::Menus => our_items(&ours_value)?,
         Area::Commands => our_commands(&ours_value)?,
         Area::Panels => our_panels(&ours_value)?,
         Area::Effects | Area::Transitions => our_catalog(&ours_value, area)?,
@@ -560,14 +550,13 @@ fn dump_of(area: Area) -> Dump {
     match area {
         Area::Menus => Dump::Qt { flag: "--menus" },
         Area::Panels => Dump::Qt { flag: "--panels" },
-        Area::MenusEgui => Dump::Example { package: "cfa4-ui-egui", example: "menu_tree" },
         Area::Commands => Dump::Example { package: "cfa4-engine", example: "command_list" },
         Area::Effects | Area::Transitions => Dump::Example { package: "cfa4-project", example: "effect_catalog" },
     }
 }
 
 /// Our side as JSON: the Qt 6 GUI menu bar or panels from the live window (`qt_ui_inventory.py`),
-/// the egui menu bar from the `menu_tree` example, the command registry from the `command_list`
+/// the command registry from the `command_list`
 /// example, or the Effects panel catalog from the `effect_catalog` example.
 fn dump_ours(root: &Path, area: Area) -> Result<String, String> {
     let (mut cmd, what) = match dump_of(area) {

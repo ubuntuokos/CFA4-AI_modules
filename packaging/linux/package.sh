@@ -141,7 +141,7 @@ cp -R "$ROOT/python/cfa4_qt" "$QT_PY/"
 find "$QT_PY" -name __pycache__ -type d -prune -exec rm -rf {} +
 mkdir -p "$QT_PY/cfa4_qt/i18n"
 cp "$ROOT"/i18n/*.tsv "$ROOT"/i18n/*.tsv.attribution "$QT_PY/cfa4_qt/i18n/"
-# the About window's credits, as egui bakes them in (crates/ui-egui/build.rs)
+# the About window's credits (python/cfa4_qt/credits.py reads them from here)
 mkdir -p "$QT_PY/cfa4_qt/credits"
 cp "$ROOT/contributors/contributors.json" "$ROOT/contributors/people.toml" "$QT_PY/cfa4_qt/credits/"
 # The skill-QA entry point the skill.* commands start (SKILLEVALUATOR-001 PK-1): the same closed set in

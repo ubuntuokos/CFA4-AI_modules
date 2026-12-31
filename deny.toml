@@ -47,8 +47,6 @@ allow = [
 
 # Licences that cover bundled data rather than code.
 exceptions = [
-    # Default UI fonts embedded by egui.
-    { allow = ["OFL-1.1", "Ubuntu-font-1.0"], crate = "epaint_default_fonts" },
     # Mozilla CA root list as data (CDLA-Permissive-2.0, a permissive data licence), pulled in by ureq
     # through llmfit-core (cfa4-ai-llmfit, MM-F3c). Never used for code; owner to confirm in the PR.
     { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
@@ -66,17 +64,6 @@ multiple-versions = "allow"
 # inventory and reachability notes: docs/audit/F1-01-SBOM-2026-10-25.md §3. Dependabot still
 # opens update PRs. Remove an entry as soon as the dependency moves.
 ignore = [
-    # Default build: zbus/accesskit (egui, frozen until the Qt6 GUI reaches parity) pull these.
-    # Unmaintained only, no known vulnerability; they leave with the egui frontend.
-    { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; via zbus/accesskit, leaves with egui" },
-    { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; via zbus/accesskit, leaves with egui" },
-    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; via zbus/accesskit, leaves with egui" },
-    # zbus 5.19.0 is pinned directly (apps/cfa4/Cargo.toml) for the egui frontend and is also pulled in
-    # by accesskit/atspi. Its only patched release is 6.9.0 (a new major, 2026-12-26 advisory); no API
-    # change is possible while the egui frontend is frozen. Accepted risk (owner decision 2026-12-27):
-    # zbus talks only to the local session D-Bus for the accessibility bridge on the desktop.
-    # Way out: move to zbus 6.9.0 or drop the egui frontend.
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.0 via egui/accesskit; fixed only in 6.9.0 (new major), egui frozen; accepted risk, local session D-Bus only" },
     # Optional `whisper` / `neural-voices` only. CFA4 opens archives read-only (ZipArchive::new)
     # and never calls extract(); the fix is in zip 9.x, which candle-core has not adopted yet.
     { id = "RUSTSEC-2026-0367", reason = "zip extract() SUID bits; extract() is never called" },

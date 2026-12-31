@@ -279,7 +279,6 @@ fn panels_reference_bare_names() {
 fn menus_area_uses_qt_dump() {
     assert_eq!(dump_of(Area::Menus), Dump::Qt { flag: "--menus" });
     assert_eq!(dump_of(Area::Panels), Dump::Qt { flag: "--panels" });
-    assert_eq!(dump_of(Area::MenusEgui), Dump::Example { package: "cfa4-ui-egui", example: "menu_tree" });
     // the Qt dump has the menu_tree shape, so it parses the same way
     let ours = our_items(&json!([{"id": "", "label": "Timeline", "path": ["Window"]}, {"id": "app.quit", "label": "Quit", "path": ["File"]}])).unwrap();
     assert_eq!(item_paths(&ours), paths(&[&["Window", "Timeline"], &["File", "Quit"]]));
@@ -289,22 +288,6 @@ fn menus_area_uses_qt_dump() {
     // a missing Python environment is an error that names the fix, not an empty list
     let err = dump_ours(Path::new("/nonexistent-cfa4-root"), Area::Menus).unwrap_err();
     assert!(err.contains("docs/development/linux.md") && err.contains("--ours FILE"), "{err}");
-}
-
-#[test]
-fn menus_egui_still_parses() {
-    let a = parse_args(&["--area", "menus-egui"]).unwrap();
-    assert_eq!(a.area, Area::MenusEgui);
-    assert_eq!(a.area.reference_name(), "menus");
-    assert_eq!(a.area.out_file(), "parity-menus-egui.md");
-    let ours = our_items(&json!([{"id": "file.save", "label": "Save", "path": ["File"]}])).unwrap();
-    let reference = reference_paths(&json!(["File > Save", "Help > About", "Export Frame"]), Area::MenusEgui).unwrap();
-    // menu items need a menu: the bare name is dropped; Help is out of scope
-    assert_eq!(reference.len(), 2);
-    let r = compare(Area::MenusEgui, &reference, &ours);
-    assert_eq!(r.counts(), (1, 0, 0));
-    assert!(r.summary().starts_with("menus-egui: presence 1/1"), "{}", r.summary());
-    assert!(r.markdown("menus.json", 1).contains("frozen egui menu bar"));
 }
 
 // ---- schema 1 (G7.5) ----
@@ -333,8 +316,8 @@ fn schema_v1_path_source_items() {
     assert_eq!(r.paths(), paths(&[&["File", "Export", "Media"], &["Edit", "Undo"]]));
     assert_eq!(r.items.first().map(|i| i.source.as_str()), Some("docs/a.md"));
     assert_eq!(r.out_of_scope, paths(&[&["Window", "Workspaces"]]));
-    // egui menus share the menus reference; an effect may be a bare name, a menu item may not
-    assert!(parse_v1(&v1_file("menus", json!([]), v1_items(&[("Undo", "docs/a.md")])), Area::MenusEgui).is_err());
+    // an effect may be a bare name, a menu item may not
+    assert!(parse_v1(&v1_file("menus", json!([]), v1_items(&[("Undo", "docs/a.md")])), Area::Menus).is_err());
     assert!(parse_v1(&v1_file("effects", json!([]), v1_items(&[("Gaussian Blur", "docs/a.md")])), Area::Effects).is_ok());
     assert!(!is_v1(&json!(["File > Save"])));
     assert!(!is_v1(&json!({"menus": []})));
@@ -656,8 +639,7 @@ fn resolution_order() {
     assert_eq!(resolve_reference(&root, Area::Menus, None, false), Some(RefSource::Local(local)));
     assert_eq!(resolve_reference(&root, Area::Menus, Some(explicit), false), Some(RefSource::Explicit(explicit.to_path_buf())));
     assert_eq!(resolve_reference(&root, Area::Menus, None, true), Some(RefSource::Committed(committed.clone())));
-    // the egui menu bar uses the menus reference; other areas have their own
-    assert_eq!(resolve_reference(&root, Area::MenusEgui, None, true), Some(RefSource::Committed(committed)));
+    // other areas have their own reference
     assert_eq!(resolve_reference(&root, Area::Panels, None, false), None);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -716,7 +698,7 @@ fn all_writes_five_sections() {
     assert_eq!(md.matches("\n## Command parity checklist").count() + md.matches("\n## Menu parity checklist").count(), 2, "{md}");
     assert!(md.contains("## transitions parity\n\nNo reference: not measured."), "{md}");
     assert!(!md.lines().any(|l| l.starts_with("# ") && !l.starts_with("# Parity report")), "{md}");
-    assert!(ALL_AREAS.len() == 5 && !ALL_AREAS.contains(&Area::MenusEgui));
+    assert!(ALL_AREAS.len() == 5);
 }
 
 #[test]
@@ -949,6 +931,6 @@ fn hostile_thresholds_are_refused() {
         let e = thresholds::parse(&v).unwrap_err();
         assert!(e.contains(why), "{v}: {e}");
     }
-    // the frozen egui menu bar is not a measured area
+    // an unknown area is refused
     assert!(th(json!({"menus-egui": {"present": 1}})).unwrap_err().contains("unknown area"));
 }
