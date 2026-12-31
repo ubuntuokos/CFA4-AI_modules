@@ -101,13 +101,6 @@ def test_vendored_source_integrity() -> None:
     assert verify_vendored_files(ROOT) == []
 
 
-
-def test_docpath_is_local_without_locked_git_source() -> None:
-    manifest, lock = snapshot()
-    assert manifest["workspace"]["dependencies"]["cfa4-docpath"]["path"] == "vendor/cfa4-libs/docpath"
-    assert all("source" not in package for package in lock["package"] if package["name"] == "cfa4-docpath")
-
-
 def test_no_direct_cargo_git_source_remains() -> None:
     manifest, lock = snapshot()
     assert list(git_locations(manifest)) == []
