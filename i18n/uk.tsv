@@ -5298,6 +5298,21 @@ skills.error	SKILL_UNKNOWN_ID	У реєстрі немає навички з т�
 	shared system memory: {total} GB	спільна системна пам'ять: {total} ГБ
 	No device could be detected.	Не вдалося виявити жодного пристрою.
 	Some hardware could not be read: the list may be incomplete.	Частину обладнання не вдалося прочитати: список може бути неповним.
+	Ticked attributes are removed.	Позначені атрибути видаляються.
+	Three-Way Color Corrector	Трисмуговий коректор кольору
+	Tonal Range	Тональний діапазон
+	Shadow Hue	Тіні: Відтінок
+	Shadow Balance	Тіні: Баланс
+	Shadow Level	Тіні: Рівень
+	Shadow Softness	Тіні: М'якість
+	Midtone Hue	Середні тони: Відтінок
+	Midtone Balance	Середні тони: Баланс
+	Midtone Level	Середні тони: Рівень
+	Highlight Hue	Світлі ділянки: Відтінок
+	Highlight Balance	Світлі ділянки: Баланс
+	Highlight Level	Світлі ділянки: Рівень
+	Highlight Softness	Світлі ділянки: М'якість
+	Maintain Audio Pitch	Зберігати висоту тону
 	Licences waiting for acceptance	Ліцензії, що очікують прийняття
 	These details come from the download request. CFA4 has not verified them.	Ці відомості взято із запиту на завантаження. CFA4 їх не перевіряв.
 	I accept	Приймаю

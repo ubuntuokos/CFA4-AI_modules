@@ -5314,6 +5314,21 @@ skills.error	SKILL_UNKNOWN_ID	Det finns ingen skill med det id:t i registret.
 	shared system memory: {total} GB	delat systemminne: {total} GB
 	No device could be detected.	Ingen enhet kunde hittas.
 	Some hardware could not be read: the list may be incomplete.	En del av maskinvaran kunde inte läsas: listan kan vara ofullständig.
+	Ticked attributes are removed.	Markerade attribut tas bort.
+	Three-Way Color Corrector	Trevägs färgkorrigering
+	Tonal Range	Tonområde
+	Shadow Hue	Skuggor: Nyans
+	Shadow Balance	Skuggor: Balans
+	Shadow Level	Skuggor: Nivå
+	Shadow Softness	Skuggor: Mjukhet
+	Midtone Hue	Mellantoner: Nyans
+	Midtone Balance	Mellantoner: Balans
+	Midtone Level	Mellantoner: Nivå
+	Highlight Hue	Högdagrar: Nyans
+	Highlight Balance	Högdagrar: Balans
+	Highlight Level	Högdagrar: Nivå
+	Highlight Softness	Högdagrar: Mjukhet
+	Maintain Audio Pitch	Behåll ljudets tonhöjd
 	Licences waiting for acceptance	Licenser som väntar på godkännande
 	These details come from the download request. CFA4 has not verified them.	Uppgifterna kommer från nedladdningsbegäran. CFA4 har inte kontrollerat dem.
 	I accept	Jag godkänner

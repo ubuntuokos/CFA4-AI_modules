@@ -255,7 +255,7 @@ fn defaults(s: &Session, id: &str) -> Option<(Value, Value)> {
             // effects offered: the copied clips' (Paste) or the selected clips' (Remove) standard effects
             let mut names: Vec<(String, String)> = Vec::new();
             let mut add = |e: &cfa4_project::EffectInstance| {
-                if let Some(d) = e.def().filter(|d| !d.intrinsic && !cfa4_project::graphic::is_layer_id(d.id))
+                if let Some(d) = e.def().filter(|_| crate::clip_ops::is_attribute_effect(e))
                     && !names.iter().any(|n| n.0 == d.id)
                 {
                     names.push((d.id.to_string(), d.name.to_string()));
@@ -369,9 +369,11 @@ fn defaults(s: &Session, id: &str) -> Option<(Value, Value)> {
             let speed = it.as_ref().map_or(1.0, |i| i.speed);
             let speed = if speed.is_finite() { speed } else { 1.0 };
             let interp = it.as_ref().map_or(cfa4_project::TimeInterpolation::default(), |i| i.time_interpolation);
+            let maintain_pitch = it.as_ref().is_some_and(|i| i.maintain_pitch);
             (
-                json!({"speed": (speed.abs() * 100.0 * 100.0).round() / 100.0, "reverse": speed < 0.0 || it.as_ref().is_some_and(|i| i.reverse), "ripple": false, "interpolation": interp.name()}),
-                json!({"duration": it.as_ref().map_or(0, |i| i.duration.0), "speed": speed.abs(), "fps": rate.as_f64(), "fpsNum": rate.num, "fpsDen": rate.den}),
+                json!({"speed": (speed.abs() * 100.0 * 100.0).round() / 100.0, "reverse": speed < 0.0 || it.as_ref().is_some_and(|i| i.reverse), "maintainPitch": maintain_pitch, "ripple": false, "interpolation": interp.name()}),
+                // sent on OK only when changed, so a mixed selection keeps each clip's own setting
+                json!({"duration": it.as_ref().map_or(0, |i| i.duration.0), "speed": speed.abs(), "fps": rate.as_f64(), "fpsNum": rate.num, "fpsDen": rate.den, "maintainPitch": maintain_pitch}),
             )
         }
         _ => return None,

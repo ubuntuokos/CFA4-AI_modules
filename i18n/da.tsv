@@ -5314,6 +5314,21 @@ skills.error	SKILL_UNKNOWN_ID	Der er ingen skill med det id i registret.
 	shared system memory: {total} GB	delt systemhukommelse: {total} GB
 	No device could be detected.	Der blev ikke fundet nogen enhed.
 	Some hardware could not be read: the list may be incomplete.	Noget hardware kunne ikke aflæses: listen kan være ufuldstændig.
+	Ticked attributes are removed.	Markerede attributter fjernes.
+	Three-Way Color Corrector	Trevejs farvekorrektion
+	Tonal Range	Toneområde
+	Shadow Hue	Skygger: Farvetone
+	Shadow Balance	Skygger: Balance
+	Shadow Level	Skygger: Niveau
+	Shadow Softness	Skygger: Blødhed
+	Midtone Hue	Mellemtoner: Farvetone
+	Midtone Balance	Mellemtoner: Balance
+	Midtone Level	Mellemtoner: Niveau
+	Highlight Hue	Højlys: Farvetone
+	Highlight Balance	Højlys: Balance
+	Highlight Level	Højlys: Niveau
+	Highlight Softness	Højlys: Blødhed
+	Maintain Audio Pitch	Bevar lydens tonehøjde
 	Licences waiting for acceptance	Licenser, der venter på accept
 	These details come from the download request. CFA4 has not verified them.	Disse oplysninger kommer fra downloadanmodningen. CFA4 har ikke kontrolleret dem.
 	I accept	Jeg accepterer

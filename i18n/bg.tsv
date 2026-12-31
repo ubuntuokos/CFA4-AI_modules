@@ -5315,6 +5315,21 @@ skills.error	SKILL_UNKNOWN_ID	В регистъра няма умение с т�
 	shared system memory: {total} GB	споделена системна памет: {total} GB
 	No device could be detected.	Не беше открито устройство.
 	Some hardware could not be read: the list may be incomplete.	Част от хардуера не можа да бъде прочетен: списъкът може да е непълен.
+	Ticked attributes are removed.	Отметнатите атрибути се премахват.
+	Three-Way Color Corrector	Трипътен цветен коректор
+	Tonal Range	Тонален диапазон
+	Shadow Hue	Сенки: Оттенък
+	Shadow Balance	Сенки: Баланс
+	Shadow Level	Сенки: Ниво
+	Shadow Softness	Сенки: Мекота
+	Midtone Hue	Средни тонове: Оттенък
+	Midtone Balance	Средни тонове: Баланс
+	Midtone Level	Средни тонове: Ниво
+	Highlight Hue	Светли тонове: Оттенък
+	Highlight Balance	Светли тонове: Баланс
+	Highlight Level	Светли тонове: Ниво
+	Highlight Softness	Светли тонове: Мекота
+	Maintain Audio Pitch	Запазване на височината на звука
 	Licences waiting for acceptance	Лицензи, чакащи приемане
 	These details come from the download request. CFA4 has not verified them.	Тези данни идват от заявката за изтегляне. CFA4 не ги е проверил.
 	I accept	Приемам

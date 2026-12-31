@@ -37,6 +37,7 @@ pub use testutil::make_dependent_substream;
 
 pub use encode::{Encoder, FRAME_SAMPLES};
 
+use cfa4_bitstream::BitReader;
 use std::sync::OnceLock;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -205,33 +206,41 @@ use testutil::independent_only;
 #[inline(always)]
 fn independent_only(_: std::ops::Range<usize>) {}
 
-/// MSB-first bit reader; reads past the end give zeros.
+/// MSB-first bit reader over the shared [`BitReader`]. Reads past the end give zeros, and
+/// `skip` may move past the end: a damaged frame decodes to something, and [`Bits::overrun`]
+/// tells afterwards whether it ran out of data.
 struct Bits<'a> {
-    d: &'a [u8],
-    pos: usize,
+    r: BitReader<'a>,
 }
 
 impl<'a> Bits<'a> {
     fn new(d: &'a [u8]) -> Self {
-        Self { d, pos: 0 }
+        Self { r: BitReader::new(d) }
     }
+    #[inline]
     fn read(&mut self, n: u32) -> u32 {
-        let mut v = 0u32;
-        for _ in 0..n {
-            let byte = self.d.get(self.pos >> 3).copied().unwrap_or(0);
-            v = (v << 1) | ((byte >> (7 - (self.pos & 7))) & 1) as u32;
-            self.pos += 1;
-        }
+        // `peek` takes at most 32 bits: of a wider field only the low 32 are kept
+        let extra = n.saturating_sub(32);
+        self.skip(extra as usize);
+        let n = n - extra;
+        let v = self.r.peek(n);
+        self.skip(n as usize);
         v
     }
+    #[inline]
     fn bit(&mut self) -> bool {
         self.read(1) == 1
     }
+    #[inline]
     fn skip(&mut self, n: usize) {
-        self.pos += n;
+        self.r.seek_bits(self.r.position() + n);
+    }
+    #[inline]
+    fn pos(&self) -> usize {
+        self.r.position()
     }
     fn overrun(&self) -> bool {
-        self.pos > self.d.len() * 8
+        self.r.position() > self.r.data().len() * 8
     }
 }
 
@@ -1286,11 +1295,11 @@ impl Decoder {
                     f.fgaincod = [4; 7];
                 }
                 if e.strmtyp == 0 {
-                    let at = r.pos;
+                    let at = r.pos();
                     if r.bit() {
                         r.skip(10); // convsnroffst
                     }
-                    independent_only(at..r.pos);
+                    independent_only(at..r.pos());
                 }
             }
             None => {

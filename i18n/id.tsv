@@ -5323,6 +5323,21 @@ skills.error	SKILL_UNKNOWN_ID	Tidak ada skill dengan ID itu di registri.
 	shared system memory: {total} GB	memori sistem bersama: {total} GB
 	No device could be detected.	Tidak ada perangkat yang terdeteksi.
 	Some hardware could not be read: the list may be incomplete.	Sebagian perangkat keras tidak dapat dibaca: daftar mungkin tidak lengkap.
+	Ticked attributes are removed.	Atribut yang dicentang akan dihapus.
+	Three-Way Color Corrector	Korektor Warna Tiga Arah
+	Tonal Range	Rentang Tonal
+	Shadow Hue	Bayangan: Hue
+	Shadow Balance	Bayangan: Keseimbangan
+	Shadow Level	Bayangan: Level
+	Shadow Softness	Bayangan: Kelembutan
+	Midtone Hue	Nada Tengah: Hue
+	Midtone Balance	Nada Tengah: Keseimbangan
+	Midtone Level	Nada Tengah: Level
+	Highlight Hue	Sorotan: Hue
+	Highlight Balance	Sorotan: Keseimbangan
+	Highlight Level	Sorotan: Level
+	Highlight Softness	Sorotan: Kelembutan
+	Maintain Audio Pitch	Pertahankan Nada Audio
 	Licences waiting for acceptance	Lisensi yang menunggu persetujuan
 	These details come from the download request. CFA4 has not verified them.	Rincian ini berasal dari permintaan unduhan. CFA4 belum memverifikasinya.
 	I accept	Saya setuju

@@ -155,7 +155,7 @@ pub(crate) fn read_bsi(r: &mut Bits<'_>) -> Result<Bsi> {
         }
     }
     if strmtyp == 0 {
-        independent_only(r.pos..r.pos); // where a dependent substream has chanmape
+        independent_only(r.pos()..r.pos()); // where a dependent substream has chanmape
     }
     let chanmap = if strmtyp == 1 && r.bit() { Some(r.read(16) as u16) } else { None };
     if r.bit() {
@@ -173,7 +173,7 @@ pub(crate) fn read_bsi(r: &mut Bits<'_>) -> Result<Bsi> {
             r.skip(5); // lfemixlevcod
         }
         if strmtyp == 0 {
-            let at = r.pos;
+            let at = r.pos();
             if r.bit() {
                 r.skip(6); // pgmscl
             }
@@ -213,7 +213,7 @@ pub(crate) fn read_bsi(r: &mut Bits<'_>) -> Result<Bsi> {
                     }
                 }
             }
-            independent_only(at..r.pos);
+            independent_only(at..r.pos());
         }
     }
     let mut bsmod = 0;
@@ -238,7 +238,7 @@ pub(crate) fn read_bsi(r: &mut Bits<'_>) -> Result<Bsi> {
         }
     }
     if strmtyp == 0 && numblkscod != 3 {
-        independent_only(r.pos..r.pos + 1);
+        independent_only(r.pos()..r.pos() + 1);
         r.skip(1); // convsync
     }
     if strmtyp == 2 && (numblkscod == 3 || r.bit()) {
@@ -347,11 +347,11 @@ impl FrameInfo {
             }
         }
         if bsi.strmtyp == 0 {
-            let at = r.pos;
+            let at = r.pos();
             if six || r.bit() {
                 r.skip(5 * nf); // convexpstr
             }
-            independent_only(at..r.pos);
+            independent_only(at..r.pos());
         }
         if ahte {
             // AHT flags exist for channels whose exponents are sent once in the frame (§E3.4.2)

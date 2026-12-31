@@ -326,6 +326,7 @@ mod tests {
 
     fn clip(speed: f64, reverse: bool) -> TrackItem {
         TrackItem {
+            maintain_pitch: false,
             interchange: Default::default(),
             id: ClipId(1),
             item: ItemId(1),
