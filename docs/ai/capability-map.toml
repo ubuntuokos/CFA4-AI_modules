@@ -228,4 +228,4 @@ note = "200-típus sor 173: Zoom and Pan Generation; motorcsalád M12."
 # Nem hangfunkció: a médiaelemző és -szállító feladatok neve. Ezeknek nincs AU-azonosítójuk;
 # az SDK-azonosító hozzárendelése külön döntés, addig itt vannak nyilvántartva.
 [non_audio]
-aliases = ["media.summary", "media.delivery", "media.asset.analyze", "media.asset.inspect", "camera.motion", "camera.lens", "camera.virtual_match", "camera.scene", "camera.production"]
+aliases = ["media.summary", "media.delivery", "media.asset.analyze", "media.asset.inspect", "camera.motion", "camera.lens", "camera.virtual_match", "camera.scene", "camera.production", "spatial.depth"]
