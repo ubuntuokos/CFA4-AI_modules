@@ -1618,6 +1618,8 @@ impl AiStore {
 }
 
 mod plan;
+mod provider_use;
+pub use provider_use::{MAX_USAGE_ROWS, NewUsage, UsageOutcome, UsageTotal};
 
 #[cfg(test)]
 mod tests;

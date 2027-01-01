@@ -43,6 +43,12 @@ in arguments or in an error message. Without a key source an endpoint that needs
 Certificates and names are verified against the system store (rustls, aws-lc-rs). A redirect is a
 failure.
 
+## What is kept
+
+The `ai` schema (version 16) keeps the consents (`ai.provider_consent`: revoked, not deleted) and
+one usage row per request (`ai.provider_usage_record`: tokens and estimated cost, unknown stays
+unknown). No key and no content is stored (`cfa4-ai-store`).
+
 ## Fallback, cost
 
 `ProviderHost::chat_with_fallback` goes through the user's order, only to endpoints that may

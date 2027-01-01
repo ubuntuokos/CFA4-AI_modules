@@ -194,7 +194,10 @@ async fn the_behaviour_label_is_kept_and_the_user_can_set_it() {
 async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
-    // 26 tables of v13, plus policy_candidate, policy_event and the experience view of v15
+    // 26 tables of v13, plus policy_candidate, policy_event and the experience view of v15, plus
+    // provider_consent and provider_usage_record of v16
+    assert_eq!(count(&store, tables).await, 31);
+    assert_eq!(store.rollback("ai").await.expect("down to v15"), Some(16));
     assert_eq!(count(&store, tables).await, 29);
     assert_eq!(store.rollback("ai").await.expect("down to v14"), Some(15));
     assert_eq!(count(&store, tables).await, 26);
@@ -244,10 +247,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 12),
             ("ai".to_owned(), 13),
             ("ai".to_owned(), 14),
-            ("ai".to_owned(), 15)
+            ("ai".to_owned(), 15),
+            ("ai".to_owned(), 16)
         ]
     );
-    assert_eq!(count(&store, tables).await, 29);
+    assert_eq!(count(&store, tables).await, 31);
 }
 
 #[tokio::test]
@@ -1381,12 +1385,13 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     assert_eq!(ai.lineage("test/sharded").await.expect("read"), vec![from]);
 
     // v15 (G2) and v14 (LU-1) roll back cleanly; v13 (ST-3) cannot: the old key cannot hold two files with one hash.
+    assert_eq!(store.rollback("ai").await.expect("F6 down"), Some(16));
     assert_eq!(store.rollback("ai").await.expect("G2 down"), Some(15));
     assert_eq!(store.rollback("ai").await.expect("LU-1 down"), Some(14));
     let err = store.rollback("ai").await;
     assert!(err.is_err(), "the old key cannot hold two files with one hash");
     // the code reads the LU-1 columns: bring v14 and v15 back before reading
-    assert_eq!(store.migrate().await.expect("up again"), vec![("ai".to_owned(), 14), ("ai".to_owned(), 15)]);
+    assert_eq!(store.migrate().await.expect("up again"), vec![("ai".to_owned(), 14), ("ai".to_owned(), 15), ("ai".to_owned(), 16)]);
     assert_eq!(ai.model_by_key("test/sharded").await.expect("read").expect("there").model.artifacts.len(), 2);
 }
 
@@ -1490,4 +1495,50 @@ async fn experience_warns_and_a_rule_lives_only_after_a_person_approved_it() {
     for sql in ["UPDATE ai.policy_event SET state = state", "DELETE FROM ai.policy_candidate"] {
         assert!(client.batch_execute(sql).await.is_err(), "{sql}");
     }
+}
+
+#[tokio::test]
+async fn a_consent_is_revoked_not_deleted_and_usage_is_summed_with_unknowns_left_out() {
+    use cfa4_provider::{Consent, DataClass, ProjectId};
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let project = ProjectId::parse(&uuid(7)).expect("id");
+    let consent = Consent { project: project.clone(), endpoint: "cloud".into(), destination: "https://api.example:443/v1".into(), data: DataClass::UserText };
+    assert!(ai.grant_consent(&consent, "user").await.expect("grant"));
+    assert!(!ai.grant_consent(&consent, "user").await.expect("already in force"));
+    assert!(ai.grant_consent(&Consent { data: DataClass::Private, ..consent.clone() }, "user").await.is_err());
+    assert_eq!(ai.consents().await.expect("read"), vec![consent.clone()]);
+    assert!(ai.revoke_consent(&consent).await.expect("revoke"));
+    assert!(!ai.revoke_consent(&consent).await.expect("gone"));
+    assert!(ai.consents().await.expect("read").is_empty());
+    assert!(ai.grant_consent(&consent, "user").await.expect("again"));
+    assert_eq!(count(&store, "SELECT count(*) FROM ai.provider_consent").await, 2);
+
+    let used = NewUsage {
+        project: Some(project.clone()),
+        endpoint: "cloud".into(),
+        model: "m".into(),
+        outcome: UsageOutcome::Done,
+        input_tokens: Some(10),
+        output_tokens: Some(5),
+        estimated_cost_micros: Some(3),
+    };
+    ai.record_usage(&used).await.expect("kept");
+    ai.record_usage(&NewUsage { outcome: UsageOutcome::Cancelled, input_tokens: None, output_tokens: None, estimated_cost_micros: None, ..used.clone() })
+        .await
+        .expect("kept");
+    assert!(ai.record_usage(&NewUsage { input_tokens: Some(u64::MAX), ..used }).await.is_err());
+    let totals = ai.usage_totals(Some(&project)).await.expect("totals");
+    assert_eq!(
+        totals,
+        vec![UsageTotal {
+            endpoint: "cloud".into(),
+            model: "m".into(),
+            requests: 2,
+            unpriced: 1,
+            input_tokens: 10,
+            output_tokens: 5,
+            estimated_cost_micros: 3
+        }]
+    );
 }

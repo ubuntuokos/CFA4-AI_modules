@@ -1072,6 +1072,7 @@ version = "0.10.0"
 dependencies = [
  "cfa4-ai-models",
  "cfa4-ai-runtime-api",
+ "cfa4-provider",
  "cfa4-store",
  "cfa4-workforce",
  "serde",

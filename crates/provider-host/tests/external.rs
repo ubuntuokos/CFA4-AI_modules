@@ -181,7 +181,7 @@ const TYPED: &[DataOrigin] = &[DataOrigin::TypedByUser];
 fn a_gateway_gets_only_what_was_consented_and_never_private_data_or_media() {
     let (port, seen) = plain("200 OK");
     let proxy = endpoint("proxy", local(port), false);
-    let host = host("gateway", config(&[proxy.clone()], vec![consent(&proxy, DataClass::UserText)], false), HostOptions::default());
+    let host = host("gateway", config(std::slice::from_ref(&proxy), vec![consent(&proxy, DataClass::UserText)], false), HostOptions::default());
     assert_eq!(ask(&host, chat("proxy", TYPED)).expect("consented"), "Szia");
     let before = seen.lock().expect("lock").len();
     for origins in [&[DataOrigin::ProjectText][..], &[DataOrigin::Secret], &[DataOrigin::ProjectMedia], &[]] {
@@ -197,7 +197,7 @@ fn a_gateway_gets_only_what_was_consented_and_never_private_data_or_media() {
 #[test]
 fn a_host_that_may_not_leave_the_computer_refuses_a_provider() {
     let provider = endpoint("cloud", https(443), false);
-    let host = host("offline", config(&[provider.clone()], vec![consent(&provider, DataClass::UserText)], false), HostOptions::default());
+    let host = host("offline", config(std::slice::from_ref(&provider), vec![consent(&provider, DataClass::UserText)], false), HostOptions::default());
     let error = ask(&host, chat("cloud", TYPED)).expect_err("refused");
     assert!(matches!(&error, RuntimeError::SecurityRejected(m) if m.contains("may not leave")), "{error}");
 }
@@ -206,7 +206,7 @@ fn a_host_that_may_not_leave_the_computer_refuses_a_provider() {
 fn a_provider_is_reached_over_verified_tls() {
     let (port, seen, cert) = secure(NAME, "200 OK");
     let provider = endpoint("cloud", https(port), true);
-    let host = host("tls", config(&[provider.clone()], vec![consent(&provider, DataClass::UserText)], true), over(port, cert));
+    let host = host("tls", config(std::slice::from_ref(&provider), vec![consent(&provider, DataClass::UserText)], true), over(port, cert));
     assert_eq!(ask(&host, chat("cloud", TYPED)).expect("answer"), "Szia");
     let seen = seen.lock().expect("lock");
     assert_eq!(seen.len(), 1, "no Ollama probe is sent to a provider");
@@ -219,7 +219,7 @@ fn a_wrong_certificate_or_name_stops_before_the_request_is_written() {
     let (_, _, other) = secure(NAME, "200 OK");
     let provider = endpoint("cloud", https(port), false);
     let consents = vec![consent(&provider, DataClass::UserText)];
-    let wrong_root = host("badcert", config(&[provider.clone()], consents.clone(), true), over(port, other));
+    let wrong_root = host("badcert", config(std::slice::from_ref(&provider), consents.clone(), true), over(port, other));
     assert!(matches!(ask(&wrong_root, chat("cloud", TYPED)), Err(RuntimeError::SecurityRejected(_))));
     assert!(seen.lock().expect("lock").is_empty());
 
@@ -236,7 +236,7 @@ fn a_key_is_sent_as_a_header_and_never_comes_back_in_a_message() {
     let (port, seen) = plain("429 Too Many Requests");
     let proxy = endpoint("proxy", local(port), true);
     let options = HostOptions { keys: Arc::new(Keys), ..HostOptions::default() };
-    let host = host("key", config(&[proxy.clone()], vec![consent(&proxy, DataClass::UserText)], false), options);
+    let host = host("key", config(std::slice::from_ref(&proxy), vec![consent(&proxy, DataClass::UserText)], false), options);
     let error = ask(&host, chat("proxy", TYPED)).expect_err("quota");
     assert!(matches!(error, RuntimeError::ResourceRejected(_)), "{error}");
     assert!(!error.to_string().contains(KEY), "{error}");
@@ -247,7 +247,7 @@ fn a_key_is_sent_as_a_header_and_never_comes_back_in_a_message() {
 fn without_a_secret_store_an_endpoint_with_a_key_cannot_be_used() {
     let (port, seen) = plain("200 OK");
     let proxy = endpoint("proxy", local(port), true);
-    let host = host("nostore", config(&[proxy.clone()], vec![consent(&proxy, DataClass::UserText)], false), HostOptions::default());
+    let host = host("nostore", config(std::slice::from_ref(&proxy), vec![consent(&proxy, DataClass::UserText)], false), HostOptions::default());
     assert!(matches!(ask(&host, chat("proxy", TYPED)), Err(RuntimeError::SecurityRejected(_))));
     assert!(seen.lock().expect("lock").iter().all(|r| !r.contains("titkos")));
 }
