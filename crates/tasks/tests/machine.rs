@@ -31,7 +31,7 @@ fn the_budget_follows_real_memory_use_on_this_machine() {
     }
     let manager = Manager::new(Budget::new(&before.nominal, &BudgetSettings::default()));
     let monitor = Monitor::default();
-    let request = Request { class: Class::Background, ram_bytes: free / 2, cpu_milli: 0, gpu: None };
+    let request = Request { npu: None, class: Class::Background, ram_bytes: free / 2, cpu_milli: 0, gpu: None };
     let first = manager.check(&request, &before, &monitor);
     assert!(!first.as_ref().is_err_and(ram_in_use), "half of the free memory fits at first: {first:?}");
 

@@ -99,6 +99,17 @@ pub struct Budget {
     pub cpu_milli: Option<u64>,
     pub gpus: Vec<GpuBudget>,
     pub excluded: Vec<GpuExcluded>,
+    /// Neural processors; each takes one task at a time.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub npus: Vec<NpuBudget>,
+}
+
+/// One NPU's budget: there is no memory number to split, the processor is held whole.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NpuBudget {
+    pub node: String,
+    pub vendor: Vendor,
 }
 
 impl Budget {
@@ -140,7 +151,8 @@ impl Budget {
             }
             gpus.push(GpuBudget { node: node(), vendor: Some(gpu.vendor), vram_bytes: vram, vram_reserve_bytes: settings.vram_reserve_bytes, display });
         }
-        Budget { ram_bytes, ram_reserve_bytes: ram_reserve, cpu_milli, gpus, excluded }
+        let npus = nominal.npus.iter().map(|n| NpuBudget { node: n.node.clone(), vendor: n.vendor }).collect();
+        Budget { ram_bytes, ram_reserve_bytes: ram_reserve, cpu_milli, gpus, excluded, npus }
     }
 
     pub fn gpu(&self, node: &str) -> Option<&GpuBudget> {

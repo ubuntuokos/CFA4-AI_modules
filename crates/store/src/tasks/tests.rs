@@ -42,6 +42,7 @@ fn task(id: &str, vram_gib: u64) -> NewTask {
     NewTask {
         id: id.into(),
         request: Request {
+            npu: None,
             class: Class::Background,
             ram_bytes: GIB,
             cpu_milli: 1000,

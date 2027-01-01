@@ -81,7 +81,7 @@ fn tid(n: u32) -> String {
 fn new_task(id: &str) -> NewTask {
     NewTask {
         id: id.into(),
-        request: Request { class: Class::Background, ram_bytes: GIB, cpu_milli: 1000, gpu: None },
+        request: Request { npu: None, class: Class::Background, ram_bytes: GIB, cpu_milli: 1000, gpu: None },
         priority: Priority::Normal,
         start: StartMode::Now,
         missed: MissedStart::RunLate,

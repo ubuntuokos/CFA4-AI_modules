@@ -9,7 +9,7 @@ use crate::testdb::setup;
 fn new_task(id: &str) -> NewTask {
     NewTask {
         id: id.into(),
-        request: Request { class: cfa4_tasks::Class::Background, ram_bytes: 1 << 30, cpu_milli: 1000, gpu: None },
+        request: Request { npu: None, class: cfa4_tasks::Class::Background, ram_bytes: 1 << 30, cpu_milli: 1000, gpu: None },
         priority: Priority::Normal,
         start: StartMode::Now,
         missed: MissedStart::RunLate,

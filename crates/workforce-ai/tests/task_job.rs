@@ -8,7 +8,7 @@ struct Planner(bool);
 impl TaskPlanner for Planner {
     fn plan(&self, _: &DelegatedTaskRequest) -> Option<TaskPlan> {
         self.0.then_some(TaskPlan {
-            request: Request { class: Class::Background, ram_bytes: 1 << 30, cpu_milli: 2000, gpu: None },
+            request: Request { npu: None, class: Class::Background, ram_bytes: 1 << 30, cpu_milli: 2000, gpu: None },
             priority: Priority::Normal,
             resumable: true,
         })

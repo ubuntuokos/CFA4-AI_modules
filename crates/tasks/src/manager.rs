@@ -69,6 +69,18 @@ pub struct Request {
     /// Thousandths of a CPU.
     pub cpu_milli: u64,
     pub gpu: Option<GpuRequest>,
+    /// A neural processor, held whole; never together with VRAM.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub npu: Option<NpuRequest>,
+}
+
+/// One NPU.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NpuRequest {
+    /// Only NPUs of this vendor (the runtime's: OpenVINO needs Intel); `None`: any.
+    #[serde(default)]
+    pub vendor: Option<Vendor>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -96,6 +108,7 @@ pub enum Resource {
     Vram {
         node: Option<String>,
     },
+    Npu,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,6 +153,8 @@ struct Held {
     id: ReservationId,
     request: Request,
     gpu_node: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    npu_node: Option<String>,
     /// Samples still to come before this grant's use is assumed to show in the current load;
     /// until then it is also taken off the current free amount.
     #[serde(default)]
@@ -224,6 +239,8 @@ impl Manager {
     /// Grant everything `request` needs, or nothing.
     pub fn try_reserve(&mut self, request: &Request, snap: &Snapshot, monitor: &Monitor) -> Result<Grant, Denied> {
         let gpu_node = self.check(request, snap, monitor)?;
+        // `check` succeeded, so a requested NPU has a free node
+        let npu_node = request.npu.as_ref().and_then(|npu| self.free_npu(npu));
         let id = ReservationId(self.next_id);
         if self.held.iter().any(|h| h.id == id) {
             return Err(Denied::IdsExhausted);
@@ -232,8 +249,23 @@ impl Manager {
             return Err(Denied::IdsExhausted);
         };
         self.next_id = next;
-        self.held.push(Held { id, request: request.clone(), gpu_node: gpu_node.clone(), unsettled_samples: self.settle_samples.max(1) });
+        self.held.push(Held { id, request: request.clone(), gpu_node: gpu_node.clone(), npu_node, unsettled_samples: self.settle_samples.max(1) });
         Ok(Grant { id, gpu_node })
+    }
+
+    /// The NPU a held reservation occupies.
+    pub fn npu_node(&self, id: ReservationId) -> Option<&str> {
+        self.held.iter().find(|h| h.id == id).and_then(|h| h.npu_node.as_deref())
+    }
+
+    /// The first budgeted NPU of the wanted vendor that no reservation holds.
+    fn free_npu(&self, npu: &NpuRequest) -> Option<String> {
+        self.budget
+            .npus
+            .iter()
+            .filter(|n| npu.vendor.is_none_or(|v| n.vendor == v))
+            .find(|n| !self.held.iter().any(|h| h.npu_node.as_deref() == Some(n.node.as_str())))
+            .map(|n| n.node.clone())
     }
 
     /// What [`Manager::try_reserve`] would answer now, without reserving anything (the planner
@@ -334,6 +366,16 @@ impl Manager {
             }
         }
 
+        // NPU: held whole, one task at a time
+        if let Some(npu) = &request.npu {
+            if !self.budget.npus.iter().any(|n| npu.vendor.is_none_or(|v| n.vendor == v)) {
+                return Err(Denied::NeverFits { resource: Resource::Npu, needed: 1, budget: None });
+            }
+            if self.free_npu(npu).is_none() {
+                waits.push(WaitReason::Reserved { resource: Resource::Npu, free_in_budget: 0 });
+            }
+        }
+
         // pressure, by class
         if request.class != Class::Interactive {
             for signal in [Signal::MemoryPressure, Signal::LowMemory] {
@@ -399,6 +441,7 @@ mod tests {
         let mut m = Manager::new(Budget::new(&s.nominal, &settings));
         let monitor = Monitor::default();
         let ask = Request {
+            npu: None,
             class: Class::Interactive,
             ram_bytes: 0,
             cpu_milli: 0,
@@ -449,6 +492,7 @@ mod tests {
 
     fn req(class: Class, ram_gib: u64, cpus: u64, vram_gib: Option<u64>) -> Request {
         Request {
+            npu: None,
             class,
             ram_bytes: ram_gib * GIB,
             cpu_milli: cpus * 1000,
@@ -564,6 +608,7 @@ mod tests {
         let mut m = manager(&snap);
         let mon = Monitor::default();
         let huge = Request {
+            npu: None,
             class: Class::Background,
             ram_bytes: u64::MAX,
             cpu_milli: u64::MAX,

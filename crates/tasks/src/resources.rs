@@ -78,6 +78,19 @@ pub struct Nominal {
     /// The tightest cgroup `cpu.max` quota, in thousandths of a CPU; `None` when unlimited.
     pub cpu_quota_milli: Option<u64>,
     pub gpus: Vec<GpuNominal>,
+    /// Neural processors (`/dev/accel/accel*`); empty on a machine without one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub npus: Vec<NpuNominal>,
+}
+
+/// One neural processor.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NpuNominal {
+    /// The accel node, e.g. `accel0`.
+    pub node: String,
+    pub vendor: Vendor,
+    pub driver: String,
 }
 
 impl Nominal {
@@ -276,6 +289,14 @@ fn sample_from(root: &Path, inventory: &Inventory, nodes: &[String], gpu_memory:
             cpus_allowed: system::allowed_cpus(root),
             cpu_quota_milli: cpu_quota,
             gpus: gpus_nominal,
+            npus: inventory
+                .npus()
+                .map(|d| {
+                    let id = d.id.to_string();
+                    let node = id.strip_prefix("npu:").unwrap_or(&id).to_owned();
+                    NpuNominal { node, vendor: d.vendor, driver: d.driver.clone().unwrap_or_default() }
+                })
+                .collect(),
         },
         current: Current {
             ram_available_bytes: mem.available,

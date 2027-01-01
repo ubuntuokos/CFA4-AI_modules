@@ -135,7 +135,7 @@ struct Planner(OperationType);
 impl StepPlanner for Planner {
     fn plan(&self, _: &Subtask) -> Option<TaskPlan> {
         Some(TaskPlan {
-            request: Request { class: Class::FinalRender, ram_bytes: 1024, cpu_milli: 1000, gpu: None },
+            request: Request { npu: None, class: Class::FinalRender, ram_bytes: 1024, cpu_milli: 1000, gpu: None },
             priority: Priority::Normal,
             resumable: true,
         })
