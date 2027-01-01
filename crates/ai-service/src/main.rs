@@ -25,6 +25,9 @@ use cfa4_magnitude_adapter::{MagnitudeInstall, MagnitudeRuntime};
 /// Where the `cfa4-llm` package puts its worker and engine.
 const LLM_WORKER: &str = "/usr/lib/cfa4/ai/cfa4-llm-worker";
 const LLAMA_SERVER: &str = "/usr/lib/cfa4/llm-engine/llama-server";
+/// Context of the local language model in tokens: a 16 000 token request of the local API and its
+/// answer fit (CFA4-DEV-OPENSET-LLM-002 13A.8; measured +532 MB of peak memory over 8192).
+const LLM_CONTEXT: u32 = 20_480;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
@@ -33,7 +36,8 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 fn llama(args: &[String], data_dir: &Path, registry: Arc<LocalModelRegistry>) -> Result<RegistryRuntime, String> {
     let file = |name: &str, default: &str| PathBuf::from(arg(args, name).unwrap_or_else(|| default.to_owned()));
     let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
-    let config = LlamaCppConfig::new(file("--llm-worker", LLM_WORKER), file("--llama-server", LLAMA_SERVER), runtime_dir);
+    let mut config = LlamaCppConfig::new(file("--llm-worker", LLM_WORKER), file("--llama-server", LLAMA_SERVER), runtime_dir);
+    config.context = LLM_CONTEXT;
     config.validate().map_err(|e| format!("the local language model is not installed: {e}"))?;
     let inner = LlamaCppRuntime::new(config, RegistryRuntime::start_config());
     Ok(RegistryRuntime::new(Box::new(inner), registry, data_dir.join("llm-models")))
