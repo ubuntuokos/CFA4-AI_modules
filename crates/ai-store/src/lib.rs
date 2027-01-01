@@ -1180,9 +1180,13 @@ impl AiStore {
         claimed: Option<&str>,
         measured: Option<&str>,
         detail: &str,
+        verdict: Option<&str>,
     ) -> Result<bool, StoreError> {
         check_text("model key", key, 1, MAX_MODEL_KEY)?;
         check_sha256("verification sha256", sha256)?;
+        if let Some(v) = verdict {
+            one_of("verdict", v, &["clean", "suspicious", "incomplete", "malicious", "error"])?;
+        }
         one_of("check kind", kind, &["hash", "format", "manifest", "license", "compatibility"])?;
         one_of("check result", result, &["pass", "fail", "unknown"])?;
         for v in [claimed, measured].into_iter().flatten() {
@@ -1192,9 +1196,9 @@ impl AiStore {
         let client = cfa4_store::ext::client(&self.store).await?;
         let n = client
             .execute(
-                "INSERT INTO ai.verification (model_id, sha256, kind, result, claimed, measured, detail) \
-                 SELECT id, $2, $3, $4, left($5, 1024), left($6, 1024), left($7, 1024) FROM ai.model WHERE model_key = $1",
-                &[&key, &sha256, &kind, &result, &claimed, &measured, &detail],
+                "INSERT INTO ai.verification (model_id, sha256, kind, result, claimed, measured, detail, verdict) \
+                 SELECT id, $2, $3, $4, left($5, 1024), left($6, 1024), left($7, 1024), $8 FROM ai.model WHERE model_key = $1",
+                &[&key, &sha256, &kind, &result, &claimed, &measured, &detail, &verdict],
             )
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
