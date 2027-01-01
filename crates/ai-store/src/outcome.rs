@@ -294,8 +294,8 @@ impl AiStore {
             .collect()
     }
 
-    /// Give the newest decision of every ended task that has none an outcome, after a crash
-    /// lost the report. Returns how many were added. Nothing is measured after the fact.
+    /// Give the newest decision of every ended task or AI job that has none an outcome, after a
+    /// crash lost the report. Returns how many were added. Nothing is measured after the fact.
     pub async fn reconcile_decision_outcomes(&self) -> Result<u64, StoreError> {
         let client = cfa4_store::ext::client(&self.store).await?;
         client
@@ -305,9 +305,9 @@ impl AiStore {
                  FROM (SELECT DISTINCT ON (record->'inputs'->>'task_id') decision_id, record->'inputs'->>'task_id' AS task_id \
                        FROM ai.decision_record WHERE record->'inputs' ? 'task_id' \
                        ORDER BY record->'inputs'->>'task_id', decided_at_ms DESC, decision_id DESC) d \
-                 JOIN tasks.task t ON t.id = d.task_id \
-                 WHERE t.state IN ('succeeded', 'failed', 'cancelled') \
-                   AND NOT EXISTS (SELECT 1 FROM ai.decision_outcome o WHERE o.decision_id = d.decision_id) \
+                 JOIN (SELECT id AS task_id, state FROM tasks.task WHERE state IN ('succeeded', 'failed', 'cancelled') \
+                       UNION SELECT task_id, phase FROM ai.job WHERE phase IN ('succeeded', 'failed', 'cancelled')) t ON t.task_id = d.task_id \
+                 WHERE NOT EXISTS (SELECT 1 FROM ai.decision_outcome o WHERE o.decision_id = d.decision_id) \
                  ON CONFLICT (decision_id, attempt) DO NOTHING",
                 &[],
             )
