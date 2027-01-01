@@ -13131,6 +13131,12 @@ def test_real_engine_type_tool_selection_styles_characters_as_egui(app, tmp_path
         assert wait_until(app, lambda: run("graphics.list", {"clip": clip})["layers"][0].get("styles") == [{"start": 6, "end": 11, "fauxBold": True}], 10_000)
         assert run("history.list", {})["undo"][-1] == "Character Style"
         assert run("graphics.list", {"clip": clip})["layers"][0].get("fauxBold") in (None, False), "not the whole layer"
+
+        def bold_checked():
+            b = eg.editor.findChild(QtWidgets.QToolButton, "graphics.prop.faux_bold")
+            return b is not None and b.isChecked()
+
+        assert wait_until(app, bold_checked, 10_000), "the Style row shows the selected characters' bold (#1996)"
         refused = c.call("ui.set", {"gfxEdit": {"clip": clip, "layer": 0}})
         assert refused["ok"] is False and "gfxEdit" in refused["error"], refused
         # null stops editing: the layer takes its properties again
@@ -13138,6 +13144,7 @@ def test_real_engine_type_tool_selection_styles_characters_as_egui(app, tmp_path
         assert r["ok"] is True and r["result"]["ui"]["gfxEdit"] is None
         assert eg.editor.char_range() is None
         assert wait_until(app, stopwatch_shown, 5_000)
+        assert wait_until(app, lambda: not bold_checked(), 5_000), "without a selection, the layer's value"
     finally:
         server.close()
         win._quit_confirmed = True

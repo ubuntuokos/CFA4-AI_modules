@@ -45,10 +45,15 @@ fn project(w: u32, h: u32, frames: i64) -> (Arc<Project>, cfa4_project::ItemId, 
     (Arc::new(p), seq, m)
 }
 
-fn tmp(name: &str) -> String {
-    let d = std::env::temp_dir().join(format!("fc-nvenc-{}", std::process::id()));
-    std::fs::create_dir_all(&d).unwrap();
-    d.join(name).to_string_lossy().to_string()
+/// A new folder only this user can enter, never one that already existed in the shared temp dir;
+/// removed when dropped.
+fn private_dir(prefix: &str) -> tempfile::TempDir {
+    use std::os::unix::fs::PermissionsExt;
+    tempfile::Builder::new().prefix(prefix).permissions(std::fs::Permissions::from_mode(0o700)).tempdir().expect("private temp dir")
+}
+
+fn tmp(dir: &tempfile::TempDir, name: &str) -> String {
+    dir.path().join(name).to_string_lossy().to_string()
 }
 
 fn decode(path: &str) -> Vec<Arc<cfa4_frame::VideoFrame>> {
@@ -82,12 +87,13 @@ fn hardware_export_matches_the_software_export() {
     let _one = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     cfa4_platform::register();
     let (p, seq, m) = project(1280, 720, 72);
-    let soft_path = tmp("soft.mp4");
+    let dir = private_dir("fc-nvenc-");
+    let soft_path = tmp(&dir, "soft.mp4");
     let before_soft = hw_encode_stats();
     export(&p, seq, &settings(soft_path.clone(), HardwareEncoding::Off), &m, &Progress::default()).unwrap();
     assert_eq!(hw_encode_stats(), before_soft, "Off: no hardware encoder attempt");
 
-    let hw_path = tmp("hw.mp4");
+    let hw_path = tmp(&dir, "hw.mp4");
     let before = hw_encode_stats();
     let report = export(&p, seq, &settings(hw_path.clone(), HardwareEncoding::Auto), &m, &Progress::default()).unwrap();
     let after = hw_encode_stats();
@@ -120,8 +126,9 @@ fn what_nvenc_does_not_take_goes_to_the_software_encoder() {
     let _one = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     cfa4_platform::register();
     let (p, seq, m) = project(640, 360, 24);
+    let dir = private_dir("fc-nvenc-");
     let run = |name: &str, f: &dyn Fn(&mut ExportSettings)| {
-        let mut s = settings(tmp(name), HardwareEncoding::Auto);
+        let mut s = settings(tmp(&dir, name), HardwareEncoding::Auto);
         f(&mut s);
         let before = hw_encode_stats();
         export(&p, seq, &s, &m, &Progress::default()).unwrap();
@@ -145,5 +152,5 @@ fn what_nvenc_does_not_take_goes_to_the_software_encoder() {
     // Off never touches the hardware encoder
     assert_eq!(run("off.mp4", &|s| s.hardware_encoding = HardwareEncoding::Off), (0, 0));
     // the decoded file of a declined export is fine
-    assert_eq!(decode(&tmp("odd.mp4")).len(), 24);
+    assert_eq!(decode(&tmp(&dir, "odd.mp4")).len(), 24);
 }

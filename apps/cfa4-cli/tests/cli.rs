@@ -14,6 +14,13 @@ fn json_out(o: &Output) -> Value {
     serde_json::from_slice(&o.stdout).expect("JSON on stdout")
 }
 
+/// A new folder only this user can enter, never one that already existed in the shared temp dir;
+/// removed when dropped.
+fn private_dir(prefix: &str) -> tempfile::TempDir {
+    use std::os::unix::fs::PermissionsExt;
+    tempfile::Builder::new().prefix(prefix).permissions(std::fs::Permissions::from_mode(0o700)).tempdir().expect("private temp dir")
+}
+
 #[test]
 fn help_and_usage_errors() {
     let h = cli(&["help"]);
@@ -84,7 +91,6 @@ fn probe_reports_mpeg_transport_and_program_streams() {
         assert_eq!(kinds, [("video", "mpeg2video"), ("audio", "mp2")], "{v}");
         assert_eq!(v["chapters"], json!([]), "{v}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -103,8 +109,8 @@ fn exec_inspect_and_describe() {
 
 #[test]
 fn exec_save_as_then_reopen() {
-    let dir = std::env::temp_dir().join(format!("fc-cli-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = private_dir("fc-cli-");
+    let dir = tmp.path();
     let proj = dir.join("p.fcproj");
     let p = proj.to_str().unwrap();
     json_out(&cli(&["--demo", "exec", "file.newBin", "name=CLI Selects", "--save-as", p]));
@@ -119,7 +125,6 @@ fn exec_save_as_then_reopen() {
     let line: Value = serde_json::from_slice(out.stdout.split(|b| *b == b'\n').next().unwrap()).unwrap();
     assert_eq!(line["ok"], true);
     assert!(json_out(&cli(&["--project", p, "inspect", "project"])).to_string().contains("Second"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -137,20 +142,19 @@ fn run_keep_going_reports_failures() {
 
 #[test]
 fn export_wav_waits_for_job() {
-    let dir = std::env::temp_dir().join(format!("fc-cli-x-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = private_dir("fc-cli-x-");
+    let dir = tmp.path();
     let out = dir.join("still.wav");
     let o = cli(&["--demo", "export", out.to_str().unwrap()]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert!(std::fs::metadata(&out).map(|m| m.len() > 44).unwrap_or(false));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn run_waits_for_an_export_on_its_last_line() {
     // #2342: `file.exportMedia` as the last line of a script is written before `run` exits
-    let dir = std::env::temp_dir().join(format!("fc-cli-run-x-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = private_dir("fc-cli-run-x-");
+    let dir = tmp.path();
     let out = dir.join("last.wav");
     // `"wait": null` waits too: only an explicit `false` doesn't
     let script = json!({"id": "file.exportMedia", "params": {"path": out.to_str().unwrap(), "format": "wav", "wait": null}}).to_string();
@@ -159,15 +163,14 @@ fn run_waits_for_an_export_on_its_last_line() {
     let o = child.wait_with_output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stdout));
     assert!(std::fs::metadata(&out).map(|m| m.len() > 44).unwrap_or(false), "{}", String::from_utf8_lossy(&o.stdout));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `export --preset`: a built-in preset by name (dash or en dash), a custom range, a user preset
 /// from `--data-dir`, `--list-presets`, `--queue`, and a clean failure for an unknown preset.
 #[test]
 fn single_frame_in_out_export_warns_in_json_and_stderr() {
-    let dir = std::env::temp_dir().join(format!("fc-cli-single-frame-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = private_dir("fc-cli-single-frame-");
+    let dir = tmp.path();
     let project = dir.join("marked.fcproj");
     let script = dir.join("marks.jsonl");
     std::fs::write(&script, "{\"id\":\"markers.markIn\",\"params\":{\"frame\":12}}\n{\"id\":\"markers.markOut\",\"params\":{\"frame\":12}}\n").unwrap();
@@ -198,7 +201,6 @@ fn single_frame_in_out_export_warns_in_json_and_stderr() {
 #[test]
 fn export_with_presets() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/export-tests").join(format!("cli-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let data = dir.join("data");
     let data_s = data.to_str().unwrap();
@@ -285,7 +287,6 @@ fn export_with_presets() {
     let bad = cli(&["--demo", "--data-dir", data_s, "export", dir.join("x.mp4").to_str().unwrap(), "--preset", "No Such Preset"]);
     assert_eq!(bad.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&bad.stderr).contains("No Such Preset"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `cfa4-cli commands | head -c 10` panicked with "failed printing to stdout: Broken pipe
@@ -317,8 +318,8 @@ fn run_with_closed_stdout(args: &[&str], script: &[u8]) -> Output {
 
 #[test]
 fn closed_stdout_still_runs_the_script_and_saves() {
-    let dir = std::env::temp_dir().join(format!("fc-cli-pipe-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = private_dir("fc-cli-pipe-");
+    let dir = tmp.path();
     let proj = dir.join("p.fcproj");
     let p = proj.to_str().unwrap();
     let script = b"{\"id\":\"file.newBin\",\"params\":{\"name\":\"Piped One\"}}\n{\"id\":\"file.newBin\",\"params\":{\"name\":\"Piped Two\"}}\n";
@@ -335,16 +336,14 @@ fn closed_stdout_still_runs_the_script_and_saves() {
         b"{\"id\":\"no.such.command\"}\n{\"id\":\"file.newBin\",\"params\":{\"name\":\"x\"}}\n",
     );
     assert_eq!(out.status.code(), Some(1));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `render` with a non-numeric or non-finite `--seconds` / `--scale` is a usage error (exit 2) and
 /// writes nothing, instead of silently rendering frame 0 at full scale.
 #[test]
 fn render_rejects_bad_numbers() {
-    let dir = std::env::temp_dir().join(format!("fc-cli-render-nan-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = private_dir("fc-cli-render-nan-");
+    let dir = tmp.path();
     let still = dir.join("s.png").to_str().unwrap().to_string();
     for (opt, bad) in
         [("--seconds", "1s"), ("--seconds", "1,5"), ("--seconds", "abc"), ("--seconds", "NaN"), ("--seconds", "inf"), ("--scale", "xyz"), ("--scale", "NaN")]
@@ -356,7 +355,6 @@ fn render_rejects_bad_numbers() {
         assert!(err.contains("cfa4-cli:") && err.contains(opt), "{opt} {bad}: {err}");
         assert!(!std::path::Path::new(&still).exists(), "{opt} {bad} wrote a file");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// #1054: exporting or rendering a project whose media is missing fails (exit 1) and names the
@@ -364,9 +362,8 @@ fn render_rejects_bad_numbers() {
 /// placeholder frames; then it still warns.
 #[test]
 fn export_with_missing_media_fails_unless_allowed() {
-    let dir = std::env::temp_dir().join(format!("fc-cli-1054-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = private_dir("fc-cli-1054-");
+    let dir = tmp.path();
     let f = |n: &str| dir.join(n).to_str().unwrap().to_string();
     let (still, proj) = (f("still.png"), f("p.fcproj"));
     let o = cli(&["--demo", "render", "--seconds", "1", "--scale", "0.1", "--out", &still]);
@@ -408,7 +405,6 @@ fn export_with_missing_media_fails_unless_allowed() {
     let render = cli(&["--project", &proj, "render", "--seconds", "0", "--out", &f("r.png"), "--allow-offline"]);
     assert!(render.status.success(), "{}", String::from_utf8_lossy(&render.stderr));
     assert!(String::from_utf8_lossy(&render.stderr).contains("still.png"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Run `serve` on the given request lines and return the replies by id.

@@ -536,6 +536,14 @@ class GraphicEditor(QWidget):
         return layer if isinstance(layer, int) else None
 
     def param(self, pid: str) -> Any:
+        """What a control shows for ``pid``: with a Type-tool selection, a character property reads
+        the style of the characters :meth:`set` writes to (at the start of the selection, so a
+        mixed selection shows its first character's); without an override, the layer's value."""
+        chars = self.char_range() if pid in CHAR_STYLE_KEYS else None
+        if chars is not None:
+            for run in self.data.get("runs") or []:
+                if run["start"] <= chars[0] < run["end"] and pid in run["values"]:
+                    return run["values"][pid]
         return ((self.data.get("params") or {}).get(pid) or {}).get("value")
 
     def char_range(self) -> tuple[int, int] | None:

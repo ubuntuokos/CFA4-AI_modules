@@ -44,6 +44,36 @@ fn roll_name(m: RollMode) -> &'static str {
     }
 }
 
+/// The selected text layer's per-character styles, each value under its layer property id, so the
+/// panel can show what a Type-tool selection's own characters have (#1996).
+fn runs_json(e: &cfa4_project::EffectInstance) -> Value {
+    let runs = e.layer.as_deref().map(|x| x.runs.as_slice()).unwrap_or_default();
+    Value::Array(
+        runs.iter()
+            .map(|r| {
+                let st = &r.style;
+                let mut v = serde_json::Map::new();
+                let mut put = |id: &str, value: Option<Value>| {
+                    if let Some(value) = value {
+                        v.insert(id.to_string(), value);
+                    }
+                };
+                put("font", st.font.as_ref().map(|x| json!(x)));
+                put("font_style", st.font_style.as_ref().map(|x| json!(x)));
+                put("size", st.size.map(|x| num(f64::from(x))));
+                put("fill_color", st.fill.map(|c| json!(hex(c))));
+                put("faux_bold", st.faux_bold.map(|x| json!(x)));
+                put("faux_italic", st.faux_italic.map(|x| json!(x)));
+                put("underline", st.underline.map(|x| json!(x)));
+                put("tracking", st.tracking.map(|x| num(f64::from(x))));
+                put("baseline_shift", st.baseline_shift.map(|x| num(f64::from(x))));
+                put("caps", st.caps.map(|x| json!(x)));
+                json!({"start": r.start, "end": r.end, "values": v})
+            })
+            .collect(),
+    )
+}
+
 /// `graphics.inspect {time?}`; `time` stands in for the playhead while the GUI plays.
 pub fn inspect(s: &mut Session, p: &Value) -> Result<Value, String> {
     let Some(seq) = s.active_sequence() else { return Ok(json!({"clip": null})) };
@@ -105,6 +135,7 @@ pub fn inspect(s: &mut Session, p: &Value) -> Result<Value, String> {
         params.insert(pd.id.to_string(), json!({"value": value_json(&v), "animatable": pd.animatable, "animated": prm.is_some_and(|x| x.is_animated())}));
     }
     out["params"] = Value::Object(params);
+    out["runs"] = runs_json(e);
     out["effectIndex"] = json!(idx[l]);
     out["kind"] = json!(if e.effect == graphic::TEXT_LAYER { "text" } else { "shape" });
     if let Some(pin) = e.layer.as_ref().and_then(|x| x.pin.clone()) {
@@ -143,6 +174,10 @@ mod tests {
         assert_eq!(r["params"]["opacity"]["animatable"], json!(true));
         assert_eq!(r["roll"]["mode"], json!("off"));
         assert_eq!(r["pin"], Value::Null);
+        s.execute("graphics.setCharStyle", json!({"clip": clip.0, "layer": 0, "start": 6, "end": 8, "style": {"bold": true, "caps": 1, "color": "#ff0000"}}))
+            .expect("style");
+        let r = inspect(&mut s, &json!({})).expect("inspect");
+        assert_eq!(r["runs"], json!([{"start": 6, "end": 8, "values": {"faux_bold": true, "caps": 1, "fill_color": "#ff0000"}}]), "{r}");
         s.execute("graphics.pin", json!({"clip": clip.0, "layer": 0, "to": "frame", "edges": ["left", "top"]})).expect("pin");
         let r = inspect(&mut s, &json!({})).expect("inspect");
         assert_eq!(r["pin"], json!({"to": "frame", "left": true, "top": true, "right": false, "bottom": false}), "{r}");

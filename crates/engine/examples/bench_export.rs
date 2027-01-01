@@ -137,8 +137,10 @@ fn main() {
         None => ffmpeg_fixture(secs).or_else(|| generated_fixture(secs)).expect("could not write the source fixture (or pass --source)"),
     };
     let keep = arg(&args, "--keep").map(PathBuf::from);
-    let dir = std::env::temp_dir().join(format!("cfa4-bench-export-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("temp dir");
+    // owner-only and new, so another local user cannot swap an output for a symlink
+    let tmp =
+        tempfile::Builder::new().prefix("cfa4-bench-export-").permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700)).tempdir().expect("temp dir");
+    let dir = tmp.path();
     let out = keep.clone().unwrap_or_else(|| dir.join(format!("out.{}", if format == "prores" { "mov" } else { "mp4" })));
     let mut s = session(&src);
     let mut times = Vec::new();
@@ -166,7 +168,4 @@ fn main() {
     sorted.sort_by(f64::total_cmp);
     println!("export {format}: runs {runs}, median {:.3} s, min {:.3} s", sorted[runs / 2], sorted[0]);
     println!("stages (last run): {}", stages.iter().map(|(n, s)| format!("{n} {s:.3}")).collect::<Vec<_>>().join(", "));
-    if keep.is_none() {
-        let _ = std::fs::remove_dir_all(&dir);
-    }
 }

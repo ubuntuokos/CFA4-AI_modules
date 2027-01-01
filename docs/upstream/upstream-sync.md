@@ -349,3 +349,8 @@ A CFA4-AI_modules-ban átvéve (terv 12.5, D11):
 #4063, #4068, #4070, #4112, #4190, #4198, #4201, #4208, #4233, #4712.
 A csak az editorban meglévő funkciók (ASS/SMPTE-TT felirat, rétegfény, betűnkénti felfedés stb.) nincsenek ebben a
 tárolóban; az ezekre épülő részek kimaradtak.
+
+### U1-A5 (a CFA4-editor #2514)
+
+A CFA4-AI_modules-ban átvéve (terv 12.5, D11): #1996, #2024, #4260. A #1388 nem érinti a Qt6-ot, a #2708 a #2474-gyel
+már megvan.

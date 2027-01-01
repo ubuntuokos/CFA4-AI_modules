@@ -7667,6 +7667,11 @@
   },
   {
    "from": "cfa4-cli/serve_graphics.rs",
+   "item": "EffectInstance",
+   "to": "cfa4-project"
+  },
+  {
+   "from": "cfa4-cli/serve_graphics.rs",
    "item": "graphic",
    "to": "cfa4-project"
   },

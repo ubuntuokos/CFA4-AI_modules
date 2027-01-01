@@ -79,6 +79,7 @@ web-time = "1"
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["rt", "macros"] }
+tempfile = "3.27"
 base64 = { workspace = true }
 cfa4-testkit = { workspace = true }
 cfa4-h264enc = { workspace = true }
