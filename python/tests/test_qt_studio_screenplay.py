@@ -54,7 +54,7 @@ class Engine:
         if method == "story.screenplay.list":
             on_reply({"screenplays": [{"storyId": s} for s in self.stories]}, None)
         elif method == "story.screenplay.create":
-            if story in self.stories:
+            if self.stories.get(story):  # one without a branch only holds the canvas cast
                 return on_error("STORY_EXISTS")
             self.stories[story] = {"main": [rev]}
             on_reply({}, None)
@@ -389,3 +389,21 @@ def test_an_exported_json_document_imports_as_a_new_screenplay(app: QApplication
     panel.create_screenplay("Masolat", "FEATURE", exported)
     wait(app, lambda: panel.story == "Masolat" and panel.doc is not None)
     assert panel.doc == {**original, "story_id": "Masolat"}
+
+
+def test_a_cast_only_screenplay_gets_its_main_branch_on_the_first_save(app: QApplication) -> None:
+    host = Host()
+    host.engine.stories["Cast"] = {}
+    panel = ScreenplayPanel(host)
+    panel.open("Cast")
+    wait(app, lambda: panel.doc is not None)
+    assert (panel.branch, panel.head) == ("main", 0)
+    assert panel.editor.isEnabled() and not panel.history_button.isEnabled() and not panel.settings_button.isEnabled()
+
+    panel.editor.setPlainText("INT. KONYHA - NAP\n\nCsend.\n")
+    panel.save()
+    wait(app, lambda: panel.head == 1 and panel.branches.count() == 1)
+    wait(app, panel.history_button.isEnabled)
+    assert list(host.engine.stories["Cast"]) == ["main"]
+    assert panel.doc is not None and len(panel.doc["scenes"]) == 1
+    assert not host.errors
