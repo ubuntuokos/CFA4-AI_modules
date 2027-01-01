@@ -94,15 +94,24 @@ impl OrtSession {
     /// Loads the already hash-checked model bytes; `gpu` registers that provider with `error_on_failure`
     /// and turns ONNX Runtime's implicit CPU fallback off, so a missing driver or library, or a node the
     /// provider cannot run, is an error and never a silent run on the CPU.
-    pub fn load(bytes: &[u8], gpu: Option<Gpu>) -> Result<Self, LoadError> {
+    pub fn load(bytes: &[u8], gpu: Option<Gpu>, engine_cache_dir: Option<&std::path::Path>) -> Result<Self, LoadError> {
         let env = init().map_err(LoadError::Other)?;
         let mut builder = Session::builder(env).map_err(|e| LoadError::Other(e.to_string()))?;
         if let Some(gpu) = gpu {
             let provider = match gpu {
                 Gpu::Cuda => ep::CUDA::default().build().error_on_failure(),
-                // FP32 is fixed, so the result can be compared with the reference. No engine cache yet: how the
-                // provider saves and reloads an engine has to be proven on the hardware first (plan, chapter 11).
-                Gpu::Tensorrt => ep::TensorRT::default().with_fp16(false).build().error_on_failure(),
+                // FP32 is fixed, so the result can be compared with the reference. The compiled engine is saved
+                // and reloaded only in the directory the host names (`engineCacheDir`, plan chapter 11; the host
+                // owns the key, the 0700 mode and the size limit); without one the provider compiles on every load.
+                Gpu::Tensorrt => {
+                    let trt = ep::TensorRT::default().with_fp16(false);
+                    match engine_cache_dir {
+                        Some(dir) => trt.with_engine_cache(true).with_engine_cache_path(dir.to_string_lossy()),
+                        None => trt,
+                    }
+                    .build()
+                    .error_on_failure()
+                }
                 Gpu::Migraphx => ep::MIGraphX::default().build().error_on_failure(),
             };
             builder = builder.with_execution_providers([provider]).map_err(|e| LoadError::ProviderUnavailable(e.to_string()))?;
