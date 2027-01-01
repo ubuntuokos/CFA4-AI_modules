@@ -20,6 +20,7 @@ use cfa4_ai_service::{
     server::{self, Handler},
 };
 use cfa4_llm_worker::provider::{LlamaCppConfig, LlamaCppRuntime};
+#[cfg(feature = "magnitude")]
 use cfa4_magnitude_adapter::{MagnitudeInstall, MagnitudeRuntime};
 
 /// Where the `cfa4-llm` package puts its worker and engine.
@@ -50,6 +51,7 @@ fn run() -> Result<(), String> {
     let registry = Arc::new(LocalModelRegistry::new());
     let default = if arg(&args, "--installation").is_some() { "magnitude" } else { "llm-llamacpp" };
     let runtime: Arc<dyn InferenceRuntime> = match arg(&args, "--provider").as_deref().unwrap_or(default) {
+        #[cfg(feature = "magnitude")]
         "magnitude" => {
             let install = MagnitudeInstall {
                 installation: PathBuf::from(arg(&args, "--installation").ok_or("--installation is required")?),
@@ -58,6 +60,9 @@ fn run() -> Result<(), String> {
             };
             Arc::new(MagnitudeRuntime::new(install).with_registry(registry.clone()))
         }
+        // No silent fallback (plan 10.1): a build without Magnitude refuses it, it does not pick another provider.
+        #[cfg(not(feature = "magnitude"))]
+        "magnitude" => return Err("this build has no Magnitude provider (built without the `magnitude` feature)".into()),
         "llm-llamacpp" => Arc::new(llama(&args, &data_dir, registry.clone())?),
         other => return Err(format!("unknown provider: {other}")),
     };
