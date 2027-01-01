@@ -17,7 +17,7 @@ use cfa4_ai_models::manifest::ManifestFile;
 use cfa4_ai_models::package::{self, PackageOutcome, PackageReport, Preview};
 use cfa4_ai_models::{
     Acceptances, Artifact, FileKind, ImportOutcome, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Refusal, Revision, Scanner,
-    Sha256Hex, Source, SourceStatus, SourceTrust, StoreLocation, import_staged, sha256_file,
+    Sha256Hex, Source, SourceStatus, SourceTrust, StoreLocation, Verification, import_staged, sha256_file,
 };
 use serde_json::{Value, json};
 
@@ -172,7 +172,7 @@ fn copy(req: &Request, store: &StoreLocation, progress: Option<&cfa4_export::Pro
 }
 
 /// What the checks found, for `ai.verification`.
-fn checks(rec: &ModelRecord, expected: Option<&Sha256Hex>, format_passed: bool, format_detail: String) -> Vec<ModelCheck> {
+fn checks(rec: &ModelRecord, expected: Option<&Sha256Hex>, format_passed: bool, format_detail: String, verdict: Option<String>) -> Vec<ModelCheck> {
     let Some(a) = rec.artifacts.first() else { return Vec::new() };
     let cut = |s: String| s.chars().take(MAX_CHECK_TEXT).collect::<String>();
     let row = |kind, result, claimed: Option<String>, measured: Option<String>, detail: String| ModelCheck {
@@ -182,6 +182,7 @@ fn checks(rec: &ModelRecord, expected: Option<&Sha256Hex>, format_passed: bool, 
         claimed: claimed.map(cut),
         measured: measured.map(cut),
         detail: cut(detail),
+        verdict: None,
     };
     let l = &rec.license;
     let terms = format!("weights={}; dataset={}; code={}; dependencies={}", l.weights.as_str(), l.dataset.as_str(), l.code.as_str(), l.dependencies.as_str());
@@ -195,15 +196,24 @@ fn checks(rec: &ModelRecord, expected: Option<&Sha256Hex>, format_passed: bool, 
             Some(a.sha256.as_str().to_owned()),
             String::new(),
         ),
-        row(
-            "format",
-            if format_passed { "pass" } else { "fail" },
-            None,
-            serde_json::to_value(a.format).ok().and_then(|v| v.as_str().map(str::to_owned)),
-            format_detail,
-        ),
+        ModelCheck {
+            verdict,
+            ..row(
+                "format",
+                if format_passed { "pass" } else { "fail" },
+                None,
+                serde_json::to_value(a.format).ok().and_then(|v| v.as_str().map(str::to_owned)),
+                format_detail,
+            )
+        },
         row("license", licence, Some(terms), None, accepted),
     ]
+}
+
+/// The inspector's verdict as stored; `None` for a format with no inspector.
+fn verdict_name(v: &Verification) -> Option<String> {
+    let verdict = v.gguf.as_ref().map(|r| r.verdict).or_else(|| v.safetensors.as_ref().map(|r| r.verdict))?;
+    serde_json::to_value(verdict).ok()?.as_str().map(str::to_owned)
 }
 
 /// The whole import, off the session: copy, measure, check, record.
@@ -253,7 +263,11 @@ pub(crate) fn run(
     if let Some(j) = journal {
         req.record.state = state;
         j.imported(&req.record, &store.root().to_string_lossy());
-        j.verified(req.record.id.as_str(), &checks(&req.record, req.expected.as_ref(), state == ModelState::Installed, detail.clone()));
+        let verdict = match &outcome {
+            ImportOutcome::Installed { verification, .. } | ImportOutcome::Quarantined { verification, .. } => verdict_name(verification),
+            _ => None,
+        };
+        j.verified(req.record.id.as_str(), &checks(&req.record, req.expected.as_ref(), state == ModelState::Installed, detail.clone(), verdict));
     }
     Ok(result(&req.record, status, detail))
 }
@@ -443,7 +457,10 @@ fn package_checks(rec: &ModelRecord, report: &PackageReport, state: ModelState) 
         let detail = report.findings.iter().filter(|f| f.path == a.file_name).map(|f| f.finding.description.as_str()).collect::<Vec<_>>().join("; ");
         // the licence is the model's, so one row of it is enough
         let first = out.is_empty();
-        out.extend(checks(&one, None, state == ModelState::Installed, detail).into_iter().filter(|c| c.kind == "format" || c.kind == "license" && first));
+        let verdict = report.inspections.get(&a.file_name).and_then(|i| i.get("verdict")).and_then(Value::as_str).map(str::to_owned);
+        out.extend(
+            checks(&one, None, state == ModelState::Installed, detail, verdict).into_iter().filter(|c| c.kind == "format" || c.kind == "license" && first),
+        );
     }
     out
 }

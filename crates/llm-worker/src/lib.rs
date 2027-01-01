@@ -23,10 +23,11 @@
 //! trait ([`LlamaServerBackend`]); tests use a fake server on a Unix socket.
 
 pub mod confine;
+/// The runtime provider behind `RuntimeProviderFactory` (CFA4-MODEL-RUNTIME-MANAGER-001 MR-04).
+pub mod devices;
 pub mod http;
 /// The vLLM and SGLang providers behind `RuntimeProviderFactory` (CFA4-MODEL-RUNTIME-MANAGER-001 MR-07).
 pub mod openai;
-/// The runtime provider behind `RuntimeProviderFactory` (CFA4-MODEL-RUNTIME-MANAGER-001 MR-04).
 pub mod provider;
 pub mod server;
 

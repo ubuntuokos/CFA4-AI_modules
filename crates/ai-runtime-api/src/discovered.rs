@@ -99,6 +99,7 @@ pub fn discovered_runtimes(devices: &[DeviceProfile]) -> Vec<DiscoveredRuntime> 
                 vec![device.compute.architecture.clone()]
             },
             supported_model_formats: Vec::new(),
+            supported_quantizations: Vec::new(),
             supported_tasks: Vec::new(),
             supported_features: Vec::new(),
             supported_precisions: Vec::new(),

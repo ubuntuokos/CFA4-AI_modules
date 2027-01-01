@@ -20,11 +20,14 @@ use cfa4_ai_service::{
     server::{self, Handler},
 };
 use cfa4_llm_worker::provider::{LlamaCppConfig, LlamaCppRuntime};
+#[cfg(feature = "magnitude")]
 use cfa4_magnitude_adapter::{MagnitudeInstall, MagnitudeRuntime};
 
 /// Where the `cfa4-llm` package puts its worker and engine.
 const LLM_WORKER: &str = "/usr/lib/cfa4/ai/cfa4-llm-worker";
 const LLAMA_SERVER: &str = "/usr/lib/cfa4/llm-engine/llama-server";
+/// Where the optional `cfa4-llm-vulkan` package puts its engine (the worker looks at the same place).
+const VULKAN_ENGINE: &str = "/usr/lib/cfa4/llm-engine-vulkan/llama-server";
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
@@ -34,6 +37,7 @@ fn llama(args: &[String], data_dir: &Path, registry: Arc<LocalModelRegistry>) ->
     let file = |name: &str, default: &str| PathBuf::from(arg(args, name).unwrap_or_else(|| default.to_owned()));
     let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     let config = LlamaCppConfig::new(file("--llm-worker", LLM_WORKER), file("--llama-server", LLAMA_SERVER), runtime_dir);
+    let config = config.with_gpu_engine(Some(PathBuf::from(VULKAN_ENGINE)).filter(|p| p.is_file()));
     config.validate().map_err(|e| format!("the local language model is not installed: {e}"))?;
     let inner = LlamaCppRuntime::new(config, RegistryRuntime::start_config());
     Ok(RegistryRuntime::new(Box::new(inner), registry, data_dir.join("llm-models")))
@@ -50,6 +54,7 @@ fn run() -> Result<(), String> {
     let registry = Arc::new(LocalModelRegistry::new());
     let default = if arg(&args, "--installation").is_some() { "magnitude" } else { "llm-llamacpp" };
     let runtime: Arc<dyn InferenceRuntime> = match arg(&args, "--provider").as_deref().unwrap_or(default) {
+        #[cfg(feature = "magnitude")]
         "magnitude" => {
             let install = MagnitudeInstall {
                 installation: PathBuf::from(arg(&args, "--installation").ok_or("--installation is required")?),
@@ -58,6 +63,9 @@ fn run() -> Result<(), String> {
             };
             Arc::new(MagnitudeRuntime::new(install).with_registry(registry.clone()))
         }
+        // No silent fallback (plan 10.1): a build without Magnitude refuses it, it does not pick another provider.
+        #[cfg(not(feature = "magnitude"))]
+        "magnitude" => return Err("this build has no Magnitude provider (built without the `magnitude` feature)".into()),
         "llm-llamacpp" => Arc::new(llama(&args, &data_dir, registry.clone())?),
         other => return Err(format!("unknown provider: {other}")),
     };

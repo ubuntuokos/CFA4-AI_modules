@@ -112,6 +112,12 @@ pub struct BackendSpec {
     pub allowed_versions: Vec<String>,
     /// Arguments passed to the executable for the version probe.
     pub version_args: Vec<String>,
+    /// Fixed first argument before the flags (for example `serve`).
+    #[serde(default)]
+    pub subcommand: Option<String>,
+    /// Ask the service to stop with SIGTERM (for services that do not read stdin).
+    #[serde(default)]
+    pub stop_with_sigterm: bool,
     /// Declarative argument schema for the service process.
     pub arguments: Vec<BackendArgument>,
     /// Provider-specific stdout ready prefix.
@@ -262,6 +268,11 @@ impl BackendSpec {
         }
         for arg in &self.version_args {
             check_printable("version argument", arg, 0, 128)?;
+        }
+        if let Some(sub) = &self.subcommand
+            && (sub.is_empty() || sub.len() > 32 || !sub.bytes().all(|b| b.is_ascii_lowercase() || b == b'-') || sub.starts_with('-'))
+        {
+            return bad("subcommand must be 1..=32 of [a-z-] and not start with -".into());
         }
         if self.arguments.len() > 64 {
             return bad("argument schema must contain at most 64 entries".into());
@@ -457,7 +468,7 @@ impl BackendSupervisor {
         let executable = std::fs::canonicalize(&self.spec.executable).map_err(|e| SupervisorError::Config(format!("executable canonical path: {e}")))?;
         let port = free_loopback_port()?;
         let expected_origin = format!("http://127.0.0.1:{port}");
-        let mut args = Vec::new();
+        let mut args: Vec<String> = self.spec.subcommand.iter().cloned().collect();
         for arg in &self.spec.arguments {
             args.push(arg.flag.clone());
             if let Some(value) = &arg.value {
@@ -576,6 +587,7 @@ impl BackendSupervisor {
                 ready_json: json,
                 logs,
                 shutdown_command: self.spec.shutdown_command.clone(),
+                stop_with_sigterm: self.spec.stop_with_sigterm,
                 shutdown_timeout: self.spec.shutdown_timeout,
                 exit_status: None,
             }),
@@ -614,6 +626,7 @@ pub struct ManagedBackend {
     ready_json: Option<serde_json::Value>,
     logs: Arc<Mutex<VecDeque<BackendLogLine>>>,
     shutdown_command: Option<String>,
+    stop_with_sigterm: bool,
     shutdown_timeout: Duration,
     exit_status: Option<String>,
 }
@@ -754,6 +767,17 @@ impl ManagedBackend {
             let _ = stdin.write_all(command.as_bytes());
             let _ = stdin.write_all(b"\n");
             let _ = stdin.flush();
+        }
+        if self.stop_with_sigterm {
+            // The child is not reaped yet, so its pid cannot belong to anyone else.
+            // `/bin/kill` keeps the crate free of `unsafe`; on failure the kill below still stops it.
+            let _ = Command::new("/bin/kill")
+                .env_clear()
+                .args(["-TERM", &self.child.id().to_string()])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
         }
         let deadline = Instant::now() + self.shutdown_timeout;
         loop {

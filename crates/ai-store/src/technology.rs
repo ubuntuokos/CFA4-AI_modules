@@ -30,7 +30,7 @@ const MAX_NOTES: usize = 64;
 const MAX_REASON_CHARS: usize = 1024;
 
 const MANIFEST_COLS: &str = "technology_id, technology_version, name, build_id, backend_kind, backend_other_name, \
-    supported_architectures, supported_model_formats, supported_tasks, supported_features, supported_precisions, \
+    supported_architectures, supported_model_formats, supported_quantizations, supported_tasks, supported_features, supported_precisions, \
     min_driver_version, min_runtime_version, supported_driver_access_modes, license, component_role, blocker_kind, blocker_reason, blocker_evidence, known_limitations, \
     project_url, attribution, source_commit, source_tag, integration_mode, security_status, maintenance_status";
 const EVIDENCE_COLS: &str = "technology_id, technology_version, build_id, device_id, driver_version, runtime_version, \
@@ -162,6 +162,7 @@ fn validate_manifest(manifest: &TechnologyManifest) -> Result<(), StoreError> {
         validate_architecture(arch)?;
     }
     check_list("supported model format", &d.supported_model_formats, 1, 64)?;
+    check_list("supported quantization", &d.supported_quantizations, 1, 64)?;
     check_list("supported task", &d.supported_tasks, 1, 128)?;
     check_list("supported feature", &d.supported_features, 1, 128)?;
     check_list("supported precision", &d.supported_precisions, 1, 64)?;
@@ -249,6 +250,7 @@ fn manifest_from_row(row: &Row) -> Result<TechnologyManifest, StoreError> {
             backend,
             supported_architectures,
             supported_model_formats: row.try_get("supported_model_formats").map_err(get)?,
+            supported_quantizations: row.try_get("supported_quantizations").map_err(get)?,
             supported_tasks: row.try_get("supported_tasks").map_err(get)?,
             supported_features: row.try_get("supported_features").map_err(get)?,
             supported_precisions: row.try_get("supported_precisions").map_err(get)?,
@@ -530,8 +532,8 @@ impl AiStore {
         let sql = "INSERT INTO ai.technology_manifest (technology_id, technology_version, name, build_id, backend_kind, backend_other_name, \
             supported_architectures, supported_model_formats, supported_tasks, supported_features, supported_precisions, \
             min_driver_version, min_runtime_version, supported_driver_access_modes, license, component_role, blocker_kind, blocker_reason, blocker_evidence, known_limitations, \
-            project_url, attribution, source_commit, source_tag, integration_mode, security_status, maintenance_status) \
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27) \
+            project_url, attribution, source_commit, source_tag, integration_mode, security_status, maintenance_status, supported_quantizations) \
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28) \
             ON CONFLICT (technology_id, technology_version) DO UPDATE SET name = EXCLUDED.name, build_id = EXCLUDED.build_id, \
             backend_kind = EXCLUDED.backend_kind, backend_other_name = EXCLUDED.backend_other_name, \
             supported_architectures = EXCLUDED.supported_architectures, supported_model_formats = EXCLUDED.supported_model_formats, \
@@ -542,7 +544,8 @@ impl AiStore {
             blocker_reason = EXCLUDED.blocker_reason, blocker_evidence = EXCLUDED.blocker_evidence, known_limitations = EXCLUDED.known_limitations, \
             project_url = EXCLUDED.project_url, attribution = EXCLUDED.attribution, source_commit = EXCLUDED.source_commit, \
             source_tag = EXCLUDED.source_tag, integration_mode = EXCLUDED.integration_mode, security_status = EXCLUDED.security_status, \
-            maintenance_status = EXCLUDED.maintenance_status, updated_at = now()";
+            maintenance_status = EXCLUDED.maintenance_status, \
+            supported_quantizations = EXCLUDED.supported_quantizations, updated_at = now()";
         tx.execute(
             sql,
             &[
@@ -573,6 +576,7 @@ impl AiStore {
                 &integration_mode,
                 &security_status,
                 &maintenance_status,
+                &d.supported_quantizations,
             ],
         )
         .await

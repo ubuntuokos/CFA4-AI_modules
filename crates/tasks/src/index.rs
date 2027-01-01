@@ -138,7 +138,7 @@ impl IndexJob {
     pub fn new_task_with(&self, ram_bytes: u64, cpu_milli: u64) -> NewTask {
         NewTask {
             id: self.task_id(),
-            request: Request { class: self.class(), ram_bytes, cpu_milli, gpu: None },
+            request: Request { npu: None, class: self.class(), ram_bytes, cpu_milli, gpu: None },
             priority: if self.on_demand { Priority::Normal } else { Priority::Low },
             start: StartMode::WhenResources,
             missed: MissedStart::RunLate,

@@ -121,6 +121,7 @@ pub fn describe(reason: &WaitReason) -> String {
         Resource::Ram => "memory".to_owned(),
         Resource::Cpu => "processor".to_owned(),
         Resource::Gpu { node } | Resource::Vram { node } => format!("GPU memory{}", node.as_ref().map(|n| format!(" ({n})")).unwrap_or_default()),
+        Resource::Npu => "NPU".to_owned(),
     };
     match reason {
         WaitReason::Reserved { resource, .. } => format!("waiting for other CFA4 tasks to free {}", what(resource)),
@@ -213,7 +214,7 @@ impl TaskHost {
     pub fn schedule(&mut self, id: &str, at: u64, time_zone: Option<String>, missed: MissedStart) -> Result<(), String> {
         let new = NewTask {
             id: id.to_owned(),
-            request: Request { class: Class::FinalRender, ram_bytes: 0, cpu_milli: 0, gpu: None },
+            request: Request { npu: None, class: Class::FinalRender, ram_bytes: 0, cpu_milli: 0, gpu: None },
             priority: Priority::Normal,
             start: StartMode::At { at },
             missed,
@@ -306,7 +307,7 @@ impl TaskHost {
             _ => 0,
         };
         let cpu = budget.cpu_milli.map_or(0, |b| cpu_milli.min(b));
-        Request { class, ram_bytes: ram, cpu_milli: cpu, gpu: None }
+        Request { npu: None, class, ram_bytes: ram, cpu_milli: cpu, gpu: None }
     }
 
     /// Submit `id` once (with `request`), run a scheduler step, and say whether it may start.

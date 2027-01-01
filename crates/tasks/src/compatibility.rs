@@ -383,6 +383,25 @@ impl CompatibilityEvaluator for CapabilityCompatibilityEvaluator {
             }
         }
 
+        // Quantization gate: only for a quantized model. An empty list is not "all".
+        if let Some(scheme) = requirements.model_quantization.as_deref() {
+            if technology.supported_quantizations.is_empty() {
+                report.gate(
+                    CompatibilityGate::ModelFormat,
+                    GateStatus::Warning,
+                    format!("{} declares no supported quantization schemes: {scheme} cannot be proven", technology.id),
+                );
+            } else if technology.supported_quantizations.iter().any(|q| q.eq_ignore_ascii_case(scheme)) {
+                report.gate(CompatibilityGate::ModelFormat, GateStatus::Passed, format!("quantization {scheme} supported"));
+            } else {
+                return Ok(report.block(
+                    CompatibilityResult::Unsupported,
+                    CompatibilityGate::ModelFormat,
+                    format!("quantization {scheme} is not supported by {}", technology.id),
+                ));
+            }
+        }
+
         // Task capability: the backend must declare the task capability it claims to run.
         let capability = requirements.task.capability_id();
         if technology.supported_tasks.is_empty() {
@@ -1133,6 +1152,7 @@ pub(crate) mod tests {
             role: ComponentRole::Engine,
             supported_architectures: architectures,
             supported_model_formats: vec!["basalt".into()],
+            supported_quantizations: vec!["q4".into(), "q8".into()],
             supported_tasks: vec!["text_generation".into()],
             supported_features: vec!["streaming".into(), "cancel".into()],
             supported_precisions: vec!["fp32".into(), "fp16".into(), "bf16".into(), "int8".into()],
@@ -1275,6 +1295,37 @@ pub(crate) mod tests {
         tech.validation_evidence.push(build_only);
         let report = evaluate(&tech, Some(&a4000), &requirements(Some(8 << 30))).await;
         assert_eq!(report.result, CompatibilityResult::Experimental);
+    }
+
+    #[tokio::test]
+    async fn the_quantization_list_is_checked_only_for_a_quantized_model() {
+        let a4000 = gpu("NVIDIA RTX A4000", Vendor::Nvidia, 8, 6);
+        let quantized = |scheme: &str| {
+            let mut req = requirements(None);
+            req.model_quantization = Some(scheme.to_owned());
+            req
+        };
+        let gate_reason = |report: &CompatibilityReport, status: GateStatus| {
+            report.gates.iter().any(|g| g.gate == CompatibilityGate::ModelFormat && g.status == status && g.reason.contains("quantization"))
+        };
+
+        let mut tech = descriptor(sm86());
+        tech.supported_quantizations = Vec::new();
+        let report = evaluate(&tech, Some(&a4000), &quantized("Q4")).await;
+        assert!(gate_reason(&report, GateStatus::Warning), "an undeclared list is not `all`");
+        assert_ne!(report.result, CompatibilityResult::Unsupported);
+
+        tech.supported_quantizations = vec!["q4".into()];
+        let report = evaluate(&tech, Some(&a4000), &quantized("Q4")).await;
+        assert!(gate_reason(&report, GateStatus::Passed));
+
+        let report = evaluate(&tech, Some(&a4000), &quantized("Q8")).await;
+        assert_eq!(report.result, CompatibilityResult::Unsupported);
+
+        let mut plain = requirements(None);
+        plain.model_quantization = None;
+        let report = evaluate(&tech, Some(&a4000), &plain).await;
+        assert!(!report.gates.iter().any(|g| g.reason.contains("quantization")));
     }
 
     #[tokio::test]

@@ -116,7 +116,8 @@ impl State {
                         device_nodes.insert(profile.id.clone(), node);
                     }
                 }
-                DeviceKind::Other => {}
+                // the scheduler books no NPU: a plan that selects one is refused as unavailable
+                DeviceKind::Npu | DeviceKind::Other => {}
             }
         }
         self.device_nodes = device_nodes;
@@ -225,7 +226,7 @@ impl State {
         // ledger and snapshot, then reserve. The lock is held throughout, so a
         // check that passed cannot be invalidated by another reservation; the
         // rollback below still handles hostile id exhaustion.
-        let base_request = Request { class: Class::Background, ram_bytes, cpu_milli, gpu: None };
+        let base_request = Request { npu: None, class: Class::Background, ram_bytes, cpu_milli, gpu: None };
         let base_present = ram_bytes > 0 || cpu_milli > 0;
         if base_present {
             self.manager.check(&base_request, &self.snapshot, &self.monitor).map_err(|denied| denied_error(plan_id, denied))?;
@@ -233,6 +234,7 @@ impl State {
         let mut gpu_requests = Vec::with_capacity(gpu_nodes.len());
         for node in &gpu_nodes {
             let request = Request {
+                npu: None,
                 class: Class::Background,
                 ram_bytes: 0,
                 cpu_milli: 0,

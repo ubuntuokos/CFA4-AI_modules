@@ -8,6 +8,7 @@
 
 pub mod audio;
 pub mod backend;
+pub mod egress;
 pub mod floor;
 pub mod process;
 mod token;
@@ -64,6 +65,8 @@ pub enum SupervisorError {
     HealthTimeout(String),
     #[error("the backend exited before passing its health check (status {0})")]
     ExitedBeforeHealth(String),
+    #[error("the service held a non-loopback socket and was stopped: {0}")]
+    EgressViolation(String),
     #[error("the backend crash restart budget is exhausted")]
     RestartBudgetExhausted,
 }
@@ -143,6 +146,18 @@ impl RunningService {
     /// `Ok(true)` while the process is alive.
     pub fn is_alive(&mut self) -> Result<bool, SupervisorError> {
         self.child.try_wait().map(|s| s.is_none()).map_err(|e| SupervisorError::System(e.to_string()))
+    }
+
+    /// Egress enforcement (AC-10): every socket the service holds must be loopback-only. On a
+    /// violation the service is killed and the socket is named in the error. A `/proc` that
+    /// cannot be read is an error as well, never a pass.
+    pub fn enforce_egress(&mut self) -> Result<(), SupervisorError> {
+        let found = egress::socket_violations(self.child.id()).map_err(|e| SupervisorError::System(format!("egress check: {e}")))?;
+        let Some(first) = found.first() else { return Ok(()) };
+        let what = format!("{} {} -> {}", first.protocol, first.local, first.remote);
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        Err(SupervisorError::EgressViolation(what))
     }
 
     /// Orderly shutdown: the shutdown command, then stdin EOF, then a bounded wait, then a kill.

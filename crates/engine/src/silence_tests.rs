@@ -543,7 +543,7 @@ fn silero_model_is_shown_first_and_downloaded_only_after_acceptance() {
     // the licence is not accepted: no download, whatever the build, and nothing else downloads
     for p in [json!({}), json!({"licenseAccepted": false}), json!({"licenseAccepted": "yes"})] {
         let e = s.execute("speech.downloadVadModel", p.clone()).unwrap_err().to_string();
-        assert!(e.contains("licence") || e.contains("not available"), "{p}: {e}");
+        assert!(e.contains("MODEL_NOT_ACCEPTED") || e.contains("not available"), "{p}: {e}");
     }
 }
 
@@ -558,7 +558,7 @@ fn silero_acceptance_is_kept_once() {
     assert_eq!(s.execute("speech.vadModel", json!({})).unwrap()["accepted"], true);
     // the download itself needs the network and the `speech-download` feature: only the licence gate is checked
     if let Err(e) = s.execute("speech.downloadVadModel", json!({})) {
-        assert!(!e.to_string().contains("must be shown and accepted"), "{e}");
+        assert!(!e.to_string().contains("MODEL_NOT_ACCEPTED"), "{e}");
     }
 }
 

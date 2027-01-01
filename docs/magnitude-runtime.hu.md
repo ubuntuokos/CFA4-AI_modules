@@ -51,6 +51,7 @@ Az `aiRuntime.status` további értéke az `unreachable` (a szolgáltatás elind
 - **Kikapcsolás:** tiltsa le a Beállítások oldalon, vagy futtassa az `aiRuntime.stop` parancsot. A szolgáltatás leáll; ha 5 másodperc után sem, a program kényszerítve leállítja.
 - **Visszaállás „nincs telepítve” állapotba:** távolítsa el a két környezeti változót.
 - **Eltávolítás:** törölje a fordítás kimeneti könyvtárát és a `cfa4-ai-service` programfájlt.
+- **Fordítási kapcsoló (AC-13):** a `cfa4-ai-service` `magnitude` cargo-képessége alapból be van kapcsolva; `cargo build -p cfa4-ai-service --no-default-features` Magnitude-kód nélküli szolgáltatást épít, amely a `--provider magnitude` kérést hibával visszautasítja. Csendes visszalépés nincs: a kiválasztott, de hiányzó vagy hibás futtató hibát ad, másikra nem vált.
 
 Egyetlen projektadat, adatbázis vagy beállítás sem függ a futtatókörnyezettől, ezért semmit nem kell átalakítani; a szerkesztő nélküle is változatlanul működik.
 
@@ -58,7 +59,7 @@ Egyetlen projektadat, adatbázis vagy beállítás sem függ a futtatókörnyeze
 
 - **Valódi modellel még nem futott következtetés** (a tesztkörnyezetben nincs helyi GGUF modell): csak a hamis/szerződéses tesztek, valamint a valódi szolgáltatás életciklusa, állapotjelzése és eszközlistája igazolt.
 - **Nincs GPU / Vulkan útvonal** (nincs hozzá hardver): csak a CPU szerepel az eszközök között. Az első kiadásban nincs CUDA.
-- A kimenő forgalom hiányát tesztben **megfigyeljük** (a valódi folyamat minden foglalata loopback), de hálózati névtér vagy tűzfal nem **kényszeríti ki**.
+- A kimenő forgalmat a felügyelő **ellenőrzi és utólag kikényszeríti**: a szolgáltatás minden foglalatát a kernel táblái alapján nézi, és leállítja (kill), ha egy nem loopback címhez kötött vagy kapcsolódott (a `0.0.0.0` kötés is az). Az adapter minden hívás előtt lefuttatja, a futtatókörnyezet `egress_violation` kóddal `Failed` lesz. Két ellenőrzés között egy csomag kiszökhet; a **megelőzéshez** hálózati névtér vagy cgroup-tűzfal kell, amit a valódi szolgáltatáson még nem tudtunk kipróbálni (fizikai teszt, `deferred-physical-tests.md`).
 - Az upstream lezárt függőséglistájában (lockfile) frissítés után is 7 nyitott RustSec-figyelmeztetés van; a rögzített verzió változatlan, a kockázat az F7 jelentésben rögzített.
 - A parancsok **szinkronak** (a következtetés legfeljebb 10 percig vár). A sorbaállítás, prioritás, újrapróbálás és erőforrás-tervezés a szerkesztő feladatkezelőjének dolga (ACS-6, másik projekt).
 - Még nincs SSE-folyamküldés a szolgáltatásban, és nincs automatikus újraindítás összeomlás után.

@@ -81,6 +81,7 @@ impl ManifestPath {
             (None, b) => b,
         };
         Ok(ExecutionPath {
+            npu: false,
             id: self.id,
             reference: self.reference,
             provider: self.provider,
@@ -167,6 +168,7 @@ fn resource_name(resource: &Resource) -> String {
         Resource::Cpu => "cpu".into(),
         Resource::Gpu { node } => node.as_ref().map_or_else(|| "gpu".into(), |n| format!("gpu {n}")),
         Resource::Vram { node } => node.as_ref().map_or_else(|| "vram".into(), |n| format!("vram {n}")),
+        Resource::Npu => "npu".into(),
     }
 }
 
@@ -175,6 +177,7 @@ fn fit_reason(fit: &Fit) -> String {
         Fit::Ready { gpu_node } => gpu_node.as_ref().map_or_else(|| "ready".into(), |n| format!("ready on {n}")),
         Fit::Wait { reasons } => format!("fits later ({} wait reasons)", reasons.len()),
         Fit::NeverFits { denied } => match denied {
+            Denied::NeverFits { resource: Resource::Npu, .. } => "no usable NPU: none of the wanted vendor, or the machine is below the AI floor".into(),
             Denied::NeverFits { resource, needed, budget } => match budget {
                 Some(budget) => format!("{} needs {needed} bytes, the budget is {budget}", resource_name(resource)),
                 None => format!("{} needs {needed} bytes, no budgeted device", resource_name(resource)),

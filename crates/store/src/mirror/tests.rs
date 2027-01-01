@@ -10,7 +10,7 @@ fn task(id: &str) -> Task {
     let mut q = Queue::new(QueueConfig::default());
     let new = NewTask {
         id: id.into(),
-        request: Request { class: cfa4_tasks::Class::Background, ram_bytes: 0, cpu_milli: 0, gpu: None },
+        request: Request { npu: None, class: cfa4_tasks::Class::Background, ram_bytes: 0, cpu_milli: 0, gpu: None },
         priority: Priority::Normal,
         start: StartMode::Now,
         missed: MissedStart::RunLate,

@@ -33,7 +33,7 @@ the control channel and MCP agents can do the same.
 | `transcript.removeFillers` | Ripple-delete filler words (`fillers`, default um/uh/erm/…; phrases such as "you know" allowed). |
 | `transcript.removePauses` | Ripple-delete pauses longer than `minSeconds`, keeping `keepSeconds` of air on both sides. |
 | `transcript.createCaptions` | Lay the words out as captions on a new caption track (`maxChars`, `lines`, `minSeconds`, `maxSeconds`, `gapFrames`). |
-| `transcript.models` / `transcript.downloadModel` | List the speech models (size, licence, installed) / download one. |
+| `transcript.models` / `transcript.downloadModel` | List the speech models (size, licence, installed) / download one (only after the user accepted its licence in the app, else `MODEL_NOT_ACCEPTED`). |
 
 ## Speech recognition
 
@@ -63,7 +63,9 @@ Without `whisper`, and with no recogniser installed, `transcript.generate` and T
 are disabled, with "speech-to-text is not available in this build" as the reason (`describe`,
 `command_list {"enabled_only": true}` and the menus show it); with Automatically transcribe clips
 on, `file.import` reports the same reason as a `transcription: …` entry in its `errors`.
-Without `speech-download`, `transcript.downloadModel` is disabled the same way. Transcripts can
+Without `speech-download`, `transcript.downloadModel` is disabled the same way. The download needs
+the user's acceptance of the model's licence: the Transcribe button opens the model window for it, and
+Model Manager ▸ Installed ▸ Built-in models lists it (`models.builtin.list`). Transcripts can
 still be imported with `transcript.set` and edited with every other command. Hosts and tests can
 install any recogniser in `Session::transcriber`, which enables transcription in any build.
 

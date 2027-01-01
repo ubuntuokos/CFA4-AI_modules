@@ -30,6 +30,8 @@ cfa4-cfb = { path = "../crates/cfb" }
 cfa4-ai-models = { path = "../crates/ai-models" }
 cfa4-ai-provider-nvidia = { path = "../crates/ai-provider-nvidia" }
 cfa4-ai-service = { path = "../crates/ai-service" }
+cfa4-magnitude-adapter = { path = "../crates/magnitude-adapter" }
+cfa4-tasks = { path = "../crates/tasks" }
 cfa4-workforce = { path = "../crates/workforce" }
 cfa4-ai-model-registry = { path = "../crates/ai-model-registry" }
 cfa4-ai-runtime-api = { path = "../crates/ai-runtime-api", features = ["mock"] }
@@ -773,6 +775,13 @@ bench = false
 [[bin]]
 name = "ai_service_request"
 path = "fuzz_targets/ai_service_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "magnitude_adapter_input"
+path = "fuzz_targets/magnitude_adapter_input.rs"
 test = false
 doc = false
 bench = false

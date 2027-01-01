@@ -52,6 +52,7 @@ fn real_service_lifecycle_auth_and_shutdown() {
     for (proto, local, remote) in &held {
         assert!(is_loopback(local) && (remote_is_unset(remote) || is_loopback(remote)), "non-loopback socket: {proto} {local} -> {remote}");
     }
+    s.enforce_egress().expect("the real service holds loopback sockets only");
     assert!(s.shutdown(), "the real service must stop by itself on the shutdown command");
 }
 

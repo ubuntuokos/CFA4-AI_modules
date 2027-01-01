@@ -377,6 +377,7 @@ mod tests {
 
     fn path(id: &str, reference: bool) -> ExecutionPath {
         ExecutionPath {
+            npu: false,
             id: id.into(),
             reference,
             provider: Provider::Cpu,

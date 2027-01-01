@@ -91,7 +91,7 @@ mod tests {
     fn new(id: &str) -> NewTask {
         NewTask {
             id: id.to_owned(),
-            request: Request { class: Class::Background, ram_bytes: 0, cpu_milli: 0, gpu: None },
+            request: Request { npu: None, class: Class::Background, ram_bytes: 0, cpu_milli: 0, gpu: None },
             priority: Priority::Normal,
             start: StartMode::Now,
             missed: MissedStart::RunLate,

@@ -5,8 +5,8 @@ panel forward the first time), and Save regenerates it in place.
 
 Every action is a ``tts.*`` command. Synthesis runs as a background job (``tts.render``); when
 it finishes, the panel runs the action (preview, create or edit), which then uses the cached
-audio, so the window never stalls. The natural voices need a one-time download that the user
-confirms here (size, source, licence); it runs as a job with progress and Cancel. A preview
+audio, so the window never stalls. The natural voices need a one-time download: the panel opens
+the model window (size, source, licence, progress; ``model_gate_dialog``). A preview
 plays through the default audio output (``tts.previewAudio``).
 """
 
@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPlainTextEdit,
-    QProgressBar,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -35,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from .. import theme
 from ..i18n import N_, fmt, tr
+from ..model_gate_dialog import ModelGateDialog
 from .essential_graphics import SectionHeader
 
 try:  # QtMultimedia is optional: without it a preview is silent
@@ -72,6 +72,7 @@ class TextToSpeechPanel(QWidget):
         super().__init__(parent)
         self.setObjectName("panel.TextToSpeech")
         self.engine = engine
+        self.gate: ModelGateDialog | None = None
         self.audio_output = ""  # Settings ▸ Audio Hardware ▸ Default Output ("" = the system's)
         self.context: Callable[[], Any] = lambda: None  # the open project and sequence (the window sets it)
         self.catalog: dict[str, Any] = {}
@@ -82,10 +83,6 @@ class TextToSpeechPanel(QWidget):
         self.advanced_open = True
         self.loaded_from: tuple[int, int] | None = None  # clip, item
         self.pending: dict[str, Any] | None = None  # cmd, params, play, job
-        self.confirm_download = False
-        self.download_job: int | None = None
-        self.download_state: tuple[float, str] | None = None
-        self.download_error = ""
         self._asked = False
         self.has_sequence = True
         self._sink: Any = None
@@ -139,28 +136,12 @@ class TextToSpeechPanel(QWidget):
         box.setContentsMargins(8, 8, 8, 8)
         self.download_title = QLabel(self.download_box)
         self.download_title.setWordWrap(True)
-        self.download_note = QLabel(self.download_box)
-        self.download_note.setWordWrap(True)
-        self.download_note.setStyleSheet(f"color: {t.text_dim}; font-size: 11px;")
-        self.download_bar = QProgressBar(self.download_box)
-        self.download_bar.setRange(0, 1000)
         buttons = QHBoxLayout()
         self.download_button = QPushButton(self.download_box)
         self.download_button.setObjectName("tts.download")
         self.download_button.clicked.connect(self._ask_download)
-        self.download_ok = QPushButton(tr("Download"), self.download_box)
-        self.download_ok.setObjectName("tts.download.confirm")
-        self.download_ok.clicked.connect(self._download)
-        self.download_cancel = QPushButton(tr("Cancel"), self.download_box)
-        self.download_cancel.setObjectName("tts.download.cancel")
-        self.download_cancel.clicked.connect(self._cancel_download)
-        buttons.addWidget(self.download_button)
-        buttons.addWidget(self.download_ok)
-        buttons.addWidget(self.download_cancel)
         buttons.addStretch(1)
         box.addWidget(self.download_title)
-        box.addWidget(self.download_note)
-        box.addWidget(self.download_bar)
         box.addLayout(buttons)
         self.lay.addSpacing(6)
         self.lay.addWidget(self.download_box)
@@ -340,17 +321,15 @@ class TextToSpeechPanel(QWidget):
             "advancedOpen": self.advanced_open,
             "loadedFrom": list(self.loaded_from) if self.loaded_from is not None else None,
             "pending": dict(self.pending) if self.pending is not None else None,
-            "confirmDownload": self.confirm_download,
-            "downloadJob": self.download_job,
         }
 
     def set_ui_state(self, patch: dict[str, Any]) -> None:
         """Merge ``patch`` into the draft (egui's ``ui.set {tts}``); a bad value raises ValueError
-        and changes nothing. The narration it was loaded from, the pending job and the download
-        job are the engine's to set, so they are read only."""
-        known = ("text", "language", "voice", "pitch", "pace", "advancedOpen", "confirmDownload")
+        and changes nothing. The narration it was loaded from and the pending job are the
+        engine's to set, so they are read only."""
+        known = ("text", "language", "voice", "pitch", "pace", "advancedOpen")
         for k, v in patch.items():
-            if k in ("loadedFrom", "pending", "downloadJob"):
+            if k in ("loadedFrom", "pending"):
                 if v != self.ui_state()[k]:
                     raise ValueError(f"{k} is read only")
             elif k not in known:
@@ -361,7 +340,7 @@ class TextToSpeechPanel(QWidget):
                 raise ValueError(f"pitch is one of {', '.join(PITCHES)}")
             elif k == "pace" and (isinstance(v, bool) or not isinstance(v, (int, float)) or not 0.5 <= v <= 2.0):
                 raise ValueError("pace is 0.5 to 2")
-            elif k in ("advancedOpen", "confirmDownload") and not isinstance(v, bool):
+            elif k == "advancedOpen" and not isinstance(v, bool):
                 raise ValueError(f"{k} takes true or false")
         if "text" in patch:
             self.text.setPlainText(patch["text"])
@@ -370,7 +349,6 @@ class TextToSpeechPanel(QWidget):
         self.pitch = patch.get("pitch", self.pitch)
         self.pace = float(patch.get("pace", self.pace))
         self.advanced_open = patch.get("advancedOpen", self.advanced_open)
-        self.confirm_download = patch.get("confirmDownload", self.confirm_download)
         self._sync()
 
     def params(self) -> dict[str, Any]:
@@ -469,7 +447,7 @@ class TextToSpeechPanel(QWidget):
             self._buffer = None
 
     def _poll_jobs(self) -> None:
-        if not self.running or (self.pending is None and self.download_job is None):
+        if not self.running or self.pending is None:
             self._poll.stop()
             return
 
@@ -487,20 +465,6 @@ class TextToSpeechPanel(QWidget):
                         self.status.emit(tr("Text to Speech: another sequence is open now; the narration was not placed"))
                     else:
                         self.run_now(p["cmd"], p["params"], p["play"])
-            if self.download_job is not None:
-                j = jobs.get(self.download_job)
-                if j is None or j.get("finished"):
-                    self.download_job = None
-                    self.download_state = None
-                    err = ((j or {}).get("result") or {}).get("error") if j else tr("the job disappeared")
-                    if err:
-                        self.download_error = str(err)
-                        self.status.emit(fmt("Download of the natural voices failed: {e}", e=str(err)))
-                    else:
-                        self.status.emit(tr("Natural voices installed"))
-                    self.load_catalog()
-                else:
-                    self.download_state = (float(j.get("progress") or 0), str(j.get("status") or ""))
             self._sync()
 
         self.engine.execute("jobs.list", {}, on_reply=got, on_error=lambda _m: None)
@@ -572,42 +536,10 @@ class TextToSpeechPanel(QWidget):
             self.start("tts.create", p, False)
 
     def _ask_download(self) -> None:
-        if bool((self.catalog.get("package") or {}).get("accepted")):
-            self._download()  # the engine keeps the one-time acceptance: no second confirmation
-            return
-        self.confirm_download = True
-        self.download_error = ""
-        self._sync()
-
-    def _download(self) -> None:
-        self.confirm_download = False
-
-        def started(r: Any, _b: bytes | None) -> None:
-            job = r.get("job") if isinstance(r, dict) else None
-            if job is None:
-                self.load_catalog()  # already installed
-            else:
-                self.download_job = int(job)
-                self.download_state = (0.0, "")
-                self._poll.start()
-            self._sync()
-
-        def failed(m: str) -> None:
-            self.download_error = m
-            self.status.emit(m)
-            self._sync()
-
-        accepted = bool((self.catalog.get("package") or {}).get("accepted"))
-        params = {} if accepted else {"licenseAccepted": True}  # the confirmation shown the terms
-        self.engine.execute("tts.downloadVoices", params, on_reply=started, on_error=failed)
-        self._sync()
-
-    def _cancel_download(self) -> None:
-        if self.download_job is not None:
-            self.engine.execute("jobs.cancel", {"job": self.download_job}, on_error=lambda _m: None)
-        else:
-            self.confirm_download = False
-            self._sync()
+        """Licence, download and permission are given in one window (the engine enforces them)."""
+        self.gate = ModelGateDialog(self.engine, "tts.voices", parent=self)
+        self.gate.finished.connect(lambda _r: self.load_catalog())
+        self.gate.open()
 
     # ----- state -----
     def voices(self) -> list[dict[str, Any]]:
@@ -673,34 +605,9 @@ class TextToSpeechPanel(QWidget):
         mb = float(pkg.get("size") or 0) / 1e6
         show_box = self.natural() and not self.installed()
         self.download_box.setVisible(show_box)
-        downloading = self.download_job is not None
-        self.download_bar.setVisible(downloading)
-        self.download_button.setVisible(not downloading and not self.confirm_download)
-        self.download_ok.setVisible(not downloading and self.confirm_download)
-        self.download_cancel.setVisible(downloading or self.confirm_download)
         self.download_button.setText(fmt("Download natural voices ({mb} MB)…", mb=f"{mb:.0f}"))
-        if downloading:
-            frac, status = self.download_state or (0.0, "")
-            self.download_title.setText(status or tr("Downloading…"))
-            self.download_title.setStyleSheet(f"color: {t.text};")
-            self.download_bar.setValue(int(frac * 1000))
-            self.download_note.setVisible(False)
-        elif self.confirm_download:
-            self.download_title.setText(fmt("Download the natural voices? {mb} MB, once.", mb=f"{mb:.0f}"))
-            self.download_title.setStyleSheet(f"color: {t.text}; font-weight: 600;")
-            self.download_note.setText(
-                fmt(
-                    "From {source} and github.com/cmusphinx/cmudict (pronunciations). Licence: {license}. Every file is checked against a pinned SHA-256.",
-                    source=str(pkg.get("source") or ""),
-                    license=str(pkg.get("license") or ""),
-                )
-            )
-            self.download_note.setVisible(True)
-        else:
-            self.download_title.setText(tr("Natural voices need a one-time download."))
-            self.download_title.setStyleSheet(f"color: {t.text};")
-            self.download_note.setText(self.download_error)
-            self.download_note.setVisible(bool(self.download_error))
+        self.download_title.setText(tr("Natural voices need a one-time download."))
+        self.download_title.setStyleSheet(f"color: {t.text};")
         self.hear.setEnabled(self.voice_ready() and self.pending is None)
         # Advanced
         self.advanced.open = self.advanced_open

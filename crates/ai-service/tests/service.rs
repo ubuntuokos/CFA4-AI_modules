@@ -3,10 +3,13 @@
 use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpStream},
-    process::{Command, Stdio},
+    process::Command,
     sync::Arc,
     time::Duration,
 };
+
+#[cfg(feature = "magnitude")]
+use std::process::Stdio;
 
 use cfa4_ai_model_registry::LocalModelRegistry;
 use cfa4_ai_runtime_api::{
@@ -231,6 +234,8 @@ fn job_routes_need_the_token_and_a_known_job() {
     assert_eq!(call(a, "POST", "/v1/infer/start", Some(TOKEN), &text_request("")).0, 400);
 }
 
+// Starts the default provider, Magnitude, with `--installation`: needs the `magnitude` feature.
+#[cfg(feature = "magnitude")]
 #[test]
 fn the_binary_needs_a_strong_token_listens_on_loopback_and_stops_with_stdin() {
     let exe = env!("CARGO_BIN_EXE_cfa4-ai-service");

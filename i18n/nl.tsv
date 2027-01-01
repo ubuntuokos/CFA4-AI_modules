@@ -5468,3 +5468,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Adapters: {names}	Adapters: {names}
 	Attach to base model	Aan basismodel koppelen
 	The sizes match the base model. This does not prove that the adapter was trained on it.	De afmetingen passen bij het basismodel. Dit bewijst niet dat de adapter daarop is getraind.
+	Built-in models	Ingebouwde modellen
+	Manage…	Beheren…
+	Withdraw permission	Toestemming intrekken
+	Not downloaded	Niet gedownload
+	Allowed to run	Uitvoeren toegestaan
+	Not allowed to run	Uitvoeren niet toegestaan
+	This model is not known.	Dit model is onbekend.
+	Size: {mb} MB	Grootte: {mb} MB
+	Source: {url}	Bron: {url}
+	Licence: {licence}	Licentie: {licence}
+	You are responsible for the model's terms of use.	U bent verantwoordelijk voor de gebruiksvoorwaarden van het model.
+	This build cannot run this model.	Deze build kan dit model niet uitvoeren.
+	The model is ready to use.	Het model is klaar voor gebruik.
+	Accept and download	Accepteren en downloaden
+	Accept the licence and allow it to run	Licentie accepteren en uitvoeren toestaan
+	Allow it to run	Uitvoeren toestaan
+	Downloading the model…	Model downloaden…
+	Downloading the model… {percent}%	Model downloaden… {percent}%

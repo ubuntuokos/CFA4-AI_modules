@@ -5468,3 +5468,21 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} укл�
 	Adapters: {names}	Адаптери: {names}
 	Attach to base model	Повежи с основним моделом
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Величине одговарају основном моделу. То не доказује да је адаптер обучаван на њему.
+	Built-in models	Уграђени модели
+	Manage…	Управљај…
+	Withdraw permission	Повуци дозволу
+	Not downloaded	Није преузето
+	Allowed to run	Покретање дозвољено
+	Not allowed to run	Покретање није дозвољено
+	This model is not known.	Овај модел није познат.
+	Size: {mb} MB	Величина: {mb} MB
+	Source: {url}	Извор: {url}
+	Licence: {licence}	Лиценца: {licence}
+	You are responsible for the model's terms of use.	За услове коришћења модела одговорни сте ви.
+	This build cannot run this model.	Ова верзија програма не може да покрене овај модел.
+	The model is ready to use.	Модел је спреман за употребу.
+	Accept and download	Прихвати и преузми
+	Accept the licence and allow it to run	Прихвати лиценцу и дозволи покретање
+	Allow it to run	Дозволи покретање
+	Downloading the model…	Преузимање модела…
+	Downloading the model… {percent}%	Преузимање модела… {percent}%

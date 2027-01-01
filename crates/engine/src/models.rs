@@ -107,6 +107,10 @@ pub struct ModelCheck {
     pub claimed: Option<String>,
     pub measured: Option<String>,
     pub detail: String,
+    /// The inspector's verdict on the file (`ai.verification.verdict`, CFA4-MODEL-MANAGER-001 14.1):
+    /// `clean`, `suspicious`, `incomplete`, `malicious` or `error`. Only on a `format` row of an
+    /// inspected format.
+    pub verdict: Option<String>,
 }
 
 /// What the checks of a model folder learned about one of its files.

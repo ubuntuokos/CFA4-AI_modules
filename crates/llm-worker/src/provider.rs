@@ -74,6 +74,8 @@ pub struct LlamaCppConfig {
     pub output_bytes: u64,
     /// How long the worker may take to connect after it was started.
     pub connect_timeout: Duration,
+    /// The Vulkan engine the worker uses for a GPU, asked for the list of cards. `None`: CPU only.
+    pub gpu_engine: Option<PathBuf>,
 }
 
 impl LlamaCppConfig {
@@ -89,6 +91,7 @@ impl LlamaCppConfig {
             context: 8192,
             output_bytes: DEFAULT_OUTPUT_BYTES,
             connect_timeout: DEFAULT_CONNECT_TIMEOUT,
+            gpu_engine: None,
         }
     }
 
@@ -96,6 +99,13 @@ impl LlamaCppConfig {
     #[must_use]
     pub fn with_shm_dir(mut self, dir: impl Into<PathBuf>) -> Self {
         self.shm_dir = dir.into();
+        self
+    }
+
+    /// The engine whose GPUs are listed (the one the worker starts for a GPU load).
+    #[must_use]
+    pub fn with_gpu_engine(mut self, engine: Option<PathBuf>) -> Self {
+        self.gpu_engine = engine;
         self
     }
 
@@ -365,7 +375,8 @@ struct Inner {
 pub struct LlamaCppRuntime {
     config: LlamaCppConfig,
     inner: Arc<Mutex<Inner>>,
-    devices: Vec<DeviceDescriptor>,
+    /// The CPU and the cards found by the last `enumerate_devices`.
+    devices: Mutex<Vec<DeviceDescriptor>>,
     restarts: Arc<AtomicU32>,
     /// Reachable while a run holds `inner`: cancelling and observing must not wait for the run.
     side: Arc<Mutex<Side>>,
@@ -506,7 +517,7 @@ impl LlamaCppRuntime {
         Self {
             config,
             inner: Arc::new(Mutex::new(Inner { state: RuntimeState::Disabled, conn: None, model: None, last_stats: None, last_load_ms: None })),
-            devices: vec![cpu_descriptor()],
+            devices: Mutex::new(vec![cpu_descriptor()]),
             restarts: Arc::new(AtomicU32::new(0)),
             side: Arc::default(),
         }
@@ -535,6 +546,10 @@ impl LlamaCppRuntime {
                 _ => {}
             }
         }
+    }
+
+    fn known_devices(&self) -> Vec<DeviceDescriptor> {
+        self.devices.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn side(&self) -> std::sync::MutexGuard<'_, Side> {
@@ -693,7 +708,7 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
         }
         let mut inner = self.lock();
         if matches!(inner.state, RuntimeState::Ready) && inner.conn.is_some() {
-            return Ok(Self::health_of(&inner.state, &inner.model, &self.devices));
+            return Ok(Self::health_of(&inner.state, &inner.model, &self.known_devices()));
         }
         let starting = transition(&inner.state, RuntimeState::Starting)?;
         inner.state = starting;
@@ -705,7 +720,7 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
                 self.side().cancel = Some((conn.writer.clone(), conn.ids.clone()));
                 inner.conn = Some(conn);
                 inner.state = transition(&inner.state, RuntimeState::Ready)?;
-                Ok(Self::health_of(&inner.state, &inner.model, &self.devices))
+                Ok(Self::health_of(&inner.state, &inner.model, &self.known_devices()))
             }
             Err(e) => {
                 inner.state = RuntimeState::Failed { code: "startup_failed".into(), message: e.to_string() };
@@ -716,14 +731,22 @@ impl cfa4_ai_runtime_api::InferenceRuntime for LlamaCppRuntime {
 
     async fn health(&self) -> Result<RuntimeHealth, RuntimeError> {
         if let Some(model) = self.side().running.clone() {
-            return Ok(Self::health_of(&RuntimeState::Ready, &Some(model), &self.devices));
+            return Ok(Self::health_of(&RuntimeState::Ready, &Some(model), &self.known_devices()));
         }
         let inner = self.lock();
-        Ok(Self::health_of(&inner.state, &inner.model, &self.devices))
+        Ok(Self::health_of(&inner.state, &inner.model, &self.known_devices()))
     }
 
     async fn enumerate_devices(&self) -> Result<Vec<DeviceDescriptor>, RuntimeError> {
-        Ok(self.devices.clone())
+        let mut devices = vec![cpu_descriptor()];
+        if let Some(engine) = self.config.gpu_engine.clone() {
+            let gpus = tokio::task::spawn_blocking(move || crate::devices::list_gpus(&engine))
+                .await
+                .map_err(|e| RuntimeError::Internal(format!("listing the GPUs failed: {e}")))?;
+            devices.extend(gpus);
+        }
+        self.devices.lock().unwrap_or_else(PoisonError::into_inner).clone_from(&devices);
+        Ok(devices)
     }
 
     async fn load_model(&self, model_id: &ModelId, device: Option<DeviceId>, cancel: CancellationToken) -> Result<ModelStatus, RuntimeError> {

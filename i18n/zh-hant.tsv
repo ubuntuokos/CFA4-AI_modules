@@ -5467,3 +5467,21 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Adapters: {names}	適配器：{names}
 	Attach to base model	關聯到基礎模型
 	The sizes match the base model. This does not prove that the adapter was trained on it.	尺寸與基礎模型相符。這並不能證明該適配器是在此模型上訓練的。
+	Built-in models	內建模型
+	Manage…	管理…
+	Withdraw permission	撤銷許可
+	Not downloaded	尚未下載
+	Allowed to run	已允許執行
+	Not allowed to run	未允許執行
+	This model is not known.	無法辨識此模型。
+	Size: {mb} MB	大小：{mb} MB
+	Source: {url}	來源：{url}
+	Licence: {licence}	授權條款：{licence}
+	You are responsible for the model's terms of use.	您須自行對模型的使用條款負責。
+	This build cannot run this model.	此版本無法執行該模型。
+	The model is ready to use.	模型已可使用。
+	Accept and download	接受並下載
+	Accept the licence and allow it to run	接受授權條款並允許執行
+	Allow it to run	允許執行
+	Downloading the model…	正在下載模型…
+	Downloading the model… {percent}%	正在下載模型… {percent}%

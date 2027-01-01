@@ -454,6 +454,6 @@ fn the_voices_are_not_downloaded_without_an_acceptance() {
     }
     for p in [json!({}), json!({"licenseAccepted": false}), json!({"licenseAccepted": "yes"})] {
         let e = s.execute("tts.downloadVoices", p.clone()).unwrap_err().to_string();
-        assert!(e.contains("licence"), "{p}: {e}");
+        assert!(e.contains("MODEL_NOT_ACCEPTED"), "{p}: {e}");
     }
 }
