@@ -978,6 +978,82 @@ DROP TABLE ai.provider_usage_record;
 DROP TABLE ai.provider_consent;
 "#,
     },
+    Step {
+        version: 17,
+        // CFA4-AUDIO-LAYER-MASTER-PLAN-001 7.2, F3 (ADR 0025): voice profiles and the consent they
+        // stand on, where a generated or processed audio file came from, captured speech and
+        // constructed languages. A TTS / ASR / VAD job stays one `ai.job` row. Media and transcripts
+        // are referred to by value (no foreign key out of `ai`).
+        up: r#"
+-- written only from a GUI gesture of the user (R5.12); revoked, never deleted by the code
+CREATE TABLE ai.voice_consent (
+    id uuid PRIMARY KEY,
+    subject_label text NOT NULL CHECK (length(subject_label) BETWEEN 1 AND 256),
+    basis text NOT NULL CHECK (basis IN ('self', 'written_consent', 'synthetic_only')),
+    evidence_hash text CHECK (evidence_hash ~ '^[0-9a-f]{64}$'),
+    approved_by_human_at timestamptz NOT NULL DEFAULT now(),
+    revoked_at timestamptz,
+    audit_event_hash text NOT NULL CHECK (audit_event_hash ~ '^[0-9a-f]{64}$')
+);
+CREATE TABLE ai.voice_profile (
+    id uuid PRIMARY KEY,
+    project_ref text NOT NULL CHECK (length(project_ref) BETWEEN 1 AND 4096),
+    name text NOT NULL CHECK (length(name) BETWEEN 1 AND 256),
+    kind text NOT NULL CHECK (kind IN ('builtin', 'designed', 'cloned', 'conlang')),
+    engine_id text NOT NULL CHECK (length(engine_id) BETWEEN 1 AND 128),
+    model_id uuid REFERENCES ai.model (id) ON DELETE SET NULL,
+    language_codes text[] NOT NULL DEFAULT '{}',
+    consent_id uuid REFERENCES ai.voice_consent (id),
+    is_synthetic boolean NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT voice_profile_clone_needs_consent CHECK (kind <> 'cloned' OR consent_id IS NOT NULL)
+);
+CREATE INDEX voice_profile_project ON ai.voice_profile (project_ref);
+CREATE TABLE ai.audio_job_provenance (
+    job_id uuid PRIMARY KEY REFERENCES ai.job (id) ON DELETE CASCADE,
+    source_media_id text CHECK (length(source_media_id) BETWEEN 1 AND 4096),
+    source_sha256 text CHECK (source_sha256 ~ '^[0-9a-f]{64}$'),
+    output_media_id text CHECK (length(output_media_id) BETWEEN 1 AND 4096),
+    output_sha256 text CHECK (output_sha256 ~ '^[0-9a-f]{64}$'),
+    model_id uuid REFERENCES ai.model (id) ON DELETE SET NULL,
+    model_version text NOT NULL CHECK (length(model_version) <= 128),
+    runtime_version text NOT NULL CHECK (length(runtime_version) BETWEEN 1 AND 128),
+    backend text NOT NULL CHECK (length(backend) BETWEEN 1 AND 64),
+    params_json jsonb NOT NULL DEFAULT '{}',
+    sample_rate integer CHECK (sample_rate BETWEEN 1 AND 768000),
+    channels integer CHECK (channels BETWEEN 1 AND 64),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE ai.voice_capture (
+    id uuid PRIMARY KEY,
+    project_ref text NOT NULL CHECK (length(project_ref) BETWEEN 1 AND 4096),
+    media_id text NOT NULL CHECK (length(media_id) BETWEEN 1 AND 4096),
+    transcript_id text CHECK (length(transcript_id) BETWEEN 1 AND 256),
+    language text CHECK (length(language) BETWEEN 1 AND 35),
+    vad_segments_json jsonb NOT NULL DEFAULT '[]',
+    speaker_segments_json jsonb NOT NULL DEFAULT '[]',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE ai.conlang_profile (
+    id uuid PRIMARY KEY,
+    project_ref text NOT NULL CHECK (length(project_ref) BETWEEN 1 AND 4096),
+    name text NOT NULL CHECK (length(name) BETWEEN 1 AND 256),
+    -- a u64
+    seed numeric(20, 0) NOT NULL CHECK (seed BETWEEN 0 AND 18446744073709551615),
+    phonology_json jsonb NOT NULL,
+    lexicon_json jsonb NOT NULL,
+    voice_profile_id uuid REFERENCES ai.voice_profile (id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+"#,
+        down: r#"
+DROP TABLE ai.conlang_profile;
+DROP TABLE ai.voice_capture;
+DROP TABLE ai.audio_job_provenance;
+DROP TABLE ai.voice_profile;
+DROP TABLE ai.voice_consent;
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

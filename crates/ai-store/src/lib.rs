@@ -1633,8 +1633,10 @@ impl AiStore {
     }
 }
 
+mod audio;
 mod plan;
 mod provider_use;
+pub use audio::AudioProvenance;
 pub use provider_use::{MAX_USAGE_ROWS, NewUsage, UsageOutcome, UsageTotal};
 
 #[cfg(test)]
