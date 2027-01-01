@@ -6,6 +6,8 @@ The worker process for [`cfa4-ai-workers`](../ai-workers/README.md): `cfa4-ai-on
 
 With the `onnxruntime` feature the input may name a `provider`: `cpu`, `cuda`, `tensorrt` or `migraphx` (ADR-0021, `ORT_DYLIB_PATH` and `ORT_DYLIB_SHA256`). A GPU provider is registered alone and the CPU fallback is off: what it cannot run is an error. `tensorrt` runs in FP32 and has no engine cache yet (every load builds the engine); it needs the user's own TensorRT and CUDA libraries and has **not been run on a GPU**.
 
+With the `openvino` feature the input may name `openvino` (Intel GPU) or `openvino-cpu` (ADR-0033, `OPENVINO_LIB_PATH` and `OPENVINO_LIB_SHA256`, versions in `packaging/openvino-version.env`). ONNX and OpenVINO IR models run; for IR the weights are given as `"weights": {"path", "sha256"}`. The device is named and there is no fallback. Tested on the CPU device only; **nothing has run on a GPU**.
+
 `run` input: `{"modelPath", "modelSha256", "licenseAccepted", "shape", "data"}`; output `{"shape", "data"}`.
 
 A tensor that does not fit in one protocol line (1 MiB; an image) travels as a file of little-endian `f32` values without a header (CFA4-SPATIAL-MOTION-INTELLIGENCE-001 K-9):
