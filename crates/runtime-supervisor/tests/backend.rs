@@ -78,6 +78,8 @@ fn spec(exe: &Path, prefix: &str, format: ReadyFormat) -> BackendSpec {
         provider_id: "fake-backend".into(),
         executable: exe.to_path_buf(),
         allowed_versions: vec!["fake-backend 1.2.3".into()],
+        subcommand: None,
+        stop_with_sigterm: false,
         version_args: vec!["--version".into()],
         arguments: vec![
             BackendArgument { flag: "--config".into(), value: Some(ArgValue::ConfigPath) },

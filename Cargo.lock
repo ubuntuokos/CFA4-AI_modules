@@ -1072,6 +1072,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-amperite-adapter"
+version = "0.10.0"
+dependencies = [
+ "cfa4-runtime-supervisor",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "cfa4-amr"
 version = "0.10.0"
 dependencies = [

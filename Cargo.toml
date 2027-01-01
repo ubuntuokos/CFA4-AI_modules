@@ -180,6 +180,7 @@ cfa4-ai-llmfit = { path = "crates/ai-llmfit" }
 cfa4-ai-provider-nvidia = { path = "crates/ai-provider-nvidia" }
 cfa4-runtime-supervisor = { path = "crates/runtime-supervisor" }
 cfa4-magnitude-adapter = { path = "crates/magnitude-adapter" }
+cfa4-amperite-adapter = { path = "crates/amperite-adapter" }
 cfa4-audiocpp-adapter = { path = "crates/audiocpp-adapter" }
 cfa4-audio-pipeline = { path = "crates/audio-pipeline" }
 cfa4-voice-consent = { path = "crates/voice-consent" }

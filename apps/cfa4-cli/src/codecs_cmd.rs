@@ -281,6 +281,7 @@ const NOT_CODECS: &[&str] = &[
     "ai-model-registry",
     "ai-service",
     "magnitude-adapter",
+    "amperite-adapter",
     "accel",
     "ai-models",
     "conlang",

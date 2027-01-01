@@ -186,6 +186,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("ai-align", 3),
     ("runtime-supervisor", 2),
     ("magnitude-adapter", 3),
+    ("amperite-adapter", 3),
     ("audiocpp-adapter", 3),
     ("audio-pipeline", 3),
     ("ai-runtime-api", 2),
