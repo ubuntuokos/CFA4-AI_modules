@@ -146,7 +146,7 @@ fn onnx_runtime_cpu_gives_the_same_output_as_tract() {
 fn an_unknown_provider_is_refused() {
     let (path, sha) = model_file("refuse");
     // an error ends the worker's job, so each provider gets a fresh worker
-    for provider in ["rocm", "tensorrt", "openvino", "gpu"] {
+    for provider in ["rocm", "openvino", "gpu"] {
         let mut w = start(false);
         assert_eq!(run(&mut w, job(&path, &sha, Some(provider))).unwrap_err().kind, FailureKind::InvalidRequest, "{provider}");
         w.shutdown();
@@ -217,7 +217,7 @@ fn a_gpu_provider_the_library_cannot_offer_is_an_error_and_never_a_cpu_run() {
         return;
     }
     let (path, sha) = model_file("gpu");
-    for provider in ["cuda", "migraphx"] {
+    for provider in ["cuda", "tensorrt", "migraphx"] {
         let mut w = start(true);
         let e = run(&mut w, job(&path, &sha, Some(provider))).unwrap_err();
         assert_eq!(e.kind, FailureKind::InvalidRequest, "{provider}");

@@ -22,7 +22,7 @@
 //!   size are bounded, unknown fields are refused (`invalid_request`);
 //! - without a `provider` the model runs on the CPU with tract; the loaded plan stays resident for the next run on the same hash;
 //! - with the `onnxruntime` feature a `provider` of `"cpu"` runs the same model on ONNX Runtime (ADR-0021,
-//!   `ORT_DYLIB_PATH`, loaded at run time, never downloaded). `"cuda"` and `"migraphx"` register that
+//!   `ORT_DYLIB_PATH`, loaded at run time, never downloaded). `"cuda"`, `"tensorrt"` and `"migraphx"` register only that
 //!   execution provider with `error_on_failure`: where the library or the machine cannot offer it the answer is
 //!   `invalid_request`, never a silent run on the CPU (the provider is the ACS `plan()` decision, the worker only executes it);
 //! - the worker never opens a socket and never downloads a model.
@@ -93,6 +93,7 @@ struct OnnxInput {
 enum Provider {
     Cpu,
     Cuda,
+    Tensorrt,
     Migraphx,
 }
 
@@ -103,6 +104,8 @@ impl Provider {
             None => ("tract", DevicePreference::CpuOnly, "cpu"),
             Some(Self::Cpu) => ("onnxruntime", DevicePreference::CpuOnly, "cpu"),
             Some(Self::Cuda) => ("onnxruntime", DevicePreference::Backend(BackendKind::Cuda), "cuda:0"),
+            // The same CUDA device; the backend name keeps the two NVIDIA paths apart in the report.
+            Some(Self::Tensorrt) => ("onnxruntime-tensorrt", DevicePreference::Backend(BackendKind::Cuda), "cuda:0"),
             Some(Self::Migraphx) => ("onnxruntime", DevicePreference::Backend(BackendKind::Rocm), "rocm:0"),
         }
     }
@@ -232,7 +235,9 @@ fn check_provider(provider: Option<Provider>) -> Result<(), RunError> {
         None => Ok(()),
         Some(_) if cfg!(feature = "onnxruntime") => Ok(()),
         Some(Provider::Cpu) => Err(err(FailureKind::InvalidRequest, "provider cpu needs the `onnxruntime` build of the worker")),
-        Some(Provider::Cuda | Provider::Migraphx) => Err(err(FailureKind::InvalidRequest, "GPU providers need the `onnxruntime` build of the worker")),
+        Some(Provider::Cuda | Provider::Tensorrt | Provider::Migraphx) => {
+            Err(err(FailureKind::InvalidRequest, "GPU providers need the `onnxruntime` build of the worker"))
+        }
     }
 }
 
@@ -268,6 +273,7 @@ fn load(input: &OnnxInput) -> Result<Engine, RunError> {
         let gpu = match provider {
             Provider::Cpu => None,
             Provider::Cuda => Some(ort_backend::Gpu::Cuda),
+            Provider::Tensorrt => Some(ort_backend::Gpu::Tensorrt),
             Provider::Migraphx => Some(ort_backend::Gpu::Migraphx),
         };
         return ort_backend::OrtSession::load(&bytes, gpu).map(Engine::Ort).map_err(|e| match e {
@@ -378,6 +384,9 @@ mod tests {
         assert_eq!((cuda.backend.as_str(), cuda.device_used.as_deref()), ("onnxruntime", Some("cuda:0")));
         assert_eq!(cuda.device_requested, Some(DevicePreference::Backend(BackendKind::Cuda)));
         assert_eq!((cuda.model_id.as_str(), cuda.compile_ms), ("segmenter", None));
+        input.provider = Some(Provider::Tensorrt);
+        let trt = report(&input, None, 2);
+        assert_eq!((trt.backend.as_str(), trt.device_used.as_deref()), ("onnxruntime-tensorrt", Some("cuda:0")));
     }
 
     #[test]
