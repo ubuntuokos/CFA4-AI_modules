@@ -6,6 +6,7 @@ edited in the editor's own panels (ADR 0021)."""
 from __future__ import annotations
 
 import json
+import tempfile
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -223,6 +224,7 @@ class MusicPanel(QWidget):
         if _kind(name) == "audio":
             filters["WAV 24 bit (*.wav)"] = "wav"
             filters["FLAC 24 bit (*.flac)"] = "flac"
+            filters["MP3 320 kbit/s (*.mp3)"] = "mp3"
         path, chosen = QFileDialog.getSaveFileName(self, tr("Export File…"), name, ";;".join(filters))
         if not path:
             return
@@ -307,13 +309,37 @@ class MusicPanel(QWidget):
         self._run(self.path, args, json.dumps(data), name=program.GENERATE)
 
     def export_file(self, target: Path, form: str | None = None, then: Callable[[], None] | None = None) -> None:
-        """The stored file unchanged, or (``form``) converted to 24 bit ``wav`` or ``flac``."""
+        """The stored file unchanged, or (``form``) converted to 24 bit ``wav``, ``flac`` or
+        320 kbit/s ``mp3``."""
         item = self.assets.currentItem()
         if self.path is None or item is None:
+            return
+        if form == "mp3":
+            self._export_mp3(target, then)
             return
         asset = str(item.data(Qt.ItemDataRole.UserRole))
         convert = ["--format", form] if form else []
         self._run(self.path, ["export", "--asset", asset, *convert, str(self.path), str(target)], then=then)
+
+    def _export_mp3(self, target: Path, then: Callable[[], None] | None) -> None:
+        """MP3 is written by the editor engine (its FFmpeg backend), from a temporary WAV."""
+        folder = tempfile.TemporaryDirectory(prefix="cfa4-music-")
+        wav = Path(folder.name) / "export.wav"
+
+        def finished(error: str = "") -> None:
+            folder.cleanup()
+            self.busy = False
+            self._enable()
+            if error:
+                self.host.log(error, error=True)
+            elif then is not None:
+                then()
+
+        def convert() -> None:
+            params = {"input": str(wav), "output": str(target.resolve()), "format": "mp3", "wait": True}
+            self.host.engine.execute("audio.atracConvert", params, on_reply=lambda *_: finished(), on_error=finished)
+
+        self.export_file(wav, "wav", then=convert)
 
     def _run(
         self,
