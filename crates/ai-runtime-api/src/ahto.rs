@@ -616,6 +616,9 @@ pub struct TechnologyDescriptor {
     pub supported_architectures: Vec<GpuArchitecture>,
     /// Model formats the backend loads, e.g. "basalt"; empty means not declared.
     pub supported_model_formats: Vec<String>,
+    /// Quantization schemes the backend loads, e.g. "q4_k_m"; empty means not declared.
+    #[serde(default)]
+    pub supported_quantizations: Vec<String>,
     /// Inference task capabilities the backend declares (e.g. "text_generation");
     /// empty means not declared.
     pub supported_tasks: Vec<String>,

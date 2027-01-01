@@ -188,6 +188,7 @@ fn technology(device: OnnxDevice) -> Result<TechnologyDescriptor, RuntimeError> 
         role: ComponentRole::Engine,
         supported_architectures: Vec::new(),
         supported_model_formats: vec!["onnx".into()],
+        supported_quantizations: Vec::new(),
         supported_tasks: vec![CAPABILITY.into()],
         supported_features: vec!["cancel".into()],
         supported_precisions: vec!["fp32".into()],

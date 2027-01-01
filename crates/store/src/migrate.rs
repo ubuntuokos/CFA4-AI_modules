@@ -978,6 +978,13 @@ DROP TABLE ai.provider_usage_record;
 DROP TABLE ai.provider_consent;
 "#,
     },
+    Step {
+        version: 17,
+        // CFA4-MODEL-RUNTIME-MANAGER-001 3.1 MR-26: the quantization schemes a technology loads;
+        // empty means not declared.
+        up: "ALTER TABLE ai.technology_manifest ADD COLUMN supported_quantizations text[] NOT NULL DEFAULT '{}';",
+        down: "ALTER TABLE ai.technology_manifest DROP COLUMN supported_quantizations;",
+    },
 ];
 
 const CACHE: &[Step] = &[Step {
