@@ -80,6 +80,103 @@ impl fmt::Display for LocalAddress {
     }
 }
 
+/// The host and path of a server reached over HTTPS: always an external provider (§6.1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HttpsAddress {
+    /// A host name or IPv4 address, lower case.
+    pub https_host: String,
+    pub port: u16,
+    /// The path prefix of the API, without a trailing slash (often `/v1`).
+    pub base: String,
+}
+
+const MAX_HOST: usize = 253;
+const MAX_BASE: usize = 256;
+
+impl HttpsAddress {
+    /// # Errors
+    /// [`PolicyError::Invalid`] with the reason.
+    pub fn validate(&self) -> Result<(), PolicyError> {
+        let bad = |why: &str| Err(PolicyError::Invalid(why.to_owned()));
+        let host = &self.https_host;
+        let label = |l: &str| !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && !l.ends_with('-');
+        if host.len() > MAX_HOST || !host.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'.') || !host.split('.').all(label)
+        {
+            return bad("bad host name");
+        }
+        if host == "localhost" || host.ends_with(".localhost") || host.starts_with("127.") || host == "0.0.0.0" {
+            return bad("a server on this computer is added with http://127.0.0.1");
+        }
+        if self.port == 0 {
+            return bad("bad port");
+        }
+        let base_ok = self.base.is_empty()
+            || (self.base.len() <= MAX_BASE
+                && self.base.starts_with('/')
+                && !self.base.ends_with('/')
+                && self.base.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.'))
+                && !self.base.split('/').any(|p| p == ".."));
+        if base_ok { Ok(()) } else { bad("bad path") }
+    }
+
+    /// Parses `https://HOST[:PORT][/PATH]`; no path means `/v1`.
+    ///
+    /// # Errors
+    /// [`PolicyError::Invalid`] with the reason.
+    pub fn parse(url: &str) -> Result<Self, PolicyError> {
+        let bad = |why: &str| PolicyError::Invalid(why.to_owned());
+        let rest = url.strip_prefix("https://").ok_or_else(|| bad("the address must start with https://"))?;
+        let (authority, path) = match rest.find('/') {
+            Some(i) => rest.split_at(i),
+            None => (rest, ""),
+        };
+        let (host, port) = match authority.rsplit_once(':') {
+            Some((host, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => (host, port.parse::<u16>().map_err(|_| bad("bad port"))?),
+            Some(_) => return Err(bad("bad port")),
+            None => (authority, 443),
+        };
+        let path = path.trim_end_matches('/');
+        let address = Self { https_host: host.to_ascii_lowercase(), port, base: if path.is_empty() { "/v1".to_owned() } else { path.to_owned() } };
+        address.validate()?;
+        Ok(address)
+    }
+}
+
+/// Where an endpoint is: on this computer, or a provider reached over HTTPS. There is no way to
+/// write down an unencrypted address outside the machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Address {
+    Local(LocalAddress),
+    Https(HttpsAddress),
+}
+
+impl Address {
+    /// # Errors
+    /// [`PolicyError::Invalid`] with the reason.
+    pub fn parse(url: &str) -> Result<Self, PolicyError> {
+        if url.starts_with("https://") { HttpsAddress::parse(url).map(Self::Https) } else { LocalAddress::parse(url).map(Self::Local) }
+    }
+
+    #[must_use]
+    pub fn port(&self) -> u16 {
+        match self {
+            Self::Local(a) => a.port,
+            Self::Https(a) => a.port,
+        }
+    }
+}
+
+/// The form a consent and a stored key are bound to.
+impl fmt::Display for Address {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Local(a) => a.fmt(f),
+            Self::Https(a) => write!(f, "https://{}:{}{}", a.https_host, a.port, a.base),
+        }
+    }
+}
+
 /// What the user said about an endpoint.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -107,9 +204,12 @@ pub struct Endpoint {
     /// Lowercase letters, digits, `_` and `-`; starts with a letter.
     pub id: String,
     pub display_name: String,
-    pub address: LocalAddress,
+    pub address: Address,
     #[serde(default)]
     pub declaration: Declaration,
+    /// A key for this endpoint is in the secret broker. The value is never here.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_key: bool,
 }
 
 /// True for the names Ollama gives its cloud models (`name:cloud`, `name:size-cloud`). A renamed
@@ -131,10 +231,13 @@ impl Endpoint {
         if !id_ok {
             return bad("the id must be 1..=64 of a-z, 0-9, _ and -, starting with a letter");
         }
+        if let Address::Https(a) = &self.address {
+            a.validate()?;
+        }
         if self.display_name.is_empty() || self.display_name.len() > MAX_DISPLAY_NAME || self.display_name.chars().any(char::is_control) {
             return bad("the name must be 1..=128 bytes without control characters");
         }
-        if self.address.port == 0 {
+        if self.address.port() == 0 {
             return bad("bad port");
         }
         Ok(())

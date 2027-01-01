@@ -12,7 +12,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use cfa4_ai_runtime_api::*;
-use cfa4_provider::{Declaration, Endpoint, EndpointClass, EndpointSet, LocalAddress, Loopback};
+use cfa4_provider::{Address, Declaration, Endpoint, EndpointClass, EndpointSet, LocalAddress, Loopback};
 use cfa4_provider_host::*;
 use tokio_util::sync::CancellationToken;
 
@@ -111,7 +111,8 @@ fn private_dir(name: &str) -> PathBuf {
 fn config(port: u16) -> HostConfig {
     let mut endpoints = EndpointSet::default();
     for (id, declaration) in [("local", Declaration::LocalServer), ("proxy", Declaration::Undeclared)] {
-        endpoints.add(Endpoint { id: id.into(), display_name: id.into(), address: LocalAddress { host: Loopback::V4, port }, declaration }).expect("endpoint");
+        let address = Address::Local(LocalAddress { host: Loopback::V4, port });
+        endpoints.add(Endpoint { id: id.into(), display_name: id.into(), address, declaration, needs_key: false }).expect("endpoint");
     }
     HostConfig { endpoints, ..HostConfig::default() }
 }
@@ -208,6 +209,8 @@ async fn nothing_is_sent_to_a_gateway_or_a_cloud_model() {
             stop: Vec::new(),
             stream: true,
             timeout_ms: None,
+            project: None,
+            origins: Vec::new(),
         };
         let error = host.chat(chat, &|| Ok(()), &mut |_| true).expect_err("refused");
         assert!(matches!(error, RuntimeError::SecurityRejected(_)), "{endpoint} {model}: {error}");

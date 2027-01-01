@@ -1,7 +1,13 @@
 use super::*;
 
 fn endpoint(declaration: Declaration) -> Endpoint {
-    Endpoint { id: "ollama".into(), display_name: "Ollama".into(), address: LocalAddress { host: Loopback::V4, port: 11434 }, declaration }
+    Endpoint {
+        id: "ollama".into(),
+        display_name: "Ollama".into(),
+        address: Address::Local(LocalAddress { host: Loopback::V4, port: 11434 }),
+        declaration,
+        needs_key: false,
+    }
 }
 
 #[test]

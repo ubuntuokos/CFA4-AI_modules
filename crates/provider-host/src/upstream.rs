@@ -1,4 +1,4 @@
-//! Requests to a local OpenAI-compatible server. Every answer is hostile input: bounded sizes, no
+//! Requests to an OpenAI-compatible server, on this computer or over HTTPS. Every answer is hostile input: bounded sizes, no
 //! redirect, no retry, and a stream that ends without saying so is a failure.
 
 use std::collections::BTreeSet;
@@ -7,10 +7,15 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
 use cfa4_ai_runtime_api::{FinishReason, RuntimeError};
-use cfa4_provider::{Capabilities, Endpoint, LocalAddress, Loopback, MAX_MODEL_NAME, PolicyError, Sourced};
+use cfa4_provider::{
+    Address, Capabilities, ConsentSet, Declaration, Delivery, Endpoint, EndpointClass, LocalAddress, Loopback, MAX_MODEL_NAME, Outgoing, PolicyError, Sourced,
+};
 use serde_json::{Value, json};
+use zeroize::Zeroizing;
 
 use crate::http::{self, MAX_ERROR_BODY, Next, Response};
+use crate::keys::{KeyError, KeySource, MAX_KEY};
+use crate::tls::{Conn, Resolver, Roots};
 use crate::wire::{ChatRequest, Event, Health, ModelInfo};
 
 const READ_TICK: Duration = Duration::from_millis(100);
@@ -28,7 +33,28 @@ const MAX_MESSAGES: usize = 256;
 const MAX_PROMPT: usize = 8 << 20;
 
 fn crashed(what: impl std::fmt::Display) -> RuntimeError {
-    RuntimeError::EngineCrashed(format!("local server: {what}"))
+    RuntimeError::EngineCrashed(format!("AI server: {what}"))
+}
+
+/// A failed chat and whether it may have run.
+pub(crate) struct Failure {
+    pub error: RuntimeError,
+    pub delivery: Delivery,
+}
+
+/// What the requests of one host share.
+pub(crate) struct Upstream<'a> {
+    pub keys: &'a dyn KeySource,
+    pub roots: &'a Roots,
+    pub resolver: &'a Resolver,
+    pub external: bool,
+    pub consents: &'a ConsentSet,
+}
+
+/// Where one request goes: the socket, the `Host` header and the path prefix.
+struct Target<'a> {
+    address: &'a Address,
+    key: Option<Zeroizing<Vec<u8>>>,
 }
 
 pub(crate) fn refused(e: PolicyError) -> RuntimeError {
@@ -64,27 +90,79 @@ impl Watch<'_> {
     }
 }
 
-fn open(address: LocalAddress, method: &str, path: &str, body: Option<&[u8]>, watch: &Watch<'_>) -> Result<Response<TcpStream>, RuntimeError> {
+fn connect(target: &Target<'_>, via: &Upstream<'_>, watch: &Watch<'_>) -> Result<Conn, RuntimeError> {
+    let shown = target.address;
+    let cannot = |e: std::io::Error| crashed(format!("cannot connect to {shown}: {e}"));
+    let addresses: Vec<SocketAddr> = match target.address {
+        Address::Local(a) => vec![socket_address(*a)],
+        Address::Https(a) => via.resolver.resolve(&a.https_host, a.port).map_err(cannot)?,
+    };
+    let mut last = std::io::Error::new(ErrorKind::NotFound, "the name has no address");
+    let mut stream = None;
+    for address in addresses {
+        watch.check()?;
+        match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
+            Ok(s) => {
+                stream = Some(s);
+                break;
+            }
+            Err(e) => last = e,
+        }
+    }
+    let Some(stream) = stream else { return Err(cannot(last)) };
+    stream.set_read_timeout(Some(READ_TICK)).map_err(cannot)?;
+    stream.set_write_timeout(Some(WRITE_TIMEOUT)).map_err(cannot)?;
+    match target.address {
+        Address::Local(_) => Ok(Conn::Plain(stream)),
+        Address::Https(a) => {
+            let mut waiting = || watch.check().is_ok();
+            Conn::tls(stream, &a.https_host, via.roots, &mut waiting)
+                .map_err(|e| watch.check().err().unwrap_or_else(|| RuntimeError::SecurityRejected(format!("{shown}: {e}"))))
+        }
+    }
+}
+
+/// `/v1/…` on this computer; the provider's own prefix outside it.
+fn path_of(address: &Address, path: &str) -> String {
+    match address {
+        Address::Local(_) => path.to_owned(),
+        Address::Https(a) => format!("{}{}", a.base, path.strip_prefix("/v1").unwrap_or(path)),
+    }
+}
+
+/// Sends the request on an open connection. Redirects are answers like any other: not followed.
+fn send(mut stream: Conn, target: &Target<'_>, method: &str, path: &str, body: Option<&[u8]>, watch: &Watch<'_>) -> Result<Response<Conn>, RuntimeError> {
     watch.check()?;
     let io = |e: std::io::Error| crashed(e);
-    let mut stream = TcpStream::connect_timeout(&socket_address(address), CONNECT_TIMEOUT).map_err(|e| crashed(format!("cannot connect to {address}: {e}")))?;
-    stream.set_read_timeout(Some(READ_TICK)).map_err(io)?;
-    stream.set_write_timeout(Some(WRITE_TIMEOUT)).map_err(io)?;
     // Some servers (Ollama) refuse a request whose Host is not a local name.
-    let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\nAccept: text/event-stream, application/json\r\n");
+    let host = match target.address {
+        Address::Local(a) => a.to_string(),
+        Address::Https(a) if a.port == 443 => a.https_host.clone(),
+        Address::Https(a) => format!("{}:{}", a.https_host, a.port),
+    };
+    let path = path_of(target.address, path);
+    let mut head = Zeroizing::new(
+        format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nAccept: text/event-stream, application/json\r\n").into_bytes(),
+    );
     if let Some(b) = body {
-        head.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", b.len()));
+        head.extend_from_slice(format!("Content-Type: application/json\r\nContent-Length: {}\r\n", b.len()).as_bytes());
     }
-    head.push_str("\r\n");
-    stream.write_all(head.as_bytes()).map_err(io)?;
+    if let Some(key) = &target.key {
+        head.extend_from_slice(b"Authorization: Bearer ");
+        head.extend_from_slice(key);
+        head.extend_from_slice(b"\r\n");
+    }
+    head.extend_from_slice(b"\r\n");
+    stream.write_all(&head).map_err(io)?;
     if let Some(b) = body {
         stream.write_all(b).map_err(io)?;
     }
+    stream.flush().map_err(io)?;
     let mut waiting = || watch.check().is_ok();
     http::read_head(stream, &mut waiting).map_err(|e| watch.check().err().unwrap_or_else(|| crashed(e)))
 }
 
-fn line(resp: &mut Response<TcpStream>, watch: &Watch<'_>) -> Result<Option<String>, RuntimeError> {
+fn line(resp: &mut Response<Conn>, watch: &Watch<'_>) -> Result<Option<String>, RuntimeError> {
     loop {
         watch.check()?;
         match resp.next_line().map_err(crashed)? {
@@ -95,7 +173,7 @@ fn line(resp: &mut Response<TcpStream>, watch: &Watch<'_>) -> Result<Option<Stri
     }
 }
 
-fn body(resp: &mut Response<TcpStream>, max: usize, watch: &Watch<'_>) -> Result<String, RuntimeError> {
+fn body(resp: &mut Response<Conn>, max: usize, watch: &Watch<'_>) -> Result<String, RuntimeError> {
     let mut out = String::new();
     while let Some(l) = line(resp, watch)? {
         if out.len().saturating_add(l.len()) >= max {
@@ -107,39 +185,46 @@ fn body(resp: &mut Response<TcpStream>, max: usize, watch: &Watch<'_>) -> Result
     Ok(out)
 }
 
-fn json_body(resp: &mut Response<TcpStream>, watch: &Watch<'_>, max: usize) -> Result<Value, RuntimeError> {
+fn json_body(resp: &mut Response<Conn>, watch: &Watch<'_>, max: usize) -> Result<Value, RuntimeError> {
     let text = body(resp, max, watch)?;
     serde_json::from_str(&text).map_err(|e| crashed(format!("the answer is not JSON: {e}")))
 }
 
-fn status_error(resp: &mut Response<TcpStream>, watch: &Watch<'_>) -> RuntimeError {
+/// The server's own words, without control characters and without the key, should it repeat it.
+fn status_error(resp: &mut Response<Conn>, target: &Target<'_>, watch: &Watch<'_>) -> RuntimeError {
     let status = resp.status;
     let text = body(resp, MAX_ERROR_BODY, watch).unwrap_or_default();
-    let message: String = serde_json::from_str::<Value>(&text)
+    let mut message: String = serde_json::from_str::<Value>(&text)
         .ok()
         .and_then(|v| v.pointer("/error/message").or_else(|| v.get("error")).and_then(Value::as_str).map(str::to_owned))
         .unwrap_or_default()
         .chars()
         .filter(|c| !c.is_control())
-        .take(500)
         .collect();
-    let text = format!("the local server answered {status}: {message}");
+    if let Some(key) = target.key.as_ref().and_then(|k| std::str::from_utf8(k).ok()) {
+        message = message.replace(key, "…");
+    }
+    let message: String = message.chars().take(500).collect();
+    let text = format!("the server answered {status}: {message}");
     match status {
         400 | 404 | 422 => RuntimeError::InvalidRequest(text),
-        401 | 403 => RuntimeError::SecurityRejected(format!("{text} (keys are not supported yet)")),
-        429 => RuntimeError::ResourceRejected(text),
+        401 | 403 => RuntimeError::SecurityRejected(text),
+        402 | 429 => RuntimeError::ResourceRejected(text),
         _ => RuntimeError::EngineCrashed(text),
     }
 }
 
 /// The names Ollama marks as running on another host (`/api/tags`). Other servers do not have the
 /// path. A server that fails to answer is not assumed to be local: the request fails.
-fn remote_models(address: LocalAddress, watch: &Watch<'_>) -> Result<BTreeSet<String>, RuntimeError> {
-    let mut resp = open(address, "GET", "/api/tags", None, watch)?;
+fn remote_models(target: &Target<'_>, via: &Upstream<'_>, watch: &Watch<'_>) -> Result<BTreeSet<String>, RuntimeError> {
+    if matches!(target.address, Address::Https(_)) {
+        return Ok(BTreeSet::new());
+    }
+    let mut resp = send(connect(target, via, watch)?, target, "GET", "/api/tags", None, watch)?;
     match resp.status {
         200 => {}
         401 | 403 | 404 | 405 => return Ok(BTreeSet::new()),
-        _ => return Err(status_error(&mut resp, watch)),
+        _ => return Err(status_error(&mut resp, target, watch)),
     }
     let v = json_body(&mut resp, watch, MAX_LIST_BODY)?;
     let marked = |m: &Value| ["remote_host", "remote_model"].iter().any(|k| m.get(k).and_then(Value::as_str).is_some_and(|s| !s.is_empty()));
@@ -157,10 +242,10 @@ fn is_remote(remote: &BTreeSet<String>, model: &str) -> bool {
 }
 
 /// The model list of a server: each entry's id and what the server claims about it.
-fn model_entries(address: LocalAddress, watch: &Watch<'_>) -> Result<Vec<(String, Capabilities)>, RuntimeError> {
-    let mut resp = open(address, "GET", "/v1/models", None, watch)?;
+fn model_entries(target: &Target<'_>, via: &Upstream<'_>, watch: &Watch<'_>) -> Result<Vec<(String, Capabilities)>, RuntimeError> {
+    let mut resp = send(connect(target, via, watch)?, target, "GET", "/v1/models", None, watch)?;
     if resp.status != 200 {
-        return Err(status_error(&mut resp, watch));
+        return Err(status_error(&mut resp, target, watch));
     }
     let v = json_body(&mut resp, watch, MAX_LIST_BODY)?;
     let data = v.get("data").and_then(Value::as_array).ok_or_else(|| crashed("the model list has no `data`"))?;
@@ -176,21 +261,6 @@ fn model_entries(address: LocalAddress, watch: &Watch<'_>) -> Result<Vec<(String
             Some((id.to_owned(), Capabilities { context_tokens, ..Capabilities::default() }))
         })
         .collect())
-}
-
-pub(crate) fn models(endpoint: &Endpoint, watch: &Watch<'_>) -> Result<Vec<ModelInfo>, RuntimeError> {
-    let entries = model_entries(endpoint.address, watch)?;
-    let remote = remote_models(endpoint.address, watch)?;
-    Ok(entries.into_iter().map(|(id, capabilities)| ModelInfo { class: endpoint.class(&id, is_remote(&remote, &id)), id, capabilities }).collect())
-}
-
-/// Reachability and the number of models.
-pub(crate) fn probe(address: LocalAddress, watch: &Watch<'_>) -> (Health, usize) {
-    match model_entries(address, watch) {
-        Ok(m) => (Health::Reachable, m.len()),
-        Err(RuntimeError::SecurityRejected(_)) => (Health::NeedsKey, 0),
-        Err(_) => (Health::Unreachable, 0),
-    }
 }
 
 pub(crate) fn timeout_of(request: &ChatRequest) -> Duration {
@@ -258,25 +328,108 @@ impl Totals {
     }
 }
 
-/// One chat request. `emit` gets the text pieces; the returned event is the final `Done`.
-pub(crate) fn chat(
-    endpoint: &Endpoint,
-    request: &ChatRequest,
+impl Upstream<'_> {
+    /// The target of an endpoint, with its key. A provider over HTTPS needs an `external` host.
+    fn target<'e>(&self, endpoint: &'e Endpoint) -> Result<Target<'e>, RuntimeError> {
+        if matches!(endpoint.address, Address::Https(_)) && !self.external {
+            return Err(RuntimeError::SecurityRejected("this host may not leave the computer".into()));
+        }
+        let key = if endpoint.needs_key {
+            let key = self.keys.key(endpoint).map_err(|e: KeyError| RuntimeError::SecurityRejected(e.to_string()))?;
+            // visible ASCII only: nothing that could add a header
+            if key.is_empty() || key.len() > MAX_KEY || !key.iter().all(u8::is_ascii_graphic) {
+                return Err(RuntimeError::SecurityRejected("the stored key is not usable in a request".into()));
+            }
+            Some(key)
+        } else {
+            None
+        };
+        Ok(Target { address: &endpoint.address, key })
+    }
+
+    pub(crate) fn models(&self, endpoint: &Endpoint, watch: &Watch<'_>) -> Result<Vec<ModelInfo>, RuntimeError> {
+        let target = self.target(endpoint)?;
+        let entries = model_entries(&target, self, watch)?;
+        let remote = remote_models(&target, self, watch)?;
+        Ok(entries.into_iter().map(|(id, capabilities)| ModelInfo { class: endpoint.class(&id, is_remote(&remote, &id)), id, capabilities }).collect())
+    }
+
+    /// Reachability and the number of models.
+    pub(crate) fn probe(&self, endpoint: &Endpoint, watch: &Watch<'_>) -> (Health, usize) {
+        let entries = self.target(endpoint).and_then(|t| model_entries(&t, self, watch));
+        health_of(entries)
+    }
+
+    /// [`Upstream::probe`] of a port of this computer nobody has added.
+    pub(crate) fn probe_local(&self, address: LocalAddress, watch: &Watch<'_>) -> (Health, usize) {
+        let address = Address::Local(address);
+        health_of(model_entries(&Target { address: &address, key: None }, self, watch))
+    }
+
+    /// Whether the request's data may go to this destination.
+    fn admit(&self, endpoint: &Endpoint, request: &ChatRequest, server_says_remote: bool) -> Result<(), RuntimeError> {
+        if request.model.is_empty() || request.model.len() > MAX_MODEL_NAME || request.model.chars().any(char::is_control) {
+            return Err(RuntimeError::InvalidRequest("bad model name".into()));
+        }
+        let class = match &endpoint.address {
+            Address::Https(_) => EndpointClass::External,
+            Address::Local(_) => endpoint.class(&request.model, server_says_remote),
+        };
+        // A declared local server takes a request without stated origins (F5); stated ones are checked.
+        if class == EndpointClass::LocalServer && endpoint.declaration == Declaration::LocalServer && request.origins.is_empty() {
+            return Ok(());
+        }
+        let destination = endpoint.address.to_string();
+        let out = Outgoing { class, project: request.project.as_ref(), endpoint: &endpoint.id, destination: &destination, origins: &request.origins };
+        out.admit(self.consents).map_err(|e| RuntimeError::SecurityRejected(e.to_string()))
+    }
+
+    /// One chat request. `emit` gets the text pieces; the returned event is the final `Done`.
+    pub(crate) fn chat(
+        &self,
+        endpoint: &Endpoint,
+        request: &ChatRequest,
+        watch: &Watch<'_>,
+        emit: &mut dyn FnMut(String) -> Result<(), RuntimeError>,
+    ) -> Result<Event, Failure> {
+        let not_sent = |error| Failure { error, delivery: Delivery::NotSent };
+        // Policy first: nothing of the request leaves before the destination is admitted.
+        self.admit(endpoint, request, false).map_err(not_sent)?;
+        let body_bytes = chat_body(request).map_err(not_sent)?;
+        let started = Instant::now();
+        let target = self.target(endpoint).map_err(not_sent)?;
+        let remote = remote_models(&target, self, watch).map_err(not_sent)?;
+        self.admit(endpoint, request, is_remote(&remote, &request.model)).map_err(not_sent)?;
+        let stream = connect(&target, self, watch).map_err(not_sent)?;
+        // From here on the server may have the request.
+        let unknown = |error| Failure { error, delivery: Delivery::Unknown };
+        let mut resp = send(stream, &target, "POST", "/v1/chat/completions", Some(&body_bytes), watch).map_err(unknown)?;
+        if resp.status != 200 {
+            let delivery = if matches!(resp.status, 400 | 401 | 402 | 403 | 404 | 422 | 429) { Delivery::Refused } else { Delivery::Unknown };
+            return Err(Failure { error: status_error(&mut resp, &target, watch), delivery });
+        }
+        answer_of(resp, request.stream, started, watch, emit).map_err(unknown)
+    }
+}
+
+fn health_of(entries: Result<Vec<(String, Capabilities)>, RuntimeError>) -> (Health, usize) {
+    match entries {
+        Ok(m) => (Health::Reachable, m.len()),
+        Err(RuntimeError::SecurityRejected(_)) => (Health::NeedsKey, 0),
+        Err(_) => (Health::Unreachable, 0),
+    }
+}
+
+/// Reads the answer of an accepted chat request.
+fn answer_of(
+    mut resp: Response<Conn>,
+    stream: bool,
+    started: Instant,
     watch: &Watch<'_>,
     emit: &mut dyn FnMut(String) -> Result<(), RuntimeError>,
 ) -> Result<Event, RuntimeError> {
-    // Policy first: nothing of the request leaves before the destination is admitted.
-    endpoint.admit(&request.model, false).map_err(refused)?;
-    let body_bytes = chat_body(request)?;
-    let started = Instant::now();
-    let remote = remote_models(endpoint.address, watch)?;
-    endpoint.admit(&request.model, is_remote(&remote, &request.model)).map_err(refused)?;
-    let mut resp = open(endpoint.address, "POST", "/v1/chat/completions", Some(&body_bytes), watch)?;
-    if resp.status != 200 {
-        return Err(status_error(&mut resp, watch));
-    }
     let mut totals = Totals::default();
-    if request.stream {
+    if stream {
         let mut size = 0usize;
         let mut ended = false;
         while let Some(l) = line(&mut resp, watch)? {

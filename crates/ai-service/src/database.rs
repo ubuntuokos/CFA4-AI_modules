@@ -1,5 +1,6 @@
 //! The existing CFA4 database, found through `db.toml` (CFA4-MODEL-RUNTIME-MANAGER-001 E15, MR-25.3):
-//! at start the vendor runtimes the hardware probe finds are recorded. Without a database the service
+//! at start lost decision outcomes are filled in and the vendor runtimes the
+//! hardware probe finds are recorded. Without a database the service
 //! works as before. A vendor's runtime is recorded only for a GPU of that vendor that is present.
 
 use std::sync::Arc;
@@ -31,7 +32,10 @@ pub async fn record_hardware(db: &AiStore, hardware: &dyn HardwareProvider) -> R
 pub async fn record_at_start(hardware: Arc<dyn HardwareProvider>) {
     let done = async {
         let config = StoreConfig::load().map_err(|e| e.to_string())?;
-        record_hardware(&open(&config).await?, hardware.as_ref()).await
+        let db = open(&config).await?;
+        // A crash may have left a finished job without the outcome of its decision.
+        db.reconcile_decision_outcomes().await.map_err(|e| e.to_string())?;
+        record_hardware(&db, hardware.as_ref()).await
     };
     if let Err(e) = done.await {
         eprintln!("cfa4-ai-service: the hardware was not recorded: {e}");

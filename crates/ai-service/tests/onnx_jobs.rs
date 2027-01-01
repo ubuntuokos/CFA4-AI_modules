@@ -16,9 +16,10 @@ use cfa4_ai_runtime_api::{
     *,
 };
 use cfa4_ai_service::{api::Service, hardware::system_provider, onnx_jobs::OnnxJobs, server::Request};
-use cfa4_ai_store::AiStore;
+use cfa4_ai_store::{AiStore, DecisionOutcome, OutcomeStatus};
 use cfa4_store::testdb::setup;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 const AS_WORKER: &str = "CFA4_TEST_AS_ONNX_WORKER";
 
@@ -179,7 +180,19 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     let plan_id = done["plan_id"].as_str().unwrap();
     let decision_id = done["decision_id"].as_str().unwrap();
     assert!(rt.block_on(ai.latest_execution_plan(plan_id)).unwrap().is_some());
-    assert_eq!(rt.block_on(ai.decision_record(decision_id)).unwrap().unwrap().plan_id, plan_id);
+    let record = rt.block_on(ai.decision_record(decision_id)).unwrap().unwrap();
+    assert_eq!(record.plan_id, plan_id);
+    for (key, value) in [("agent_id", "user"), ("policy_version", "gpu-rules-0"), ("confidence", "low"), ("snapshot.device", "cpu:0")] {
+        assert_eq!(record.inputs.get(key).map(String::as_str), Some(value), "{key}: {:?}", record.inputs);
+    }
+    assert!(record.inputs.contains_key("task_id") && record.inputs.contains_key("model_hash"), "{:?}", record.inputs);
+    let outcome_of = |reply: &Value| -> DecisionOutcome {
+        let mut all = rt.block_on(ai.decision_outcomes(reply["decision_id"].as_str().unwrap())).unwrap();
+        assert_eq!(all.len(), 1, "{reply}");
+        all.remove(0)
+    };
+    let outcome = outcome_of(&done);
+    assert_eq!((outcome.status, outcome.failure_class, outcome.device.as_deref()), (OutcomeStatus::Succeeded, None, Some("cpu:0")));
 
     refused(&svc, &request("j1", "relu", "cpu", true), "invalid_request", "already used");
     assert_eq!(post(&svc, "/v1/jobs/status", &json!({"job_id": "nope"})).0, 400);
@@ -193,6 +206,39 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!(failed["phase"], "failed", "{failed}");
     assert_eq!(failed["report"]["error_code"], "invalid_request", "{failed}");
     assert_eq!(failed["output"], Value::Null);
+    let outcome = outcome_of(&failed);
+    assert_eq!((outcome.status, outcome.failure_class.as_deref()), (OutcomeStatus::Failed, Some("invalid_request")));
+
+    // tensors as files: the input is read from one, the output is written to a directory
+    let values: Vec<u8> = [1.0f32, -2.0, 3.0, -4.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+    let tensor = dir.path().join("in.f32");
+    std::fs::write(&tensor, &values).unwrap();
+    let sha: String = Sha256::digest(&values).iter().map(|b| format!("{b:02x}")).collect();
+    let mut by_file = request("f1", "relu", "cpu", true);
+    by_file.as_object_mut().unwrap().remove("data");
+    by_file["data_file"] = json!({"path": tensor, "sha256": sha});
+    by_file["output_dir"] = json!(dir.path());
+    assert_eq!(post(&svc, "/v1/jobs/start", &by_file).0, 200);
+    let done = wait(&svc, "f1");
+    assert_eq!(done["phase"], "succeeded", "{done}");
+    assert_eq!(done["output"]["data"], Value::Null);
+    let written = done["output"]["dataFile"]["path"].as_str().unwrap();
+    let out: Vec<f32> = std::fs::read(written).unwrap().chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+    assert_eq!(out, [1.0, 0.0, 3.0, 0.0]);
+
+    // a file that does not match its hash fails the job
+    by_file["job_id"] = json!("f2");
+    by_file["data_file"]["sha256"] = json!("0".repeat(64));
+    assert_eq!(post(&svc, "/v1/jobs/start", &by_file).0, 200);
+    assert_eq!(wait(&svc, "f2")["report"]["error_code"], "invalid_request");
+
+    // both or neither: nothing is recorded or started
+    let mut both = request("f3", "relu", "cpu", true);
+    both["data_file"] = json!({"path": tensor, "sha256": sha});
+    refused(&svc, &both, "invalid_request", "either data or data_file");
+    both.as_object_mut().unwrap().remove("data");
+    both.as_object_mut().unwrap().remove("data_file");
+    refused(&svc, &both, "invalid_request", "either data or data_file");
 
     // cancel: a job that waits for its turn, and the one that is being run
     assert_eq!(post(&svc, "/v1/jobs/start", &request("j3", "relu", "cpu", true)).0, 200);
@@ -201,6 +247,8 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!(wait(&svc, "j3")["phase"], "succeeded");
     let cancelled = wait(&svc, "j4");
     assert_eq!((cancelled["phase"].as_str(), cancelled["report"]["error_code"].as_str()), (Some("cancelled"), Some("cancelled")), "{cancelled}");
+    let outcome = outcome_of(&cancelled);
+    assert_eq!((outcome.status, outcome.failure_class), (OutcomeStatus::Cancelled, None));
     assert_eq!(post(&svc, "/v1/jobs/start", &request("j5", "relu", "cpu", true)).0, 200);
     while post(&svc, "/v1/jobs/status", &json!({"job_id": "j5"})).1["phase"] != "running" {
         std::thread::sleep(Duration::from_millis(5));
@@ -216,4 +264,8 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!(post(&crashing, "/v1/jobs/start", &request("c1", "relu", "cpu", true)).0, 200);
     let failed = wait(&crashing, "c1");
     assert_eq!((failed["phase"].as_str(), failed["report"]["error_code"].as_str()), (Some("failed"), Some("engine_crashed")), "{failed}");
+    let all = rt.block_on(ai.decision_outcomes(failed["decision_id"].as_str().unwrap())).unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!((all[0].status, all[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("engine_crashed")));
+    assert_eq!(rt.block_on(ai.reconcile_decision_outcomes()).unwrap(), 0, "every started job already has its outcome");
 }
