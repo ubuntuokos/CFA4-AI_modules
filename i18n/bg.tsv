@@ -5464,3 +5464,21 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Dialogue style	Стил на диалога
 	Historical background	Исторически контекст
 	Environment	Обкръжение
+	Built-in models	Вградени модели
+	Manage…	Управление…
+	Withdraw permission	Оттегляне на разрешението
+	Not downloaded	Не е изтеглен
+	Allowed to run	Разрешено изпълнение
+	Not allowed to run	Изпълнението не е разрешено
+	This model is not known.	Този модел е непознат.
+	Size: {mb} MB	Размер: {mb} MB
+	Source: {url}	Източник: {url}
+	Licence: {licence}	Лиценз: {licence}
+	You are responsible for the model's terms of use.	Вие носите отговорност за условията за ползване на модела.
+	This build cannot run this model.	Тази компилация не може да изпълни този модел.
+	The model is ready to use.	Моделът е готов за употреба.
+	Accept and download	Приемане и изтегляне
+	Accept the licence and allow it to run	Приемане на лиценза и разрешаване на изпълнението
+	Allow it to run	Разрешаване на изпълнението
+	Downloading the model…	Изтегляне на модела…
+	Downloading the model… {percent}%	Изтегляне на модела… {percent}%

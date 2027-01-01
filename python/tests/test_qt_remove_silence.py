@@ -20,6 +20,7 @@ pytest.importorskip("PySide6")
 from PySide6 import QtCore, QtWidgets  # noqa: E402
 
 from cfa4_qt.engine import EngineClient, locate_engine  # noqa: E402
+from cfa4_qt.human_only import HUMAN_ONLY  # noqa: E402
 from cfa4_qt.silence_dialog import RemoveSilenceDialog, open_remove_silence, seconds  # noqa: E402
 from cfa4_qt.timecode import TICKS_PER_SECOND  # noqa: E402
 
@@ -38,6 +39,8 @@ class FakeEngine:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.polls = 0
         self.fail: str | None = None
+        self.approved = False
+        self.human: list[str] = []
         self.model: dict[str, Any] = {
             "id": "silero-vad",
             "license": "MIT (Silero VAD, model and code)",
@@ -68,17 +71,43 @@ class FakeEngine:
         elif command == "speech.vadModel":
             reply = dict(self.model)
         elif command == "speech.downloadVadModel":
-            if not ((params or {}).get("licenseAccepted") or self.model.get("accepted")):
+            if not self.model.get("accepted"):
                 if on_error:
-                    on_error("the model's licence must be shown and accepted first")
+                    on_error("MODEL_NOT_ACCEPTED: accept the licence first")
                 return 0
             self.model["installed"] = True
+        elif command == "models.builtin.list":
+            reply = {
+                "entries": [
+                    {
+                        **self.model,
+                        "module": "audio.vad",
+                        "name": "Silero VAD",
+                        "record": {"id": "silero-vad"},
+                        "approved": self.approved,
+                        "available": True,
+                        "download": {"command": "speech.downloadVadModel", "params": {}},
+                    }
+                ]
+            }
         elif command == "silence.mark":
             reply = {"regions": self.regions, "ticks": 1.5 * TICKS_PER_SECOND}
         elif command == "clip.removeSilence":
             reply = {"removed": len((params or {}).get("regions", []))}
         if on_reply:
             on_reply(reply, None)
+        return 0
+
+    def execute_human(
+        self, command: str, params: dict[str, Any] | None = None, on_reply: Any = None, on_error: Any = None
+    ) -> int:
+        self.human.append(command)
+        if command == "models.license.accept":
+            self.model["accepted"] = True
+        elif command == "models.run.approve":
+            self.approved = True
+        if on_reply:
+            on_reply({}, None)
         return 0
 
 
@@ -196,7 +225,7 @@ def test_mark_mode_and_hostile_replies(app: Any, win: FakeWindow) -> None:
     assert seconds(True) == 0.0 and seconds("x") == 0.0 and seconds(TICKS_PER_SECOND) == 1.0
 
 
-def test_the_speech_model_is_offered_but_downloaded_only_after_the_licence_is_accepted(app: Any, win: FakeWindow) -> None:
+def test_the_speech_model_is_set_up_in_the_model_window_by_the_user(app: Any, win: FakeWindow) -> None:
     d = RemoveSilenceDialog(win, win)
     assert [d.detector.itemData(i) for i in range(d.detector.count())] == ["energy", "silero"]
     assert d.params()["detector"] == "energy" and not d.model_box.isVisibleTo(d)
@@ -210,17 +239,23 @@ def test_the_speech_model_is_offered_but_downloaded_only_after_the_licence_is_ac
     d.run_analyze()
     assert len(win.engine.calls) == n and "not downloaded" in d.status.text()
     assert not d.running()
-    # the download needs the acceptance, in the dialog and in the engine
-    assert not d.download.isEnabled()
-    d.run_download()
-    assert [c for c, _ in win.engine.calls if c == "speech.downloadVadModel"] == []
-    assert d.status.text() == "Accept the licence first."
-    d.accept_licence.setChecked(True)
-    assert d.download.isEnabled()
     d.download.click()
-    assert win.engine.calls[-2] == ("speech.downloadVadModel", {"licenseAccepted": True})
-    assert d.model_installed() and not d.download.isVisibleTo(d) and not d.accept_licence.isVisibleTo(d)
-    assert d.ui_state()["modelInstalled"] is True and d.ui_state()["detector"] == "silero"
+    assert [c for c, _ in win.engine.calls if c == "speech.downloadVadModel"] == [], "opening the window downloads nothing"
+    assert win.engine.human == []
+    gate = d.gate
+    # only the user's own gesture reaches the button (R5.12)
+    assert gate.action.property(HUMAN_ONLY) is True and not gate.action.objectName()
+    assert gate.action.text() == "Accept and download" and "MIT" in gate.info.text()
+    gate.action.click()
+    assert win.engine.human == ["models.license.accept"]
+    assert ("speech.downloadVadModel", {}) in win.engine.calls
+    assert gate.action.text() == "Allow it to run"
+    gate.action.click()
+    assert win.engine.human == ["models.license.accept", "models.run.approve"]
+    assert not gate.action.isVisibleTo(gate)
+    gate.reject()
+    assert d.model_installed() and not d.download.isVisibleTo(d)
+    assert d.ui_state()["modelInstalled"] is True and d.ui_state()["licenceAccepted"] is True
     # installed: the analysis runs with the model detector
     analyze(d)
     detect = [p for c, p in win.engine.calls if c == "audio.detectSpeech"][-1]
@@ -230,15 +265,10 @@ def test_the_speech_model_is_offered_but_downloaded_only_after_the_licence_is_ac
     assert d.auto_threshold.isEnabled() and not d.model_box.isVisibleTo(d)
 
 
-def test_an_accepted_model_is_downloaded_without_asking_again(app: Any, win: FakeWindow) -> None:
-    win.engine.model["accepted"] = True
+def test_the_ui_state_cannot_accept_the_licence(app: Any, win: FakeWindow) -> None:
     d = RemoveSilenceDialog(win, win)
-    d.set_ui_state({"detector": "silero"})
-    d.refresh_model()
-    assert not d.accept_licence.isVisibleTo(d), "the engine keeps the one-time acceptance"
-    assert d.download.isEnabled()
-    d.run_download()
-    assert [(c, p) for c, p in win.engine.calls if c == "speech.downloadVadModel"] == [("speech.downloadVadModel", {})]
+    d.set_ui_state({"detector": "silero", "licenceAccepted": True})
+    assert d.ui_state()["licenceAccepted"] is False and win.engine.human == []
 
 
 def test_a_build_without_the_detector_keeps_energy_and_a_failed_download_is_shown(app: Any, win: FakeWindow) -> None:
@@ -250,7 +280,8 @@ def test_a_build_without_the_detector_keeps_energy_and_a_failed_download_is_show
     d.refresh_model()
     assert d.detector.currentData() == "energy", "a build without the model detector never selects it"
     win.engine.model.update({"detectorAvailable": True, "downloadAvailable": False})
-    d.set_ui_state({"detector": "silero", "licenceAccepted": True})
+    d.set_ui_state({"detector": "silero"})
+    d.refresh_model()
     assert not d.download.isEnabled(), "no download in a build without the download feature"
     # a hostile engine answer is not an exception
     win.engine.model = {"size": True, "licenseUrl": 5, "detectorAvailable": True}

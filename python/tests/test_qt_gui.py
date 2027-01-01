@@ -7816,7 +7816,7 @@ def test_control_channel_sets_panel_state_as_egui(app, fake_engine: Path, tmp_pa
         assert set(first) == {"mode", "panels", "projectPanel", "mediaBrowser", "tts", "gfxTemplates", "keyframeSelection", "gfxEdit", "export"}
         assert first["gfxTemplates"]["export"] is None and first["gfxTemplates"]["replace"] is None
         # the Text to Speech draft, egui's TtsDraft: merged in, read back, a bad value refused
-        assert set(first["tts"]) == {"text", "language", "voice", "pitch", "pace", "advancedOpen", "loadedFrom", "pending", "confirmDownload", "downloadJob"}
+        assert set(first["tts"]) == {"text", "language", "voice", "pitch", "pace", "advancedOpen", "loadedFrom", "pending"}
         t = ok({"tts": {"text": "Hello from an agent", "pitch": "high", "pace": 1.25, "advancedOpen": False}})["tts"]
         assert t["text"] == "Hello from an agent" and t["pitch"] == "high" and t["pace"] == 1.25 and t["advancedOpen"] is False
         assert t["language"] == first["tts"]["language"], "merged, not replaced"
@@ -11062,9 +11062,12 @@ def test_text_to_speech(app, tmp_path: Path):
         p.voice_combo.setCurrentIndex(p.voice_combo.findData("kokoro-heart"))
         p.voice_combo.activated.emit(p.voice_combo.currentIndex())
         assert p.download_box.isVisible() and not p.hear.isEnabled()
-        p.download_button.click()
-        assert p.download_ok.isVisible() and "SHA-256" in p.download_note.text()
-        p.download_cancel.click()
+        p.download_button.click()  # opens the model window; nothing is accepted or downloaded yet
+        assert wait_until(app, lambda: p.gate is not None and "Licence" in p.gate.info.text())
+        assert "Kokoro" in p.gate.info.text()
+        # a build without the neural voices offers no download
+        assert p.gate.action.isVisible() or "This build cannot run this model." in p.gate.status.text()
+        p.gate.reject()
         assert p.download_button.isVisible()
         p.voice_combo.setCurrentIndex(p.voice_combo.findData("basic-male"))
         p.voice_combo.activated.emit(p.voice_combo.currentIndex())

@@ -5463,3 +5463,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Dialogue style	Dialogstil
 	Historical background	Historisk bakgrund
 	Environment	Miljö
+	Built-in models	Inbyggda modeller
+	Manage…	Hantera…
+	Withdraw permission	Återkalla tillståndet
+	Not downloaded	Inte hämtad
+	Allowed to run	Får köras
+	Not allowed to run	Får inte köras
+	This model is not known.	Den här modellen är okänd.
+	Size: {mb} MB	Storlek: {mb} MB
+	Source: {url}	Källa: {url}
+	Licence: {licence}	Licens: {licence}
+	You are responsible for the model's terms of use.	Du ansvarar för modellens användarvillkor.
+	This build cannot run this model.	Den här versionen kan inte köra modellen.
+	The model is ready to use.	Modellen är klar att använda.
+	Accept and download	Godkänn och hämta
+	Accept the licence and allow it to run	Godkänn licensen och tillåt körning
+	Allow it to run	Tillåt körning
+	Downloading the model…	Hämtar modellen…
+	Downloading the model… {percent}%	Hämtar modellen… {percent}%

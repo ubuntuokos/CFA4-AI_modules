@@ -5464,3 +5464,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstranjen i
 	Dialogue style	Slog dialoga
 	Historical background	Zgodovinsko ozadje
 	Environment	Okolje
+	Built-in models	Vgrajeni modeli
+	Manage…	Upravljaj…
+	Withdraw permission	Prekliči dovoljenje
+	Not downloaded	Ni preneseno
+	Allowed to run	Zagon dovoljen
+	Not allowed to run	Zagon ni dovoljen
+	This model is not known.	Ta model ni znan.
+	Size: {mb} MB	Velikost: {mb} MB
+	Source: {url}	Vir: {url}
+	Licence: {licence}	Licenca: {licence}
+	You are responsible for the model's terms of use.	Za pogoje uporabe modela ste odgovorni sami.
+	This build cannot run this model.	Ta različica programa ne more zagnati tega modela.
+	The model is ready to use.	Model je pripravljen za uporabo.
+	Accept and download	Sprejmi in prenesi
+	Accept the licence and allow it to run	Sprejmi licenco in dovoli zagon
+	Allow it to run	Dovoli zagon
+	Downloading the model…	Prenašanje modela…
+	Downloading the model… {percent}%	Prenašanje modela… {percent}%

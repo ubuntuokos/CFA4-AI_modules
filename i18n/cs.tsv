@@ -5461,3 +5461,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Dialogue style	Styl dialogu
 	Historical background	Historické pozadí
 	Environment	Prostředí
+	Built-in models	Vestavěné modely
+	Manage…	Spravovat…
+	Withdraw permission	Odvolat povolení
+	Not downloaded	Nestaženo
+	Allowed to run	Spouštění povoleno
+	Not allowed to run	Spouštění nepovoleno
+	This model is not known.	Tento model není známý.
+	Size: {mb} MB	Velikost: {mb} MB
+	Source: {url}	Zdroj: {url}
+	Licence: {licence}	Licence: {licence}
+	You are responsible for the model's terms of use.	Za podmínky použití modelu odpovídáte vy.
+	This build cannot run this model.	Toto sestavení nemůže tento model spustit.
+	The model is ready to use.	Model je připraven k použití.
+	Accept and download	Přijmout a stáhnout
+	Accept the licence and allow it to run	Přijmout licenci a povolit spouštění
+	Allow it to run	Povolit spouštění
+	Downloading the model…	Stahování modelu…
+	Downloading the model… {percent}%	Stahování modelu… {percent}%

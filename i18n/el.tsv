@@ -5463,3 +5463,21 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Dialogue style	Ύφος διαλόγου
 	Historical background	Ιστορικό υπόβαθρο
 	Environment	Περιβάλλον
+	Built-in models	Ενσωματωμένα μοντέλα
+	Manage…	Διαχείριση…
+	Withdraw permission	Ανάκληση άδειας
+	Not downloaded	Δεν έχει ληφθεί
+	Allowed to run	Επιτρέπεται η εκτέλεση
+	Not allowed to run	Δεν επιτρέπεται η εκτέλεση
+	This model is not known.	Αυτό το μοντέλο είναι άγνωστο.
+	Size: {mb} MB	Μέγεθος: {mb} MB
+	Source: {url}	Πηγή: {url}
+	Licence: {licence}	Άδεια χρήσης: {licence}
+	You are responsible for the model's terms of use.	Είστε υπεύθυνοι για τους όρους χρήσης του μοντέλου.
+	This build cannot run this model.	Αυτή η έκδοση δεν μπορεί να εκτελέσει αυτό το μοντέλο.
+	The model is ready to use.	Το μοντέλο είναι έτοιμο για χρήση.
+	Accept and download	Αποδοχή και λήψη
+	Accept the licence and allow it to run	Αποδοχή της άδειας και να επιτραπεί η εκτέλεση
+	Allow it to run	Να επιτραπεί η εκτέλεση
+	Downloading the model…	Λήψη του μοντέλου…
+	Downloading the model… {percent}%	Λήψη του μοντέλου… {percent}%

@@ -5469,3 +5469,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} supprimé de
 	Dialogue style	Style de dialogue
 	Historical background	Contexte historique
 	Environment	Environnement
+	Built-in models	Modèles intégrés
+	Manage…	Gérer…
+	Withdraw permission	Retirer l’autorisation
+	Not downloaded	Non téléchargé
+	Allowed to run	Exécution autorisée
+	Not allowed to run	Exécution non autorisée
+	This model is not known.	Ce modèle est inconnu.
+	Size: {mb} MB	Taille : {mb} Mo
+	Source: {url}	Source : {url}
+	Licence: {licence}	Licence : {licence}
+	You are responsible for the model's terms of use.	Vous êtes responsable des conditions d’utilisation du modèle.
+	This build cannot run this model.	Cette version du programme ne peut pas exécuter ce modèle.
+	The model is ready to use.	Le modèle est prêt à l’emploi.
+	Accept and download	Accepter et télécharger
+	Accept the licence and allow it to run	Accepter la licence et autoriser l’exécution
+	Allow it to run	Autoriser l’exécution
+	Downloading the model…	Téléchargement du modèle…
+	Downloading the model… {percent}%	Téléchargement du modèle… {percent}%

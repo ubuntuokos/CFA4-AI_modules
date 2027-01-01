@@ -5463,3 +5463,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Dialogue style	Dialogityyli
 	Historical background	Historiallinen tausta
 	Environment	Ympäristö
+	Built-in models	Sisäänrakennetut mallit
+	Manage…	Hallitse…
+	Withdraw permission	Peruuta lupa
+	Not downloaded	Ei ladattu
+	Allowed to run	Suorittaminen sallittu
+	Not allowed to run	Suorittamista ei ole sallittu
+	This model is not known.	Tätä mallia ei tunneta.
+	Size: {mb} MB	Koko: {mb} Mt
+	Source: {url}	Lähde: {url}
+	Licence: {licence}	Lisenssi: {licence}
+	You are responsible for the model's terms of use.	Olet itse vastuussa mallin käyttöehdoista.
+	This build cannot run this model.	Tämä käännösversio ei voi suorittaa tätä mallia.
+	The model is ready to use.	Malli on käyttövalmis.
+	Accept and download	Hyväksy ja lataa
+	Accept the licence and allow it to run	Hyväksy lisenssi ja salli suorittaminen
+	Allow it to run	Salli suorittaminen
+	Downloading the model…	Ladataan mallia…
+	Downloading the model… {percent}%	Ladataan mallia… {percent} %

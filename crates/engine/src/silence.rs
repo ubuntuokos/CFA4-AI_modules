@@ -30,7 +30,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use cfa4_ai_models::{
-    Artifact, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Scope, Sha256Hex, Source, SourceStatus, SourceTrust,
+    Artifact, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Sha256Hex, Source, SourceStatus, SourceTrust,
 };
 use cfa4_edit::transcript::{self as tx, merge_ranges};
 use cfa4_project::{ClipId, Label, Marker, MarkerId, MarkerKind, TrackKind};
@@ -227,7 +227,7 @@ fn silero_detector() -> Result<Detector> {
             Ok(v) => Ok(Detector::Silero(std::sync::Arc::new(v))),
             Err(cfa4_speech::SpeechError::NotInstalled(_)) => Err(bad(
                 CMD_DETECT,
-                "the Silero VAD model is not downloaded: see `speech.vadModel`, accept its licence and run `speech.downloadVadModel`, or use detector `energy`",
+                "the Silero VAD model is not downloaded: see `speech.vadModel`, accept its licence in the app and run `speech.downloadVadModel`, or use detector `energy`",
             )),
             Err(e) => Err(EngineError::Other(e.to_string())),
         }
@@ -658,25 +658,11 @@ fn vad_model(s: &mut Session, _: &Value) -> Result<Value> {
     }))
 }
 
-/// `speech.downloadVadModel {licenseAccepted?: true}`: download the Silero VAD model into the store
-/// (confined `cfa4-fetch`, pinned URL and SHA-256). The user must have seen the licence and accepted
-/// it once: `licenseAccepted: true` saves that acceptance in the preferences, and later calls need
-/// no parameter. Without an acceptance on record the call is refused and nothing is downloaded.
-fn download_vad_model(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "speech.downloadVadModel";
-    let rec = vad_record()?;
-    if !s.prefs.model_acceptances.is_accepted(&rec, None) {
-        if bool_p(p, "licenseAccepted") != Some(true) {
-            return Err(bad(
-                C,
-                "the model's licence must be shown and accepted first: pass `licenseAccepted: true` after the user accepted it (see `speech.vadModel`)",
-            ));
-        }
-        let warning = format!("licence shown and accepted by the user: {}", cfa4_speech::vad::silero::MODEL.license);
-        if !crate::models::accept_terms(s, &rec, Scope::Everywhere, &warning)? {
-            return Err(bad(C, "the acceptance could not be recorded"));
-        }
-    }
+/// `speech.downloadVadModel`: download the Silero VAD model into the store (confined `cfa4-fetch`,
+/// pinned URL and SHA-256). The user must first accept its terms with the `human_only`
+/// `models.license.accept`; without an acceptance on record nothing is downloaded.
+fn download_vad_model(s: &mut Session, _: &Value) -> Result<Value> {
+    crate::models_builtin::require_acceptance(s, &vad_record()?, "speech.downloadVadModel")?;
     let m = &cfa4_speech::vad::silero::MODEL;
     let dir = crate::transcript::models_dir().ok_or_else(|| EngineError::Other("no data directory for speech models".into()))?;
     #[cfg(feature = "speech-download")]
@@ -710,7 +696,7 @@ pub fn commands() -> Vec<CommandSpec> {
             label: "Download Silero VAD Model",
             menu: &[],
             shortcut: None,
-            params: r#"{"licenseAccepted":bool?}"#,
+            params: "{}",
             enabled: |_| {
                 if cfg!(feature = "speech-download") {
                     Ok(())

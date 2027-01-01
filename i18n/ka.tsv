@@ -5464,3 +5464,21 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Dialogue style	დიალოგის სტილი
 	Historical background	ისტორიული ფონი
 	Environment	გარემო
+	Built-in models	ჩაშენებული მოდელები
+	Manage…	მართვა…
+	Withdraw permission	ნებართვის გაუქმება
+	Not downloaded	არ არის ჩამოტვირთული
+	Allowed to run	გაშვება ნებადართულია
+	Not allowed to run	გაშვება არ არის ნებადართული
+	This model is not known.	ეს მოდელი უცნობია.
+	Size: {mb} MB	ზომა: {mb} მბ
+	Source: {url}	წყარო: {url}
+	Licence: {licence}	ლიცენზია: {licence}
+	You are responsible for the model's terms of use.	მოდელის გამოყენების პირობებზე პასუხისმგებელი თქვენ ხართ.
+	This build cannot run this model.	ამ ვერსიას არ შეუძლია ამ მოდელის გაშვება.
+	The model is ready to use.	მოდელი მზადაა გამოსაყენებლად.
+	Accept and download	დათანხმება და ჩამოტვირთვა
+	Accept the licence and allow it to run	ლიცენზიაზე დათანხმება და გაშვების ნებართვა
+	Allow it to run	გაშვების ნებართვა
+	Downloading the model…	მოდელი იტვირთება…
+	Downloading the model… {percent}%	მოდელი იტვირთება… {percent}%

@@ -5472,3 +5472,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Dialogue style	Gaya dialog
 	Historical background	Latar sejarah
 	Environment	Lingkungan
+	Built-in models	Model bawaan
+	Manage…	Kelola…
+	Withdraw permission	Cabut izin
+	Not downloaded	Belum diunduh
+	Allowed to run	Diizinkan berjalan
+	Not allowed to run	Tidak diizinkan berjalan
+	This model is not known.	Model ini tidak dikenal.
+	Size: {mb} MB	Ukuran: {mb} MB
+	Source: {url}	Sumber: {url}
+	Licence: {licence}	Lisensi: {licence}
+	You are responsible for the model's terms of use.	Anda bertanggung jawab atas ketentuan penggunaan model.
+	This build cannot run this model.	Versi program ini tidak dapat menjalankan model ini.
+	The model is ready to use.	Model siap digunakan.
+	Accept and download	Setujui dan unduh
+	Accept the licence and allow it to run	Setujui lisensi dan izinkan berjalan
+	Allow it to run	Izinkan berjalan
+	Downloading the model…	Mengunduh model…
+	Downloading the model… {percent}%	Mengunduh model… {percent}%

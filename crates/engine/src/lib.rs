@@ -66,6 +66,7 @@ pub mod media_watch;
 pub mod mixer;
 pub mod models;
 pub mod models_behaviour;
+pub mod models_builtin;
 pub mod models_capability;
 pub mod models_catalog;
 mod models_convert;
@@ -1626,6 +1627,8 @@ mod mixer_tests;
 mod mlt_import_tests;
 #[cfg(test)]
 mod models_behaviour_tests;
+#[cfg(test)]
+mod models_builtin_tests;
 #[cfg(test)]
 mod models_catalog_tests;
 #[cfg(test)]

@@ -5458,3 +5458,21 @@ skills.install	Removed the skill {name} from {target}.	스킬 {name}을(를) {ta
 	Dialogue style	대사 스타일
 	Historical background	역사적 배경
 	Environment	환경
+	Built-in models	내장 모델
+	Manage…	관리…
+	Withdraw permission	권한 철회
+	Not downloaded	다운로드되지 않음
+	Allowed to run	실행 허용됨
+	Not allowed to run	실행 허용 안 됨
+	This model is not known.	알 수 없는 모델입니다.
+	Size: {mb} MB	크기: {mb} MB
+	Source: {url}	출처: {url}
+	Licence: {licence}	라이선스: {licence}
+	You are responsible for the model's terms of use.	모델 이용 약관에 대한 책임은 사용자에게 있습니다.
+	This build cannot run this model.	이 빌드에서는 이 모델을 실행할 수 없습니다.
+	The model is ready to use.	모델을 사용할 준비가 되었습니다.
+	Accept and download	동의하고 다운로드
+	Accept the licence and allow it to run	라이선스에 동의하고 실행 허용
+	Allow it to run	실행 허용
+	Downloading the model…	모델 다운로드 중…
+	Downloading the model… {percent}%	모델 다운로드 중… {percent}%

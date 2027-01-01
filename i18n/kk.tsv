@@ -5463,3 +5463,21 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Dialogue style	Диалог стилі
 	Historical background	Тарихи алғышарттар
 	Environment	Орта
+	Built-in models	Кірістірілген модельдер
+	Manage…	Басқару…
+	Withdraw permission	Рұқсатты қайтарып алу
+	Not downloaded	Жүктелмеген
+	Allowed to run	Іске қосуға рұқсат етілген
+	Not allowed to run	Іске қосуға рұқсат жоқ
+	This model is not known.	Бұл модель белгісіз.
+	Size: {mb} MB	Өлшемі: {mb} МБ
+	Source: {url}	Дереккөз: {url}
+	Licence: {licence}	Лицензия: {licence}
+	You are responsible for the model's terms of use.	Модельді пайдалану шарттарына өзіңіз жауаптысыз.
+	This build cannot run this model.	Бұл құрастырма бұл модельді іске қоса алмайды.
+	The model is ready to use.	Модель пайдалануға дайын.
+	Accept and download	Қабылдап, жүктеп алу
+	Accept the licence and allow it to run	Лицензияны қабылдап, іске қосуға рұқсат беру
+	Allow it to run	Іске қосуға рұқсат беру
+	Downloading the model…	Модель жүктелуде…
+	Downloading the model… {percent}%	Модель жүктелуде… {percent}%

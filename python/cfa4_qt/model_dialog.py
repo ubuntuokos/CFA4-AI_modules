@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from .human_only import HUMAN_ONLY
+from .model_gate_dialog import ModelGateDialog
 from .i18n import decimal, fmt, tr
 
 GIB = 1024**3
@@ -501,8 +502,74 @@ class ModelManagerDialog(QDialog):
         self.installed_delete.clicked.connect(self.run_delete)
         v.addWidget(self.installed_delete)
         self._installed: list[dict[str, Any]] = []
+        self._build_builtin(v)
         self._build_behaviour(v)
         self._build_import(v)
+
+    def _build_builtin(self, v: QVBoxLayout) -> None:
+        """The models the engine runs itself (``models.builtin.list``, plan 16.2/5).
+
+        Withdrawing a permission is a human decision (R5.12): the button has no automation id.
+        """
+        box = QGroupBox(tr("Built-in models"))
+        bv = QVBoxLayout(box)
+        self.builtin_list = QListWidget()
+        self.builtin_list.setObjectName("modelManager.builtin.list")
+        self.builtin_list.currentRowChanged.connect(lambda _row: self._builtin_buttons())
+        bv.addWidget(self.builtin_list)
+        self.builtin_manage = QPushButton(tr("Manage…"))
+        self.builtin_manage.setObjectName("modelManager.builtin.manage")
+        self.builtin_manage.clicked.connect(self.manage_builtin)
+        bv.addWidget(self.builtin_manage)
+        self.builtin_revoke = QPushButton(tr("Withdraw permission"))
+        self.builtin_revoke.setProperty(HUMAN_ONLY, True)
+        self.builtin_revoke.clicked.connect(self.revoke_builtin)
+        bv.addWidget(self.builtin_revoke)
+        v.addWidget(box)
+        self._builtin: list[dict[str, Any]] = []
+        self._builtin_buttons()
+
+    def run_builtin(self) -> None:
+        self.engine.execute("models.builtin.list", {}, on_reply=self._got_builtin, on_error=self._failed)
+
+    def _got_builtin(self, reply: Any, _blob: bytes | None) -> None:
+        entries = reply.get("entries") if isinstance(reply, dict) else None
+        self._builtin = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+        row = self.builtin_list.currentRow()
+        self.builtin_list.clear()
+        for e in self._builtin:
+            state = [
+                tr("Installed") if e.get("installed") is True else tr("Not downloaded"),
+                tr("Allowed to run") if e.get("approved") is True else tr("Not allowed to run"),
+            ]
+            self.builtin_list.addItem(f"{e.get('name', '')} — {', '.join(state)}")
+        if 0 <= row < len(self._builtin):
+            self.builtin_list.setCurrentRow(row)
+        self._builtin_buttons()
+
+    def _builtin_entry(self) -> dict[str, Any] | None:
+        row = self.builtin_list.currentRow()
+        return self._builtin[row] if 0 <= row < len(self._builtin) else None
+
+    def _builtin_buttons(self) -> None:
+        entry = self._builtin_entry()
+        self.builtin_manage.setEnabled(entry is not None)
+        self.builtin_revoke.setEnabled(entry is not None and entry.get("approved") is True)
+
+    def manage_builtin(self) -> None:
+        entry = self._builtin_entry()
+        if entry is None:
+            return
+        self.gate = ModelGateDialog(self.engine, str(entry.get("module")), str(entry.get("id")), parent=self)
+        self.gate.finished.connect(lambda _r: self.run_builtin())
+        self.gate.open()
+
+    def revoke_builtin(self) -> None:
+        entry = self._builtin_entry()
+        if entry is None:
+            return
+        params = {"record": entry.get("record"), "module": entry.get("module")}
+        self.engine.execute_human("models.run.revoke", params, on_reply=lambda _r, _b: self.run_builtin(), on_error=self._failed)
 
     def _build_behaviour(self, v: QVBoxLayout) -> None:
         """The label of the chosen model, and the two decisions only the user takes: the model of a
@@ -1215,6 +1282,7 @@ class ModelManagerDialog(QDialog):
         self.engine.execute("models.stores", {}, on_reply=self._got_stores, on_error=self._failed)
         self.run_downloads_refresh()
         self.run_installed()
+        self.run_builtin()
         self.run_resources()
 
     def _got_stores(self, reply: Any, _blob: bytes | None) -> None:

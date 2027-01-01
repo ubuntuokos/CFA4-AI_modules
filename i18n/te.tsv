@@ -5468,3 +5468,21 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Dialogue style	సంభాషణ శైలి
 	Historical background	చారిత్రక నేపథ్యం
 	Environment	పరిసరాలు
+	Built-in models	అంతర్నిర్మిత మోడళ్లు
+	Manage…	నిర్వహించు…
+	Withdraw permission	అనుమతిని ఉపసంహరించు
+	Not downloaded	డౌన్‌లోడ్ కాలేదు
+	Allowed to run	నడపడానికి అనుమతి ఉంది
+	Not allowed to run	నడపడానికి అనుమతి లేదు
+	This model is not known.	ఈ మోడల్ తెలియదు.
+	Size: {mb} MB	పరిమాణం: {mb} MB
+	Source: {url}	మూలం: {url}
+	Licence: {licence}	లైసెన్స్: {licence}
+	You are responsible for the model's terms of use.	మోడల్ వినియోగ నిబంధనలకు మీదే బాధ్యత.
+	This build cannot run this model.	ఈ బిల్డ్ ఈ మోడల్‌ను నడపలేదు.
+	The model is ready to use.	మోడల్ వాడకానికి సిద్ధంగా ఉంది.
+	Accept and download	అంగీకరించి డౌన్‌లోడ్ చేయి
+	Accept the licence and allow it to run	లైసెన్స్‌ను అంగీకరించి నడపడానికి అనుమతించు
+	Allow it to run	నడపడానికి అనుమతించు
+	Downloading the model…	మోడల్ డౌన్‌లోడ్ అవుతోంది…
+	Downloading the model… {percent}%	మోడల్ డౌన్‌లోడ్ అవుతోంది… {percent}%

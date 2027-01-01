@@ -5464,3 +5464,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Dialogue style	Dialogo stilius
 	Historical background	Istorinis fonas
 	Environment	Aplinka
+	Built-in models	Integruotieji modeliai
+	Manage…	Tvarkyti…
+	Withdraw permission	Atšaukti leidimą
+	Not downloaded	Neatsisiųsta
+	Allowed to run	Leista vykdyti
+	Not allowed to run	Vykdyti neleista
+	This model is not known.	Šis modelis nežinomas.
+	Size: {mb} MB	Dydis: {mb} MB
+	Source: {url}	Šaltinis: {url}
+	Licence: {licence}	Licencija: {licence}
+	You are responsible for the model's terms of use.	Už modelio naudojimo sąlygas atsakote jūs.
+	This build cannot run this model.	Ši programos versija negali vykdyti šio modelio.
+	The model is ready to use.	Modelis paruoštas naudoti.
+	Accept and download	Sutikti ir atsisiųsti
+	Accept the licence and allow it to run	Sutikti su licencija ir leisti vykdyti
+	Allow it to run	Leisti vykdyti
+	Downloading the model…	Atsisiunčiamas modelis…
+	Downloading the model… {percent}%	Atsisiunčiamas modelis… {percent}%
