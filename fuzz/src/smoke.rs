@@ -86,6 +86,11 @@ fn builtin_seeds(target: &str) -> Vec<Vec<u8>> {
             b"\x08{\"model_id\":\"m\"}",
             b"\x0a{\"job_id\":\"j\",\"model_id\":\"m\",\"kind\":\"Chat\"}",
         ],
+        "magnitude_adapter_input" => &[
+            b"\x00HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+            b"\x01data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}",
+            b"\x02{\"physical_devices\":[{\"executors\":[{\"id\":\"h\",\"backend\":\"cpu\",\"name\":\"n\",\"availability\":{\"type\":\"available\",\"stable_capacity_bytes\":1}}]}]}",
+        ],
         "workforce_contracts" => &[
             b"\x00{\"kind\":\"cfa4.work-plan/v1\",\"workplan_id\":\"w\",\"workplan_version\":1,\"graph_version\":\"g\",\"subtasks\":[]}",
             b"\x01{\"op\":\"and\",\"args\":[{\"op\":\"eq\",\"path\":\"status\",\"value\":\"ok\"}]}",

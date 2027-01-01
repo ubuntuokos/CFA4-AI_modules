@@ -12,6 +12,41 @@ mod gate;
 mod http;
 mod infer;
 
+/// Entry points for the coverage-guided fuzz target `magnitude_adapter_input` (AC-10). They run
+/// the adapter's parsers over bytes that a misbehaving or replaced local service could send back:
+/// the HTTP reply, the chunked body, stream events, the completion body and the hardware report.
+/// Not part of the adapter's API; the parsers stay crate-private.
+#[doc(hidden)]
+pub mod fuzz_support {
+    use crate::{http, infer, parse_devices};
+
+    /// Whole HTTP reply, then the same bytes through the incremental chunk decoder in pieces
+    /// whose sizes come from the first byte.
+    pub fn http_reply(data: &[u8]) {
+        let _ = http::parse(data);
+        let piece = usize::from(data.first().copied().unwrap_or(1)).max(1);
+        let mut dec = http::ChunkDecoder::default();
+        let mut out = Vec::new();
+        for part in data.chunks(piece) {
+            if dec.feed(part, &mut out).is_err() || dec.done {
+                break;
+            }
+        }
+    }
+
+    /// One stream event line and one completion body.
+    pub fn inference_reply(data: &[u8]) {
+        let _ = infer::parse_sse_line(&String::from_utf8_lossy(data), 0);
+        let _ = infer::parse_completion(&"fuzz".into(), data, 0);
+        let _ = infer::map_status(u16::from(data.first().copied().unwrap_or(0)) * 3, data);
+    }
+
+    /// The hardware report.
+    pub fn hardware_report(data: &[u8]) {
+        let _ = parse_devices(data);
+    }
+}
+
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -229,6 +264,16 @@ impl MagnitudeRuntime {
                 Some(s) => s.is_alive().unwrap_or(false),
                 None => return Err(RuntimeError::RuntimeUnavailable),
             };
+            // AC-10: a service that holds a non-loopback socket is stopped before the next call.
+            let egress = match g.service.as_mut() {
+                Some(s) if alive => s.enforce_egress(),
+                _ => Ok(()),
+            };
+            if let Err(SupervisorError::EgressViolation(what)) = egress {
+                g.service = None;
+                g.state = RuntimeState::Failed { code: "egress_violation".into(), message: what.clone() };
+                return Err(RuntimeError::SecurityRejected(format!("the service was stopped: {what}")));
+            }
             if !alive {
                 g.service = None;
                 g.state = RuntimeState::Failed { code: "exited".into(), message: "the service process exited".into() };
