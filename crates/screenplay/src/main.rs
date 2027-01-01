@@ -11,6 +11,7 @@
 //! cfa4-screenplay move-scene --scene-id ID --by N   (stdin: CFA4 JSON)
 //! cfa4-screenplay number-scenes                                    (stdin: CFA4 JSON)
 //! cfa4-screenplay scene-card --scene-id ID   (stdin: {"base": CFA4 JSON, "card": {...}})
+//! cfa4-screenplay shots --scene-id ID   (stdin: {"base": CFA4 JSON, "shots": [...]})
 //! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
 //! cfa4-screenplay settings [--profile PROFILE] [--language TAG]   (stdin: CFA4 JSON)
 //! cfa4-screenplay develop   (stdin: {"base": CFA4 JSON, "development": {...}})
@@ -27,7 +28,7 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use cfa4_screenplay::development::{self, Development};
-use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, SceneCard, edit, fdx, fountain, index, json, text};
+use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, SceneCard, Shot, edit, fdx, fountain, index, json, shots, text};
 use serde_json::{Value, json as object};
 
 #[derive(Default)]
@@ -97,6 +98,13 @@ struct Card {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Shots {
+    base: Value,
+    shots: Vec<Shot>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Develop {
     base: Value,
     development: Development,
@@ -157,6 +165,12 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             let request: Card = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid scene-card request: {e}")))?;
             let base = json::from_str(&request.base.to_string())?;
             document_reply(&edit::set_card(&base, scene, request.card)?)
+        }
+        "shots" => {
+            let scene = args.scene_id.as_deref().ok_or_else(|| usage("shots needs --scene-id"))?;
+            let request: Shots = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid shots request: {e}")))?;
+            let base = json::from_str(&request.base.to_string())?;
+            document_reply(&shots::set_shots(&base, scene, request.shots)?)
         }
         "index" => {
             let found = index::index(&json::from_str(input)?)?;

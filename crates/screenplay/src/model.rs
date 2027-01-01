@@ -3,6 +3,7 @@
 // commit 2476ee7d8844a4964fabbd4e565dabfcd4cb982e, Apache-2.0, Copyright István Horváth).
 //! Document types, limits, validation and fidelity receipts.
 
+use crate::Shot;
 use std::collections::{BTreeSet, HashSet};
 
 use serde::{Deserialize, Serialize};
@@ -118,6 +119,8 @@ pub struct Scene {
     pub elements: Vec<Element>,
     #[serde(default, skip_serializing_if = "SceneCard::is_empty")]
     pub card: SceneCard,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shots: Vec<Shot>,
 }
 
 /// What the writer notes about a scene; it is not part of the script text.
@@ -269,6 +272,7 @@ impl Document {
                 check_text(number)?;
             }
         }
+        crate::shots::validate(self)?;
         let mut element_ids = HashSet::new();
         for element in self.elements() {
             check_id(&element.id, "element id")?;
@@ -377,7 +381,7 @@ impl Builder {
             return Err(Error::Limit("scenes"));
         }
         let id = format!("scene-{:06}", self.scenes.len().saturating_add(1));
-        self.scenes.push(Scene { id, heading, number, elements: Vec::new(), card: SceneCard::default() });
+        self.scenes.push(Scene { id, heading, number, elements: Vec::new(), card: SceneCard::default(), shots: Vec::new() });
         Ok(())
     }
 
