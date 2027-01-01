@@ -3,7 +3,7 @@
 use cfa4_ai_jobs::FailureKind;
 use cfa4_audio_pipeline::{
     AudioStemKind, CAPABILITY_DEREVERB, CAPABILITY_SEPARATE, StemDevice, StemError, StemInput, StemModel, StemModelFile, StemModelPackage, StemOperation,
-    StemOutput, StemProfile, StemQuality, StemRequest, StemResponse, WEIGHTS_REVISION,
+    StemOutput, StemProfile, StemQuality, StemRequest, StemResponse, StemSeparatorFile, WEIGHTS_REVISION,
 };
 use cfa4_audiocpp_adapter::HardwareSnapshot;
 use chrono::{TimeZone, Utc};
@@ -25,7 +25,11 @@ fn request(channels: u16) -> StemRequest {
         package: StemModelPackage {
             model: StemModel::V1Large,
             encoder: file("/models/encoder.safetensors"),
-            separators: vec![file("/models/vocals.safetensors")],
+            separators: StemModel::V1Large
+                .separator_stems()
+                .iter()
+                .map(|s| StemSeparatorFile { path: format!("/models/{}.safetensors", s[0].token()), sha256: H.into(), stems: s.to_vec() })
+                .collect(),
         },
         license_accepted: true,
         input: StemInput { file: "input.f32".into(), sha256: H.into(), source_sha256: H.into(), sample_rate: 48_000, channels, frames: 480_000 },
@@ -116,13 +120,18 @@ fn hostile_requests_are_errors() {
     let mut r = request(2);
     r.package.encoder.path = String::new();
     assert!(matches!(r.validate(), Err(StemError::ModelMissing(_))));
+    let mut r = request(2);
+    r.package.separators.swap(1, 2);
+    assert!(r.validate().is_err());
 }
 
 #[test]
 fn a_job_is_refused_below_the_floor_or_without_disk_space() {
     let r = request(2);
-    let need = r.output_bytes().unwrap();
-    assert_eq!(need, 480_000 * 2 * 4 * 2);
+    assert_eq!(r.output_bytes().unwrap(), 480_000 * 2 * 4 * 2);
+    // 10 s at 44.1 kHz plus two chunks; the mixture and three computed stems, then the weights.
+    assert_eq!(r.scratch_bytes().unwrap(), (441_000 + 2 * 352_800) * (4 * 8 + 4));
+    let need = r.output_bytes().unwrap() + r.scratch_bytes().unwrap();
     let big = HardwareSnapshot { ram_bytes: 64 * GIB, vram_bytes: Some(16 * GIB) };
     r.admit(big, need).unwrap();
     assert_eq!(r.admit(big, need - 1), Err(StemError::DiskSpace { need, free: need - 1 }));
