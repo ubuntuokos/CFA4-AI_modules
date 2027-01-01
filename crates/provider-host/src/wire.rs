@@ -3,7 +3,7 @@
 use std::io::{ErrorKind, Read, Write};
 
 use cfa4_ai_runtime_api::{ChatMessage, FinishReason, RuntimeError};
-use cfa4_provider::{Capabilities, Declaration, EndpointClass, LocalAddress};
+use cfa4_provider::{Address, Capabilities, DataOrigin, Declaration, Delivery, EndpointClass, LocalAddress, ProjectId};
 use serde::{Deserialize, Serialize};
 
 /// The socket's file name inside the private directory.
@@ -26,6 +26,12 @@ pub struct ChatRequest {
     pub stop: Vec<String>,
     pub stream: bool,
     pub timeout_ms: Option<u64>,
+    /// The project the data belongs to; needed for anything that is not a local server.
+    #[serde(default)]
+    pub project: Option<ProjectId>,
+    /// Where every part of the messages comes from, as the sending side read it.
+    #[serde(default)]
+    pub origins: Vec<DataOrigin>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -47,7 +53,7 @@ pub enum Request {
 pub struct EndpointInfo {
     pub id: String,
     pub display_name: String,
-    pub address: LocalAddress,
+    pub address: Address,
     pub declaration: Declaration,
 }
 
@@ -79,13 +85,33 @@ pub struct DiscoveredServer {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
-    Endpoints { endpoints: Vec<EndpointInfo> },
-    Health { health: Health },
-    Models { models: Vec<ModelInfo> },
-    Discovered { servers: Vec<DiscoveredServer> },
-    Delta { text: String },
-    Done { finish: FinishReason, input_tokens: Option<u64>, output_tokens: Option<u64>, elapsed_ms: u64 },
-    Error { error: RuntimeError },
+    Endpoints {
+        endpoints: Vec<EndpointInfo>,
+    },
+    Health {
+        health: Health,
+    },
+    Models {
+        models: Vec<ModelInfo>,
+    },
+    Discovered {
+        servers: Vec<DiscoveredServer>,
+    },
+    Delta {
+        text: String,
+    },
+    Done {
+        finish: FinishReason,
+        input_tokens: Option<u64>,
+        output_tokens: Option<u64>,
+        elapsed_ms: u64,
+    },
+    Error {
+        error: RuntimeError,
+        /// For a chat: whether the request may have run.
+        #[serde(default)]
+        delivery: Option<Delivery>,
+    },
 }
 
 pub(crate) fn write_line<W: Write, T: Serialize>(w: &mut W, value: &T) -> std::io::Result<()> {

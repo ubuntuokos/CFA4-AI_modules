@@ -7,20 +7,24 @@
 //!
 //! * One request per connection: a JSON line in, JSON event lines out. Closing the connection
 //!   cancels the request, and the host then closes its connection to the server.
-//! * Only loopback addresses, only endpoints the user declared as local servers, no cloud
-//!   models (`cfa4-provider`). No redirect is followed and nothing is retried: retry and fallback
-//!   belong to the `ai-runner`.
-//! * Landlock limits ports, not addresses: that the host connects to loopback only is enforced
-//!   by the address type.
+//! * A destination on this computer is plain HTTP; anything else is HTTPS with certificate and
+//!   name verification, and only when the host was started `external`. A gateway or a provider
+//!   gets a request only with the user's consent (`cfa4-provider`). No redirect is followed and
+//!   nothing is retried; fallback is [`ProviderHost::chat_with_fallback`], in the user's order.
+//! * Landlock limits ports, not addresses: which host is reached is decided here.
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 mod client;
 mod http;
+mod keys;
 mod server;
+mod tls;
 mod upstream;
 mod wire;
 
-pub use client::{HostProcess, ProviderHost, ProviderRuntime};
-pub use server::{HostConfig, host_profile, serve};
+pub use client::{FallbackPolicy, HostProcess, ProviderHost, ProviderRuntime, Switch};
+pub use keys::{KeyError, KeySource, MAX_KEY, NoKeys};
+pub use server::{HostConfig, HostOptions, host_profile, serve, serve_with};
+pub use tls::{Resolver, Roots};
 pub use wire::{ChatRequest, DiscoveredServer, EndpointInfo, Event, Health, ModelInfo, Request, SOCKET_NAME};
