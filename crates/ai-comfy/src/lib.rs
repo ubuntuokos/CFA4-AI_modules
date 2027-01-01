@@ -1,4 +1,4 @@
-//! Managed ComfyUI, gate CU-F1 (`CFA4-COMFYUI-001`, ADR-0008 §11; layer L2, no UI, no FFI, no `unsafe`).
+//! Managed ComfyUI, gates CU-F1 and CU-F2 (`CFA4-COMFYUI-001`, ADR-0008 §11; layer L2, no UI, no FFI, no `unsafe`).
 //!
 //! CFA4 installs ComfyUI itself, into a directory the user chose, only after the user's one-time
 //! approval, from a pinned release and with a SHA-256 check. This crate has **no network code**:
@@ -16,10 +16,14 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 pub mod approval;
+pub mod config;
 pub mod error;
+pub mod extract;
 pub mod install;
 pub mod pin;
+pub mod repair;
 pub mod state;
+pub mod supervise;
 pub mod uv;
 
 pub use error::ComfyError;

@@ -18,6 +18,12 @@ pub enum ComfyError {
     AlreadyInstalled(String),
     #[error("i/o error: {0}")]
     Io(String),
+    #[error("bad archive: {0}")]
+    BadArchive(&'static str),
+    #[error("bad path: {0}")]
+    BadPath(&'static str),
+    #[error("{0}")]
+    Process(String),
     #[error("bad record: {0}")]
     BadRecord(String),
 }
