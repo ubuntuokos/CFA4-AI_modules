@@ -4,7 +4,7 @@ Layer L4. AI-F2, work package WP3 (ADR-0008 F2: "az ONNX Runtime worker egy egys
 
 The worker process for [`cfa4-ai-workers`](../ai-workers/README.md): `cfa4-ai-onnx-worker` speaks the JSON-lines protocol on stdin/stdout and runs **one dense `f32` tensor** through one ONNX model on the **CPU** with `tract` (pure Rust, MIT OR Apache-2.0, already used by the Silero VAD). Owner choice D-F2-1: `tract` for the F2 test worker; the CUDA path (`ort`) is a later, measured decision (F4).
 
-With the `onnxruntime` feature the input may name a `provider`: `cpu`, `cuda`, `tensorrt` or `migraphx` (ADR-0021, `ORT_DYLIB_PATH` and `ORT_DYLIB_SHA256`). A GPU provider is registered alone and the CPU fallback is off: what it cannot run is an error. `tensorrt` runs in FP32 and has no engine cache yet (every load builds the engine); it needs the user's own TensorRT and CUDA libraries and has **not been run on a GPU**.
+With the `onnxruntime` feature the input may name a `provider`: `cpu`, `cuda`, `tensorrt` or `migraphx` (ADR-0021, `ORT_DYLIB_PATH` and `ORT_DYLIB_SHA256`). A GPU provider is registered alone and the CPU fallback is off: what it cannot run is an error. `tensorrt` runs in FP32 and has no engine cache yet (every load builds the engine); it needs the user's own TensorRT and CUDA libraries (run on an RTX A4000). A GPU build of ONNX Runtime (provider libraries next to `libonnxruntime`) is loaded from its real path, because ONNX Runtime looks for the providers there; the mapped file must be the hashed one.
 
 `run` input: `{"modelPath", "modelSha256", "licenseAccepted", "shape", "data"}`; output `{"shape", "data"}`.
 
