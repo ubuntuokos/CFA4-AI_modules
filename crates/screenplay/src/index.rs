@@ -56,6 +56,20 @@ fn location(heading: &str) -> String {
     place.trim().to_uppercase()
 }
 
+/// `INT. KITCHEN - NIGHT` as (`INT`, `KITCHEN`, `NIGHT`).
+pub(crate) fn heading_parts(heading: &str) -> (String, String, String) {
+    let text = heading.trim();
+    let interior = PREFIXES
+        .into_iter()
+        .find(|prefix| {
+            text.get(..prefix.len()).is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+                && text.get(prefix.len()..).is_some_and(|rest| rest.starts_with(['.', ' ']))
+        })
+        .unwrap_or("");
+    let time = heading.rsplit_once(" - ").map_or(String::new(), |(_, time)| time.trim().to_uppercase());
+    (interior.to_owned(), location(heading), time)
+}
+
 fn add(entries: &mut BTreeMap<String, Vec<String>>, name: String, scene: Option<&str>) {
     if name.is_empty() {
         return;
@@ -94,7 +108,7 @@ pub fn index(doc: &Document) -> Result<Index> {
             id: scene.id.clone(),
             heading: scene.heading.clone(),
             location: place,
-            time: scene.heading.rsplit_once(" - ").map_or(String::new(), |(_, time)| time.trim().to_uppercase()),
+            time: heading_parts(&scene.heading).2,
             characters: speakers,
             card: scene.card.clone(),
         });

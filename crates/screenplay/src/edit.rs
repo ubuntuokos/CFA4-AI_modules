@@ -50,6 +50,13 @@ pub fn revise(base: &Document, text: &Document) -> Result<Document> {
             }
         })
         .collect();
+    // a line that the edit removed or rewrote is no longer covered by a shot
+    for scene in &mut out.scenes {
+        let elements: HashSet<&str> = scene.elements.iter().map(|e| e.id.as_str()).collect();
+        for shot in &mut scene.shots {
+            shot.dialogue.retain(|id| elements.contains(id.as_str()));
+        }
+    }
     out.revision = base.revision.checked_add(1).ok_or_else(|| invalid("revision overflow"))?;
     out.provenance.source_format = SourceFormat::Native;
     out.provenance.parent_sha256 = Some(base.digest()?);
