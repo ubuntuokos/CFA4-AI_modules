@@ -11,6 +11,7 @@ import time
 import wave
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -94,6 +95,53 @@ def test_imported_audio_is_exported_as_flac(app: QApplication, tmp_path: Path) -
     wait(app, panel)
     assert (tmp_path / "out.flac").read_bytes()[:4] == b"fLaC"
     assert not host.errors
+
+
+def test_mp3_is_converted_by_the_engine_from_a_temporary_wav(app: QApplication, tmp_path: Path) -> None:
+    calls: list[tuple[str, dict[str, Any], bytes]] = []
+
+    class Engine:
+        fail = ""
+
+        def execute(
+            self,
+            command: str,
+            params: dict[str, Any],
+            on_reply: Callable[..., None],
+            on_error: Callable[[str], None],
+        ) -> None:
+            calls.append((command, params, Path(params["input"]).read_bytes()[:4]))
+            on_error(self.fail) if self.fail else on_reply({}, None)
+
+    class Mp3Host(Host):
+        engine = Engine()
+
+    host = Mp3Host()
+    panel = MusicPanel(host)
+    panel.create_project(tmp_path / "dal", "Dal", "imported_recording")
+    wait(app, panel)
+    source = tmp_path / "take.wav"
+    with wave.open(str(source), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(8000)
+        file.writeframes(b"\x00\x40" * 100)
+    panel.import_file(source)
+    wait(app, panel)
+    panel.assets.setCurrentRow(0)
+    panel.export_file(tmp_path / "out.mp3", "mp3")
+    wait(app, panel)
+    command, params, head = calls[-1]
+    assert (command, head) == ("audio.atracConvert", b"RIFF")
+    assert (params["output"], params["format"]) == (str((tmp_path / "out.mp3").resolve()), "mp3")
+    assert not Path(params["input"]).exists()
+    assert not host.errors
+
+    Engine.fail = "MP3 needs the FFmpeg backend with libmp3lame"
+    panel.assets.setCurrentRow(0)
+    panel.export_file(tmp_path / "out.mp3", "mp3")
+    wait(app, panel)
+    assert host.errors[-1] == Engine.fail
 
 
 def test_the_loudness_of_imported_audio_is_logged(app: QApplication, tmp_path: Path) -> None:
