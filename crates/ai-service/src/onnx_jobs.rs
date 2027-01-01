@@ -38,6 +38,31 @@ const ORT_PIN: &str = include_str!("../../../packaging/onnxruntime-version.env")
 pub enum OnnxDevice {
     Cpu,
     Cuda,
+    /// NVIDIA TensorRT through ONNX Runtime; the libraries are the user's own installation.
+    Tensorrt,
+}
+
+impl OnnxDevice {
+    fn gpu(self) -> bool {
+        matches!(self, Self::Cuda | Self::Tensorrt)
+    }
+
+    /// The worker's `provider` field; `None` is the built-in tract CPU path.
+    fn provider(self) -> Option<&'static str> {
+        match self {
+            Self::Cpu => None,
+            Self::Cuda => Some("cuda"),
+            Self::Tensorrt => Some("tensorrt"),
+        }
+    }
+
+    fn backend_name(self) -> &'static str {
+        match self {
+            Self::Cpu => "tract",
+            Self::Cuda => "onnxruntime",
+            Self::Tensorrt => "onnxruntime-tensorrt",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -125,12 +150,16 @@ fn database_error(e: impl std::fmt::Display) -> RuntimeError {
 fn technology(device: OnnxDevice) -> Result<TechnologyDescriptor, RuntimeError> {
     let (id, name, version, backend, license) = match device {
         OnnxDevice::Cpu => ("tract-onnx", "tract (CPU)", env!("CARGO_PKG_VERSION"), BackendKind::Cpu, "MIT OR Apache-2.0"),
-        OnnxDevice::Cuda => {
+        OnnxDevice::Cuda | OnnxDevice::Tensorrt => {
             let version = ORT_PIN
                 .lines()
                 .find_map(|l| l.strip_prefix("CFA4_ONNXRUNTIME_VERSION="))
                 .ok_or_else(|| RuntimeError::Internal("no pinned ONNX Runtime version".into()))?;
-            ("onnxruntime-cuda", "ONNX Runtime (CUDA)", version.trim(), BackendKind::Cuda, "MIT")
+            let (id, name) = match device {
+                OnnxDevice::Tensorrt => ("onnxruntime-tensorrt", "ONNX Runtime (TensorRT)"),
+                _ => ("onnxruntime-cuda", "ONNX Runtime (CUDA)"),
+            };
+            (id, name, version.trim(), BackendKind::Cuda, "MIT")
         }
     };
     Ok(TechnologyDescriptor {
@@ -158,7 +187,7 @@ fn technology(device: OnnxDevice) -> Result<TechnologyDescriptor, RuntimeError> 
 fn can_run(device: &DeviceProfile, wanted: OnnxDevice) -> bool {
     match wanted {
         OnnxDevice::Cpu => device.kind == DeviceKind::Cpu,
-        OnnxDevice::Cuda => device.kind == DeviceKind::Gpu && device.supported_backends.contains(&BackendKind::Cuda),
+        OnnxDevice::Cuda | OnnxDevice::Tensorrt => device.kind == DeviceKind::Gpu && device.supported_backends.contains(&BackendKind::Cuda),
     }
 }
 
@@ -226,7 +255,7 @@ impl OnnxJobs {
             other => return Err(RuntimeError::ModelIncompatible(format!("the model is not ready: {other:?}"))),
         }
         let sha256 = model.manifest.sha256.clone().ok_or_else(|| RuntimeError::ModelIntegrity("the model has no SHA-256".into()))?;
-        if request.device == OnnxDevice::Cuda && !self.worker_env.iter().any(|(k, _)| k == "ORT_DYLIB_PATH") {
+        if request.device.gpu() && !self.worker_env.iter().any(|(k, _)| k == "ORT_DYLIB_PATH") {
             return Err(RuntimeError::StartupFailed(
                 "missing dependency: the ONNX Runtime library is not configured (ORT_DYLIB_PATH); see docs/development/linux.md".into(),
             ));
@@ -240,7 +269,7 @@ impl OnnxJobs {
         if devices.is_empty() {
             return Err(RuntimeError::DeviceUnavailable(match request.device {
                 OnnxDevice::Cpu => "no CPU was found".into(),
-                OnnxDevice::Cuda => "no CUDA GPU was found".into(),
+                OnnxDevice::Cuda | OnnxDevice::Tensorrt => "no CUDA GPU was found".into(),
             }));
         }
 
@@ -250,8 +279,8 @@ impl OnnxJobs {
         let requirements = TaskRequirements {
             task: InferenceTask::Custom { capability: CAPABILITY.into() },
             job_type: None,
-            requires_gpu: request.device == OnnxDevice::Cuda,
-            min_vram_bytes: (request.device == OnnxDevice::Cuda).then_some(model.manifest.file_size_bytes),
+            requires_gpu: request.device.gpu(),
+            min_vram_bytes: request.device.gpu().then_some(model.manifest.file_size_bytes),
             min_ram_bytes: Some(model.manifest.file_size_bytes),
             min_shared_memory_bytes: None,
             model_format: Some("onnx".into()),
@@ -278,7 +307,7 @@ impl OnnxJobs {
         }
         let chosen = plan.selected_devices.first().cloned().ok_or_else(|| RuntimeError::Internal("the plan names no device".into()))?;
         let mut env = self.worker_env.clone();
-        if request.device == OnnxDevice::Cuda {
+        if request.device.gpu() {
             // The worker uses the first CUDA device it sees: show it only the planned one.
             match devices.iter().find(|d| d.id == chosen).and_then(|d| d.uuid.clone()) {
                 Some(uuid) => env.push(("CUDA_VISIBLE_DEVICES".into(), uuid)),
@@ -328,8 +357,8 @@ impl OnnxJobs {
             input_hash.update(value.to_le_bytes());
         }
         let mut input = json!({"modelPath": model.manifest.local_path, "modelId": request.model_id, "shape": request.shape, "data": request.data});
-        if request.device == OnnxDevice::Cuda {
-            input["provider"] = json!("cuda");
+        if let Some(provider) = request.device.provider() {
+            input["provider"] = json!(provider);
         }
         let cancel = Arc::new(AtomicBool::new(false));
         let job = JobRun {
@@ -344,7 +373,7 @@ impl OnnxJobs {
                 input_sha256: hex(&input_hash.finalize()),
                 ram_bytes: model.manifest.file_size_bytes,
                 cpu_milli: 1000,
-                vram_bytes: (request.device == OnnxDevice::Cuda).then_some(model.manifest.file_size_bytes),
+                vram_bytes: request.device.gpu().then_some(model.manifest.file_size_bytes),
                 vendor: None,
             },
             project_ref: String::new(),
@@ -355,12 +384,12 @@ impl OnnxJobs {
             cancel: cancel.clone(),
         };
 
-        let mut report = ExecutionReport::new(if request.device == OnnxDevice::Cpu { "tract" } else { "onnxruntime" }, request.model_id.clone());
+        let mut report = ExecutionReport::new(request.device.backend_name(), request.model_id.clone());
         report.backend_version = Some(candidate.version.clone());
         report.model_sha256 = Some(sha256);
         report.device_requested = Some(match request.device {
             OnnxDevice::Cpu => DevicePreference::CpuOnly,
-            OnnxDevice::Cuda => DevicePreference::Backend(BackendKind::Cuda),
+            OnnxDevice::Cuda | OnnxDevice::Tensorrt => DevicePreference::Backend(BackendKind::Cuda),
         });
         report.compatibility = Some(if experimental { CompatibilityResult::Experimental } else { CompatibilityResult::Validated });
 

@@ -275,7 +275,7 @@ fn layout(walk: &Walk, data_len: u64, report: &mut SafetensorsReport) -> Result<
     Ok(())
 }
 
-fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut SafetensorsReport, names: &mut Vec<String>) -> io::Result<Option<Stop>> {
+fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut SafetensorsReport, names: &mut TensorShapes) -> io::Result<Option<Stop>> {
     let mut len = [0u8; 8];
     if file_len < 8 {
         return Ok(Some(stop(Verdict::Incomplete, "st.truncated", "shorter than the 8-byte header length")));
@@ -308,7 +308,7 @@ fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut Safete
     // The official reader has the last word on what the format is.
     match serde_json::from_slice::<Metadata>(&header) {
         Ok(m) if m.data_len() as u64 == data_len => {
-            *names = walk.tensors.into_iter().map(|(name, _)| name).collect();
+            *names = walk.tensors.into_iter().map(|(name, t)| (name, t.shape)).collect();
             Ok(walk.code.then(|| stop(Verdict::Suspicious, "st.metadata_code", "`__metadata__` names code to run or holds Python source")))
         }
         Ok(_) => Ok(Some(stop(Verdict::Error, "st.trailing", "the tensors do not cover the data area"))),
@@ -324,6 +324,15 @@ pub fn inspect_reader(reader: impl Read, file_len: u64, limits: Limits) -> Resul
 /// [`inspect_reader`] that also gives the tensor names, for the check against a shard index. The
 /// list is empty when the header broke a structural rule.
 pub fn inspect_tensors(reader: impl Read, file_len: u64, limits: Limits) -> Result<(SafetensorsReport, Vec<String>), ModelError> {
+    let (report, tensors) = inspect_shapes(reader, file_len, limits)?;
+    Ok((report, tensors.into_iter().map(|(name, _)| name).collect()))
+}
+
+/// The name and the shape of each tensor of a header.
+pub type TensorShapes = Vec<(String, Vec<u64>)>;
+
+/// [`inspect_tensors`] with the shapes, for the check of an adapter against its base model.
+pub fn inspect_shapes(reader: impl Read, file_len: u64, limits: Limits) -> Result<(SafetensorsReport, TensorShapes), ModelError> {
     let mut report = SafetensorsReport::new();
     let mut names = Vec::new();
     match run(reader, file_len, limits, &mut report, &mut names) {

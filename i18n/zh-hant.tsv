@@ -5460,3 +5460,10 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Dialogue style	對白風格
 	Historical background	歷史背景
 	Environment	環境
+	Adapter of: {model}	適配器所屬模型：{model}
+	Converted from: {model}	轉換自：{model}
+	Merged from: {model}	合併自：{model}
+	Quantized from: {model}	量化自：{model}
+	Adapters: {names}	適配器：{names}
+	Attach to base model	關聯到基礎模型
+	The sizes match the base model. This does not prove that the adapter was trained on it.	尺寸與基礎模型相符。這並不能證明該適配器是在此模型上訓練的。

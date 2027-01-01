@@ -32,7 +32,7 @@ fn used_by(models: &[InstalledModel], except: &dyn Fn(&InstalledModel) -> bool) 
 }
 
 /// The package of `store` whose files are exactly the model's files.
-fn package_of(store: &StoreLocation, model: &InstalledModel) -> Option<Sha256Hex> {
+pub(crate) fn package_of(store: &StoreLocation, model: &InstalledModel) -> Option<Sha256Hex> {
     let want: BTreeMap<&str, &str> = model.files.iter().map(|f| (f.file_name.as_str(), f.sha256.as_str())).collect();
     view::packages(store).into_iter().find(|d| {
         view::read_package(store, d)

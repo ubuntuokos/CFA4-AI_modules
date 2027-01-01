@@ -5468,3 +5468,10 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Dialogue style	సంభాషణ శైలి
 	Historical background	చారిత్రక నేపథ్యం
 	Environment	పరిసరాలు
+	Adapter of: {model}	దీనికి అడాప్టర్: {model}
+	Converted from: {model}	దీని నుండి మార్చబడింది: {model}
+	Merged from: {model}	దీని నుండి విలీనం చేయబడింది: {model}
+	Quantized from: {model}	దీని నుండి క్వాంటైజ్ చేయబడింది: {model}
+	Adapters: {names}	అడాప్టర్లు: {names}
+	Attach to base model	బేస్ మోడల్‌కు జోడించు
+	The sizes match the base model. This does not prove that the adapter was trained on it.	పరిమాణాలు బేస్ మోడల్‌కు సరిపోతున్నాయి. అడాప్టర్ దానిపై శిక్షణ పొందిందని ఇది నిరూపించదు.

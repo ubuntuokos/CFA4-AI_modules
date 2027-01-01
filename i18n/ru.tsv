@@ -5447,3 +5447,10 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Dialogue style	Стиль диалогов
 	Historical background	Историческая справка
 	Environment	Окружение
+	Adapter of: {model}	Адаптер для: {model}
+	Converted from: {model}	Преобразовано из: {model}
+	Merged from: {model}	Объединено из: {model}
+	Quantized from: {model}	Квантовано из: {model}
+	Adapters: {names}	Адаптеры: {names}
+	Attach to base model	Привязать к базовой модели
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Размеры соответствуют базовой модели. Это не доказывает, что адаптер обучался на ней.

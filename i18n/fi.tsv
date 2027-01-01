@@ -5463,3 +5463,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Dialogue style	Dialogityyli
 	Historical background	Historiallinen tausta
 	Environment	Ympäristö
+	Adapter of: {model}	Sovitin mallille: {model}
+	Converted from: {model}	Muunnettu mallista: {model}
+	Merged from: {model}	Yhdistetty mallista: {model}
+	Quantized from: {model}	Kvantisoitu mallista: {model}
+	Adapters: {names}	Sovittimet: {names}
+	Attach to base model	Liitä perusmalliin
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Koot vastaavat perusmallia. Se ei todista, että sovitin on koulutettu sillä.

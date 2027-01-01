@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from .human_only import HUMAN_ONLY
-from .i18n import decimal, fmt, tr
+from .i18n import N_, decimal, fmt, tr
 
 GIB = 1024**3
 # the label the engine gives a ``models.download`` job
@@ -214,6 +214,26 @@ def label_text(model: dict[str, Any]) -> str:
         lines.append(fmt("Stated by: {source}", source=who))
     if model.get("baseModel"):
         lines.append(fmt("Base model: {model}", model=model["baseModel"]))
+    return "\n".join(lines)
+
+
+def lineage_text(reply: Any) -> str:
+    """What ``models.lineage`` says: what the model was made from, and its adapters."""
+    r = reply if isinstance(reply, dict) else {}
+    words = {
+        "adapter_of": N_("Adapter of: {model}"),
+        "converted_from": N_("Converted from: {model}"),
+        "merged_from": N_("Merged from: {model}"),
+        "quantized_from": N_("Quantized from: {model}"),
+    }
+    lines = [
+        fmt(words[str(link.get("relation"))], model=str(link.get("parentKey")))
+        for link in r.get("madeFrom") or []
+        if isinstance(link, dict) and str(link.get("relation")) in words
+    ]
+    adapters = [str(a) for a in r.get("adapters") or []]
+    if adapters:
+        lines.append(fmt("Adapters: {names}", names=", ".join(adapters[:20])))
     return "\n".join(lines)
 
 
@@ -501,8 +521,68 @@ class ModelManagerDialog(QDialog):
         self.installed_delete.clicked.connect(self.run_delete)
         v.addWidget(self.installed_delete)
         self._installed: list[dict[str, Any]] = []
+        self._build_lineage(v)
         self._build_behaviour(v)
         self._build_import(v)
+
+    def _build_lineage(self, v: QVBoxLayout) -> None:
+        """What the chosen model was made from, and for an adapter the choice of its base model
+        (``models.adapter.attach``, the user's own decision)."""
+        self.lineage_label = QLabel("")
+        self.lineage_label.setObjectName("modelManager.installed.lineage")
+        self.lineage_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.lineage_label.setWordWrap(True)
+        v.addWidget(self.lineage_label)
+        row = QHBoxLayout()
+        self.adapter_base = QComboBox()
+        self.adapter_base.setObjectName("modelManager.installed.adapterBase")
+        self.adapter_attach = QPushButton(tr("Attach to base model"))
+        self.adapter_attach.setObjectName("modelManager.installed.attach")
+        self.adapter_attach.setAutoDefault(False)
+        self.adapter_attach.clicked.connect(self.run_attach_adapter)
+        row.addWidget(self.adapter_base, 1)
+        row.addWidget(self.adapter_attach)
+        v.addLayout(row)
+        for w in (self.adapter_base, self.adapter_attach):
+            w.setProperty(HUMAN_ONLY, True)
+        self._show_lineage(None)
+
+    def _show_lineage(self, model: dict[str, Any] | None) -> None:
+        self.lineage_label.setText("")
+        adapter = model is not None and any(
+            isinstance(f, dict) and f.get("fileName") == "adapter_config.json" for f in model.get("files") or []
+        )
+        self.adapter_base.clear()
+        if adapter and model is not None:
+            for other in dict.fromkeys(str(r["model"].get("id", "")) for r in self._installed):
+                if other != model.get("id"):
+                    self.adapter_base.addItem(other, other)
+        for w in (self.adapter_base, self.adapter_attach):
+            w.setVisible(adapter)
+        if model is None:
+            return
+        key = model.get("id")
+
+        def done(reply: Any, _blob: bytes | None) -> None:
+            picked = self._picked_model()
+            if picked is not None and picked.get("id") == key:
+                self.lineage_label.setText(lineage_text(reply))
+
+        self.engine.execute("models.lineage", {"key": key}, on_reply=done, on_error=self._failed)
+
+    def run_attach_adapter(self) -> None:
+        m, base = self._picked_model(), self.adapter_base.currentData()
+        if m is None or not base:
+            return
+
+        def done(_reply: Any, _blob: bytes | None) -> None:
+            self.installed_info.setText(
+                tr("The sizes match the base model. This does not prove that the adapter was trained on it.")
+            )
+            self._show_lineage(m)
+
+        params = {"key": m.get("id"), "base": base}
+        self.engine.execute_human("models.adapter.attach", params, on_reply=done, on_error=self._failed)
 
     def _build_behaviour(self, v: QVBoxLayout) -> None:
         """The label of the chosen model, and the two decisions only the user takes: the model of a
@@ -904,8 +984,10 @@ class ModelManagerDialog(QDialog):
     def _pick_installed(self, row: int) -> None:
         if not 0 <= row < len(self._installed):
             self._show_behaviour(None)
+            self._show_lineage(None)
             return
         self._show_behaviour(self._installed[row]["model"])
+        self._show_lineage(self._installed[row]["model"])
         f = self._installed[row]["file"]
         self.model_hash.setText(str(f.get("sha256", "")))
         roots = f.get("stores") or []

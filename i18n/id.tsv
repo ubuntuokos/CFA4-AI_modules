@@ -5472,3 +5472,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Dialogue style	Gaya dialog
 	Historical background	Latar sejarah
 	Environment	Lingkungan
+	Adapter of: {model}	Adaptor untuk: {model}
+	Converted from: {model}	Dikonversi dari: {model}
+	Merged from: {model}	Digabung dari: {model}
+	Quantized from: {model}	Dikuantisasi dari: {model}
+	Adapters: {names}	Adaptor: {names}
+	Attach to base model	Kaitkan ke model dasar
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Ukurannya cocok dengan model dasar. Ini tidak membuktikan bahwa adaptor dilatih pada model tersebut.

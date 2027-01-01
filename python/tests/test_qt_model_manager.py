@@ -18,7 +18,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 
 from cfa4_qt.control import ControlError, refuse_human_only  # noqa: E402
 from cfa4_qt.human_only import HUMAN_ONLY  # noqa: E402
-from cfa4_qt.model_dialog import ModelManagerDialog, open_model_manager, verdict_text  # noqa: E402
+from cfa4_qt.model_dialog import ModelManagerDialog, lineage_text, open_model_manager, verdict_text  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -609,3 +609,22 @@ def test_a_conversion_is_installed_only_by_the_users_button(app: Any, monkeypatc
     d.run_convert_approve()
     assert any(c[0] == "models.convert.approve" and c[1]["conversion"] == "convert-1" for c in w.engine.human)
     assert not any(c[0] == "models.convert.approve" for c in w.engine.calls)
+
+
+def test_an_adapter_is_attached_to_a_base_only_by_the_users_button(app: Any) -> None:
+    w = FakeWindow()
+    files = [{"sha256": "a" * 64, "fileName": "adapter_config.json", "sizeBytes": 1, "stores": []}]
+    lora: dict[str, Any] = {"id": "org/lora", "state": "installed", "files": files}
+    base: dict[str, Any] = {"id": "org/base", "state": "installed", "files": [{**files[0], "fileName": "model.safetensors"}]}
+    w.engine.installed = {"database": True, "models": [lora, base]}
+    d = ModelManagerDialog(w, w)
+    d.run_installed()
+    d.installed_list.setCurrentRow(1)
+    assert d.adapter_attach.isHidden()
+    d.installed_list.setCurrentRow(0)
+    assert not d.adapter_attach.isHidden() and d.adapter_attach.property(HUMAN_ONLY)
+    assert ("models.lineage", {"key": "org/lora"}) in w.engine.calls
+    d.run_attach_adapter()
+    assert w.engine.human == [("models.adapter.attach", {"key": "org/lora", "base": "org/base"})]
+    text = lineage_text({"madeFrom": [{"relation": "adapter_of", "parentKey": "org/base"}], "adapters": ["org/x"]})
+    assert "Adapter of: org/base" in text and "org/x" in text
