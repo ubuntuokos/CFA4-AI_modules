@@ -253,6 +253,7 @@ const SAME_LAYER: &[(&str, &str)] = &[
     ("tasks", "ai-runtime-api"),
     ("ai-jobs", "tasks"),
     ("ai-jobs", "ai-runtime-api"),
+    ("ai-jobs", "pmem"),
     ("camera-ai", "ai-jobs"),
     ("camera-ai", "ai-runtime-api"),
     ("spatial", "spatial-model"),
