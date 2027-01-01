@@ -5471,3 +5471,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Adapters: {names}	Adapteriai: {names}
 	Attach to base model	Susieti su baziniu modeliu
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Dydžiai atitinka bazinį modelį. Tai neįrodo, kad adapteris buvo apmokytas su juo.
+	Storyboard…	Kadruotė…
+	Storyboard	Kadruotė
+	Lens	Objektyvas
+	Movement	Kameros judesys
+	Picture	Paveikslėlis
+	Add shot	Pridėti planą
+	Add frame	Pridėti kadrą
+	Extreme close-up	Ypač stambus planas
+	Close-up	Stambus planas
+	Medium close-up	Vidutiniškai stambus planas
+	Medium shot	Vidutinis planas
+	Medium long shot	Vidutiniškai bendras planas
+	Long shot	Bendras planas
+	Extreme long shot	Labai tolimas planas
+	Static	Statiška
+	Dolly in	Privažiavimas
+	Dolly out	Atitraukimas
+	Truck	Šoninis važiavimas
+	Crane	Kranas
+	Handheld	Iš rankų
+	Characters	Veikėjai
+	Move up	Perkelti aukštyn
+	Move down	Perkelti žemyn

@@ -5465,3 +5465,26 @@ skills.install	Removed the skill {name} from {target}.	스킬 {name}을(를) {ta
 	Adapters: {names}	어댑터: {names}
 	Attach to base model	기본 모델에 연결
 	The sizes match the base model. This does not prove that the adapter was trained on it.	크기가 기본 모델과 일치합니다. 하지만 어댑터가 이 모델로 학습되었다는 증거는 아닙니다.
+	Storyboard…	스토리보드…
+	Storyboard	스토리보드
+	Lens	렌즈
+	Movement	카메라 움직임
+	Picture	그림
+	Add shot	숏 추가
+	Add frame	프레임 추가
+	Extreme close-up	익스트림 클로즈업
+	Close-up	클로즈업
+	Medium close-up	바스트 숏
+	Medium shot	미디엄 숏
+	Medium long shot	미디엄 롱 숏
+	Long shot	롱 숏
+	Extreme long shot	익스트림 롱 숏
+	Static	고정
+	Dolly in	달리 인
+	Dolly out	달리 아웃
+	Truck	트럭
+	Crane	크레인
+	Handheld	핸드헬드
+	Characters	등장인물
+	Move up	위로 이동
+	Move down	아래로 이동

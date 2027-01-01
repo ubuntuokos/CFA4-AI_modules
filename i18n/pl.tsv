@@ -5468,3 +5468,26 @@ skills.install	Removed the skill {name} from {target}.	Usunięto skill {name} z 
 	Adapters: {names}	Adaptery: {names}
 	Attach to base model	Przypisz do modelu bazowego
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Rozmiary pasują do modelu bazowego. Nie dowodzi to, że adapter był na nim trenowany.
+	Storyboard…	Scenorys…
+	Storyboard	Scenorys
+	Lens	Obiektyw
+	Movement	Ruch kamery
+	Picture	Obraz
+	Add shot	Dodaj ujęcie
+	Add frame	Dodaj kadr
+	Extreme close-up	Wielkie zbliżenie
+	Close-up	Zbliżenie
+	Medium close-up	Półzbliżenie
+	Medium shot	Półplan
+	Medium long shot	Plan amerykański
+	Long shot	Plan ogólny
+	Extreme long shot	Plan daleki
+	Static	Statyczne
+	Dolly in	Najazd
+	Dolly out	Odjazd
+	Truck	Jazda boczna
+	Crane	Kran
+	Handheld	Z ręki
+	Characters	Postacie
+	Move up	Przenieś w górę
+	Move down	Przenieś w dół

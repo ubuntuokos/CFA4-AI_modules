@@ -5478,3 +5478,26 @@ export.summary	Medium	Media
 	Adapters: {names}	Adaptadores: {names}
 	Attach to base model	Vincular al modelo base
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Los tamaños coinciden con el modelo base. Esto no demuestra que el adaptador se entrenara con él.
+	Storyboard…	Guion gráfico…
+	Storyboard	Guion gráfico
+	Lens	Objetivo
+	Movement	Movimiento de cámara
+	Picture	Imagen
+	Add shot	Añadir plano
+	Add frame	Añadir viñeta
+	Extreme close-up	Primerísimo primer plano
+	Close-up	Primer plano
+	Medium close-up	Plano medio corto
+	Medium shot	Plano medio
+	Medium long shot	Plano americano
+	Long shot	Plano general
+	Extreme long shot	Gran plano general
+	Static	Fijo
+	Dolly in	Travelling de acercamiento
+	Dolly out	Travelling de alejamiento
+	Truck	Travelling lateral
+	Crane	Grúa
+	Handheld	Cámara en mano
+	Characters	Personajes
+	Move up	Subir
+	Move down	Bajar

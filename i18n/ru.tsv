@@ -5454,3 +5454,26 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Adapters: {names}	Адаптеры: {names}
 	Attach to base model	Привязать к базовой модели
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Размеры соответствуют базовой модели. Это не доказывает, что адаптер обучался на ней.
+	Storyboard…	Раскадровка…
+	Storyboard	Раскадровка
+	Lens	Объектив
+	Movement	Движение камеры
+	Picture	Изображение
+	Add shot	Добавить план
+	Add frame	Добавить кадр
+	Extreme close-up	Сверхкрупный план
+	Close-up	Крупный план
+	Medium close-up	Средне-крупный план
+	Medium shot	Средний план
+	Medium long shot	Средне-общий план
+	Long shot	Общий план
+	Extreme long shot	Дальний план
+	Static	Статика
+	Dolly in	Наезд
+	Dolly out	Отъезд
+	Truck	Боковой проезд
+	Crane	Кран
+	Handheld	С рук
+	Characters	Персонажи
+	Move up	Переместить вверх
+	Move down	Переместить вниз

@@ -5470,3 +5470,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	Adapters: {names}	Adaptere: {names}
 	Attach to base model	Tilknyt basismodel
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Størrelserne passer til basismodellen. Det beviser ikke, at adapteren er trænet på den.
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Objektiv
+	Movement	Kamerabevægelse
+	Picture	Billede
+	Add shot	Tilføj indstilling
+	Add frame	Tilføj billedfelt
+	Extreme close-up	Ekstremt nærbillede
+	Close-up	Nærbillede
+	Medium close-up	Halvnært billede
+	Medium shot	Halvtotal
+	Medium long shot	Halvlang indstilling
+	Long shot	Total
+	Extreme long shot	Supertotal
+	Static	Statisk
+	Dolly in	Kørsel ind
+	Dolly out	Kørsel ud
+	Truck	Sidekørsel
+	Crane	Kran
+	Handheld	Håndholdt
+	Characters	Personer
+	Move up	Flyt op
+	Move down	Flyt ned

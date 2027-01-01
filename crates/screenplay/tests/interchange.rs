@@ -324,3 +324,14 @@ fn hostile_shots_are_refused() {
     assert!(shots::set_shots(&doc, &scene, vec![twice.clone(), twice]).is_err());
     assert!(shots::set_shots(&doc, "no-such-scene", Vec::new()).is_err());
 }
+
+#[test]
+fn a_shot_refers_to_story_entities_by_their_own_ids() {
+    let (doc, _) = fountain::import("INT. KONYHA - NAP\n\nÁll.\n", Profile::default(), false).unwrap();
+    let scene = doc.scenes[0].id.clone();
+    let shot = |id: &str| Shot { characters: vec![id.to_owned()], location: "L:KONYHA".into(), ..Shot::default() };
+    assert!(shots::set_shots(&doc, &scene, vec![shot("C:NAGY ÉVA")]).is_ok());
+    for bad in ["", "C:\u{7}", &"É".repeat(81)] {
+        assert!(shots::set_shots(&doc, &scene, vec![shot(bad)]).is_err(), "{bad}");
+    }
+}

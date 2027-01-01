@@ -5470,3 +5470,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Adapters: {names}	Sovittimet: {names}
 	Attach to base model	Liitä perusmalliin
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Koot vastaavat perusmallia. Se ei todista, että sovitin on koulutettu sillä.
+	Storyboard…	Kuvakäsikirjoitus…
+	Storyboard	Kuvakäsikirjoitus
+	Lens	Objektiivi
+	Movement	Kameran liike
+	Picture	Kuva
+	Add shot	Lisää otos
+	Add frame	Lisää ruutu
+	Extreme close-up	Erikoislähikuva
+	Close-up	Lähikuva
+	Medium close-up	Puolilähikuva
+	Medium shot	Puolikuva
+	Medium long shot	Laaja puolikuva
+	Long shot	Kokokuva
+	Extreme long shot	Yleiskuva
+	Static	Paikallaan
+	Dolly in	Ajo lähemmäs
+	Dolly out	Ajo kauemmas
+	Truck	Sivuttaisajo
+	Crane	Nosturi
+	Handheld	Käsivara
+	Characters	Henkilöt
+	Move up	Siirrä ylös
+	Move down	Siirrä alas

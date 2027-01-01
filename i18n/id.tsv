@@ -5479,3 +5479,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Adapters: {names}	Adaptor: {names}
 	Attach to base model	Kaitkan ke model dasar
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Ukurannya cocok dengan model dasar. Ini tidak membuktikan bahwa adaptor dilatih pada model tersebut.
+	Storyboard…	Papan cerita…
+	Storyboard	Papan cerita
+	Lens	Lensa
+	Movement	Gerakan kamera
+	Picture	Gambar
+	Add shot	Tambah shot
+	Add frame	Tambah bingkai
+	Extreme close-up	Close-up ekstrem
+	Close-up	Close-up
+	Medium close-up	Close-up sedang
+	Medium shot	Shot medium
+	Medium long shot	Shot medium jauh
+	Long shot	Shot jauh
+	Extreme long shot	Shot sangat jauh
+	Static	Statis
+	Dolly in	Dolly maju
+	Dolly out	Dolly mundur
+	Truck	Dolly samping
+	Crane	Crane
+	Handheld	Genggam
+	Characters	Karakter
+	Move up	Pindah ke atas
+	Move down	Pindah ke bawah

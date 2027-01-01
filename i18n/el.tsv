@@ -5470,3 +5470,26 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Adapters: {names}	Προσαρμογείς: {names}
 	Attach to base model	Σύνδεση με βασικό μοντέλο
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Τα μεγέθη ταιριάζουν με το βασικό μοντέλο. Αυτό δεν αποδεικνύει ότι ο προσαρμογέας εκπαιδεύτηκε σε αυτό.
+	Storyboard…	Εικονογραφημένο σενάριο…
+	Storyboard	Εικονογραφημένο σενάριο
+	Lens	Φακός
+	Movement	Κίνηση κάμερας
+	Picture	Εικόνα
+	Add shot	Προσθήκη πλάνου
+	Add frame	Προσθήκη καρέ
+	Extreme close-up	Πολύ κοντινό πλάνο
+	Close-up	Κοντινό πλάνο
+	Medium close-up	Μεσαίο κοντινό πλάνο
+	Medium shot	Μεσαίο πλάνο
+	Medium long shot	Μεσαίο μακρινό πλάνο
+	Long shot	Μακρινό πλάνο
+	Extreme long shot	Πολύ μακρινό πλάνο
+	Static	Στατικό
+	Dolly in	Προσέγγιση με τράβελινγκ
+	Dolly out	Απομάκρυνση με τράβελινγκ
+	Truck	Πλάγιο τράβελινγκ
+	Crane	Γερανός
+	Handheld	Κάμερα στο χέρι
+	Characters	Χαρακτήρες
+	Move up	Μετακίνηση πάνω
+	Move down	Μετακίνηση κάτω

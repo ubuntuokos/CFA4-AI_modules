@@ -5471,3 +5471,26 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Adapters: {names}	ადაპტერები: {names}
 	Attach to base model	საბაზო მოდელთან მიბმა
 	The sizes match the base model. This does not prove that the adapter was trained on it.	ზომები ემთხვევა საბაზო მოდელს. ეს არ ამტკიცებს, რომ ადაპტერი მასზეა გაწვრთნილი.
+	Storyboard…	სთორიბორდი…
+	Storyboard	სთორიბორდი
+	Lens	ობიექტივი
+	Movement	კამერის მოძრაობა
+	Picture	სურათი
+	Add shot	გეგმის დამატება
+	Add frame	კადრის დამატება
+	Extreme close-up	ზემსხვილი ხედი
+	Close-up	მსხვილი ხედი
+	Medium close-up	საშუალო-მსხვილი ხედი
+	Medium shot	საშუალო ხედი
+	Medium long shot	საშუალო-საერთო ხედი
+	Long shot	საერთო ხედი
+	Extreme long shot	შორი ხედი
+	Static	სტატიკური
+	Dolly in	მიახლოება ურიკით
+	Dolly out	დაშორება ურიკით
+	Truck	გვერდითი მოძრაობა
+	Crane	ამწე
+	Handheld	ხელის კამერა
+	Characters	პერსონაჟები
+	Move up	ზემოთ გადატანა
+	Move down	ქვემოთ გადატანა

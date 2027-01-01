@@ -5468,3 +5468,26 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Adapters: {names}	Bộ điều hợp: {names}
 	Attach to base model	Gắn với mô hình gốc
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Kích thước khớp với mô hình gốc. Điều này không chứng minh bộ điều hợp được huấn luyện trên mô hình đó.
+	Storyboard…	Bảng phân cảnh…
+	Storyboard	Bảng phân cảnh
+	Lens	Ống kính
+	Movement	Chuyển động máy
+	Picture	Hình ảnh
+	Add shot	Thêm cảnh quay
+	Add frame	Thêm khung hình
+	Extreme close-up	Đặc tả
+	Close-up	Cận cảnh
+	Medium close-up	Cận trung
+	Medium shot	Trung cảnh
+	Medium long shot	Trung toàn
+	Long shot	Toàn cảnh
+	Extreme long shot	Viễn cảnh
+	Static	Tĩnh
+	Dolly in	Đẩy máy vào
+	Dolly out	Kéo máy ra
+	Truck	Di chuyển ngang
+	Crane	Cần cẩu
+	Handheld	Cầm tay
+	Characters	Nhân vật
+	Move up	Chuyển lên
+	Move down	Chuyển xuống

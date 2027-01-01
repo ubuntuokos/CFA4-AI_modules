@@ -5470,3 +5470,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Adapters: {names}	Adapterid: {names}
 	Attach to base model	Seo baasmudeliga
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Mõõtmed sobivad baasmudeliga. See ei tõesta, et adapter on selle peal treenitud.
+	Storyboard…	Pildistsenaarium…
+	Storyboard	Pildistsenaarium
+	Lens	Objektiiv
+	Movement	Kaamera liikumine
+	Picture	Pilt
+	Add shot	Lisa plaan
+	Add frame	Lisa kaader
+	Extreme close-up	Ülisuur plaan
+	Close-up	Suur plaan
+	Medium close-up	Poolsuur plaan
+	Medium shot	Keskplaan
+	Medium long shot	Ameerika plaan
+	Long shot	Üldplaan
+	Extreme long shot	Kaugplaan
+	Static	Staatiline
+	Dolly in	Sõit ette
+	Dolly out	Sõit tagasi
+	Truck	Külgsõit
+	Crane	Kraana
+	Handheld	Käest
+	Characters	Tegelased
+	Move up	Liiguta üles
+	Move down	Liiguta alla

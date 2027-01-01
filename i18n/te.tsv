@@ -5475,3 +5475,26 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Adapters: {names}	అడాప్టర్లు: {names}
 	Attach to base model	బేస్ మోడల్‌కు జోడించు
 	The sizes match the base model. This does not prove that the adapter was trained on it.	పరిమాణాలు బేస్ మోడల్‌కు సరిపోతున్నాయి. అడాప్టర్ దానిపై శిక్షణ పొందిందని ఇది నిరూపించదు.
+	Storyboard…	స్టోరీబోర్డ్…
+	Storyboard	స్టోరీబోర్డ్
+	Lens	లెన్స్
+	Movement	కెమెరా కదలిక
+	Picture	చిత్రం
+	Add shot	షాట్ జోడించు
+	Add frame	ఫ్రేమ్ జోడించు
+	Extreme close-up	అతి సమీప షాట్
+	Close-up	సమీప షాట్
+	Medium close-up	మధ్యస్థ సమీప షాట్
+	Medium shot	మధ్యస్థ షాట్
+	Medium long shot	మధ్యస్థ దూర షాట్
+	Long shot	దూర షాట్
+	Extreme long shot	అతి దూర షాట్
+	Static	స్థిరం
+	Dolly in	డాలీ ఇన్
+	Dolly out	డాలీ అవుట్
+	Truck	ట్రక్
+	Crane	క్రేన్
+	Handheld	చేతితో పట్టిన
+	Characters	పాత్రలు
+	Move up	పైకి జరుపు
+	Move down	కిందికి జరుపు

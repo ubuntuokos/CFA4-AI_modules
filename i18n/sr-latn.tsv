@@ -5470,3 +5470,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Adapters: {names}	Adapteri: {names}
 	Attach to base model	Poveži s osnovnim modelom
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Veličine odgovaraju osnovnom modelu. To ne dokazuje da je adapter obučavan na njemu.
+	Storyboard…	Knjiga snimanja…
+	Storyboard	Knjiga snimanja
+	Lens	Objektiv
+	Movement	Pokret kamere
+	Picture	Slika
+	Add shot	Dodaj kadar
+	Add frame	Dodaj sličicu
+	Extreme close-up	Detalj
+	Close-up	Krupni plan
+	Medium close-up	Blizi plan
+	Medium shot	Srednji plan
+	Medium long shot	Američki plan
+	Long shot	Total
+	Extreme long shot	Daleki total
+	Static	Statično
+	Dolly in	Vožnja unapred
+	Dolly out	Vožnja unazad
+	Truck	Bočna vožnja
+	Crane	Kran
+	Handheld	Iz ruke
+	Characters	Likovi
+	Move up	Pomeri gore
+	Move down	Pomeri dole

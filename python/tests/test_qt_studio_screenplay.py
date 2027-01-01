@@ -21,7 +21,8 @@ from cfa4_qt.studios.screenplay import program  # noqa: E402
 from cfa4_qt.studios.screenplay.entities import entity_id  # noqa: E402
 from cfa4_qt.studios.screenplay.links import links  # noqa: E402
 from cfa4_qt.studios.screenplay.panel import ScreenplayPanel, story_id  # noqa: E402
-from PySide6.QtCore import QTimer  # noqa: E402
+from cfa4_qt.studios.screenplay.storyboard import StoryboardDialog  # noqa: E402
+from PySide6.QtCore import Qt, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 pytestmark = pytest.mark.skipif(program.locate() is None, reason="cfa4-screenplay is not built")
@@ -407,3 +408,57 @@ def test_a_cast_only_screenplay_gets_its_main_branch_on_the_first_save(app: QApp
     assert list(host.engine.stories["Cast"]) == ["main"]
     assert panel.doc is not None and len(panel.doc["scenes"]) == 1
     assert not host.errors
+
+
+def test_shots_and_frames_are_edited_and_saved(app: QApplication, tmp_path: Any) -> None:
+    host = Host()
+    panel = ScreenplayPanel(host)
+    source = tmp_path / "in.fountain"
+    source.write_text("INT. KONYHA - NAP\n\nÉVA\nSzia.\n", encoding="utf-8")
+    panel.create_screenplay("s", "FEATURE", source)
+    wait(app, lambda: panel.scenes.table.rowCount() == 1)
+
+    def dialog() -> StoryboardDialog:
+        assert panel.doc is not None
+        return StoryboardDialog(panel, panel.doc["scenes"][0], panel.scenes._rows[0])
+
+    first = dialog()
+    assert not first.form.isEnabled()
+    first.shots.add()
+    first.name.setText("nyitó")
+    first.framing.setCurrentIndex(first.framing.findData("CLOSE_UP"))
+    first.movement.setCurrentIndex(first.movement.findData("DOLLY_IN"))
+    first.lens.setValue(50)
+    first.duration.setValue(2.5)
+    first.characters.item(0).setCheckState(Qt.CheckState.Checked)
+    first.location.setCurrentIndex(1)
+    first.frames.add()
+    first.description.setText("ablak")
+    first.frames.add()
+    first.description.setText("asztal")
+    first.frames.move_by(-1)
+    first.shots.add()
+    first.name.setText("második")
+    first.shots.move_by(-1)
+
+    head = panel.head
+    panel.set_shots(panel.scenes._rows[0]["id"], first.result_shots())
+    wait(app, lambda: panel.head == head + 1 and panel.doc is not None and "shots" in panel.doc["scenes"][0])
+    assert panel.doc is not None
+    second, opening = panel.doc["scenes"][0]["shots"]
+    assert (second["name"], opening["name"]) == ("második", "nyitó")
+    assert opening["framing"] == "CLOSE_UP" and opening["movement"] == "DOLLY_IN" and opening["lens_mm"] == 50
+    assert opening["duration"] == 2500 * 254_016_000
+    assert opening["characters"] == ["C:ÉVA"] and opening["location"] == "L:KONYHA"
+    assert [f["description"] for f in opening["frames"]] == ["asztal", "ablak"]
+
+    again = dialog()
+    again.shots.list.setCurrentRow(1)
+    assert again.name.text() == "nyitó" and again.duration.value() == 2.5
+    again.shots.list.setCurrentRow(0)
+    again.shots.remove()
+    head = panel.head
+    panel.set_shots(panel.scenes._rows[0]["id"], again.result_shots())
+    wait(app, lambda: panel.head == head + 1 and panel.doc is not None and len(panel.doc["scenes"][0]["shots"]) == 1)
+    assert panel.doc["scenes"][0]["shots"][0]["id"] == opening["id"]
+    assert not panel.dirty and host.errors == []

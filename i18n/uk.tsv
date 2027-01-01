@@ -5454,3 +5454,26 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Adapters: {names}	Адаптери: {names}
 	Attach to base model	Прив’язати до базової моделі
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Розміри відповідають базовій моделі. Це не доводить, що адаптер навчався на ній.
+	Storyboard…	Розкадрування…
+	Storyboard	Розкадрування
+	Lens	Об'єктив
+	Movement	Рух камери
+	Picture	Зображення
+	Add shot	Додати план
+	Add frame	Додати кадр
+	Extreme close-up	Надкрупний план
+	Close-up	Крупний план
+	Medium close-up	Середньо-крупний план
+	Medium shot	Середній план
+	Medium long shot	Середньо-загальний план
+	Long shot	Загальний план
+	Extreme long shot	Дальній план
+	Static	Статика
+	Dolly in	Наїзд
+	Dolly out	Від'їзд
+	Truck	Бічний проїзд
+	Crane	Кран
+	Handheld	З рук
+	Characters	Персонажі
+	Move up	Перемістити вгору
+	Move down	Перемістити вниз

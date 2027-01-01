@@ -5469,3 +5469,26 @@ skills.install	Removed the skill {name} from {target}.	{name} skill {target} kon
 	Adapters: {names}	Adaptörler: {names}
 	Attach to base model	Temel modele bağla
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Boyutlar temel modelle uyuşuyor. Bu, adaptörün o modelle eğitildiğini kanıtlamaz.
+	Storyboard…	Film şeridi taslağı…
+	Storyboard	Film şeridi taslağı
+	Lens	Objektif
+	Movement	Kamera hareketi
+	Picture	Resim
+	Add shot	Çekim ekle
+	Add frame	Kare ekle
+	Extreme close-up	Çok yakın plan
+	Close-up	Yakın plan
+	Medium close-up	Göğüs planı
+	Medium shot	Bel planı
+	Medium long shot	Diz planı
+	Long shot	Boy planı
+	Extreme long shot	Genel plan
+	Static	Sabit
+	Dolly in	İleri kaydırma
+	Dolly out	Geri kaydırma
+	Truck	Yana kaydırma
+	Crane	Vinç
+	Handheld	Omuz kamerası
+	Characters	Karakterler
+	Move up	Yukarı taşı
+	Move down	Aşağı taşı

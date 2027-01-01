@@ -5555,3 +5555,23 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Adapters: {names}	Adapterek: {names}
 	Attach to base model	Hozzárendelés alapmodellhez
 	The sizes match the base model. This does not prove that the adapter was trained on it.	A méretek illenek az alapmodellhez. Ez nem bizonyítja, hogy az adaptert ezen tanították.
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Objektív
+	Movement	Kameramozgás
+	Picture	Kép
+	Add shot	Snitt hozzáadása
+	Add frame	Képkocka hozzáadása
+	Extreme close-up	Szuperközeli
+	Close-up	Közelkép
+	Medium close-up	Félközeli
+	Medium shot	Szekond
+	Medium long shot	Amerikai plán
+	Long shot	Totál
+	Extreme long shot	Nagytotál
+	Static	Álló kamera
+	Dolly in	Ráközelítő fahrt
+	Dolly out	Távolodó fahrt
+	Truck	Oldalfahrt
+	Crane	Daru
+	Handheld	Kézikamera
