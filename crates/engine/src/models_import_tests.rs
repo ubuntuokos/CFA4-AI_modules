@@ -88,6 +88,8 @@ fn a_good_file_is_installed_and_recorded_and_the_original_stays() {
     assert_eq!(*journal.imported.lock().unwrap(), [("test/local".to_owned(), "installed".to_owned())]);
     let checks = journal.checks.lock().unwrap();
     assert_eq!(checks.iter().map(|c| (c.kind, c.result)).collect::<Vec<_>>(), [("hash", "pass"), ("format", "pass"), ("license", "pass")]);
+    // the inspector's verdict is kept with the format check, and only there
+    assert_eq!(checks.iter().map(|c| c.verdict.as_deref()).collect::<Vec<_>>(), [None, Some("clean"), None]);
 }
 
 #[test]
@@ -119,10 +121,15 @@ fn a_fake_format_a_pickle_without_modelscan_and_a_broken_gguf_are_not_installed(
             continue;
         }
         let (mut s, file, store) = setup(tag, name, &data);
+        let journal = Arc::new(Journal::default());
+        s.model_journal = Some(journal.clone());
         let r = s.execute("models.import", params(&file, "MIT")).unwrap();
         assert_eq!(r["results"][0]["status"], status, "{tag}: {r}");
         assert!(files(&store).iter().all(|f| !f.starts_with(store.join("cfa4-models"))), "{tag}");
         assert_eq!(files(&store).len(), usize::from(status == "quarantined"), "{tag}: {:?}", files(&store));
+        // a quarantined file keeps why: a cut-off GGUF header is `incomplete`
+        let stored = journal.checks.lock().unwrap().iter().find_map(|c| c.verdict.clone());
+        assert_eq!(stored.as_deref(), (status == "quarantined").then_some("incomplete"), "{tag}");
     }
 }
 

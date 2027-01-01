@@ -152,7 +152,9 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
         }
         Change::Verified(key, checks) => {
             for c in checks {
-                ai.add_verification(&key, &c.sha256, c.kind, c.result, c.claimed.as_deref(), c.measured.as_deref(), &c.detail).await.map_err(db)?;
+                ai.add_verification(&key, &c.sha256, c.kind, c.result, c.claimed.as_deref(), c.measured.as_deref(), &c.detail, c.verdict.as_deref())
+                    .await
+                    .map_err(db)?;
             }
         }
         Change::Moved(sha256, from, to) => {
@@ -441,7 +443,15 @@ mod tests {
         mirror.moved(&"a".repeat(64), "/srv/a", "/srv/b");
         mirror.verified(
             "openai/whisper-tiny",
-            &[ModelCheck { sha256: "a".repeat(64), kind: "hash", result: "pass", claimed: None, measured: Some("a".repeat(64)), detail: String::new() }],
+            &[ModelCheck {
+                sha256: "a".repeat(64),
+                kind: "hash",
+                result: "pass",
+                claimed: None,
+                measured: Some("a".repeat(64)),
+                detail: String::new(),
+                verdict: Some("clean".to_owned()),
+            }],
         );
         let ai = AiStore::new(store);
         let model = rt.block_on(ai.model_by_key("openai/whisper-tiny")).expect("query").expect("the model is stored");
