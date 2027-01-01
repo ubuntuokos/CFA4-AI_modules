@@ -26,7 +26,8 @@ pub use consent::{Consent, ConsentSet, DataClass, DataOrigin, MAX_CONSENTS, Outg
 pub use cost::Price;
 pub use discovery::{KNOWN_SERVERS, KnownServer, known_name};
 pub use endpoint::{
-    Declaration, Endpoint, EndpointClass, EndpointSet, LocalAddress, Loopback, MAX_ENDPOINTS, MAX_MODEL_NAME, PolicyError, is_cloud_model_name,
+    Address, Declaration, Endpoint, EndpointClass, EndpointSet, HttpsAddress, LocalAddress, Loopback, MAX_ENDPOINTS, MAX_MODEL_NAME, PolicyError,
+    is_cloud_model_name,
 };
 pub use fallback::{Candidate, Delivery, FallbackChain, Retry};
 

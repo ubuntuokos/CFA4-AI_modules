@@ -54,8 +54,13 @@ fn nothing_can_grant_private_or_media_and_ids_are_checked() {
 }
 
 fn endpoints() -> EndpointSet {
-    let endpoint =
-        |id: &str, port, declaration| Endpoint { id: id.into(), display_name: id.into(), address: LocalAddress { host: Loopback::V4, port }, declaration };
+    let endpoint = |id: &str, port, declaration| Endpoint {
+        id: id.into(),
+        display_name: id.into(),
+        address: Address::Local(LocalAddress { host: Loopback::V4, port }),
+        declaration,
+        needs_key: false,
+    };
     let mut set = EndpointSet::default();
     set.add(endpoint("proxy", 8082, Declaration::Undeclared)).unwrap();
     set.add(endpoint("local", 11434, Declaration::LocalServer)).unwrap();

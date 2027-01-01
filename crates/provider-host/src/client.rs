@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use cfa4_ai_runtime_api::*;
-use cfa4_provider::EndpointClass;
+use cfa4_provider::{ConsentSet, Delivery, EndpointClass, EndpointSet, FallbackChain, Retry};
 use cfa4_runtime_supervisor::{ChildSpec, ManagedChild};
 use tokio_util::sync::CancellationToken;
 
@@ -106,6 +106,7 @@ impl ProviderHost {
         request: &Request,
         stop: &dyn Fn() -> Result<(), RuntimeError>,
         on_event: &mut dyn FnMut(Event) -> Result<Option<T>, RuntimeError>,
+        on_delivery: &mut dyn FnMut(Option<Delivery>),
     ) -> Result<T, RuntimeError> {
         let stream = UnixStream::connect(&self.socket).map_err(gone)?;
         stream.set_read_timeout(Some(TICK)).map_err(gone)?;
@@ -126,7 +127,10 @@ impl ProviderHost {
                 })
                 .map_err(|e| why.take().unwrap_or_else(|| gone(e)))?;
             match serde_json::from_slice::<Event>(&line).map_err(gone)? {
-                Event::Error { error } => return Err(error),
+                Event::Error { error, delivery } => {
+                    on_delivery(delivery);
+                    return Err(error);
+                }
                 event => {
                     if let Some(value) = on_event(event)? {
                         return Ok(value);
@@ -139,7 +143,7 @@ impl ProviderHost {
     fn ask<T>(&self, request: &Request, pick: impl Fn(Event) -> Option<T>) -> Result<T, RuntimeError> {
         let deadline = Instant::now() + Duration::from_secs(30);
         let stop = || if Instant::now() < deadline { Ok(()) } else { Err(RuntimeError::Timeout) };
-        self.call(request, &stop, &mut |e| pick(e).map(Some).ok_or_else(|| gone("unexpected answer")))
+        self.call(request, &stop, &mut |e| pick(e).map(Some).ok_or_else(|| gone("unexpected answer")), &mut |_| {})
     }
 
     /// # Errors
@@ -178,20 +182,95 @@ impl ProviderHost {
         stop: &dyn Fn() -> Result<(), RuntimeError>,
         on_text: &mut dyn FnMut(String) -> bool,
     ) -> Result<(FinishReason, InferenceUsage), RuntimeError> {
-        self.call(&Request::Chat(request), stop, &mut |event| match event {
-            Event::Delta { text } => {
-                if on_text(text) {
-                    Ok(None)
-                } else {
-                    Err(RuntimeError::Cancelled)
-                }
-            }
-            Event::Done { finish, input_tokens, output_tokens, elapsed_ms } => {
-                Ok(Some((finish, InferenceUsage { input_tokens, output_tokens, elapsed_ms, peak_ram_bytes: None, peak_vram_bytes: None })))
-            }
-            _ => Err(gone("unexpected answer")),
-        })
+        self.chat_once(request, stop, on_text, &mut |_| {})
     }
+
+    fn chat_once(
+        &self,
+        request: ChatRequest,
+        stop: &dyn Fn() -> Result<(), RuntimeError>,
+        on_text: &mut dyn FnMut(String) -> bool,
+        on_delivery: &mut dyn FnMut(Option<Delivery>),
+    ) -> Result<(FinishReason, InferenceUsage), RuntimeError> {
+        self.call(
+            &Request::Chat(request),
+            stop,
+            &mut |event| match event {
+                Event::Delta { text } => {
+                    if on_text(text) {
+                        Ok(None)
+                    } else {
+                        Err(RuntimeError::Cancelled)
+                    }
+                }
+                Event::Done { finish, input_tokens, output_tokens, elapsed_ms } => {
+                    Ok(Some((finish, InferenceUsage { input_tokens, output_tokens, elapsed_ms, peak_ram_bytes: None, peak_vram_bytes: None })))
+                }
+                _ => Err(gone("unexpected answer")),
+            },
+            on_delivery,
+        )
+    }
+
+    /// [`ProviderHost::chat`], then the endpoints of the user's fallback order when the request
+    /// did not run and the same data may go there. Nothing is sent again once text has arrived,
+    /// or when it is not known whether the request ran.
+    ///
+    /// # Errors
+    /// The last failure; `switches` tells which endpoints were tried.
+    pub fn chat_with_fallback(
+        &self,
+        mut request: ChatRequest,
+        policy: &FallbackPolicy<'_>,
+        stop: &dyn Fn() -> Result<(), RuntimeError>,
+        on_text: &mut dyn FnMut(String) -> bool,
+        switches: &mut Vec<Switch>,
+    ) -> Result<(FinishReason, InferenceUsage), RuntimeError> {
+        let mut tried = vec![request.endpoint.clone()];
+        loop {
+            let mut started = false;
+            let mut delivery = None;
+            let outcome = self.chat_once(
+                request.clone(),
+                stop,
+                &mut |text| {
+                    started = true;
+                    on_text(text)
+                },
+                &mut |d| delivery = d,
+            );
+            let error = match outcome {
+                Ok(done) => return Ok(done),
+                Err(error) => error,
+            };
+            if started || matches!(error, RuntimeError::Cancelled | RuntimeError::Timeout) {
+                return Err(error);
+            }
+            let retry = Retry { delivery: delivery.unwrap_or(Delivery::Unknown), project: request.project.as_ref(), origins: &request.origins, tried: &tried };
+            let Some(next) = policy.chain.next(&retry, policy.endpoints, policy.consents) else { return Err(error) };
+            switches.push(Switch { from: request.endpoint.clone(), to: next.endpoint.clone(), model: next.model.clone(), reason: error.to_string() });
+            tried.push(next.endpoint.clone());
+            request.endpoint = next.endpoint.clone();
+            request.model = next.model.clone();
+        }
+    }
+}
+
+/// The user's fallback order and what may go where.
+#[derive(Debug, Clone, Copy)]
+pub struct FallbackPolicy<'a> {
+    pub chain: &'a FallbackChain,
+    pub endpoints: &'a EndpointSet,
+    pub consents: &'a ConsentSet,
+}
+
+/// One change of endpoint, to be shown and audited.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Switch {
+    pub from: String,
+    pub to: String,
+    pub model: String,
+    pub reason: String,
 }
 
 struct Inner {
@@ -294,6 +373,8 @@ impl ProviderRuntime {
             stop: request.options.stop_sequences.clone(),
             stream,
             timeout_ms: request.deadline_ms,
+            project: None,
+            origins: Vec::new(),
         };
         let stop = Arc::new(AtomicBool::new(false));
         let mut jobs = self.jobs.lock().unwrap_or_else(PoisonError::into_inner);
