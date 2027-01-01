@@ -57,3 +57,18 @@ class TorchBackend:
     def is_oom(self, exc: BaseException) -> bool:
         oom = getattr(self._t.cuda, "OutOfMemoryError", None)
         return oom is not None and isinstance(exc, oom)
+
+    def run_stems(self, request: Any, job_dir: str, cancel: Any, progress: Any) -> dict[str, Any]:
+        from .stem_engine import separate  # noqa: PLC0415 - torchaudio only for stem jobs
+
+        try:
+            outputs = separate(request, job_dir, cancel, progress)
+        finally:
+            if request.device.startswith("cuda:"):
+                self._t.cuda.empty_cache()
+        return {
+            "jobId": request.job_id,
+            "device": request.device,
+            "runtimeVersion": f"torch-{self._t.__version__}",
+            "outputs": outputs,
+        }
