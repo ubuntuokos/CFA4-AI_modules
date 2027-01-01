@@ -11,6 +11,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 mod log;
+mod summary;
 pub use log::{
     CtxBackend, DEFAULT_RETENTION_DAYS, Level, LogEntry, LogError, MAX_BODY, MAX_HITS, MAX_REDACT_INPUT, MAX_RETENTION_DAYS, MAX_TITLE, MEMORY_CAPACITY,
     MemoryCtxLog, Query, RefKind, Reference, Source, Stats, fold, redact, uuid_v7,
@@ -34,10 +35,6 @@ pub const MAX_ENTRIES: usize = 256;
 /// Most bytes one page read returns.
 pub const MAX_PAGE: usize = 1 << 20;
 
-const DIGEST_DEPTH: usize = 3;
-const DIGEST_KEYS: usize = 24;
-const DIGEST_ITEMS: usize = 2;
-const DIGEST_STR: usize = 80;
 /// Head and tail kept of an error or plain-text output.
 const EDGE: usize = 1024;
 
@@ -239,8 +236,27 @@ pub fn apply(budget: Budget, store: &mut MemoryCtxStore, is_error: bool, text: &
         }
         None => json!({"bytes": text.len(), "kind": kind_name(kind), "stored": false, "note": "too large to keep; only this digest is available"}),
     };
+    let fits = |preview: &Value| json!({"digest": head, "preview": preview}).to_string().len() <= budget.bytes();
     let body = match kind {
-        Kind::Json => serde_json::from_str::<Value>(text).map(|v| shape(&v, DIGEST_DEPTH)).unwrap_or(Value::Null),
+        // the most detailed skeleton that still fits: every key of the top levels, the counts left out
+        Kind::Json => match serde_json::from_str::<Value>(text) {
+            Ok(v) => summary::skeletons(&v).find(|s| fits(s)).unwrap_or_else(|| summary::stub(Some(&v))),
+            Err(_) => Value::Null,
+        },
+        // a log: head, tail and every error, panic, failure and exit-code line
+        Kind::Text | Kind::Error if text.lines().nth(1).is_some() => {
+            let mut avail = budget.bytes();
+            let mut found = None;
+            for _ in 0..16 {
+                let ex = Value::String(summary::text_excerpt(text, avail));
+                if fits(&ex) {
+                    found = Some(ex);
+                    break;
+                }
+                avail = avail * 3 / 4;
+            }
+            found.unwrap_or_else(|| edges(text, budget.bytes()))
+        }
         Kind::Text | Kind::Error => edges(text, budget.bytes()),
     };
     let mut out = json!({"digest": head, "preview": body}).to_string();
@@ -277,39 +293,6 @@ fn edges(text: &str, budget: usize) -> Value {
     json!({"head": head, "tail": text.get(tail_start..).unwrap_or(""), "omittedBytes": tail_start.saturating_sub(head.len())})
 }
 
-/// Bounded description of a JSON value: types, lengths, a few keys and items.
-fn shape(v: &Value, depth: usize) -> Value {
-    match v {
-        Value::Null | Value::Bool(_) | Value::Number(_) => v.clone(),
-        Value::String(s) => {
-            if s.len() <= DIGEST_STR {
-                v.clone()
-            } else {
-                json!(format!("{}… ({} bytes)", clip(s, DIGEST_STR), s.len()))
-            }
-        }
-        Value::Array(a) => {
-            if depth == 0 {
-                return json!(format!("[{} items]", a.len()));
-            }
-            json!({"items": a.len(), "first": a.iter().take(DIGEST_ITEMS).map(|x| shape(x, depth - 1)).collect::<Vec<_>>()})
-        }
-        Value::Object(o) => {
-            if depth == 0 {
-                return json!(format!("{{{} keys}}", o.len()));
-            }
-            let mut m = Map::new();
-            for (k, x) in o.iter().take(DIGEST_KEYS) {
-                m.insert(clip(k, DIGEST_STR).to_string(), shape(x, depth - 1));
-            }
-            if o.len() > DIGEST_KEYS {
-                m.insert("…".into(), json!(format!("{} more keys", o.len() - DIGEST_KEYS)));
-            }
-            Value::Object(m)
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,7 +319,7 @@ mod tests {
         let Outcome::Digest { text: d, stored } = apply(b, &mut s, false, &text) else { panic!("expected digest") };
         assert!(d.len() <= 2000 && d.len() < text.len() / 10, "{} vs {}", d.len(), text.len());
         let r = stored.unwrap();
-        assert!(d.contains(&r.uri()) && d.contains("\"items\":500"));
+        assert!(d.contains(&r.uri()) && d.contains("more items (of 500)"), "{d}");
         let page = s.get(&r, 0, usize::MAX).unwrap();
         assert_eq!(page.text.len(), page.total.min(MAX_PAGE));
     }
@@ -434,6 +417,33 @@ mod tests {
         for t in [deep, wide, "{\"unterminated".repeat(1000), "é".repeat(5000)] {
             if let Outcome::Digest { text, .. } = apply(Budget::new(1500).unwrap(), &mut s, false, &t) {
                 assert!(text.len() <= 1500);
+            }
+        }
+    }
+
+    #[test]
+    fn a_multi_line_log_keeps_its_error_lines() {
+        let mut s = MemoryCtxStore::new(1 << 20);
+        let mut lines: Vec<String> = (0..5000).map(|i| format!("frame {i} ok")).collect();
+        lines[2500] = "thread 'render' panicked at src/x.rs:1".into();
+        lines[3100] = "ERROR: export failed".into();
+        lines.push("exit code: 3".into());
+        let Outcome::Digest { text: d, .. } = apply(Budget::new(2000).unwrap(), &mut s, false, &lines.join("\n")) else { panic!("expected digest") };
+        assert!(d.len() <= 2000, "{}", d.len());
+        for must in ["panicked", "export failed", "exit code: 3", "frame 0 ok"] {
+            assert!(d.contains(must), "{must} missing in {d}");
+        }
+    }
+
+    proptest::proptest! {
+        /// Whatever the text: it passes unchanged within the budget, or the digest fits the budget.
+        #[test]
+        fn any_text_fits_or_passes(text in "\\PC{0,6000}", is_error in proptest::bool::ANY) {
+            let mut s = MemoryCtxStore::new(1 << 20);
+            let b = Budget::new(MIN_BUDGET).unwrap();
+            match apply(b, &mut s, is_error, &text) {
+                Outcome::Pass => proptest::prop_assert!(text.len() <= MIN_BUDGET),
+                Outcome::Digest { text: d, .. } => proptest::prop_assert!(d.len() <= MIN_BUDGET),
             }
         }
     }
