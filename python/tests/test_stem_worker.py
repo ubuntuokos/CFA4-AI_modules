@@ -171,7 +171,7 @@ def engine() -> Any:
 
 
 def model_file(torch: Any, module: Any, path: Path) -> dict[str, str]:
-    from safetensors.torch import save_file
+    save_file = importlib.import_module("safetensors.torch").save_file
 
     with torch.no_grad():
         for tensor in module.parameters():
