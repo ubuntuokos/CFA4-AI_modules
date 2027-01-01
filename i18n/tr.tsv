@@ -5462,3 +5462,10 @@ skills.install	Removed the skill {name} from {target}.	{name} skill {target} kon
 	Dialogue style	Diyalog tarzı
 	Historical background	Tarihî arka plan
 	Environment	Çevre
+	Adapter of: {model}	Şunun adaptörü: {model}
+	Converted from: {model}	Şundan dönüştürüldü: {model}
+	Merged from: {model}	Şundan birleştirildi: {model}
+	Quantized from: {model}	Şundan nicemlendi: {model}
+	Adapters: {names}	Adaptörler: {names}
+	Attach to base model	Temel modele bağla
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Boyutlar temel modelle uyuşuyor. Bu, adaptörün o modelle eğitildiğini kanıtlamaz.

@@ -5473,3 +5473,10 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Dialogue style	台詞のスタイル
 	Historical background	歴史的背景
 	Environment	環境
+	Adapter of: {model}	アダプターの対象: {model}
+	Converted from: {model}	変換元: {model}
+	Merged from: {model}	マージ元: {model}
+	Quantized from: {model}	量子化元: {model}
+	Adapters: {names}	アダプター: {names}
+	Attach to base model	ベースモデルに関連付ける
+	The sizes match the base model. This does not prove that the adapter was trained on it.	サイズはベースモデルと一致します。ただし、アダプターがそのモデルで学習されたことの証明にはなりません。

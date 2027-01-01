@@ -5461,3 +5461,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Dialogue style	Dialoogstijl
 	Historical background	Historische achtergrond
 	Environment	Omgeving
+	Adapter of: {model}	Adapter van: {model}
+	Converted from: {model}	Geconverteerd uit: {model}
+	Merged from: {model}	Samengevoegd uit: {model}
+	Quantized from: {model}	Gekwantiseerd uit: {model}
+	Adapters: {names}	Adapters: {names}
+	Attach to base model	Aan basismodel koppelen
+	The sizes match the base model. This does not prove that the adapter was trained on it.	De afmetingen passen bij het basismodel. Dit bewijst niet dat de adapter daarop is getraind.

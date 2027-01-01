@@ -5463,3 +5463,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Dialogue style	Dialoogistiil
 	Historical background	Ajalooline taust
 	Environment	Keskkond
+	Adapter of: {model}	Adapter mudelile: {model}
+	Converted from: {model}	Teisendatud mudelist: {model}
+	Merged from: {model}	Liidetud mudelist: {model}
+	Quantized from: {model}	Kvantiseeritud mudelist: {model}
+	Adapters: {names}	Adapterid: {names}
+	Attach to base model	Seo baasmudeliga
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Mõõtmed sobivad baasmudeliga. See ei tõesta, et adapter on selle peal treenitud.

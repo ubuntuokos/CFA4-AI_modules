@@ -71,6 +71,20 @@ pub struct InstalledModel {
     pub files: Vec<InstalledFile>,
 }
 
+/// One row of what a model was made from (`ai.model_lineage`). The parent may be gone by now.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelLink {
+    pub parent_key: String,
+    /// The parent's package id (the manifest digest, or the single file's hash).
+    pub parent_package: Option<String>,
+    /// `adapter_of`, `converted_from`, `merged_from` or `quantized_from`.
+    pub relation: String,
+    pub tool: String,
+    pub tool_version: String,
+    pub params: Value,
+}
+
 /// One state change of a model (`ai.model_event`, append-only).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -133,6 +147,18 @@ pub trait ModelJournal: Send + Sync {
     fn copied(&self, _sha256: &str, _root: &str) {}
     /// The model `key` was made from the file `source_sha256` by the converter.
     fn converted(&self, _key: &str, _source_sha256: &str, _tool_version: &str) {}
+    /// The user chose the base model of the adapter `key`.
+    fn attach(&self, _key: &str, _link: &ModelLink) -> std::result::Result<(), String> {
+        Err("this model journal cannot record what a model was made from".to_owned())
+    }
+    /// What the model `key` was made from, oldest first.
+    fn lineage(&self, _key: &str) -> std::result::Result<Vec<ModelLink>, String> {
+        Err("this model journal cannot read what a model was made from".to_owned())
+    }
+    /// The keys of the adapters recorded for the base model `key`.
+    fn adapters_of(&self, _key: &str) -> std::result::Result<Vec<String>, String> {
+        Err("this model journal cannot list adapters".to_owned())
+    }
     /// The model `key` was deleted from the store at `root`, together with these files.
     fn removed(&self, _key: &str, _deleted: &[String], _root: &str) {}
     /// The models the database records (not the removed ones).

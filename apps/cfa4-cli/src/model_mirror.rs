@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use cfa4_ai_models::{Acceptance, Behaviour, BehaviourLabel, ClaimSource, ModelId, ModelRecord, ModelState, Scope};
 use cfa4_ai_store::{AiStore, Artifact, ModelLicense, NewModel};
-use cfa4_engine::models::{FileDetail, InstalledFile, InstalledModel, ModelCheck, ModelEventRow, ModelJournal, SavedAcceptance, SavedModels};
+use cfa4_engine::models::{FileDetail, InstalledFile, InstalledModel, ModelCheck, ModelEventRow, ModelJournal, ModelLink, SavedAcceptance, SavedModels};
 use cfa4_engine::models_behaviour::SavedBehaviour;
 use cfa4_store::{Store, StoreConfig};
 
@@ -27,6 +27,9 @@ enum Change {
     Copied(String, String),
     Removed(String, Vec<String>, String),
     Converted(String, String, String),
+    Attached(String, ModelLink),
+    Lineage(String, Sender<Result<Vec<ModelLink>, String>>),
+    AdaptersOf(String, Sender<Result<Vec<String>, String>>),
     List(Sender<Result<Vec<InstalledModel>, String>>),
     ForCapability(String, Sender<Result<Vec<InstalledModel>, String>>),
     Events(String, Sender<Result<Vec<ModelEventRow>, String>>),
@@ -188,6 +191,37 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
             };
             ai.add_lineage(&key, &from).await.map_err(db)?;
         }
+        Change::Attached(key, link) => {
+            let from = cfa4_ai_store::Lineage {
+                parent_key: link.parent_key,
+                parent_package: link.parent_package,
+                relation: link.relation,
+                tool: link.tool,
+                tool_version: link.tool_version,
+                params: link.params,
+            };
+            if !ai.add_lineage(&key, &from).await.map_err(db)? {
+                return Err("no such model in the database".to_owned());
+            }
+        }
+        Change::Lineage(key, answer) => {
+            let rows = ai.lineage(&key).await.map_err(|e| e.to_string()).map(|v| {
+                v.into_iter()
+                    .map(|l| ModelLink {
+                        parent_key: l.parent_key,
+                        parent_package: l.parent_package,
+                        relation: l.relation,
+                        tool: l.tool,
+                        tool_version: l.tool_version,
+                        params: l.params,
+                    })
+                    .collect()
+            });
+            let _ = answer.send(rows);
+        }
+        Change::AdaptersOf(key, answer) => {
+            let _ = answer.send(ai.adapters_of(&key).await.map_err(|e| e.to_string()));
+        }
         Change::List(answer) => {
             let _ = answer.send(list_models(ai).await);
         }
@@ -309,6 +343,24 @@ impl ModelJournal for ModelMirror {
     }
     fn labelled(&self, model: &str, revision: &str, label: &BehaviourLabel) {
         self.write(Change::Labelled(model.to_owned(), revision.to_owned(), label.clone()));
+    }
+
+    fn attach(&self, key: &str, link: &ModelLink) -> Result<(), String> {
+        let (reply_tx, reply_rx) = channel();
+        self.tx.send((Change::Attached(key.to_owned(), link.clone()), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
+        reply_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
+    }
+    fn lineage(&self, key: &str) -> Result<Vec<ModelLink>, String> {
+        let (answer_tx, answer_rx) = channel();
+        let (reply_tx, _reply_rx) = channel();
+        self.tx.send((Change::Lineage(key.to_owned(), answer_tx), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
+        answer_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
+    }
+    fn adapters_of(&self, key: &str) -> Result<Vec<String>, String> {
+        let (answer_tx, answer_rx) = channel();
+        let (reply_tx, _reply_rx) = channel();
+        self.tx.send((Change::AdaptersOf(key.to_owned(), answer_tx), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
+        answer_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
     }
 
     fn converted(&self, key: &str, source_sha256: &str, tool_version: &str) {

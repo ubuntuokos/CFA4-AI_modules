@@ -5463,3 +5463,10 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Dialogue style	Stil dijaloga
 	Historical background	Povijesna pozadina
 	Environment	Okruženje
+	Adapter of: {model}	Adapter za: {model}
+	Converted from: {model}	Pretvoreno iz: {model}
+	Merged from: {model}	Spojeno iz: {model}
+	Quantized from: {model}	Kvantizirano iz: {model}
+	Adapters: {names}	Adapteri: {names}
+	Attach to base model	Poveži s osnovnim modelom
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Veličine odgovaraju osnovnom modelu. To ne dokazuje da je adapter treniran na njemu.

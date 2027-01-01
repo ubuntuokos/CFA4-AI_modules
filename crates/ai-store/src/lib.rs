@@ -1096,7 +1096,7 @@ impl AiStore {
         Ok(true)
     }
 
-    /// Keep what a model was made from; the same parent and relation is written once. `false`:
+    /// Keep what a model was made from; the same parent and relation is one row, the latest. `false`:
     /// unknown model.
     pub async fn add_lineage(&self, key: &str, from: &Lineage) -> Result<bool, StoreError> {
         check_text("model key", key, 1, MAX_MODEL_KEY)?;
@@ -1118,12 +1118,28 @@ impl AiStore {
         client
             .execute(
                 "INSERT INTO ai.model_lineage (model_id, parent_key, parent_package, relation, tool, tool_version, params) \
-                 SELECT id, $2, $3, $4, $5, $6, $7 FROM ai.model WHERE model_key = $1 ON CONFLICT (model_id, parent_key, relation) DO NOTHING",
+                 SELECT id, $2, $3, $4, $5, $6, $7 FROM ai.model WHERE model_key = $1 ON CONFLICT (model_id, parent_key, relation) DO UPDATE SET \
+                 parent_package = EXCLUDED.parent_package, tool = EXCLUDED.tool, tool_version = EXCLUDED.tool_version, params = EXCLUDED.params, at = now()",
                 &[&key, &from.parent_key, &from.parent_package, &from.relation, &from.tool, &from.tool_version, &from.params],
             )
             .await
             .map_err(cfa4_store::ext::postgres_error)?;
         Ok(true)
+    }
+
+    /// The keys of the models recorded as adapters of `parent` (the removed ones left out).
+    pub async fn adapters_of(&self, parent: &str) -> Result<Vec<String>, StoreError> {
+        check_text("model key", parent, 1, MAX_MODEL_KEY)?;
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query(
+                "SELECT m.model_key FROM ai.model_lineage l JOIN ai.model m ON m.id = l.model_id \
+                 WHERE l.parent_key = $1 AND l.relation = 'adapter_of' AND m.state <> 'removed' ORDER BY m.model_key LIMIT $2",
+                &[&parent, &MAX_ROWS],
+            )
+            .await
+            .map_err(cfa4_store::ext::postgres_error)?;
+        rows.iter().map(|r| r.try_get(0).map_err(cfa4_store::ext::postgres_error)).collect()
     }
 
     /// What a model was made from, oldest first (at most 1000).

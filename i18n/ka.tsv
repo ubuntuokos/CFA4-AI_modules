@@ -5464,3 +5464,10 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Dialogue style	დიალოგის სტილი
 	Historical background	ისტორიული ფონი
 	Environment	გარემო
+	Adapter of: {model}	ადაპტერი მოდელისთვის: {model}
+	Converted from: {model}	გარდაქმნილია მოდელიდან: {model}
+	Merged from: {model}	შერწყმულია მოდელიდან: {model}
+	Quantized from: {model}	კვანტიზებულია მოდელიდან: {model}
+	Adapters: {names}	ადაპტერები: {names}
+	Attach to base model	საბაზო მოდელთან მიბმა
+	The sizes match the base model. This does not prove that the adapter was trained on it.	ზომები ემთხვევა საბაზო მოდელს. ეს არ ამტკიცებს, რომ ადაპტერი მასზეა გაწვრთნილი.

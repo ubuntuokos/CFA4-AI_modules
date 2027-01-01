@@ -5463,3 +5463,10 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Dialogue style	Ύφος διαλόγου
 	Historical background	Ιστορικό υπόβαθρο
 	Environment	Περιβάλλον
+	Adapter of: {model}	Προσαρμογέας του: {model}
+	Converted from: {model}	Μετατράπηκε από: {model}
+	Merged from: {model}	Συγχωνεύτηκε από: {model}
+	Quantized from: {model}	Κβαντίστηκε από: {model}
+	Adapters: {names}	Προσαρμογείς: {names}
+	Attach to base model	Σύνδεση με βασικό μοντέλο
+	The sizes match the base model. This does not prove that the adapter was trained on it.	Τα μεγέθη ταιριάζουν με το βασικό μοντέλο. Αυτό δεν αποδεικνύει ότι ο προσαρμογέας εκπαιδεύτηκε σε αυτό.
