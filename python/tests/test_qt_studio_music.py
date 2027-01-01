@@ -143,3 +143,20 @@ def test_generated_music_becomes_a_new_version(
     wait(app, panel)
     assert panel.label.text() == "AI" and panel.assets.count() == 1
     assert panel.assets.item(0).text() == "generated-1.wav"
+
+
+def test_a_stem_is_kept_apart_and_exported_on_its_own(app: QApplication, tmp_path: Path) -> None:
+    host = Host()
+    panel = MusicPanel(host)
+    panel.create_project(tmp_path / "sav", "Sáv", "imported_recording")
+    wait(app, panel)
+    source = tmp_path / "dob.wav"
+    source.write_bytes(b"RIFF stem")
+    panel.import_file(source, "stem")
+    wait(app, panel)
+    assert panel.assets.item(0).toolTip() == "Stem"
+    panel.assets.setCurrentRow(0)
+    panel.export_file(tmp_path / "ki.wav")
+    wait(app, panel)
+    assert (tmp_path / "ki.wav").read_bytes() == b"RIFF stem"
+    assert not host.errors
