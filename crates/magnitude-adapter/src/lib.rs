@@ -5,6 +5,12 @@
 //! ([`MagnitudeRuntime::with_registry`]): they are an admission gate, not a weights warm-up
 //! (Blocked on a real GGUF). Without a registry they return `AdapterIncompatible`.
 //!
+//! Project scope (plan 10.4, K-20, AC-18): with [`MagnitudeRuntime::with_project_scope`] the runtime
+//! serves one project at a time. [`MagnitudeRuntime::switch_project`] cancels the jobs in flight,
+//! drops the model admissions and stops the service process, so the prefix/KV cache inside the
+//! service cannot outlive the project; the next `start` is a new process with a new token and a
+//! data/cache directory of its own for that project. Verified against a fake service only.
+//!
 //! No upstream type leaves this crate; the service is reached only through the supervisor's
 //! loopback origin and private token.
 
@@ -196,12 +202,46 @@ struct Inner {
     state: RuntimeState,
     service: Option<RunningService>,
     version: Option<RuntimeVersion>,
+    /// Project scope on: a project must be bound before the service may start.
+    scoped: bool,
+    project: Option<String>,
+}
+
+/// Longest project id (bytes); the id names the project's private data directory.
+const MAX_PROJECT_ID_BYTES: usize = 64;
+
+/// What [`MagnitudeRuntime::switch_project`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectSwitch {
+    /// The project that was bound before (`None` if none was).
+    pub previous: Option<String>,
+    /// A running service process was stopped. The caller starts a new one with `start`.
+    pub stopped_instance: bool,
+}
+
+fn validate_project_id(id: &str) -> Result<(), RuntimeError> {
+    if id.is_empty() || id.len() > MAX_PROJECT_ID_BYTES || id.chars().any(char::is_control) {
+        return Err(RuntimeError::InvalidRequest(format!("project id must be 1..={MAX_PROJECT_ID_BYTES} bytes without control characters")));
+    }
+    Ok(())
+}
+
+/// The project's own data directory (it becomes the service `HOME`; the cache lives below it).
+/// Hex-encoded, so no id can name a path outside `projects/` or collide with another id.
+fn project_data_dir(base: &std::path::Path, project: &str) -> PathBuf {
+    let hex: String = project.bytes().map(|b| format!("{b:02x}")).collect();
+    base.join("projects").join(format!("p-{hex}"))
 }
 
 impl MagnitudeRuntime {
     pub fn new(install: MagnitudeInstall) -> Self {
         let state = if install.binary().is_some_and(|b| b.is_file()) { RuntimeState::Disabled } else { RuntimeState::NotInstalled };
-        Self { install, inner: Arc::new(Mutex::new(Inner { state, service: None, version: None })), jobs: Arc::new(Mutex::new(HashMap::new())), gate: None }
+        Self {
+            install,
+            inner: Arc::new(Mutex::new(Inner { state, service: None, version: None, scoped: false, project: None })),
+            jobs: Arc::new(Mutex::new(HashMap::new())),
+            gate: None,
+        }
     }
 
     /// Same runtime with the model gate on: `load_model` admits only models the registry says are
@@ -210,6 +250,61 @@ impl MagnitudeRuntime {
     pub fn with_registry(mut self, registry: Arc<dyn ModelRegistry>) -> Self {
         self.gate = Some(Arc::new(gate::Gate::new(registry)));
         self
+    }
+
+    /// Turns the project scope on (plan 10.4 / AC-18): `start` then needs a project bound with
+    /// [`switch_project`](Self::switch_project), and the service gets that project's own data and
+    /// cache directory. Off by default, so existing callers are unchanged.
+    #[must_use]
+    pub fn with_project_scope(self) -> Self {
+        Self::lock(&self.inner).scoped = true;
+        self
+    }
+
+    /// The bound project, if any.
+    pub fn current_project(&self) -> Option<String> {
+        Self::lock(&self.inner).project.clone()
+    }
+
+    /// Binds `project`. Switching to another project cancels the jobs in flight, drops the model
+    /// admissions and stops the service process (its cache dies with it); binding the same project
+    /// again changes nothing. The service is **not** restarted here: the caller calls `start`
+    /// when it wants the new project's instance.
+    pub async fn switch_project(&self, project: &str) -> Result<ProjectSwitch, RuntimeError> {
+        validate_project_id(project)?;
+        let (previous, service) = {
+            let mut g = Self::lock(&self.inner);
+            if g.project.as_deref() == Some(project) {
+                return Ok(ProjectSwitch { previous: g.project.clone(), stopped_instance: false });
+            }
+            // Bind and take the service in one step, so no `start` can slip in between.
+            let previous = g.project.replace(project.to_string());
+            if matches!(g.state, RuntimeState::Ready | RuntimeState::Degraded { .. }) {
+                g.state = g.state.transition(RuntimeState::Stopping)?;
+            }
+            (previous, g.service.take())
+        };
+        for token in self.jobs.lock().unwrap_or_else(PoisonError::into_inner).values() {
+            token.cancel();
+        }
+        if let Some(g) = &self.gate {
+            g.clear();
+        }
+        let stopped_instance = service.is_some();
+        let inner = self.inner.clone();
+        tokio::task::spawn_blocking(move || {
+            if let Some(mut s) = service {
+                s.shutdown();
+            }
+            let mut g = Self::lock(&inner);
+            if matches!(g.state, RuntimeState::Stopping) {
+                g.state = g.state.transition(RuntimeState::Stopped)?;
+            }
+            Ok::<(), RuntimeError>(())
+        })
+        .await
+        .map_err(|e| RuntimeError::Internal(e.to_string()))??;
+        Ok(ProjectSwitch { previous, stopped_instance })
     }
 
     fn lock(inner: &Mutex<Inner>) -> std::sync::MutexGuard<'_, Inner> {
@@ -255,13 +350,19 @@ impl InferenceRuntime for MagnitudeRuntime {
         let install = self.install.clone();
         tokio::task::spawn_blocking(move || {
             let bin = install.binary().ok_or(RuntimeError::RuntimeUnavailable)?;
-            {
+            let data_dir = {
                 let mut g = Self::lock(&inner);
+                let data_dir = match (g.scoped, g.project.as_deref()) {
+                    (true, Some(p)) => project_data_dir(&install.data_dir, p),
+                    (true, None) => return Err(RuntimeError::InvalidRequest("project scope is on but no project is bound (call switch_project first)".into())),
+                    (false, _) => install.data_dir.clone(),
+                };
                 g.state = g.state.transition(RuntimeState::Starting)?;
-            }
+                data_dir
+            };
             let cfg = SupervisorConfig {
                 installation: install.installation.clone(),
-                data_dir: install.data_dir.clone(),
+                data_dir,
                 instance_id: "cfa4".into(),
                 startup_timeout: config.startup_timeout,
                 shutdown_timeout: config.shutdown_timeout,
