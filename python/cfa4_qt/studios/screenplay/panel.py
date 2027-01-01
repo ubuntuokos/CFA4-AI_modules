@@ -341,7 +341,8 @@ class ScreenplayPanel(QWidget):
 
     def _update_buttons(self) -> None:
         loaded = self.doc is not None
-        settled = loaded and not self.dirty and not self.development.dirty
+        stored = loaded and self.head > 0  # revisions exist
+        settled = stored and not self.dirty and not self.development.dirty
         self.editor.setEnabled(loaded)
         self.save_button.setEnabled(self.dirty)
         self.branch_button.setEnabled(settled)
@@ -349,7 +350,7 @@ class ScreenplayPanel(QWidget):
         self.settings_button.setEnabled(settled)
         self.history_button.setEnabled(settled)
         self.scenes.set_movable(settled)
-        self.development.set_allowed(loaded, loaded and not self.dirty)
+        self.development.set_allowed(stored, stored and not self.dirty)
 
     def _show(self, message: str, error: bool = False) -> None:
         self.status.setText(message)
@@ -480,7 +481,7 @@ class ScreenplayPanel(QWidget):
         """Load the head of ``branch`` (default: ``main``, else the first one)."""
         self._generation += 1
         self.story, self.branch, self.doc = story, "", None
-        self._saved_text = ""
+        self.head, self._saved_text = 0, ""
         self.editor.clear()
         self.branches.clear()
         for tab in self.entities.values():
@@ -493,6 +494,7 @@ class ScreenplayPanel(QWidget):
         def branches(result: dict[str, Any]) -> None:
             names = [str(row.get("branchId", "")) for row in result.get("branches") or []]
             if not names:
+                self._start_script(story)
                 return
             self.branches.addItems(names)
             name = branch if branch in names else ("main" if "main" in names else names[0])
@@ -500,6 +502,17 @@ class ScreenplayPanel(QWidget):
             self._load(name)
 
         self._call("story.branch.list", {"storyId": story}, branches)
+
+    def _start_script(self, story: str) -> None:
+        """A screenplay that only holds the project's cast: an empty script, and the first
+        save creates its ``main`` branch."""
+
+        def empty(reply: dict[str, Any]) -> None:
+            self.branch, self.doc, self.head = "main", reply["document"], 0
+            self._update_buttons()
+            self._index()
+
+        self._convert(["new", "--story-id", story, "--profile", "FEATURE"], "", empty)
 
     def _load(self, branch: str) -> None:
         def loaded(result: dict[str, Any]) -> None:
@@ -795,13 +808,26 @@ class ScreenplayPanel(QWidget):
                 "doc": reply["document"],
                 "contentHash": reply["contentHash"],
             }
-            self._call("story.revision.save", params, saved, on_fail=done)
+            if head:
+                self._call("story.revision.save", params, saved, on_fail=done)
+                return
+
+            def created(result: dict[str, Any]) -> None:
+                saved(result)
+                self.open(self.story, branch)  # lists the new branch
+
+            del params["expectedHead"]
+            self._call("story.screenplay.create", params, created, on_fail=done)
 
         def done() -> None:
             self._saving = -1
 
-        request = json.dumps({"base": self.doc, "fountain": text})
-        self._convert(["revise"], request, revised, on_fail=done, ask=ask)
+        if head:
+            request = json.dumps({"base": self.doc, "fountain": text})
+            self._convert(["revise"], request, revised, on_fail=done, ask=ask)
+        else:  # the first revision is an import: there is nothing to revise
+            args = ["import", "--format", "fountain", "--story-id", self.story, "--profile", "FEATURE"]
+            self._convert(args, text, revised, on_fail=done, ask=ask)
 
     def new_branch(self) -> None:
         if self.doc is None or self.dirty:
