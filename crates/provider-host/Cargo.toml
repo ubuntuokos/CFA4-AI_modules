@@ -16,11 +16,17 @@ cfa4-runtime-supervisor = { workspace = true }
 cfa4-sandbox = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
+zeroize = "1.9.0"
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12", "prefer-post-quantum"] }
+rustls-native-certs = "0.8.4"
 async-trait = "0.1.92"
 tokio = { version = "1.54.1", features = ["sync", "rt"] }
 tokio-util = { version = "0.7.19", default-features = false }
 
 [dev-dependencies]
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time"] }
 
 [[bin]]

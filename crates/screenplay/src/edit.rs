@@ -44,8 +44,9 @@ pub fn revise(base: &Document, text: &Document) -> Result<Document> {
                 heading: scene.heading.clone(),
                 number: scene.number.clone(),
                 elements: scene.elements.iter().map(&mut keep).collect(),
-                // the text has no scene cards: keep the one of the same scene
+                // the text has no scene cards or shots: keep those of the same scene
                 card: old.map(|old| old.card.clone()).unwrap_or_default(),
+                shots: old.map(|old| old.shots.clone()).unwrap_or_default(),
             }
         })
         .collect();
@@ -187,6 +188,9 @@ pub fn set_card(doc: &Document, scene_id: &str, card: SceneCard) -> Result<Docum
 pub(crate) fn report_card_loss(doc: &Document, losses: &mut Losses) {
     if doc.scenes.iter().any(|s| !s.card.is_empty()) {
         losses.add("scene cards", "only CFA4 JSON keeps the scene function, state and comment");
+    }
+    if doc.scenes.iter().any(|s| !s.shots.is_empty()) {
+        losses.add("storyboard", "only CFA4 JSON keeps the shots and frames");
     }
 }
 

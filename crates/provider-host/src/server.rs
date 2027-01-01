@@ -11,11 +11,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use cfa4_ai_runtime_api::RuntimeError;
-use cfa4_provider::{EndpointSet, KNOWN_SERVERS, LocalAddress, Loopback};
+use cfa4_provider::{Address, Consent, ConsentSet, Delivery, EndpointSet, KNOWN_SERVERS, LocalAddress, Loopback};
 use cfa4_sandbox::{Context, ProcessKind, Profile};
 use serde::{Deserialize, Serialize};
 
-use crate::upstream::{self, PROBE_TIMEOUT, Watch};
+use crate::keys::{KeySource, NoKeys};
+use crate::tls::{Resolver, Roots};
+use crate::upstream::{self, PROBE_TIMEOUT, Upstream, Watch};
 use crate::wire::{DiscoveredServer, EndpointInfo, Event, Lines, MAX_REQUEST, Request, write_line};
 
 /// Most requests served at once.
@@ -36,19 +38,39 @@ pub struct HostConfig {
     /// Chat requests at once per endpoint (1..=8).
     #[serde(default = "default_parallel")]
     pub parallel_per_endpoint: usize,
+    /// The consents in force (`human_only` in the engine).
+    #[serde(default)]
+    pub consents: Vec<Consent>,
+    /// This host may leave the computer. Off: providers reached over HTTPS are refused and the
+    /// sandbox allows loopback only.
+    #[serde(default)]
+    pub external: bool,
 }
 
 impl Default for HostConfig {
     fn default() -> Self {
-        Self { endpoints: EndpointSet::default(), parallel_per_endpoint: default_parallel() }
+        Self { endpoints: EndpointSet::default(), parallel_per_endpoint: default_parallel(), consents: Vec::new(), external: false }
     }
 }
 
 impl HostConfig {
-    /// The TCP ports the host needs: its endpoints and the discovery ports.
+    /// The TCP ports on this computer: its endpoints and the discovery ports.
     #[must_use]
     pub fn ports(&self) -> Vec<u16> {
-        let mut ports: Vec<u16> = self.endpoints.all().iter().map(|e| e.address.port).chain(KNOWN_SERVERS.iter().map(|s| s.port)).collect();
+        let local = self.endpoints.all().iter().filter(|e| matches!(e.address, Address::Local(_))).map(|e| e.address.port());
+        let mut ports: Vec<u16> = local.chain(KNOWN_SERVERS.iter().map(|s| s.port)).collect();
+        ports.sort_unstable();
+        ports.dedup();
+        ports
+    }
+
+    /// The TCP ports outside the computer; empty unless `external`.
+    #[must_use]
+    pub fn external_ports(&self) -> Vec<u16> {
+        if !self.external {
+            return Vec::new();
+        }
+        let mut ports: Vec<u16> = self.endpoints.all().iter().filter(|e| matches!(e.address, Address::Https(_))).map(|e| e.address.port()).collect();
         ports.sort_unstable();
         ports.dedup();
         ports
@@ -58,12 +80,33 @@ impl HostConfig {
 /// The sandbox profile of the host: its socket directory and its ports, nothing of the user's.
 #[must_use]
 pub fn host_profile(config: &HostConfig, socket_dir: PathBuf, program_dir: Option<PathBuf>) -> Profile {
-    let context = Context { app_dirs: program_dir.into_iter().collect(), runtime_dir: Some(socket_dir), loopback_ports: config.ports(), ..Context::default() };
+    let context = Context {
+        app_dirs: program_dir.into_iter().collect(),
+        runtime_dir: Some(socket_dir),
+        loopback_ports: config.ports(),
+        fetch_ports: config.external_ports(),
+        ..Context::default()
+    };
     Profile::for_process(ProcessKind::ProviderHost, &context)
+}
+
+/// What a host is given besides its configuration.
+pub struct HostOptions {
+    pub keys: Arc<dyn KeySource>,
+    pub roots: Roots,
+    pub resolver: Resolver,
+}
+
+impl Default for HostOptions {
+    fn default() -> Self {
+        Self { keys: Arc::new(NoKeys), roots: Roots::System, resolver: Resolver::System }
+    }
 }
 
 struct State {
     config: HostConfig,
+    consents: ConsentSet,
+    options: HostOptions,
     busy: Mutex<BTreeMap<String, usize>>,
     connections: AtomicUsize,
 }
@@ -106,7 +149,7 @@ fn closed(stream: &UnixStream) -> bool {
     }
 }
 
-fn discover() -> Vec<DiscoveredServer> {
+fn discover(upstream: &Upstream<'_>) -> Vec<DiscoveredServer> {
     let found = thread::scope(|scope| {
         let probes: Vec<_> = KNOWN_SERVERS
             .iter()
@@ -114,7 +157,7 @@ fn discover() -> Vec<DiscoveredServer> {
                 scope.spawn(move || {
                     let address = LocalAddress { host: Loopback::V4, port: known.port };
                     let watch = Watch { deadline: Instant::now() + PROBE_TIMEOUT, cancelled: &|| false };
-                    let (health, models) = upstream::probe(address, &watch);
+                    let (health, models) = upstream.probe_local(address, &watch);
                     DiscoveredServer { address, usual_name: known.name.to_owned(), health, models }
                 })
             })
@@ -124,36 +167,53 @@ fn discover() -> Vec<DiscoveredServer> {
     found.into_iter().filter(|s| s.health != crate::wire::Health::Unreachable).collect()
 }
 
-fn answer(state: &State, request: Request, stream: &UnixStream) -> Result<Event, RuntimeError> {
+fn answer(state: &State, request: Request, stream: &UnixStream) -> Event {
     let gone = || closed(stream);
     let watch = |timeout| Watch { deadline: Instant::now() + timeout, cancelled: &gone };
     let endpoints = &state.config.endpoints;
-    Ok(match request {
+    let upstream = Upstream {
+        keys: state.options.keys.as_ref(),
+        roots: &state.options.roots,
+        resolver: &state.options.resolver,
+        external: state.config.external,
+        consents: &state.consents,
+    };
+    let failed = |error| Event::Error { error, delivery: None };
+    match request {
         Request::Endpoints => Event::Endpoints {
             endpoints: endpoints
                 .all()
                 .iter()
-                .map(|e| EndpointInfo { id: e.id.clone(), display_name: e.display_name.clone(), address: e.address, declaration: e.declaration })
+                .map(|e| EndpointInfo { id: e.id.clone(), display_name: e.display_name.clone(), address: e.address.clone(), declaration: e.declaration })
                 .collect(),
         },
-        Request::Health { endpoint } => {
-            let e = endpoints.get(&endpoint).map_err(upstream::refused)?;
-            Event::Health { health: upstream::probe(e.address, &watch(PROBE_TIMEOUT)).0 }
-        }
-        Request::Models { endpoint } => {
-            let e = endpoints.get(&endpoint).map_err(upstream::refused)?;
-            Event::Models { models: upstream::models(e, &watch(PROBE_TIMEOUT))? }
-        }
-        Request::Discover => Event::Discovered { servers: discover() },
+        Request::Health { endpoint } => match endpoints.get(&endpoint) {
+            Ok(e) => Event::Health { health: upstream.probe(e, &watch(PROBE_TIMEOUT)).0 },
+            Err(e) => failed(upstream::refused(e)),
+        },
+        Request::Models { endpoint } => match endpoints.get(&endpoint).map_err(upstream::refused).and_then(|e| upstream.models(e, &watch(PROBE_TIMEOUT))) {
+            Ok(models) => Event::Models { models },
+            Err(e) => failed(e),
+        },
+        Request::Discover => Event::Discovered { servers: discover(&upstream) },
         Request::Chat(chat) => {
-            let e = endpoints.get(&chat.endpoint).map_err(upstream::refused)?;
-            let _slot = Slot::take(state, &e.id)?;
+            let not_sent = |error| Event::Error { error, delivery: Some(Delivery::NotSent) };
+            let e = match endpoints.get(&chat.endpoint) {
+                Ok(e) => e,
+                Err(e) => return not_sent(upstream::refused(e)),
+            };
+            let _slot = match Slot::take(state, &e.id) {
+                Ok(slot) => slot,
+                Err(e) => return not_sent(e),
+            };
             let mut writer = stream;
-            upstream::chat(e, &chat, &watch(upstream::timeout_of(&chat)), &mut |text| {
-                write_line(&mut writer, &Event::Delta { text }).map_err(|_| RuntimeError::Cancelled)
-            })?
+            upstream
+                .chat(e, &chat, &watch(upstream::timeout_of(&chat)), &mut |text| {
+                    write_line(&mut writer, &Event::Delta { text }).map_err(|_| RuntimeError::Cancelled)
+                })
+                .unwrap_or_else(|f| Event::Error { error: f.error, delivery: Some(f.delivery) })
         }
-    })
+    }
 }
 
 fn handle(state: &State, stream: UnixStream) -> std::io::Result<()> {
@@ -162,8 +222,8 @@ fn handle(state: &State, stream: UnixStream) -> std::io::Result<()> {
     let deadline = Instant::now() + REQUEST_TIMEOUT;
     let line = Lines::new(&stream, MAX_REQUEST).next(&mut || Instant::now() < deadline)?;
     let event = match serde_json::from_slice::<Request>(&line) {
-        Ok(request) => answer(state, request, &stream).unwrap_or_else(|error| Event::Error { error }),
-        Err(e) => Event::Error { error: RuntimeError::InvalidRequest(format!("bad request: {e}")) },
+        Ok(request) => answer(state, request, &stream),
+        Err(e) => Event::Error { error: RuntimeError::InvalidRequest(format!("bad request: {e}")), delivery: None },
     };
     let mut writer = &stream;
     match write_line(&mut writer, &event) {
@@ -177,7 +237,19 @@ fn handle(state: &State, stream: UnixStream) -> std::io::Result<()> {
 /// # Errors
 /// The listener broke.
 pub fn serve(listener: &UnixListener, config: HostConfig) -> std::io::Result<()> {
-    let state = Arc::new(State { config, busy: Mutex::default(), connections: AtomicUsize::new(0) });
+    serve_with(listener, config, HostOptions::default())
+}
+
+/// [`serve`] with a key source and trust roots.
+///
+/// # Errors
+/// A consent is not valid, or the listener broke.
+pub fn serve_with(listener: &UnixListener, config: HostConfig, options: HostOptions) -> std::io::Result<()> {
+    let mut consents = ConsentSet::default();
+    for consent in &config.consents {
+        consents.grant(consent.clone()).map_err(|e| std::io::Error::new(ErrorKind::InvalidInput, e.to_string()))?;
+    }
+    let state = Arc::new(State { config, consents, options, busy: Mutex::default(), connections: AtomicUsize::new(0) });
     for stream in listener.incoming() {
         let stream = stream?;
         if state.connections.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {

@@ -3,8 +3,9 @@
 //! - [`CacheKey`] is the content address of one result. It extends [`JobProfile::cache_key`]
 //!   (capability, implementation, **class**, seed, canonical params, model hash, input hash) with
 //!   the model revision, the worker and protocol versions, the precision, the analysis scope and
-//!   the media declaration. A change in any one of them gives a new key (AC-20). A timestamp or a
-//!   path is **not** a part of the key and the type has no field for one.
+//!   the media declaration, and the project the job runs for (CFA4-AGENTIC-INTELLIGENCE-001 6.4: two
+//!   projects with the same input never share a result). A change in any one of them gives a new key
+//!   (AC-20). A timestamp or a path is **not** a part of the key and the type has no field for one.
 //! - [`CachePort`] is the `cache` schema of the store (the `AiJobStore` adapter, WP7); the crate
 //!   keeps no cache of its own and links no database (D-I).
 //! - [`CachingExecutor`] wraps a [`NodeExecutor`]: the same input is a hit and the worker does
@@ -19,6 +20,7 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
+use cfa4_pmem::ProjectUuid;
 use cfa4_time::Tick;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -106,6 +108,9 @@ impl MediaDecl {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct KeyExtras {
+    /// The project the job runs for (the `project_uuid` of its `.fcproj`). There is no key
+    /// without a project, so one project never reads another's result.
+    pub project_uuid: ProjectUuid,
     /// The model revision, from the manifest `[[weights]]` part (the hash is in the profile).
     pub model_revision: String,
     /// The worker's version.
@@ -150,7 +155,8 @@ impl CacheKey {
         let protocol = extras.protocol_version.to_string();
         let mut hash = Sha256::new();
         for part in [
-            "cfa4-ai-cache-v2",
+            "cfa4-ai-cache-v3",
+            extras.project_uuid.as_str(),
             base.as_str(),
             extras.model_revision.as_str(),
             extras.worker_version.as_str(),
@@ -254,8 +260,13 @@ mod tests {
         }
     }
 
+    fn project(n: u32) -> ProjectUuid {
+        ProjectUuid::parse(&format!("0197a2b4-1c2d-7abc-8def-{n:012x}")).unwrap()
+    }
+
     fn extras() -> KeyExtras {
         KeyExtras {
+            project_uuid: project(1),
             model_revision: "rev-1".into(),
             worker_version: "0.1.0".into(),
             protocol_version: 5,
@@ -294,6 +305,9 @@ mod tests {
         let mut p = profile();
         p.input_sha256 = "c".repeat(64);
         changed.push(key(&p, &extras()));
+        let mut e = extras();
+        e.project_uuid = project(2);
+        changed.push(key(&profile(), &e));
         let mut e = extras();
         e.model_revision = "rev-2".into();
         changed.push(key(&profile(), &e));
@@ -367,9 +381,9 @@ mod tests {
 
     #[test]
     fn extras_reject_unknown_fields() {
-        let text = r#"{"modelRevision":"r","workerVersion":"1","protocolVersion":5,"precision":"fp16","scope":{"scope":"generative"},"path":"/tmp/x"}"#;
+        let text = r#"{"projectUuid":"0197a2b4-1c2d-7abc-8def-000000000001","modelRevision":"r","workerVersion":"1","protocolVersion":5,"precision":"fp16","scope":{"scope":"generative"},"path":"/tmp/x"}"#;
         assert!(serde_json::from_str::<KeyExtras>(text).is_err());
-        let ok = r#"{"modelRevision":"r","workerVersion":"1","protocolVersion":5,"precision":"fp16","scope":{"scope":"generative"}}"#;
+        let ok = r#"{"projectUuid":"0197a2b4-1c2d-7abc-8def-000000000001","modelRevision":"r","workerVersion":"1","protocolVersion":5,"precision":"fp16","scope":{"scope":"generative"}}"#;
         assert!(serde_json::from_str::<KeyExtras>(ok).is_ok());
     }
 
@@ -443,6 +457,25 @@ mod tests {
         *keyer.input_sha.lock().unwrap() = "c".repeat(64);
         exec.run(&node(), &BTreeMap::new()).await.unwrap();
         assert_eq!(worker.runs.load(Ordering::SeqCst), 2, "a changed input is a miss");
+    }
+
+    // CFA4-AGENTIC-INTELLIGENCE-001 10.1 test 6: the same input in another project is a miss.
+    #[tokio::test]
+    async fn another_projects_result_is_never_a_hit() {
+        let (worker, cache, first) = (Worker::default(), Memory::default(), keyer());
+        let mut second = keyer();
+        second.extras.project_uuid = project(2);
+        CachingExecutor::new(&worker, &cache, &first).run(&node(), &BTreeMap::new()).await.unwrap();
+        CachingExecutor::new(&worker, &cache, &second).run(&node(), &BTreeMap::new()).await.unwrap();
+        assert_eq!(worker.runs.load(Ordering::SeqCst), 2);
+        assert_eq!(cache.entries.lock().unwrap().len(), 2);
+        // a key without a project, or with a false one, cannot be read at all
+        for text in [
+            r#"{"modelRevision":"r","workerVersion":"1","protocolVersion":5,"precision":"fp16","scope":{"scope":"generative"}}"#,
+            r#"{"projectUuid":"","modelRevision":"r","workerVersion":"1","protocolVersion":5,"precision":"fp16","scope":{"scope":"generative"}}"#,
+        ] {
+            assert!(serde_json::from_str::<KeyExtras>(text).is_err());
+        }
     }
 
     #[tokio::test]

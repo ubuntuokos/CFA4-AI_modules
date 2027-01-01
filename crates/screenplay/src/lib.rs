@@ -16,6 +16,8 @@ pub mod fountain;
 pub mod index;
 pub mod json;
 mod model;
+pub mod shots;
 pub mod text;
 
 pub use model::*;
+pub use shots::{Frame, Framing, Movement, Shot};
