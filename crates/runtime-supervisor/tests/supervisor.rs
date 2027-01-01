@@ -162,3 +162,53 @@ fn an_endless_stdout_line_cannot_grow_memory() {
     cfg.startup_timeout = Duration::from_secs(2);
     assert!(start(&bin, &cfg).is_err());
 }
+
+/// A service whose process (same pid: `exec`) holds one listening socket on `bind`.
+fn holding(d: &std::path::Path, bind: &str) -> PathBuf {
+    fake(
+        d,
+        &format!(
+            r#"printf 'MAGNITUDE_ICN_READY {{"type":"icn_ready","protocolVersion":1,"origin":"http://%s","instanceId":"%s","pid":%s,"apiVersion":2,"nativeBuild":"fake-build"}}\n' "$3" "$5" "$$"
+exec python3 -I -c 'import socket,sys; s=socket.socket(); s.bind(("{bind}",0)); s.listen(); sys.stdin.read()'"#
+        ),
+    )
+}
+
+fn have_python() -> bool {
+    std::process::Command::new("python3").arg("-V").output().is_ok()
+}
+
+#[test]
+fn enforce_egress_keeps_a_loopback_only_service() {
+    if !have_python() {
+        eprintln!("skipped: python3 is unavailable");
+        return;
+    }
+    let d = dir("egress-ok");
+    let mut s = start(&holding(&d, "127.0.0.1"), &config(&d)).unwrap();
+    std::thread::sleep(Duration::from_millis(500)); // let the fake bind first
+    s.enforce_egress().expect("a loopback listener is allowed");
+    assert!(s.is_alive().unwrap());
+    assert!(s.shutdown());
+}
+
+#[test]
+fn enforce_egress_kills_a_service_that_listens_on_every_interface() {
+    if !have_python() {
+        eprintln!("skipped: python3 is unavailable");
+        return;
+    }
+    let d = dir("egress-bad");
+    let mut s = start(&holding(&d, "0.0.0.0"), &config(&d)).unwrap();
+    // The fake prints its ready line before python has bound: poll for the socket to appear.
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    let err = loop {
+        match s.enforce_egress() {
+            Err(e) => break e,
+            Ok(()) if std::time::Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            Ok(()) => panic!("a wildcard bind is reachable from outside and must be refused"),
+        }
+    };
+    assert!(matches!(err, SupervisorError::EgressViolation(_)), "{err}");
+    assert!(!s.is_alive().unwrap(), "the service must be stopped");
+}

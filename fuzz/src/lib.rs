@@ -270,6 +270,19 @@ pub fn workforce_contracts(data: &[u8]) {
     }
 }
 
+/// Replies of the local Magnitude service as `cfa4-magnitude-adapter` parses them (AC-10): the first
+/// byte picks the parser (HTTP reply + chunk decoder, stream event + completion body, hardware
+/// report), the rest is the reply. No service, no network.
+pub fn magnitude_adapter_input(data: &[u8]) {
+    use cfa4_magnitude_adapter::fuzz_support as f;
+    let Some((sel, rest)) = data.split_first() else { return };
+    match sel % 3 {
+        0 => f::http_reply(rest),
+        1 => f::inference_reply(rest),
+        _ => f::hardware_report(rest),
+    }
+}
+
 /// A2UI messages of `cfa4-agent-ui`, one per line, into one surface store.
 pub fn agent_a2ui(data: &[u8]) {
     use cfa4_agent_ui::{Limits, a2ui, surface};
@@ -315,7 +328,10 @@ pub fn ai_service_request(data: &[u8]) {
                 runtime: Arc::new(MockRuntime::new(StreamScript::Complete)),
                 registry: Arc::new(LocalModelRegistry::new()),
                 accept_license: Arc::new(|_: &str| Ok(())),
+                hardware: Arc::new(cfa4_tasks::CpuHardwareProvider::new()),
                 rt: rt.handle().clone(),
+                jobs: Default::default(),
+                onnx: Default::default(),
             };
             Some((rt, svc))
         })
@@ -1202,6 +1218,7 @@ pub const TARGETS: &[(&str, &str, Target)] = &[
     ("cfb", "cfa4-cfb", cfb),
     ("ai_provider_nvidia", "cfa4-ai-provider-nvidia", ai_provider_nvidia),
     ("ai_service_request", "cfa4-ai-service", ai_service_request),
+    ("magnitude_adapter_input", "cfa4-magnitude-adapter", magnitude_adapter_input),
     ("agent_agui", "cfa4-agent-ui", agent_agui),
     ("agent_a2ui", "cfa4-agent-ui", agent_a2ui),
     ("workforce_contracts", "cfa4-workforce", workforce_contracts),

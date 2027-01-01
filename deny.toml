@@ -81,7 +81,10 @@ ignore = [
     # versions, so cargo-deny may report them as "not detected" here; the entries record the decision
     # for the shipped binary and are checked again against its SBOM before any package carries it.
     # The service listens on 127.0.0.1 only behind a bearer token, has no downloader and no cloud path
-    # (docs/magnitude-runtime.md). Way out: a pin whose lockfile has the fixed versions (new measurement
+    # (docs/magnitude-runtime.md). Measured 2027-01-01 (cargo-deny 0.22.3, advisory DB of that day):
+    # on this workspace `cargo deny check advisories` is ok and reports these 7 as not encountered, as
+    # expected; re-measuring the upstream lockfile itself needs the checkout that
+    # scripts/dev/build-magnitude.sh makes and is not part of this change. Way out: a pin whose lockfile has the fixed versions (new measurement
     # of build and hash needed); remove the entries then.
     { id = "RUSTSEC-2026-0592", reason = "url Url::origin() stack overflow; engine only; hostile input needs the loopback token; fixed in url 2.5.9, upstream lockfile pins 2.5.8" },
     { id = "RUSTSEC-2026-0649", reason = "serde_json RawValue; engine only; JSON comes from the token-holding editor engine, not from the network" },
