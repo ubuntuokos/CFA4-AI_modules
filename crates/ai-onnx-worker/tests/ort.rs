@@ -225,3 +225,29 @@ fn a_gpu_provider_the_library_cannot_offer_is_an_error_and_never_a_cpu_run() {
     }
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
+
+#[test]
+fn a_migraphx_plugin_that_cannot_be_checked_is_never_loaded() {
+    if !have_library() {
+        return;
+    }
+    let (path, model_sha) = model_file("badplugin");
+    let lib = std::env::var("ORT_DYLIB_PATH").unwrap();
+    // the plugin path names a file that is not the recorded one, a relative one and a missing one
+    for (plugin, hash) in
+        [(path.to_string_lossy().into_owned(), "0".repeat(64)), ("plugin.so".into(), "0".repeat(64)), ("/nonexistent".into(), model_sha.clone())]
+    {
+        let env = vec![
+            ("ORT_DYLIB_PATH".to_owned(), lib.clone()),
+            ("ORT_DYLIB_SHA256".to_owned(), library_sha()),
+            ("ORT_MIGRAPHX_EP_PATH".to_owned(), plugin.clone()),
+            ("ORT_MIGRAPHX_EP_SHA256".to_owned(), hash),
+        ];
+        let cmd = WorkerCommand { program: env!("CARGO_BIN_EXE_cfa4-ai-onnx-worker").into(), args: vec![], env };
+        let mut w = Worker::start(&cmd, Timeouts { ready: Duration::from_secs(20), grace: Duration::from_secs(2) }).unwrap();
+        let e = run(&mut w, job(&path, &model_sha, Some("migraphx"))).unwrap_err();
+        assert_eq!(e.kind, FailureKind::InvalidRequest, "{plugin}: {e:?}");
+        w.shutdown();
+    }
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}

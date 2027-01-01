@@ -36,6 +36,32 @@ fn init() -> Result<&'static Environment, String> {
         .map_err(Clone::clone)
 }
 
+/// The name the MIGraphX plugin registers under.
+const MIGRAPHX_EP: &str = "MIGraphXExecutionProvider";
+
+/// The plugin is registered once per process; the result of that attempt is kept.
+static MIGRAPHX_PLUGIN: OnceLock<Result<(), String>> = OnceLock::new();
+
+/// AMD ships MIGraphX for ROCm 10 as a separate plugin library (`onnxruntime-ep-migraphx`, MR-05).
+/// With `ORT_MIGRAPHX_EP_PATH` set it is checked against `ORT_MIGRAPHX_EP_SHA256` and registered;
+/// without it the provider built into the user's ONNX Runtime is used. The library is loaded by its
+/// path, because the libraries it needs are found relative to it.
+fn migraphx_plugin(env: &Environment) -> Option<Result<(), String>> {
+    let path = std::path::PathBuf::from(std::env::var_os("ORT_MIGRAPHX_EP_PATH")?);
+    Some(
+        MIGRAPHX_PLUGIN
+            .get_or_init(|| {
+                if !path.is_absolute() {
+                    return Err("ORT_MIGRAPHX_EP_PATH must be the full path of the plugin library".into());
+                }
+                let want = std::env::var("ORT_MIGRAPHX_EP_SHA256").map_err(|_| "ORT_MIGRAPHX_EP_SHA256 is not set (the pinned hash of the plugin)")?;
+                open_checked(&path, &want, "MIGraphX plugin", "ORT_MIGRAPHX_EP_SHA256")?;
+                env.register_ep_library(MIGRAPHX_EP, &path).map_err(|e| e.to_string())
+            })
+            .clone(),
+    )
+}
+
 /// A loaded model on ONNX Runtime.
 pub struct OrtSession(Session);
 
@@ -61,7 +87,18 @@ impl OrtSession {
     pub fn load(bytes: &[u8], gpu: Option<Gpu>, engine_cache_dir: Option<&std::path::Path>) -> Result<Self, LoadError> {
         let env = init().map_err(LoadError::Other)?;
         let mut builder = Session::builder(env).map_err(|e| LoadError::Other(e.to_string()))?;
-        if let Some(gpu) = gpu {
+        let plugin = match gpu {
+            Some(Gpu::Migraphx) => migraphx_plugin(env),
+            _ => None,
+        };
+        if let Some(registered) = plugin {
+            registered.map_err(LoadError::ProviderUnavailable)?;
+            // the first device the plugin offers; the report names it `rocm:0`
+            let device = env.devices().find(|d| d.ep().is_ok_and(|name| name == MIGRAPHX_EP));
+            let device = device.ok_or_else(|| LoadError::ProviderUnavailable("the MIGraphX plugin offers no device".into()))?;
+            builder = builder.with_devices([device], None).map_err(|e| LoadError::ProviderUnavailable(e.to_string()))?;
+            builder = builder.with_disable_cpu_fallback().map_err(|e| LoadError::Other(e.to_string()))?;
+        } else if let Some(gpu) = gpu {
             let provider = match gpu {
                 Gpu::Cuda => ep::CUDA::default().build().error_on_failure(),
                 // FP32 is fixed, so the result can be compared with the reference. The compiled engine is saved
