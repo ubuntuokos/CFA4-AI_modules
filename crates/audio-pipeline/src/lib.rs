@@ -37,7 +37,7 @@ pub use separation::{
 };
 pub use stems::{
     CAPABILITY_DEREVERB, CAPABILITY_SEPARATE, CHUNK_SECONDS, CODE_COMMIT, StemDevice, StemError, StemInput, StemModel, StemModelFile, StemModelPackage,
-    StemOperation, StemOutput, StemProfile, StemQuality, StemRequest, StemResponse, StemResult, WEIGHTS_REVISION,
+    StemOperation, StemOutput, StemProfile, StemQuality, StemRequest, StemResponse, StemResult, StemSeparatorFile, WEIGHTS_REVISION,
 };
 pub use tts::{TtsChoice, prepare_hungarian, refuse_kokoro_hungarian, select_engine};
 pub use voice_studio::{

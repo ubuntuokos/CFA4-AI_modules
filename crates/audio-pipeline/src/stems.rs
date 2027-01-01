@@ -28,6 +28,8 @@ pub const CHUNK_SECONDS: u32 = 8;
 const MIN_SAMPLE_RATE: u32 = 8_000;
 const MAX_SAMPLE_RATE: u32 = 384_000;
 const BYTES_PER_SAMPLE: u64 = 4;
+/// Sample rate the separators work at.
+const MODEL_SAMPLE_RATE: u32 = 44_100;
 const MAX_NAME: usize = 128;
 
 /// Why a stem job was refused or failed.
@@ -135,6 +137,16 @@ impl StemModel {
             Self::V1Large => Some(AudioStemKind::Other),
             Self::V1Small => None,
             Self::DereverbV1Large => Some(AudioStemKind::Reverb),
+        }
+    }
+
+    /// The stems of each separator of the released model (donor `separator_weights`).
+    pub fn separator_stems(self) -> &'static [&'static [AudioStemKind]] {
+        use AudioStemKind::{Bass, Drums, Other, Vocals};
+        match self {
+            Self::V1Large => &[&[Vocals], &[Drums], &[Bass]],
+            Self::V1Small => &[&[Drums, Bass, Other, Vocals]],
+            Self::DereverbV1Large => &[&[Vocals]],
         }
     }
 }
@@ -265,13 +277,22 @@ pub struct StemModelFile {
     pub sha256: String,
 }
 
+/// One separator file and the stems it estimates, in the order of its outputs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StemSeparatorFile {
+    pub path: String,
+    pub sha256: String,
+    pub stems: Vec<AudioStemKind>,
+}
+
 /// An installed model package: one encoder and its separators.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StemModelPackage {
     pub model: StemModel,
     pub encoder: StemModelFile,
-    pub separators: Vec<StemModelFile>,
+    pub separators: Vec<StemSeparatorFile>,
 }
 
 /// What the worker is asked to do.
@@ -301,14 +322,16 @@ impl StemRequest {
         if self.package.model.operation() != self.operation {
             return Err(StemError::Invalid("the model does not do this operation"));
         }
-        if self.package.separators.is_empty() || self.package.separators.len() > 4 {
-            return Err(StemError::Invalid("a model package has 1..4 separators"));
+        let expected = self.package.model.separator_stems();
+        if self.package.separators.len() != expected.len() || !self.package.separators.iter().zip(expected).all(|(f, s)| f.stems == *s) {
+            return Err(StemError::Invalid("the separators do not match the model"));
         }
-        for file in std::iter::once(&self.package.encoder).chain(&self.package.separators) {
-            if file.path.is_empty() {
+        let encoder = (&self.package.encoder.path, &self.package.encoder.sha256);
+        for (path, sha256) in std::iter::once(encoder).chain(self.package.separators.iter().map(|f| (&f.path, &f.sha256))) {
+            if path.is_empty() {
                 return Err(StemError::ModelMissing(self.package.model.id().to_owned()));
             }
-            check_sha(&file.sha256)?;
+            check_sha(sha256)?;
         }
         if self.stems.is_empty() {
             return Err(StemError::Invalid("no stem selected"));
@@ -330,12 +353,26 @@ impl StemRequest {
         self.input.bytes()?.checked_mul(stems).ok_or(StemError::InputTooLarge)
     }
 
+    /// Disk the worker needs while it runs, on top of the stems: the 44.1 kHz stereo mixture, one
+    /// such file for every computed stem (also the unselected ones) and the chunk weights. The
+    /// chunked processing keeps these on disk instead of in memory.
+    pub fn scratch_bytes(&self) -> StemResult<u64> {
+        let rate = u64::from(self.input.sample_rate.max(1));
+        let frames = self.input.frames.checked_mul(u64::from(MODEL_SAMPLE_RATE)).ok_or(StemError::InputTooLarge)?.div_ceil(rate);
+        // At most one chunk of reflected samples is added at each end.
+        let frames = frames.checked_add(2 * u64::from(CHUNK_SECONDS * MODEL_SAMPLE_RATE)).ok_or(StemError::InputTooLarge)?;
+        let computed: usize = self.package.model.separator_stems().iter().map(|s| s.len()).sum();
+        let stereo_files = u64::try_from(computed).map_err(|_| StemError::InputTooLarge)?.saturating_add(1);
+        let per_frame = stereo_files.saturating_mul(2 * BYTES_PER_SAMPLE).saturating_add(BYTES_PER_SAMPLE);
+        frames.checked_mul(per_frame).ok_or(StemError::InputTooLarge)
+    }
+
     /// Refuses the job before it starts: the AI hardware floor (12 GB VRAM / 16 GB RAM, also for
     /// a CPU run) and the free disk space of the job folder.
     pub fn admit(&self, hardware: HardwareSnapshot, free_disk_bytes: u64) -> StemResult<()> {
         self.validate()?;
         admit_ai(hardware).map_err(|e| StemError::OutOfMemory(e.to_string()))?;
-        let need = self.output_bytes()?;
+        let need = self.output_bytes()?.checked_add(self.scratch_bytes()?).ok_or(StemError::InputTooLarge)?;
         if need > free_disk_bytes {
             return Err(StemError::DiskSpace { need, free: free_disk_bytes });
         }
