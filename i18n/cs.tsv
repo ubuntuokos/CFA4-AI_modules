@@ -5468,3 +5468,19 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Adapters: {names}	Adaptéry: {names}
 	Attach to base model	Připojit k základnímu modelu
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Velikosti odpovídají základnímu modelu. To nedokazuje, že byl adaptér na něm natrénován.
+	No known problem found	Nenalezen žádný známý problém
+	Suspicious	Podezřelé
+	Damaged or unreadable	Poškozené nebo nečitelné
+	Malicious	Škodlivé
+	Verdict: {verdict}	Verdikt: {verdict}
+	Tensors: {count}	Tenzory: {count}
+	Parameters: {count}	Parametry: {count}
+	Data types: {types}	Datové typy: {types}
+	Files: {count}	Soubory: {count}
+	Data sheet: {model}	Datový list: {model}
+	Search tensors…	Hledat tenzory…
+	Show tensors	Zobrazit tenzory
+	{shown} of {count} tensors shown	Zobrazeno {shown} z {count} tenzorů
+	Not readable: {names}	Nelze přečíst: {names}
+	Data sheet…	Datový list…
+	No hard links here: a model of several files cannot be installed in this store.	Zde nejsou pevné odkazy: model z více souborů nelze do tohoto úložiště nainstalovat.

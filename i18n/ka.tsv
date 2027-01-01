@@ -5471,3 +5471,19 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Adapters: {names}	ადაპტერები: {names}
 	Attach to base model	საბაზო მოდელთან მიბმა
 	The sizes match the base model. This does not prove that the adapter was trained on it.	ზომები ემთხვევა საბაზო მოდელს. ეს არ ამტკიცებს, რომ ადაპტერი მასზეა გაწვრთნილი.
+	No known problem found	ცნობილი პრობლემა ვერ მოიძებნა
+	Suspicious	საეჭვო
+	Damaged or unreadable	დაზიანებული ან წაუკითხავი
+	Malicious	მავნე
+	Verdict: {verdict}	დასკვნა: {verdict}
+	Tensors: {count}	ტენზორები: {count}
+	Parameters: {count}	პარამეტრები: {count}
+	Data types: {types}	მონაცემთა ტიპები: {types}
+	Files: {count}	ფაილები: {count}
+	Data sheet: {model}	მონაცემთა ფურცელი: {model}
+	Search tensors…	ტენზორების ძიება…
+	Show tensors	ტენზორების ჩვენება
+	{shown} of {count} tensors shown	ნაჩვენებია {shown} / {count} ტენზორი
+	Not readable: {names}	არ იკითხება: {names}
+	Data sheet…	მონაცემთა ფურცელი…
+	No hard links here: a model of several files cannot be installed in this store.	აქ მყარი ბმულები არ არის: რამდენიმე ფაილისგან შემდგარი მოდელი ამ საცავში ვერ დაყენდება.

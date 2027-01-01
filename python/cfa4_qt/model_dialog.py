@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 
 from .human_only import HUMAN_ONLY
 from .i18n import N_, decimal, fmt, tr
+from .model_card import ModelCardDialog
 
 GIB = 1024**3
 # the label the engine gives a ``models.download`` job
@@ -47,6 +48,8 @@ DOWNLOAD_PREFIX = "Download model "
 MAX_DEVICES = 64  # what an engine sends is untrusted
 # the engine keeps at most this many refused downloads
 MAX_PENDING = 100
+# a store on a file system like exFAT (plan 15.3/E.6)
+NO_HARDLINKS = N_("No hard links here: a model of several files cannot be installed in this store.")
 # file names a folder preview lists
 PREVIEW_LINES = 20
 
@@ -516,6 +519,11 @@ class ModelManagerDialog(QDialog):
         self.installed_refresh.setObjectName("modelManager.installed.refresh")
         self.installed_refresh.clicked.connect(self.run_installed)
         v.addWidget(self.installed_refresh)
+        self.installed_card = QPushButton(tr("Data sheet…"))
+        self.installed_card.setObjectName("modelManager.installed.card")
+        self.installed_card.setAutoDefault(False)
+        self.installed_card.clicked.connect(self.run_card)
+        v.addWidget(self.installed_card)
         self.installed_delete = QPushButton(tr("Delete model…"))
         self.installed_delete.setObjectName("modelManager.installed.delete")
         self.installed_delete.clicked.connect(self.run_delete)
@@ -958,6 +966,14 @@ class ModelManagerDialog(QDialog):
         else:
             self.installed_info.setText("")
 
+    def run_card(self) -> None:
+        m = self._picked_model()
+        if m is None:
+            self.status.setText(tr("Choose an installed model first."))
+            return
+        self.card = ModelCardDialog(self.engine, str(m.get("id", "")), self)
+        self.card.show()
+
     def _confirm_delete(self, model: str) -> bool:
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
@@ -1311,6 +1327,8 @@ class ModelManagerDialog(QDialog):
             label = str(s.get("root", ""))
             if isinstance(free, int):
                 label += "  " + fmt("({free} GB free)", free=round(free / GIB, 1))
+            if s.get("hardlinks") is False:
+                label += "  " + tr(NO_HARDLINKS)
             self.stores.addItem(label)
             for box in (self.source, self.target, self.import_store):
                 box.addItem(label, s.get("index"))
@@ -1334,8 +1352,9 @@ class ModelManagerDialog(QDialog):
             self.status.setText(tr("Enter or browse for a folder first."))
             return
 
-        def done(_r: Any, _b: bytes | None) -> None:
-            self.status.setText(tr("Model store added."))
+        def done(reply: Any, _b: bytes | None) -> None:
+            warn = isinstance(reply, dict) and reply.get("hardlinks") is False
+            self.status.setText(tr(NO_HARDLINKS) if warn else tr("Model store added."))
             self.refresh()
 
         self.engine.execute("models.chooseStore", {"path": path}, on_reply=done, on_error=self._failed)

@@ -5481,3 +5481,19 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} removida de 
 	Adapters: {names}	Adaptadores: {names}
 	Attach to base model	Vincular ao modelo base
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Os tamanhos correspondem ao modelo base. Isso não prova que o adaptador foi treinado nele.
+	No known problem found	Nenhum problema conhecido encontrado
+	Suspicious	Suspeito
+	Damaged or unreadable	Danificado ou ilegível
+	Malicious	Malicioso
+	Verdict: {verdict}	Resultado: {verdict}
+	Tensors: {count}	Tensores: {count}
+	Parameters: {count}	Parâmetros: {count}
+	Data types: {types}	Tipos de dados: {types}
+	Files: {count}	Arquivos: {count}
+	Data sheet: {model}	Ficha: {model}
+	Search tensors…	Pesquisar tensores…
+	Show tensors	Mostrar tensores
+	{shown} of {count} tensors shown	{shown} de {count} tensores exibidos
+	Not readable: {names}	Não legível: {names}
+	Data sheet…	Ficha…
+	No hard links here: a model of several files cannot be installed in this store.	Não há links físicos aqui: um modelo com vários arquivos não pode ser instalado neste repositório.

@@ -5467,3 +5467,19 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Adapters: {names}	適配器：{names}
 	Attach to base model	關聯到基礎模型
 	The sizes match the base model. This does not prove that the adapter was trained on it.	尺寸與基礎模型相符。這並不能證明該適配器是在此模型上訓練的。
+	No known problem found	未發現已知問題
+	Suspicious	可疑
+	Damaged or unreadable	已損毀或無法讀取
+	Malicious	惡意
+	Verdict: {verdict}	結論：{verdict}
+	Tensors: {count}	張量：{count}
+	Parameters: {count}	參數：{count}
+	Data types: {types}	資料型別：{types}
+	Files: {count}	檔案：{count}
+	Data sheet: {model}	資料表：{model}
+	Search tensors…	搜尋張量…
+	Show tensors	顯示張量
+	{shown} of {count} tensors shown	已顯示 {shown} / {count} 個張量
+	Not readable: {names}	無法讀取：{names}
+	Data sheet…	資料表…
+	No hard links here: a model of several files cannot be installed in this store.	此處不支援硬連結：無法將多檔案模型安裝到此儲存庫。

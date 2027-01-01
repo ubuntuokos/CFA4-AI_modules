@@ -5555,3 +5555,19 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Adapters: {names}	Adapterek: {names}
 	Attach to base model	Hozzárendelés alapmodellhez
 	The sizes match the base model. This does not prove that the adapter was trained on it.	A méretek illenek az alapmodellhez. Ez nem bizonyítja, hogy az adaptert ezen tanították.
+	No known problem found	Nem talált ismert problémát
+	Suspicious	Gyanús
+	Damaged or unreadable	Sérült vagy nem olvasható
+	Malicious	Kártékony
+	Verdict: {verdict}	Eredmény: {verdict}
+	Tensors: {count}	Tenzorok: {count}
+	Parameters: {count}	Paraméterek: {count}
+	Data types: {types}	Adattípusok: {types}
+	Files: {count}	Fájlok: {count}
+	Data sheet: {model}	Adatlap: {model}
+	Search tensors…	Tenzorok keresése…
+	Show tensors	Tenzorok mutatása
+	{shown} of {count} tensors shown	{count} tenzorból {shown} látszik
+	Not readable: {names}	Nem olvasható: {names}
+	Data sheet…	Adatlap…
+	No hard links here: a model of several files cannot be installed in this store.	Itt nincs hardlink: több fájlból álló modell ebbe a tárba nem telepíthető.

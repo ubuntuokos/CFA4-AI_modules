@@ -5471,3 +5471,19 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Adapters: {names}	Адаптери: {names}
 	Attach to base model	Прикачване към базов модел
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Размерите съответстват на базовия модел. Това не доказва, че адаптерът е обучен върху него.
+	No known problem found	Не са открити известни проблеми
+	Suspicious	Подозрително
+	Damaged or unreadable	Повредено или нечетимо
+	Malicious	Злонамерено
+	Verdict: {verdict}	Заключение: {verdict}
+	Tensors: {count}	Тензори: {count}
+	Parameters: {count}	Параметри: {count}
+	Data types: {types}	Типове данни: {types}
+	Files: {count}	Файлове: {count}
+	Data sheet: {model}	Информационен лист: {model}
+	Search tensors…	Търсене на тензори…
+	Show tensors	Показване на тензорите
+	{shown} of {count} tensors shown	Показани са {shown} от {count} тензора
+	Not readable: {names}	Не се чете: {names}
+	Data sheet…	Информационен лист…
+	No hard links here: a model of several files cannot be installed in this store.	Тук няма твърди връзки: модел от няколко файла не може да се инсталира в това хранилище.

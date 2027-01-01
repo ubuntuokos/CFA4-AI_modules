@@ -5470,3 +5470,19 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Adapters: {names}	Adapterid: {names}
 	Attach to base model	Seo baasmudeliga
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Mõõtmed sobivad baasmudeliga. See ei tõesta, et adapter on selle peal treenitud.
+	No known problem found	Teadaolevaid probleeme ei leitud
+	Suspicious	Kahtlane
+	Damaged or unreadable	Rikutud või loetamatu
+	Malicious	Pahatahtlik
+	Verdict: {verdict}	Otsus: {verdict}
+	Tensors: {count}	Tensorid: {count}
+	Parameters: {count}	Parameetrid: {count}
+	Data types: {types}	Andmetüübid: {types}
+	Files: {count}	Failid: {count}
+	Data sheet: {model}	Andmeleht: {model}
+	Search tensors…	Otsi tensoreid…
+	Show tensors	Näita tensoreid
+	{shown} of {count} tensors shown	Kuvatakse {shown} tensorit {count}-st
+	Not readable: {names}	Ei saa lugeda: {names}
+	Data sheet…	Andmeleht…
+	No hard links here: a model of several files cannot be installed in this store.	Siin pole püsilinke: mitmest failist mudelit ei saa sellesse hoidlasse paigaldada.

@@ -68,6 +68,7 @@ pub mod models;
 mod models_adapter;
 pub mod models_behaviour;
 pub mod models_capability;
+mod models_card;
 pub mod models_catalog;
 mod models_convert;
 mod models_gguf;

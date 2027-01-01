@@ -5470,3 +5470,19 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Adapters: {names}	Adaptrar: {names}
 	Attach to base model	Koppla till basmodellen
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Storlekarna stämmer med basmodellen. Det bevisar inte att adaptern tränats på den.
+	No known problem found	Inga kända problem hittades
+	Suspicious	Misstänkt
+	Damaged or unreadable	Skadad eller oläsbar
+	Malicious	Skadlig
+	Verdict: {verdict}	Utslag: {verdict}
+	Tensors: {count}	Tensorer: {count}
+	Parameters: {count}	Parametrar: {count}
+	Data types: {types}	Datatyper: {types}
+	Files: {count}	Filer: {count}
+	Data sheet: {model}	Datablad: {model}
+	Search tensors…	Sök tensorer…
+	Show tensors	Visa tensorer
+	{shown} of {count} tensors shown	Visar {shown} av {count} tensorer
+	Not readable: {names}	Kan inte läsas: {names}
+	Data sheet…	Datablad…
+	No hard links here: a model of several files cannot be installed in this store.	Inga hårda länkar här: en modell med flera filer kan inte installeras i detta förråd.

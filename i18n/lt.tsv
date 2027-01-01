@@ -5471,3 +5471,19 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Adapters: {names}	Adapteriai: {names}
 	Attach to base model	Susieti su baziniu modeliu
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Dydžiai atitinka bazinį modelį. Tai neįrodo, kad adapteris buvo apmokytas su juo.
+	No known problem found	Žinomų problemų nerasta
+	Suspicious	Įtartina
+	Damaged or unreadable	Sugadinta arba neįskaitoma
+	Malicious	Kenkėjiška
+	Verdict: {verdict}	Išvada: {verdict}
+	Tensors: {count}	Tenzoriai: {count}
+	Parameters: {count}	Parametrai: {count}
+	Data types: {types}	Duomenų tipai: {types}
+	Files: {count}	Failai: {count}
+	Data sheet: {model}	Duomenų lapas: {model}
+	Search tensors…	Ieškoti tenzorių…
+	Show tensors	Rodyti tenzorius
+	{shown} of {count} tensors shown	Rodoma {shown} iš {count} tenzorių
+	Not readable: {names}	Neįskaitoma: {names}
+	Data sheet…	Duomenų lapas…
+	No hard links here: a model of several files cannot be installed in this store.	Čia nėra kietųjų nuorodų: kelių failų modelio šioje saugykloje įdiegti negalima.

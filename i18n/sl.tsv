@@ -5471,3 +5471,19 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstranjen i
 	Adapters: {names}	Adapterji: {names}
 	Attach to base model	Poveži z osnovnim modelom
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Velikosti se ujemajo z osnovnim modelom. To ne dokazuje, da je bil adapter naučen na njem.
+	No known problem found	Ni najdenih znanih težav
+	Suspicious	Sumljivo
+	Damaged or unreadable	Poškodovano ali neberljivo
+	Malicious	Zlonamerno
+	Verdict: {verdict}	Ocena: {verdict}
+	Tensors: {count}	Tenzorji: {count}
+	Parameters: {count}	Parametri: {count}
+	Data types: {types}	Vrste podatkov: {types}
+	Files: {count}	Datoteke: {count}
+	Data sheet: {model}	Podatkovni list: {model}
+	Search tensors…	Iskanje tenzorjev…
+	Show tensors	Prikaži tenzorje
+	{shown} of {count} tensors shown	Prikazanih {shown} od {count} tenzorjev
+	Not readable: {names}	Ni berljivo: {names}
+	Data sheet…	Podatkovni list…
+	No hard links here: a model of several files cannot be installed in this store.	Tu ni trdih povezav: modela iz več datotek ni mogoče namestiti v to shrambo.

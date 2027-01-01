@@ -5465,3 +5465,19 @@ skills.install	Removed the skill {name} from {target}.	스킬 {name}을(를) {ta
 	Adapters: {names}	어댑터: {names}
 	Attach to base model	기본 모델에 연결
 	The sizes match the base model. This does not prove that the adapter was trained on it.	크기가 기본 모델과 일치합니다. 하지만 어댑터가 이 모델로 학습되었다는 증거는 아닙니다.
+	No known problem found	알려진 문제가 발견되지 않음
+	Suspicious	의심스러움
+	Damaged or unreadable	손상되었거나 읽을 수 없음
+	Malicious	악성
+	Verdict: {verdict}	판정: {verdict}
+	Tensors: {count}	텐서: {count}
+	Parameters: {count}	매개변수: {count}
+	Data types: {types}	데이터 유형: {types}
+	Files: {count}	파일: {count}
+	Data sheet: {model}	데이터 시트: {model}
+	Search tensors…	텐서 검색…
+	Show tensors	텐서 표시
+	{shown} of {count} tensors shown	텐서 {count}개 중 {shown}개 표시
+	Not readable: {names}	읽을 수 없음: {names}
+	Data sheet…	데이터 시트…
+	No hard links here: a model of several files cannot be installed in this store.	하드 링크를 사용할 수 없어 여러 파일로 된 모델은 이 저장소에 설치할 수 없습니다.

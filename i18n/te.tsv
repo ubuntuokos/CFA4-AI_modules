@@ -5475,3 +5475,19 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Adapters: {names}	అడాప్టర్లు: {names}
 	Attach to base model	బేస్ మోడల్‌కు జోడించు
 	The sizes match the base model. This does not prove that the adapter was trained on it.	పరిమాణాలు బేస్ మోడల్‌కు సరిపోతున్నాయి. అడాప్టర్ దానిపై శిక్షణ పొందిందని ఇది నిరూపించదు.
+	No known problem found	తెలిసిన సమస్య ఏదీ కనబడలేదు
+	Suspicious	అనుమానాస్పదం
+	Damaged or unreadable	పాడైంది లేదా చదవలేనిది
+	Malicious	హానికరం
+	Verdict: {verdict}	తీర్పు: {verdict}
+	Tensors: {count}	టెన్సర్లు: {count}
+	Parameters: {count}	పారామితులు: {count}
+	Data types: {types}	డేటా రకాలు: {types}
+	Files: {count}	ఫైళ్లు: {count}
+	Data sheet: {model}	డేటా పత్రం: {model}
+	Search tensors…	టెన్సర్లను వెతకండి…
+	Show tensors	టెన్సర్లను చూపు
+	{shown} of {count} tensors shown	{count} టెన్సర్లలో {shown} చూపబడుతున్నాయి
+	Not readable: {names}	చదవలేనివి: {names}
+	Data sheet…	డేటా పత్రం…
+	No hard links here: a model of several files cannot be installed in this store.	ఇక్కడ హార్డ్ లింకులు లేవు: అనేక ఫైళ్ల మోడల్‌ను ఈ నిల్వలో ఇన్‌స్టాల్ చేయలేరు.
