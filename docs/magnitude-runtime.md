@@ -20,6 +20,8 @@ A separate, optional local process. The editor never links the engine: it starts
 - Disable in the Settings page, or run `aiRuntime.stop`: the service stops, and after 5 s it is killed.
 - Remove the two environment variables: the editor returns to `notInstalled`. No project data, database or setting depends on the runtime, so nothing needs migrating.
 - Delete the build output directory and the `cfa4-ai-service` binary to uninstall. The editor works unchanged without them.
+- Build flag (AC-13): `cfa4-ai-service` has a cargo feature `magnitude`, on by default so packaged builds keep `--installation`. `cargo build -p cfa4-ai-service --no-default-features` builds the service with no Magnitude code at all (`cargo tree` lists no `cfa4-magnitude-adapter`); it then refuses `--provider magnitude` with an error, and the local language model provider works as before.
+- No silent fallback: a chosen provider that is missing or fails is an error, never replaced by another (plan 10.1). `crates/ai-service/tests/optional_magnitude.rs` covers this with the real binary, with and without the feature.
 
 ## Distribution notices (AC-17 preparation)
 

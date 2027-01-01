@@ -51,6 +51,7 @@ Az `aiRuntime.status` további értéke az `unreachable` (a szolgáltatás elind
 - **Kikapcsolás:** tiltsa le a Beállítások oldalon, vagy futtassa az `aiRuntime.stop` parancsot. A szolgáltatás leáll; ha 5 másodperc után sem, a program kényszerítve leállítja.
 - **Visszaállás „nincs telepítve” állapotba:** távolítsa el a két környezeti változót.
 - **Eltávolítás:** törölje a fordítás kimeneti könyvtárát és a `cfa4-ai-service` programfájlt.
+- **Fordítási kapcsoló (AC-13):** a `cfa4-ai-service` `magnitude` cargo-képessége alapból be van kapcsolva; `cargo build -p cfa4-ai-service --no-default-features` Magnitude-kód nélküli szolgáltatást épít, amely a `--provider magnitude` kérést hibával visszautasítja. Csendes visszalépés nincs: a kiválasztott, de hiányzó vagy hibás futtató hibát ad, másikra nem vált.
 
 Egyetlen projektadat, adatbázis vagy beállítás sem függ a futtatókörnyezettől, ezért semmit nem kell átalakítani; a szerkesztő nélküle is változatlanul működik.
 

@@ -13,10 +13,17 @@ workspace = true
 name = "cfa4-ai-service"
 path = "src/main.rs"
 
+[features]
+# The Magnitude provider. On by default so packaged builds keep `--installation`; off, the binary
+# has no Magnitude code and `--provider magnitude` is refused (never replaced by another provider).
+default = ["magnitude"]
+magnitude = ["dep:cfa4-magnitude-adapter"]
+
 [dependencies]
 cfa4-ai-runtime-api = { workspace = true }
 cfa4-ai-model-registry = { workspace = true }
-cfa4-magnitude-adapter = { workspace = true }
+# Optional engine (CFA4-MAGNITUDE-RUNTIME-ADOPTION-001 AC-13): `--no-default-features` builds a service without it.
+cfa4-magnitude-adapter = { workspace = true, optional = true }
 # The local language model provider (CFA4-DEV-OPENSET-LLM-002 H6).
 cfa4-llm-worker = { workspace = true }
 # AHTO hardware discovery with the NVML reader wired in (CFA4-AMPERITE-INTEGRATION-001 SZ1).
