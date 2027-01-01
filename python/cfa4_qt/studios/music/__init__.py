@@ -22,3 +22,16 @@ def register(host: Any) -> None:
         panel.new_project()
 
     host.add_menu_action("studio.music.new", tr("Music Project…"), new_project, new_project=True)
+
+    def from_track(_track: int) -> None:
+        """MC-02: composing starts from an audio track. No video context is passed on; the result
+        goes back with "Add to Video…". With a project already open, only the panel is shown."""
+        dock.show()
+        dock.raise_()
+        if panel.path is None:
+            panel.new_project()
+
+    # editors before this menu existed keep the other entry point
+    add = getattr(host, "add_audio_track_action", None)
+    if add is not None:
+        add("studio.music.fromTrack", tr("Music Project…"), from_track)
