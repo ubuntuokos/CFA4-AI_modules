@@ -195,7 +195,9 @@ async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
     // 26 tables of v13, plus policy_candidate, policy_event and the experience view of v15, plus
-    // provider_consent and provider_usage_record of v16
+    // provider_consent and provider_usage_record of v16, plus the five audio tables of v17
+    assert_eq!(count(&store, tables).await, 36);
+    assert_eq!(store.rollback("ai").await.expect("down to v16"), Some(17));
     assert_eq!(count(&store, tables).await, 31);
     assert_eq!(store.rollback("ai").await.expect("down to v15"), Some(16));
     assert_eq!(count(&store, tables).await, 29);
@@ -248,10 +250,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 13),
             ("ai".to_owned(), 14),
             ("ai".to_owned(), 15),
-            ("ai".to_owned(), 16)
+            ("ai".to_owned(), 16),
+            ("ai".to_owned(), 17)
         ]
     );
-    assert_eq!(count(&store, tables).await, 31);
+    assert_eq!(count(&store, tables).await, 36);
 }
 
 #[tokio::test]
@@ -1403,13 +1406,14 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     assert_eq!(ai.adapters_of(&adapter.parent_key).await.expect("read"), ["test/sharded"]);
 
     // v15 (G2) and v14 (LU-1) roll back cleanly; v13 (ST-3) cannot: the old key cannot hold two files with one hash.
+    assert_eq!(store.rollback("ai").await.expect("audio down"), Some(17));
     assert_eq!(store.rollback("ai").await.expect("F6 down"), Some(16));
     assert_eq!(store.rollback("ai").await.expect("G2 down"), Some(15));
     assert_eq!(store.rollback("ai").await.expect("LU-1 down"), Some(14));
     let err = store.rollback("ai").await;
     assert!(err.is_err(), "the old key cannot hold two files with one hash");
     // the code reads the LU-1 columns: bring v14 and v15 back before reading
-    assert_eq!(store.migrate().await.expect("up again"), vec![("ai".to_owned(), 14), ("ai".to_owned(), 15), ("ai".to_owned(), 16)]);
+    assert_eq!(store.migrate().await.expect("up again"), vec![("ai".to_owned(), 14), ("ai".to_owned(), 15), ("ai".to_owned(), 16), ("ai".to_owned(), 17)]);
     assert_eq!(ai.model_by_key("test/sharded").await.expect("read").expect("there").model.artifacts.len(), 2);
 }
 
@@ -1559,4 +1563,38 @@ async fn a_consent_is_revoked_not_deleted_and_usage_is_summed_with_unknowns_left
             estimated_cost_micros: 3
         }]
     );
+}
+
+// CFA4-AUDIO-LAYER-MASTER-PLAN-001 F3, ADR 0025
+#[tokio::test]
+async fn audio_provenance_is_one_row_per_job_and_a_clone_needs_consent() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store.clone());
+    let job = NewAiJob { id: uuid(1), task_id: "t-1".into(), capability: "tts".into(), implementation: "piper".into(), route_decision: json!({}) };
+    ai.put_job(&job).await.expect("job");
+    let p = AudioProvenance {
+        job_id: uuid(1),
+        source_media_id: None,
+        source_sha256: None,
+        output_media_id: Some("m-1".into()),
+        output_sha256: Some(SHA_A.into()),
+        model_id: None,
+        model_version: "r1".into(),
+        runtime_version: "1.0".into(),
+        backend: "cpu".into(),
+        params: json!({"rate": 1.0}),
+        sample_rate: Some(22_050),
+        channels: Some(1),
+    };
+    assert!(ai.put_audio_provenance(&p).await.expect("first"));
+    let again = AudioProvenance { backend: "cuda".into(), ..p.clone() };
+    assert!(!ai.put_audio_provenance(&again).await.expect("second"));
+    assert_eq!(ai.audio_provenance(&uuid(1)).await.expect("read"), Some(p.clone()));
+    assert!(ai.put_audio_provenance(&AudioProvenance { job_id: uuid(2), ..p.clone() }).await.is_err(), "no such job");
+    assert!(ai.put_audio_provenance(&AudioProvenance { output_sha256: Some("x".into()), ..p }).await.is_err());
+
+    let client = cfa4_store::ext::client(&store).await.expect("client");
+    let clone = "INSERT INTO ai.voice_profile (id, project_ref, name, kind, engine_id, is_synthetic) \
+                 VALUES ('0190a000-0000-7000-8000-000000000009', 'p', 'n', 'cloned', 'e', true)";
+    assert!(client.execute(clone, &[]).await.is_err(), "a clone without consent");
 }
