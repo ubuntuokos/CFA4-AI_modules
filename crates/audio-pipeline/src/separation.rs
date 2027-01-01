@@ -80,6 +80,10 @@ pub enum AudioStemKind {
     Music,
     Effects,
     Ambience,
+    Drums,
+    Bass,
+    Other,
+    Reverb,
 }
 
 impl AudioStemKind {
@@ -90,6 +94,10 @@ impl AudioStemKind {
             Self::Music => "music",
             Self::Effects => "effects",
             Self::Ambience => "ambience",
+            Self::Drums => "drums",
+            Self::Bass => "bass",
+            Self::Other => "other",
+            Self::Reverb => "reverb",
         }
     }
 }
