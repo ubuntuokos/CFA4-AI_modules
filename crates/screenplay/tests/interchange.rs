@@ -4,7 +4,9 @@
 
 use std::collections::BTreeSet;
 
-use cfa4_screenplay::{Document, Element, ElementKind, Error, Origin, Profile, Span, Style, edit, fdx, fountain, json, text};
+use cfa4_screenplay::{
+    Document, Element, ElementKind, Error, Frame, Framing, Movement, Origin, Profile, Shot, Span, Style, edit, fdx, fountain, json, shots, text,
+};
 use proptest::prelude::*;
 
 const FOUNTAIN: &str = "Title: Árvizek
@@ -103,6 +105,7 @@ fn ambiguous_lines_are_forced_and_survive() {
     ];
     doc.preamble = elements;
     doc.scenes.push(cfa4_screenplay::Scene {
+        shots: Vec::new(),
         id: "sc".into(),
         heading: "BELSŐ. KONYHA - NAPPAL".into(),
         number: None,
@@ -269,4 +272,55 @@ fn a_scene_card_survives_a_text_edit_and_is_a_declared_loss_on_export() {
     assert_eq!(edit::revise(&marked, &again).unwrap().scenes[0].card, card);
     assert!(matches!(fountain::export(&marked, false), Err(Error::Fidelity { .. })));
     assert!(fountain::export(&marked, true).unwrap().1.losses.iter().any(|l| l.at == "scene cards"));
+}
+
+#[test]
+fn shots_get_ids_survive_a_text_edit_and_are_a_declared_loss_on_export() {
+    let (doc, _) = fountain::import("INT. A - DAY\n\nOne.\n", Profile::default(), false).unwrap();
+    let scene = doc.scenes[0].id.clone();
+    let shot = Shot {
+        framing: Some(Framing::CloseUp),
+        lens_mm: Some(50),
+        movement: Movement::DollyIn,
+        duration: cfa4_time::Tick(cfa4_time::TICKS_PER_SECOND * 5),
+        characters: vec!["anna".into()],
+        frames: vec![Frame::default(), Frame { description: "closer".into(), ..Frame::default() }],
+        ..Shot::default()
+    };
+    let boarded = shots::set_shots(&doc, &scene, vec![shot.clone(), shot]).unwrap();
+    let ids: Vec<&str> = boarded.scenes[0].shots.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["shot-000001", "shot-000002"]);
+    assert_eq!(boarded.scenes[0].shots[1].frames[1].id, "frame-000004");
+    assert_eq!(json::from_str(&json::to_string(&boarded).unwrap()).unwrap(), boarded);
+
+    // reorder and remove are the same operation; kept ids stay
+    let mut kept = boarded.scenes[0].shots.clone();
+    kept.reverse();
+    kept.truncate(1);
+    let reordered = shots::set_shots(&boarded, &scene, kept).unwrap();
+    assert_eq!(reordered.scenes[0].shots[0].id, "shot-000002");
+
+    let (again, _) = fountain::import("INT. A - DAY\n\nOne.\n\nTwo.\n", Profile::default(), false).unwrap();
+    assert_eq!(edit::revise(&boarded, &again).unwrap().scenes[0].shots, boarded.scenes[0].shots);
+    assert!(fountain::export(&boarded, true).unwrap().1.losses.iter().any(|l| l.at == "storyboard"));
+}
+
+#[test]
+fn hostile_shots_are_refused() {
+    let (doc, _) = fountain::import("INT. A - DAY\n\nOne.\n", Profile::default(), false).unwrap();
+    let scene = doc.scenes[0].id.clone();
+    let bad = [
+        Shot { duration: cfa4_time::Tick(-1), ..Shot::default() },
+        Shot { duration: cfa4_time::Tick(i64::MAX), ..Shot::default() },
+        Shot { lens_mm: Some(0), ..Shot::default() },
+        Shot { id: "../x".into(), ..Shot::default() },
+        Shot { characters: vec![String::new()], ..Shot::default() },
+        Shot { notes: "\u{0}".into(), ..Shot::default() },
+    ];
+    for shot in bad {
+        assert!(shots::set_shots(&doc, &scene, vec![shot]).is_err());
+    }
+    let twice = Shot { id: "s1".into(), ..Shot::default() };
+    assert!(shots::set_shots(&doc, &scene, vec![twice.clone(), twice]).is_err());
+    assert!(shots::set_shots(&doc, "no-such-scene", Vec::new()).is_err());
 }

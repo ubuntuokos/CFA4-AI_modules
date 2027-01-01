@@ -2713,6 +2713,7 @@ dependencies = [
 name = "cfa4-screenplay"
 version = "0.10.0"
 dependencies = [
+ "cfa4-time",
  "proptest",
  "roxmltree",
  "serde",
