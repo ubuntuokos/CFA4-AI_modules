@@ -85,10 +85,6 @@ struct OnnxInput {
     /// Which runtime executes the model; absent means the tract CPU path.
     #[serde(default)]
     provider: Option<Provider>,
-    /// TensorRT only: an existing absolute directory where the compiled engine is saved and reloaded (the host
-    /// picks it from the `ai.engine_cache` key). Absent means no engine cache; the report says so.
-    #[serde(default)]
-    engine_cache_dir: Option<String>,
 }
 
 /// The execution provider a job asks for (the Job Manager takes it from the ACS `plan()`; the worker only executes it).
@@ -125,12 +121,6 @@ fn report(input: &OnnxInput, load_ms: Option<u64>, inference_ms: u64) -> Executi
     report.device_used = Some(used.to_owned());
     report.compile_ms = load_ms;
     report.inference_ms = Some(inference_ms);
-    if input.provider == Some(Provider::Tensorrt) {
-        report.diagnostics.push(match &input.engine_cache_dir {
-            Some(dir) => format!("TensorRT engine cache: {dir}"),
-            None => "TensorRT engine cache: off (no engineCacheDir); the engine is compiled on every load".to_owned(),
-        });
-    }
     report
 }
 
@@ -276,19 +266,6 @@ fn read_model(input: &OnnxInput) -> Result<Vec<u8>, RunError> {
     Ok(bytes)
 }
 
-/// The engine-cache directory of a TensorRT job: it must be an existing absolute directory; any other provider refuses one.
-fn engine_cache_dir(input: &OnnxInput, provider: Provider) -> Result<Option<std::path::PathBuf>, RunError> {
-    let Some(dir) = input.engine_cache_dir.as_deref() else { return Ok(None) };
-    if provider != Provider::Tensorrt {
-        return Err(err(FailureKind::InvalidRequest, "engineCacheDir is only for provider tensorrt"));
-    }
-    let path = std::path::PathBuf::from(dir);
-    if !path.is_absolute() || !path.is_dir() {
-        return Err(err(FailureKind::InvalidRequest, "engineCacheDir must be an existing absolute directory"));
-    }
-    Ok(Some(path))
-}
-
 fn load(input: &OnnxInput) -> Result<Engine, RunError> {
     let bytes = read_model(input)?;
     #[cfg(feature = "onnxruntime")]
@@ -299,8 +276,7 @@ fn load(input: &OnnxInput) -> Result<Engine, RunError> {
             Provider::Tensorrt => Some(ort_backend::Gpu::Tensorrt),
             Provider::Migraphx => Some(ort_backend::Gpu::Migraphx),
         };
-        let cache_dir = engine_cache_dir(input, provider)?;
-        return ort_backend::OrtSession::load(&bytes, gpu, cache_dir.as_deref()).map(Engine::Ort).map_err(|e| match e {
+        return ort_backend::OrtSession::load(&bytes, gpu).map(Engine::Ort).map_err(|e| match e {
             ort_backend::LoadError::ProviderUnavailable(m) => {
                 err(FailureKind::InvalidRequest, format!("provider {provider:?} is not available (no CPU fallback): {m}"))
             }
@@ -411,20 +387,6 @@ mod tests {
         input.provider = Some(Provider::Tensorrt);
         let trt = report(&input, None, 2);
         assert_eq!((trt.backend.as_str(), trt.device_used.as_deref()), ("onnxruntime-tensorrt", Some("cuda:0")));
-    }
-
-    #[test]
-    fn an_engine_cache_dir_is_for_tensorrt_and_must_be_an_existing_absolute_directory() {
-        let mut input: OnnxInput =
-            serde_json::from_value(json!({"modelPath": "/x", "modelSha256": "ab", "licenseAccepted": true, "shape": [1], "data": [1.0]})).unwrap();
-        assert_eq!(engine_cache_dir(&input, Provider::Tensorrt).unwrap(), None);
-        input.engine_cache_dir = Some("/tmp".into());
-        assert_eq!(engine_cache_dir(&input, Provider::Tensorrt).unwrap(), Some(std::path::PathBuf::from("/tmp")));
-        assert_eq!(engine_cache_dir(&input, Provider::Cuda).unwrap_err().kind, FailureKind::InvalidRequest);
-        for bad in ["relative/dir", "/no/such/dir/for/mr19"] {
-            input.engine_cache_dir = Some(bad.into());
-            assert_eq!(engine_cache_dir(&input, Provider::Tensorrt).unwrap_err().kind, FailureKind::InvalidRequest, "{bad}");
-        }
     }
 
     #[test]
