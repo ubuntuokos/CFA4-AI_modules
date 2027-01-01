@@ -197,6 +197,9 @@ async fn the_ai_schema_migrates_back_and_forth() {
     // 26 tables of v13, plus policy_candidate, policy_event and the experience view of v15, plus
     // provider_consent and provider_usage_record of v16
     assert_eq!(count(&store, tables).await, 31);
+    // MR-26 (v17) only adds a column.
+    assert_eq!(store.rollback("ai").await.expect("down to v16"), Some(17));
+    assert_eq!(count(&store, tables).await, 31);
     assert_eq!(store.rollback("ai").await.expect("down to v15"), Some(16));
     assert_eq!(count(&store, tables).await, 29);
     assert_eq!(store.rollback("ai").await.expect("down to v14"), Some(15));
@@ -248,7 +251,8 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 13),
             ("ai".to_owned(), 14),
             ("ai".to_owned(), 15),
-            ("ai".to_owned(), 16)
+            ("ai".to_owned(), 16),
+            ("ai".to_owned(), 17)
         ]
     );
     assert_eq!(count(&store, tables).await, 31);
@@ -762,6 +766,7 @@ fn technology_manifest_fixture() -> TechnologyManifest {
             backend: BackendKind::Cuda,
             supported_architectures: vec![GpuArchitecture::NvidiaSm { major: 8, minor: 6 }],
             supported_model_formats: vec!["basalt".into()],
+            supported_quantizations: vec!["q4_k_m".into()],
             supported_tasks: vec!["text_generation".into()],
             supported_features: vec!["streaming".into(), "cancel".into()],
             supported_precisions: vec!["fp32".into(), "fp16".into()],
@@ -1403,13 +1408,14 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     assert_eq!(ai.adapters_of(&adapter.parent_key).await.expect("read"), ["test/sharded"]);
 
     // v15 (G2) and v14 (LU-1) roll back cleanly; v13 (ST-3) cannot: the old key cannot hold two files with one hash.
+    assert_eq!(store.rollback("ai").await.expect("MR-26 down"), Some(17));
     assert_eq!(store.rollback("ai").await.expect("F6 down"), Some(16));
     assert_eq!(store.rollback("ai").await.expect("G2 down"), Some(15));
     assert_eq!(store.rollback("ai").await.expect("LU-1 down"), Some(14));
     let err = store.rollback("ai").await;
     assert!(err.is_err(), "the old key cannot hold two files with one hash");
     // the code reads the LU-1 columns: bring v14 and v15 back before reading
-    assert_eq!(store.migrate().await.expect("up again"), vec![("ai".to_owned(), 14), ("ai".to_owned(), 15), ("ai".to_owned(), 16)]);
+    assert_eq!(store.migrate().await.expect("up again"), vec![("ai".to_owned(), 14), ("ai".to_owned(), 15), ("ai".to_owned(), 16), ("ai".to_owned(), 17)]);
     assert_eq!(ai.model_by_key("test/sharded").await.expect("read").expect("there").model.artifacts.len(), 2);
 }
 

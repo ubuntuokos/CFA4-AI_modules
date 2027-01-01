@@ -347,6 +347,7 @@ mod tests {
                 role: crate::ComponentRole::Engine,
                 supported_architectures: vec![GpuArchitecture::NvidiaSm { major: 8, minor: 6 }],
                 supported_model_formats: vec!["basalt".into()],
+                supported_quantizations: Vec::new(),
                 supported_tasks: vec!["text_generation".into()],
                 supported_features: vec!["streaming".into(), "cancel".into()],
                 supported_precisions: vec!["fp32".into(), "fp16".into()],
