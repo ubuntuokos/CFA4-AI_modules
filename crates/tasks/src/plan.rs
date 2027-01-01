@@ -24,8 +24,8 @@
 use cfa4_route::Vendor;
 use serde::{Deserialize, Serialize};
 
-use crate::class::{RamProfile, ram_profile};
-use crate::manager::{Class, Denied, GpuRequest, Manager, Request, WaitReason};
+use crate::class::{AiFloor, RamProfile, ai_floor, ram_profile};
+use crate::manager::{Class, Denied, GpuRequest, Manager, NpuRequest, Request, Resource, WaitReason};
 use crate::monitor::{Level, Monitor, Signal};
 use crate::resources::Snapshot;
 
@@ -84,6 +84,9 @@ pub struct ExecutionPath {
     pub ram_bytes: Option<u64>,
     /// Measured peak VRAM at the job's resolution; required for every provider but the CPU.
     pub vram_bytes: Option<u64>,
+    /// It runs on a neural processor (manifest `device = "npu"`): an NPU is reserved, no VRAM.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub npu: bool,
     /// CPU it keeps busy, in thousandths of a CPU.
     pub cpu_milli: u64,
     /// Measured work units (frames, seconds of audio) per second at the job's resolution.
@@ -269,11 +272,12 @@ impl Plan {
 /// The resource request of a path, `None` when its needs are not stated.
 pub fn request(job: &Job, path: &ExecutionPath) -> Option<Request> {
     let ram_bytes = path.ram_bytes?;
-    let gpu = match path.provider.vendor() {
-        Some(vendor) => Some(GpuRequest { vram_bytes: path.vram_bytes?, node: None, vendor: Some(vendor), exclusive: false }),
-        None => None,
+    let (gpu, npu) = match path.provider.vendor() {
+        Some(vendor) if path.npu => (None, Some(NpuRequest { vendor: Some(vendor) })),
+        Some(vendor) => (Some(GpuRequest { vram_bytes: path.vram_bytes?, node: None, vendor: Some(vendor), exclusive: false }), None),
+        None => (None, None),
     };
-    Some(Request { class: job.class, ram_bytes, cpu_milli: path.cpu_milli, gpu })
+    Some(Request { class: job.class, ram_bytes, cpu_milli: path.cpu_milli, gpu, npu })
 }
 
 /// Plan `job` over `paths` against the manager's budget and reservations and the current load.
@@ -346,6 +350,9 @@ fn validate(paths: &[ExecutionPath]) -> Result<(), String> {
     }) {
         return Err(format!("path {} fails its golden-output check: outside its tolerance", p.id));
     }
+    if let Some(p) = paths.iter().find(|p| p.npu && p.provider != Provider::Openvino) {
+        return Err(format!("path {} names the NPU with a provider that cannot run on one", p.id));
+    }
     for (i, p) in paths.iter().enumerate() {
         if paths.iter().skip(i.saturating_add(1)).any(|q| q.id == p.id) {
             return Err(format!("path id {} is used twice", p.id));
@@ -360,11 +367,15 @@ fn fit(job: &Job, path: &ExecutionPath, manager: &Manager, snap: &Snapshot, moni
         if path.ram_bytes.is_none() {
             missing.push("ram".to_owned());
         }
-        if path.provider.vendor().is_some() && path.vram_bytes.is_none() {
+        if !path.npu && path.provider.vendor().is_some() && path.vram_bytes.is_none() {
             missing.push("vram".to_owned());
         }
         return Fit::NotStated { missing };
     };
+    // the owner's AI floor holds for the NPU too (plan E9): no GPU-less AI path
+    if path.npu && !matches!(ai_floor(&snap.nominal), AiFloor::Met { .. }) {
+        return Fit::NeverFits { denied: Denied::NeverFits { resource: Resource::Npu, needed: 1, budget: None } };
+    }
     match manager.check(&request, snap, monitor) {
         Ok(gpu_node) => Fit::Ready { gpu_node },
         Err(Denied::Wait { reasons }) => Fit::Wait { reasons },
@@ -398,9 +409,9 @@ fn seconds(s: f64) -> Option<u64> {
 mod tests {
     use super::*;
     use crate::budget::{Budget, BudgetSettings};
-    use crate::manager::Resource;
+    use crate::manager::WaitReason;
     use crate::monitor::MonitorConfig;
-    use crate::resources::{Current, GpuCurrent, GpuNominal, Nominal};
+    use crate::resources::{Current, GpuCurrent, GpuNominal, Nominal, NpuNominal};
     use crate::system::Pressure;
 
     const GIB: u64 = 1 << 30;
@@ -438,6 +449,7 @@ mod tests {
 
     fn path(id: &str, provider: Provider, vram_gib: Option<u64>, automatic: Option<bool>) -> ExecutionPath {
         ExecutionPath {
+            npu: false,
             id: id.into(),
             reference: automatic.is_none(),
             provider,
@@ -670,5 +682,72 @@ mod tests {
         )
         .unwrap();
         assert_eq!(p.golden_worst, None, "manifests before version 7 have no golden check");
+    }
+
+    fn npu_path() -> ExecutionPath {
+        ExecutionPath { npu: true, ..path("npu", Provider::Openvino, None, None) }
+    }
+
+    fn with_npu(mut snap: Snapshot) -> (Snapshot, Manager) {
+        snap.nominal.npus = vec![NpuNominal { node: "accel0".into(), vendor: Vendor::Intel, driver: "intel_vpu".into() }];
+        let m = Manager::new(Budget::new(&snap.nominal, &BudgetSettings::default()));
+        (snap, m)
+    }
+
+    #[test]
+    fn an_npu_path_books_the_npu_and_no_vram_one_task_at_a_time() {
+        let (snap, mut m) = with_npu(machine(0));
+        let p = plan(&job(), &[npu_path()], &m, &snap, &Monitor::default());
+        assert_eq!(p.decision, Decision::Run { path: "npu".into(), gpu_node: None, switched: false });
+
+        let request = request(&job(), &npu_path()).expect("the NPU path states its needs without VRAM");
+        assert_eq!((request.gpu.as_ref(), request.npu.clone()), (None, Some(NpuRequest { vendor: Some(Vendor::Intel) })));
+        let grant = m.try_reserve(&request, &snap, &Monitor::default()).expect("the free NPU");
+        assert_eq!(m.npu_node(grant.id), Some("accel0"));
+        let second = m.try_reserve(&request, &snap, &Monitor::default());
+        assert!(
+            matches!(&second, Err(Denied::Wait { reasons }) if reasons.contains(&WaitReason::Reserved { resource: Resource::Npu, free_in_budget: 0 })),
+            "{second:?}"
+        );
+        assert!(m.release(grant.id));
+        assert!(m.try_reserve(&request, &snap, &Monitor::default()).is_ok());
+    }
+
+    #[test]
+    fn an_npu_path_never_fits_without_a_matching_npu_or_below_the_ai_floor() {
+        let never = |snap: &Snapshot, m: &Manager| {
+            let p = plan(&job(), &[npu_path()], m, snap, &Monitor::default());
+            assert_eq!(p.decision, Decision::Unavailable, "{p:?}");
+            assert!(matches!(p.assessments.first().map(|a| &a.fit), Some(Fit::NeverFits { denied: Denied::NeverFits { resource: Resource::Npu, .. } })));
+        };
+        let (snap, m) = setup(0);
+        never(&snap, &m);
+        let (snap, _) = with_npu(machine(0));
+        let mut amd = snap.clone();
+        for npu in &mut amd.nominal.npus {
+            npu.vendor = Vendor::Amd;
+        }
+        never(&amd, &Manager::new(Budget::new(&amd.nominal, &BudgetSettings::default())));
+        // no 12 GiB card that drives no display: no AI on this machine, NPU or not (E9)
+        let mut small = snap.clone();
+        small.nominal.gpus.retain(|g| g.node == "renderD128");
+        never(&small, &Manager::new(Budget::new(&small.nominal, &BudgetSettings::default())));
+    }
+
+    #[test]
+    fn only_openvino_runs_on_the_npu() {
+        let (snap, m) = with_npu(machine(0));
+        let paths = [ExecutionPath { npu: true, ..path("cuda", Provider::Cuda, Some(6), None) }];
+        let p = plan(&job(), &paths, &m, &snap, &Monitor::default());
+        assert!(matches!(&p.decision, Decision::InvalidPaths { reason } if reason.contains("NPU")), "{:?}", p.decision);
+    }
+
+    #[test]
+    fn a_machine_without_an_npu_serialises_as_before() {
+        let (snap, m) = setup(0);
+        for text in [serde_json::to_string(&snap), serde_json::to_string(&m), serde_json::to_string(&path("cpu", Provider::Cpu, None, None))] {
+            let text = text.expect("serialises");
+            assert!(!text.contains("npu"), "{text}");
+        }
     }
 }

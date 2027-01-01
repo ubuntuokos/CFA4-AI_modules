@@ -16,6 +16,8 @@
 //! - [`IntelGpuHardwareProvider`] is the Intel adapter skeleton: DRM/sysfs discovery
 //!   with oneAPI/Level Zero/Vulkan capability declarations and shared system memory
 //!   kept separate from dedicated VRAM (D10, B8 deferred physical test).
+//! - [`NpuHardwareProvider`] reads the `accel` nodes (neural processors); read-only, and a
+//!   machine without one reports nothing (CFA4-MODEL-RUNTIME-MANAGER-001 3.0, MR-20).
 //! - [`CompositeHardwareProvider`] runs the providers, merges by PCI address and
 //!   fills system RAM from the CPU profile.
 //!
@@ -684,6 +686,80 @@ impl HardwareProvider for IntelGpuHardwareProvider {
     }
 }
 
+/// Neural processors from `sys/class/accel` (MR-20). A node is an NPU only with a driver this
+/// list knows: the `accel` class also holds other accelerators.
+#[derive(Debug, Clone)]
+pub struct NpuHardwareProvider {
+    root: PathBuf,
+}
+
+impl Default for NpuHardwareProvider {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// At most this many `accel` entries are looked at.
+const MAX_ACCEL_NODES: usize = 64;
+
+impl NpuHardwareProvider {
+    pub fn new() -> Self {
+        Self { root: PathBuf::from("/") }
+    }
+
+    pub fn with_root(root: PathBuf) -> Self {
+        Self { root }
+    }
+
+    fn probe_sync(&self) -> Result<HardwareProbeResult, HardwareDiscoveryError> {
+        // No `accel` class is the normal case: a machine without an NPU.
+        let Ok(entries) = fs::read_dir(self.root.join("sys/class/accel")) else {
+            return Ok(HardwareProbeResult { devices: Vec::new(), partial: false, errors: Vec::new() });
+        };
+        let mut nodes: Vec<String> = entries
+            .flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|name| name.strip_prefix("accel").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())))
+            .take(MAX_ACCEL_NODES)
+            .collect();
+        nodes.sort();
+
+        let mut devices = Vec::new();
+        for node in nodes {
+            let uevent = read_text(&self.root, &format!("sys/class/accel/{node}/device/uevent")).unwrap_or_default();
+            let field = |key: &str| uevent.lines().find_map(|l| l.strip_prefix(key).map(|v| v.trim().to_string())).filter(|v| !v.is_empty());
+            let driver = field("DRIVER=");
+            // the runtime each driver belongs to; an unknown driver is not counted as an NPU
+            let (vendor, backend) = match driver.as_deref() {
+                Some("intel_vpu") => (Vendor::Intel, "openvino"),
+                Some("amdxdna") => (Vendor::Amd, "vitis_ai"),
+                _ => continue,
+            };
+            let pci = field("PCI_SLOT_NAME=").and_then(|s| crate::gpumem::PciAddress::parse(&s)).map(|p| p.to_string());
+            let id = match &pci {
+                Some(pci) => format!("npu:pci:{pci}"),
+                None => format!("npu:{node}"),
+            };
+            let model = field("PCI_ID=").unwrap_or_else(|| format!("{vendor:?} NPU"));
+            let mut profile = DeviceProfile::empty(id, DeviceKind::Npu, vendor, model);
+            profile.topology.pci_bus_id = pci;
+            profile.driver_version = driver.as_deref().and_then(|d| read_trimmed(&self.root, &format!("sys/module/{d}/version")));
+            profile.driver_name = driver;
+            profile.driver_access_mode = DriverAccessMode::Native;
+            profile.supported_backends = vec![BackendKind::Other { name: backend.to_string() }];
+            devices.push(profile);
+        }
+        Ok(HardwareProbeResult { devices, partial: false, errors: Vec::new() })
+    }
+}
+
+#[async_trait]
+impl HardwareProvider for NpuHardwareProvider {
+    async fn probe(&self) -> Result<HardwareProbeResult, HardwareDiscoveryError> {
+        self.probe_sync()
+    }
+}
+
 /// Applies saved or per-task role assignments to a discovered inventory (plan §14.7).
 pub fn apply_role_assignments(devices: &mut [DeviceProfile], assignments: &[DeviceRoleAssignment]) {
     for device in devices {
@@ -784,6 +860,7 @@ pub struct CompositeHardwareProvider {
     pub nvml: NvmlGpuHardwareProvider,
     pub rocm: RocmGpuHardwareProvider,
     pub intel: IntelGpuHardwareProvider,
+    pub npu: NpuHardwareProvider,
 }
 
 impl fmt::Debug for CompositeHardwareProvider {
@@ -827,6 +904,7 @@ impl CompositeHardwareProvider {
             nvml,
             rocm: RocmGpuHardwareProvider::with_root(root.clone()),
             intel: IntelGpuHardwareProvider::with_root(root.clone()),
+            npu: NpuHardwareProvider::with_root(root.clone()),
             root,
         }
     }
@@ -911,6 +989,7 @@ impl HardwareProvider for CompositeHardwareProvider {
         }
         out = gpu_devices;
         devices.append(&mut out);
+        devices.append(&mut collect_part(self.npu.probe().await, "npu", &mut errors, &mut partial));
         devices.sort_by(|a, b| a.id.cmp(&b.id));
 
         Ok(HardwareProbeResult { devices, partial, errors })
@@ -1723,5 +1802,38 @@ mod tests {
         for device in intel {
             println!("merged Intel profile:\n{device:#?}");
         }
+    }
+
+    #[tokio::test]
+    async fn npu_provider_reads_accel_nodes_and_skips_other_accelerators() {
+        let root = fake_root("npu");
+        let add = |node: &str, uevent: &str| {
+            let dir = root.join("sys/class/accel").join(node).join("device");
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("uevent"), uevent).unwrap();
+        };
+        add("accel0", "DRIVER=intel_vpu\nPCI_ID=8086:7D1D\nPCI_SLOT_NAME=0000:00:0b.0\n");
+        add("accel1", "DRIVER=amdxdna\n");
+        add("accel2", "DRIVER=habanalabs\n");
+        fs::create_dir_all(root.join("sys/module/intel_vpu")).unwrap();
+        fs::write(root.join("sys/module/intel_vpu/version"), "1.2.3\n").unwrap();
+
+        let result = NpuHardwareProvider::with_root(root.clone()).probe().await.unwrap();
+        let summary: Vec<(&str, Vendor, Option<&str>)> = result.devices.iter().map(|d| (d.id.as_str(), d.vendor, d.driver_version.as_deref())).collect();
+        assert_eq!(summary, vec![("npu:pci:0000:00:0b.0", Vendor::Intel, Some("1.2.3")), ("npu:accel1", Vendor::Amd, None)]);
+        assert!(result.devices.iter().all(|d| d.kind == DeviceKind::Npu && !d.supported_backends.is_empty()));
+
+        let composite = CompositeHardwareProvider::with_root(root.clone()).probe().await.unwrap();
+        assert_eq!(composite.devices.iter().filter(|d| d.kind == DeviceKind::Npu).count(), 2);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn npu_provider_reports_nothing_without_the_accel_class() {
+        let root = fake_root("npu-none");
+        let result = NpuHardwareProvider::with_root(root.clone()).probe().await.unwrap();
+        assert!(result.devices.is_empty() && !result.partial);
+        let _ = fs::remove_dir_all(&root);
     }
 }

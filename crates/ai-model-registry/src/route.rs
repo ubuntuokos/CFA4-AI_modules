@@ -421,6 +421,7 @@ fn execution_paths(m: &WorkerManifest, resolution: Option<&str>) -> Result<Vec<E
         let validated = p.get("validated");
         let precision = text("precision");
         paths.push(ExecutionPath {
+            npu: false,
             reference: p.get("reference").and_then(toml::Value::as_bool).unwrap_or(false),
             provider,
             ram_bytes: p.get("ram_mb").and_then(bytes).or(common_ram),

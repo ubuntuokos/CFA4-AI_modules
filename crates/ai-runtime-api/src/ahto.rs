@@ -30,6 +30,8 @@ pub enum Vendor {
 pub enum DeviceKind {
     Cpu,
     Gpu,
+    /// A neural processor; never a GPU and never a CPU fallback.
+    Npu,
     Other,
 }
 

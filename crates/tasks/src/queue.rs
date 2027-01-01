@@ -819,6 +819,7 @@ mod tests {
         NewTask {
             id: id.into(),
             request: Request {
+                npu: None,
                 class,
                 ram_bytes: GIB,
                 cpu_milli: 1000,

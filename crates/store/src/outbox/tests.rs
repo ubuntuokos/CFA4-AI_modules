@@ -19,7 +19,7 @@ fn internal_states_map_onto_the_six_event_fabric_subjects() {
 fn new_task(id: &str) -> cfa4_tasks::NewTask {
     cfa4_tasks::NewTask {
         id: id.into(),
-        request: cfa4_tasks::Request { class: cfa4_tasks::Class::Background, ram_bytes: 1 << 30, cpu_milli: 1000, gpu: None },
+        request: cfa4_tasks::Request { npu: None, class: cfa4_tasks::Class::Background, ram_bytes: 1 << 30, cpu_milli: 1000, gpu: None },
         priority: cfa4_tasks::Priority::Normal,
         start: cfa4_tasks::StartMode::Now,
         missed: cfa4_tasks::MissedStart::RunLate,

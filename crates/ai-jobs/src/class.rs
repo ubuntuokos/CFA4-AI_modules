@@ -224,6 +224,7 @@ impl JobProfile {
         Ok(NewTask {
             id: task_id.to_owned(),
             request: Request {
+                npu: None,
                 class: self.class.task_class(),
                 ram_bytes: self.ram_bytes,
                 cpu_milli: self.cpu_milli,

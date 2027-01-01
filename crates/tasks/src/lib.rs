@@ -52,20 +52,20 @@ pub mod scheduler;
 mod system;
 
 pub use backend::QueueBackend;
-pub use budget::{Budget, BudgetSettings, GpuBudget, GpuExcluded};
+pub use budget::{Budget, BudgetSettings, GpuBudget, GpuExcluded, NpuBudget};
 pub use class::{AiFloor, FloorReason, RamProfile, ai_floor, cpu_llm_floor, ram_profile, translation_floor};
 pub use compatibility::{CapabilityCompatibilityEvaluator, DefaultExecutionPlanner};
 pub use hardware::{
     CachedDeviceInventory, CompositeHardwareProvider, CpuHardwareProvider, DEVICE_CHANGE_EVENT, DeviceChangeEvent, IntelGpuHardwareProvider, InventoryRefresh,
-    NvmlGpuHardwareProvider, NvmlProbeFn, RocmGpuHardwareProvider, SysfsGpuHardwareProvider, apply_role_assignments,
+    NpuHardwareProvider, NvmlGpuHardwareProvider, NvmlProbeFn, RocmGpuHardwareProvider, SysfsGpuHardwareProvider, apply_role_assignments,
 };
 pub use index::{IndexJob, IndexStage};
 pub use journal::TaskJournal;
-pub use manager::{Class, Denied, GpuRequest, Grant, Manager, Request, ReservationId, Resource, WaitReason};
+pub use manager::{Class, Denied, GpuRequest, Grant, Manager, NpuRequest, Request, ReservationId, Resource, WaitReason};
 pub use monitor::{Event, Level, Monitor, MonitorConfig, NominalChange, Signal};
 pub use plan::{Assessment, Confidence, Decision, Estimate, ExecutionPath, Fit, Job, Metric, Outlook, OutlookSettings, Plan, Provider, Tolerance, plan};
 pub use queue::{Actor, Awaiting, MissedStart, NewTask, Priority, Queue, QueueConfig, QueueError, QueueEvent, StartMode, State, Task, Transition, UtcMs};
 pub use render::{RenderEvent, RenderEventKind, RenderFallback, RenderProgress, RenderState};
-pub use resources::{Current, GpuCurrent, GpuNominal, Nominal, Snapshot, sample, sample_root};
+pub use resources::{Current, GpuCurrent, GpuNominal, Nominal, NpuNominal, Snapshot, sample, sample_root};
 pub use scheduler::{FrameUsage, MAX_SCHEDULER_RESERVATIONS, MAX_SELECTED_DEVICES, PlanScheduler, SchedulerLimits};
 pub use system::Pressure;

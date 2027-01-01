@@ -127,7 +127,7 @@ fn run(seed: u64) {
                 let gpu = (rng.below(3) == 0).then(|| GpuRequest { vram_bytes: rng.below(5) * scale * GIB, node: None, vendor: None, exclusive: false });
                 let new = NewTask {
                     id: format!("t{submitted}"),
-                    request: Request { class, ram_bytes: rng.below(4) * scale * GIB, cpu_milli: rng.below(3_000) * scale, gpu },
+                    request: Request { npu: None, class, ram_bytes: rng.below(4) * scale * GIB, cpu_milli: rng.below(3_000) * scale, gpu },
                     priority: [Priority::Low, Priority::Normal, Priority::High][rng.below(3) as usize],
                     start: if rng.below(4) == 0 { StartMode::At { at: now + rng.below(120_000) } } else { StartMode::Now },
                     missed: [MissedStart::RunLate, MissedStart::NextSlot, MissedStart::AskUser][rng.below(3) as usize],
