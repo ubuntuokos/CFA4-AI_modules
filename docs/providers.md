@@ -43,3 +43,18 @@ The program name is a hint: anything may listen on a port.
 * At most 2 chat requests at once per endpoint (configurable, 1 to 8).
 * The engine commands (`ai.provider.*`), the Qt 6 page and storing the capability records are in
   CFA4-editor and are not part of this repository's change.
+
+## Rules for data that leaves the machine (F6, not in use yet)
+
+`cfa4-provider` also has the decisions of phase F6. Nothing calls them yet: the host still sends
+to declared local servers only.
+
+| Rule | Where |
+|---|---|
+| Data classes by origin; private data is never sent, images, video and sound never leave the computer | `DataOrigin`, `DataClass` |
+| Consent per project, endpoint, address and class | `ConsentSet`, `Outgoing::admit` |
+| Fallback only in the user's order, only where the data may go, never after a request that may have run | `FallbackChain` |
+| Cost as an estimate from the user's own price; unknown stays unknown | `Price` |
+
+The token limit of §6.5 belongs to `ai.task_budget` (CFA4-MODEL-RUNTIME-MANAGER-001), which is
+not in the code yet.
