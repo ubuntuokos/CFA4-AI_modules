@@ -19,7 +19,7 @@ pub use log::{
 
 use std::collections::HashMap;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 /// URI scheme of a stored output.
@@ -296,6 +296,7 @@ fn edges(text: &str, budget: usize) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Map;
 
     fn big_json(n: usize) -> String {
         json!({"clips": (0..n).map(|i| json!({"id": i, "name": format!("clip-{i}"), "path": "/media/".repeat(10)})).collect::<Vec<_>>(), "name": "seq"})
