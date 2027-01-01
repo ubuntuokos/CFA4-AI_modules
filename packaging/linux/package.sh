@@ -101,6 +101,8 @@ if [ "$SKIP_BUILD" = 0 ]; then
   fi
   # The optional ONNX worker (CFA4-AI-ONNX-WORKER-001, X6): a separate process, built with the ONNX Runtime backend.
   (cd "$ROOT" && cargo build --release --locked -p cfa4-ai-onnx-worker --features onnxruntime)
+  # The sandboxed launcher of the pickle converter (CFA4-MODEL-MANAGER-001 15.3/F, ST-6).
+  (cd "$ROOT" && cargo build --release --locked -p cfa4-sandbox --bin cfa4-convert-launch)
 fi
 BIN="$CARGO_TARGET_DIR/release"
 WORK="$CARGO_TARGET_DIR/linux-package"
@@ -117,6 +119,9 @@ fi
 # ---- stage an FHS tree (shared by every format) -------------------------------------------------
 install -Dm755 "$BIN/cfa4-cli" "$STAGE/usr/bin/cfa4-cli"
 strip "$STAGE/usr/bin/cfa4-cli" 2>/dev/null || true
+# The engine looks for it beside itself (models.convert); PyTorch and modelscan stay the user's install.
+install -Dm755 "$BIN/cfa4-convert-launch" "$STAGE/usr/bin/cfa4-convert-launch"
+strip "$STAGE/usr/bin/cfa4-convert-launch" 2>/dev/null || true
 # The optional ONNX worker, and the CPU ONNX Runtime when CFA4_ONNXRUNTIME_ARCHIVE names the pinned archive (fetched
 # beforehand; nothing is downloaded here). The tarball carries both; the .deb
 # recommends the separate cfa4-onnx-worker package (stage-onnx-worker.sh). GPU libraries are never packaged.
