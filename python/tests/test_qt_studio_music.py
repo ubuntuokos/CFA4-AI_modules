@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import time
 import wave
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -18,7 +19,7 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from cfa4_qt.studios.music import program  # noqa: E402
+from cfa4_qt.studios.music import program, register  # noqa: E402
 from cfa4_qt.studios.music.panel import MusicPanel  # noqa: E402
 
 pytestmark = pytest.mark.skipif(program.locate() is None, reason="cfa4-music-compose is not built")
@@ -143,3 +144,34 @@ def test_generated_music_becomes_a_new_version(
     wait(app, panel)
     assert panel.label.text() == "AI" and panel.assets.count() == 1
     assert panel.assets.item(0).text() == "generated-1.wav"
+
+
+class Dock:
+    shown = False
+
+    def show(self) -> None:
+        self.shown = True
+
+    def raise_(self) -> None:
+        pass
+
+
+def test_composing_starts_from_an_audio_track(app: QApplication, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[bool] = []
+    monkeypatch.setattr(MusicPanel, "new_project", lambda self: asked.append(True))
+    dock = Dock()
+    items: dict[str, Callable[[int], None]] = {}
+
+    class TrackHost(Host):
+        def add_panel(self, title: str, widget: object) -> Dock:
+            return dock
+
+        def add_menu_action(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        def add_audio_track_action(self, name: str, label: str, callback: Callable[[int], None]) -> None:
+            items[name] = callback
+
+    register(TrackHost())
+    items["studio.music.fromTrack"](7)
+    assert dock.shown and asked == [True]
