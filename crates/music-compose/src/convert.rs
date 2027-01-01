@@ -9,7 +9,7 @@ use std::sync::Arc;
 use cfa4_audio_dsp::loudness::LoudnessMeter;
 use cfa4_codecs::AudioFileSource;
 use cfa4_media::MediaSource;
-use cfa4_music_compose::MusicError;
+use cfa4_music_compose::{MusicError, wav24_header, wav24_sample};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -17,7 +17,6 @@ use serde_json::{Value, json};
 const MAX_SOURCE: u64 = 512 * 1024 * 1024;
 const CHUNK: usize = 65_536;
 const BITS: u8 = 24;
-const PEAK: f32 = 8_388_607.0;
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -31,8 +30,8 @@ fn refused(what: impl std::fmt::Display) -> MusicError {
 }
 
 fn sample(value: f32) -> i32 {
-    // NaN becomes 0.
-    (value * 8_388_608.0).round().clamp(-8_388_608.0, PEAK) as i32
+    let [a, b, c] = wav24_sample(value);
+    i32::from_le_bytes([0, a, b, c]) >> 8
 }
 
 struct Decoded {
@@ -100,7 +99,7 @@ pub fn convert(source: &Path, name: &str, format: Format, out: &mut (impl Write 
         Format::Wav => {
             let data = frames.checked_mul(usize::from(channels) * 3).and_then(|n| u32::try_from(n).ok());
             let data = data.filter(|n| *n <= u32::MAX - 37).ok_or(MusicError::Limit("WAV is at most 4 GiB"))?;
-            out.write_all(&wav_header(rate, channels, data))?;
+            out.write_all(&wav24_header(rate, channels, data))?;
             None
         }
     };
@@ -133,23 +132,4 @@ pub fn convert(source: &Path, name: &str, format: Format, out: &mut (impl Write 
         out.write_all(&[0])?; // RIFF chunks are padded to even size
     }
     Ok(())
-}
-
-/// A 24 bit PCM WAV header (WAVEFORMATEXTENSIBLE is not needed up to two channels, but players
-/// accept the plain form for more as well).
-fn wav_header(rate: u32, channels: u16, data: u32) -> Vec<u8> {
-    let block = channels * 3;
-    let mut header = b"RIFF".to_vec();
-    header.extend_from_slice(&(36 + data + (data & 1)).to_le_bytes());
-    header.extend_from_slice(b"WAVEfmt ");
-    header.extend_from_slice(&16u32.to_le_bytes());
-    header.extend_from_slice(&1u16.to_le_bytes());
-    header.extend_from_slice(&channels.to_le_bytes());
-    header.extend_from_slice(&rate.to_le_bytes());
-    header.extend_from_slice(&rate.saturating_mul(u32::from(block)).to_le_bytes());
-    header.extend_from_slice(&block.to_le_bytes());
-    header.extend_from_slice(&u16::from(BITS).to_le_bytes());
-    header.extend_from_slice(b"data");
-    header.extend_from_slice(&data.to_le_bytes());
-    header
 }

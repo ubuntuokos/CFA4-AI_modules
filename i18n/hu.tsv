@@ -5546,3 +5546,5 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Check Loudness	Hangosság mérése
 	true peak	valódi csúcs
 	range	tartomány
+	CFA4 downloads no model. Install the ACE-Step model and libaudiocpp yourself and accept their licences. Lyrics, tempo and key come from the current version.	A CFA4 nem tölt le modellt. Az ACE-Step modellt és a libaudiocpp könyvtárat te telepíted, a licencüket te fogadod el. A dalszöveg, a tempó és a hangnem az aktuális változatból jön.
+	The music program is not installed:	A zenei program nincs telepítve:

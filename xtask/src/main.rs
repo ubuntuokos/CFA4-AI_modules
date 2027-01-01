@@ -233,6 +233,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("obs", 5),
     ("automation", 5),
     ("cfa4", 6),
+    ("music-generate", 6),
     ("cli", 6),
     ("studio-host", 6),
     ("fetch", 6),
