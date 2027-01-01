@@ -198,6 +198,8 @@ pub(crate) fn post_json(
             Ok(0) => break,
             Ok(n) => n,
             Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => continue,
+            // A cancelled job whose service was stopped under it sees the socket die: that is the cancellation, not a fault.
+            Err(_) if cancel.is_cancelled() => return Err(RuntimeError::Cancelled),
             Err(e) => return Err(io_err("read", e)),
         };
         let mut chunk = buf.get(..n).unwrap_or_default().to_vec();
@@ -244,12 +246,35 @@ pub(crate) fn post_json(
             break;
         }
     }
+    if status.is_none() && cancel.is_cancelled() {
+        // The cancel token fires before the service is stopped; the closed connection is its effect.
+        return Err(RuntimeError::Cancelled);
+    }
     status.ok_or_else(|| RuntimeError::Internal("connection closed before a response".into()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Regression (AC-18): the cancel token fires, then the service dies under the open request.
+    /// The closed connection is the cancellation, not an `Internal` fault.
+    #[test]
+    fn a_connection_closed_after_cancel_is_a_cancellation() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", l.local_addr().unwrap());
+        let cancel = CancellationToken::new();
+        let c2 = cancel.clone();
+        let srv = std::thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            std::thread::sleep(Duration::from_millis(30));
+            c2.cancel();
+            drop(s); // the service is killed right after the token fires
+        });
+        let r = post_json(&origin, "/v1/x", "t", b"{}", Duration::from_secs(5), &cancel, |_| Ok(()));
+        srv.join().unwrap();
+        assert!(matches!(r, Err(RuntimeError::Cancelled)), "{r:?}");
+    }
 
     #[test]
     fn parses_plain_and_chunked_bodies() {
