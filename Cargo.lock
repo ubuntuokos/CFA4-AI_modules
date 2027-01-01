@@ -881,6 +881,7 @@ dependencies = [
  "async-trait",
  "cfa4-ai-runtime-api",
  "cfa4-audit",
+ "cfa4-pmem",
  "cfa4-route",
  "cfa4-tasks",
  "cfa4-time",
