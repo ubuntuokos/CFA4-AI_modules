@@ -5470,3 +5470,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Adapters: {names}	Adapterid: {names}
 	Attach to base model	Seo baasmudeliga
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Mõõtmed sobivad baasmudeliga. See ei tõesta, et adapter on selle peal treenitud.
+	Built-in models	Sisseehitatud mudelid
+	Manage…	Halda…
+	Withdraw permission	Võta luba tagasi
+	Not downloaded	Alla laadimata
+	Allowed to run	Käivitamine lubatud
+	Not allowed to run	Käivitamine pole lubatud
+	This model is not known.	See mudel on tundmatu.
+	Size: {mb} MB	Suurus: {mb} MB
+	Source: {url}	Allikas: {url}
+	Licence: {licence}	Litsents: {licence}
+	You are responsible for the model's terms of use.	Mudeli kasutustingimuste eest vastutate teie.
+	This build cannot run this model.	See programmiversioon ei saa seda mudelit käivitada.
+	The model is ready to use.	Mudel on kasutamiseks valmis.
+	Accept and download	Nõustu ja laadi alla
+	Accept the licence and allow it to run	Nõustu litsentsiga ja luba käivitamine
+	Allow it to run	Luba käivitamine
+	Downloading the model…	Mudeli allalaadimine…
+	Downloading the model… {percent}%	Mudeli allalaadimine… {percent}%

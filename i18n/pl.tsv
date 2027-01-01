@@ -5468,3 +5468,21 @@ skills.install	Removed the skill {name} from {target}.	Usunięto skill {name} z 
 	Adapters: {names}	Adaptery: {names}
 	Attach to base model	Przypisz do modelu bazowego
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Rozmiary pasują do modelu bazowego. Nie dowodzi to, że adapter był na nim trenowany.
+	Built-in models	Modele wbudowane
+	Manage…	Zarządzaj…
+	Withdraw permission	Cofnij zgodę
+	Not downloaded	Nie pobrano
+	Allowed to run	Uruchamianie dozwolone
+	Not allowed to run	Uruchamianie niedozwolone
+	This model is not known.	Ten model jest nieznany.
+	Size: {mb} MB	Rozmiar: {mb} MB
+	Source: {url}	Źródło: {url}
+	Licence: {licence}	Licencja: {licence}
+	You are responsible for the model's terms of use.	Za warunki użytkowania modelu odpowiada użytkownik.
+	This build cannot run this model.	Ta kompilacja nie może uruchomić tego modelu.
+	The model is ready to use.	Model jest gotowy do użycia.
+	Accept and download	Zaakceptuj i pobierz
+	Accept the licence and allow it to run	Zaakceptuj licencję i zezwól na uruchamianie
+	Allow it to run	Zezwól na uruchamianie
+	Downloading the model…	Pobieranie modelu…
+	Downloading the model… {percent}%	Pobieranie modelu… {percent}%

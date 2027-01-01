@@ -9,8 +9,8 @@ click on this button.
 
 The detector list offers **Energy (level)** and, when the engine was built with it, **Speech model
 (Silero VAD)** (V1-B). The model is never bundled: the dialog shows the engine's record
-(``speech.vadModel``: source, licence, size), and only after the user ticks the licence acceptance
-the **Download** button runs ``speech.downloadVadModel``. A missing model is a message that says
+(``speech.vadModel``: source, licence, size), and the **Download** button opens the model window
+(``model_gate_dialog``), where the user accepts the licence and downloads it. A missing model is a message that says
 so, never a silent fall back to the energy detector.
 
 Every widget has an automation id (``removeSilence.*``) and the state is readable and settable as
@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from .i18n import N_, fmt, tr
+from .model_gate_dialog import ModelGateDialog
 from .timecode import TICKS_PER_SECOND
 
 SCOPES = (
@@ -99,13 +100,9 @@ class RemoveSilenceDialog(QDialog):
         self.model_info.setWordWrap(True)
         self.model_info.setOpenExternalLinks(True)
         mb.addWidget(self.model_info)
-        self.accept_licence = QCheckBox(tr("I have read the model's licence and accept it"))
-        self.accept_licence.setObjectName("removeSilence.acceptLicence")
-        self.accept_licence.toggled.connect(self._refresh_model_buttons)
-        mb.addWidget(self.accept_licence)
         self.download = QPushButton(tr("Download the speech model"))
         self.download.setObjectName("removeSilence.downloadModel")
-        self.download.clicked.connect(self.run_download)
+        self.download.clicked.connect(self.open_model_gate)
         mb.addWidget(self.download)
         self.model_box.setVisible(False)
         form.addRow("", self.model_box)
@@ -251,10 +248,8 @@ class RemoveSilenceDialog(QDialog):
     def _refresh_model_buttons(self, *_args: Any) -> None:
         m = self._model or {}
         needs = not self.model_installed() and m.get("detectorAvailable") is True
-        accepted = m.get("accepted") is True  # the engine keeps the one-time acceptance
-        self.accept_licence.setVisible(needs and not accepted)
         self.download.setVisible(needs)
-        self.download.setEnabled(needs and m.get("downloadAvailable") is True and (accepted or self.accept_licence.isChecked()))
+        self.download.setEnabled(needs and m.get("downloadAvailable") is True)
 
     def _detector_changed(self, _index: int = 0) -> None:
         model = self.uses_model()
@@ -265,25 +260,11 @@ class RemoveSilenceDialog(QDialog):
         if model:
             self.refresh_model()
 
-    def run_download(self) -> None:
-        """Download the model after the licence was accepted (the engine refuses without it)."""
-        accepted = bool(self._model and self._model.get("accepted") is True)
-        if not accepted and not self.accept_licence.isChecked():
-            self.status.setText(tr("Accept the licence first."))
-            return
-        self.download.setEnabled(False)
-        self.status.setText(tr("Downloading the speech model…"))
-
-        def done(_result: Any, _blob: bytes | None) -> None:
-            self.status.setText(tr("The speech model was downloaded."))
-            self.refresh_model()
-
-        def failed(message: str) -> None:
-            self.status.setText(message)
-            self._refresh_model_buttons()
-
-        params = {} if accepted else {"licenseAccepted": True}
-        self.engine.execute("speech.downloadVadModel", params, on_reply=done, on_error=failed)
+    def open_model_gate(self) -> None:
+        """Licence, download and permission are given in one window (the engine enforces them)."""
+        self.gate = ModelGateDialog(self.engine, "audio.vad", parent=self)
+        self.gate.finished.connect(lambda _r: self.refresh_model())
+        self.gate.open()
 
     def _auto_toggled(self, on: bool) -> None:
         self.threshold.setEnabled(not on and not self.uses_model())
@@ -315,7 +296,7 @@ class RemoveSilenceDialog(QDialog):
             "scope": self.scope.currentData(),
             "detector": self.detector.currentData(),
             "modelInstalled": self.model_installed(),
-            "licenceAccepted": self.accept_licence.isChecked(),
+            "licenceAccepted": bool(self._model and self._model.get("accepted") is True),
             "autoThreshold": self.auto_threshold.isChecked(),
             "thresholdDb": self.threshold.value(),
             "minSilenceSeconds": self.min_silence.value(),
@@ -335,8 +316,6 @@ class RemoveSilenceDialog(QDialog):
                 i = box.findData(patch[key])
                 if i >= 0:
                     box.setCurrentIndex(i)
-        if "licenceAccepted" in patch:
-            self.accept_licence.setChecked(bool(patch["licenceAccepted"]))
         if "autoThreshold" in patch:
             self.auto_threshold.setChecked(bool(patch["autoThreshold"]))
         if "thresholdDb" in patch:

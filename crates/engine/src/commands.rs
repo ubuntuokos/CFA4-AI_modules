@@ -4160,6 +4160,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::models_resources::commands());
     v.extend(crate::models_route::commands());
     v.extend(crate::models_license::commands());
+    v.extend(crate::models_builtin::commands());
     v.extend(crate::models_import::commands());
     v.extend(crate::models_run::commands());
     v.extend(crate::models_convert::commands());

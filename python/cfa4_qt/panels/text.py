@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 
 from .. import theme
 from ..i18n import N_, fmt, tr
+from ..model_gate_dialog import ModelGateDialog, find_entry
 from .tab_ids import IdTabBar
 
 TABS = (("Transcript", N_("Transcript")), ("Captions", N_("Captions")), ("Graphics", N_("Graphics")))
@@ -132,7 +133,7 @@ class TranscriptTab(QWidget):
             N_("Speech-to-text turns the dialogue into editable text."),
             [("text.transcript.generate", N_("Transcribe"))],
         )
-        self.generate.clicked.connect(lambda: panel.send("transcript.generate", {}))
+        self.generate.clicked.connect(lambda: panel.transcribe())
         self.body = QWidget(self)
         bar = QHBoxLayout()
         bar.setContentsMargins(10, 2, 10, 2)
@@ -712,6 +713,7 @@ class TextPanel(QWidget):
         self.engine = engine
         self.sequence: dict[str, Any] | None = None
         self.formats: list[str] = []
+        self.gate: ModelGateDialog | None = None
         self.speech = False
         self._playhead: int | None = None
         self._busy = False
@@ -794,6 +796,23 @@ class TextPanel(QWidget):
 
     def send(self, command: str, params: dict[str, Any]) -> None:
         self.command.emit(command, params)
+
+    def transcribe(self) -> None:
+        """Transcribe, or open the model window when the speech-to-text model is not downloaded."""
+        if self.engine is None or not self.speech:
+            self.send("transcript.generate", {})
+            return
+
+        def got(reply: Any, _b: bytes | None) -> None:
+            entry = find_entry(reply, "transcript.generate")
+            if entry is None or entry.get("installed") is True:
+                self.send("transcript.generate", {})
+                return
+            self.gate = ModelGateDialog(self.engine, "transcript.generate", parent=self)
+            self.gate.finished.connect(lambda _r: self.refresh())
+            self.gate.open()
+
+        self.engine.execute("models.builtin.list", {}, on_reply=got, on_error=lambda _m: self.send("transcript.generate", {}))
 
     def refresh(self) -> None:
         """Ask the engine for what the current tab shows (only while shown)."""

@@ -5454,3 +5454,21 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Adapters: {names}	Адаптеры: {names}
 	Attach to base model	Привязать к базовой модели
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Размеры соответствуют базовой модели. Это не доказывает, что адаптер обучался на ней.
+	Built-in models	Встроенные модели
+	Manage…	Управление…
+	Withdraw permission	Отозвать разрешение
+	Not downloaded	Не загружена
+	Allowed to run	Запуск разрешён
+	Not allowed to run	Запуск не разрешён
+	This model is not known.	Эта модель неизвестна.
+	Size: {mb} MB	Размер: {mb} МБ
+	Source: {url}	Источник: {url}
+	Licence: {licence}	Лицензия: {licence}
+	You are responsible for the model's terms of use.	За соблюдение условий использования модели отвечаете вы.
+	This build cannot run this model.	Эта сборка не может запустить эту модель.
+	The model is ready to use.	Модель готова к работе.
+	Accept and download	Принять и скачать
+	Accept the licence and allow it to run	Принять лицензию и разрешить запуск
+	Allow it to run	Разрешить запуск
+	Downloading the model…	Загрузка модели…
+	Downloading the model… {percent}%	Загрузка модели… {percent}%

@@ -5478,3 +5478,21 @@ export.summary	Medium	Media
 	Adapters: {names}	Adaptadores: {names}
 	Attach to base model	Vincular al modelo base
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Los tamaños coinciden con el modelo base. Esto no demuestra que el adaptador se entrenara con él.
+	Built-in models	Modelos integrados
+	Manage…	Gestionar…
+	Withdraw permission	Retirar el permiso
+	Not downloaded	Sin descargar
+	Allowed to run	Permitido ejecutar
+	Not allowed to run	No permitido ejecutar
+	This model is not known.	Este modelo no se conoce.
+	Size: {mb} MB	Tamaño: {mb} MB
+	Source: {url}	Origen: {url}
+	Licence: {licence}	Licencia: {licence}
+	You are responsible for the model's terms of use.	Usted es responsable de las condiciones de uso del modelo.
+	This build cannot run this model.	Esta compilación no puede ejecutar este modelo.
+	The model is ready to use.	El modelo está listo para usarse.
+	Accept and download	Aceptar y descargar
+	Accept the licence and allow it to run	Aceptar la licencia y permitir su ejecución
+	Allow it to run	Permitir su ejecución
+	Downloading the model…	Descargando el modelo…
+	Downloading the model… {percent}%	Descargando el modelo… {percent}%

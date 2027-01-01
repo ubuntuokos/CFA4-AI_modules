@@ -117,12 +117,15 @@ fn accept(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "models.license.accept";
     let rec = record(p, C)?;
     let warnings = rec.license.warnings();
-    if warnings.is_empty() {
+    // A built-in package is accepted once even when its licence is clear (MM plan D2, 16.2).
+    let builtin = crate::models_builtin::is_builtin(&rec);
+    if warnings.is_empty() && !builtin {
         return Err(bad(C, "the licence has no warning: there is nothing to accept"));
     }
     let text = warnings.iter().map(|w| format!("{w:?}")).collect::<Vec<_>>().join(", ");
     let sc = scope(p);
-    if !crate::models::accept_terms(s, &rec, sc.clone(), &format!("unclear terms accepted by the user: {text}"))? {
+    let note = if warnings.is_empty() { "terms accepted by the user".to_owned() } else { format!("unclear terms accepted by the user: {text}") };
+    if !crate::models::accept_terms(s, &rec, sc.clone(), &note)? {
         return Err(bad(C, "the record has no file: it cannot be accepted"));
     }
     Ok(json!({"model": rec.id.as_str(), "accepted": true, "scope": scope_json(&sc)}))

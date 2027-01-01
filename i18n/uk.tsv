@@ -5454,3 +5454,21 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Adapters: {names}	Адаптери: {names}
 	Attach to base model	Прив’язати до базової моделі
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Розміри відповідають базовій моделі. Це не доводить, що адаптер навчався на ній.
+	Built-in models	Вбудовані моделі
+	Manage…	Керувати…
+	Withdraw permission	Відкликати дозвіл
+	Not downloaded	Не завантажено
+	Allowed to run	Запуск дозволено
+	Not allowed to run	Запуск не дозволено
+	This model is not known.	Ця модель невідома.
+	Size: {mb} MB	Розмір: {mb} МБ
+	Source: {url}	Джерело: {url}
+	Licence: {licence}	Ліцензія: {licence}
+	You are responsible for the model's terms of use.	За дотримання умов використання моделі відповідаєте ви.
+	This build cannot run this model.	Ця збірка не може запустити цю модель.
+	The model is ready to use.	Модель готова до роботи.
+	Accept and download	Прийняти й завантажити
+	Accept the licence and allow it to run	Прийняти ліцензію та дозволити запуск
+	Allow it to run	Дозволити запуск
+	Downloading the model…	Завантаження моделі…
+	Downloading the model… {percent}%	Завантаження моделі… {percent}%

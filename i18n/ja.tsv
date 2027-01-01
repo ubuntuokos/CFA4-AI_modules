@@ -5480,3 +5480,21 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Adapters: {names}	アダプター: {names}
 	Attach to base model	ベースモデルに関連付ける
 	The sizes match the base model. This does not prove that the adapter was trained on it.	サイズはベースモデルと一致します。ただし、アダプターがそのモデルで学習されたことの証明にはなりません。
+	Built-in models	内蔵モデル
+	Manage…	管理…
+	Withdraw permission	許可を取り消す
+	Not downloaded	未ダウンロード
+	Allowed to run	実行を許可済み
+	Not allowed to run	実行は未許可
+	This model is not known.	このモデルは不明です。
+	Size: {mb} MB	サイズ: {mb} MB
+	Source: {url}	入手元: {url}
+	Licence: {licence}	ライセンス: {licence}
+	You are responsible for the model's terms of use.	モデルの利用条件については利用者が責任を負います。
+	This build cannot run this model.	このビルドではこのモデルを実行できません。
+	The model is ready to use.	モデルは使用できます。
+	Accept and download	同意してダウンロード
+	Accept the licence and allow it to run	ライセンスに同意して実行を許可
+	Allow it to run	実行を許可
+	Downloading the model…	モデルをダウンロード中…
+	Downloading the model… {percent}%	モデルをダウンロード中… {percent}%

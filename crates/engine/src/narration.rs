@@ -30,13 +30,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde_json::{Value, json};
 
 use cfa4_ai_models::{
-    Artifact, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Scope, Sha256Hex, Source, SourceStatus, SourceTrust,
+    Artifact, LicenseInfo, LicenseText, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Sha256Hex, Source, SourceStatus, SourceTrust,
 };
 use cfa4_project::{ClipId, ItemId, ItemKind, MediaRef, Narration, TrackId, TrackKind, VocalPitch};
 use cfa4_time::{Tick, TimeRange};
 use cfa4_tts as tts;
 
-use crate::commands::{CommandSpec, always, bad, bool_p, has_seq, str_p, time_p, u64_p};
+use crate::commands::{CommandSpec, always, bad, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
 
 /// Item name prefix of generated narrations.
@@ -135,12 +135,14 @@ fn cache_put(c: &SynthCache, key: String, a: Arc<tts::Audio>) {
 pub(crate) fn package_record() -> Result<ModelRecord> {
     let err = |e: &dyn std::fmt::Display| EngineError::Other(format!("the natural voices record: {e}"));
     let text = |s: &str| LicenseText::new(s).map_err(|e| err(&e));
-    let artifacts = tts::catalog::FILES
+    // a record holds weight files only; the dictionaries and configuration are not artifacts
+    let mut artifacts = tts::catalog::FILES
         .iter()
+        .filter(|f| f.name.ends_with(".pth") || f.name.ends_with(".pt"))
         .map(|f| {
             Ok(Artifact {
                 file_name: f.name.to_owned(),
-                format: if f.name.ends_with(".pth") || f.name.ends_with(".pt") { ModelFormat::Pickle } else { ModelFormat::Unknown },
+                format: ModelFormat::Pickle,
                 sha256: Sha256Hex::parse(f.sha256).map_err(|e| err(&e))?,
                 size_bytes: f.size,
                 precision: None,
@@ -149,8 +151,7 @@ pub(crate) fn package_record() -> Result<ModelRecord> {
         })
         .collect::<Result<Vec<_>>>()?;
     // the acceptance is tied to the first artifact: the weights' hash must lead the list
-    let mut artifacts = artifacts;
-    if let Some(i) = tts::catalog::FILES.iter().position(|f| f.name == "kokoro-v1_0.pth") {
+    if let Some(i) = artifacts.iter().position(|a| a.file_name == "kokoro-v1_0.pth") {
         artifacts.swap(0, i);
     }
     Ok(ModelRecord {
@@ -171,10 +172,6 @@ pub(crate) fn package_record() -> Result<ModelRecord> {
         behaviour: None,
         ram_mib: None,
     })
-}
-
-fn unix_now() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 fn package_json(accepted: bool) -> Value {
@@ -431,12 +428,12 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"item": item.0, "clip": clip, "narration": n}))
 }
 
-fn new_job(s: &mut Session, label: String) -> crate::Job {
+pub(crate) fn new_job(s: &mut Session, label: String) -> crate::Job {
     let id = s.jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;
     crate::Job { id, label, progress: Default::default(), result: Default::default() }
 }
 
-fn spawn(s: &mut Session, job: crate::Job, wait: bool, name: &str, run: impl FnOnce() + Send + 'static) -> Result<u64> {
+pub(crate) fn spawn(s: &mut Session, job: crate::Job, wait: bool, name: &str, run: impl FnOnce() + Send + 'static) -> Result<u64> {
     let id = job.id;
     let run = crate::export_tools::guard_job(job.progress.clone(), job.result.clone(), run);
     s.jobs.push(job);
@@ -448,9 +445,9 @@ fn spawn(s: &mut Session, job: crate::Job, wait: bool, name: &str, run: impl FnO
     Ok(id)
 }
 
-type JobResult = std::sync::Mutex<Option<std::result::Result<cfa4_export::Report, String>>>;
+pub(crate) type JobResult = std::sync::Mutex<Option<std::result::Result<cfa4_export::Report, String>>>;
 
-fn finish(prog: &cfa4_export::Progress, res: &JobResult, r: std::result::Result<String, String>, t0: web_time::Instant) {
+pub(crate) fn finish(prog: &cfa4_export::Progress, res: &JobResult, r: std::result::Result<String, String>, t0: web_time::Instant) {
     use std::sync::atomic::Ordering;
     let secs = t0.elapsed().as_secs_f64();
     let r = match r {
@@ -504,9 +501,8 @@ fn render_job(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Download the natural voices (Kokoro-82M, its voices and CMUdict) in the background.
 ///
-/// The user's one-time acceptance of the package's terms is kept in the preferences: the first call
-/// needs `licenseAccepted: true` (after the host showed `license` and `source`), later calls need
-/// nothing. Without an acceptance on record nothing is downloaded.
+/// The user must first accept the package's terms with the `human_only` `models.license.accept`
+/// (`models.builtin.list` gives the record). Without an acceptance on record nothing is downloaded.
 fn download_voices(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "tts.downloadVoices";
     let dir = crate::transcript::models_dir().ok_or_else(|| bad(cmd, "no data directory for voice models"))?;
@@ -516,21 +512,7 @@ fn download_voices(s: &mut Session, p: &Value) -> Result<Value> {
     if !cfg!(feature = "neural-voices") {
         return Err(bad(cmd, "natural voices are not available in this build (built without the `neural-voices` feature)"));
     }
-    let rec = package_record()?;
-    if !s.prefs.model_acceptances.is_accepted(&rec, None) {
-        if bool_p(p, "licenseAccepted") != Some(true) {
-            return Err(bad(
-                cmd,
-                "the voices' licence must be shown and accepted first: pass `licenseAccepted: true` after the user accepted it (see `tts.voices`, `package.license`)",
-            ));
-        }
-        let mut prefs = s.prefs.clone();
-        let warning = format!("licence shown and accepted by the user: {}", tts::catalog::LICENSE);
-        if !prefs.model_acceptances.accept(&rec, Scope::Everywhere, unix_now(), &warning) {
-            return Err(bad(cmd, "the acceptance could not be recorded"));
-        }
-        s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
-    }
+    crate::models_builtin::require_acceptance(s, &package_record()?, cmd)?;
     let wait = p.get("wait").and_then(Value::as_bool).unwrap_or(false);
     let job = new_job(s, format!("Downloading {}", tts::catalog::PACKAGE_NAME));
     job.progress.total.store(tts::catalog::missing_bytes(&dir), std::sync::atomic::Ordering::Relaxed);

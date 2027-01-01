@@ -5555,3 +5555,21 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Adapters: {names}	Adapterek: {names}
 	Attach to base model	Hozzárendelés alapmodellhez
 	The sizes match the base model. This does not prove that the adapter was trained on it.	A méretek illenek az alapmodellhez. Ez nem bizonyítja, hogy az adaptert ezen tanították.
+	Built-in models	Beépített modellek
+	Manage…	Kezelés…
+	Withdraw permission	Engedély visszavonása
+	Not downloaded	Nincs letöltve
+	Allowed to run	Futtatása engedélyezve
+	Not allowed to run	Futtatása nincs engedélyezve
+	This model is not known.	Ez a modell ismeretlen.
+	Size: {mb} MB	Méret: {mb} MB
+	Source: {url}	Forrás: {url}
+	Licence: {licence}	Licenc: {licence}
+	You are responsible for the model's terms of use.	A modell felhasználási feltételeiért te felelsz.
+	This build cannot run this model.	Ez a program-összeállítás nem tudja futtatni ezt a modellt.
+	The model is ready to use.	A modell használatra kész.
+	Accept and download	Elfogadás és letöltés
+	Accept the licence and allow it to run	Licenc elfogadása és futtatás engedélyezése
+	Allow it to run	Futtatás engedélyezése
+	Downloading the model…	A modell letöltése…
+	Downloading the model… {percent}%	A modell letöltése… {percent}%

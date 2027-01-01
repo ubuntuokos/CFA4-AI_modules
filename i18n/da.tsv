@@ -5470,3 +5470,21 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	Adapters: {names}	Adaptere: {names}
 	Attach to base model	Tilknyt basismodel
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Størrelserne passer til basismodellen. Det beviser ikke, at adapteren er trænet på den.
+	Built-in models	Indbyggede modeller
+	Manage…	Administrer…
+	Withdraw permission	Træk tilladelsen tilbage
+	Not downloaded	Ikke hentet
+	Allowed to run	Må køres
+	Not allowed to run	Må ikke køres
+	This model is not known.	Denne model er ukendt.
+	Size: {mb} MB	Størrelse: {mb} MB
+	Source: {url}	Kilde: {url}
+	Licence: {licence}	Licens: {licence}
+	You are responsible for the model's terms of use.	Du er ansvarlig for modellens brugsvilkår.
+	This build cannot run this model.	Denne udgave kan ikke køre modellen.
+	The model is ready to use.	Modellen er klar til brug.
+	Accept and download	Acceptér og hent
+	Accept the licence and allow it to run	Acceptér licensen og tillad kørsel
+	Allow it to run	Tillad kørsel
+	Downloading the model…	Henter modellen…
+	Downloading the model… {percent}%	Henter modellen… {percent}%

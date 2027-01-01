@@ -5469,3 +5469,21 @@ skills.install	Removed the skill {name} from {target}.	{name} skill {target} kon
 	Adapters: {names}	Adaptörler: {names}
 	Attach to base model	Temel modele bağla
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Boyutlar temel modelle uyuşuyor. Bu, adaptörün o modelle eğitildiğini kanıtlamaz.
+	Built-in models	Yerleşik modeller
+	Manage…	Yönet…
+	Withdraw permission	İzni geri al
+	Not downloaded	İndirilmedi
+	Allowed to run	Çalıştırmaya izin verildi
+	Not allowed to run	Çalıştırmaya izin verilmedi
+	This model is not known.	Bu model bilinmiyor.
+	Size: {mb} MB	Boyut: {mb} MB
+	Source: {url}	Kaynak: {url}
+	Licence: {licence}	Lisans: {licence}
+	You are responsible for the model's terms of use.	Modelin kullanım koşullarından siz sorumlusunuz.
+	This build cannot run this model.	Bu derleme bu modeli çalıştıramaz.
+	The model is ready to use.	Model kullanıma hazır.
+	Accept and download	Kabul et ve indir
+	Accept the licence and allow it to run	Lisansı kabul et ve çalıştırmaya izin ver
+	Allow it to run	Çalıştırmaya izin ver
+	Downloading the model…	Model indiriliyor…
+	Downloading the model… {percent}%	Model indiriliyor… %{percent}

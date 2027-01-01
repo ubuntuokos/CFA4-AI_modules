@@ -5468,3 +5468,21 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Adapters: {names}	Bộ điều hợp: {names}
 	Attach to base model	Gắn với mô hình gốc
 	The sizes match the base model. This does not prove that the adapter was trained on it.	Kích thước khớp với mô hình gốc. Điều này không chứng minh bộ điều hợp được huấn luyện trên mô hình đó.
+	Built-in models	Mô hình tích hợp sẵn
+	Manage…	Quản lý…
+	Withdraw permission	Thu hồi quyền
+	Not downloaded	Chưa tải xuống
+	Allowed to run	Được phép chạy
+	Not allowed to run	Không được phép chạy
+	This model is not known.	Không nhận ra mô hình này.
+	Size: {mb} MB	Kích thước: {mb} MB
+	Source: {url}	Nguồn: {url}
+	Licence: {licence}	Giấy phép: {licence}
+	You are responsible for the model's terms of use.	Bạn chịu trách nhiệm về điều khoản sử dụng của mô hình.
+	This build cannot run this model.	Bản dựng này không thể chạy mô hình này.
+	The model is ready to use.	Mô hình đã sẵn sàng để sử dụng.
+	Accept and download	Chấp nhận và tải xuống
+	Accept the licence and allow it to run	Chấp nhận giấy phép và cho phép chạy
+	Allow it to run	Cho phép chạy
+	Downloading the model…	Đang tải mô hình xuống…
+	Downloading the model… {percent}%	Đang tải mô hình xuống… {percent}%
