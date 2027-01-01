@@ -1342,6 +1342,20 @@ async fn a_lost_report_is_reconciled_from_the_task_once() {
     let outcomes = ai.decision_outcomes("new").await.expect("outcomes");
     assert_eq!((outcomes[0].status, outcomes[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("UNREPORTED")));
     assert!(ai.decision_outcomes("old").await.expect("outcomes").is_empty(), "the abandoned plan was never run");
+
+    // an AI job has no `tasks.task` row: its own phase is what ended
+    ai.record_decision(&plan, decision("job", "plan-1", 3, "onnx job"), &context("t-10")).await.expect("job decision");
+    client
+        .batch_execute(
+            "INSERT INTO ai.job (id, task_id, capability, implementation, route_decision, phase) \
+             VALUES ('00000000-0000-7000-8000-000000000010', 't-10', 'onnx.inference', 'relu', '{}', 'running')",
+        )
+        .await
+        .expect("job");
+    assert_eq!(ai.reconcile_decision_outcomes().await.expect("still running"), 0);
+    client.batch_execute("UPDATE ai.job SET phase = 'cancelled' WHERE task_id = 't-10'").await.expect("cancelled");
+    assert_eq!(ai.reconcile_decision_outcomes().await.expect("reconcile the job"), 1);
+    assert_eq!(ai.decision_outcomes("job").await.expect("outcomes")[0].status, OutcomeStatus::Cancelled);
 }
 
 #[tokio::test]

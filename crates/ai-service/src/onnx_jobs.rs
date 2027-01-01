@@ -1,10 +1,11 @@
 //! ONNX jobs from end to end (CFA4-MODEL-RUNTIME-MANAGER-001 MR-25.4): compatibility check,
-//! planner, decision record, job runner, ONNX worker, execution report; with cancel.
+//! planner, decision record, job runner, ONNX worker, execution report; with cancel. How a started
+//! job ended is recorded next to its decision (`CFA4-DONOR-UPSTASH-WORKFLOW-001` 8.2).
 //!
 //! One job runs at a time. Nothing falls back silently: the device that was asked for runs, or the
 //! start or the job ends with an explicit error.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -13,7 +14,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use cfa4_ai_jobs::{FailureKind, JobClass, JobProfile};
 use cfa4_ai_runner::{Finished, JobRun, Runner, failure_name};
 use cfa4_ai_runtime_api::*;
-use cfa4_ai_store::{AiStore, NewAiJob};
+use cfa4_ai_store::{AiStore, Confidence, DecisionContext, DecisionOutcome, NewAiJob, OutcomeStatus};
 use cfa4_ai_workers::{Timeouts, WorkerCommand};
 use cfa4_store::StoreConfig;
 use cfa4_tasks::compatibility::DefaultExecutionPlanner;
@@ -162,6 +163,18 @@ fn can_run(device: &DeviceProfile, wanted: OnnxDevice) -> bool {
     }
 }
 
+/// What the planner could see of the chosen device; an unknown value is left out.
+fn snapshot(device: &DeviceProfile) -> BTreeMap<String, String> {
+    let mut seen = BTreeMap::from([("device".to_owned(), device.id.to_string())]);
+    let memory = &device.memory;
+    for (key, value) in [("vram_available_bytes", memory.dedicated_vram_available_bytes), ("ram_available_bytes", memory.available_ram_bytes)] {
+        if let Some(bytes) = value {
+            seen.insert(key.to_owned(), bytes.to_string());
+        }
+    }
+    seen
+}
+
 /// The failure of a finished job, as the runtime error whose code the report carries.
 fn runtime_error(kind: FailureKind) -> RuntimeError {
     let text = failure_name(kind).to_owned();
@@ -267,8 +280,11 @@ impl OnnxJobs {
             priority: 0,
             optimization_profile: Default::default(),
         };
-        let (mut plan, record) =
-            DefaultExecutionPlanner.plan_with_decision(&requirements, std::slice::from_ref(&candidate), &devices, self.uuid(), now_ms()).await?;
+        // Only rules a person approved are in this set; their version is an input of the decision.
+        let rules = ai.approved_gpu_rules().await.map_err(database_error)?;
+        let (mut plan, record) = DefaultExecutionPlanner
+            .plan_with_decision_ruled(&requirements, std::slice::from_ref(&candidate), &devices, &[], &rules, self.uuid(), now_ms())
+            .await?;
         let experimental = plan.requires_user_approval;
         if experimental && !request.allow_experimental {
             return Err(RuntimeError::ResourceRejected(format!(
@@ -294,8 +310,23 @@ impl OnnxJobs {
                 plan.plan_version = previous.plan_version.saturating_add(1);
             }
         }
-        ai.put_execution_plan(&plan).await.map_err(database_error)?;
-        ai.put_decision_record(&record).await.map_err(database_error)?;
+        // Unique in the database too: the ids of an earlier service run stay recorded.
+        let task_id = self.uuid();
+        let context = DecisionContext {
+            agent_id: "user".into(),
+            task_id: task_id.clone(),
+            run_id: None,
+            step_id: None,
+            policy_version: format!("gpu-rules-{}", rules.version),
+            confidence: if experimental { Confidence::Low } else { Confidence::Medium },
+            model_hash: Some(sha256.clone()),
+            snapshot: devices
+                .iter()
+                .find(|d| d.id == chosen)
+                .map(snapshot)
+                .ok_or_else(|| RuntimeError::Internal("the planned device is not among the probed ones".into()))?,
+        };
+        let record = ai.record_decision(&plan, record, &context).await.map_err(database_error)?;
         // The registry is Ready only after the user's own acceptance; the runner reads it here.
         ai.accept_license(&self.uuid(), &request.model_id, &sha256, "", "").await.map_err(database_error)?;
 
@@ -308,8 +339,6 @@ impl OnnxJobs {
             output: None,
             error: None,
         };
-        // Unique in the database too: the ids of an earlier service run stay recorded.
-        let task_id = self.uuid();
         ai.put_job(&NewAiJob {
             id: self.uuid(),
             task_id: task_id.clone(),
@@ -332,6 +361,7 @@ impl OnnxJobs {
             input["provider"] = json!("cuda");
         }
         let cancel = Arc::new(AtomicBool::new(false));
+        let estimated_vram_bytes = (request.device == OnnxDevice::Cuda).then_some(model.manifest.file_size_bytes);
         let job = JobRun {
             task_id: task_id.clone(),
             profile: JobProfile {
@@ -344,7 +374,7 @@ impl OnnxJobs {
                 input_sha256: hex(&input_hash.finalize()),
                 ram_bytes: model.manifest.file_size_bytes,
                 cpu_milli: 1000,
-                vram_bytes: (request.device == OnnxDevice::Cuda).then_some(model.manifest.file_size_bytes),
+                vram_bytes: estimated_vram_bytes,
                 vendor: None,
             },
             project_ref: String::new(),
@@ -365,7 +395,16 @@ impl OnnxJobs {
         report.compatibility = Some(if experimental { CompatibilityResult::Experimental } else { CompatibilityResult::Validated });
 
         self.remember(Entry { status: status.clone(), cancel: cancel.clone() })?;
-        let run = Run { ai: ai.clone(), entries: self.entries.clone(), job_id: request.job_id, task_id, device: chosen, report };
+        let run = Run {
+            ai: ai.clone(),
+            entries: self.entries.clone(),
+            job_id: request.job_id,
+            task_id,
+            decision_id: record.decision_id,
+            estimated_vram_bytes,
+            device: chosen,
+            report,
+        };
         tokio::spawn(run.watch(job, self.one_at_a_time.clone()));
         Ok(status)
     }
@@ -414,6 +453,8 @@ struct Run {
     entries: Arc<Mutex<VecDeque<Entry>>>,
     job_id: JobId,
     task_id: String,
+    decision_id: String,
+    estimated_vram_bytes: Option<u64>,
     device: DeviceId,
     report: ExecutionReport,
 }
@@ -421,12 +462,12 @@ struct Run {
 impl Run {
     async fn watch(self, job: JobRun, one_at_a_time: Arc<Semaphore>) {
         let _turn = one_at_a_time.acquire_owned().await;
-        let Run { ai, entries, job_id, task_id, device, mut report } = self;
+        let Run { ai, entries, job_id, task_id, decision_id, estimated_vram_bytes, device, mut report } = self;
         let ended: Result<Finished, String> = if job.cancel.load(Ordering::SeqCst) {
             ai.advance_phase(&task_id, "pending", "cancelled", None).await.map(|_| Finished::Cancelled).map_err(|e| e.to_string())
         } else {
             update(&entries, &job_id, |s| s.phase = "running");
-            let runner = Runner::new(ai);
+            let runner = Runner::new(ai.clone());
             // A panic of the run is caught by its task and reported like any other failure.
             match tokio::spawn(async move { runner.run(job).await }).await {
                 Ok(result) => result.map_err(|e| format!("{e:?}")),
@@ -456,6 +497,17 @@ impl Run {
             Err(e) => ("failed", None, Some(RuntimeError::Internal(e))),
         };
         report.error_code = error.as_ref().map(|e| e.code().to_owned());
+        // Written before the status changes: whoever sees the job finished can read its outcome.
+        let mut outcome = DecisionOutcome::from_report(decision_id, 1, &report);
+        outcome.estimated_vram_bytes = estimated_vram_bytes;
+        if phase == "cancelled" {
+            outcome.status = OutcomeStatus::Cancelled;
+            outcome.failure_class = None;
+        }
+        if let Err(e) = ai.put_decision_outcome(&outcome).await {
+            // The job keeps its result; the next service start fills the gap from `ai.job`.
+            eprintln!("cfa4-ai-service: the outcome of decision {} was not recorded: {e}", outcome.decision_id);
+        }
         update(&entries, &job_id, |s| {
             s.phase = phase;
             s.output = output;
