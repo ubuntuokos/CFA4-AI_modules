@@ -204,14 +204,17 @@ class MusicPanel(QWidget):
 
     def _choose_import(self) -> None:
         patterns = " ".join(f"*{suffix}" for suffix in KINDS)
-        path, _ = QFileDialog.getOpenFileName(self, tr("Import File…"), "", patterns)
+        audio = " ".join(f"*{suffix}" for suffix, kind in KINDS.items() if kind == "audio")
+        stem = f"Stem ({audio})"
+        path, chosen = QFileDialog.getOpenFileName(self, tr("Import File…"), "", f"CFA4 ({patterns});;{stem}")
         if path:
-            self.import_file(Path(path))
+            self.import_file(Path(path), "stem" if chosen == stem else None)
 
-    def import_file(self, source: Path) -> None:
+    def import_file(self, source: Path, kind: str | None = None) -> None:
+        """``kind`` is ``stem`` for a separated part (MC-11); otherwise the extension tells."""
         if self.path is None:
             return
-        kind = _kind(source.name)
+        kind = kind or _kind(source.name)
         self._run(self.path, ["import", "--kind", kind, str(self.path), str(source)])
 
     def _choose_export(self) -> None:
@@ -363,5 +366,7 @@ class MusicPanel(QWidget):
         for asset in project.get("assets", []):
             item = QListWidgetItem(str(asset["name"]))
             item.setData(Qt.ItemDataRole.UserRole, asset["sha256"])
+            if asset.get("kind") == "stem":
+                item.setToolTip("Stem")
             self.assets.addItem(item)
         self._enable()
