@@ -38,9 +38,9 @@ impl RunnerSpec {
     }
 
     /// The spec from the environment: `CFA4_SKILLQA_PYTHON`, `CFA4_SKILLQA_PYTHONPATH`, and the registry
-    /// location variables. Without them: a checkout's `.venv/bin/python`, else an installed package's
-    /// system `/usr/bin/python3` with `cfa4_devtools` in `<exe dir>/../lib/cfa4/python` (deb, tar, AppImage
-    /// and Flatpak all keep `bin/` and `lib/cfa4/python/` side by side, PK-1).
+    /// location variables. Without them: an installed package's system `/usr/bin/python3` with
+    /// `cfa4_devtools` in `<exe dir>/../lib/cfa4/python` (deb, tar, AppImage and Flatpak all keep `bin/`
+    /// and `lib/cfa4/python/` side by side, PK-1); only without such a package, a checkout's `.venv/bin/python`.
     pub fn from_env() -> Result<Self, SkillsError> {
         let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
         Self::resolve(
@@ -62,10 +62,12 @@ impl RunnerSpec {
     ) -> Result<Self, SkillsError> {
         let venv = cwd.map(|c| c.join(".venv/bin/python")).filter(|p| p.is_file());
         let packaged = exe_dir.map(|d| d.join("../lib/cfa4/python")).filter(|p| p.join("cfa4_devtools").is_dir());
-        let python = match (python, venv, &packaged) {
+        // An installed package never takes a Python from the current directory: whoever can write
+        // `<cwd>/.venv/bin/python` would run code as the user.
+        let python = match (python, &packaged, venv) {
             (Some(p), _, _) => p,
-            (None, Some(v), _) => v,
-            (None, None, Some(_)) if system_python.is_file() => system_python.to_path_buf(),
+            (None, Some(_), _) if system_python.is_file() => system_python.to_path_buf(),
+            (None, None, Some(v)) => v,
             _ => {
                 return Err(SkillsError::Crashed("no Python for the skill entry point (set CFA4_SKILLQA_PYTHON; a checkout needs .venv/bin/python)".into()));
             }
@@ -98,7 +100,8 @@ fn signal_group(child: &Child, sig: Signal) {
 /// `--json` is added here.
 pub fn run(spec: &RunnerSpec, args: &[String]) -> Result<Envelope, SkillsError> {
     let mut cmd = Command::new(&spec.python);
-    cmd.args(["-s", "-B", "-m", "cfa4_devtools.skillqa"]).args(args).arg("--json");
+    // -P: the current directory is not put on sys.path either
+    cmd.args(["-P", "-s", "-B", "-m", "cfa4_devtools.skillqa"]).args(args).arg("--json");
     cmd.env_clear().env("PATH", "/usr/bin:/bin").env("LANG", "C.UTF-8").env("PYTHONIOENCODING", "utf-8");
     if let Some(p) = &spec.python_path {
         cmd.env("PYTHONPATH", p);
@@ -166,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn resolve_prefers_the_explicit_python_then_the_checkout_venv_then_the_package() {
+    fn resolve_prefers_the_explicit_python_then_the_package_then_the_checkout_venv() {
         let t = tempfile::tempdir().unwrap();
         let (cwd, exe, sys) = (t.path().join("cwd"), t.path().join("usr/bin"), t.path().join("sys-python3"));
         touch(&sys);
@@ -180,10 +183,17 @@ mod tests {
         let s = RunnerSpec::resolve(None, None, Some(cwd.clone()), Some(exe.clone()), &sys).unwrap();
         assert_eq!(s.python, sys);
         assert_eq!(s.python_path, Some(exe.join("../lib/cfa4/python")));
-        // 3. a checkout venv wins over the package
+        // 3. an installed package ignores a venv in the current directory
         touch(&cwd.join(".venv/bin/python"));
         let s = RunnerSpec::resolve(None, None, Some(cwd.clone()), Some(exe.clone()), &sys).unwrap();
+        assert_eq!(s.python, sys);
+        // ... also when the system python is missing: fail closed
+        let r = RunnerSpec::resolve(None, None, Some(cwd.clone()), Some(exe.clone()), &t.path().join("no-python"));
+        assert!(matches!(r, Err(SkillsError::Crashed(_))));
+        // 4. a checkout (nothing packaged next to the binary) uses its venv
+        let s = RunnerSpec::resolve(None, None, Some(cwd.clone()), Some(t.path().join("target/release")), &sys).unwrap();
         assert_eq!(s.python, cwd.join(".venv/bin/python"));
+        assert_eq!(s.python_path, None);
         // an explicit PYTHONPATH replaces the packaged one
         let s = RunnerSpec::resolve(None, Some(PathBuf::from("/x")), Some(cwd), Some(exe), &sys).unwrap();
         assert_eq!(s.python_path, Some(PathBuf::from("/x")));
@@ -231,6 +241,13 @@ mod tests {
         assert!(e.ok);
         assert!(e.data["args"].as_str().unwrap().ends_with("list $(touch pwned) --json"));
         assert!(!d.path().join("pwned").exists());
+    }
+
+    #[test]
+    fn the_current_directory_stays_off_the_python_path() {
+        let d = tempfile::tempdir().unwrap();
+        let e = run(&fake(d.path(), OK), &["list".into()]).unwrap();
+        assert!(e.data["args"].as_str().unwrap().starts_with("-P "));
     }
 
     #[test]
