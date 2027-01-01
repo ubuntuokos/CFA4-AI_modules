@@ -19,6 +19,7 @@ use cfa4_ai_service::{api::Service, hardware::system_provider, onnx_jobs::OnnxJo
 use cfa4_ai_store::AiStore;
 use cfa4_store::testdb::setup;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 const AS_WORKER: &str = "CFA4_TEST_AS_ONNX_WORKER";
 
@@ -191,6 +192,37 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!(failed["phase"], "failed", "{failed}");
     assert_eq!(failed["report"]["error_code"], "invalid_request", "{failed}");
     assert_eq!(failed["output"], Value::Null);
+
+    // tensors as files: the input is read from one, the output is written to a directory
+    let values: Vec<u8> = [1.0f32, -2.0, 3.0, -4.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+    let tensor = dir.path().join("in.f32");
+    std::fs::write(&tensor, &values).unwrap();
+    let sha: String = Sha256::digest(&values).iter().map(|b| format!("{b:02x}")).collect();
+    let mut by_file = request("f1", "relu", "cpu", true);
+    by_file.as_object_mut().unwrap().remove("data");
+    by_file["data_file"] = json!({"path": tensor, "sha256": sha});
+    by_file["output_dir"] = json!(dir.path());
+    assert_eq!(post(&svc, "/v1/jobs/start", &by_file).0, 200);
+    let done = wait(&svc, "f1");
+    assert_eq!(done["phase"], "succeeded", "{done}");
+    assert_eq!(done["output"]["data"], Value::Null);
+    let written = done["output"]["dataFile"]["path"].as_str().unwrap();
+    let out: Vec<f32> = std::fs::read(written).unwrap().chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+    assert_eq!(out, [1.0, 0.0, 3.0, 0.0]);
+
+    // a file that does not match its hash fails the job
+    by_file["job_id"] = json!("f2");
+    by_file["data_file"]["sha256"] = json!("0".repeat(64));
+    assert_eq!(post(&svc, "/v1/jobs/start", &by_file).0, 200);
+    assert_eq!(wait(&svc, "f2")["report"]["error_code"], "invalid_request");
+
+    // both or neither: nothing is recorded or started
+    let mut both = request("f3", "relu", "cpu", true);
+    both["data_file"] = json!({"path": tensor, "sha256": sha});
+    refused(&svc, &both, "invalid_request", "either data or data_file");
+    both.as_object_mut().unwrap().remove("data");
+    both.as_object_mut().unwrap().remove("data_file");
+    refused(&svc, &both, "invalid_request", "either data or data_file");
 
     // cancel: a job that waits for its turn, and the one that is being run
     assert_eq!(post(&svc, "/v1/jobs/start", &request("j3", "relu", "cpu", true)).0, 200);

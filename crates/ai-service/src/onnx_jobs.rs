@@ -46,7 +46,15 @@ pub struct OnnxStart {
     pub job_id: JobId,
     pub model_id: ModelId,
     pub shape: Vec<usize>,
-    pub data: Vec<f32>,
+    /// The values in the request; exactly one of `data` and `data_file` is given.
+    #[serde(default)]
+    pub data: Option<Vec<f32>>,
+    /// A tensor too large for the request body, as a file the worker reads and checks.
+    #[serde(default)]
+    pub data_file: Option<DataFile>,
+    /// An existing directory the output is written to as a file; without it the output is in the status.
+    #[serde(default)]
+    pub output_dir: Option<String>,
     pub device: OnnxDevice,
     /// The user chose to run a path that has no validation evidence.
     #[serde(default)]
@@ -54,6 +62,14 @@ pub struct OnnxStart {
     /// The user allowed compute on a GPU that drives a display.
     #[serde(default)]
     pub allow_display_gpu: bool,
+}
+
+/// A file of little-endian `f32` values without a header, and its SHA-256 in lowercase hex.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DataFile {
+    pub path: String,
+    pub sha256: String,
 }
 
 /// What `status` answers.
@@ -213,6 +229,9 @@ impl OnnxJobs {
         if lock(&self.entries).iter().any(|e| e.status.job_id == request.job_id) {
             return Err(RuntimeError::InvalidRequest(format!("job id already used: {}", request.job_id)));
         }
+        if request.data.is_some() == request.data_file.is_some() {
+            return Err(RuntimeError::InvalidRequest("give either data or data_file".into()));
+        }
         let model = registry.inspect(&request.model_id).await?;
         if !model.manifest.format.eq_ignore_ascii_case("onnx") {
             return Err(RuntimeError::ModelIncompatible("not an ONNX model".into()));
@@ -324,10 +343,21 @@ impl OnnxJobs {
         for dimension in &request.shape {
             input_hash.update(u64::try_from(*dimension).unwrap_or(u64::MAX).to_le_bytes());
         }
-        for value in &request.data {
+        for value in request.data.iter().flatten() {
             input_hash.update(value.to_le_bytes());
         }
-        let mut input = json!({"modelPath": model.manifest.local_path, "modelId": request.model_id, "shape": request.shape, "data": request.data});
+        let mut input = json!({"modelPath": model.manifest.local_path, "modelId": request.model_id, "shape": request.shape});
+        if let Some(data) = request.data {
+            input["data"] = json!(data);
+        }
+        if let Some(file) = request.data_file {
+            // The worker checks this hash against the bytes it uses.
+            input_hash.update(file.sha256.as_bytes());
+            input["dataFile"] = json!(file);
+        }
+        if let Some(dir) = request.output_dir {
+            input["outputDir"] = json!(dir);
+        }
         if request.device == OnnxDevice::Cuda {
             input["provider"] = json!("cuda");
         }
