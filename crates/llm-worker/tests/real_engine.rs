@@ -1,6 +1,6 @@
 //! The real `llama-server` under the real launcher and sandbox. Needs the engine built by
 //! `scripts/llm-engine/build.sh` and a GGUF model; without them it prints `SKIPPED`:
-//! `CFA4_TEST_LLAMA_SERVER=<llama-server> CFA4_TEST_LLM_MODEL_DIR=<folder with one .gguf>`.
+//! `CFA4_TEST_LLAMA_SERVER=<llama-server> CFA4_TEST_LLM_MODEL_DIR=<folder with one .gguf>` (default: `/opt/AI-modells/CFA4/llm`, R4.8).
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -11,7 +11,10 @@ use serde_json::json;
 
 #[test]
 fn the_confined_engine_loads_a_model_and_generates() {
-    let (Some(binary), Some(models)) = (std::env::var_os("CFA4_TEST_LLAMA_SERVER"), std::env::var_os("CFA4_TEST_LLM_MODEL_DIR")) else {
+    let (Some(binary), Some(models)) = (
+        std::env::var_os("CFA4_TEST_LLAMA_SERVER"),
+        std::env::var_os("CFA4_TEST_LLM_MODEL_DIR").or_else(|| Some("/opt/AI-modells/CFA4/llm".into()).filter(|p| std::path::Path::new(p).is_dir())),
+    ) else {
         eprintln!("SKIPPED: CFA4_TEST_LLAMA_SERVER and CFA4_TEST_LLM_MODEL_DIR are not set");
         return;
     };

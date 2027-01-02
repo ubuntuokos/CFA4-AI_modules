@@ -119,8 +119,10 @@ fn telugu_text_to_audio() {
 }
 
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
-    let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
-        eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
+    let Some(models) =
+        std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from).or_else(|| Some(PathBuf::from("/opt/AI-modells/CFA4")).filter(|p| p.is_dir()))
+    else {
+        eprintln!("CFA4_PIPER_MODELS_DIR not set and /opt/AI-modells/CFA4 missing, skipping");
         return;
     };
     let dir = tempfile::tempdir().unwrap();

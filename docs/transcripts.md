@@ -89,7 +89,7 @@ revision of OpenAI's Hugging Face repositories and checked against its SHA-256:
 
 Unit and engine tests use a fake `Transcriber` (`FixedTranscriber`), so CI needs no model. The
 end-to-end test `crates/speech/tests/whisper_model.rs` (feature `whisper`) runs only when weights are
-in `target/models/<id>/` (or `$CFA4_MODELS_DIR`) and speech samples (mono 16 kHz f32 with a
+in `/opt/AI-modells/CFA4/<id>/` (or `$CFA4_MODELS_DIR`, R4.8; see `docs/development/ai-model-folder.md`) and speech samples (mono 16 kHz f32 with a
 reference `.txt`) are in `target/fixtures/speech/`; it reports the word error rate and otherwise
 prints SKIPPED. Measured on 2026-10-01: `whisper-tiny`, English, 12.2 % WER over 797 words of
 the local speech samples (LibriSpeech read speech and dialogue clips) (about 9.5 minutes for the run in a release build on an
