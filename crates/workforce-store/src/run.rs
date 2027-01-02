@@ -1462,6 +1462,7 @@ fn reset(run: &mut DirectorRunState, plan: &WorkPlan, step_id: &str) -> Result<(
     if let Some(state) = run.subtasks.get_mut(step_id) {
         *state = SubtaskState::Pending;
     }
+    run.forget_step(step_id);
     if let Some(key) = &find(plan, step_id)?.idempotency_key {
         run.dispatched_keys.remove(key);
     }

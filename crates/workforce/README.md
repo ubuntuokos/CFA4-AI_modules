@@ -44,6 +44,18 @@ Anti-capability, forbidden authority, platform/licence, security, local-first an
 - Forbidden scopes (§3.2) are refused in types and tests.
 - Live durable delegation is F3b.
 
+## Validation and conditions
+
+`validation` holds the `cfa4.validation-report/v1` report. It is untrusted step output: bounded,
+strictly parsed, and its declared verdict must follow from its checks. A mandatory `SKIP` or two
+executors that disagree give `ASK`; a model check counts only with evidence and only when a
+different model produced the result.
+
+`Director::record_validation` keeps the assessed verdict of a step. A `condition` node is
+evaluated over the verdicts of its direct dependencies (`verdict`, `steps.<id>.verdict`); the
+branch not taken is `SKIPPED` without failing the run. A missing, `ASK` or `SKIP` verdict makes the
+node wait for a person.
+
 ## Stable codes
 
 | Code | Refusal |
