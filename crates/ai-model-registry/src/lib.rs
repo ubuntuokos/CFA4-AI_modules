@@ -139,6 +139,9 @@ fn record_of(m: &ModelManifest) -> Result<ModelRecord, RuntimeError> {
         _ if audio => return Err(RuntimeError::ModelIntegrity("audio model registration requires a SHA-256 pin".into())),
         _ => sha256_file(&m.local_path)?,
     };
+    if format == ModelFormat::Basalt {
+        cfa4_ai_models::basalt::check_pack(&m.local_path).map_err(RuntimeError::ModelIntegrity)?;
+    }
     let sha256 = Sha256Hex::parse(&hash).map_err(|e| bad("sha256", &e))?;
     let file_name = m.local_path.file_name().and_then(|n| n.to_str()).ok_or_else(|| RuntimeError::InvalidRequest("model path has no file name".into()))?;
     let revision = Revision::new(&format!("local-{}", hash.get(..12).unwrap_or(&hash))).map_err(|e| bad("revision", &e))?;

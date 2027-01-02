@@ -19,6 +19,7 @@
 pub mod acceptance;
 pub mod adapter;
 pub mod audio;
+pub mod basalt;
 pub mod behaviour;
 pub mod catalog;
 pub mod convert;
