@@ -147,7 +147,7 @@ pub(crate) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     // every store is known before anything changes
     let mut stores = Vec::new();
     for root in roots {
-        let index = s.prefs.model_stores.iter().position(|r| r == root).ok_or_else(|| bad(C, format!("store `{root}` is not one of yours")))?;
+        let index = s.model_stores().iter().position(|r| r == root).ok_or_else(|| bad(C, format!("store `{root}` is not one of yours")))?;
         stores.push((root, open_store(s, index, C)?));
     }
     forget(s, &key)?;
@@ -182,7 +182,7 @@ fn delete_quarantined(s: &mut Session, model: &InstalledModel, keep: &dyn Fn(&Sh
         return Ok(0);
     }
     let mut gone = 0;
-    for index in 0..s.prefs.model_stores.len() {
+    for index in 0..s.model_stores().len() {
         let Ok(store) = open_store(s, index, C) else { continue };
         let dir = store.quarantine_dir();
         if is_link(&dir) {

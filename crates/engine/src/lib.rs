@@ -80,6 +80,7 @@ mod models_package;
 mod models_quantize;
 mod models_remove;
 pub mod models_resources;
+pub mod models_root;
 pub mod models_route;
 pub mod models_run;
 mod models_stems;
@@ -623,6 +624,8 @@ pub struct Session {
     pub model_journal: Option<std::sync::Arc<dyn models::ModelJournal>>,
     /// The background jobs that work with a model: (job id, model key). Such a model is not deleted.
     pub(crate) model_jobs: Vec<(u64, String)>,
+    /// The one folder a developer or test run keeps every model in ([`models_root`]).
+    pub models_root: Option<std::path::PathBuf>,
     /// Downloads refused until the user accepts the model licence (`models.license.pending`).
     pub license_pending: models_license::PendingList,
     /// Dynamic (J/K/L) trimming and trim-mode loop playback in progress.
@@ -762,6 +765,7 @@ impl Session {
             model_catalog: Default::default(),
             model_journal: None,
             model_jobs: Vec::new(),
+            models_root: None,
             license_pending: Default::default(),
             trim_play: Default::default(),
             live: Default::default(),
