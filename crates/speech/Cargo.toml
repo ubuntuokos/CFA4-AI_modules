@@ -35,6 +35,7 @@ name = "transcribe"
 required-features = ["whisper"]
 
 [dev-dependencies]
+cfa4-testkit = { workspace = true }
 cfa4-tts = { workspace = true }
 tempfile = "3.27"
 

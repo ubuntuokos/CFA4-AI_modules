@@ -23,14 +23,14 @@ Qt 6 átállás vége előtt AI-crate nem indul).
 A modellt a felhasználó tölti le, a CFA4 nem terjeszti:
 
 ```sh
-git clone https://huggingface.co/facebook/wav2vec2-base-960h ~/models/wav2vec2-base-960h
+git clone https://huggingface.co/facebook/wav2vec2-base-960h /opt/AI-modells/CFA4/wav2vec2-base-960h
 git -C ~/models/wav2vec2-base-960h checkout 22aad52d435eb6dbaf354bdad9b0da84ce7d6156
 ```
 
 Minden mérés a `run-minspec.sh` alatt fut, mindkét profillal (`CFA4_PROFILE=ajanlott`: 32 GB RAM, alap; `CFA4_PROFILE=minimum`: 16 GB RAM, ott csak az számít, hogy összeomlás nélkül lefut), 8 maggal, egyetlen referencia-GPU-val (a végleges a 3060):
 
 ```sh
-M=~/models/wav2vec2-base-960h
+M=/opt/AI-modells/CFA4/wav2vec2-base-960h
 R="scripts/dev/run-minspec.sh uv run --project scripts/dev/f3-align python scripts/dev/f3-align/measure.py"
 $R export   --model $M --out target/f3-align/onnx
 $R parity   --model $M --onnx-dir target/f3-align/onnx --audio klip.wav --text klip.txt

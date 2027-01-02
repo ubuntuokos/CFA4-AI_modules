@@ -30,5 +30,6 @@ name = "cfa4-llm-worker"
 path = "src/main.rs"
 
 [dev-dependencies]
+cfa4-testkit = { workspace = true }
 cfa4-sandbox = { workspace = true }
 tempfile = "3.27"

@@ -8,6 +8,8 @@
 //!   (`CFA4_REQUIRE_AV2_ORACLE=1` turns its skips into failures).
 //! - [`golden`]: RGBA8 images, PNG I/O, image-difference metrics and golden-file checks
 //!   (`CFA4_BLESS=1` regenerates references).
+//! - [`models`]: the one developer-machine folder for test AI models (`/opt/AI-modells/CFA4`,
+//!   `CFA4_AI_MODELS_DIR` overrides).
 //! - [`smk`]: a writer of random Smacker (`.smk`) test files (header trees, palette updates, audio
 //!   tracks, random frame data), for `cfa4-smacker` and `cfa4-codecs`.
 //!
@@ -18,6 +20,7 @@ pub mod av2;
 pub mod deadline;
 pub mod fixtures;
 pub mod golden;
+pub mod models;
 pub mod oracle;
 pub mod smk;
 pub mod wav;

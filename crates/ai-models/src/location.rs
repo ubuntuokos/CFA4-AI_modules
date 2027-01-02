@@ -43,6 +43,23 @@ pub fn suggest_root(xdg_data_home: Option<&str>, home: Option<&str>) -> Option<P
     Some(base.join("cfa4"))
 }
 
+/// The fixed developer-machine folder for AI models (owner decision, 2027-01-02).
+pub const DEV_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
+
+/// The variable that overrides [`DEV_MODELS_DIR`].
+pub const DEV_MODELS_ENV: &str = "CFA4_AI_MODELS_DIR";
+
+/// The developer-machine store to suggest: `CFA4_AI_MODELS_DIR` if it is an absolute path, else
+/// [`DEV_MODELS_DIR`] when that directory exists. Only a suggestion, like [`suggest_root`]: the
+/// user still has to accept it, nothing is used silently.
+pub fn suggest_dev_root(env: Option<&str>, dev_dir_exists: bool) -> Option<PathBuf> {
+    match env {
+        Some(e) if Path::new(e).is_absolute() => Some(PathBuf::from(e)),
+        _ if dev_dir_exists => Some(PathBuf::from(DEV_MODELS_DIR)),
+        _ => None,
+    }
+}
+
 /// The disposable runtime cache; deleting it never touches a store.
 pub fn cache_dir(xdg_cache_home: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
     let base = match (xdg_cache_home, home) {
@@ -215,6 +232,14 @@ mod tests {
         assert_eq!(suggest_root(None, Some("/home/u")), Some(PathBuf::from("/home/u/.local/share/cfa4")));
         assert_eq!(suggest_root(Some("relative"), None), None);
         assert_eq!(cache_dir(None, Some("/home/u")), Some(PathBuf::from("/home/u/.cache/cfa4/models")));
+    }
+
+    #[test]
+    fn dev_root_is_only_a_suggestion() {
+        assert_eq!(suggest_dev_root(Some("/mnt/m"), false), Some(PathBuf::from("/mnt/m")));
+        assert_eq!(suggest_dev_root(None, true), Some(PathBuf::from("/opt/AI-modells/CFA4")));
+        assert_eq!(suggest_dev_root(Some("relative"), true), Some(PathBuf::from("/opt/AI-modells/CFA4")));
+        assert_eq!(suggest_dev_root(None, false), None);
     }
 
     #[test]

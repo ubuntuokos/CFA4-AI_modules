@@ -1,9 +1,9 @@
-//! End to end with a real voice; skipped unless `CFA4_PIPER_MODELS_DIR` (holding
+//! End to end with a real voice; skipped unless the Piper folder (`CFA4_PIPER_MODELS_DIR`, else
+//! `$CFA4_AI_MODELS_DIR/piper`, default `/opt/AI-modells/CFA4/piper`; holding
 //! `hu_HU-anna-medium.onnx` + `.onnx.json`) and `ORT_DYLIB_PATH` are set. Needs `espeak-ng`.
 #![cfg(feature = "ort")]
 
 use std::io::Cursor;
-use std::path::PathBuf;
 
 use cfa4_ai_protocol::{Message, MessageReader};
 use cfa4_piper_worker::{engine::load, serve};
@@ -119,10 +119,11 @@ fn telugu_text_to_audio() {
 }
 
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
-    let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
-        eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
+    let models = cfa4_testkit::models::piper_dir();
+    if !models.is_dir() {
+        eprintln!("SKIPPED: {} (CFA4_PIPER_MODELS_DIR or CFA4_AI_MODELS_DIR/piper) does not exist", models.display());
         return;
-    };
+    }
     let dir = tempfile::tempdir().unwrap();
     let padded = text.as_bytes().to_vec();
     let text_len = padded.len();

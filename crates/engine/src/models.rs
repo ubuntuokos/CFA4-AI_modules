@@ -288,7 +288,8 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
                    "hardlinks": if available { hardlinks(p) } else { None }})
         })
         .collect();
-    let suggested = location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref());
+    let suggested = location::suggest_dev_root(std::env::var(location::DEV_MODELS_ENV).ok().as_deref(), Path::new(location::DEV_MODELS_DIR).is_dir())
+        .or_else(|| location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref()));
     Ok(json!({"stores": rows, "chosen": !rows.is_empty(), "suggested": suggested.map(|p| p.to_string_lossy().to_string())}))
 }
 

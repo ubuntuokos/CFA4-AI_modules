@@ -1,6 +1,7 @@
 //! The real `llama-server` under the real launcher and sandbox. Needs the engine built by
 //! `scripts/llm-engine/build.sh` and a GGUF model; without them it prints `SKIPPED`:
-//! `CFA4_TEST_LLAMA_SERVER=<llama-server> CFA4_TEST_LLM_MODEL_DIR=<folder with one .gguf>`.
+//! `CFA4_TEST_LLAMA_SERVER=<llama-server>`; the model folder (one `.gguf`) is `CFA4_TEST_LLM_MODEL_DIR`,
+//! else `$CFA4_AI_MODELS_DIR/llm` (default `/opt/AI-modells/CFA4/llm`).
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -11,8 +12,9 @@ use serde_json::json;
 
 #[test]
 fn the_confined_engine_loads_a_model_and_generates() {
-    let (Some(binary), Some(models)) = (std::env::var_os("CFA4_TEST_LLAMA_SERVER"), std::env::var_os("CFA4_TEST_LLM_MODEL_DIR")) else {
-        eprintln!("SKIPPED: CFA4_TEST_LLAMA_SERVER and CFA4_TEST_LLM_MODEL_DIR are not set");
+    let models = cfa4_testkit::models::llm_dir();
+    let (Some(binary), true) = (std::env::var_os("CFA4_TEST_LLAMA_SERVER"), models.is_dir()) else {
+        eprintln!("SKIPPED: CFA4_TEST_LLAMA_SERVER is not set or {} (CFA4_TEST_LLM_MODEL_DIR or CFA4_AI_MODELS_DIR/llm) does not exist", models.display());
         return;
     };
     let runtime = tempfile::tempdir().unwrap();
