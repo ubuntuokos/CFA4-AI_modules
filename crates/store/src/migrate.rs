@@ -985,6 +985,21 @@ DROP TABLE ai.provider_consent;
         up: "ALTER TABLE ai.technology_manifest ADD COLUMN supported_quantizations text[] NOT NULL DEFAULT '{}';",
         down: "ALTER TABLE ai.technology_manifest DROP COLUMN supported_quantizations;",
     },
+    Step {
+        version: 18,
+        // CFA4-AMPERITE-INTEGRATION-001 SZ4c: the model manager knows `basalt` packs.
+        up: r#"
+ALTER TABLE ai.model_artifact DROP CONSTRAINT model_artifact_format_check;
+ALTER TABLE ai.model_artifact ADD CONSTRAINT model_artifact_format_check
+    CHECK (format IN ('onnx', 'safetensors', 'gguf', 'ggml', 'basalt', 'pickle', 'hdf5', 'unknown'));
+"#,
+        down: r#"
+UPDATE ai.model_artifact SET format = 'unknown' WHERE format = 'basalt';
+ALTER TABLE ai.model_artifact DROP CONSTRAINT model_artifact_format_check;
+ALTER TABLE ai.model_artifact ADD CONSTRAINT model_artifact_format_check
+    CHECK (format IN ('onnx', 'safetensors', 'gguf', 'ggml', 'pickle', 'hdf5', 'unknown'));
+"#,
+    },
 ];
 
 const CACHE: &[Step] = &[Step {

@@ -151,7 +151,7 @@ pub enum PhaseResult {
 
 const SOURCE_TRUSTS: [&str; 5] = ["canonical", "validated", "attributed", "unverified", "blocked"];
 const SOURCE_STATUSES: [&str; 6] = ["ok", "temporarily_unreachable", "permanently_unreachable", "discontinued", "archived", "withdrawn"];
-const FORMATS: [&str; 7] = ["onnx", "safetensors", "gguf", "ggml", "pickle", "hdf5", "unknown"];
+const FORMATS: [&str; 8] = ["onnx", "safetensors", "gguf", "ggml", "basalt", "pickle", "hdf5", "unknown"];
 /// The statuses of a runtime provider (CFA4-MODEL-RUNTIME-MANAGER-001 MR-01).
 const RUNTIME_PROVIDER_STATUSES: [&str; 6] = ["discovered", "validation_pending", "validated", "experimental", "hold", "disabled"];
 /// Most task, format or device names one provider row holds.
@@ -189,7 +189,7 @@ pub struct Artifact {
     /// SHA-256 of the file, 64 lowercase hex characters.
     pub sha256: String,
     pub file_name: String,
-    /// `onnx`, `safetensors`, `gguf`, `ggml`, `pickle`, `hdf5` or `unknown`.
+    /// `onnx`, `safetensors`, `gguf`, `ggml`, `basalt`, `pickle`, `hdf5` or `unknown`.
     pub format: String,
     pub size_bytes: i64,
     pub precision: Option<String>,
