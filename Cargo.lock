@@ -1812,6 +1812,7 @@ dependencies = [
  "cfa4-ai-runtime-api",
  "cfa4-atracenc",
  "cfa4-audio-dsp",
+ "cfa4-audio-pipeline",
  "cfa4-auro",
  "cfa4-camera-ai",
  "cfa4-captions",

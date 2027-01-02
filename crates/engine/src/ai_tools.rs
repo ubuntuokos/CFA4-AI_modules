@@ -40,6 +40,7 @@ pub const HUMAN_ONLY: &[&str] = &[
     "models.run.revoke",
     "models.behaviour.set",
     "models.convert.approve",
+    "models.stems.install",
     "models.adapter.attach",
     // editor ADR 0026, amendment 1: what widens, or erases the record of, the skills an agent may load
     "skill.activate",

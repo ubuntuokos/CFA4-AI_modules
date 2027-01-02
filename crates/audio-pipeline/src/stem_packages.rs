@@ -10,10 +10,13 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use cfa4_ai_models::convert::Converted;
-use cfa4_ai_models::sha256_file;
+use cfa4_ai_models::{
+    Artifact, LicenseInfo, LicenseText, ModelError, ModelFormat, ModelId, ModelRecord, ModelState, Revision, Sha256Hex, Source, SourceStatus, SourceTrust,
+    sha256_file,
+};
 use serde::{Deserialize, Serialize};
 
-use crate::stems::{StemError, StemModel, StemModelFile, StemModelPackage, StemResult, StemSeparatorFile, WEIGHTS_REVISION};
+use crate::stems::{StemError, StemModel, StemModelFile, StemModelPackage, StemOperation, StemResult, StemSeparatorFile, WEIGHTS_REVISION};
 
 /// Terms of the released weights (`LICENSE` of the weight repository).
 pub const WEIGHTS_LICENSE: &str = "MIT";
@@ -63,6 +66,57 @@ impl StemModel {
             Self::V1Small => SMALL,
             Self::DereverbV1Large => DEREVERB,
         }
+    }
+}
+
+impl StemModel {
+    /// The run-approval module of the model.
+    pub fn module(self) -> &'static str {
+        match self.operation() {
+            StemOperation::Separate => "audio.separate",
+            StemOperation::Dereverb => "audio.dereverb",
+        }
+    }
+
+    /// The model-manager record of the package: the licence acceptance and the run approval are
+    /// tied to it. Its files are the pinned source files.
+    pub fn record(self) -> Result<ModelRecord, ModelError> {
+        let artifacts = self
+            .source_files()
+            .iter()
+            .map(|f| {
+                Ok(Artifact {
+                    file_name: f.name.to_owned(),
+                    format: ModelFormat::Pickle,
+                    sha256: Sha256Hex::parse(f.sha256)?,
+                    size_bytes: f.size,
+                    precision: None,
+                    quantization: None,
+                })
+            })
+            .collect::<Result<Vec<_>, ModelError>>()?;
+        let text = LicenseText::new;
+        let record = ModelRecord {
+            id: ModelId::new(&format!("facebook/{}", self.id()))?,
+            family: "Stem Fission".into(),
+            revision: Revision::new(WEIGHTS_REVISION)?,
+            source: Source { url: "https://huggingface.co/facebook/stem-fission".into(), trust: SourceTrust::Canonical, status: SourceStatus::Ok },
+            // the training songs are private and their licences are not published (audit 18.17.6)
+            license: LicenseInfo {
+                weights: text(WEIGHTS_LICENSE)?,
+                dataset: text("unknown")?,
+                code: text("MIT")?,
+                dependencies: text("BSD-3-Clause AND BSD-2-Clause (PyTorch, torchaudio)")?,
+            },
+            artifacts,
+            capabilities: vec![self.module().into()],
+            state: ModelState::Discovered,
+            vram_mib: None,
+            behaviour: None,
+            ram_mib: None,
+        };
+        record.validate()?;
+        Ok(record)
     }
 }
 

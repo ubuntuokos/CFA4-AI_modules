@@ -67,6 +67,8 @@ fn records() -> Result<Vec<ModelRecord>> {
     let mut out = cfa4_speech::models::catalogue().iter().map(whisper_record).collect::<Result<Vec<_>>>()?;
     out.push(crate::silence::vad_record()?);
     out.push(crate::narration::package_record()?);
+    // the stem separation packages have their own list (`models.stems.list`)
+    out.extend(crate::models_stems::records()?);
     Ok(out)
 }
 

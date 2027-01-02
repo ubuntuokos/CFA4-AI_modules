@@ -34,6 +34,7 @@ cfa4-render = { workspace = true }
 cfa4-scopes = { workspace = true }
 cfa4-text = { workspace = true }
 cfa4-audio-dsp = { workspace = true }
+cfa4-audio-pipeline = { workspace = true }
 cfa4-export = { workspace = true }
 cfa4-atracenc = { workspace = true }
 cfa4-ai-models = { workspace = true }
