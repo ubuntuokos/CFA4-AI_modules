@@ -1,15 +1,16 @@
 //! The data sheet of an installed model and its tensor list (CFA4-MODEL-MANAGER-001 15.3/J).
 //!
 //! The data sheet joins what the database keeps (source, the inspection of each file) with the
-//! model's files. A safetensors file without a stored inspection (a single file) is read from its
+//! model's files. A safetensors or GGUF file without a stored inspection (a single file) is read from its
 //! header now; anything else that was never inspected is "not checked", never clean. The tensor
 //! list is read from the headers on demand; tensor data is never read.
 
 use std::collections::BTreeMap;
 use std::fs::File;
+use std::io::BufReader;
 
-use cfa4_ai_models::Sha256Hex;
 use cfa4_ai_models::safetensors::{self, Limits, TensorInfo};
+use cfa4_ai_models::{Sha256Hex, gguf};
 use serde_json::{Value, json};
 
 use crate::commands::{bad, str_p};
@@ -59,11 +60,16 @@ pub(crate) fn card(s: &Session, model: &InstalledModel, details: &ModelDetails) 
     let mut files = Vec::new();
     for f in &model.files {
         let stored = details.files.iter().find(|d| d.file_name == f.file_name).and_then(|d| d.inspection.clone());
+        let is_gguf = f.file_name.to_ascii_lowercase().ends_with(".gguf");
+        let weights = is_gguf || is_safetensors(f);
         let inspection = stored.or_else(|| {
-            let (file, len) = is_safetensors(f).then(|| open_file(s, f)).flatten()?;
-            serde_json::to_value(safetensors::inspect_reader(file, len, Limits::default()).ok()?).ok()
+            let (file, len) = weights.then(|| open_file(s, f)).flatten()?;
+            if is_gguf {
+                serde_json::to_value(gguf::inspect_reader(BufReader::new(file), len).ok()?).ok()
+            } else {
+                serde_json::to_value(safetensors::inspect_reader(file, len, Limits::default()).ok()?).ok()
+            }
         });
-        let weights = is_safetensors(f) || f.file_name.to_ascii_lowercase().ends_with(".gguf");
         let verdict = inspection.as_ref().and_then(|i| i.get("verdict")).and_then(Value::as_str);
         match verdict {
             Some(v) if worst.as_deref().is_none_or(|w| rank(v) > rank(w)) => worst = Some(v.to_owned()),
@@ -78,15 +84,18 @@ pub(crate) fn card(s: &Session, model: &InstalledModel, details: &ModelDetails) 
             }
         }
         if weights {
-            let read =
-                inspection.as_ref().and_then(|i| Some((i.get("tensor_count")?.as_u64()?, i.get("parameter_count")?.as_u64()?, i.get("dtypes")?.as_object()?)));
+            // safetensors reports `dtypes` with per-type statistics, GGUF `tensor_types` with plain counts.
+            let read = inspection.as_ref().and_then(|i| {
+                let by_type = i.get("dtypes").or_else(|| i.get("tensor_types"))?.as_object()?;
+                Some((i.get("tensor_count")?.as_u64()?, i.get("parameter_count")?.as_u64()?, by_type))
+            });
             match read {
                 Some((t, p, by_type)) => {
                     counted = true;
                     tensors = tensors.saturating_add(t);
                     parameters = parameters.saturating_add(p);
                     for (name, stat) in by_type {
-                        let n = stat.get("tensors").and_then(Value::as_u64).unwrap_or(0);
+                        let n = stat.as_u64().or_else(|| stat.get("tensors").and_then(Value::as_u64)).unwrap_or(0);
                         let total = dtypes.entry(name.clone()).or_default();
                         *total = total.saturating_add(n);
                     }
