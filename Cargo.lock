@@ -1177,6 +1177,7 @@ dependencies = [
  "cfa4-ai-jobs",
  "cfa4-ai-models",
  "cfa4-ai-runtime-api",
+ "cfa4-ai-workers",
  "cfa4-audio-runtime-worker",
  "cfa4-audiocpp-adapter",
  "cfa4-audit",
