@@ -61,7 +61,7 @@ fn store_has(s: &Session, hash: &str) -> bool {
     let Ok(parsed) = Sha256Hex::parse(hash) else {
         return false;
     };
-    s.prefs.model_stores.iter().filter_map(|root| store_location(root)).any(|loc| loc.store_path(&parsed).is_file())
+    s.model_stores().iter().filter_map(|root| store_location(root)).any(|loc| loc.store_path(&parsed).is_file())
 }
 
 fn accepted_hash(s: &Session, model: &str, hash: &str) -> bool {

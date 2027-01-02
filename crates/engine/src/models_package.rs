@@ -53,7 +53,7 @@ pub(crate) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     let roots: BTreeSet<&String> = model.files.iter().flat_map(|f| f.stores.iter()).collect();
     let mut gone = Vec::new();
     for root in roots {
-        let index = s.prefs.model_stores.iter().position(|r| r == root).ok_or_else(|| bad(C, format!("store `{root}` is not one of yours")))?;
+        let index = s.model_stores().iter().position(|r| r == root).ok_or_else(|| bad(C, format!("store `{root}` is not one of yours")))?;
         let store = open_store(s, index, C)?;
         let deleted = if let Some(digest) = package_of(&store, model) {
             view::remove_package(&store, &digest, &keep).map_err(|e| model_err(C, e))?

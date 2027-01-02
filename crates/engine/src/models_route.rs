@@ -136,7 +136,8 @@ fn explain(s: &mut Session, p: &Value) -> Result<Value> {
     let pref = s.prefs.model_routes.get(&capability).cloned().unwrap_or_default();
     let behaviour = crate::models_behaviour::by_weight(s);
     let chosen_weights = crate::models_behaviour::chosen_weights(s, &capability);
-    let models = StoreFacts { roots: &s.prefs.model_stores, acceptances: &s.prefs.model_acceptances };
+    let stores = s.model_stores();
+    let models = StoreFacts { roots: &stores, acceptances: &s.prefs.model_acceptances };
     let (manager, snapshot, monitor) = s.tasks.machine();
     let route = CapabilityRoute {
         installed: &set.installed,

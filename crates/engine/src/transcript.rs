@@ -29,9 +29,13 @@ fn spec(id: &'static str, label: &'static str, menu: &'static [&'static str], pa
     CommandSpec { id, label, menu, shortcut: None, params, enabled, run, journal }
 }
 
-/// Where downloaded speech models live (`<data dir>/models`).
+/// Where downloaded speech models live: `<data dir>/models`, or `speech/` under
+/// `CFA4_MODELS_ROOT` when that is set ([`crate::models_root`]).
 pub fn models_dir() -> Option<std::path::PathBuf> {
-    crate::autosave::default_data_dir().map(|d| d.join("models"))
+    match crate::models_root::from_env() {
+        Some(root) => crate::models_root::speech_dir(&root),
+        None => crate::autosave::default_data_dir().map(|d| d.join("models")),
+    }
 }
 
 /// Whether this build can transcribe with Whisper (feature `whisper`).
@@ -442,7 +446,7 @@ fn download_model(s: &mut Session, p: &Value) -> Result<Value> {
     let id = str_p(p, "model").unwrap_or(cfa4_speech::models::DEFAULT_MODEL);
     let m = cfa4_speech::models::find(id).ok_or_else(|| speech_err(SpeechError::UnknownModel(id.into())))?;
     crate::models_builtin::require_acceptance(s, &crate::models_builtin::whisper_record(m)?, C)?;
-    let dir = models_dir().ok_or_else(|| EngineError::Other("no data directory for speech models".into()))?;
+    let dir = crate::models_root::speech_download_dir(s.models_root.as_deref())?;
     download_job(s, m, dir, bool_p(p, "wait").unwrap_or(false))
 }
 
