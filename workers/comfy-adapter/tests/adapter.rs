@@ -139,7 +139,9 @@ fn handle(mut stream: TcpStream, mock: &Mock) {
     let (status, answer) = match (method.as_str(), path.as_str()) {
         ("GET", "/object_info") if mock.mode == Mode::Garbage => (200, b"<html>".to_vec()),
         ("GET", "/object_info") if mock.mode == Mode::Huge => (200, vec![b' '; 33 * 1024 * 1024]),
-        ("GET", "/object_info") => (200, json!({"KSampler": {}, "Save Image (x)": {}, "save image x": {}}).to_string().into_bytes()),
+        ("GET", "/object_info") => {
+            (200, json!({"KSampler": {"input": {"optional": {"model": [["here.ckpt"]]}}}, "Save Image (x)": {}, "save image x": {}}).to_string().into_bytes())
+        }
         ("GET", "/system_stats") => (200, b"{}".to_vec()),
         ("POST", "/prompt") => prompt(mock, &body),
         ("GET", "/history/p-1") if mock.mode == Mode::NoHistory => (200, b"{}".to_vec()),
@@ -382,6 +384,22 @@ fn bad_requests_are_refused_and_nothing_is_overwritten() {
         assert_eq!(code(host.run(files).0), ErrorCode::InvalidInput);
     }
     assert_eq!(fs::read(host.mock.input.join("taken.png")).unwrap(), b"old");
+    assert!(!host.posted("/prompt"));
+    host.stop();
+}
+
+#[test]
+fn a_workflow_that_cannot_run_is_never_queued() {
+    let mut host = Host::start(Mode::Ok);
+    host.load();
+    for (workflow, expected) in [
+        (json!({"1": {"class_type": "NoSuchNode", "inputs": {}}}), ErrorCode::InvalidInput),
+        (json!({"1": {"class_type": "KSampler", "inputs": {"model": "gone.ckpt"}}}), ErrorCode::ModelMissing),
+    ] {
+        let Message::Run(mut run) = host.run_message(json!({})) else { panic!("not a run") };
+        run.params.insert("workflow".into(), workflow);
+        assert_eq!(code(host.ask(Message::Run(run))), expected);
+    }
     assert!(!host.posted("/prompt"));
     host.stop();
 }

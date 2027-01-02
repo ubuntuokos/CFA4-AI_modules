@@ -10,6 +10,8 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+# Capability ids and workflow checks; the ignored real test also uses its supervisor.
+cfa4-ai-comfy = { workspace = true }
 # MIT OR Apache-2.0 worker protocol of CFA4-sdk, vendored snapshot with a hash manifest.
 cfa4-ai-protocol = { workspace = true }
 serde = { workspace = true }
@@ -23,7 +25,5 @@ name = "cfa4-comfy-adapter"
 path = "src/main.rs"
 
 [dev-dependencies]
-# The real-ComfyUI test starts it with the supervisor of CU-F2.
-cfa4-ai-comfy = { workspace = true }
 tempfile = "3"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
