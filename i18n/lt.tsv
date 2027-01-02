@@ -5489,3 +5489,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Allow it to run	Leisti vykdyti
 	Downloading the model…	Atsisiunčiamas modelis…
 	Downloading the model… {percent}%	Atsisiunčiamas modelis… {percent}%
+	Storyboard…	Kadruotė…
+	Storyboard	Kadruotė
+	Lens	Objektyvas
+	Movement	Kameros judesys
+	Picture	Paveikslėlis
+	Add shot	Pridėti planą
+	Add frame	Pridėti kadrą
+	Extreme close-up	Ypač stambus planas
+	Close-up	Stambus planas
+	Medium close-up	Vidutiniškai stambus planas
+	Medium shot	Vidutinis planas
+	Medium long shot	Vidutiniškai bendras planas
+	Long shot	Bendras planas
+	Extreme long shot	Labai tolimas planas
+	Static	Statiška
+	Dolly in	Privažiavimas
+	Dolly out	Atitraukimas
+	Truck	Šoninis važiavimas
+	Crane	Kranas
+	Handheld	Iš rankų
+	Characters	Veikėjai
+	Move up	Perkelti aukštyn
+	Move down	Perkelti žemyn

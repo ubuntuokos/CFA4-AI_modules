@@ -5496,3 +5496,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} aus {target}
 	Allow it to run	Ausführung erlauben
 	Downloading the model…	Modell wird heruntergeladen…
 	Downloading the model… {percent}%	Modell wird heruntergeladen… {percent}%
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Objektiv
+	Movement	Kamerabewegung
+	Picture	Bild
+	Add shot	Einstellung hinzufügen
+	Add frame	Bildfeld hinzufügen
+	Extreme close-up	Detailaufnahme
+	Close-up	Großaufnahme
+	Medium close-up	Nahaufnahme
+	Medium shot	Halbnah
+	Medium long shot	Amerikanisch
+	Long shot	Totale
+	Extreme long shot	Weite Totale
+	Static	Statisch
+	Dolly in	Ranfahrt
+	Dolly out	Rückfahrt
+	Truck	Seitfahrt
+	Crane	Kran
+	Handheld	Handkamera
+	Characters	Figuren
+	Move up	Nach oben
+	Move down	Nach unten

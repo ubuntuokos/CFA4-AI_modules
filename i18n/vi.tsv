@@ -5486,3 +5486,26 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Allow it to run	Cho phép chạy
 	Downloading the model…	Đang tải mô hình xuống…
 	Downloading the model… {percent}%	Đang tải mô hình xuống… {percent}%
+	Storyboard…	Bảng phân cảnh…
+	Storyboard	Bảng phân cảnh
+	Lens	Ống kính
+	Movement	Chuyển động máy
+	Picture	Hình ảnh
+	Add shot	Thêm cảnh quay
+	Add frame	Thêm khung hình
+	Extreme close-up	Đặc tả
+	Close-up	Cận cảnh
+	Medium close-up	Cận trung
+	Medium shot	Trung cảnh
+	Medium long shot	Trung toàn
+	Long shot	Toàn cảnh
+	Extreme long shot	Viễn cảnh
+	Static	Tĩnh
+	Dolly in	Đẩy máy vào
+	Dolly out	Kéo máy ra
+	Truck	Di chuyển ngang
+	Crane	Cần cẩu
+	Handheld	Cầm tay
+	Characters	Nhân vật
+	Move up	Chuyển lên
+	Move down	Chuyển xuống

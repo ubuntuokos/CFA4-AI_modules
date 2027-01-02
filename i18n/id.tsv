@@ -5497,3 +5497,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Allow it to run	Izinkan berjalan
 	Downloading the model…	Mengunduh model…
 	Downloading the model… {percent}%	Mengunduh model… {percent}%
+	Storyboard…	Papan cerita…
+	Storyboard	Papan cerita
+	Lens	Lensa
+	Movement	Gerakan kamera
+	Picture	Gambar
+	Add shot	Tambah shot
+	Add frame	Tambah bingkai
+	Extreme close-up	Close-up ekstrem
+	Close-up	Close-up
+	Medium close-up	Close-up sedang
+	Medium shot	Shot medium
+	Medium long shot	Shot medium jauh
+	Long shot	Shot jauh
+	Extreme long shot	Shot sangat jauh
+	Static	Statis
+	Dolly in	Dolly maju
+	Dolly out	Dolly mundur
+	Truck	Dolly samping
+	Crane	Crane
+	Handheld	Genggam
+	Characters	Karakter
+	Move up	Pindah ke atas
+	Move down	Pindah ke bawah

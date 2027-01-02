@@ -5472,3 +5472,26 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Allow it to run	Разрешить запуск
 	Downloading the model…	Загрузка модели…
 	Downloading the model… {percent}%	Загрузка модели… {percent}%
+	Storyboard…	Раскадровка…
+	Storyboard	Раскадровка
+	Lens	Объектив
+	Movement	Движение камеры
+	Picture	Изображение
+	Add shot	Добавить план
+	Add frame	Добавить кадр
+	Extreme close-up	Сверхкрупный план
+	Close-up	Крупный план
+	Medium close-up	Средне-крупный план
+	Medium shot	Средний план
+	Medium long shot	Средне-общий план
+	Long shot	Общий план
+	Extreme long shot	Дальний план
+	Static	Статика
+	Dolly in	Наезд
+	Dolly out	Отъезд
+	Truck	Боковой проезд
+	Crane	Кран
+	Handheld	С рук
+	Characters	Персонажи
+	Move up	Переместить вверх
+	Move down	Переместить вниз

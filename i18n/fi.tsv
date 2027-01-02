@@ -5488,3 +5488,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Allow it to run	Salli suorittaminen
 	Downloading the model…	Ladataan mallia…
 	Downloading the model… {percent}%	Ladataan mallia… {percent} %
+	Storyboard…	Kuvakäsikirjoitus…
+	Storyboard	Kuvakäsikirjoitus
+	Lens	Objektiivi
+	Movement	Kameran liike
+	Picture	Kuva
+	Add shot	Lisää otos
+	Add frame	Lisää ruutu
+	Extreme close-up	Erikoislähikuva
+	Close-up	Lähikuva
+	Medium close-up	Puolilähikuva
+	Medium shot	Puolikuva
+	Medium long shot	Laaja puolikuva
+	Long shot	Kokokuva
+	Extreme long shot	Yleiskuva
+	Static	Paikallaan
+	Dolly in	Ajo lähemmäs
+	Dolly out	Ajo kauemmas
+	Truck	Sivuttaisajo
+	Crane	Nosturi
+	Handheld	Käsivara
+	Characters	Henkilöt
+	Move up	Siirrä ylös
+	Move down	Siirrä alas

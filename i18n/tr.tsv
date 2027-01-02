@@ -5487,3 +5487,26 @@ skills.install	Removed the skill {name} from {target}.	{name} skill {target} kon
 	Allow it to run	Çalıştırmaya izin ver
 	Downloading the model…	Model indiriliyor…
 	Downloading the model… {percent}%	Model indiriliyor… %{percent}
+	Storyboard…	Film şeridi taslağı…
+	Storyboard	Film şeridi taslağı
+	Lens	Objektif
+	Movement	Kamera hareketi
+	Picture	Resim
+	Add shot	Çekim ekle
+	Add frame	Kare ekle
+	Extreme close-up	Çok yakın plan
+	Close-up	Yakın plan
+	Medium close-up	Göğüs planı
+	Medium shot	Bel planı
+	Medium long shot	Diz planı
+	Long shot	Boy planı
+	Extreme long shot	Genel plan
+	Static	Sabit
+	Dolly in	İleri kaydırma
+	Dolly out	Geri kaydırma
+	Truck	Yana kaydırma
+	Crane	Vinç
+	Handheld	Omuz kamerası
+	Characters	Karakterler
+	Move up	Yukarı taşı
+	Move down	Aşağı taşı

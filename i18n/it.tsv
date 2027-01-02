@@ -5489,3 +5489,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} rimossa da {
 	Allow it to run	Consenti l’esecuzione
 	Downloading the model…	Download del modello…
 	Downloading the model… {percent}%	Download del modello… {percent}%
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Obiettivo
+	Movement	Movimento di macchina
+	Picture	Immagine
+	Add shot	Aggiungi inquadratura
+	Add frame	Aggiungi vignetta
+	Extreme close-up	Particolare
+	Close-up	Primo piano
+	Medium close-up	Mezzo primo piano
+	Medium shot	Mezza figura
+	Medium long shot	Piano americano
+	Long shot	Campo lungo
+	Extreme long shot	Campo lunghissimo
+	Static	Fisso
+	Dolly in	Carrello avanti
+	Dolly out	Carrello indietro
+	Truck	Carrello laterale
+	Crane	Gru
+	Handheld	A mano
+	Characters	Personaggi
+	Move up	Sposta su
+	Move down	Sposta giù

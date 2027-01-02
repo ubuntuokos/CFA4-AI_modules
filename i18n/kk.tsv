@@ -5488,3 +5488,26 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Allow it to run	Іске қосуға рұқсат беру
 	Downloading the model…	Модель жүктелуде…
 	Downloading the model… {percent}%	Модель жүктелуде… {percent}%
+	Storyboard…	Сториборд…
+	Storyboard	Сториборд
+	Lens	Объектив
+	Movement	Камера қозғалысы
+	Picture	Сурет
+	Add shot	Жоспар қосу
+	Add frame	Кадр қосу
+	Extreme close-up	Аса ірі план
+	Close-up	Ірі план
+	Medium close-up	Орташа ірі план
+	Medium shot	Орташа план
+	Medium long shot	Орташа жалпы план
+	Long shot	Жалпы план
+	Extreme long shot	Алыс жалпы план
+	Static	Статикалық
+	Dolly in	Камераны жақындату
+	Dolly out	Камераны алыстату
+	Truck	Бүйірлік қозғалыс
+	Crane	Кран
+	Handheld	Қолмен түсіру
+	Characters	Кейіпкерлер
+	Move up	Жоғары жылжыту
+	Move down	Төмен жылжыту

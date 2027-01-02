@@ -5485,3 +5485,26 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Allow it to run	允許執行
 	Downloading the model…	正在下載模型…
 	Downloading the model… {percent}%	正在下載模型… {percent}%
+	Storyboard…	分鏡表…
+	Storyboard	分鏡表
+	Lens	鏡頭
+	Movement	運鏡
+	Picture	圖片
+	Add shot	新增鏡頭
+	Add frame	新增畫格
+	Extreme close-up	大特寫
+	Close-up	特寫
+	Medium close-up	近景
+	Medium shot	中景
+	Medium long shot	中遠景
+	Long shot	遠景
+	Extreme long shot	大遠景
+	Static	固定
+	Dolly in	推軌前進
+	Dolly out	推軌後退
+	Truck	橫移
+	Crane	搖臂
+	Handheld	手持
+	Characters	角色
+	Move up	上移
+	Move down	下移

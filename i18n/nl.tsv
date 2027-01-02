@@ -5486,3 +5486,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Allow it to run	Uitvoeren toestaan
 	Downloading the model…	Model downloaden…
 	Downloading the model… {percent}%	Model downloaden… {percent}%
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Lens
+	Movement	Camerabeweging
+	Picture	Afbeelding
+	Add shot	Shot toevoegen
+	Add frame	Kader toevoegen
+	Extreme close-up	Extreme close-up
+	Close-up	Close-up
+	Medium close-up	Medium close-up
+	Medium shot	Medium shot
+	Medium long shot	Medium long shot
+	Long shot	Totaalshot
+	Extreme long shot	Extreem totaalshot
+	Static	Statisch
+	Dolly in	Inrijder
+	Dolly out	Uitrijder
+	Truck	Zijwaartse rijder
+	Crane	Kraan
+	Handheld	Uit de hand
+	Characters	Personages
+	Move up	Omhoog
+	Move down	Omlaag

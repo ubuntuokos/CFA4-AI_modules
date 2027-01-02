@@ -5488,3 +5488,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Allow it to run	Tillåt körning
 	Downloading the model…	Hämtar modellen…
 	Downloading the model… {percent}%	Hämtar modellen… {percent}%
+	Storyboard…	Bildmanus…
+	Storyboard	Bildmanus
+	Lens	Objektiv
+	Movement	Kamerarörelse
+	Picture	Bild
+	Add shot	Lägg till tagning
+	Add frame	Lägg till bildruta
+	Extreme close-up	Extrem närbild
+	Close-up	Närbild
+	Medium close-up	Halvnärbild
+	Medium shot	Halvbild
+	Medium long shot	Halvtotal
+	Long shot	Helbild
+	Extreme long shot	Extrem helbild
+	Static	Statisk
+	Dolly in	Åkning in
+	Dolly out	Åkning ut
+	Truck	Sidoåkning
+	Crane	Kran
+	Handheld	Handhållen
+	Characters	Roller
+	Move up	Flytta upp
+	Move down	Flytta ned

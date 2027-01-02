@@ -5489,3 +5489,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstranjen i
 	Allow it to run	Dovoli zagon
 	Downloading the model…	Prenašanje modela…
 	Downloading the model… {percent}%	Prenašanje modela… {percent}%
+	Storyboard…	Snemalna knjiga…
+	Storyboard	Snemalna knjiga
+	Lens	Objektiv
+	Movement	Gib kamere
+	Picture	Slika
+	Add shot	Dodaj posnetek
+	Add frame	Dodaj sličico
+	Extreme close-up	Veliki detajl
+	Close-up	Detajl
+	Medium close-up	Bližnji plan
+	Medium shot	Srednji plan
+	Medium long shot	Ameriški plan
+	Long shot	Total
+	Extreme long shot	Daljni total
+	Static	Statično
+	Dolly in	Vožnja naprej
+	Dolly out	Vožnja nazaj
+	Truck	Bočna vožnja
+	Crane	Žerjav
+	Handheld	Iz roke
+	Characters	Liki
+	Move up	Premakni gor
+	Move down	Premakni dol

@@ -5489,3 +5489,26 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Allow it to run	Разрешаване на изпълнението
 	Downloading the model…	Изтегляне на модела…
 	Downloading the model… {percent}%	Изтегляне на модела… {percent}%
+	Storyboard…	Сториборд…
+	Storyboard	Сториборд
+	Lens	Обектив
+	Movement	Движение на камерата
+	Picture	Изображение
+	Add shot	Добавяне на кадър
+	Add frame	Добавяне на картина
+	Extreme close-up	Свръхедър план
+	Close-up	Едър план
+	Medium close-up	Средно едър план
+	Medium shot	Среден план
+	Medium long shot	Средно общ план
+	Long shot	Общ план
+	Extreme long shot	Свръхобщ план
+	Static	Статичен
+	Dolly in	Приближаване с количка
+	Dolly out	Отдалечаване с количка
+	Truck	Странично движение
+	Crane	Кран
+	Handheld	От ръка
+	Characters	Персонажи
+	Move up	Преместване нагоре
+	Move down	Преместване надолу

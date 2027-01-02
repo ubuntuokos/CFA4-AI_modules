@@ -5498,3 +5498,26 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Allow it to run	実行を許可
 	Downloading the model…	モデルをダウンロード中…
 	Downloading the model… {percent}%	モデルをダウンロード中… {percent}%
+	Storyboard…	絵コンテ…
+	Storyboard	絵コンテ
+	Lens	レンズ
+	Movement	カメラの動き
+	Picture	画像
+	Add shot	ショットを追加
+	Add frame	コマを追加
+	Extreme close-up	超クローズアップ
+	Close-up	クローズアップ
+	Medium close-up	バストショット
+	Medium shot	ミディアムショット
+	Medium long shot	ニーショット
+	Long shot	ロングショット
+	Extreme long shot	超ロングショット
+	Static	固定
+	Dolly in	ドリーイン
+	Dolly out	ドリーアウト
+	Truck	横移動
+	Crane	クレーン
+	Handheld	手持ち
+	Characters	登場人物
+	Move up	上へ移動
+	Move down	下へ移動

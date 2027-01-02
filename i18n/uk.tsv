@@ -5472,3 +5472,26 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Allow it to run	Дозволити запуск
 	Downloading the model…	Завантаження моделі…
 	Downloading the model… {percent}%	Завантаження моделі… {percent}%
+	Storyboard…	Розкадрування…
+	Storyboard	Розкадрування
+	Lens	Об'єктив
+	Movement	Рух камери
+	Picture	Зображення
+	Add shot	Додати план
+	Add frame	Додати кадр
+	Extreme close-up	Надкрупний план
+	Close-up	Крупний план
+	Medium close-up	Середньо-крупний план
+	Medium shot	Середній план
+	Medium long shot	Середньо-загальний план
+	Long shot	Загальний план
+	Extreme long shot	Дальній план
+	Static	Статика
+	Dolly in	Наїзд
+	Dolly out	Від'їзд
+	Truck	Бічний проїзд
+	Crane	Кран
+	Handheld	З рук
+	Characters	Персонажі
+	Move up	Перемістити вгору
+	Move down	Перемістити вниз

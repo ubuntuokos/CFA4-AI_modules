@@ -5573,3 +5573,23 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Allow it to run	Futtatás engedélyezése
 	Downloading the model…	A modell letöltése…
 	Downloading the model… {percent}%	A modell letöltése… {percent}%
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Objektív
+	Movement	Kameramozgás
+	Picture	Kép
+	Add shot	Snitt hozzáadása
+	Add frame	Képkocka hozzáadása
+	Extreme close-up	Szuperközeli
+	Close-up	Közelkép
+	Medium close-up	Félközeli
+	Medium shot	Szekond
+	Medium long shot	Amerikai plán
+	Long shot	Totál
+	Extreme long shot	Nagytotál
+	Static	Álló kamera
+	Dolly in	Ráközelítő fahrt
+	Dolly out	Távolodó fahrt
+	Truck	Oldalfahrt
+	Crane	Daru
+	Handheld	Kézikamera

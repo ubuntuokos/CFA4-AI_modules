@@ -5486,3 +5486,26 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Allow it to run	Povolit spouštění
 	Downloading the model…	Stahování modelu…
 	Downloading the model… {percent}%	Stahování modelu… {percent}%
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Objektiv
+	Movement	Pohyb kamery
+	Picture	Obrázek
+	Add shot	Přidat záběr
+	Add frame	Přidat políčko
+	Extreme close-up	Velký detail
+	Close-up	Detail
+	Medium close-up	Polodetail
+	Medium shot	Polocelek
+	Medium long shot	Americký plán
+	Long shot	Celek
+	Extreme long shot	Velký celek
+	Static	Statický
+	Dolly in	Nájezd
+	Dolly out	Odjezd
+	Truck	Boční jízda
+	Crane	Jeřáb
+	Handheld	Z ruky
+	Characters	Postavy
+	Move up	Posunout nahoru
+	Move down	Posunout dolů
