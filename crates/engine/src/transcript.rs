@@ -29,9 +29,24 @@ fn spec(id: &'static str, label: &'static str, menu: &'static [&'static str], pa
     CommandSpec { id, label, menu, shortcut: None, params, enabled, run, journal }
 }
 
-/// Where downloaded speech models live (`<data dir>/models`).
+/// The model folder of the development machine (owner decision 2027-01-02). When it exists, every
+/// CFA4 run on that machine, tests included, keeps its models there and nowhere else.
+pub const DEV_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
+
+/// Where downloaded models live: `CFA4_MODELS_DIR`, else [`DEV_MODELS_DIR`] when it exists, else
+/// `<data dir>/models`.
 pub fn models_dir() -> Option<std::path::PathBuf> {
-    crate::autosave::default_data_dir().map(|d| d.join("models"))
+    pick_models_dir(std::env::var_os("CFA4_MODELS_DIR"), std::path::Path::new(DEV_MODELS_DIR), crate::autosave::default_data_dir())
+}
+
+fn pick_models_dir(env: Option<std::ffi::OsString>, dev: &std::path::Path, data: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
+    if let Some(dir) = env.filter(|v| !v.is_empty()) {
+        return Some(dir.into());
+    }
+    if dev.is_dir() {
+        return Some(dev.to_path_buf());
+    }
+    data.map(|d| d.join("models"))
 }
 
 /// Whether this build can transcribe with Whisper (feature `whisper`).
@@ -532,4 +547,21 @@ pub fn commands() -> Vec<CommandSpec> {
             true,
         ),
     ]
+}
+
+#[cfg(test)]
+mod models_dir_tests {
+    use super::pick_models_dir;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn env_then_dev_folder_then_data_dir() {
+        let data = Some(PathBuf::from("/data"));
+        let missing = Path::new("/nonexistent/cfa4-models");
+        let existing = std::env::temp_dir();
+        assert_eq!(pick_models_dir(Some("/env".into()), &existing, data.clone()), Some(PathBuf::from("/env")));
+        assert_eq!(pick_models_dir(Some("".into()), &existing, data.clone()), Some(existing.clone()));
+        assert_eq!(pick_models_dir(None, missing, data), Some(PathBuf::from("/data/models")));
+        assert_eq!(pick_models_dir(None, missing, None), None);
+    }
 }

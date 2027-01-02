@@ -140,3 +140,5 @@ Ez a szabály a CFA4 tervezési folyamatának kötelező része: **minden felhas
 ## Repó-specifikus kiegészítés (R0.7; tulajdonosi döntés, 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1)
 
 - **R5.12** paritástesztje (`human_only`) csak a CFA4-editorban fut; itt a szabály kézi. [kézi]
+- **R6.7** (tulajdonosi döntés, István, 2027-01-02) A fejlesztői és tesztfutások minden AI-modellje a `/opt/AI-modells/CFA4` mappába kerül; letöltés előtt az eszközt oda kell irányítani (részletek: `CLAUDE.md`). Ha a mappa a tulajdonos gépén hiányzik vagy nem írható, megállsz és kérdezel. [kézi]
+  - Ez NEM jelenti, hogy `~/.cache`, `~/.local/share`, `target/` vagy `/tmp` alá „ideiglenesen” letölthetsz modellt.

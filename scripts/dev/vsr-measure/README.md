@@ -27,7 +27,7 @@ a SHA-256 alapján:
 | `RealESRGAN_x4plus.pth` | [Real-ESRGAN v0.1.0](https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth) | `4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1` |
 
 ```sh
-mkdir -p ~/models/realesrgan && cd ~/models/realesrgan
+mkdir -p /opt/AI-modells/CFA4/realesrgan && cd /opt/AI-modells/CFA4/realesrgan
 curl -LO https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth
 curl -LO https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth
 sha256sum RealESRGAN_x*.pth
@@ -58,7 +58,7 @@ a 3060). Az RTX A4000-en ugyanaz érvényes, mint az F3-nál (`scripts/dev/f3-al
 tájékoztató.
 
 ```sh
-W=~/models/realesrgan/RealESRGAN_x2plus.pth
+W=/opt/AI-modells/CFA4/realesrgan/RealESRGAN_x2plus.pth
 I="--input target/fixtures/vsr-1024x540.rgb --width 1024 --height 540"
 R="scripts/dev/run-minspec.sh uv run --project scripts/dev/vsr-measure python scripts/dev/vsr-measure/measure.py"
 $R export --weights $W --out target/vsr-measure/onnx

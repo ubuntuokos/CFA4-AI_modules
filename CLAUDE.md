@@ -41,6 +41,11 @@ frontend was removed on 2026-12-24 at the owner's explicit order (`crates/ui-egu
 - **Usage budget** (owner decision 2026-10-31, #367): the project model is `opusplan` (`.claude/settings.json`). Start any task larger than a small fix in plan mode, so planning runs on Opus and execution on Sonnet. Run quality gates through the `cfa4-ci-runner` subagent and branch inventories through `cfa4-branch-lister` (both Haiku, read-only, `.claude/agents/`). PR evidence stays the unfiltered gate log.
   **GitHub API output** (owner decision 2026-11-21, #367): every `gh api` call that returns JSON selects only the fields it needs with `--jq` (e.g. `gh api "repos/OWNER/REPO/pulls?state=open&per_page=100" --jq '.[] | [.number, .head.ref, .title] | @tsv'`); never read a raw list or object response into the conversation (an unfiltered open-PR list is ~200 KB). When you need a long text field (an issue or PR body, a comment), fetch only that field of that one item.
 
+## AI models on the development machine (owner decision 2027-01-02)
+- Every model a development or test run downloads goes to `/opt/AI-modells/CFA4`, and nowhere else: not `~/.cache`, not `~/.local/share`, not `target/`, not `/tmp`. CFA4 uses that folder by itself when it exists.
+- Other tools must be pointed at it before the first download: `CFA4_MODELS_DIR=/opt/AI-modells/CFA4`, `HF_HOME=/opt/AI-modells/CFA4/huggingface`, `TORCH_HOME=/opt/AI-modells/CFA4/torch`, `OLLAMA_MODELS=/opt/AI-modells/CFA4/ollama`, and an explicit target path for `curl`/`git clone`.
+- If the folder is missing or not writable on the owner's machine, stop and ask; do not download somewhere else.
+
 ## Running and looking at the app
 - **Qt6 GUI** (the editor; setup and options in [`docs/qt-gui.md`](docs/qt-gui.md)): `cargo build --release -p cfa4-cli`, then `.venv/bin/cfa4-qt --demo` (or `.venv/bin/cfa4-qt project.fcproj`). `.venv/bin/cfa4-qt --smoke --screenshot out.png` starts it, waits for the engine, saves a screenshot and quits.
 - For UI work, **look at the result**: in the Qt6 GUI with `--smoke --screenshot`; compare with `plan/premiere/screenshots/` (maintainer-local; see [`docs/agents.md`](docs/agents.md) §3).

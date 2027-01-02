@@ -16,6 +16,8 @@ use cfa4_speech_worker::serve;
 
 fn models_dir() -> Option<PathBuf> {
     let mut roots: Vec<PathBuf> = std::env::var_os("CFA4_MODELS_DIR").map(PathBuf::from).into_iter().collect();
+    // the development machine's model folder (owner decision 2027-01-02)
+    roots.push(PathBuf::from("/opt/AI-modells/CFA4"));
     roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/models"));
     roots.into_iter().find(|r| silero::installed(r))
 }
