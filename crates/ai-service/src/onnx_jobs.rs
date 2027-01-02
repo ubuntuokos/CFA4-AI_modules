@@ -202,6 +202,18 @@ fn technology(device: OnnxDevice) -> Result<TechnologyDescriptor, RuntimeError> 
     })
 }
 
+/// One forward pass: the weights are the file; there is no KV cache, expert cache or context.
+fn onnx_vram(model_bytes: u64) -> VramBreakdown {
+    VramBreakdown {
+        weights_bytes: Some(model_bytes),
+        kv_cache_bytes: Some(0),
+        expert_cache_bytes: Some(0),
+        context_bytes: Some(0),
+        scratch_bytes: None,
+        driver_bytes: None,
+    }
+}
+
 fn can_run(device: &DeviceProfile, wanted: OnnxDevice) -> bool {
     match wanted {
         OnnxDevice::Cpu => device.kind == DeviceKind::Cpu,
@@ -314,6 +326,7 @@ impl OnnxJobs {
             job_type: None,
             requires_gpu: request.device.gpu(),
             min_vram_bytes: request.device.gpu().then_some(model.manifest.file_size_bytes),
+            vram_breakdown: request.device.gpu().then(|| onnx_vram(model.manifest.file_size_bytes)),
             min_ram_bytes: Some(model.manifest.file_size_bytes),
             min_shared_memory_bytes: None,
             model_format: Some("onnx".into()),
@@ -574,5 +587,18 @@ impl Run {
             s.error = error.map(|e| e.to_string());
             s.report = Some(report);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_onnx_breakdown_knows_the_weights_and_leaves_the_rest_unknown() {
+        let items = onnx_vram(7);
+        assert_eq!((items.weights_bytes, items.kv_cache_bytes, items.expert_cache_bytes, items.context_bytes), (Some(7), Some(0), Some(0), Some(0)));
+        assert_eq!((items.scratch_bytes, items.driver_bytes), (None, None));
+        assert_eq!(items.known_total(), Some(7));
     }
 }
