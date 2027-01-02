@@ -87,6 +87,8 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R4.6** Adobe-alkalmazáscsomag tartalmát nem olvasod, nem bontod szét, nem másolod; kodeket nyilvános specifikációból valósítasz meg. [kézi]
 - **R4.7** (tulajdonosi döntés, 2026-12-20) A CFA4 a modelleket nem terjeszti, csak az azokat használó alkalmazásokat. Az alkalmazást használó felelőssége, hogy az adott modellre vonatkozó felhasználói feltételeket megismerje, és az első alkalommal magának töltse le. [kézi]
   - Ez NEM jelenti, hogy modell (súlyfájl, ellenőrzőpont) a csomagba, a kiadásba vagy a repóba kerülhet, vagy hogy a CFA4 a felhasználó helyett elfogadhatja a modell feltételeit: a letöltés a felhasználó jóváhagyásával, rögzített SHA-256-tal történik (CFA4-FINAL-PLAN L-6).
+- **R4.8** (tulajdonosi döntés, István, 2027-01-02) A fejlesztői és tesztmunkamenetek a tulajdonos gépén AI-modellt (súlyfájl, ellenőrzőpont, tokenizer és kísérőfájljaik) **kizárólag** az `/opt/AI-modells/CFA4` mappába és almappáiba töltenek le, konvertálnak vagy másolnak. Letöltés előtt minden alapértelmezett modellhelyet ide irányítanak (`HF_HOME`, `HF_HUB_CACHE`, `TORCH_HOME`, `XDG_CACHE_HOME`, `OLLAMA_MODELS`, a CFA4 modelltára és `<adatmappa>/models`). Ha a mappa hiányzik vagy nem írható, a lépés hibával megáll. [kézi]
+  - Ez NEM jelenti, hogy más mappa (`~/.cache`, `~/.local/share`, `/tmp`, a munkafa) tartalék lehet, hogy a gépen meglévő modellt törölni vagy áthelyezni szabad, vagy hogy ez új letöltésre ad engedélyt (az R4.7 és a tervek engedélyei érvényesek). A termékben a felhasználó modelltár-választását nem módosítja.
 
 ## 5. Platform és architektúra (részletek: [`docs/rules/platform.md`](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/rules/platform.md))
 
