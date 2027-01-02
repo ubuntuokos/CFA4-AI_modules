@@ -7,7 +7,8 @@
 //!   absolute path. Data is passed by file reference only: `run.inputs` stays empty and the named
 //!   files are copied into ComfyUI's input directory for the run.
 //! * `run.outputs.info`: a `json` buffer; the worker writes `{"files":["/abs/path", …]}`.
-//! * `error.code`: `oom`, `invalid_input`, `model_error`, `crash`, `cancelled`, `unsupported`.
+//! * A workflow that fails [`cfa4_ai_comfy::workflow`] is refused before it is queued.
+//! * `error.code`: `model_missing`, `oom`, `invalid_input`, `model_error`, `crash`, `cancelled`, `unsupported`.
 //!
 //! One job at a time.
 
@@ -15,7 +16,7 @@
 
 pub mod comfy;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
@@ -23,6 +24,9 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use cfa4_ai_comfy::capability::node_impls;
+pub use cfa4_ai_comfy::capability::{WORKFLOW_IMPL, node_impl};
+use cfa4_ai_comfy::workflow::Workflow;
 use cfa4_ai_protocol::{
     Buffer, BufferKind, Caps, Device, ErrorCode, ErrorMessage, Feature, Limits, Loaded, MIN_PROTOCOL_VERSION, Message, MessageReader, Metrics,
     PROTOCOL_VERSION, Progress, ProtocolError, Residency, Run, RunResult, Stats, WorkerInfo, negotiate, validate, write_message,
@@ -31,10 +35,6 @@ use serde_json::{Value, json};
 
 use crate::comfy::{Comfy, Down, Event};
 
-/// The implementation that runs a workflow.
-pub const WORKFLOW_IMPL: &str = "comfy-workflow";
-/// Most node capabilities reported.
-const MAX_NODES: usize = 10_000;
 const MAX_FILES: usize = 1_000;
 const MAX_INPUT_BYTES: u64 = 16 * 1024 * 1024 * 1024;
 const MAX_INFO_BYTES: u64 = 1024 * 1024;
@@ -51,41 +51,6 @@ pub struct Dirs {
     pub shm: PathBuf,
 }
 
-/// The capability id of a node class: `comfy-` and the class in the protocol's id alphabet.
-pub fn node_impl(class: &str) -> String {
-    let mut out = String::from("comfy-");
-    for c in class.chars() {
-        if out.len() >= 64 {
-            break;
-        }
-        match c {
-            c if c.is_ascii_alphanumeric() => out.push(c.to_ascii_lowercase()),
-            _ if out.ends_with('-') => {}
-            _ => out.push('-'),
-        }
-    }
-    out
-}
-
-/// Capability id to node class. Classes that map to the same id get a number.
-fn node_impls(object_info: &Value) -> BTreeMap<String, String> {
-    let mut map = BTreeMap::new();
-    let Some(classes) = object_info.as_object() else { return map };
-    let sorted: BTreeSet<&String> = classes.keys().collect();
-    for class in sorted.into_iter().take(MAX_NODES) {
-        let base = node_impl(class);
-        let mut id = base.clone();
-        let mut n = 2u32;
-        while id == WORKFLOW_IMPL || map.contains_key(&id) {
-            let suffix = format!("-{n}");
-            id = format!("{}{suffix}", base.get(..64usize.saturating_sub(suffix.len())).unwrap_or(&base));
-            n = n.saturating_add(1);
-        }
-        map.insert(id, class.clone());
-    }
-    map
-}
-
 /// A job failure: protocol code and message.
 struct Failure(ErrorCode, String);
 
@@ -97,6 +62,20 @@ impl From<Down> for Failure {
 
 fn invalid(message: impl Into<String>) -> Failure {
     Failure(ErrorCode::InvalidInput, message.into())
+}
+
+/// Refuses a workflow that cannot run (CU-F4) before anything is copied or queued.
+fn check_workflow(workflow: &Value, object_info: &Value) -> Result<(), Failure> {
+    let report = Workflow::from_value(workflow).map_err(|e| invalid(e.to_string()))?.check(object_info);
+    if !report.problems.is_empty() {
+        let list: Vec<String> = report.problems.iter().take(10).map(ToString::to_string).collect();
+        return Err(invalid(list.join("; ")));
+    }
+    if !report.missing_models.is_empty() {
+        let list: Vec<String> = report.missing_models.iter().take(10).map(|m| format!("node {}: `{}`", m.node, m.file)).collect();
+        return Err(Failure(ErrorCode::ModelMissing, format!("missing models: {}", list.join("; "))));
+    }
+    Ok(())
 }
 
 /// The code of an execution error ComfyUI reports.
@@ -220,6 +199,8 @@ struct Session<W> {
     prompts: u64,
     loaded: bool,
     nodes: BTreeMap<String, String>,
+    /// `/object_info`, which every workflow is checked against.
+    object_info: Value,
     stop: bool,
 }
 
@@ -253,13 +234,14 @@ impl<W: Write> Session<W> {
                 let Some(protocol) = negotiate(h.protocol, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION) else {
                     return self.error(h.id, None, ErrorCode::Protocol, "no common protocol version");
                 };
-                self.nodes = match self.comfy.get("/object_info") {
-                    Ok(info) => node_impls(&info),
+                self.object_info = match self.comfy.get("/object_info") {
+                    Ok(info) => info,
                     Err(d) => {
                         let f = Failure::from(d);
                         return self.error(h.id, None, f.0, f.1);
                     }
                 };
+                self.nodes = node_impls(&self.object_info);
                 let mut impls = vec![WORKFLOW_IMPL.to_owned()];
                 impls.extend(self.nodes.keys().cloned());
                 let features = (protocol >= 2).then(|| vec![Feature::Cancel, Feature::Progress]);
@@ -350,6 +332,7 @@ impl<W: Write> Session<W> {
             let info = r.outputs.get("info").ok_or_else(|| invalid("needs the `info` output"))?;
             let workflow = r.params.get("workflow").filter(|w| w.as_object().is_some_and(|o| !o.is_empty()));
             let workflow = workflow.ok_or_else(|| invalid("`workflow` must be an API-format object"))?;
+            check_workflow(workflow, &self.object_info)?;
             let staged = stage(r.params.get("files"), &self.dirs.input)?;
             self.prompts = self.prompts.saturating_add(1);
             let client = format!("cfa4-{}-{}", std::process::id(), self.prompts);
@@ -477,7 +460,7 @@ pub fn serve<R: BufRead + Send + 'static, W: Write>(reader: R, writer: W, comfy:
             }
         }
     });
-    let mut s = Session { comfy, dirs, writer, inbox, next_id: 1, prompts: 0, loaded: false, nodes: BTreeMap::new(), stop: false };
+    let mut s = Session { comfy, dirs, writer, inbox, next_id: 1, prompts: 0, loaded: false, nodes: BTreeMap::new(), object_info: Value::Null, stop: false };
     while !s.stop {
         let Ok(next) = s.inbox.recv() else { break };
         let msg = next?;

@@ -8,7 +8,7 @@ use crate::install::Layout;
 
 /// The CFA4 access-check node, shipped inside this crate.
 pub const TOKEN_NODE: &str = include_str!("../assets/cfa4_token/__init__.py");
-/// Folder name of the node; it is the only custom node ComfyUI may load.
+/// Folder name of the node; besides it ComfyUI loads only verified nodes of CFA4's list.
 pub const TOKEN_NODE_NAME: &str = "cfa4_token";
 /// Environment variable that carries the token to the node.
 pub const TOKEN_ENV: &str = "CFA4_COMFY_TOKEN";
@@ -50,8 +50,8 @@ pub fn write_managed(path: &Path, content: &[u8]) -> Result<(), ComfyError> {
 }
 
 /// ComfyUI arguments: loopback only, the given port, CFA4's own directories, no internet, no
-/// custom node but the token check.
-pub fn start_args(layout: &Layout, tag: &str, port: u16, reserve_vram_gb: Option<u32>) -> Vec<String> {
+/// custom node but the token check and the verified `nodes` of CFA4's list.
+pub fn start_args(layout: &Layout, tag: &str, port: u16, reserve_vram_gb: Option<u32>, nodes: &[&str]) -> Vec<String> {
     let path = |p: PathBuf| p.display().to_string();
     let mut args = vec![
         "-s".to_owned(),
@@ -65,6 +65,9 @@ pub fn start_args(layout: &Layout, tag: &str, port: u16, reserve_vram_gb: Option
         "--disable-all-custom-nodes".into(),
         "--whitelist-custom-nodes".into(),
         TOKEN_NODE_NAME.into(),
+    ];
+    args.extend(nodes.iter().map(|n| (*n).to_owned()));
+    args.extend([
         "--extra-model-paths-config".into(),
         path(layout.model_paths()),
         "--user-directory".into(),
@@ -76,7 +79,7 @@ pub fn start_args(layout: &Layout, tag: &str, port: u16, reserve_vram_gb: Option
         path(layout.run_dir("input")),
         "--output-directory".into(),
         path(layout.run_dir("output")),
-    ];
+    ]);
     // The resource manager decides how much VRAM stays free for the rest of CFA4.
     if let Some(gb) = reserve_vram_gb {
         args.push("--reserve-vram".into());
