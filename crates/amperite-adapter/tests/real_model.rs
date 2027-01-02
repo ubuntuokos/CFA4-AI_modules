@@ -1,6 +1,10 @@
 //! The runtime against the real, locally built service and a real model (SZ4c smoke). Skipped
 //! unless `CFA4_AMPERITE_BIN`, `CFA4_AMPERITE_GPU` and `CFA4_AMPERITE_VERSION` are set and there
-//! is a model: `CFA4_AMPERITE_MODEL` or a pack in `/opt/AI-modells/CFA4` (D15: CFA4 ships neither).
+//! is a model: `CFA4_AMPERITE_MODEL`, or a pack in `CFA4_MODELS_DIR` (default
+//! `/opt/AI-modells/CFA4`) (D15: CFA4 ships neither).
+//!
+//! `real_model_gates` is the F6 part that goes through the adapter, for any model (plan §12, D21);
+//! `scripts/amperite/f6-gates.sh` runs it with the other gates.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -15,13 +19,15 @@ use tokio_util::sync::CancellationToken;
 /// downloaded or kept anywhere else.
 const TEST_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
 
-/// `CFA4_AMPERITE_MODEL`, else the first pack in [`TEST_MODELS_DIR`] (part 1 of a multi-part one).
+/// `CFA4_AMPERITE_MODEL`, else the first pack in `CFA4_MODELS_DIR` or [`TEST_MODELS_DIR`] (part 1
+/// of a multi-part one).
 fn test_model() -> Option<std::path::PathBuf> {
     if let Some(path) = std::env::var_os("CFA4_AMPERITE_MODEL") {
         return Some(path.into());
     }
     let later_part = |stem: &str| stem.rsplit_once('-').is_some_and(|(_, n)| n.len() == 2 && n != "01" && n.bytes().all(|b| b.is_ascii_digit()));
-    std::fs::read_dir(TEST_MODELS_DIR)
+    let dir = std::env::var_os("CFA4_MODELS_DIR").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| TEST_MODELS_DIR.into());
+    std::fs::read_dir(dir)
         .ok()?
         .flatten()
         .map(|e| e.path())
@@ -86,23 +92,24 @@ fn request(job: &str, prompt: &str, max: u32) -> InferenceRequest {
     }
 }
 
-#[test]
-fn real_service_smoke() {
+const LONG: Duration = Duration::from_secs(900);
+
+/// The runtime over the real service and model, and its configuration; `None` when not set up.
+fn real_runtime(test: &str) -> Option<(AmperiteRuntime, RuntimeConfig, PathBuf)> {
     let var = |n: &str| std::env::var(n).ok();
     let (Some(bin), Some(model), Some(gpu), Some(version)) = (var("CFA4_AMPERITE_BIN"), test_model(), var("CFA4_AMPERITE_GPU"), var("CFA4_AMPERITE_VERSION"))
     else {
         println!("skipped: the CFA4_AMPERITE_* variables are not set or there is no model");
-        return;
+        return None;
     };
-    let data_dir = std::env::temp_dir().join(format!("cfa4-amperite-real-{}", std::process::id()));
-    let long = Duration::from_secs(900);
+    let data_dir = std::env::temp_dir().join(format!("cfa4-amperite-{test}-{}", std::process::id()));
     let config = AmperiteConfig {
         executable: bin.into(),
         allowed_versions: vec![version],
         model: PathBuf::new(),
         data_dir: data_dir.clone(),
         gpu_ids: vec![gpu],
-        startup_timeout: long,
+        startup_timeout: LONG,
         shutdown_timeout: Duration::from_secs(60),
     };
     let runtime = AmperiteRuntime::new(config, "real".into(), Arc::new(Registry(model)));
@@ -115,9 +122,15 @@ fn real_service_smoke() {
         memory_reserve_percent: 10,
         allow_cpu_fallback: false,
         local_only: true,
-        startup_timeout: long,
+        startup_timeout: LONG,
         shutdown_timeout: Duration::from_secs(60),
     };
+    Some((runtime, runtime_config, data_dir))
+}
+
+#[test]
+fn real_service_smoke() {
+    let Some((runtime, runtime_config, data_dir)) = real_runtime("real") else { return };
     let tokio = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
     tokio.block_on(async {
         let id: ModelId = "m".into();
@@ -152,4 +165,92 @@ fn real_service_smoke() {
         runtime.shutdown().await.unwrap();
     });
     let _ = std::fs::remove_dir_all(data_dir);
+}
+
+/// Memory in use on the card with this UUID (MiB), if `nvidia-smi` can tell.
+fn vram_used_mib(gpu: &str) -> Option<u64> {
+    let out = std::process::Command::new("nvidia-smi").args(["--query-gpu=memory.used", "--format=csv,noheader,nounits", "-i", gpu]).output().ok()?;
+    String::from_utf8(out.stdout).ok()?.trim().parse().ok()
+}
+
+async fn answer(runtime: &AmperiteRuntime, job: &str, prompt: &str) -> Result<String, String> {
+    let mut r = request(job, prompt, 64);
+    r.options.seed = Some(1);
+    match runtime.submit(r, CancellationToken::new()).await {
+        Ok(InferenceResponse { output: InferenceOutput::Text { content }, .. }) if !content.is_empty() => Ok(content),
+        Ok(other) => Err(format!("no text: {:?}", other.finish_reason)),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// F6 gates that go through the adapter: determinism, long prompt and scratch allocation, repeated
+/// unload and reload. Every gate prints one `GATE <name> PASS|FAIL|NOT_RUN` line.
+#[test]
+fn real_model_gates() {
+    let Some((runtime, runtime_config, data_dir)) = real_runtime("gates") else { return };
+    let gpu = std::env::var("CFA4_AMPERITE_GPU").unwrap_or_default();
+    let words: usize = std::env::var("CFA4_AMPERITE_LONG_WORDS").ok().and_then(|v| v.parse().ok()).unwrap_or(6000).min(1_000_000);
+    let mut failed = Vec::new();
+    let mut gate = |name: &str, result: Result<String, String>| match result {
+        Ok(note) => println!("GATE {name} PASS {note}"),
+        Err(why) => {
+            println!("GATE {name} FAIL {why}");
+            failed.push(name.to_string());
+        }
+    };
+    let tokio = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+    tokio.block_on(async {
+        let id: ModelId = "m".into();
+        let no = CancellationToken::new;
+        runtime.start(runtime_config).await.unwrap();
+        runtime.load_model(&id, None, no()).await.unwrap();
+        let loaded = vram_used_mib(&gpu);
+
+        let question = "List the first eight prime numbers, then explain why 9 is not one.";
+        let first = answer(&runtime, "d0", question).await;
+        let mut same = first.clone().map(|_| "3 runs".to_string());
+        for job in ["d1", "d2"] {
+            if same.is_ok() && answer(&runtime, job, question).await != first {
+                same = Err(format!("run {job} differs"));
+            }
+        }
+        gate("determinism", same);
+
+        let long = format!("{}\nIn one word: which animal is mentioned above?", "The quick brown fox jumps over the lazy dog. ".repeat(words / 9 + 1));
+        let long = answer(&runtime, "long", &long).await;
+        let after = answer(&runtime, "after-long", question).await;
+        gate(
+            "long_prompt_scratch",
+            long.and(after)
+                .and_then(|a| if Ok(&a) == first.as_ref() { Ok(format!("{words} words")) } else { Err("the short answer changed afterwards".into()) }),
+        );
+
+        let mut cycles = Ok(());
+        let mut last = loaded;
+        for cycle in 0..3 {
+            if let Err(e) = runtime.unload_model(&id).await {
+                cycles = Err(e.to_string());
+                break;
+            }
+            if let Err(e) = runtime.load_model(&id, None, no()).await {
+                cycles = Err(e.to_string());
+                break;
+            }
+            last = vram_used_mib(&gpu);
+            if answer(&runtime, &format!("r{cycle}"), question).await != first {
+                cycles = Err(format!("answer differs after reload {cycle}"));
+                break;
+            }
+        }
+        gate("reload", cycles.map(|()| "3 cycles".into()));
+        match (loaded, last) {
+            // 256 MiB of slack for the driver and other users of the card.
+            (Some(a), Some(b)) if b <= a.saturating_add(256) => gate("vram_growth", Ok(format!("{a} -> {b} MiB"))),
+            (Some(a), Some(b)) => gate("vram_growth", Err(format!("{a} -> {b} MiB"))),
+            _ => println!("GATE vram_growth NOT_RUN nvidia-smi gave no value"),
+        }
+        runtime.shutdown().await.unwrap();
+    });
+    let _ = std::fs::remove_dir_all(data_dir);
+    assert!(failed.is_empty(), "failed gates: {failed:?}");
 }
