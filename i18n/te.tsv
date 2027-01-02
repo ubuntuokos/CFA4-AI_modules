@@ -5537,3 +5537,23 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Model deleted.	మోడల్ తొలగించబడింది.
 	Permissions that will be withdrawn: {modules}	ఉపసంహరించబడే అనుమతులు: {modules}
 	Capability choices that will be cleared: {capabilities}	తొలగించబడే సామర్థ్య ఎంపికలు: {capabilities}
+	Review Skill	నైపుణ్యాన్ని సమీక్షించు
+	Show Skill Files	నైపుణ్యం ఫైళ్లను చూపు
+	Caution	జాగ్రత్త
+	Next step: press Review.	తదుపరి దశ: సమీక్షించు నొక్కండి.
+	Next step: press Evaluate gate.	తదుపరి దశ: నాణ్యత గేట్‌ను అంచనా వేయి నొక్కండి.
+	Next step: a review is needed, press Review.	తదుపరి దశ: సమీక్ష అవసరం, సమీక్షించు నొక్కండి.
+	Next step: press Activate.	తదుపరి దశ: సక్రియం చేయి నొక్కండి.
+	The skill is active.	నైపుణ్యం సక్రియంగా ఉంది.
+	Next step: press Release.	తదుపరి దశ: విడుదల నొక్కండి.
+	The gate blocked this skill.	గేట్ ఈ నైపుణ్యాన్ని నిరోధించింది.
+	The current rules do not allow activating a blocked skill.	నిరోధించిన నైపుణ్యాన్ని సక్రియం చేయడానికి ప్రస్తుత నియమాలు అనుమతించవు.
+	The origin of the skill is unknown	నైపుణ్యం మూలం తెలియదు
+	High severity finding	అధిక తీవ్రత గల అంశం
+	Review skill	నైపుణ్య సమీక్ష
+	(not a text file)	(టెక్స్ట్ ఫైల్ కాదు)
+	(cut: the file is longer than shown)	(కత్తిరించబడింది: ఫైల్ చూపిన దానికంటే పొడవుగా ఉంది)
+	Choose a verdict	తీర్పును ఎంచుకోండి
+	Note (required)	గమనిక (తప్పనిసరి)
+	Review…	సమీక్షించు…
+	Where does it come from? (optional)	ఇది ఎక్కడి నుండి వచ్చింది? (ఐచ్ఛికం)

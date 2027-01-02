@@ -1,7 +1,7 @@
 # CFA4 skill QA gate policy (FINAL 1.2 §7). Versioned: a change here makes earlier gate results stale.
 # Read only by python/cfa4_devtools/skillqa/gate.py (the single evaluator; nothing else decides PASS/WARN/REVIEW/BLOCK).
 
-policy_version = 1
+policy_version = 2
 
 [blocking]
 # A finding whose id contains one of these words (case-insensitive) and whose severity is at least min_severity
@@ -24,6 +24,9 @@ unknown_origin = true
 reviewer_caution = true
 # A HIGH finding that is not in the blocking list is "not clearly critical": a person decides.
 high_finding = true
+# D61: a person's APPROVE with an item by item acknowledgement lifts HIGH_FINDING and ORIGIN_UNKNOWN (gate WARN).
+# Blocking and CRITICAL findings, REJECT and missing mandatory checks are never lifted.
+human_acknowledge = true
 
 [override]
 # Used by the state machine (D4b). BLOCK may be overridden only if allow_block is true, CRITICAL only if allow_critical is true.

@@ -22,8 +22,10 @@ from typing import Any
 from PySide6.QtCore import QDir, Qt, QTextBoundaryFinder
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QComboBox,
     QDialog,
+    QDialogButtonBox,
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
@@ -63,6 +65,20 @@ STATES = (
     ("released", N_("Released")),
 )
 GATES = ("PASS", "WARN", "REVIEW", "BLOCK")
+VERDICTS = (("APPROVE", N_("Approve")), ("CAUTION", N_("Caution")), ("REJECT", N_("Reject")))
+# what to do next, by state (CFA4-SKILLS-PLAN-001 18.2/5)
+NEXT_STEPS = {
+    "imported": N_("Next step: press Review."),
+    "validated": N_("Next step: press Review."),
+    "reviewed": N_("Next step: press Evaluate gate."),
+    "review": N_("Next step: a review is needed, press Review."),
+    "released": N_("Next step: press Evaluate gate."),
+    "approved": N_("Next step: press Activate."),
+    "active": N_("The skill is active."),
+    "disabled": N_("Next step: press Evaluate gate."),
+    "quarantined": N_("Next step: press Release."),
+    "blocked": N_("The gate blocked this skill."),
+}
 # CFA4-SKILLEVALUATOR-001 29.5 P3-A / SKILLS-PLAN SK-N5: said, whole, in every human decision
 HUMAN_WARNING = N_("A skill is untrusted text and code. CFA4 never runs it. This decision is yours alone and is written to the audit log.")
 
@@ -139,6 +155,82 @@ def _text_view(name: str) -> QPlainTextEdit:
     view.setObjectName(name)
     view.setReadOnly(True)
     return view
+
+
+def visible(value: Any) -> str:
+    """A file of a skill for the reviewer: plain text, and every control, direction or zero-width character shown
+    as ``⟨U+XXXX⟩`` so nothing can hide from the person."""
+    text = str(value)[:MAX_DOCUMENT]
+    return "".join(c if c in "\t\n" or unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Zl", "Zp") else f"⟨U+{ord(c):04X}⟩" for c in text)
+
+
+def reason_label(item: str) -> str:
+    code, _, finding = item.partition(":")
+    if code == "ORIGIN_UNKNOWN":
+        return tr("The origin of the skill is unknown")
+    return f"{tr('High severity finding')}: {isolated(finding, 120)}" if code == "HIGH_FINDING" else isolated(item, 160)
+
+
+class ReviewDialog(QDialog):
+    """The person's review: the skill's files and findings as plain text, a verdict, a note and, for an approval,
+    one tick for each reason the gate may be lifted for (D61). The whole window takes only the user's own input."""
+
+    def __init__(self, facts: str, files: list[dict[str, Any]], report: dict[str, Any], parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setProperty(HUMAN_ONLY, True)
+        self.setWindowTitle(tr("Review skill"))
+        self.resize(800, 600)
+        box = QVBoxLayout(self)
+        head = QLabel(f"{tr(HUMAN_WARNING)}\n\n{facts}")
+        head.setTextFormat(Qt.TextFormat.PlainText)
+        head.setWordWrap(True)
+        box.addWidget(head)
+        self.contents = _text_view("")
+        parts: list[str] = []
+        for f in files:
+            body = f.get("text")
+            shown = tr("(not a text file)") if body is None else visible(body)
+            cut = f"\n{tr('(cut: the file is longer than shown)')}" if f.get("cut") else ""
+            parts.append(f"=== {clean(f.get('path'), 300)} ===\n{shown}{cut}")
+        findings = [f"{clean(f.get('severity'), 20)} {isolated(f.get('id'), 80)} {isolated(f.get('file'))}: {isolated(f.get('rationale'), 400)}" for f in _rows(report.get("findings"))]
+        self.contents.setPlainText("\n\n".join([tr("Findings") + ":\n" + "\n".join(findings)] + parts))
+        box.addWidget(self.contents, 1)
+        self.ticks: dict[str, QCheckBox] = {}
+        items = report.get("acknowledgeable")
+        for item in [x for x in items if isinstance(x, str)][:200] if isinstance(items, list) else []:
+            tick = QCheckBox(f"{tr('I accept')}: {reason_label(item)}".replace("&", "&&"))
+            self.ticks[item] = tick
+            box.addWidget(tick)
+        self.verdict = QComboBox()
+        self.verdict.addItem(tr("Choose a verdict"), "")
+        for value, label in VERDICTS:
+            self.verdict.addItem(tr(label), value)
+        box.addWidget(self.verdict)
+        self.note = QLineEdit()
+        self.note.setMaxLength(2000)
+        self.note.setPlaceholderText(tr("Note (required)"))
+        box.addWidget(self.note)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        box.addWidget(self.buttons)
+        self.verdict.currentIndexChanged.connect(lambda _i: self._enable())
+        self.note.textChanged.connect(lambda _t: self._enable())
+        self._enable()
+
+    def _enable(self) -> None:
+        approve = self.verdict.currentData() == "APPROVE"
+        for tick in self.ticks.values():
+            tick.setEnabled(approve)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(bool(self.verdict.currentData()) and bool(self.note.text().strip()))
+
+    def answer(self) -> dict[str, Any]:
+        verdict = self.verdict.currentData()
+        params: dict[str, Any] = {"verdict": verdict, "note": self.note.text().strip(), "confirm": True}
+        accepted = [item for item, tick in self.ticks.items() if tick.isChecked()] if verdict == "APPROVE" else []
+        if accepted:
+            params["acknowledge"] = accepted
+        return params
 
 
 class SkillsDialog(QDialog):
@@ -219,8 +311,9 @@ class SkillsDialog(QDialog):
         self.deactivate_button = self._button(actions, tr("Deactivate"), "skills.deactivate", lambda: self._run("skill.deactivate"))
         self.quarantine_button = self._button(actions, tr("Quarantine…"), "skills.quarantine", self._quarantine)
         actions.addStretch(1)
+        self.review_button = self._human_button(actions, tr("Review…"), self._review)
         self.activate_button = self._human_button(actions, tr("Activate…"), self._activate)
-        self.release_button = self._human_button(actions, tr("Release…"), lambda: self._decide("skill.release", tr("Release this skill from quarantine?")))
+        self.release_button = self._human_button(actions, tr("Release…"), self._release)
         self.delete_button = self._human_button(actions, tr("Delete…"), lambda: self._decide("skill.delete", tr("Delete this skill and its reports? This cannot be undone.")))
         root.addLayout(actions)
 
@@ -248,7 +341,15 @@ class SkillsDialog(QDialog):
         return button
 
     # ----- engine -----
-    def _call(self, command: str, params: dict[str, Any], then: Callable[[dict[str, Any]], None], *, human: bool = False) -> None:
+    def _call(
+        self,
+        command: str,
+        params: dict[str, Any],
+        then: Callable[[dict[str, Any]], None],
+        *,
+        human: bool = False,
+        or_else: Callable[[str], None] | None = None,
+    ) -> None:
         self._busy += 1
         self.status.setText(tr("Working…"))
         self._enable()
@@ -263,6 +364,8 @@ class SkillsDialog(QDialog):
             self._busy -= 1
             self.status.setText(error_text(message))
             self._enable()
+            if or_else:
+                or_else(message)
 
         run = self.engine.execute_human if human else self.engine.execute
         run(command, params, on_reply=reply, on_error=failed)
@@ -355,6 +458,11 @@ class SkillsDialog(QDialog):
             f"ID: {clean(self._selected, 64)}",
             f"{tr('State')}: {self._state_label(skill.get('state'))}",
         ]
+        step = NEXT_STEPS.get(str(skill.get("state")))
+        if step:
+            lines.insert(0, tr(step))
+        if skill.get("state") == "blocked" and report.get("override_allowed") is False:
+            lines.insert(1, tr("The current rules do not allow activating a blocked skill."))
         if not report:
             return "\n".join(lines)
         lines += [
@@ -397,11 +505,12 @@ class SkillsDialog(QDialog):
         state = self._skill().get("state")
         for button in (self.import_file, self.import_folder):
             button.setEnabled(idle)
-        for button in (self.validate_button, self.scan_button, self.gate_button, self.quarantine_button, self.delete_button, self.install_button):
+        for button in (self.validate_button, self.scan_button, self.gate_button, self.quarantine_button, self.delete_button, self.install_button, self.review_button):
             button.setEnabled(chosen)
         self.deactivate_button.setEnabled(chosen and state == "active")
         self.release_button.setEnabled(chosen and state == "quarantined")
-        self.activate_button.setEnabled(chosen and bool(self._report) and state in ("approved", "blocked"))  # what lifecycle.activate accepts
+        overridable = state == "blocked" and self._report.get("override_allowed") is not False
+        self.activate_button.setEnabled(chosen and bool(self._report) and (state == "approved" or overridable))  # what lifecycle.activate accepts
         self.uninstall_button.setEnabled(chosen and bool(self._installs))
 
     # ----- actions -----
@@ -413,8 +522,15 @@ class SkillsDialog(QDialog):
         self._import(QFileDialog.getExistingDirectory(self, tr("Import Folder…")))
 
     def _import(self, path: str) -> None:
-        if path:
-            self._call("skill.import", {"path": path}, lambda _r: self.refresh())
+        if not path:
+            return
+        origin, ok = QInputDialog.getText(self, tr("Skill Manager"), tr("Where does it come from? (optional)"))
+        if not ok:
+            return
+        params: dict[str, Any] = {"path": path}
+        if origin.strip():
+            params["origin"] = origin.strip()[:2000]
+        self._call("skill.import", params, lambda _r: self.refresh())
 
     def _run(self, command: str, extra: dict[str, Any] | None = None) -> None:
         if self._selected:
@@ -475,6 +591,75 @@ class SkillsDialog(QDialog):
         skill = self._selected
         if skill and self._confirm(question, self._facts()):
             self._call(command, {"id": skill, "confirm": True}, lambda _r: self.refresh(), human=True)
+
+    def _show_gate(self, result: dict[str, Any]) -> None:
+        """After the gate: reload, then say the result and the next step."""
+        self.refresh()
+        step = NEXT_STEPS.get(str(result.get("state")))
+        text = f"{tr('Quality gate')}: {clean(result.get('gate'), 20)}"
+        self.status.setText(f"{text}. {tr(step)}" if step else text)
+
+    def _release(self) -> None:
+        """Out of quarantine, then straight through the gate again; nothing becomes active by itself."""
+        skill = self._selected
+        if not skill or not self._confirm(tr("Release this skill from quarantine?"), self._facts()):
+            return
+
+        def released(_result: dict[str, Any]) -> None:
+            self._call("skill.gate", {"id": skill}, self._show_gate)
+
+        self._call("skill.release", {"id": skill, "confirm": True}, released, human=True)
+
+    def _review(self) -> None:
+        """Run whatever check is still missing, show the files, record the person's review, evaluate the gate."""
+        skill = self._selected
+        if not skill:
+            return
+        done = {str(c.get("name")) for c in _rows(self._report.get("mandatory_checks")) if c.get("status") == "done"}
+        steps: list[tuple[str, dict[str, Any]]] = []
+        if not {"validation", "compat"} <= done:
+            steps.append(("skill.validate", {"id": skill, "mode": "full"}))
+        if "scan" not in done:
+            steps.append(("skill.scan", {"id": skill}))
+        failures: list[str] = []
+
+        def advance(_result: dict[str, Any] | None = None) -> None:
+            if steps:
+                command, params = steps.pop(0)
+                self._call(command, params, advance, or_else=failed)
+            else:
+                self._call("skill.files", {"id": skill}, shown)
+
+        def failed(message: str) -> None:
+            # a missing scanner must not hide the files; the gate stays incomplete and the reason is shown
+            failures.append(message)
+            advance()
+
+        def shown(result: dict[str, Any]) -> None:
+            if failures:
+                self.status.setText(error_text(failures[0]))
+            if skill != self._selected:
+                return
+            answer = self._ask_review(_rows(result.get("files")), _dict(result.get("report")))
+            if answer is None:
+                return
+
+            def reviewed(_result: dict[str, Any]) -> None:
+                self._call("skill.gate", {"id": skill}, self._show_gate, or_else=lambda _m: None)
+
+            state = self._skill().get("state")
+            # the gate may not be run on an active or quarantined skill: the review is recorded, nothing else moves
+            after = (lambda _r: self.refresh()) if state in ("active", "quarantined") else reviewed
+            self._call("skill.review", {"id": skill, **answer}, after, human=True)
+
+        advance()
+
+    def _ask_review(self, files: list[dict[str, Any]], report: dict[str, Any]) -> dict[str, Any] | None:
+        facts = f"{tr('Name')}: {isolated(self._skill().get('name'))}\nID: {clean(self._selected, 12).rstrip('…')}"
+        dialog = ReviewDialog(facts, files, report, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return dialog.answer()
 
     def _install(self) -> None:
         skill = self._selected

@@ -25,7 +25,7 @@ def f(id: str, severity: str) -> dict[str, str]:
 
 def test_clean_complete_skill_passes() -> None:
     r = gate([f("META_LICENSE_MISSING", "LOW"), f("META_ALLOWED_TOOLS_DECLARED", "INFO")])
-    assert r["gate"] == "PASS" and r["repo_verdict"] == "APPROVE" and r["policy_version"] == 1 and not r["incomplete"]
+    assert r["gate"] == "PASS" and r["repo_verdict"] == "APPROVE" and r["policy_version"] == 2 and not r["incomplete"]
 
 
 @pytest.mark.parametrize("missing", MANDATORY)
@@ -85,7 +85,7 @@ def test_policy_file_is_strict(tmp_path: Path) -> None:
     cases = {
         "missing.toml": None,
         "bad_toml.toml": "policy_version = [",
-        "no_version.toml": base.replace("policy_version = 1", ""),
+        "no_version.toml": base.replace("policy_version = 2", ""),
         "extra_section.toml": base + "\n[extra]\nx = 1\n",
         "extra_key.toml": base.replace("[override]", "[override]\nallow_all = true"),
         "bad_type.toml": base.replace("allow_block = false", 'allow_block = "no"'),
@@ -100,7 +100,7 @@ def test_policy_file_is_strict(tmp_path: Path) -> None:
         with pytest.raises(SkillQaError) as info:
             load_policy(path)
         assert info.value.code == "SKILLQA_POLICY_INVALID", name
-    assert load_policy(DEFAULT_POLICY).version == 1
+    assert load_policy(DEFAULT_POLICY).version == 2
 
 
 def test_warn_when_policy_makes_optional_missing_a_warning(tmp_path: Path) -> None:

@@ -92,6 +92,7 @@ def build_report(directory: Path, policy: Policy) -> dict[str, Any]:
         "review": None
         if review is None
         else {k: _text(review.get(k), 2000) or "" for k in ("reviewer", "verdict", "note", "at")},
+        "override_allowed": policy.allow_override_block,
         "findings": findings,
         "harness": harness if isinstance(harness, list) else [],
         "gate": verdict["gate"],

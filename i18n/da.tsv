@@ -5532,3 +5532,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	Model deleted.	Modellen er slettet.
 	Permissions that will be withdrawn: {modules}	Tilladelser, der trækkes tilbage: {modules}
 	Capability choices that will be cleared: {capabilities}	Funktionsvalg, der ryddes: {capabilities}
+	Review Skill	Gennemgå færdighed
+	Show Skill Files	Vis færdighedens filer
+	Caution	Forsigtig
+	Next step: press Review.	Næste trin: tryk på Gennemgå.
+	Next step: press Evaluate gate.	Næste trin: tryk på Vurder kvalitetsporten.
+	Next step: a review is needed, press Review.	Næste trin: en gennemgang er påkrævet, tryk på Gennemgå.
+	Next step: press Activate.	Næste trin: tryk på Aktivér.
+	The skill is active.	Færdigheden er aktiv.
+	Next step: press Release.	Næste trin: tryk på Frigiv.
+	The gate blocked this skill.	Porten blokerede denne færdighed.
+	The current rules do not allow activating a blocked skill.	De nuværende regler tillader ikke at aktivere en blokeret færdighed.
+	The origin of the skill is unknown	Færdighedens oprindelse er ukendt
+	High severity finding	Fund med høj alvorlighed
+	Review skill	Gennemgå færdighed
+	(not a text file)	(ikke en tekstfil)
+	(cut: the file is longer than shown)	(afkortet: filen er længere end vist)
+	Choose a verdict	Vælg en vurdering
+	Note (required)	Note (påkrævet)
+	Review…	Gennemgå…
+	Where does it come from? (optional)	Hvor kommer den fra? (valgfrit)

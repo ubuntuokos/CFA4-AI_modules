@@ -34,7 +34,7 @@
 	List Skills	Skillek listázása
 	Master volume: use the Audio Track Mixer	Fő hangerő: az Audio Track Mixerben állítható
 	Quarantine Skill	Skill karanténba helyezése
-	Release Skill from Quarantine	Skill kivétele a karanténból
+	Release Skill from Quarantine	Skill feloldása a karanténból
 	Scan Skill for Security Issues	Skill biztonsági vizsgálata
 	Send to Queue	Küldés a sorba
 	Add/Remove Keyframe	Kulcskocka hozzáadása/eltávolítása
@@ -5611,3 +5611,23 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	No hard links here: a model of several files cannot be installed in this store.	Itt nincs hardlink: több fájlból álló modell ebbe a tárba nem telepíthető.
 	Permissions that will be withdrawn: {modules}	Visszavont engedélyek: {modules}
 	Capability choices that will be cleared: {capabilities}	Törölt képesség-választások: {capabilities}
+	Review Skill	Skill átnézése
+	Show Skill Files	Skill fájljainak megjelenítése
+	Caution	Óvatosság
+	Next step: press Review.	Következő lépés: nyomd meg az Átnézés gombot.
+	Next step: press Evaluate gate.	Következő lépés: nyomd meg a Kapu kiértékelése gombot.
+	Next step: a review is needed, press Review.	Következő lépés: átnézés szükséges, nyomd meg az Átnézés gombot.
+	Next step: press Activate.	Következő lépés: nyomd meg az Aktiválás gombot.
+	The skill is active.	A skill aktív.
+	Next step: press Release.	Következő lépés: nyomd meg a Feloldás gombot.
+	The gate blocked this skill.	A kapu blokkolta ezt a skillt.
+	The current rules do not allow activating a blocked skill.	A mostani szabályok nem engedik a blokkolt skill aktiválását.
+	The origin of the skill is unknown	A skill eredete ismeretlen
+	High severity finding	Súlyos megállapítás
+	Review skill	Skill átnézése
+	(not a text file)	(nem szövegfájl)
+	(cut: the file is longer than shown)	(levágva: a fájl hosszabb a megjelenítettnél)
+	Choose a verdict	Válassz ítéletet
+	Note (required)	Megjegyzés (kötelező)
+	Review…	Átnézés…
+	Where does it come from? (optional)	Honnan származik? (nem kötelező)

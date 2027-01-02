@@ -17,7 +17,7 @@ from PySide6 import QtWidgets  # noqa: E402
 from cfa4_qt.control import ControlError, refuse_human_only  # noqa: E402
 from cfa4_qt.i18n import TR, tr  # noqa: E402
 from cfa4_qt.human_only import HUMAN_ONLY  # noqa: E402
-from cfa4_qt.panels.skills import HUMAN_WARNING, SkillsDialog, clean, error_text, isolated  # noqa: E402
+from cfa4_qt.panels.skills import HUMAN_WARNING, ReviewDialog, SkillsDialog, clean, error_text, isolated, visible  # noqa: E402
 
 ID = "ab" * 32
 
@@ -105,7 +105,7 @@ def test_the_window_lists_and_shows_a_skill(app: Any) -> None:
 
 def test_every_human_decision_is_marked_and_has_no_automation_id(app: Any) -> None:
     d = opened(FakeEngine())
-    for button in (d.activate_button, d.release_button, d.delete_button, d.install_button):
+    for button in (d.activate_button, d.review_button, d.release_button, d.delete_button, d.install_button):
         assert button.property(HUMAN_ONLY) is True and button.objectName() == ""
         assert not button.autoDefault()
         with pytest.raises(ControlError):
@@ -180,7 +180,7 @@ def test_every_human_decision_shows_the_same_whole_warning(app: Any, monkeypatch
     monkeypatch.setattr(QtWidgets.QMessageBox, "exec", capture)
     d = opened(FakeEngine())
     d._activate()
-    d._decide("skill.release", "q")
+    d._release()
     d._decide("skill.delete", "q")
     monkeypatch.setattr(QtWidgets.QInputDialog, "exec", lambda self: QtWidgets.QDialog.DialogCode.Accepted)
     d._install()
@@ -255,3 +255,56 @@ def test_the_skill_window_can_be_drawn_in_hungarian_and_spanish(app: Any, monkey
         d.close()
     assert titles["hu"][0] == "Áttekintés" and titles["es"][0] != titles["hu"][0]
     assert all(t not in ("Overview", "Security", "Compatibility", "Report", "Installs") for t in titles["hu"] + titles["es"])
+
+
+def test_release_goes_on_to_the_gate(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = FakeEngine()
+    engine.state = "quarantined"
+    d = opened(engine)
+    monkeypatch.setattr(d, "_confirm", lambda _q, _d: True)
+    d._release()
+    assert engine.human == [("skill.release", {"id": ID, "confirm": True})]
+    assert ("skill.gate", {"id": ID}) in engine.calls
+
+
+def test_review_runs_the_missing_checks_and_uses_the_human_path(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = FakeEngine()
+    engine.state = "review"
+    engine.fail = "skill.scan"  # a missing scanner does not keep the files from the reviewer
+    d = opened(engine)
+    monkeypatch.setattr(d, "_ask_review", lambda _f, _r: {"verdict": "APPROVE", "note": "read", "confirm": True})
+    d._review()
+    done = [c for c, _ in engine.calls]
+    assert done.index("skill.validate") < done.index("skill.scan") < done.index("skill.files") < done.index("skill.gate")
+    assert engine.human == [("skill.review", {"id": ID, "verdict": "APPROVE", "note": "read", "confirm": True})]
+
+
+def test_the_review_window_is_human_only_and_shows_hidden_characters(app: Any) -> None:
+    dialog = ReviewDialog("facts", [{"path": "SKILL.md", "text": "a\u202eb"}], {"acknowledgeable": ["ORIGIN_UNKNOWN"]})
+    assert "a⟨U+202E⟩b" in dialog.contents.toPlainText() and visible("\u200b") == "⟨U+200B⟩"
+    ok = dialog.buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok)
+    with pytest.raises(ControlError):
+        refuse_human_only(ok)
+    assert not ok.isEnabled()
+    dialog.verdict.setCurrentIndex(1)
+    dialog.note.setText("read")
+    assert ok.isEnabled()
+    dialog.ticks["ORIGIN_UNKNOWN"].setChecked(True)
+    assert dialog.answer()["acknowledge"] == ["ORIGIN_UNKNOWN"]
+    dialog.verdict.setCurrentIndex(3)
+    assert "acknowledge" not in dialog.answer()
+
+
+def test_a_blocked_skill_the_rules_cannot_override_is_not_offered(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = FakeEngine()
+    engine.state = "blocked"
+    answer = engine._answer
+
+    def strict(command: str, params: dict[str, Any]) -> Any:
+        result = answer(command, params)
+        if command == "skill.report":
+            result["report"]["override_allowed"] = False
+        return result
+
+    monkeypatch.setattr(engine, "_answer", strict)
+    assert not opened(engine).activate_button.isEnabled()

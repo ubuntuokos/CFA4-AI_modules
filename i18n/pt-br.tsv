@@ -5543,3 +5543,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} removida de 
 	Model deleted.	Modelo excluído.
 	Permissions that will be withdrawn: {modules}	Permissões que serão revogadas: {modules}
 	Capability choices that will be cleared: {capabilities}	Escolhas de capacidade que serão limpas: {capabilities}
+	Review Skill	Revisar habilidade
+	Show Skill Files	Mostrar arquivos da habilidade
+	Caution	Cuidado
+	Next step: press Review.	Próximo passo: pressione Revisar.
+	Next step: press Evaluate gate.	Próximo passo: pressione Avaliar o controle de qualidade.
+	Next step: a review is needed, press Review.	Próximo passo: é necessária uma revisão, pressione Revisar.
+	Next step: press Activate.	Próximo passo: pressione Ativar.
+	The skill is active.	A habilidade está ativa.
+	Next step: press Release.	Próximo passo: pressione Liberar.
+	The gate blocked this skill.	O controle bloqueou esta habilidade.
+	The current rules do not allow activating a blocked skill.	As regras atuais não permitem ativar uma habilidade bloqueada.
+	The origin of the skill is unknown	A origem da habilidade é desconhecida
+	High severity finding	Constatação de alta gravidade
+	Review skill	Revisar habilidade
+	(not a text file)	(não é um arquivo de texto)
+	(cut: the file is longer than shown)	(cortado: o arquivo é maior do que o exibido)
+	Choose a verdict	Escolha um veredito
+	Note (required)	Nota (obrigatória)
+	Review…	Revisar…
+	Where does it come from? (optional)	De onde ela vem? (opcional)

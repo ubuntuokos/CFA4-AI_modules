@@ -1,6 +1,6 @@
 //! Agent skills as engine commands (SKILLEVALUATOR P1; P-terv 4. pont, P-Q1/P-Q3).
 //!
-//! Fourteen `skill.*` commands (the two `skill.harness.*` ones are P4b). `skill.list`, `skill.report` and `skill.state` read the file registry directly
+//! Sixteen `skill.*` commands (the two `skill.harness.*` ones are P4b). `skill.list`, `skill.report` and `skill.state` read the file registry directly
 //! (`cfa4-skills`), so they work without Python; the rest call the `cfa4_devtools.skillqa` entry
 //! point through the bounded runner. The policy and the gate logic live in the Python entry point
 //! only; the audit event of every changing verb is written there and fails closed
@@ -21,6 +21,8 @@ use crate::{EngineError, Result, Session};
 const MODES: [&str; 5] = ["quick", "full", "security", "compat", "revalidate"];
 const MAX_TEXT: usize = 2000;
 const MAX_INSTALL_ROWS: usize = 200;
+const VERDICTS: [&str; 3] = ["APPROVE", "CAUTION", "REJECT"];
+const MAX_ACKNOWLEDGED: usize = 200;
 
 fn fail(e: &SkillsError) -> EngineError {
     EngineError::Other(e.to_string())
@@ -125,6 +127,35 @@ fn release(s: &mut Session, p: &Value) -> Result<Value> {
     confirmed(CMD, p)?;
     let id = skill_id(CMD, p)?;
     call(vec!["release".into(), id, "--actor".into(), actor(s).into(), "--confirm".into()])
+}
+
+/// A person's review of the skill (D-Q4, D61). `human_only`; `acknowledge` lists the reasons the person accepts.
+fn review(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "skill.review";
+    confirmed(CMD, p)?;
+    let verdict = text(CMD, p, "verdict", true)?.unwrap_or_default();
+    if !VERDICTS.contains(&verdict) {
+        return Err(bad(CMD, format!("verdict: one of {}", VERDICTS.join(", "))));
+    }
+    let note = text(CMD, p, "note", true)?.unwrap_or_default();
+    let acknowledged = match p.get("acknowledge") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(a)) if a.len() <= MAX_ACKNOWLEDGED => a
+            .iter()
+            .map(|v| v.as_str().filter(|x| !x.is_empty() && x.len() <= MAX_TEXT && !x.contains('\0')).ok_or_else(|| bad(CMD, "acknowledge: a list of texts")))
+            .collect::<Result<Vec<_>>>()?,
+        _ => return Err(bad(CMD, "acknowledge: a list of texts")),
+    };
+    let id = skill_id(CMD, p)?;
+    let mut args = vec!["review".into(), id, "--actor".into(), actor(s).into(), format!("--verdict={verdict}"), format!("--note={note}")];
+    args.extend(acknowledged.iter().map(|x| format!("--acknowledge={x}")));
+    call(args)
+}
+
+/// Read only: the skill's files as bounded text and a fresh, not stored report, for the review window.
+fn files(_: &mut Session, p: &Value) -> Result<Value> {
+    let id = skill_id("skill.files", p)?;
+    call(vec!["files".into(), id])
 }
 
 /// Erases a skill's registry entry (content, reports, state log); only a content-free tombstone stays. Plan 15.5, PK-5.
@@ -276,6 +307,8 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         query("skill.deactivate", "Deactivate Skill", r#"{"id":str}"#, deactivate),
         query("skill.quarantine", "Quarantine Skill", r#"{"id":str,"reason":str}"#, quarantine),
         query("skill.release", "Release Skill from Quarantine", r#"{"id":str,"confirm":true}"#, release),
+        query("skill.review", "Review Skill", r#"{"id":str,"verdict":"APPROVE|CAUTION|REJECT","note":str,"confirm":true,"acknowledge":[str]?}"#, review),
+        query("skill.files", "Show Skill Files", r#"{"id":str}"#, files),
         query("skill.delete", "Delete Skill", r#"{"id":str,"confirm":true,"reason":str?}"#, delete),
         query(
             "skill.harness.install",
@@ -304,13 +337,13 @@ mod tests {
     }
 
     #[test]
-    fn fourteen_commands_with_unique_ids() {
+    fn sixteen_commands_with_unique_ids() {
         let c = commands();
-        assert_eq!(c.len(), 14);
+        assert_eq!(c.len(), 16);
         let mut ids: Vec<_> = c.iter().map(|s| s.id).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 14);
+        assert_eq!(ids.len(), 16);
         assert!(c.iter().all(|s| s.id.starts_with("skill.") && !s.journal && s.menu.is_empty()));
     }
 
@@ -368,8 +401,8 @@ mod tests {
         assert!(harness_install(&mut s, &json!({"id": "deadbeef", "dry_run": "no"})).is_err());
     }
 
-    /// The four commands that widen or erase what an agent may load (editor ADR 0026, amendment 1).
-    const HUMAN: [&str; 4] = ["skill.activate", "skill.release", "skill.delete", "skill.harness.install"];
+    /// The five commands that widen or erase what an agent may load (editor ADR 0026, amendment 1).
+    const HUMAN: [&str; 5] = ["skill.activate", "skill.review", "skill.release", "skill.delete", "skill.harness.install"];
 
     #[test]
     fn exposing_and_erasing_commands_are_human_only() {
@@ -399,6 +432,20 @@ mod tests {
         s.human_gesture = true;
         assert_eq!(actor(&s), "os_user");
         assert!(commands().iter().all(|c| !c.params.contains("actor")));
+    }
+
+    #[test]
+    fn review_checks_its_parameters_first() {
+        let mut s = Session::default();
+        let base = json!({"id": "../x", "verdict": "APPROVE", "note": "n", "confirm": true});
+        assert!(code_of(&review(&mut s, &base).unwrap_err()).contains("SKILL_INVALID_ID"));
+        for (key, value) in [("confirm", json!(false)), ("verdict", json!("OK")), ("note", json!("")), ("acknowledge", json!([1])), ("acknowledge", json!("x"))]
+        {
+            let mut p = base.clone();
+            p[key] = value;
+            let e = code_of(&review(&mut s, &p).unwrap_err());
+            assert!(e.contains(key), "{key}: {e}");
+        }
     }
 
     #[test]

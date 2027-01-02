@@ -5533,3 +5533,23 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Model deleted.	მოდელი წაიშალა.
 	Permissions that will be withdrawn: {modules}	გაუქმდება ნებართვები: {modules}
 	Capability choices that will be cleared: {capabilities}	გასუფთავდება შესაძლებლობების არჩევანი: {capabilities}
+	Review Skill	უნარის მიმოხილვა
+	Show Skill Files	უნარის ფაილების ჩვენება
+	Caution	ყურადღება
+	Next step: press Review.	შემდეგი ნაბიჯი: დააჭირეთ „მიმოხილვა“.
+	Next step: press Evaluate gate.	შემდეგი ნაბიჯი: დააჭირეთ „ხარისხის ბარიერის შეფასება“.
+	Next step: a review is needed, press Review.	შემდეგი ნაბიჯი: საჭიროა მიმოხილვა, დააჭირეთ „მიმოხილვა“.
+	Next step: press Activate.	შემდეგი ნაბიჯი: დააჭირეთ „გააქტიურება“.
+	The skill is active.	უნარი აქტიურია.
+	Next step: press Release.	შემდეგი ნაბიჯი: დააჭირეთ „გათავისუფლება“.
+	The gate blocked this skill.	ბარიერმა ეს უნარი დაბლოკა.
+	The current rules do not allow activating a blocked skill.	მოქმედი წესები დაბლოკილი უნარის გააქტიურებას არ უშვებს.
+	The origin of the skill is unknown	უნარის წარმომავლობა უცნობია
+	High severity finding	მაღალი სიმძიმის მიგნება
+	Review skill	უნარის მიმოხილვა
+	(not a text file)	(არ არის ტექსტური ფაილი)
+	(cut: the file is longer than shown)	(შეკვეცილია: ფაილი ნაჩვენებზე გრძელია)
+	Choose a verdict	აირჩიეთ ვერდიქტი
+	Note (required)	შენიშვნა (სავალდებულო)
+	Review…	მიმოხილვა…
+	Where does it come from? (optional)	საიდან არის? (არასავალდებულო)

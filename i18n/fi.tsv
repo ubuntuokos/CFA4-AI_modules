@@ -5532,3 +5532,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Model deleted.	Malli poistettu.
 	Permissions that will be withdrawn: {modules}	Peruttavat käyttöluvat: {modules}
 	Capability choices that will be cleared: {capabilities}	Tyhjennettävät ominaisuusvalinnat: {capabilities}
+	Review Skill	Tarkasta taito
+	Show Skill Files	Näytä taidon tiedostot
+	Caution	Varoitus
+	Next step: press Review.	Seuraava vaihe: paina Tarkasta.
+	Next step: press Evaluate gate.	Seuraava vaihe: paina Arvioi laatuportti.
+	Next step: a review is needed, press Review.	Seuraava vaihe: tarkastus tarvitaan, paina Tarkasta.
+	Next step: press Activate.	Seuraava vaihe: paina Ota käyttöön.
+	The skill is active.	Taito on käytössä.
+	Next step: press Release.	Seuraava vaihe: paina Vapauta.
+	The gate blocked this skill.	Portti esti tämän taidon.
+	The current rules do not allow activating a blocked skill.	Nykyiset säännöt eivät salli estetyn taidon käyttöönottoa.
+	The origin of the skill is unknown	Taidon alkuperä on tuntematon
+	High severity finding	Vakava havainto
+	Review skill	Taidon tarkastus
+	(not a text file)	(ei tekstitiedosto)
+	(cut: the file is longer than shown)	(katkaistu: tiedosto on näytettyä pidempi)
+	Choose a verdict	Valitse päätös
+	Note (required)	Huomautus (pakollinen)
+	Review…	Tarkasta…
+	Where does it come from? (optional)	Mistä se on peräisin? (valinnainen)

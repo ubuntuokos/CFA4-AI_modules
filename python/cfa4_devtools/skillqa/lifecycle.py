@@ -22,9 +22,10 @@ from .errors import (
     SKILL_BLOCKED,
     SKILL_CONFIRM_REQUIRED,
     SKILL_STILL_INSTALLED,
+    SKILLQA_REVIEW_INVALID,
     SkillQaError,
 )
-from .gate import GateInput, Policy, evaluate
+from .gate import GateInput, Policy, acknowledgeable, evaluate
 
 LIFECYCLE = ("approved", "review", "blocked", "quarantined", "active", "disabled", "released")
 ACTORS = ("os_user", "agent", "system")
@@ -66,15 +67,21 @@ def gather(directory: Path) -> GateInput:
     if scan is not None:
         findings += [f for f in scan.get("findings", []) if isinstance(f, dict)]
     verdict = None
+    acknowledged: frozenset[str] = frozenset()
     if review is not None:
         checks["review"] = "done"
         verdict = review.get("verdict")
+        # only a person's acknowledgement counts (D61); the review is bound to this content hash
+        listed = review.get("acknowledged")
+        if review.get("actor_kind") == "os_user" and isinstance(listed, list):
+            acknowledged = frozenset(x for x in listed if isinstance(x, str))
     origin = registry.manifest(directory).get("origin") or {}
     return GateInput(
         findings=findings,
         checks=checks,
         origin_known=bool(origin.get("label") or origin.get("git_commit")),
         review_verdict=verdict if isinstance(verdict, str) else None,
+        acknowledged=acknowledged,
     )
 
 
@@ -94,6 +101,21 @@ def gate(directory: Path, policy: Policy, sink: AuditSink, actor: str) -> dict[s
     registry.append_lifecycle(directory, to, actor_kind=actor, gate=result["gate"], policy_version=policy.version, critical=critical, reasons=result["reasons"])
     withdrawn = harness_install.withdraw(directory, sink, actor) if to in ("review", "blocked") else {}
     return {**result, "state": to, "previous_state": frm, **withdrawn}
+
+
+def review(directory: Path, policy: Policy, sink: AuditSink, actor: str, reviewer: str, verdict: str, note: str, acknowledge: list[str]) -> dict[str, Any]:
+    """Record a review. Audited first and fail closed (D-Q2); an acknowledgement (D61) is a person's only."""
+    reviewer, note = registry.check_review(reviewer, verdict, note)
+    items = sorted(set(acknowledge))
+    if items:
+        if verdict != "APPROVE" or actor != "os_user":
+            raise SkillQaError(SKILLQA_REVIEW_INVALID, "only a person's APPROVE can acknowledge")
+        unknown = set(items) - set(acknowledgeable(policy, gather(directory)))
+        if unknown:
+            raise SkillQaError(SKILLQA_REVIEW_INVALID, "cannot be acknowledged: " + ", ".join(sorted(unknown))[:200])
+    frm = current_state(directory)
+    _audit(sink, "skill.reviewed", directory, actor, frm, frm, extra={"verdict": verdict, "acknowledged": items})
+    return registry.record_review(directory, reviewer, verdict, note, actor_kind=actor, acknowledged=items)
 
 
 def _last_gate(directory: Path) -> dict[str, Any] | None:

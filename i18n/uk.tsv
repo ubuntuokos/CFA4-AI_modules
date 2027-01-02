@@ -5516,3 +5516,23 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Model deleted.	Модель видалено.
 	Permissions that will be withdrawn: {modules}	Буде відкликано дозволи: {modules}
 	Capability choices that will be cleared: {capabilities}	Буде скинуто вибір для можливостей: {capabilities}
+	Review Skill	Переглянути навичку
+	Show Skill Files	Показати файли навички
+	Caution	Обережно
+	Next step: press Review.	Наступний крок: натисніть «Переглянути».
+	Next step: press Evaluate gate.	Наступний крок: натисніть «Оцінити контроль якості».
+	Next step: a review is needed, press Review.	Наступний крок: потрібен перегляд, натисніть «Переглянути».
+	Next step: press Activate.	Наступний крок: натисніть «Активувати».
+	The skill is active.	Навичка активна.
+	Next step: press Release.	Наступний крок: натисніть «Випустити».
+	The gate blocked this skill.	Контроль заблокував цю навичку.
+	The current rules do not allow activating a blocked skill.	Чинні правила не дозволяють активувати заблоковану навичку.
+	The origin of the skill is unknown	Походження навички невідоме
+	High severity finding	Зауваження високої важливості
+	Review skill	Перегляд навички
+	(not a text file)	(не текстовий файл)
+	(cut: the file is longer than shown)	(обрізано: файл довший за показане)
+	Choose a verdict	Виберіть рішення
+	Note (required)	Примітка (обов’язково)
+	Review…	Переглянути…
+	Where does it come from? (optional)	Звідки вона? (необов’язково)

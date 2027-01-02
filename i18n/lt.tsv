@@ -5533,3 +5533,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Model deleted.	Modelis pašalintas.
 	Permissions that will be withdrawn: {modules}	Bus atšaukti leidimai: {modules}
 	Capability choices that will be cleared: {capabilities}	Bus išvalyti galimybių pasirinkimai: {capabilities}
+	Review Skill	Peržiūrėti įgūdį
+	Show Skill Files	Rodyti įgūdžio failus
+	Caution	Atsargiai
+	Next step: press Review.	Kitas žingsnis: paspauskite „Peržiūrėti“.
+	Next step: press Evaluate gate.	Kitas žingsnis: paspauskite „Įvertinti kokybės vartus“.
+	Next step: a review is needed, press Review.	Kitas žingsnis: reikia peržiūros, paspauskite „Peržiūrėti“.
+	Next step: press Activate.	Kitas žingsnis: paspauskite „Aktyvinti“.
+	The skill is active.	Įgūdis aktyvus.
+	Next step: press Release.	Kitas žingsnis: paspauskite „Paleisti“.
+	The gate blocked this skill.	Vartai užblokavo šį įgūdį.
+	The current rules do not allow activating a blocked skill.	Dabartinės taisyklės neleidžia aktyvinti užblokuoto įgūdžio.
+	The origin of the skill is unknown	Įgūdžio kilmė nežinoma
+	High severity finding	Didelio rimtumo radinys
+	Review skill	Įgūdžio peržiūra
+	(not a text file)	(ne tekstinis failas)
+	(cut: the file is longer than shown)	(apkarpyta: failas ilgesnis, nei rodoma)
+	Choose a verdict	Pasirinkite sprendimą
+	Note (required)	Pastaba (privaloma)
+	Review…	Peržiūrėti…
+	Where does it come from? (optional)	Iš kur jis? (neprivaloma)
