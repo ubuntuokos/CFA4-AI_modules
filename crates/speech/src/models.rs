@@ -191,6 +191,23 @@ pub fn find(id: &str) -> Option<&'static ModelInfo> {
     CATALOGUE.iter().find(|m| m.id == id)
 }
 
+/// The one folder for AI models on the CFA4 developer machine (owner decision, 2027-01-02):
+/// developer sessions, tests and the application under test keep their models here, nowhere else.
+/// On a machine without this folder nothing changes.
+pub const DEV_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
+
+/// The models directory that replaces `<data dir>/models`, if one applies: `CFA4_MODELS_DIR`
+/// (absolute), else [`DEV_MODELS_DIR`] when it exists. An explicit `CFA4_DATA_DIR` asks for a
+/// self-contained data directory, so the shared folder is then not used.
+pub fn models_dir_override() -> Option<PathBuf> {
+    let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    pick_models_dir(env("CFA4_MODELS_DIR"), env("CFA4_DATA_DIR").is_some(), Path::new(DEV_MODELS_DIR))
+}
+
+fn pick_models_dir(models_env: Option<PathBuf>, data_dir_set: bool, shared: &Path) -> Option<PathBuf> {
+    models_env.filter(|p| p.is_absolute()).or_else(|| (!data_dir_set && shared.is_dir()).then(|| shared.to_path_buf()))
+}
+
 /// Where model `m` lives under `models_dir`.
 pub fn model_dir(models_dir: &Path, m: &ModelInfo) -> PathBuf {
     models_dir.join(m.id)
@@ -309,5 +326,22 @@ mod tests {
         assert_eq!(missing_bytes(root.path(), &model), 3);
         std::fs::write(directory.join("tiny.bin"), b"abc").unwrap();
         assert!(installed(root.path(), &model));
+    }
+}
+
+#[cfg(test)]
+mod models_dir_tests {
+    use super::*;
+
+    #[test]
+    fn the_shared_folder_applies_only_when_present_and_not_overridden() {
+        let here = std::env::temp_dir();
+        let missing = here.join("cfa4-no-such-models-folder");
+        let set = Some(PathBuf::from("/srv/models"));
+        assert_eq!(pick_models_dir(set.clone(), true, &here), set);
+        assert_eq!(pick_models_dir(None, false, &here), Some(here.clone()));
+        assert_eq!(pick_models_dir(Some(PathBuf::from("relative")), false, &here), Some(here.clone()));
+        assert_eq!(pick_models_dir(None, true, &here), None);
+        assert_eq!(pick_models_dir(None, false, &missing), None);
     }
 }
