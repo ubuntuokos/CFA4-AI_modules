@@ -19,6 +19,9 @@ default = []
 # libonnxruntime at run time (`ORT_DYLIB_PATH`); nothing is downloaded or linked at build time.
 # Without it the worker runs on tract (CPU) only and refuses a `provider` in the input.
 onnxruntime = ["dep:ort"]
+# Native OpenVINO backend (ADR-0033): `libopenvino_c` is loaded at run time from `OPENVINO_LIB_PATH`
+# after its SHA-256 is checked; nothing is downloaded or linked at build time.
+openvino = ["dep:openvino", "dep:openvino-sys"]
 
 [dependencies]
 cfa4-ai-runtime-api = { workspace = true }
@@ -29,6 +32,8 @@ sha2 = "0.11"
 tract-onnx = { version = "0.23", default-features = false }
 # ADR-0021: exact release candidate (no stable 2.0 yet), `load-dynamic` only: no download, no link.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "cuda", "tensorrt", "migraphx"], optional = true }
+openvino = { version = "=0.11.2", features = ["runtime-linking"], optional = true }
+openvino-sys = { version = "=0.11.2", features = ["runtime-linking"], optional = true }
 
 [dev-dependencies]
 cfa4-ai-jobs = { workspace = true }

@@ -25,6 +25,8 @@
 //!   `ORT_DYLIB_PATH`, loaded at run time, never downloaded). `"cuda"`, `"tensorrt"` and `"migraphx"` register only that
 //!   execution provider with `error_on_failure`: where the library or the machine cannot offer it the answer is
 //!   `invalid_request`, never a silent run on the CPU (the provider is the ACS `plan()` decision, the worker only executes it);
+//! - with the `openvino` feature a `provider` of `"openvino"` (Intel GPU) or `"openvino-cpu"` runs an ONNX or
+//!   OpenVINO IR model (`weights` for the IR) on that device only (ADR-0033, `OPENVINO_LIB_PATH`);
 //! - the worker never opens a socket and never downloads a model.
 //!
 //! A `result` is `{"shape": …, "data": …, "report": …}`; `report` is the
@@ -52,6 +54,10 @@ use sha2::{Digest, Sha256};
 use tract_onnx::prelude::*;
 
 mod files;
+#[cfg(any(feature = "onnxruntime", feature = "openvino"))]
+mod library;
+#[cfg(feature = "openvino")]
+mod openvino_backend;
 #[cfg(feature = "onnxruntime")]
 mod ort_backend;
 
@@ -85,6 +91,9 @@ struct OnnxInput {
     /// Which runtime executes the model; absent means the tract CPU path.
     #[serde(default)]
     provider: Option<Provider>,
+    /// The weights of an OpenVINO IR model; only with an `openvino` provider.
+    #[serde(default)]
+    weights: Option<files::TensorFile>,
     /// TensorRT only: an existing absolute directory where the compiled engine is saved and reloaded (the host
     /// picks it from the `ai.engine_cache` key). Absent means no engine cache; the report says so.
     #[serde(default)]
@@ -93,12 +102,16 @@ struct OnnxInput {
 
 /// The execution provider a job asks for (the Job Manager takes it from the ACS `plan()`; the worker only executes it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 enum Provider {
     Cpu,
     Cuda,
     Tensorrt,
     Migraphx,
+    /// OpenVINO on an Intel GPU.
+    Openvino,
+    /// OpenVINO on the CPU.
+    OpenvinoCpu,
 }
 
 impl Provider {
@@ -111,6 +124,8 @@ impl Provider {
             // The same CUDA device; the backend name keeps the two NVIDIA paths apart in the report.
             Some(Self::Tensorrt) => ("onnxruntime-tensorrt", DevicePreference::Backend(BackendKind::Cuda), "cuda:0"),
             Some(Self::Migraphx) => ("onnxruntime", DevicePreference::Backend(BackendKind::Rocm), "rocm:0"),
+            Some(Self::Openvino) => ("openvino", DevicePreference::Backend(BackendKind::Other { name: "openvino".into() }), "gpu:0"),
+            Some(Self::OpenvinoCpu) => ("openvino", DevicePreference::CpuOnly, "cpu"),
         }
     }
 }
@@ -177,6 +192,8 @@ enum Engine {
     Tract(Plan),
     #[cfg(feature = "onnxruntime")]
     Ort(ort_backend::OrtSession),
+    #[cfg(feature = "openvino")]
+    Openvino(openvino_backend::OpenvinoSession),
 }
 
 /// A worker: holds the engine of the last model resident.
@@ -208,15 +225,19 @@ impl OnnxWorker {
         };
         let output_dir = input.output_dir.as_deref().map(files::output_dir).transpose()?;
         check_provider(input.provider)?;
-        let resident =
-            matches!(&self.resident, Some((sha, shape, provider, _)) if *sha == input.model_sha256 && *shape == input.shape && *provider == input.provider);
+        if input.weights.is_some() && !matches!(input.provider, Some(Provider::Openvino | Provider::OpenvinoCpu)) {
+            return Err(err(FailureKind::InvalidRequest, "weights are only for an `openvino` provider"));
+        }
+        // the weights are part of what is loaded, so they are part of what stays resident
+        let loaded = format!("{}{}", input.model_sha256, input.weights.as_ref().map_or("", |w| w.sha256()));
+        let resident = matches!(&self.resident, Some((sha, shape, provider, _)) if *sha == loaded && *shape == input.shape && *provider == input.provider);
         // the time to build the runnable model; unknown (absent) when the model was already resident
         let mut load_ms = None;
         if !resident {
             let started = Instant::now();
             let engine = load(&input)?;
             load_ms = Some(elapsed_ms(started));
-            self.resident = Some((input.model_sha256.clone(), input.shape.clone(), input.provider, engine));
+            self.resident = Some((loaded, input.shape.clone(), input.provider, engine));
         }
         let Some((_, _, _, engine)) = &mut self.resident else {
             return Err(err(FailureKind::WorkerCrash, "no resident model"));
@@ -226,6 +247,8 @@ impl OnnxWorker {
             Engine::Tract(plan) => run_tract(plan, &input.shape, &data)?,
             #[cfg(feature = "onnxruntime")]
             Engine::Ort(session) => session.run(&input.shape, &data).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e}")))?,
+            #[cfg(feature = "openvino")]
+            Engine::Openvino(session) => session.run(&input.shape, &data).map_err(|e| err(FailureKind::WorkerCrash, format!("inference: {e}")))?,
         };
         let inference_ms = elapsed_ms(started);
         if data.len() > MAX_ELEMENTS || data.iter().any(|v| !v.is_finite()) {
@@ -241,14 +264,17 @@ impl OnnxWorker {
 
 /// Refuses a provider this build cannot run, with a message that says why; never falls back to another one.
 fn check_provider(provider: Option<Provider>) -> Result<(), RunError> {
-    match provider {
-        None => Ok(()),
-        Some(_) if cfg!(feature = "onnxruntime") => Ok(()),
-        Some(Provider::Cpu) => Err(err(FailureKind::InvalidRequest, "provider cpu needs the `onnxruntime` build of the worker")),
-        Some(Provider::Cuda | Provider::Tensorrt | Provider::Migraphx) => {
-            Err(err(FailureKind::InvalidRequest, "GPU providers need the `onnxruntime` build of the worker"))
+    let missing = match provider {
+        None => None,
+        Some(Provider::Openvino | Provider::OpenvinoCpu) => {
+            (!cfg!(feature = "openvino")).then_some("OpenVINO providers need the `openvino` build of the worker")
         }
-    }
+        Some(Provider::Cpu) => (!cfg!(feature = "onnxruntime")).then_some("provider cpu needs the `onnxruntime` build of the worker"),
+        Some(Provider::Cuda | Provider::Tensorrt | Provider::Migraphx) => {
+            (!cfg!(feature = "onnxruntime")).then_some("GPU providers need the `onnxruntime` build of the worker")
+        }
+    };
+    missing.map_or(Ok(()), |m| Err(err(FailureKind::InvalidRequest, m)))
 }
 
 fn run_tract(plan: &Plan, shape: &[usize], data: &[f32]) -> Result<(Vec<usize>, Vec<f32>), RunError> {
@@ -276,6 +302,15 @@ fn read_model(input: &OnnxInput) -> Result<Vec<u8>, RunError> {
     Ok(bytes)
 }
 
+#[cfg(feature = "openvino")]
+fn load_openvino(input: &OnnxInput, bytes: &[u8], device: openvino_backend::Device) -> Result<Engine, RunError> {
+    let weights = input.weights.as_ref().map(|w| files::read_bytes(w, MAX_MODEL_BYTES)).transpose()?;
+    openvino_backend::OpenvinoSession::load(bytes, weights.as_deref(), &input.shape, device).map(Engine::Openvino).map_err(|e| match e {
+        openvino_backend::LoadError::Unavailable(m) => err(FailureKind::InvalidRequest, format!("OpenVINO is not available (no fallback): {m}")),
+        openvino_backend::LoadError::Model(m) => err(FailureKind::ModelIntegrity, format!("the model cannot be loaded: {m}")),
+    })
+}
+
 /// The engine-cache directory of a TensorRT job: it must be an existing absolute directory; any other provider refuses one.
 fn engine_cache_dir(input: &OnnxInput, provider: Option<Provider>) -> Result<Option<std::path::PathBuf>, RunError> {
     let Some(dir) = input.engine_cache_dir.as_deref() else { return Ok(None) };
@@ -293,6 +328,12 @@ fn load(input: &OnnxInput) -> Result<Engine, RunError> {
     let bytes = read_model(input)?;
     // checked in every build: an `engineCacheDir` is refused unless the job is a TensorRT job
     let cache_dir = engine_cache_dir(input, input.provider)?;
+    #[cfg(feature = "openvino")]
+    match input.provider {
+        Some(Provider::Openvino) => return load_openvino(input, &bytes, openvino_backend::Device::Gpu),
+        Some(Provider::OpenvinoCpu) => return load_openvino(input, &bytes, openvino_backend::Device::Cpu),
+        _ => {}
+    }
     #[cfg(feature = "onnxruntime")]
     if let Some(provider) = input.provider {
         let gpu = match provider {
@@ -300,6 +341,9 @@ fn load(input: &OnnxInput) -> Result<Engine, RunError> {
             Provider::Cuda => Some(ort_backend::Gpu::Cuda),
             Provider::Tensorrt => Some(ort_backend::Gpu::Tensorrt),
             Provider::Migraphx => Some(ort_backend::Gpu::Migraphx),
+            Provider::Openvino | Provider::OpenvinoCpu => {
+                return Err(err(FailureKind::InvalidRequest, "OpenVINO providers need the `openvino` build of the worker"));
+            }
         };
         return ort_backend::OrtSession::load(&bytes, gpu, cache_dir.as_deref()).map(Engine::Ort).map_err(|e| match e {
             ort_backend::LoadError::ProviderUnavailable(m) => {
