@@ -163,6 +163,8 @@ pub trait ModelJournal: Send + Sync {
     fn adapters_of(&self, _key: &str) -> std::result::Result<Vec<String>, String> {
         Err("this model journal cannot list adapters".to_owned())
     }
+    /// The user allowed `module` to run this model (16.2/6). Default: nothing keeps it.
+    fn used(&self, _record: &ModelRecord, _module: &str) {}
     /// The model `key` was deleted from the store at `root`, together with these files.
     fn removed(&self, _key: &str, _deleted: &[String], _root: &str) {}
     /// The models the database records (not the removed ones).

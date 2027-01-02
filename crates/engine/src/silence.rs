@@ -217,6 +217,15 @@ enum Detector {
     Silero(std::sync::Arc<cfa4_speech::vad::silero::SileroVad>),
 }
 
+/// The user's run approval of the speech-detection model (16.2/3). A build without the detector
+/// loads nothing and answers with that instead.
+pub(crate) fn require_vad_run(s: &Session, cmd: &str) -> Result<()> {
+    if !cfg!(feature = "silero") {
+        return Ok(());
+    }
+    crate::models_builtin::require_run(s, &vad_record()?, crate::models_builtin::VAD, cmd)
+}
+
 /// The Silero detector from the model store. Never falls back to another detector: a missing,
 /// modified or unsupported model is an error that tells the user what to do.
 fn silero_detector() -> Result<Detector> {
@@ -362,7 +371,10 @@ fn intersect(clips: &[Analysed], rate: cfa4_time::FrameRate) -> Vec<(Tick, Tick)
 fn detect(s: &mut Session, p: &Value) -> Result<Value> {
     let detector = match str_p(p, "detector").unwrap_or("energy") {
         "energy" => Detector::Energy,
-        "silero" => silero_detector()?,
+        "silero" => {
+            require_vad_run(s, CMD_DETECT)?;
+            silero_detector()?
+        }
         other => return Err(bad(CMD_DETECT, format!("unknown detector `{other}`: use energy or silero"))),
     };
     let preview = match str_p(p, "mode").unwrap_or("preview") {
@@ -653,6 +665,7 @@ fn vad_model(s: &mut Session, _: &Value) -> Result<Value> {
         "dir": dir.as_ref().map(|d| cfa4_speech::models::model_dir(d, m).to_string_lossy().to_string()),
         "installed": dir.as_ref().is_some_and(|d| cfa4_speech::vad::silero::installed(d)),
         "accepted": accepted,
+        "approved": s.prefs.model_run_approvals.is_approved(&vad_record()?, crate::models_builtin::VAD),
         "detectorAvailable": cfg!(feature = "silero"),
         "downloadAvailable": cfg!(feature = "speech-download"),
     }))

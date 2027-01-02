@@ -551,8 +551,11 @@ class TextToSpeechPanel(QWidget):
     def installed(self) -> bool:
         return bool((self.catalog.get("package") or {}).get("installed"))
 
+    def allowed(self) -> bool:
+        return (self.catalog.get("package") or {}).get("approved") is True
+
     def voice_ready(self) -> bool:
-        return not self.natural() or self.installed()
+        return not self.natural() or (self.installed() and self.allowed())
 
     def can_say(self) -> bool:
         limit = int(self.catalog.get("maxTextBytes") or 65536)
@@ -603,10 +606,14 @@ class TextToSpeechPanel(QWidget):
         # the download box
         pkg = self.catalog.get("package") or {}
         mb = float(pkg.get("size") or 0) / 1e6
-        show_box = self.natural() and not self.installed()
+        show_box = self.natural() and not self.voice_ready()
         self.download_box.setVisible(show_box)
-        self.download_button.setText(fmt("Download natural voices ({mb} MB)…", mb=f"{mb:.0f}"))
-        self.download_title.setText(tr("Natural voices need a one-time download."))
+        if self.installed():  # downloaded, waiting for the user's permission to run
+            self.download_button.setText(tr("Allow it to run"))
+            self.download_title.setText(tr("Not allowed to run"))
+        else:
+            self.download_button.setText(fmt("Download natural voices ({mb} MB)…", mb=f"{mb:.0f}"))
+            self.download_title.setText(tr("Natural voices need a one-time download."))
         self.download_title.setStyleSheet(f"color: {t.text};")
         self.hear.setEnabled(self.voice_ready() and self.pending is None)
         # Advanced

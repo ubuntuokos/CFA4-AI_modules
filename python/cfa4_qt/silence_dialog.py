@@ -205,6 +205,10 @@ class RemoveSilenceDialog(QDialog):
     def model_installed(self) -> bool:
         return bool(self._model and self._model.get("installed") is True)
 
+    def model_ready(self) -> bool:
+        """Downloaded, and the user allowed it to run (the engine refuses otherwise)."""
+        return self.model_installed() and bool(self._model and self._model.get("approved") is True)
+
     def refresh_model(self) -> None:
         """Ask the engine for the speech model's record and show what it says."""
 
@@ -232,6 +236,8 @@ class RemoveSilenceDialog(QDialog):
         mb = f"{size / 1_000_000:.1f}" if isinstance(size, int) and not isinstance(size, bool) else "?"
         if m.get("installed") is True:
             text = tr("The speech model is installed.")
+            if m.get("approved") is not True:
+                text += " " + tr("Not allowed to run")
         elif not available:
             text = tr("This build has no speech-model detector.")
         else:
@@ -247,9 +253,10 @@ class RemoveSilenceDialog(QDialog):
 
     def _refresh_model_buttons(self, *_args: Any) -> None:
         m = self._model or {}
-        needs = not self.model_installed() and m.get("detectorAvailable") is True
+        needs = not self.model_ready() and m.get("detectorAvailable") is True
         self.download.setVisible(needs)
-        self.download.setEnabled(needs and m.get("downloadAvailable") is True)
+        self.download.setText(tr("Allow it to run") if self.model_installed() else tr("Download the speech model"))
+        self.download.setEnabled(needs and (self.model_installed() or m.get("downloadAvailable") is True))
 
     def _detector_changed(self, _index: int = 0) -> None:
         model = self.uses_model()
@@ -405,6 +412,10 @@ class RemoveSilenceDialog(QDialog):
             self.analyze.setText(tr("Cancel"))
             self._timer.start()
 
+        if self.uses_model() and self.model_installed() and not self.model_ready():
+            self.status.setText(tr("Not allowed to run"))
+            self.open_model_gate()
+            return
         if self.uses_model() and not self.model_installed():
             self.status.setText(tr("The speech model is not downloaded: accept its licence and download it, or use the energy detector."))
             return

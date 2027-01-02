@@ -63,6 +63,9 @@ fn approve(s: &mut Session, p: &Value) -> Result<Value> {
     if added {
         s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
     }
+    if let Some(j) = &s.model_journal {
+        j.used(&rec, m);
+    }
     Ok(json!({"model": rec.id.as_str(), "module": m, "approved": true, "new": added}))
 }
 
