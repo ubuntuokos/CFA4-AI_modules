@@ -35,3 +35,14 @@ ne kérdezze meg újra a tulajdonostól. Ha a gép változik, ezt a fájlt kell 
   ([`VISION.md`](../../VISION.md) 2.5, [`docs/performance.md`](../performance.md)).
 - A tulajdonos döntésével kihagyott fizikai teszteket a
   [`deferred-physical-tests.md`](deferred-physical-tests.md) lista tartja számon (2026-11-22).
+
+## Teszt AI-modellek közös helye (tulajdonosi döntés, 2027-01-02)
+
+- **Egyetlen hely:** a tesztekhez letöltött AI-modellek (súlyfájlok, ONNX, GGUF, ellenőrzőpont) a
+  gépen kizárólag a `/opt/AI-modells/CFA4` mappába kerülnek, modellenként egy almappában
+  (`/opt/AI-modells/CFA4/<modell-azonosító>/`, pl. `silero-vad`, `whisper-base`, `yunet`, `llm`).
+  Szétszórt mappa (`target/models`, `~/models`, `/tmp`, projekt- vagy munkafa-mappa) nem jön létre.
+- **Felülírás:** a `CFA4_MODELS_DIR` környezeti változó más alapútvonalat jelöl ki (például CI-ben);
+  ha nincs beállítva, az alapértelmezés a fenti mappa. A modellek továbbra sem kerülnek repóba vagy
+  csomagba (R4.7), és a letöltés a felhasználó jóváhagyásával, rögzített SHA-256-tal történik.
+- **Tesztek:** a tesztek itt keresnek, és soha nem töltenek le; ha nincs modell, `SKIPPED`-et írnak.
