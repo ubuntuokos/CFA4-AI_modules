@@ -166,7 +166,7 @@ fn update(entries: &Mutex<VecDeque<Entry>>, job: &str, change: impl FnOnce(&mut 
     }
 }
 
-fn database_error(e: impl std::fmt::Display) -> RuntimeError {
+pub(crate) fn database_error(e: impl std::fmt::Display) -> RuntimeError {
     RuntimeError::StartupFailed(format!("the CFA4 database is not available: {e}"))
 }
 
@@ -317,7 +317,7 @@ impl OnnxJobs {
         self.admission.active().await
     }
 
-    async fn store(&self) -> Result<&AiStore, RuntimeError> {
+    pub(crate) async fn store(&self) -> Result<&AiStore, RuntimeError> {
         let config = self.database.as_ref().ok_or_else(|| database_error("no db.toml was found"))?;
         self.ai.get_or_try_init(|| async { crate::database::open(config).await.map_err(database_error) }).await
     }

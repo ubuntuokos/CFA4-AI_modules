@@ -15,9 +15,10 @@ use crate::{
     jobs::{Jobs, Poll},
     onnx_jobs::{OnnxJobs, OnnxStart},
     server::Request,
+    views,
 };
 
-const KNOWN: [&str; 18] = [
+const KNOWN: [&str; 21] = [
     "/health",
     "/v1/status",
     "/v1/runtime/start",
@@ -36,6 +37,9 @@ const KNOWN: [&str; 18] = [
     "/v1/jobs/start",
     "/v1/jobs/status",
     "/v1/jobs/cancel",
+    "/v1/overview",
+    "/v1/cache/delete",
+    "/v1/cache/limit",
 ];
 
 /// Records the user's acceptance of one model's licence. Reachable only through the service token,
@@ -70,6 +74,16 @@ struct ModelBody {
 #[derive(Deserialize)]
 struct JobBody {
     job_id: JobId,
+}
+
+#[derive(Deserialize)]
+struct CacheKeyBody {
+    key: String,
+}
+
+#[derive(Deserialize)]
+struct CacheLimitBody {
+    limit_bytes: u64,
 }
 
 #[derive(Deserialize)]
@@ -207,6 +221,24 @@ impl Service {
             },
             ("POST", "/v1/jobs/cancel") => match parse::<JobBody>(&req.body) {
                 Ok(b) => self.onnx.cancel(&b.job_id).map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
+                Err(r) => r,
+            },
+            ("GET", "/v1/overview") => match self.onnx.store().await {
+                Ok(ai) => views::overview(ai).await.map_or_else(|e| fail(&e), |v| ok(&v)),
+                Err(e) => fail(&e),
+            },
+            ("POST", "/v1/cache/delete") => match parse::<CacheKeyBody>(&req.body) {
+                Ok(b) => match self.onnx.store().await {
+                    Ok(ai) => views::delete_cache_entry(ai, &b.key).await.map_or_else(|e| fail(&e), |v| ok(&v)),
+                    Err(e) => fail(&e),
+                },
+                Err(r) => r,
+            },
+            ("POST", "/v1/cache/limit") => match parse::<CacheLimitBody>(&req.body) {
+                Ok(b) => match self.onnx.store().await {
+                    Ok(ai) => views::limit_cache(ai, b.limit_bytes).await.map_or_else(|e| fail(&e), |v| ok(&v)),
+                    Err(e) => fail(&e),
+                },
                 Err(r) => r,
             },
             (_, p) if KNOWN.contains(&p) => (405, json!({"error": {"kind": "method_not_allowed", "message": "method not allowed"}}).to_string()),
