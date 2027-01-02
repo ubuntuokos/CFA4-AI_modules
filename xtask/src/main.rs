@@ -280,6 +280,7 @@ const SAME_LAYER: &[(&str, &str)] = &[
     ("tts", "tts-text"),
     ("audio-pipeline", "audiocpp-adapter"),
     ("audio-pipeline", "ai-align"),
+    ("audio-pipeline", "ai-workers"),
 ];
 
 /// Crates that must not appear below L5 (UI toolkits, windowing, OS audio/menus).
