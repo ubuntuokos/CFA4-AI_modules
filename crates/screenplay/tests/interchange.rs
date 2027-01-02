@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use cfa4_screenplay::{
-    Document, Element, ElementKind, Error, Frame, Framing, Movement, Origin, Profile, Shot, Span, Style, edit, fdx, fountain, json, shots, text,
+    Document, Element, ElementKind, Error, Frame, Framing, Movement, Origin, Profile, Shot, Span, Style, edit, fdx, filmdsl, fountain, json, shots, text,
 };
 use proptest::prelude::*;
 
@@ -323,4 +323,126 @@ fn hostile_shots_are_refused() {
     let twice = Shot { id: "s1".into(), ..Shot::default() };
     assert!(shots::set_shots(&doc, &scene, vec![twice.clone(), twice]).is_err());
     assert!(shots::set_shots(&doc, "no-such-scene", Vec::new()).is_err());
+}
+
+fn boarded() -> Document {
+    let (doc, _) = fountain::import("INT. KONYHA - NIGHT\n\nANNA\nSzia.\n", Profile::default(), false).unwrap();
+    let scene = doc.scenes[0].id.clone();
+    let shot = Shot {
+        framing: Some(Framing::CloseUp),
+        lens_mm: Some(50),
+        movement: Movement::DollyIn,
+        duration: cfa4_time::Tick(1_270_080_000_000),
+        characters: vec!["anna".into()],
+        location: "loc-01".into(),
+        dialogue: vec![doc.scenes[0].elements[1].id.clone()],
+        references: vec!["asset-33".into()],
+        frames: vec![Frame { description: "két\n\"sor\"".into(), ..Frame::default() }],
+        ..Shot::default()
+    };
+    shots::set_shots(&doc, &scene, vec![shot]).unwrap()
+}
+
+fn entities() -> std::collections::HashSet<String> {
+    ["anna", "loc-01"].into_iter().map(str::to_owned).collect()
+}
+
+#[test]
+fn filmdsl_export_import_export_is_identical() {
+    let doc = boarded();
+    let film = filmdsl::export(&doc).unwrap();
+    let text = filmdsl::to_string(&film).unwrap();
+    assert!(text.contains("\"CU\"") && text.contains("\"DOLLY_IN\"") && text.contains("\"interior\": \"INT\""), "{text}");
+    let read = filmdsl::from_str(&text).unwrap();
+    assert_eq!(read, film);
+    let (back, losses) = filmdsl::import(&doc, &read, &entities(), false).unwrap();
+    assert!(losses.is_empty());
+    assert_eq!(back.scenes, doc.scenes);
+    assert_eq!(filmdsl::export(&back).unwrap().scenes, film.scenes);
+    let yaml = filmdsl::to_yaml(&film).unwrap();
+    assert!(yaml.contains("\"schema\": \"cfa4.filmdsl/1\""), "{yaml}");
+    assert!(yaml.contains("\"kind\": \"DOLLY_IN\""), "{yaml}");
+}
+
+#[test]
+fn filmdsl_import_fails_closed() {
+    let doc = boarded();
+    let good = filmdsl::to_string(&filmdsl::export(&doc).unwrap()).unwrap();
+    let import = |text: &str, allow: bool| filmdsl::from_str(text).and_then(|f| filmdsl::import(&doc, &f, &entities(), allow));
+    for (from, to) in [
+        ("cfa4.filmdsl/1", "cfa4.filmdsl/9"),
+        ("\"project\": \"", "\"project\": \"other-"),
+        ("\"CU\"", "\"XX\""),
+        ("\"anna\"", "\"bela\""),
+        ("loc-01", "loc-99"),
+        ("1270080000000", "-1"),
+        ("\"scene-", "\"gone-"),
+        ("\"el-", "\"no-"),
+    ] {
+        assert!(good.contains(from), "{from}");
+        assert!(import(&good.replace(from, to), true).is_err(), "{from}");
+    }
+    let unknown = good.replacen("\"lens_mm\": 50", "\"lens_mm\": 50, \"iso\": 800", 1);
+    assert!(filmdsl::to_string(&filmdsl::from_str(&unknown).unwrap()).unwrap().contains("\"iso\": 800"));
+    assert!(matches!(import(&unknown, false), Err(Error::Fidelity { .. })));
+    assert_eq!(import(&unknown, true).unwrap().1.len(), 1);
+    assert!(import(&"[".repeat(100_000), true).is_err());
+}
+
+#[test]
+fn a_rewritten_line_is_no_longer_covered_by_a_shot() {
+    let doc = boarded();
+    let (again, _) = fountain::import("INT. KONYHA - NIGHT\n\nANNA\nViszlát.\n", Profile::default(), false).unwrap();
+    assert!(edit::revise(&doc, &again).unwrap().scenes[0].shots[0].dialogue.is_empty());
+}
+
+proptest! {
+    #[test]
+    fn mutated_filmdsl_never_panics(at in any::<prop::sample::Index>(), byte in any::<u8>()) {
+        let doc = boarded();
+        let mut bytes = filmdsl::to_string(&filmdsl::export(&doc).unwrap()).unwrap().into_bytes();
+        let i = at.index(bytes.len());
+        bytes[i] = byte;
+        if let Ok(film) = filmdsl::from_str(&String::from_utf8_lossy(&bytes)) {
+            let _ = filmdsl::import(&doc, &film, &entities(), true);
+        }
+    }
+}
+
+#[test]
+fn the_filmdsl_schema_lists_every_exported_field() {
+    fn check(value: &serde_json::Value, schema: &serde_json::Value, at: &str) {
+        if let Some(map) = value.as_object() {
+            for (key, inner) in map {
+                let property = &schema["properties"][key];
+                assert!(!property.is_null(), "{at}.{key} is not in the schema");
+                check(inner, property, key);
+            }
+        }
+        for item in value.as_array().into_iter().flatten() {
+            check(item, &schema["items"], at);
+        }
+    }
+    let schema: serde_json::Value = serde_json::from_str(include_str!("../schema/cfa4.filmdsl-1.schema.json")).unwrap();
+    let film = serde_json::to_value(filmdsl::export(&boarded()).unwrap()).unwrap();
+    check(&film, &schema, "filmdsl");
+}
+
+#[test]
+fn a_changed_heading_in_filmdsl_is_a_reported_loss() {
+    let doc = boarded();
+    let text = filmdsl::to_string(&filmdsl::export(&doc).unwrap()).unwrap().replace("\"NIGHT\"", "\"DAY\"");
+    let film = filmdsl::from_str(&text).unwrap();
+    assert!(matches!(filmdsl::import(&doc, &film, &entities(), false), Err(Error::Fidelity { .. })));
+}
+
+#[test]
+fn a_shot_refers_to_story_entities_by_their_own_ids() {
+    let (doc, _) = fountain::import("INT. KONYHA - NAP\n\nÁll.\n", Profile::default(), false).unwrap();
+    let scene = doc.scenes[0].id.clone();
+    let shot = |id: &str| Shot { characters: vec![id.to_owned()], location: "L:KONYHA".into(), ..Shot::default() };
+    assert!(shots::set_shots(&doc, &scene, vec![shot("C:NAGY ÉVA")]).is_ok());
+    for bad in ["", "C:\u{7}", &"É".repeat(81)] {
+        assert!(shots::set_shots(&doc, &scene, vec![shot(bad)]).is_err(), "{bad}");
+    }
 }

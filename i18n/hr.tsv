@@ -5488,3 +5488,42 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Allow it to run	Dopusti pokretanje
 	Downloading the model…	Preuzimanje modela…
 	Downloading the model… {percent}%	Preuzimanje modela… {percent}%
+	Storyboard…	Knjiga snimanja…
+	Storyboard	Knjiga snimanja
+	Lens	Objektiv
+	Movement	Pokret kamere
+	Picture	Slika
+	Add shot	Dodaj kadar
+	Add frame	Dodaj sličicu
+	Extreme close-up	Detalj
+	Close-up	Krupni plan
+	Medium close-up	Blizi plan
+	Medium shot	Srednji plan
+	Medium long shot	Američki plan
+	Long shot	Total
+	Extreme long shot	Daleki total
+	Static	Statično
+	Dolly in	Vožnja prema naprijed
+	Dolly out	Vožnja unatrag
+	Truck	Bočna vožnja
+	Crane	Kran
+	Handheld	Iz ruke
+	Characters	Likovi
+	Move up	Pomakni gore
+	Move down	Pomakni dolje
+	No known problem found	Nije pronađen poznat problem
+	Suspicious	Sumnjivo
+	Damaged or unreadable	Oštećeno ili nečitljivo
+	Malicious	Zlonamjerno
+	Verdict: {verdict}	Ocjena: {verdict}
+	Tensors: {count}	Tenzori: {count}
+	Parameters: {count}	Parametri: {count}
+	Data types: {types}	Vrste podataka: {types}
+	Files: {count}	Datoteke: {count}
+	Data sheet: {model}	Podatkovni list: {model}
+	Search tensors…	Pretraži tenzore…
+	Show tensors	Prikaži tenzore
+	{shown} of {count} tensors shown	Prikazano {shown} od {count} tenzora
+	Not readable: {names}	Nečitljivo: {names}
+	Data sheet…	Podatkovni list…
+	No hard links here: a model of several files cannot be installed in this store.	Ovdje nema čvrstih veza: model od više datoteka ne može se instalirati u ovo spremište.

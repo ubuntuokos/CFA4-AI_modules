@@ -67,6 +67,7 @@ impl AudioMcpCatalog {
             "audio.align.force",
             "audio.diarize",
             "audio.separate",
+            "audio.dereverb",
             "audio.denoise",
             "audio.conlang.synthesize",
             "audio.voice_studio.render",

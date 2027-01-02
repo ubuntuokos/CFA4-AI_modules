@@ -5493,3 +5493,42 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Allow it to run	నడపడానికి అనుమతించు
 	Downloading the model…	మోడల్ డౌన్‌లోడ్ అవుతోంది…
 	Downloading the model… {percent}%	మోడల్ డౌన్‌లోడ్ అవుతోంది… {percent}%
+	Storyboard…	స్టోరీబోర్డ్…
+	Storyboard	స్టోరీబోర్డ్
+	Lens	లెన్స్
+	Movement	కెమెరా కదలిక
+	Picture	చిత్రం
+	Add shot	షాట్ జోడించు
+	Add frame	ఫ్రేమ్ జోడించు
+	Extreme close-up	అతి సమీప షాట్
+	Close-up	సమీప షాట్
+	Medium close-up	మధ్యస్థ సమీప షాట్
+	Medium shot	మధ్యస్థ షాట్
+	Medium long shot	మధ్యస్థ దూర షాట్
+	Long shot	దూర షాట్
+	Extreme long shot	అతి దూర షాట్
+	Static	స్థిరం
+	Dolly in	డాలీ ఇన్
+	Dolly out	డాలీ అవుట్
+	Truck	ట్రక్
+	Crane	క్రేన్
+	Handheld	చేతితో పట్టిన
+	Characters	పాత్రలు
+	Move up	పైకి జరుపు
+	Move down	కిందికి జరుపు
+	No known problem found	తెలిసిన సమస్య ఏదీ కనబడలేదు
+	Suspicious	అనుమానాస్పదం
+	Damaged or unreadable	పాడైంది లేదా చదవలేనిది
+	Malicious	హానికరం
+	Verdict: {verdict}	తీర్పు: {verdict}
+	Tensors: {count}	టెన్సర్లు: {count}
+	Parameters: {count}	పారామితులు: {count}
+	Data types: {types}	డేటా రకాలు: {types}
+	Files: {count}	ఫైళ్లు: {count}
+	Data sheet: {model}	డేటా పత్రం: {model}
+	Search tensors…	టెన్సర్లను వెతకండి…
+	Show tensors	టెన్సర్లను చూపు
+	{shown} of {count} tensors shown	{count} టెన్సర్లలో {shown} చూపబడుతున్నాయి
+	Not readable: {names}	చదవలేనివి: {names}
+	Data sheet…	డేటా పత్రం…
+	No hard links here: a model of several files cannot be installed in this store.	ఇక్కడ హార్డ్ లింకులు లేవు: అనేక ఫైళ్ల మోడల్‌ను ఈ నిల్వలో ఇన్‌స్టాల్ చేయలేరు.

@@ -21,8 +21,8 @@ use cfa4_runtime_supervisor::backend::{
 use cfa4_runtime_supervisor::{SessionToken, SupervisorError};
 use serde_json::Value;
 
-/// The service's own ready line. It is printed before the model check, so readiness also needs
-/// `200` from `/health`.
+/// The service's own ready line. It is printed before the model check, and `/health` answers
+/// `200` already while the model loads, so readiness needs `loaded` from `/health`.
 const READY_PREFIX: &str = "[server] ready";
 
 #[derive(Debug, thiserror::Error)]
@@ -56,7 +56,7 @@ pub struct AmperiteConfig {
     pub data_dir: PathBuf,
     /// The GPUs the service may see (`CUDA_VISIBLE_DEVICES`); at least one.
     pub gpu_ids: Vec<String>,
-    /// Bound for the ready line and, separately, for `/health` turning `200`.
+    /// Bound for the ready line and, separately, for the model being loaded.
     pub startup_timeout: Duration,
     /// The engine needs up to 20 s to stop by itself, more with a disk cache.
     pub shutdown_timeout: Duration,
@@ -123,7 +123,7 @@ fn spec(config: &AmperiteConfig) -> BackendSpec {
 }
 
 impl Amperite {
-    /// Starts the service and waits until it is healthy, or `cancel` is set.
+    /// Starts the service and waits until its model is loaded, or `cancel` is set.
     pub fn start(config: &AmperiteConfig, cancel: &AtomicBool) -> Result<Self, AmperiteError> {
         if config.gpu_ids.is_empty() {
             return Err(SupervisorError::Config("at least one GPU must be selected".into()).into());
@@ -154,13 +154,14 @@ impl Amperite {
         loop {
             service.check_alive()?;
             match service.health(Duration::from_secs(2), cancel) {
-                Ok(_) => return Ok(service),
+                Ok(h) if h["loaded"] == true && h["loading"] != true => return Ok(service),
+                Ok(_) => {}
                 // 503 while the model is being registered, refused while the socket comes up
                 Err(AmperiteError::Refused(503) | AmperiteError::Transport(_) | AmperiteError::Timeout) => {}
                 Err(e) => return Err(e),
             }
             if Instant::now() >= deadline {
-                return Err(SupervisorError::HealthTimeout("/health did not answer 200".into()).into());
+                return Err(SupervisorError::HealthTimeout("/health did not report a loaded model".into()).into());
             }
             thread::sleep(Duration::from_millis(100));
         }

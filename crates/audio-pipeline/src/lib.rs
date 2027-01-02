@@ -20,6 +20,7 @@ pub mod mcp;
 pub mod pipeline;
 pub mod segment;
 pub mod separation;
+pub mod stems;
 pub mod tts;
 pub mod voice_studio;
 
@@ -33,6 +34,10 @@ pub use segment::{MiPayload, SegmentKind, SpeechSegment, pcm_duration_ticks, sam
 pub use separation::{
     AudioDenoiseRequest, AudioEnhanceResult, AudioSeparationRequest, AudioSeparationResult, AudioStem, AudioStemKind, DIARIZATION_SCHEMA,
     DiarizationIndexPayload, DiarizationSegment, mock_denoise, mock_diarize, mock_separate, refuse_network,
+};
+pub use stems::{
+    CAPABILITY_DEREVERB, CAPABILITY_SEPARATE, CHUNK_SECONDS, CODE_COMMIT, StemDevice, StemError, StemInput, StemModel, StemModelFile, StemModelPackage,
+    StemOperation, StemOutput, StemProfile, StemQuality, StemRequest, StemResponse, StemResult, StemSeparatorFile, WEIGHTS_REVISION,
 };
 pub use tts::{TtsChoice, prepare_hungarian, refuse_kokoro_hungarian, select_engine};
 pub use voice_studio::{

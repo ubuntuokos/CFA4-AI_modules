@@ -5488,3 +5488,42 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Allow it to run	Іске қосуға рұқсат беру
 	Downloading the model…	Модель жүктелуде…
 	Downloading the model… {percent}%	Модель жүктелуде… {percent}%
+	Storyboard…	Сториборд…
+	Storyboard	Сториборд
+	Lens	Объектив
+	Movement	Камера қозғалысы
+	Picture	Сурет
+	Add shot	Жоспар қосу
+	Add frame	Кадр қосу
+	Extreme close-up	Аса ірі план
+	Close-up	Ірі план
+	Medium close-up	Орташа ірі план
+	Medium shot	Орташа план
+	Medium long shot	Орташа жалпы план
+	Long shot	Жалпы план
+	Extreme long shot	Алыс жалпы план
+	Static	Статикалық
+	Dolly in	Камераны жақындату
+	Dolly out	Камераны алыстату
+	Truck	Бүйірлік қозғалыс
+	Crane	Кран
+	Handheld	Қолмен түсіру
+	Characters	Кейіпкерлер
+	Move up	Жоғары жылжыту
+	Move down	Төмен жылжыту
+	No known problem found	Белгілі мәселе табылмады
+	Suspicious	Күдікті
+	Damaged or unreadable	Бүлінген немесе оқылмайды
+	Malicious	Зиянды
+	Verdict: {verdict}	Қорытынды: {verdict}
+	Tensors: {count}	Тензорлар: {count}
+	Parameters: {count}	Параметрлер: {count}
+	Data types: {types}	Деректер түрлері: {types}
+	Files: {count}	Файлдар: {count}
+	Data sheet: {model}	Деректер парағы: {model}
+	Search tensors…	Тензорларды іздеу…
+	Show tensors	Тензорларды көрсету
+	{shown} of {count} tensors shown	{count} тензордың {shown} көрсетілді
+	Not readable: {names}	Оқылмайды: {names}
+	Data sheet…	Деректер парағы…
+	No hard links here: a model of several files cannot be installed in this store.	Мұнда қатты сілтемелер жоқ: бірнеше файлдан тұратын модельді бұл қоймаға орнату мүмкін емес.

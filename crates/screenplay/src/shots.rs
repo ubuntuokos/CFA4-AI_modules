@@ -14,6 +14,7 @@ use crate::{Document, Error, Result};
 const MAX_SHOTS: usize = 10_000;
 const MAX_FRAMES: usize = 100_000;
 const MAX_REFERENCES: usize = 64;
+const MAX_ELEMENT_REFERENCES: usize = 10_000;
 const MAX_TEXT_BYTES: usize = 16 * 1024;
 const MAX_LENS_MM: u16 = 2_000;
 
@@ -82,12 +83,24 @@ pub struct Shot {
     /// Location entity id of the story.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub location: String,
+    /// Element ids of the scene that the shot covers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dialogue: Vec<String>,
+    /// Asset references; never opened here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub frames: Vec<Frame>,
 }
 
 fn check_id(id: &str, what: &str) -> Result<()> {
     let ok = !id.is_empty() && id.len() <= 80 && id.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
+    if ok { Ok(()) } else { Err(invalid(format!("invalid {what}"))) }
+}
+
+/// A story entity id, by the store's rule: 1 to 80 characters of any language (`C:ÉVA`).
+fn check_entity(id: &str, what: &str) -> Result<()> {
+    let ok = !id.is_empty() && id.chars().count() <= 80 && !id.chars().any(char::is_control);
     if ok { Ok(()) } else { Err(invalid(format!("invalid {what}"))) }
 }
 
@@ -125,10 +138,19 @@ pub(crate) fn validate(doc: &Document) -> Result<()> {
             return Err(Error::Limit("characters of a shot"));
         }
         for id in &shot.characters {
-            check_id(id, "character reference")?;
+            check_entity(id, "character reference")?;
         }
         if !shot.location.is_empty() {
-            check_id(&shot.location, "location reference")?;
+            check_entity(&shot.location, "location reference")?;
+        }
+        if shot.dialogue.len() > MAX_ELEMENT_REFERENCES || shot.references.len() > MAX_REFERENCES {
+            return Err(Error::Limit("references of a shot"));
+        }
+        for id in &shot.dialogue {
+            check_id(id, "element reference")?;
+        }
+        for reference in &shot.references {
+            check_text(reference)?;
         }
         for frame in &shot.frames {
             check_id(&frame.id, "frame id")?;

@@ -437,7 +437,7 @@ pub(crate) fn settle(
             .map(|a| FileDetail {
                 file_name: a.file_name.clone(),
                 shard_no: report.shard_numbers.get(&a.file_name).copied(),
-                inspection: report.inspections.get(&a.file_name).cloned(),
+                inspection: inspection_of(report, &a.file_name),
             })
             .collect();
         j.imported_package(&record, &store.root().to_string_lossy(), &details);
@@ -446,6 +446,21 @@ pub(crate) fn settle(
     let detail = report.findings.iter().map(|f| format!("{}: {}", f.path, f.finding.description)).collect::<Vec<_>>().join("; ");
     Ok(json!({"model": record.id.as_str(), "package": digest.as_str(), "findings": findings,
               "results": [{"sha256": digest.as_str(), "status": status, "detail": detail}]}))
+}
+
+/// What is kept about one file: its inspection, and every finding about it (data files have
+/// findings only), so the data sheet can name them all.
+fn inspection_of(report: &PackageReport, file: &str) -> Option<Value> {
+    let read = report.inspections.get(file).cloned();
+    let found: Vec<&cfa4_ai_models::package::FileFinding> = report.findings.iter().filter(|f| f.path == file).collect();
+    let Some(worst) = found.iter().map(|f| f.finding.severity).max_by_key(|s| *s as u8) else { return read };
+    let mut value = read.unwrap_or_else(|| json!({"verdict": if worst == cfa4_ai_models::import::Severity::Critical { "malicious" } else { "suspicious" }}));
+    if let Some(object) = value.as_object_mut()
+        && !object.contains_key("findings")
+    {
+        object.insert("findings".to_owned(), json!(found.iter().map(|f| &f.finding).collect::<Vec<_>>()));
+    }
+    Some(value)
 }
 
 /// One format check per weights file, with what was found about it, and one licence check.

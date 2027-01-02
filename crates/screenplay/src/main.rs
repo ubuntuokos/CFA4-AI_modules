@@ -12,6 +12,8 @@
 //! cfa4-screenplay number-scenes                                    (stdin: CFA4 JSON)
 //! cfa4-screenplay scene-card --scene-id ID   (stdin: {"base": CFA4 JSON, "card": {...}})
 //! cfa4-screenplay shots --scene-id ID   (stdin: {"base": CFA4 JSON, "shots": [...]})
+//! cfa4-screenplay filmdsl-export                                   (stdin: CFA4 JSON)
+//! cfa4-screenplay filmdsl-import [--allow-loss]  (stdin: {"base": CFA4 JSON, "filmdsl": "...", "entities": [...]})
 //! cfa4-screenplay revise [--allow-loss]     (stdin: {"base": CFA4 JSON, "fountain": "..."})
 //! cfa4-screenplay settings [--profile PROFILE] [--language TAG]   (stdin: CFA4 JSON)
 //! cfa4-screenplay develop   (stdin: {"base": CFA4 JSON, "development": {...}})
@@ -28,6 +30,7 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use cfa4_screenplay::development::{self, Development};
+use cfa4_screenplay::filmdsl;
 use cfa4_screenplay::{Document, Error, MAX_JSON_BYTES, Profile, SceneCard, Shot, edit, fdx, fountain, index, json, shots, text};
 use serde_json::{Value, json as object};
 
@@ -105,6 +108,17 @@ struct Shots {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct FilmImport {
+    base: Value,
+    /// FilmDSL JSON text.
+    filmdsl: String,
+    /// The story's character, location and prop ids.
+    #[serde(default)]
+    entities: std::collections::HashSet<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Develop {
     base: Value,
     development: Development,
@@ -171,6 +185,20 @@ fn run(args: &Args, input: &str) -> Result<Value, Failure> {
             let request: Shots = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid shots request: {e}")))?;
             let base = json::from_str(&request.base.to_string())?;
             document_reply(&shots::set_shots(&base, scene, request.shots)?)
+        }
+        "filmdsl-export" => {
+            let film = filmdsl::export(&json::from_str(input)?)?;
+            Ok(object!({"ok": true, "text": filmdsl::to_string(&film)?, "yaml": filmdsl::to_yaml(&film)?}))
+        }
+        "filmdsl-import" => {
+            let request: FilmImport = serde_json::from_str(input).map_err(|e| Error::Invalid(format!("invalid filmdsl-import request: {e}")))?;
+            let base = json::from_str(&request.base.to_string())?;
+            let (doc, losses) = filmdsl::import(&base, &filmdsl::from_str(&request.filmdsl)?, &request.entities, args.allow_loss)?;
+            let mut reply = document_reply(&doc)?;
+            if let Some(reply) = reply.as_object_mut() {
+                reply.insert("losses".to_owned(), object!(losses));
+            }
+            Ok(reply)
         }
         "index" => {
             let found = index::index(&json::from_str(input)?)?;

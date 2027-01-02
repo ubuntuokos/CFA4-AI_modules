@@ -5488,3 +5488,42 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Allow it to run	Luba käivitamine
 	Downloading the model…	Mudeli allalaadimine…
 	Downloading the model… {percent}%	Mudeli allalaadimine… {percent}%
+	Storyboard…	Pildistsenaarium…
+	Storyboard	Pildistsenaarium
+	Lens	Objektiiv
+	Movement	Kaamera liikumine
+	Picture	Pilt
+	Add shot	Lisa plaan
+	Add frame	Lisa kaader
+	Extreme close-up	Ülisuur plaan
+	Close-up	Suur plaan
+	Medium close-up	Poolsuur plaan
+	Medium shot	Keskplaan
+	Medium long shot	Ameerika plaan
+	Long shot	Üldplaan
+	Extreme long shot	Kaugplaan
+	Static	Staatiline
+	Dolly in	Sõit ette
+	Dolly out	Sõit tagasi
+	Truck	Külgsõit
+	Crane	Kraana
+	Handheld	Käest
+	Characters	Tegelased
+	Move up	Liiguta üles
+	Move down	Liiguta alla
+	No known problem found	Teadaolevaid probleeme ei leitud
+	Suspicious	Kahtlane
+	Damaged or unreadable	Rikutud või loetamatu
+	Malicious	Pahatahtlik
+	Verdict: {verdict}	Otsus: {verdict}
+	Tensors: {count}	Tensorid: {count}
+	Parameters: {count}	Parameetrid: {count}
+	Data types: {types}	Andmetüübid: {types}
+	Files: {count}	Failid: {count}
+	Data sheet: {model}	Andmeleht: {model}
+	Search tensors…	Otsi tensoreid…
+	Show tensors	Näita tensoreid
+	{shown} of {count} tensors shown	Kuvatakse {shown} tensorit {count}-st
+	Not readable: {names}	Ei saa lugeda: {names}
+	Data sheet…	Andmeleht…
+	No hard links here: a model of several files cannot be installed in this store.	Siin pole püsilinke: mitmest failist mudelit ei saa sellesse hoidlasse paigaldada.

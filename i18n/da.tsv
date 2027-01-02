@@ -5488,3 +5488,42 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	Allow it to run	Tillad kørsel
 	Downloading the model…	Henter modellen…
 	Downloading the model… {percent}%	Henter modellen… {percent}%
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Objektiv
+	Movement	Kamerabevægelse
+	Picture	Billede
+	Add shot	Tilføj indstilling
+	Add frame	Tilføj billedfelt
+	Extreme close-up	Ekstremt nærbillede
+	Close-up	Nærbillede
+	Medium close-up	Halvnært billede
+	Medium shot	Halvtotal
+	Medium long shot	Halvlang indstilling
+	Long shot	Total
+	Extreme long shot	Supertotal
+	Static	Statisk
+	Dolly in	Kørsel ind
+	Dolly out	Kørsel ud
+	Truck	Sidekørsel
+	Crane	Kran
+	Handheld	Håndholdt
+	Characters	Personer
+	Move up	Flyt op
+	Move down	Flyt ned
+	No known problem found	Intet kendt problem fundet
+	Suspicious	Mistænkelig
+	Damaged or unreadable	Beskadiget eller ulæselig
+	Malicious	Ondsindet
+	Verdict: {verdict}	Afgørelse: {verdict}
+	Tensors: {count}	Tensorer: {count}
+	Parameters: {count}	Parametre: {count}
+	Data types: {types}	Datatyper: {types}
+	Files: {count}	Filer: {count}
+	Data sheet: {model}	Datablad: {model}
+	Search tensors…	Søg i tensorer…
+	Show tensors	Vis tensorer
+	{shown} of {count} tensors shown	Viser {shown} af {count} tensorer
+	Not readable: {names}	Kan ikke læses: {names}
+	Data sheet…	Datablad…
+	No hard links here: a model of several files cannot be installed in this store.	Ingen hårde links her: en model med flere filer kan ikke installeres i dette lager.

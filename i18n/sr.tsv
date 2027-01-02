@@ -5486,3 +5486,42 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} укл�
 	Allow it to run	Дозволи покретање
 	Downloading the model…	Преузимање модела…
 	Downloading the model… {percent}%	Преузимање модела… {percent}%
+	Storyboard…	Књига снимања…
+	Storyboard	Књига снимања
+	Lens	Објектив
+	Movement	Покрет камере
+	Picture	Слика
+	Add shot	Додај кадар
+	Add frame	Додај сличицу
+	Extreme close-up	Детаљ
+	Close-up	Крупни план
+	Medium close-up	Ближи план
+	Medium shot	Средњи план
+	Medium long shot	Амерички план
+	Long shot	Тотал
+	Extreme long shot	Далеки тотал
+	Static	Статично
+	Dolly in	Вожња унапред
+	Dolly out	Вожња уназад
+	Truck	Бочна вожња
+	Crane	Кран
+	Handheld	Из руке
+	Characters	Ликови
+	Move up	Помери горе
+	Move down	Помери доле
+	No known problem found	Није пронађен познат проблем
+	Suspicious	Сумњиво
+	Damaged or unreadable	Оштећено или нечитљиво
+	Malicious	Злонамерно
+	Verdict: {verdict}	Оцена: {verdict}
+	Tensors: {count}	Тензори: {count}
+	Parameters: {count}	Параметри: {count}
+	Data types: {types}	Типови података: {types}
+	Files: {count}	Датотеке: {count}
+	Data sheet: {model}	Лист са подацима: {model}
+	Search tensors…	Претражи тензоре…
+	Show tensors	Прикажи тензоре
+	{shown} of {count} tensors shown	Приказано {shown} од {count} тензора
+	Not readable: {names}	Нечитљиво: {names}
+	Data sheet…	Лист са подацима…
+	No hard links here: a model of several files cannot be installed in this store.	Овде нема тврдих веза: модел од више датотека не може се инсталирати у ово складиште.

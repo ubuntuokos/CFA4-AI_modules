@@ -5488,3 +5488,42 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Allow it to run	Salli suorittaminen
 	Downloading the model…	Ladataan mallia…
 	Downloading the model… {percent}%	Ladataan mallia… {percent} %
+	Storyboard…	Kuvakäsikirjoitus…
+	Storyboard	Kuvakäsikirjoitus
+	Lens	Objektiivi
+	Movement	Kameran liike
+	Picture	Kuva
+	Add shot	Lisää otos
+	Add frame	Lisää ruutu
+	Extreme close-up	Erikoislähikuva
+	Close-up	Lähikuva
+	Medium close-up	Puolilähikuva
+	Medium shot	Puolikuva
+	Medium long shot	Laaja puolikuva
+	Long shot	Kokokuva
+	Extreme long shot	Yleiskuva
+	Static	Paikallaan
+	Dolly in	Ajo lähemmäs
+	Dolly out	Ajo kauemmas
+	Truck	Sivuttaisajo
+	Crane	Nosturi
+	Handheld	Käsivara
+	Characters	Henkilöt
+	Move up	Siirrä ylös
+	Move down	Siirrä alas
+	No known problem found	Tunnettuja ongelmia ei löytynyt
+	Suspicious	Epäilyttävä
+	Damaged or unreadable	Vaurioitunut tai lukukelvoton
+	Malicious	Haitallinen
+	Verdict: {verdict}	Tulos: {verdict}
+	Tensors: {count}	Tensorit: {count}
+	Parameters: {count}	Parametrit: {count}
+	Data types: {types}	Tietotyypit: {types}
+	Files: {count}	Tiedostot: {count}
+	Data sheet: {model}	Tietolehti: {model}
+	Search tensors…	Hae tensoreita…
+	Show tensors	Näytä tensorit
+	{shown} of {count} tensors shown	Näytetään {shown}/{count} tensoria
+	Not readable: {names}	Ei luettavissa: {names}
+	Data sheet…	Tietolehti…
+	No hard links here: a model of several files cannot be installed in this store.	Kovia linkkejä ei ole: usean tiedoston mallia ei voi asentaa tähän säilöön.

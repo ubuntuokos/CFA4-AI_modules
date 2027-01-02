@@ -5488,3 +5488,42 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Allow it to run	Tillåt körning
 	Downloading the model…	Hämtar modellen…
 	Downloading the model… {percent}%	Hämtar modellen… {percent}%
+	Storyboard…	Bildmanus…
+	Storyboard	Bildmanus
+	Lens	Objektiv
+	Movement	Kamerarörelse
+	Picture	Bild
+	Add shot	Lägg till tagning
+	Add frame	Lägg till bildruta
+	Extreme close-up	Extrem närbild
+	Close-up	Närbild
+	Medium close-up	Halvnärbild
+	Medium shot	Halvbild
+	Medium long shot	Halvtotal
+	Long shot	Helbild
+	Extreme long shot	Extrem helbild
+	Static	Statisk
+	Dolly in	Åkning in
+	Dolly out	Åkning ut
+	Truck	Sidoåkning
+	Crane	Kran
+	Handheld	Handhållen
+	Characters	Roller
+	Move up	Flytta upp
+	Move down	Flytta ned
+	No known problem found	Inga kända problem hittades
+	Suspicious	Misstänkt
+	Damaged or unreadable	Skadad eller oläsbar
+	Malicious	Skadlig
+	Verdict: {verdict}	Utslag: {verdict}
+	Tensors: {count}	Tensorer: {count}
+	Parameters: {count}	Parametrar: {count}
+	Data types: {types}	Datatyper: {types}
+	Files: {count}	Filer: {count}
+	Data sheet: {model}	Datablad: {model}
+	Search tensors…	Sök tensorer…
+	Show tensors	Visa tensorer
+	{shown} of {count} tensors shown	Visar {shown} av {count} tensorer
+	Not readable: {names}	Kan inte läsas: {names}
+	Data sheet…	Datablad…
+	No hard links here: a model of several files cannot be installed in this store.	Inga hårda länkar här: en modell med flera filer kan inte installeras i detta förråd.

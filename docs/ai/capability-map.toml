@@ -29,6 +29,18 @@ family = "M10"
 aliases = ["speech.transcribe"]
 note = "Beszédfelismerés / átirat; a hang-besorolas.csv 35. sora."
 
+[[capability]]
+id = "AU-018"
+family = "M15"
+aliases = ["audio.separate"]
+note = "Zenei forrásszétválasztás (ének, dob, basszus, egyéb); Stem Fission, audio mesterterv 18. fejezet."
+
+[[capability]]
+id = "AU-026"
+family = "M15"
+aliases = ["audio.dereverb"]
+note = "Visszhang csökkentése elkülönített énekhangon; a hang-besorolas.csv 26. sora, audio mesterterv 18. fejezet."
+
 # A 200 típus 32 önálló képessége (CFA4-AI-200-TERV-002 7.2, ADR-0008 S1, D2; István, 2026-12-30). Az azonosító `AI-nnn`, az nnn a
 # docs/ai/200-tipus-besorolas.csv sorszáma (SDK `manifest.schema.json`: `^AI-[0-9]{3}$`). A `video.*` nevek álnevek; a 124 változat, a 21 sablon és a többi
 # típus nem képesség, azok a képesség előbeállításai, ezért itt nincsenek.

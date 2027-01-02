@@ -12,18 +12,25 @@ Rules: the model file is read once, hashed, and the same bytes are loaded (safet
 and never switched silently (a missing CUDA device is `invalid_request`); the VRAM ledger refuses what does not
 fit (`out_of_memory`); every number from the input is hostile; one model stays resident, a different hash
 unloads the old one first; a crash in a run is an `error` line, not a dead worker.
+
+A stem job (`input` with an `operation`, see `stem_request`) works on files in `params.jobDir`; a
+`cancel` is honoured between its chunks and answered with `cancelled`.
 """
 
 from __future__ import annotations
 
 import hashlib
 import math
+import os
+import queue
 import re
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Protocol, TextIO
 
 from . import protocol as p
+from . import stem_request
 from .ledger import VramLedger, VramRefused
 
 MAX_MODEL_BYTES = 1024 * 1024 * 1024
@@ -57,6 +64,9 @@ class Backend(Protocol):
     def run(self, model: Any, shape: tuple[int, ...], data: list[float], device: str, seed: int) -> list[float]: ...
     def unload(self, model: Any, device: str) -> None: ...
     def is_oom(self, exc: BaseException) -> bool: ...
+    def run_stems(
+        self, request: stem_request.StemRequest, job_dir: str, cancel: threading.Event, progress: Callable[[int], None]
+    ) -> dict[str, Any]: ...
 
 
 def _int(v: Any, what: str, lo: int, hi: int) -> int:
@@ -136,6 +146,28 @@ class ModelHost:
             raise p.RunError(p.MODEL_INTEGRITY, "model SHA-256 does not match")
         return blob
 
+    def run_stems(
+        self, raw: Any, params: Any, cancel: threading.Event, progress: Callable[[int], None]
+    ) -> dict[str, Any]:
+        """A stem job: its own models, loaded for this job only."""
+        request = stem_request.parse(raw)
+        job_dir = params.get("jobDir") if isinstance(params, dict) else None
+        if not isinstance(job_dir, str) or not os.path.isabs(job_dir) or not os.path.isdir(job_dir):
+            raise p.RunError(p.INVALID_REQUEST, "params.jobDir must be an existing absolute folder")
+        if request.device != "cpu" and not self._b.device_available(request.device):
+            raise p.RunError(p.INVALID_REQUEST, f"{request.device} is not available (no silent fallback)")
+        self.unload()
+        try:
+            return self._b.run_stems(request, job_dir, cancel, progress)
+        except p.RunError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - every backend failure becomes an error line
+            if type(exc).__name__ == "Cancelled":
+                raise
+            if self._b.is_oom(exc):
+                raise p.RunError(p.OUT_OF_MEMORY, "the device ran out of memory") from exc
+            raise p.RunError(p.WORKER_CRASH, f"{type(exc).__name__}: {exc}") from exc
+
     def run(self, req: Request, seed: int) -> dict[str, Any]:
         if req.device != "cpu" and not self._b.device_available(req.device):
             raise p.RunError(p.INVALID_REQUEST, f"{req.device} is not available (no silent fallback)")
@@ -186,36 +218,69 @@ def _rows(shape: tuple[int, ...]) -> int:
     return n
 
 
-def serve(inp: BinaryIO, out: TextIO, backend: Backend, on_exit: Callable[[], None] | None = None) -> int:
-    """The protocol loop. A `cancel` during a run is read after the result and ignored (short runs)."""
-    host = ModelHost(backend)
-    p.send(out, p.ready())
+def _reader(inp: BinaryIO, inbox: queue.Queue[tuple[Any, threading.Event]]) -> None:
+    """Reads ahead so a `cancel` is seen during a run: it marks the last `run` read before it."""
+    current = threading.Event()
     try:
         while True:
             try:
                 msg = p.read_message(inp)
             except p.RunError as exc:
-                p.send(out, p.error(exc.kind, exc.message))
+                inbox.put((exc, current))
+                continue
+            if msg is not None and msg["type"] == "run":
+                current = threading.Event()
+            elif msg is not None and msg["type"] == "cancel":
+                current.set()
+                continue
+            inbox.put((msg, current))
+            if msg is None or msg["type"] == "shutdown":
+                return
+    except Exception as exc:  # noqa: BLE001 - a broken pipe ends the worker, it does not crash it
+        inbox.put((p.RunError(p.WORKER_CRASH, f"{type(exc).__name__}: {exc}"), current))
+        inbox.put((None, current))
+
+
+def serve(inp: BinaryIO, out: TextIO, backend: Backend, on_exit: Callable[[], None] | None = None) -> int:
+    """The protocol loop. A `cancel` stops a stem job between chunks; short runs ignore it."""
+    host = ModelHost(backend)
+    inbox: queue.Queue[tuple[Any, threading.Event]] = queue.Queue(maxsize=16)
+    p.send(out, p.ready())
+    threading.Thread(target=_reader, args=(inp, inbox), daemon=True).start()
+
+    def progress(permille: int) -> None:
+        p.send(out, {"type": "progress", "permille": permille})
+
+    try:
+        while True:
+            msg, cancel = inbox.get()
+            if isinstance(msg, p.RunError):
+                p.send(out, p.error(msg.kind, msg.message))
                 continue
             if msg is None:
                 return 0
             kind = msg["type"]
             if kind == "shutdown":
                 return 0
-            if kind == "cancel":
-                continue
             if kind != "run" or set(msg) - _MSG_KEYS:
                 p.send(out, p.error(p.INVALID_REQUEST, "unexpected message"))
                 continue
             try:
                 seed = _int(msg.get("seed", 0), "seed", 0, (1 << 64) - 1)
-                result = host.run(parse_request(msg.get("input")), seed)
-                p.send(out, {"type": "progress", "permille": 1000})
+                raw = msg.get("input")
+                if isinstance(raw, dict) and "operation" in raw:
+                    result = host.run_stems(raw, msg.get("params"), cancel, progress)
+                else:
+                    result = host.run(parse_request(raw), seed)
+                progress(1000)
                 p.send(out, {"type": "result", "output": result})
             except p.RunError as exc:
                 p.send(out, p.error(exc.kind, exc.message))
             except Exception as exc:  # noqa: BLE001 - a bug in one run must not kill the worker
-                p.send(out, p.error(p.WORKER_CRASH, f"{type(exc).__name__}: {exc}"))
+                if type(exc).__name__ == "Cancelled":
+                    p.send(out, {"type": "cancelled"})
+                else:
+                    p.send(out, p.error(p.WORKER_CRASH, f"{type(exc).__name__}: {exc}"))
     finally:
         try:
             host.unload()

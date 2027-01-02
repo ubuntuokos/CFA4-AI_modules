@@ -227,6 +227,7 @@ fn allowed_mcp_tools_are_audited_on_the_jcs_chain() {
         "audio.align.force",
         "audio.diarize",
         "audio.separate",
+        "audio.dereverb",
         "audio.denoise",
         "audio.conlang.synthesize",
         "audio.voice_studio.render",
@@ -236,5 +237,5 @@ fn allowed_mcp_tools_are_audited_on_the_jcs_chain() {
         assert_eq!(out.audit_hash.len(), 64);
     }
     chain.verify_chain().unwrap();
-    assert_eq!(chain.entries().len(), 9);
+    assert_eq!(chain.entries().len(), 10);
 }
