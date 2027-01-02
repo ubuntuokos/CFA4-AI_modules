@@ -1,7 +1,7 @@
 //! AI-MOVE 2b (VAD): the worker's answer equals the in-process `SileroVad` on the same audio.
 //!
-//! Needs the real Silero VAD model; never downloads. Looks for it in `$CFA4_MODELS_DIR/silero-vad/`,
-//! then `<repo>/target/models/silero-vad/` (the user's own download). Without it the test prints
+//! Needs the real Silero VAD model; never downloads. Looks for it in `silero-vad/` under the test model root
+//! (`$CFA4_MODELS_DIR`, otherwise `/opt/AI-modells/CFA4`; `cfa4_testkit::models_root`). Without it the test prints
 //! SKIPPED and passes. The audio is CFA4's built-in voice between two silences (generated).
 #![cfg(feature = "silero")]
 
@@ -15,9 +15,8 @@ use cfa4_speech::{SAMPLE_RATE, SpeechError, Transcriber, seconds_tick};
 use cfa4_speech_worker::serve;
 
 fn models_dir() -> Option<PathBuf> {
-    let mut roots: Vec<PathBuf> = std::env::var_os("CFA4_MODELS_DIR").map(PathBuf::from).into_iter().collect();
-    roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/models"));
-    roots.into_iter().find(|r| silero::installed(r))
+    let root = cfa4_testkit::models_root();
+    silero::installed(&root).then_some(root)
 }
 
 /// The built-in voice at 16 kHz with two seconds of silence on both sides.

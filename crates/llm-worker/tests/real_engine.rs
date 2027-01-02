@@ -11,8 +11,10 @@ use serde_json::json;
 
 #[test]
 fn the_confined_engine_loads_a_model_and_generates() {
-    let (Some(binary), Some(models)) = (std::env::var_os("CFA4_TEST_LLAMA_SERVER"), std::env::var_os("CFA4_TEST_LLM_MODEL_DIR")) else {
-        eprintln!("SKIPPED: CFA4_TEST_LLAMA_SERVER and CFA4_TEST_LLM_MODEL_DIR are not set");
+    // models: `$CFA4_TEST_LLM_MODEL_DIR`, else `llm/` under the test model root (/opt/AI-modells/CFA4)
+    let models = std::env::var_os("CFA4_TEST_LLM_MODEL_DIR").map(PathBuf::from).or_else(|| cfa4_testkit::existing_dir(&cfa4_testkit::models_dir("llm")));
+    let (Some(binary), Some(models)) = (std::env::var_os("CFA4_TEST_LLAMA_SERVER"), models) else {
+        eprintln!("SKIPPED: CFA4_TEST_LLAMA_SERVER is not set or no models in CFA4_TEST_LLM_MODEL_DIR or /opt/AI-modells/CFA4/llm");
         return;
     };
     let runtime = tempfile::tempdir().unwrap();
@@ -28,7 +30,7 @@ fn the_confined_engine_loads_a_model_and_generates() {
         load_timeout: Duration::from_secs(120),
     });
     let device = if backend.config.gpu_binary.is_some() { Device::Gpu(0) } else { Device::Cpu };
-    let mut model = backend.load(&PathBuf::from(models), device, &|| false).unwrap_or_else(|e| panic!("load: {e:?}"));
+    let mut model = backend.load(&models, device, &|| false).unwrap_or_else(|e| panic!("load: {e:?}"));
     let body = json!({"messages": [{"role": "user", "content": "Árvíztűrő tükörfúrógép"}], "max_tokens": 8, "stream": true,
                       "temperature": 0, "logit_bias": [[97, 100]], "stream_options": {"include_usage": true}});
     let mut answer = String::new();

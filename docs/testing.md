@@ -211,6 +211,21 @@ resolving a property's type. The in-tree tests (`aaf/tests.rs`: the header label
 definitions, every written class and property defined in the meta-dictionary) check the same rules
 without the SDK.
 
+### AI models of the tests: one shared folder
+
+Owner decision (István, 2026-01-02): tests that need real AI models (Whisper, Silero VAD, Piper
+voices, GGUF files) use **one** model root on the owner's machine, `/opt/AI-modells/CFA4`
+(the folder name is spelled exactly so). Developer threads download test models there and nowhere
+else: not into `target/models`, not into the home directory, not into a per-checkout folder.
+
+- The default root is `cfa4_testkit::DEFAULT_MODELS_ROOT`; `CFA4_MODELS_DIR` overrides it
+  (`cfa4_testkit::models_root()`, `cfa4_testkit::models_dir("<sub>")`).
+- Layout: `<root>/<model id>/` (`silero-vad/`, `whisper-tiny/`, ...), `<root>/piper/` for Piper
+  voices, `<root>/llm/` for GGUF files. `CFA4_PIPER_MODELS_DIR` and `CFA4_TEST_LLM_MODEL_DIR` still
+  override the last two.
+- Tests never download (R4.7: the user accepts each model's terms and fetches it, with the pinned
+  SHA-256). A missing model prints `SKIPPED` and the test passes. Models never enter the repo.
+
 ## 3. Rendering: CPU reference and GPU parity
 
 - The CPU compositor in `cfa4-render` is the reference. Its tests check computed values

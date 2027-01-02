@@ -4,6 +4,7 @@
 //!   `CFA4_REQUIRE_ORACLES=1`, fail — when they are missing ([`require_ffmpeg!`] & co.).
 //! - [`fixtures`]: the shared fixture directory (`<workspace>/target/fixtures/<crate>`) and
 //!   collision-free temporary names for concurrent generators.
+//! - [`models`]: the one model root of the tests, `$CFA4_MODELS_DIR` or `/opt/AI-modells/CFA4`.
 //! - [`av2`]: the pinned AVM `avmdec` as the AV2 oracle and the hashed AV2 corpus manifest
 //!   (`CFA4_REQUIRE_AV2_ORACLE=1` turns its skips into failures).
 //! - [`golden`]: RGBA8 images, PNG I/O, image-difference metrics and golden-file checks
@@ -18,12 +19,14 @@ pub mod av2;
 pub mod deadline;
 pub mod fixtures;
 pub mod golden;
+pub mod models;
 pub mod oracle;
 pub mod smk;
 pub mod wav;
 
 pub use deadline::{set_progress, with_deadline};
 pub use fixtures::{fixtures_dir, temp_path, workspace_root};
+pub use models::{DEFAULT_MODELS_ROOT, existing_dir, models_dir, models_root};
 pub use oracle::{
     RESTRICTED_ENCODERS, available_encoders, encoders_or_skip, ffmpeg, ffmpeg_has_encoder, ffmpeg_or_skip, ffmpeg_supports_format, ffmpeg_version,
     ffmpeg_with_format_or_skip, ffprobe, ffprobe_or_skip, fixture_encoders_or_skip, missing_fixture_encoder, oracles_required, skip,

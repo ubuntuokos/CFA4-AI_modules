@@ -33,6 +33,7 @@ serde_json = { workspace = true }
 tempfile = "3.27"
 # The built-in voice makes the audio of the model-backed equivalence test (nothing is committed).
 cfa4-tts = { workspace = true }
+cfa4-testkit = { workspace = true }
 
 [[test]]
 name = "silero_equivalence"

@@ -37,6 +37,7 @@ required-features = ["whisper"]
 [dev-dependencies]
 cfa4-tts = { workspace = true }
 tempfile = "3.27"
+cfa4-testkit = { workspace = true }
 
 [[test]]
 name = "silero_model"
