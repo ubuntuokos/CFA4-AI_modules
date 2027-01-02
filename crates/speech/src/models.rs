@@ -191,6 +191,19 @@ pub fn find(id: &str) -> Option<&'static ModelInfo> {
     CATALOGUE.iter().find(|m| m.id == id)
 }
 
+/// The developer machine's one shared folder for downloaded AI models (owner's decision,
+/// 2027-01-02): tests and dev scripts look here first, so downloads do not end up scattered
+/// across repositories and temporary folders. `$CFA4_MODELS_DIR` overrides it (cloud CI).
+pub const DEV_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
+
+/// The folders tests search for downloaded models, in order: `$CFA4_MODELS_DIR`, the shared
+/// [`DEV_MODELS_DIR`] and only then the repository's own `target/models` (a last-resort copy).
+/// `repo_target_models` is that last-resort path. Only folders that exist are returned.
+pub fn dev_model_roots(repo_target_models: &Path) -> Vec<PathBuf> {
+    let env = std::env::var_os("CFA4_MODELS_DIR").filter(|v| !v.is_empty()).map(PathBuf::from);
+    env.into_iter().chain([PathBuf::from(DEV_MODELS_DIR), repo_target_models.to_path_buf()]).filter(|p| p.is_dir()).collect()
+}
+
 /// Where model `m` lives under `models_dir`.
 pub fn model_dir(models_dir: &Path, m: &ModelInfo) -> PathBuf {
     models_dir.join(m.id)
@@ -246,6 +259,17 @@ pub fn shared_tokenizer_sha() -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn dev_roots_prefer_the_environment_and_skip_missing_folders() {
+        let t = std::env::temp_dir().join(format!("cfa4-devroots-{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        let r = dev_model_roots(&t);
+        assert_eq!(r.last(), Some(&t), "the repository copy is the last resort");
+        assert!(r.iter().all(|p| p.is_dir()));
+        assert!(dev_model_roots(&t.join("absent")).iter().all(|p| p.is_dir()));
+        std::fs::remove_dir_all(&t).unwrap();
+    }
+
     use super::*;
 
     #[test]

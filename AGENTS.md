@@ -140,3 +140,5 @@ Ez a szabály a CFA4 tervezési folyamatának kötelező része: **minden felhas
 ## Repó-specifikus kiegészítés (R0.7; tulajdonosi döntés, 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1)
 
 - **R5.12** paritástesztje (`human_only`) csak a CFA4-editorban fut; itt a szabály kézi. [kézi]
+- **R6.7** (tulajdonosi döntés, 2027-01-02) A tesztek és fejlesztői szkriptek AI-modelljeit mindig az `/opt/AI-modells/CFA4` mappába tölti le a fejlesztő; repónként, `target/`-ben vagy ideiglenes mappában nem szóródnak szét. Felülírás: `$CFA4_MODELS_DIR` (felhős CI). Részletek: `docs/development/model-downloads.md`. [kézi]
+  - Ez NEM jelenti, hogy a termék alapértelmezett modelltára ez a mappa: a felhasználó a saját tárolóját választja (AC-25).
