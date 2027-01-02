@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "apps/*", "xtask"]
-default-members = ["crates/*", "apps/*", "xtask"]
+members = ["crates/*", "apps/*", "workers/comfy-adapter", "xtask"]
+default-members = ["crates/*", "apps/*", "workers/comfy-adapter", "xtask"]
 # Cargo does not expand globs here: each vendored crate is named, so `--workspace` does not
 # build their tests (their dev-dependencies stay out of Cargo.lock).
 exclude = [
