@@ -1,0 +1,29 @@
+[package]
+name = "cfa4-comfy-adapter"
+description = "CFA4 ComfyUI adapter worker (CU-F3): serves the managed ComfyUI over the CFA4 AI worker protocol; loopback HTTP and WebSocket only"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# MIT OR Apache-2.0 worker protocol of CFA4-sdk, vendored snapshot with a hash manifest.
+cfa4-ai-protocol = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The loopback connection to ComfyUI (ADR-0008 11); no TLS, no proxy.
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+ureq = { version = "3", default-features = false }
+
+[[bin]]
+name = "cfa4-comfy-adapter"
+path = "src/main.rs"
+
+[dev-dependencies]
+# The real-ComfyUI test starts it with the supervisor of CU-F2.
+cfa4-ai-comfy = { workspace = true }
+tempfile = "3"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

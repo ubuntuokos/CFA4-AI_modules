@@ -1177,6 +1177,7 @@ dependencies = [
  "cfa4-ai-jobs",
  "cfa4-ai-models",
  "cfa4-ai-runtime-api",
+ "cfa4-ai-workers",
  "cfa4-audio-runtime-worker",
  "cfa4-audiocpp-adapter",
  "cfa4-audit",
@@ -1564,6 +1565,19 @@ version = "0.10.0"
 dependencies = [
  "proptest",
  "serde",
+]
+
+[[package]]
+name = "cfa4-comfy-adapter"
+version = "0.10.0"
+dependencies = [
+ "cfa4-ai-comfy",
+ "cfa4-ai-protocol",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tungstenite",
+ "ureq",
 ]
 
 [[package]]
@@ -8568,6 +8582,22 @@ checksum = "1ad61aed86bc3faea4300c7aee358b4c6d0c8d6ccc36524c96e4c92ccf26e77e"
 dependencies = [
  "num-integer",
  "strength_reduce",
+]
+
+[[package]]
+name = "tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22"
+dependencies = [
+ "bytes",
+ "data-encoding",
+ "http",
+ "httparse",
+ "log",
+ "rand 0.10.3",
+ "sha1",
+ "thiserror 2.0.27",
 ]
 
 [[package]]

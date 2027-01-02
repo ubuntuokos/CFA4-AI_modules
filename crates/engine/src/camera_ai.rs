@@ -39,7 +39,17 @@ fn observation_of(cmd: &str, p: &Value) -> Result<Observation> {
     Observation::parse_json(&text).map_err(|e| err(cmd, e))
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Lets a test stand for a machine with or without a GPU.
+    static TEST_GPU: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 fn gpu_available() -> bool {
+    #[cfg(test)]
+    if let Some(gpu) = TEST_GPU.get() {
+        return gpu;
+    }
     cfa4_route::probe::probe(Path::new("/")).gpus().next().is_some()
 }
 
@@ -153,10 +163,12 @@ fn options_of(s: &Session, p: &Value, capability: &str) -> AnalyzeOptions {
     let facts = facts_of(s, capability);
     AnalyzeOptions {
         ai_enabled: flag(p, "aiEnabled", false),
-        model_ready: flag(p, "modelReady", facts.model_ready),
-        gpu_available: flag(p, "gpuAvailable", facts.gpu_available),
-        license_accepted: flag(p, "licenseAccepted", facts.license_accepted),
-        license_unknown: flag(p, "licenseUnknown", facts.license_unknown),
+        // A caller may only tighten what the engine found. Claiming a model, a GPU or a licence
+        // acceptance would get past the block (15.1) and the human-only acceptance (R5.12).
+        model_ready: facts.model_ready && flag(p, "modelReady", true),
+        gpu_available: facts.gpu_available && flag(p, "gpuAvailable", true),
+        license_accepted: facts.license_accepted && flag(p, "licenseAccepted", true),
+        license_unknown: facts.license_unknown || flag(p, "licenseUnknown", false),
         model_output: p.get("modelOutput").cloned(),
         language: str_p(p, "language").map(str::to_string),
     }
@@ -355,6 +367,10 @@ mod tests {
         })
     }
 
+    fn with_model() -> Session {
+        Session { model_journal: Some(Arc::new(CameraDb)), ..Session::default() }
+    }
+
     struct CameraDb;
 
     impl ModelJournal for CameraDb {
@@ -453,7 +469,8 @@ mod tests {
 
     #[test]
     fn journal_model_is_ready_and_unread_license_needs_acceptance() {
-        let mut s = Session { model_journal: Some(Arc::new(CameraDb)), ..Session::default() };
+        TEST_GPU.set(Some(true));
+        let mut s = with_model();
         let st = s.execute("cameraAi.status", json!({"capability": "camera.lens"})).unwrap();
         assert_eq!(st["modelReady"], json!(true));
         assert_eq!(st["modelSource"], json!("journal"));
@@ -495,7 +512,8 @@ mod tests {
 
     #[test]
     fn ai_enabled_without_gpu_is_cpu_prohibited() {
-        let mut s = Session::default();
+        TEST_GPU.set(Some(false));
+        let mut s = with_model();
         let err = s
             .execute(
                 "cameraAi.analyze",
@@ -504,61 +522,38 @@ mod tests {
                     "observation": observation(),
                     "suggestionId": "lens-2",
                     "aiEnabled": true,
-                    "modelReady": true,
-                    "gpuAvailable": false,
-                    "licenseAccepted": true,
+                    "gpuAvailable": true,
                     "modelOutput": {"kind": "normal"}
                 }),
             )
             .unwrap_err();
-        assert!(err.to_string().contains("AIJOB_CPU_PROHIBITED"));
+        assert!(err.to_string().contains("AIJOB_CPU_PROHIBITED"), "{err}");
     }
 
     #[test]
-    fn unknown_license_needs_acceptance_and_is_not_prohibited() {
-        let mut s = Session::default();
-        let err = s
-            .execute(
-                "cameraAi.analyze",
-                json!({
-                    "capability": "camera.lens",
-                    "observation": observation(),
-                    "suggestionId": "lens-3",
-                    "aiEnabled": true,
-                    "modelReady": true,
-                    "gpuAvailable": true,
-                    "licenseUnknown": true,
-                    "licenseAccepted": false,
-                    "modelOutput": {"kind": "normal"}
-                }),
-            )
-            .unwrap_err();
-        let text = err.to_string();
-        assert!(text.contains("NeedsAcceptance"));
-        assert!(!text.contains("AIJOB_CPU_PROHIBITED"));
-        assert!(!text.to_ascii_lowercase().contains("prohibit"));
-    }
+    fn caller_flags_cannot_claim_a_model_a_gpu_or_an_acceptance() {
+        let claim = |id: &str| {
+            json!({
+                "capability": "camera.lens",
+                "observation": observation(),
+                "suggestionId": id,
+                "aiEnabled": true,
+                "modelReady": true,
+                "gpuAvailable": true,
+                "licenseAccepted": true,
+                "licenseUnknown": false,
+                "modelOutput": {"kind": "normal"}
+            })
+        };
+        TEST_GPU.set(Some(true));
+        let mut none = Session::default();
+        let err = none.execute("cameraAi.analyze", claim("c1")).unwrap_err();
+        assert!(err.to_string().contains("unavailable") || err.to_string().contains("CAMAI_UNAVAILABLE"), "{err}");
 
-    #[test]
-    fn known_license_runs_without_extra_acceptance() {
-        let mut s = Session::default();
-        let out = s
-            .execute(
-                "cameraAi.analyze",
-                json!({
-                    "capability": "camera.lens",
-                    "observation": observation(),
-                    "suggestionId": "lens-known",
-                    "aiEnabled": true,
-                    "modelReady": true,
-                    "gpuAvailable": true,
-                    "licenseUnknown": false,
-                    "licenseAccepted": false,
-                    "modelOutput": {"kind": "normal"}
-                }),
-            )
-            .unwrap();
-        assert_eq!(out["suggestion"]["path"], json!("model"));
+        let mut unaccepted = with_model();
+        let err = unaccepted.execute("cameraAi.analyze", claim("c2")).unwrap_err();
+        assert!(err.to_string().contains("NeedsAcceptance"), "{err}");
+        assert!(unaccepted.camera_ai.pending().is_empty());
     }
 
     #[test]
