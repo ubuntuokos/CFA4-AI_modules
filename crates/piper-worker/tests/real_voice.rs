@@ -119,10 +119,12 @@ fn telugu_text_to_audio() {
 }
 
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
-    let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
-        eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
+    // `CFA4_PIPER_MODELS_DIR`, else `<models root>/piper` (/opt/AI-modells/CFA4/piper)
+    let models = cfa4_testkit::model_dir_or("CFA4_PIPER_MODELS_DIR", "piper");
+    if !models.is_dir() {
+        eprintln!("SKIPPED: no Piper voices in {}", models.display());
         return;
-    };
+    }
     let dir = tempfile::tempdir().unwrap();
     let padded = text.as_bytes().to_vec();
     let text_len = padded.len();

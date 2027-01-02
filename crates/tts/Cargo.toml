@@ -32,3 +32,6 @@ required-features = ["kokoro"]
 [[example]]
 name = "narrate"
 required-features = ["kokoro"]
+
+[dev-dependencies]
+cfa4-testkit = { workspace = true }

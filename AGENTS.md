@@ -140,3 +140,7 @@ Ez a szabály a CFA4 tervezési folyamatának kötelező része: **minden felhas
 ## Repó-specifikus kiegészítés (R0.7; tulajdonosi döntés, 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1)
 
 - **R5.12** paritástesztje (`human_only`) csak a CFA4-editorban fut; itt a szabály kézi. [kézi]
+
+- **R6.4a** (tulajdonosi döntés, 2027-01-02) A tesztekhez szükséges MI-modelleket a fejlesztői munkamenet a fejlesztői gépen **egyetlen mappába**, a `/opt/AI-modells/CFA4` alá tölti le (`<gyökér>/<modell-azonosító>/`, például `whisper-tiny/`, `silero-vad/`, `kokoro/`, `piper/`, `llm/`), máshova nem: se `target/`, `$HOME`, `/tmp`, Hugging Face- vagy pip-gyorsítótár, se a repó alá. A tesztek ebből olvasnak (`cfa4_testkit::models_root()`); a gyökeret a `CFA4_MODELS_DIR` felülírhatja (CI, másik gép), egy-egy modell könyvtárát a modellenkénti változó (`CFA4_KOKORO_DIR`, `CFA4_PIPER_MODELS_DIR`, `CFA4_TEST_LLM_MODEL_DIR`). Teszt nem tölt le; modell nélkül `SKIPPED`. Modell a repóba nem kerül (R4.7, R6.4). [kézi; a tesztek a `cfa4-testkit` `models` moduljából veszik az útvonalat]
+  - Ez NEM jelenti, hogy a terméknek a felhasználó gépén is `/opt` alá kell töltenie: az alkalmazás saját modelltára a felhasználó adatkönyvtára marad (R4.7).
+  - Ez NEM jelenti, hogy a fájl útvonalát szétszórva, a tesztekbe beírva is rögzítheted: az egyetlen forrás a `cfa4-testkit` `models` modulja (`DEFAULT_MODELS_DIR`).

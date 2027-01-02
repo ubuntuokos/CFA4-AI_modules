@@ -6,6 +6,7 @@
 //!   collision-free temporary names for concurrent generators.
 //! - [`av2`]: the pinned AVM `avmdec` as the AV2 oracle and the hashed AV2 corpus manifest
 //!   (`CFA4_REQUIRE_AV2_ORACLE=1` turns its skips into failures).
+//! - [`models`]: the one folder for test AI models, `/opt/AI-modells/CFA4` (`CFA4_MODELS_DIR` overrides it).
 //! - [`golden`]: RGBA8 images, PNG I/O, image-difference metrics and golden-file checks
 //!   (`CFA4_BLESS=1` regenerates references).
 //! - [`smk`]: a writer of random Smacker (`.smk`) test files (header trees, palette updates, audio
@@ -18,12 +19,14 @@ pub mod av2;
 pub mod deadline;
 pub mod fixtures;
 pub mod golden;
+pub mod models;
 pub mod oracle;
 pub mod smk;
 pub mod wav;
 
 pub use deadline::{set_progress, with_deadline};
 pub use fixtures::{fixtures_dir, temp_path, workspace_root};
+pub use models::{DEFAULT_MODELS_DIR, MODELS_DIR_ENV, model_dir_or, models_dir, models_root};
 pub use oracle::{
     RESTRICTED_ENCODERS, available_encoders, encoders_or_skip, ffmpeg, ffmpeg_has_encoder, ffmpeg_or_skip, ffmpeg_supports_format, ffmpeg_version,
     ffmpeg_with_format_or_skip, ffprobe, ffprobe_or_skip, fixture_encoders_or_skip, missing_fixture_encoder, oracles_required, skip,
