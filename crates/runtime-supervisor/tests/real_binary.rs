@@ -37,6 +37,7 @@ fn real_service_lifecycle_auth_and_shutdown() {
         instance_id: "cfa4-real-test".into(),
         startup_timeout: Duration::from_secs(120),
         shutdown_timeout: Duration::from_secs(20),
+        gpus: None,
     };
     let mut s = start(&bin, &cfg).expect("the real service must start and report ready");
     assert!(s.origin().starts_with("http://127.0.0.1:"));

@@ -7,6 +7,7 @@ pub mod admission;
 pub mod api;
 pub mod database;
 mod gpu;
+pub mod gpus;
 pub mod hardware;
 pub mod jobs;
 pub mod local;
