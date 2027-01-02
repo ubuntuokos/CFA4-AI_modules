@@ -25,6 +25,6 @@ The crate classifies camera observations and **only suggests**. Every suggestion
 
 F1–F3 (`camera-core`, tracking, reconstruction) live in the editor repository. This crate consumes their observation JSON; it does not own Camera Entity storage.
 
-Approval records stay in the session store (`Session.camera_ai`). They are not written into the project file. The central `cfa4-approval` ledger lives in the editor repository; this crate keeps the `cfa4-approval` status names through `cfa4-ai-jobs` and does not link that editor crate (D-I).
+Suggestions stay in the session store (`Session.camera_ai`) and are not written into the project file. Every suggestion and decision is also recorded on the central `cfa4-approval` ledger (`Session.approvals`, camera plan 15.2): analysis submits a version for review, and only a person's `cameraAi.approve` / `cameraAi.reject` decides it. The ledger crate is the editor's, vendored byte-for-byte into `vendor/cfa4-editor/cfa4-approval`; this crate does not depend on it (the engine binds it). Like the store, the ledger lives as long as the session.
 
 Test: `cargo test -p cfa4-camera-ai`.
