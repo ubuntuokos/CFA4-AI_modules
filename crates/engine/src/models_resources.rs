@@ -76,8 +76,7 @@ fn resources(s: &mut Session, _: &Value) -> Result<Value> {
     let (devices, partial, errors) = probe_now();
     let d = derive(&devices);
     let stores: Vec<Value> = s
-        .prefs
-        .model_stores
+        .model_stores()
         .iter()
         .enumerate()
         .map(|(i, root)| {

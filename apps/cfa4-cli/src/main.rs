@@ -243,6 +243,8 @@ impl Backend {
             return Backend::Bridge(BridgeClient::new(addr).unwrap_or_else(|e| usage(e)));
         }
         let mut s = Session::default();
+        // a developer or test run keeps every model in one folder (`CFA4_MODELS_ROOT`)
+        s.models_root = cfa4_engine::models_root::from_env();
         // user export presets (and other per-user libraries) from the data directory
         if let Some(dir) = a.opt("--data-dir").map(std::path::PathBuf::from).or_else(cfa4_engine::autosave::default_data_dir) {
             s.export_presets.set_dir(&dir);

@@ -677,7 +677,7 @@ fn vad_model(s: &mut Session, _: &Value) -> Result<Value> {
 fn download_vad_model(s: &mut Session, _: &Value) -> Result<Value> {
     crate::models_builtin::require_acceptance(s, &vad_record()?, "speech.downloadVadModel")?;
     let m = &cfa4_speech::vad::silero::MODEL;
-    let dir = crate::transcript::models_dir().ok_or_else(|| EngineError::Other("no data directory for speech models".into()))?;
+    let dir = crate::models_root::speech_download_dir(s.models_root.as_deref())?;
     #[cfg(feature = "speech-download")]
     {
         let files = m.files.iter().map(|f| (f.name.to_string(), f.url.to_string(), f.sha256.to_string(), f.size));

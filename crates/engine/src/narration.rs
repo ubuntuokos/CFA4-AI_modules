@@ -521,7 +521,7 @@ fn render_job(s: &mut Session, p: &Value) -> Result<Value> {
 /// (`models.builtin.list` gives the record). Without an acceptance on record nothing is downloaded.
 fn download_voices(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "tts.downloadVoices";
-    let dir = crate::transcript::models_dir().ok_or_else(|| bad(cmd, "no data directory for voice models"))?;
+    let dir = crate::models_root::speech_download_dir(s.models_root.as_deref())?;
     if tts::catalog::installed(&dir) {
         return Ok(json!({"job": null, "installed": true}));
     }

@@ -35,8 +35,7 @@ fn usable<'a>(models: &'a [InstalledModel], p: &Value, name: &str, cmd: &str) ->
 /// A store of the user that holds every file of the model.
 fn store_of(s: &Session, model: &InstalledModel, cmd: &str) -> Result<(usize, StoreLocation)> {
     let index = s
-        .prefs
-        .model_stores
+        .model_stores()
         .iter()
         .position(|root| !model.files.is_empty() && model.files.iter().all(|f| f.stores.contains(root)))
         .ok_or_else(|| bad(cmd, format!("the files of `{}` are not together in one of your stores", model.id)))?;

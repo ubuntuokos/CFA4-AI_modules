@@ -230,6 +230,11 @@ pub fn attach_journal(s: &mut Session, journal: Arc<dyn ModelJournal>, saved: Sa
     for a in saved.acceptances {
         changed |= prefs.model_acceptances.restore(&a.model, &a.weight_sha256, a.scope, a.acceptance);
     }
+    if s.models_root.is_some() {
+        for root in s.model_stores() {
+            journal.store_chosen(&root);
+        }
+    }
     s.model_journal = Some(journal);
     if changed {
         s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
@@ -280,8 +285,7 @@ fn hardlinks(root: &Path) -> Option<bool> {
 
 fn list(s: &mut Session, _: &Value) -> Result<Value> {
     let rows: Vec<Value> = s
-        .prefs
-        .model_stores
+        .model_stores()
         .iter()
         .enumerate()
         .map(|(i, root)| {
@@ -363,13 +367,26 @@ fn settings(s: &mut Session, _: &Value) -> Result<Value> {
         .iter()
         .map(|a| json!({"model": a.model, "weightSha256": a.weight_sha256, "module": a.module, "approvedAt": a.approved_at}))
         .collect();
-    Ok(json!({"stores": s.prefs.model_stores, "acceptances": acceptances, "choices": choices, "runApprovals": run_approvals, "behaviours": behaviours}))
+    Ok(json!({"stores": s.model_stores(), "acceptances": acceptances, "choices": choices, "runApprovals": run_approvals, "behaviours": behaviours}))
 }
 
 fn choose(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("models.chooseStore", "`path` is required"))?;
+    // a fixed folder (`CFA4_MODELS_ROOT`) is checked before anything is created elsewhere
+    if s.models_root.is_some() {
+        let fixed = s.model_stores().into_iter().next().unwrap_or_default();
+        if Path::new(path).canonicalize().ok().as_deref() != Some(Path::new(&fixed)) {
+            return Err(bad("models.chooseStore", format!("{} fixes the model store of this run", crate::models_root::ENV)));
+        }
+    }
     let loc = StoreLocation::choose(Path::new(path), u64_p(p, "neededBytes").unwrap_or(0)).map_err(|e| model_err("models.chooseStore", e))?;
     let root = loc.root().to_string_lossy().to_string();
+    if s.models_root.is_some() {
+        if let Some(j) = &s.model_journal {
+            j.store_chosen(&root);
+        }
+        return Ok(json!({"index": 0, "root": root, "hardlinks": cfa4_ai_models::view::can_link(&loc)}));
+    }
     let index = match s.prefs.model_stores.iter().position(|r| *r == root) {
         Some(i) => i,
         None => {
@@ -391,7 +408,8 @@ pub(crate) fn index_p(p: &Value, key: &str, cmd: &str) -> Result<usize> {
 
 /// The store at a saved slot, re-checked now; an unmounted root is refused, not removed.
 pub(crate) fn open_store(s: &Session, index: usize, cmd: &str) -> Result<StoreLocation> {
-    let root = s.prefs.model_stores.get(index).ok_or_else(|| bad(cmd, "no such store: the user must choose one first"))?;
+    let stores = s.model_stores();
+    let root = stores.get(index).ok_or_else(|| bad(cmd, "no such store: the user must choose one first"))?;
     StoreLocation::choose(Path::new(root), 0).map_err(|e| model_err(cmd, format!("store `{root}` is unavailable: {e}")))
 }
 

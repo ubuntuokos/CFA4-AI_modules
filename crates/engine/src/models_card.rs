@@ -31,7 +31,7 @@ fn is_safetensors(file: &InstalledFile) -> bool {
 fn open_file(s: &Session, file: &InstalledFile) -> Option<(File, u64)> {
     let hash = Sha256Hex::parse(&file.sha256).ok()?;
     file.stores.iter().find_map(|root| {
-        let index = s.prefs.model_stores.iter().position(|r| r == root)?;
+        let index = s.model_stores().iter().position(|r| r == root)?;
         let opened = File::open(open_store(s, index, C).ok()?.store_path(&hash)).ok()?;
         let len = opened.metadata().ok()?.len();
         Some((opened, len))

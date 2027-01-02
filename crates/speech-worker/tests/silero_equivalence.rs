@@ -15,7 +15,7 @@ use cfa4_speech::{SAMPLE_RATE, SpeechError, Transcriber, seconds_tick};
 use cfa4_speech_worker::serve;
 
 fn models_dir() -> Option<PathBuf> {
-    let mut roots: Vec<PathBuf> = vec![cfa4_speech::models::dev_models_root()];
+    let mut roots: Vec<PathBuf> = vec![cfa4_speech::models::dev_models_root(), cfa4_speech::models::dev_models_root().join("speech")];
     roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/models"));
     roots.into_iter().find(|r| silero::installed(r))
 }
