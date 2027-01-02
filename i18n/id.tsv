@@ -5561,3 +5561,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Note (required)	Catatan (wajib)
 	Review…	Tinjau…
 	Where does it come from? (optional)	Dari mana asalnya? (opsional)
+	Skill draft	Draf skill
+	Allowed tools (comma separated)	Alat yang diizinkan (dipisahkan koma)
+	Add file…	Tambah berkas…
+	Remove file	Hapus berkas
+	There are hidden or direction-changing characters in the text.	Ada karakter tersembunyi atau pengubah arah di dalam teks.
+	Remove them	Hapus
+	Discard draft	Buang draf
+	Save as skill	Simpan sebagai skill
+	Close (keep draft)	Tutup (draf disimpan)
+	File name inside the skill, for example references/notes.md:	Nama berkas di dalam skill, misalnya references/notes.md:
+	This file name cannot be used.	Nama berkas ini tidak dapat dipakai.
+	Give a name and a description.	Isi nama dan deskripsi.
+	Discard this draft? This cannot be undone.	Buang draf ini? Tindakan ini tidak dapat dibatalkan.
+	This source is quarantined or blocked. The draft is checked again from the start.	Sumber ini dikarantina atau diblokir. Draf diperiksa lagi dari awal.
+	Remove this file from the draft?	Hapus berkas ini dari draf?
+	New skill…	Skill baru…
+	Modify…	Ubah…
+	Merge…	Gabungkan…
+	Drafts…	Draf…
+	Continue a draft:	Lanjutkan draf:
+	There are no drafts.	Tidak ada draf.
+	The draft is kept: press Drafts to continue.	Draf disimpan: tekan Draf untuk melanjutkan.
+	Draft Skill	Buat draf skill
+	List Skill Drafts	Daftar draf skill

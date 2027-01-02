@@ -5560,3 +5560,27 @@ export.summary	Medium	Media
 	Note (required)	Nota (obligatoria)
 	Review…	Revisar…
 	Where does it come from? (optional)	¿De dónde procede? (opcional)
+	Skill draft	Borrador de habilidad
+	Allowed tools (comma separated)	Herramientas permitidas (separadas por comas)
+	Add file…	Añadir archivo…
+	Remove file	Quitar archivo
+	There are hidden or direction-changing characters in the text.	El texto contiene caracteres ocultos o que cambian la dirección.
+	Remove them	Quitarlos
+	Discard draft	Descartar borrador
+	Save as skill	Guardar como habilidad
+	Close (keep draft)	Cerrar (conservar borrador)
+	File name inside the skill, for example references/notes.md:	Nombre del archivo dentro de la habilidad, por ejemplo references/notes.md:
+	This file name cannot be used.	Este nombre de archivo no se puede usar.
+	Give a name and a description.	Indique un nombre y una descripción.
+	Discard this draft? This cannot be undone.	¿Descartar este borrador? No se puede deshacer.
+	This source is quarantined or blocked. The draft is checked again from the start.	Este origen está en cuarentena o bloqueado. El borrador se comprueba de nuevo desde el principio.
+	Remove this file from the draft?	¿Quitar este archivo del borrador?
+	New skill…	Nueva habilidad…
+	Modify…	Modificar…
+	Merge…	Combinar…
+	Drafts…	Borradores…
+	Continue a draft:	Continuar un borrador:
+	There are no drafts.	No hay borradores.
+	The draft is kept: press Drafts to continue.	El borrador se conserva: pulse Borradores para continuar.
+	Draft Skill	Crear borrador de habilidad
+	List Skill Drafts	Listar borradores de habilidades

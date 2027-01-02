@@ -5553,3 +5553,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstranjen i
 	Note (required)	Opomba (obvezna)
 	Review…	Preglej…
 	Where does it come from? (optional)	Od kod prihaja? (neobvezno)
+	Skill draft	Osnutek veščine
+	Allowed tools (comma separated)	Dovoljena orodja (ločena z vejico)
+	Add file…	Dodaj datoteko…
+	Remove file	Odstrani datoteko
+	There are hidden or direction-changing characters in the text.	V besedilu so skriti znaki ali znaki, ki spreminjajo smer.
+	Remove them	Odstrani jih
+	Discard draft	Zavrzi osnutek
+	Save as skill	Shrani kot veščino
+	Close (keep draft)	Zapri (obdrži osnutek)
+	File name inside the skill, for example references/notes.md:	Ime datoteke znotraj veščine, na primer references/notes.md:
+	This file name cannot be used.	Tega imena datoteke ni mogoče uporabiti.
+	Give a name and a description.	Vnesite ime in opis.
+	Discard this draft? This cannot be undone.	Želite zavreči ta osnutek? Tega ni mogoče razveljaviti.
+	This source is quarantined or blocked. The draft is checked again from the start.	Ta vir je v karanteni ali blokiran. Osnutek se preveri od začetka.
+	Remove this file from the draft?	Želite odstraniti to datoteko iz osnutka?
+	New skill…	Nova veščina…
+	Modify…	Spremeni…
+	Merge…	Združi…
+	Drafts…	Osnutki…
+	Continue a draft:	Nadaljuj osnutek:
+	There are no drafts.	Ni osnutkov.
+	The draft is kept: press Drafts to continue.	Osnutek je shranjen: za nadaljevanje pritisnite »Osnutki«.
+	Draft Skill	Ustvari osnutek veščine
+	List Skill Drafts	Seznam osnutkov veščin

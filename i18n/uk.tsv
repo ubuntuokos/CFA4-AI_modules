@@ -5536,3 +5536,27 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Note (required)	Примітка (обов’язково)
 	Review…	Переглянути…
 	Where does it come from? (optional)	Звідки вона? (необов’язково)
+	Skill draft	Чернетка навички
+	Allowed tools (comma separated)	Дозволені інструменти (через кому)
+	Add file…	Додати файл…
+	Remove file	Вилучити файл
+	There are hidden or direction-changing characters in the text.	У тексті є приховані символи або символи зміни напрямку.
+	Remove them	Вилучити їх
+	Discard draft	Відкинути чернетку
+	Save as skill	Зберегти як навичку
+	Close (keep draft)	Закрити (чернетка збережеться)
+	File name inside the skill, for example references/notes.md:	Назва файлу в навичці, наприклад references/notes.md:
+	This file name cannot be used.	Цю назву файлу не можна використати.
+	Give a name and a description.	Вкажіть назву та опис.
+	Discard this draft? This cannot be undone.	Відкинути цю чернетку? Це незворотно.
+	This source is quarantined or blocked. The draft is checked again from the start.	Це джерело в карантині або заблоковане. Чернетка перевіряється спочатку.
+	Remove this file from the draft?	Вилучити цей файл із чернетки?
+	New skill…	Нова навичка…
+	Modify…	Змінити…
+	Merge…	Об’єднати…
+	Drafts…	Чернетки…
+	Continue a draft:	Продовжити чернетку:
+	There are no drafts.	Чернеток немає.
+	The draft is kept: press Drafts to continue.	Чернетку збережено: натисніть «Чернетки», щоб продовжити.
+	Draft Skill	Створити чернетку навички
+	List Skill Drafts	Список чернеток навичок

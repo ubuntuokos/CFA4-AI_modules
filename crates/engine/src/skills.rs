@@ -1,6 +1,6 @@
 //! Agent skills as engine commands (SKILLEVALUATOR P1; P-terv 4. pont, P-Q1/P-Q3).
 //!
-//! Sixteen `skill.*` commands (the two `skill.harness.*` ones are P4b). `skill.list`, `skill.report` and `skill.state` read the file registry directly
+//! Eighteen `skill.*` commands (the two `skill.harness.*` ones are P4b). `skill.list`, `skill.report` and `skill.state` read the file registry directly
 //! (`cfa4-skills`), so they work without Python; the rest call the `cfa4_devtools.skillqa` entry
 //! point through the bounded runner. The policy and the gate logic live in the Python entry point
 //! only; the audit event of every changing verb is written there and fails closed
@@ -23,6 +23,7 @@ const MAX_TEXT: usize = 2000;
 const MAX_INSTALL_ROWS: usize = 200;
 const VERDICTS: [&str; 3] = ["APPROVE", "CAUTION", "REJECT"];
 const MAX_ACKNOWLEDGED: usize = 200;
+const MAX_SOURCES: usize = 20;
 
 fn fail(e: &SkillsError) -> EngineError {
     EngineError::Other(e.to_string())
@@ -75,6 +76,34 @@ fn import(_: &mut Session, p: &Value) -> Result<Value> {
         args.extend(a(&["--origin", o]));
     }
     call(args)
+}
+
+/// A draft outside the registry: a new skill, a copy of one or a merge of several (plan 18.3), or an earlier
+/// draft opened again. The entry point chooses the folder; no caller gives a path.
+fn draft(_: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "skill.draft";
+    let mut args = vec!["draft".to_string()];
+    match (p.get("draft"), p.get("from")) {
+        (Some(_), Some(_)) => return Err(bad(CMD, "draft or from, not both")),
+        (Some(_), None) => {
+            let ident = text(CMD, p, "draft", true)?.unwrap_or_default();
+            args.push(format!("--draft={ident}"));
+        }
+        (None, Some(Value::Array(items))) if items.len() <= MAX_SOURCES => {
+            for item in items {
+                let id = skill_id(CMD, &json!({ "id": item }))?;
+                args.extend(a(&["--from", &id]));
+            }
+        }
+        (None, None | Some(Value::Null)) => {}
+        _ => return Err(bad(CMD, format!("from: a list of at most {MAX_SOURCES} skill ids"))),
+    }
+    call(args)
+}
+
+/// Read only: the drafts that were not saved yet.
+fn drafts(_: &mut Session, _: &Value) -> Result<Value> {
+    call(a(&["drafts"]))
 }
 
 fn validate(_: &mut Session, p: &Value) -> Result<Value> {
@@ -300,6 +329,8 @@ fn query(id: &'static str, label: &'static str, params: &'static str, run: crate
 pub(crate) fn commands() -> Vec<CommandSpec> {
     vec![
         query("skill.import", "Import Skill…", r#"{"path":str,"origin":str?}"#, import),
+        query("skill.draft", "Draft Skill", r#"{"from":[str]?,"draft":str?}"#, draft),
+        query("skill.drafts", "List Skill Drafts", "{}", drafts),
         query("skill.validate", "Validate Skill", r#"{"id":str,"mode":"quick|full|security|compat|revalidate"?}"#, validate),
         query("skill.scan", "Scan Skill for Security Issues", r#"{"id":str}"#, scan),
         query("skill.gate", "Evaluate Skill Gate", r#"{"id":str}"#, gate),
@@ -337,13 +368,13 @@ mod tests {
     }
 
     #[test]
-    fn sixteen_commands_with_unique_ids() {
+    fn eighteen_commands_with_unique_ids() {
         let c = commands();
-        assert_eq!(c.len(), 16);
+        assert_eq!(c.len(), 18);
         let mut ids: Vec<_> = c.iter().map(|s| s.id).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 16);
+        assert_eq!(ids.len(), 18);
         assert!(c.iter().all(|s| s.id.starts_with("skill.") && !s.journal && s.menu.is_empty()));
     }
 
@@ -382,6 +413,9 @@ mod tests {
         assert!(code_of(&delete(&mut s, &json!({"id": "../x", "confirm": true})).unwrap_err()).contains("SKILL_INVALID_ID"));
         assert!(code_of(&quarantine(&mut s, &json!({"id": "../x", "reason": "r"})).unwrap_err()).contains("SKILL_INVALID_ID"));
         assert!(report(&mut s, &json!({"id": "x"})).is_err());
+        for wrong in [json!({"from": "x"}), json!({"from": ["../x"]}), json!({"draft": 3}), json!({"draft": "a", "from": []})] {
+            assert!(draft(&mut s, &wrong).is_err(), "{wrong}");
+        }
         assert!(validate(&mut s, &json!({"id": "deadbeef", "mode": "weird"})).is_err());
     }
 

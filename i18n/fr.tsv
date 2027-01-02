@@ -5558,3 +5558,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} supprimé de
 	Note (required)	Note (obligatoire)
 	Review…	Réviser…
 	Where does it come from? (optional)	D’où vient-elle ? (facultatif)
+	Skill draft	Brouillon de compétence
+	Allowed tools (comma separated)	Outils autorisés (séparés par des virgules)
+	Add file…	Ajouter un fichier…
+	Remove file	Retirer le fichier
+	There are hidden or direction-changing characters in the text.	Le texte contient des caractères cachés ou changeant le sens d’écriture.
+	Remove them	Les retirer
+	Discard draft	Abandonner le brouillon
+	Save as skill	Enregistrer comme compétence
+	Close (keep draft)	Fermer (garder le brouillon)
+	File name inside the skill, for example references/notes.md:	Nom du fichier dans la compétence, par exemple references/notes.md :
+	This file name cannot be used.	Ce nom de fichier ne peut pas être utilisé.
+	Give a name and a description.	Indiquez un nom et une description.
+	Discard this draft? This cannot be undone.	Abandonner ce brouillon ? C’est irréversible.
+	This source is quarantined or blocked. The draft is checked again from the start.	Cette source est en quarantaine ou bloquée. Le brouillon est revérifié depuis le début.
+	Remove this file from the draft?	Retirer ce fichier du brouillon ?
+	New skill…	Nouvelle compétence…
+	Modify…	Modifier…
+	Merge…	Fusionner…
+	Drafts…	Brouillons…
+	Continue a draft:	Reprendre un brouillon :
+	There are no drafts.	Il n’y a aucun brouillon.
+	The draft is kept: press Drafts to continue.	Le brouillon est conservé : appuyez sur Brouillons pour continuer.
+	Draft Skill	Créer un brouillon de compétence
+	List Skill Drafts	Lister les brouillons de compétences

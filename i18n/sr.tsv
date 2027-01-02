@@ -5550,3 +5550,27 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} укл�
 	Note (required)	Напомена (обавезна)
 	Review…	Прегледај…
 	Where does it come from? (optional)	Одакле долази? (опционо)
+	Skill draft	Нацрт вештине
+	Allowed tools (comma separated)	Дозвољени алати (одвојени зарезом)
+	Add file…	Додај датотеку…
+	Remove file	Уклони датотеку
+	There are hidden or direction-changing characters in the text.	У тексту постоје скривени знакови или знакови који мењају смер.
+	Remove them	Уклони их
+	Discard draft	Одбаци нацрт
+	Save as skill	Сачувај као вештину
+	Close (keep draft)	Затвори (задржи нацрт)
+	File name inside the skill, for example references/notes.md:	Назив датотеке унутар вештине, на пример references/notes.md:
+	This file name cannot be used.	Овај назив датотеке не може да се користи.
+	Give a name and a description.	Унесите назив и опис.
+	Discard this draft? This cannot be undone.	Одбацити овај нацрт? Ово се не може опозвати.
+	This source is quarantined or blocked. The draft is checked again from the start.	Овај извор је у карантину или блокиран. Нацрт се проверава испочетка.
+	Remove this file from the draft?	Уклонити ову датотеку из нацрта?
+	New skill…	Нова вештина…
+	Modify…	Измени…
+	Merge…	Споји…
+	Drafts…	Нацрти…
+	Continue a draft:	Настави нацрт:
+	There are no drafts.	Нема нацрта.
+	The draft is kept: press Drafts to continue.	Нацрт је задржан: за наставак притисните „Нацрти“.
+	Draft Skill	Направи нацрт вештине
+	List Skill Drafts	Списак нацрта вештина

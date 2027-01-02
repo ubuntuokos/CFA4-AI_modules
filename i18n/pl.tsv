@@ -5550,3 +5550,27 @@ skills.install	Removed the skill {name} from {target}.	Usunięto skill {name} z 
 	Note (required)	Uwaga (wymagana)
 	Review…	Przejrzyj…
 	Where does it come from? (optional)	Skąd pochodzi? (opcjonalnie)
+	Skill draft	Szkic umiejętności
+	Allowed tools (comma separated)	Dozwolone narzędzia (oddzielone przecinkami)
+	Add file…	Dodaj plik…
+	Remove file	Usuń plik
+	There are hidden or direction-changing characters in the text.	W tekście są ukryte znaki lub znaki zmieniające kierunek.
+	Remove them	Usuń je
+	Discard draft	Odrzuć szkic
+	Save as skill	Zapisz jako umiejętność
+	Close (keep draft)	Zamknij (zachowaj szkic)
+	File name inside the skill, for example references/notes.md:	Nazwa pliku w umiejętności, na przykład references/notes.md:
+	This file name cannot be used.	Nie można użyć tej nazwy pliku.
+	Give a name and a description.	Podaj nazwę i opis.
+	Discard this draft? This cannot be undone.	Odrzucić ten szkic? Tego nie można cofnąć.
+	This source is quarantined or blocked. The draft is checked again from the start.	To źródło jest w kwarantannie lub zablokowane. Szkic jest sprawdzany od początku.
+	Remove this file from the draft?	Usunąć ten plik ze szkicu?
+	New skill…	Nowa umiejętność…
+	Modify…	Zmień…
+	Merge…	Scal…
+	Drafts…	Szkice…
+	Continue a draft:	Kontynuuj szkic:
+	There are no drafts.	Nie ma szkiców.
+	The draft is kept: press Drafts to continue.	Szkic zachowano: naciśnij „Szkice”, aby kontynuować.
+	Draft Skill	Utwórz szkic umiejętności
+	List Skill Drafts	Lista szkiców umiejętności

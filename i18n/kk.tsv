@@ -5552,3 +5552,27 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Note (required)	Ескертпе (міндетті)
 	Review…	Шолу…
 	Where does it come from? (optional)	Ол қайдан алынды? (міндетті емес)
+	Skill draft	Дағды жобасы
+	Allowed tools (comma separated)	Рұқсат етілген құралдар (үтірмен бөлінген)
+	Add file…	Файл қосу…
+	Remove file	Файлды алып тастау
+	There are hidden or direction-changing characters in the text.	Мәтінде жасырын немесе бағытты өзгертетін таңбалар бар.
+	Remove them	Оларды жою
+	Discard draft	Жобадан бас тарту
+	Save as skill	Дағды ретінде сақтау
+	Close (keep draft)	Жабу (жоба сақталады)
+	File name inside the skill, for example references/notes.md:	Дағды ішіндегі файл атауы, мысалы references/notes.md:
+	This file name cannot be used.	Бұл файл атауын қолдануға болмайды.
+	Give a name and a description.	Атауы мен сипаттамасын енгізіңіз.
+	Discard this draft? This cannot be undone.	Бұл жобадан бас тартасыз ба? Мұны қайтару мүмкін емес.
+	This source is quarantined or blocked. The draft is checked again from the start.	Бұл дереккөз карантинде немесе бұғатталған. Жоба басынан тексеріледі.
+	Remove this file from the draft?	Бұл файлды жобадан алып тастайсыз ба?
+	New skill…	Жаңа дағды…
+	Modify…	Өзгерту…
+	Merge…	Біріктіру…
+	Drafts…	Жобалар…
+	Continue a draft:	Жобаны жалғастыру:
+	There are no drafts.	Жобалар жоқ.
+	The draft is kept: press Drafts to continue.	Жоба сақталды: жалғастыру үшін «Жобалар» түймесін басыңыз.
+	Draft Skill	Дағды жобасын жасау
+	List Skill Drafts	Дағды жобаларының тізімі
