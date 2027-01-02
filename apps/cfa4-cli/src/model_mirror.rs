@@ -10,7 +10,9 @@ use std::time::Duration;
 
 use cfa4_ai_models::{Acceptance, Behaviour, BehaviourLabel, ClaimSource, ModelId, ModelRecord, ModelState, Scope};
 use cfa4_ai_store::{AiStore, Artifact, ModelLicense, NewModel};
-use cfa4_engine::models::{FileDetail, InstalledFile, InstalledModel, ModelCheck, ModelEventRow, ModelJournal, ModelLink, SavedAcceptance, SavedModels};
+use cfa4_engine::models::{
+    FileDetail, InstalledFile, InstalledModel, ModelCheck, ModelDetails, ModelEventRow, ModelJournal, ModelLink, SavedAcceptance, SavedModels,
+};
 use cfa4_engine::models_behaviour::SavedBehaviour;
 use cfa4_store::{Store, StoreConfig};
 
@@ -19,6 +21,7 @@ const WAIT: Duration = Duration::from_secs(10);
 
 enum Change {
     Labelled(String, String, BehaviourLabel),
+    Details(String, Sender<Result<ModelDetails, String>>),
     Store(String),
     Accepted(SavedAcceptance),
     Imported(Box<ModelRecord>, String, Vec<FileDetail>),
@@ -224,6 +227,9 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
         Change::AdaptersOf(key, answer) => {
             let _ = answer.send(ai.adapters_of(&key).await.map_err(|e| e.to_string()));
         }
+        Change::Details(key, answer) => {
+            let _ = answer.send(model_details(ai, &key).await);
+        }
         Change::List(answer) => {
             let _ = answer.send(list_models(ai).await);
         }
@@ -253,6 +259,17 @@ async fn models_for_capability(ai: &AiStore, capability: &str) -> Result<Vec<Ins
         .filter(|m| m.state != "removed")
         .map(|m| InstalledModel { id: m.key, family: m.family, revision: m.revision, state: m.state, files: Vec::new() })
         .collect())
+}
+
+async fn model_details(ai: &AiStore, key: &str) -> Result<ModelDetails, String> {
+    let models = ai.models().await.map_err(|e| e.to_string())?;
+    let m = models.into_iter().map(|m| m.model).find(|m| m.key == key && m.state != "removed").ok_or("no such model")?;
+    let files = m
+        .artifacts
+        .into_iter()
+        .map(|a| FileDetail { file_name: a.file_name, shard_no: a.shard_no.and_then(|n| u32::try_from(n).ok()), inspection: a.inspection })
+        .collect();
+    Ok(ModelDetails { source_url: m.source_url, files })
 }
 
 async fn list_models(ai: &AiStore) -> Result<Vec<InstalledModel>, String> {
@@ -391,6 +408,12 @@ impl ModelJournal for ModelMirror {
         let (answer_tx, answer_rx) = channel();
         let (reply_tx, _reply_rx) = channel();
         self.tx.send((Change::List(answer_tx), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
+        answer_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
+    }
+    fn details(&self, key: &str) -> Result<ModelDetails, String> {
+        let (answer_tx, answer_rx) = channel();
+        let (reply_tx, _reply_rx) = channel();
+        self.tx.send((Change::Details(key.to_owned(), answer_tx), reply_tx)).map_err(|_| "the database writer is gone".to_owned())?;
         answer_rx.recv_timeout(WAIT).map_err(|_| "the database did not answer in time".to_owned())?
     }
     fn events(&self, key: &str) -> Result<Vec<ModelEventRow>, String> {

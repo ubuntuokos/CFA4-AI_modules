@@ -5489,3 +5489,42 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Allow it to run	Разрешаване на изпълнението
 	Downloading the model…	Изтегляне на модела…
 	Downloading the model… {percent}%	Изтегляне на модела… {percent}%
+	Storyboard…	Сториборд…
+	Storyboard	Сториборд
+	Lens	Обектив
+	Movement	Движение на камерата
+	Picture	Изображение
+	Add shot	Добавяне на кадър
+	Add frame	Добавяне на картина
+	Extreme close-up	Свръхедър план
+	Close-up	Едър план
+	Medium close-up	Средно едър план
+	Medium shot	Среден план
+	Medium long shot	Средно общ план
+	Long shot	Общ план
+	Extreme long shot	Свръхобщ план
+	Static	Статичен
+	Dolly in	Приближаване с количка
+	Dolly out	Отдалечаване с количка
+	Truck	Странично движение
+	Crane	Кран
+	Handheld	От ръка
+	Characters	Персонажи
+	Move up	Преместване нагоре
+	Move down	Преместване надолу
+	No known problem found	Не са открити известни проблеми
+	Suspicious	Подозрително
+	Damaged or unreadable	Повредено или нечетимо
+	Malicious	Злонамерено
+	Verdict: {verdict}	Заключение: {verdict}
+	Tensors: {count}	Тензори: {count}
+	Parameters: {count}	Параметри: {count}
+	Data types: {types}	Типове данни: {types}
+	Files: {count}	Файлове: {count}
+	Data sheet: {model}	Информационен лист: {model}
+	Search tensors…	Търсене на тензори…
+	Show tensors	Показване на тензорите
+	{shown} of {count} tensors shown	Показани са {shown} от {count} тензора
+	Not readable: {names}	Не се чете: {names}
+	Data sheet…	Информационен лист…
+	No hard links here: a model of several files cannot be installed in this store.	Тук няма твърди връзки: модел от няколко файла не може да се инсталира в това хранилище.

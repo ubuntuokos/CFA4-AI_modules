@@ -30,6 +30,7 @@ def stop(*_):
     open(os.path.join(os.environ['HOME'], 'stopped'), 'w').write('term')
     os._exit(0)
 signal.signal(signal.SIGTERM, stop)
+polls = 0
 class H(BaseHTTPRequestHandler):
     def reply(self, code, value):
         body = json.dumps(value).encode()
@@ -39,7 +40,11 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def do_GET(self):
         if self.path == '/health':
-            return self.reply(503 if mode == 'never-healthy' else 200, {'status': 'ok', 'key_sent': 'Authorization' in self.headers})
+            # like the real service: 200 while the model still loads
+            global polls
+            polls += 1
+            loading = mode == 'never-loaded' or polls < 3
+            return self.reply(503 if mode == 'never-healthy' else 200, {'loaded': not loading, 'loading': loading, 'key_sent': 'Authorization' in self.headers})
         if self.headers.get('Authorization') != 'Bearer ' + key:
             return self.reply(401, {})
         self.reply(200, {'object': 'list', 'data': [{'id': 'm'}]})
@@ -144,7 +149,7 @@ fn a_crash_is_reported_as_one() {
 #[test]
 fn a_start_that_never_gets_ready_ends_and_leaves_no_key() {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    for mode in ["silent", "never-healthy"] {
+    for mode in ["silent", "never-healthy", "never-loaded"] {
         let (root, mut config) = setup(mode, mode);
         config.startup_timeout = Duration::from_millis(1500);
         let error = Amperite::start(&config, &AtomicBool::new(false)).err().unwrap();

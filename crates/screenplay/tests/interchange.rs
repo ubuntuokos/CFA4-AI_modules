@@ -435,3 +435,14 @@ fn a_changed_heading_in_filmdsl_is_a_reported_loss() {
     let film = filmdsl::from_str(&text).unwrap();
     assert!(matches!(filmdsl::import(&doc, &film, &entities(), false), Err(Error::Fidelity { .. })));
 }
+
+#[test]
+fn a_shot_refers_to_story_entities_by_their_own_ids() {
+    let (doc, _) = fountain::import("INT. KONYHA - NAP\n\nÁll.\n", Profile::default(), false).unwrap();
+    let scene = doc.scenes[0].id.clone();
+    let shot = |id: &str| Shot { characters: vec![id.to_owned()], location: "L:KONYHA".into(), ..Shot::default() };
+    assert!(shots::set_shots(&doc, &scene, vec![shot("C:NAGY ÉVA")]).is_ok());
+    for bad in ["", "C:\u{7}", &"É".repeat(81)] {
+        assert!(shots::set_shots(&doc, &scene, vec![shot(bad)]).is_err(), "{bad}");
+    }
+}

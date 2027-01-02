@@ -5497,3 +5497,42 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Allow it to run	Izinkan berjalan
 	Downloading the model…	Mengunduh model…
 	Downloading the model… {percent}%	Mengunduh model… {percent}%
+	Storyboard…	Papan cerita…
+	Storyboard	Papan cerita
+	Lens	Lensa
+	Movement	Gerakan kamera
+	Picture	Gambar
+	Add shot	Tambah shot
+	Add frame	Tambah bingkai
+	Extreme close-up	Close-up ekstrem
+	Close-up	Close-up
+	Medium close-up	Close-up sedang
+	Medium shot	Shot medium
+	Medium long shot	Shot medium jauh
+	Long shot	Shot jauh
+	Extreme long shot	Shot sangat jauh
+	Static	Statis
+	Dolly in	Dolly maju
+	Dolly out	Dolly mundur
+	Truck	Dolly samping
+	Crane	Crane
+	Handheld	Genggam
+	Characters	Karakter
+	Move up	Pindah ke atas
+	Move down	Pindah ke bawah
+	No known problem found	Tidak ditemukan masalah yang dikenal
+	Suspicious	Mencurigakan
+	Damaged or unreadable	Rusak atau tidak terbaca
+	Malicious	Berbahaya
+	Verdict: {verdict}	Hasil: {verdict}
+	Tensors: {count}	Tensor: {count}
+	Parameters: {count}	Parameter: {count}
+	Data types: {types}	Tipe data: {types}
+	Files: {count}	Berkas: {count}
+	Data sheet: {model}	Lembar data: {model}
+	Search tensors…	Cari tensor…
+	Show tensors	Tampilkan tensor
+	{shown} of {count} tensors shown	{shown} dari {count} tensor ditampilkan
+	Not readable: {names}	Tidak terbaca: {names}
+	Data sheet…	Lembar data…
+	No hard links here: a model of several files cannot be installed in this store.	Tidak ada hard link di sini: model berisi beberapa berkas tidak dapat dipasang di penyimpanan ini.

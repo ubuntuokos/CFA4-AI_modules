@@ -5489,3 +5489,42 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} rimossa da {
 	Allow it to run	Consenti l’esecuzione
 	Downloading the model…	Download del modello…
 	Downloading the model… {percent}%	Download del modello… {percent}%
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Obiettivo
+	Movement	Movimento di macchina
+	Picture	Immagine
+	Add shot	Aggiungi inquadratura
+	Add frame	Aggiungi vignetta
+	Extreme close-up	Particolare
+	Close-up	Primo piano
+	Medium close-up	Mezzo primo piano
+	Medium shot	Mezza figura
+	Medium long shot	Piano americano
+	Long shot	Campo lungo
+	Extreme long shot	Campo lunghissimo
+	Static	Fisso
+	Dolly in	Carrello avanti
+	Dolly out	Carrello indietro
+	Truck	Carrello laterale
+	Crane	Gru
+	Handheld	A mano
+	Characters	Personaggi
+	Move up	Sposta su
+	Move down	Sposta giù
+	No known problem found	Nessun problema noto trovato
+	Suspicious	Sospetto
+	Damaged or unreadable	Danneggiato o illeggibile
+	Malicious	Dannoso
+	Verdict: {verdict}	Esito: {verdict}
+	Tensors: {count}	Tensori: {count}
+	Parameters: {count}	Parametri: {count}
+	Data types: {types}	Tipi di dati: {types}
+	Files: {count}	File: {count}
+	Data sheet: {model}	Scheda: {model}
+	Search tensors…	Cerca tensori…
+	Show tensors	Mostra tensori
+	{shown} of {count} tensors shown	{shown} tensori mostrati su {count}
+	Not readable: {names}	Non leggibile: {names}
+	Data sheet…	Scheda…
+	No hard links here: a model of several files cannot be installed in this store.	Qui non ci sono collegamenti fisici: un modello di più file non può essere installato in questo archivio.

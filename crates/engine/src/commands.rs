@@ -4158,6 +4158,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::camera_ai::commands());
     v.extend(crate::models_catalog::commands());
     v.extend(crate::models_resources::commands());
+    v.extend(crate::ai_comfy::commands());
     v.extend(crate::models_route::commands());
     v.extend(crate::models_license::commands());
     v.extend(crate::models_builtin::commands());

@@ -5486,3 +5486,42 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Allow it to run	Uitvoeren toestaan
 	Downloading the model…	Model downloaden…
 	Downloading the model… {percent}%	Model downloaden… {percent}%
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Lens
+	Movement	Camerabeweging
+	Picture	Afbeelding
+	Add shot	Shot toevoegen
+	Add frame	Kader toevoegen
+	Extreme close-up	Extreme close-up
+	Close-up	Close-up
+	Medium close-up	Medium close-up
+	Medium shot	Medium shot
+	Medium long shot	Medium long shot
+	Long shot	Totaalshot
+	Extreme long shot	Extreem totaalshot
+	Static	Statisch
+	Dolly in	Inrijder
+	Dolly out	Uitrijder
+	Truck	Zijwaartse rijder
+	Crane	Kraan
+	Handheld	Uit de hand
+	Characters	Personages
+	Move up	Omhoog
+	Move down	Omlaag
+	No known problem found	Geen bekend probleem gevonden
+	Suspicious	Verdacht
+	Damaged or unreadable	Beschadigd of onleesbaar
+	Malicious	Kwaadaardig
+	Verdict: {verdict}	Oordeel: {verdict}
+	Tensors: {count}	Tensoren: {count}
+	Parameters: {count}	Parameters: {count}
+	Data types: {types}	Gegevenstypen: {types}
+	Files: {count}	Bestanden: {count}
+	Data sheet: {model}	Gegevensblad: {model}
+	Search tensors…	Tensoren zoeken…
+	Show tensors	Tensoren tonen
+	{shown} of {count} tensors shown	{shown} van {count} tensoren getoond
+	Not readable: {names}	Niet leesbaar: {names}
+	Data sheet…	Gegevensblad…
+	No hard links here: a model of several files cannot be installed in this store.	Hier zijn geen harde koppelingen: een model van meerdere bestanden kan niet in deze opslag worden geïnstalleerd.

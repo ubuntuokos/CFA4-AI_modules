@@ -275,7 +275,7 @@ fn layout(walk: &Walk, data_len: u64, report: &mut SafetensorsReport) -> Result<
     Ok(())
 }
 
-fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut SafetensorsReport, names: &mut TensorShapes) -> io::Result<Option<Stop>> {
+fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut SafetensorsReport, names: &mut Vec<TensorInfo>) -> io::Result<Option<Stop>> {
     let mut len = [0u8; 8];
     if file_len < 8 {
         return Ok(Some(stop(Verdict::Incomplete, "st.truncated", "shorter than the 8-byte header length")));
@@ -308,7 +308,7 @@ fn run(mut reader: impl Read, file_len: u64, limits: Limits, report: &mut Safete
     // The official reader has the last word on what the format is.
     match serde_json::from_slice::<Metadata>(&header) {
         Ok(m) if m.data_len() as u64 == data_len => {
-            *names = walk.tensors.into_iter().map(|(name, t)| (name, t.shape)).collect();
+            *names = walk.tensors.into_iter().map(|(name, t)| TensorInfo { name, dtype: format!("{:?}", t.dtype), shape: t.shape }).collect();
             Ok(walk.code.then(|| stop(Verdict::Suspicious, "st.metadata_code", "`__metadata__` names code to run or holds Python source")))
         }
         Ok(_) => Ok(Some(stop(Verdict::Error, "st.trailing", "the tensors do not cover the data area"))),
@@ -333,6 +333,22 @@ pub type TensorShapes = Vec<(String, Vec<u64>)>;
 
 /// [`inspect_tensors`] with the shapes, for the check of an adapter against its base model.
 pub fn inspect_shapes(reader: impl Read, file_len: u64, limits: Limits) -> Result<(SafetensorsReport, TensorShapes), ModelError> {
+    let (report, tensors) = inspect_listing(reader, file_len, limits)?;
+    Ok((report, tensors.into_iter().map(|t| (t.name, t.shape)).collect()))
+}
+
+/// One tensor of a header, as the tensor list shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TensorInfo {
+    pub name: String,
+    /// The element type's safetensors name.
+    pub dtype: String,
+    pub shape: Vec<u64>,
+}
+
+/// [`inspect_reader`] with every tensor of the header. The list is empty when the header broke a
+/// structural rule.
+pub fn inspect_listing(reader: impl Read, file_len: u64, limits: Limits) -> Result<(SafetensorsReport, Vec<TensorInfo>), ModelError> {
     let mut report = SafetensorsReport::new();
     let mut names = Vec::new();
     match run(reader, file_len, limits, &mut report, &mut names) {

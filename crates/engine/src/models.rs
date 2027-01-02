@@ -123,6 +123,13 @@ pub struct FileDetail {
     pub inspection: Option<Value>,
 }
 
+/// What the database keeps about one model beyond the list, for its data sheet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModelDetails {
+    pub source_url: String,
+    pub files: Vec<FileDetail>,
+}
+
 /// The persistent copy of the model manager's state (plan §12.3). The application wires in
 /// PostgreSQL (`cfa4-ai-store`, L5). The preferences stay the fallback: a failed write is reported
 /// by the implementation and never fails the user's command.
@@ -165,6 +172,11 @@ pub trait ModelJournal: Send + Sync {
     }
     /// The model `key` was deleted from the store at `root`, together with these files.
     fn removed(&self, _key: &str, _deleted: &[String], _root: &str) {}
+    /// The source and the stored file inspections of the model `key`. Default: the database cannot
+    /// answer.
+    fn details(&self, _key: &str) -> std::result::Result<ModelDetails, String> {
+        Err("this model journal cannot read the details of a model".to_owned())
+    }
     /// The models the database records (not the removed ones).
     fn list(&self) -> std::result::Result<Vec<InstalledModel>, String>;
     /// The models the database links to `capability` (`ai.model_use`), every revision one entry
@@ -256,6 +268,11 @@ pub(crate) fn model_err(cmd: &str, e: impl std::fmt::Display) -> EngineError {
     bad(cmd, e.to_string())
 }
 
+/// Whether a store can hold a model of several files (15.3/E.6); `None` when it cannot be tried.
+fn hardlinks(root: &Path) -> Option<bool> {
+    StoreLocation::choose(root, 0).ok().map(|store| cfa4_ai_models::view::can_link(&store))
+}
+
 fn list(s: &mut Session, _: &Value) -> Result<Value> {
     let rows: Vec<Value> = s
         .prefs
@@ -265,7 +282,8 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
         .map(|(i, root)| {
             let p = Path::new(root);
             let available = p.is_dir();
-            json!({"index": i, "root": root, "available": available, "freeBytes": if available { location::free_space(p).ok() } else { None }})
+            json!({"index": i, "root": root, "available": available, "freeBytes": if available { location::free_space(p).ok() } else { None },
+                   "hardlinks": if available { hardlinks(p) } else { None }})
         })
         .collect();
     let suggested = location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref());
@@ -274,21 +292,25 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
 
 /// The recorded models (plan §12.3). Only the database keeps the records, so without it the list is
 /// empty and says so; nothing is guessed from the hash-named files of a store.
-fn installed(s: &mut Session, _: &Value) -> Result<Value> {
+fn installed(s: &mut Session, p: &Value) -> Result<Value> {
     let Some(j) = &s.model_journal else {
         return Ok(json!({"database": false, "models": []}));
     };
     let models = j.list().map_err(|e| bad("models.installed", e))?;
-    let rows: Vec<Value> = models
-        .iter()
-        .map(|m| {
-            let mut row = json!(m);
-            if let Some(row) = row.as_object_mut() {
-                crate::models_behaviour::annotate(s, row, &m.id, &m.revision);
+    // `key`: only that model, with its data sheet (CFA4-MODEL-MANAGER-001 15.3/J).
+    let key = str_p(p, "key");
+    let mut rows = Vec::new();
+    for m in models.iter().filter(|m| key.is_none_or(|k| m.id == k)) {
+        let mut row = json!(m);
+        if let Some(row) = row.as_object_mut() {
+            crate::models_behaviour::annotate(s, row, &m.id, &m.revision);
+            if key.is_some() {
+                let details = j.details(&m.id).map_err(|e| bad("models.installed", e))?;
+                row.insert("details".to_owned(), crate::models_card::card(s, m, &details));
             }
-            row
-        })
-        .collect();
+        }
+        rows.push(row);
+    }
     Ok(json!({"database": true, "models": rows}))
 }
 
@@ -350,7 +372,7 @@ fn choose(s: &mut Session, p: &Value) -> Result<Value> {
             s.prefs.model_stores.len().saturating_sub(1)
         }
     };
-    Ok(json!({"index": index, "root": root}))
+    Ok(json!({"index": index, "root": root, "hardlinks": cfa4_ai_models::view::can_link(&loc)}))
 }
 
 pub(crate) fn index_p(p: &Value, key: &str, cmd: &str) -> Result<usize> {
@@ -570,7 +592,8 @@ pub fn commands() -> Vec<CommandSpec> {
     let q = |id, label, params, run| CommandSpec { id, label, menu: &[], shortcut: None, params, enabled: always, run, journal: false };
     vec![
         q("models.stores", "Model Stores", "{}", list),
-        q("models.installed", "Installed Models", "{}", installed),
+        q("models.installed", "Installed Models", r#"{"key":string?}"#, installed),
+        q("models.tensors", "Model Tensor List", r#"{"key":string,"search":string?}"#, crate::models_card::tensors),
         q("models.history", "Model State History", r#"{"key":string}"#, history),
         q("models.settings", "Model Manager Settings", "{}", settings),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),

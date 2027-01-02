@@ -13,6 +13,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 pub mod aaf_omf;
+pub mod ai_comfy;
 pub mod ai_tools;
 pub mod as02_import;
 mod atrac_convert;
@@ -69,6 +70,7 @@ mod models_adapter;
 pub mod models_behaviour;
 pub mod models_builtin;
 pub mod models_capability;
+mod models_card;
 pub mod models_catalog;
 mod models_convert;
 mod models_gguf;

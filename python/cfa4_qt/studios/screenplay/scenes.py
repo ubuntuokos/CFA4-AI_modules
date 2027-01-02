@@ -25,12 +25,13 @@ COLUMNS = ("Heading", "Location", "Time of day", "Characters")
 
 
 class SceneTab(QWidget):
-    def __init__(self, move: Callable[[str, int], None], show: Callable[[str, int], None], number: Callable[[], None], card: Callable[[dict[str, Any]], None]) -> None:
+    def __init__(self, move: Callable[[str, int], None], show: Callable[[str, int], None], number: Callable[[], None], card: Callable[[dict[str, Any]], None], board: Callable[[dict[str, Any]], None]) -> None:
         """``move(scene id, by)``; ``show(heading, n)`` jumps to the n-th scene with that heading."""
         super().__init__()
         self._move = move
         self._show = show
         self._card = card
+        self._board = board
         self._rows: list[dict[str, Any]] = []
         self._movable = False
 
@@ -50,6 +51,7 @@ class SceneTab(QWidget):
         self.open_button = self._button(row, "studio.screenplay.scene.open", "Show in text", self.open_current)
         self.number_button = self._button(row, "studio.screenplay.scene.number", "Number scenes", number)
         self.card_button = self._button(row, "studio.screenplay.scene.card", "Scene card…", self.edit_card)
+        self.board_button = self._button(row, "studio.screenplay.scene.storyboard", "Storyboard…", self.edit_storyboard)
         layout = QVBoxLayout(self)
         layout.addWidget(self.table, 1)
         layout.addLayout(row)
@@ -78,6 +80,7 @@ class SceneTab(QWidget):
         self.open_button.setEnabled(row >= 0)
         self.number_button.setEnabled(self._movable and bool(self._rows))
         self.card_button.setEnabled(self._movable and row >= 0)
+        self.board_button.setEnabled(self._movable and row >= 0)
 
     def set_scenes(self, rows: list[dict[str, Any]]) -> None:
         kept = self._rows[self.current()]["id"] if self.current() >= 0 else None
@@ -99,6 +102,11 @@ class SceneTab(QWidget):
         row = self.current()
         if row >= 0:
             self._card(self._rows[row])
+
+    def edit_storyboard(self) -> None:
+        row = self.current()
+        if row >= 0:
+            self._board(self._rows[row])
 
     def move_selected(self, by: int) -> None:
         row = self.current()

@@ -5373,7 +5373,7 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Reviewed	Átnézve
 	Review queue	Átnézésre vár
 	Approved	Jóváhagyva
-	Released	Kiengedve
+	Released	Feloldva
 	Skill Manager	Skillkezelő
 	Import File…	Fájl importálása…
 	Import Folder…	Mappa importálása…
@@ -5387,8 +5387,8 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Deactivate	Kikapcsolás
 	Quarantine…	Karanténba…
 	Activate…	Aktiválás…
-	Release…	Kiengedés…
-	Release this skill from quarantine?	Kiengeded ezt a skillt a karanténból?
+	Release…	Feloldás…
+	Release this skill from quarantine?	Feloldod ezt a skillt a karanténból?
 	Delete this skill and its reports? This cannot be undone.	Törlöd ezt a skillt és a jelentéseit? Ez nem vonható vissza.
 	Working…	Folyamatban…
 	No skills. Import a skill file or folder.	Nincs skill. Importálj egy skillfájlt vagy -mappát.
@@ -5573,3 +5573,39 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Allow it to run	Futtatás engedélyezése
 	Downloading the model…	A modell letöltése…
 	Downloading the model… {percent}%	A modell letöltése… {percent}%
+	Storyboard…	Storyboard…
+	Storyboard	Storyboard
+	Lens	Objektív
+	Movement	Kameramozgás
+	Picture	Kép
+	Add shot	Snitt hozzáadása
+	Add frame	Képkocka hozzáadása
+	Extreme close-up	Szuperközeli
+	Close-up	Közelkép
+	Medium close-up	Félközeli
+	Medium shot	Szekond
+	Medium long shot	Amerikai plán
+	Long shot	Totál
+	Extreme long shot	Nagytotál
+	Static	Álló kamera
+	Dolly in	Ráközelítő fahrt
+	Dolly out	Távolodó fahrt
+	Truck	Oldalfahrt
+	Crane	Daru
+	Handheld	Kézikamera
+	No known problem found	Nem talált ismert problémát
+	Suspicious	Gyanús
+	Damaged or unreadable	Sérült vagy nem olvasható
+	Malicious	Kártékony
+	Verdict: {verdict}	Eredmény: {verdict}
+	Tensors: {count}	Tenzorok: {count}
+	Parameters: {count}	Paraméterek: {count}
+	Data types: {types}	Adattípusok: {types}
+	Files: {count}	Fájlok: {count}
+	Data sheet: {model}	Adatlap: {model}
+	Search tensors…	Tenzorok keresése…
+	Show tensors	Tenzorok mutatása
+	{shown} of {count} tensors shown	{count} tenzorból {shown} látszik
+	Not readable: {names}	Nem olvasható: {names}
+	Data sheet…	Adatlap…
+	No hard links here: a model of several files cannot be installed in this store.	Itt nincs hardlink: több fájlból álló modell ebbe a tárba nem telepíthető.

@@ -36,13 +36,72 @@ impl Layout {
         self.base().join(".staging")
     }
 
+    /// The directory everything managed lives in (ComfyUI's `--base-directory`).
+    pub fn base_dir(&self) -> PathBuf {
+        self.base()
+    }
+
+    /// The unpacked sources of one pinned version.
+    pub fn app_dir(&self, tag: &str) -> PathBuf {
+        self.base().join(format!("app-{tag}"))
+    }
+
+    pub fn custom_nodes(&self) -> PathBuf {
+        self.base().join("custom_nodes")
+    }
+
+    pub fn model_paths(&self) -> PathBuf {
+        self.base().join("extra_model_paths.yaml")
+    }
+
+    /// `user`, `temp`, `input` or `output` of the running ComfyUI.
+    pub fn run_dir(&self, name: &str) -> PathBuf {
+        self.base().join(name)
+    }
+
+    pub fn env_dir(&self) -> PathBuf {
+        self.base().join("env")
+    }
+
+    pub fn venv_dir(&self) -> PathBuf {
+        self.env_dir().join("venv")
+    }
+
+    pub fn python(&self) -> PathBuf {
+        self.venv_dir().join("bin").join("python")
+    }
+
+    pub fn lock_file(&self) -> PathBuf {
+        self.env_dir().join("requirements.lock")
+    }
+
+    pub fn record(&self) -> PathBuf {
+        self.base().join("install.json")
+    }
+
+    pub fn approvals(&self) -> PathBuf {
+        self.base().join("approvals.json")
+    }
+
+    pub fn quarantine(&self) -> PathBuf {
+        self.base().join("quarantine")
+    }
+
+    pub fn log_file(&self) -> PathBuf {
+        self.base().join("comfyui.log")
+    }
+
+    pub fn uv_log(&self) -> PathBuf {
+        self.base().join("uv.log")
+    }
+
     /// Final place of one pinned version's verified archive.
     pub fn archive_path(&self, pin: &Pin) -> PathBuf {
         self.base().join(format!("ComfyUI-{}.tar.gz", pin.tag))
     }
 }
 
-fn sha256_file(path: &Path, limit: u64) -> Result<(String, u64), ComfyError> {
+pub(crate) fn sha256_file(path: &Path, limit: u64) -> Result<(String, u64), ComfyError> {
     let mut f = fs::File::open(path).map_err(io)?;
     let mut h = Sha256::new();
     let mut buf = [0u8; 64 * 1024];

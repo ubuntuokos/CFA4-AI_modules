@@ -98,6 +98,12 @@ fn check_id(id: &str, what: &str) -> Result<()> {
     if ok { Ok(()) } else { Err(invalid(format!("invalid {what}"))) }
 }
 
+/// A story entity id, by the store's rule: 1 to 80 characters of any language (`C:ÉVA`).
+fn check_entity(id: &str, what: &str) -> Result<()> {
+    let ok = !id.is_empty() && id.chars().count() <= 80 && !id.chars().any(char::is_control);
+    if ok { Ok(()) } else { Err(invalid(format!("invalid {what}"))) }
+}
+
 fn check_text(text: &str) -> Result<()> {
     if text.len() > MAX_TEXT_BYTES {
         return Err(Error::Limit("storyboard text length"));
@@ -132,10 +138,10 @@ pub(crate) fn validate(doc: &Document) -> Result<()> {
             return Err(Error::Limit("characters of a shot"));
         }
         for id in &shot.characters {
-            check_id(id, "character reference")?;
+            check_entity(id, "character reference")?;
         }
         if !shot.location.is_empty() {
-            check_id(&shot.location, "location reference")?;
+            check_entity(&shot.location, "location reference")?;
         }
         if shot.dialogue.len() > MAX_ELEMENT_REFERENCES || shot.references.len() > MAX_REFERENCES {
             return Err(Error::Limit("references of a shot"));

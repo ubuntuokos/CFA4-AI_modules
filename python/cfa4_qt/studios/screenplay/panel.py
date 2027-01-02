@@ -41,6 +41,7 @@ from .entities import EntityTab
 from .history import HistoryDialog
 from .links import links
 from .scenes import SceneTab
+from .storyboard import StoryboardDialog
 
 MAX_SOURCE_BYTES = 5 * 1024 * 1024  # cfa4-screenplay's own limit
 MAX_JSON_BYTES = 32 * 1024 * 1024  # the CLI's own limit; it reports a larger file
@@ -306,7 +307,7 @@ class ScreenplayPanel(QWidget):
         self.tabs.addTab(self.editor, tr("Text"))
         self.development = StoryTab(self.save_development, self._update_buttons)
         self.tabs.addTab(self.development, tr("Story"))
-        self.scenes = SceneTab(self.move_scene, self.show_scene, self.number_scenes, self.scene_card)
+        self.scenes = SceneTab(self.move_scene, self.show_scene, self.number_scenes, self.scene_card, self.storyboard)
         self.tabs.addTab(self.scenes, tr("Scenes"))
         self.entities: dict[str, EntityTab] = {}
         for kind, label in (("CHARACTER", "Characters"), ("LOCATION", "Locations"), ("PROP", "Props")):
@@ -530,7 +531,7 @@ class ScreenplayPanel(QWidget):
                 self._update_buttons()
                 message = tr("Revision {number}").replace("{number}", str(self.head))
                 losses = (reply.get("receipt") or {}).get("losses") or []
-                if any(loss.get("at") not in ("story development", "scene cards") for loss in losses):
+                if any(loss.get("at") not in ("story development", "scene cards", "storyboard") for loss in losses):
                     message += " – " + tr("some formatting is not visible in the text")
                 self._show(message)
                 self._index()
@@ -652,6 +653,20 @@ class ScreenplayPanel(QWidget):
     def set_scene_card(self, scene_id: str, card: dict[str, str]) -> None:
         """Save another card of one scene as a new revision."""
         self._change_scenes(["scene-card", "--scene-id", scene_id], {"card": card})
+
+    def storyboard(self, row: dict[str, Any]) -> None:
+        """Edit the shots of one scene and save them as a new revision."""
+        if self.doc is None or self.dirty or self.development.dirty:
+            return
+        scene = next((s for s in self.doc.get("scenes") or [] if s.get("id") == row["id"]), None)
+        if scene is None:
+            return
+        dialog = StoryboardDialog(self, scene, row)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.set_shots(str(row["id"]), dialog.result_shots())
+
+    def set_shots(self, scene_id: str, shots: list[dict[str, Any]]) -> None:
+        self._change_scenes(["shots", "--scene-id", scene_id], {"shots": shots})
 
     def _change_scenes(self, args: list[str], extra: dict[str, Any] | None = None) -> None:
         if self.doc is None or self.dirty or self.development.dirty:

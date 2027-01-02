@@ -5488,3 +5488,42 @@ skills.install	Removed the skill {name} from {target}.	已从 {target} 删除技
 	Allow it to run	允许运行
 	Downloading the model…	正在下载模型…
 	Downloading the model… {percent}%	正在下载模型… {percent}%
+	Storyboard…	故事板…
+	Storyboard	故事板
+	Lens	镜头
+	Movement	运镜
+	Picture	图片
+	Add shot	添加镜头
+	Add frame	添加画格
+	Extreme close-up	大特写
+	Close-up	特写
+	Medium close-up	近景
+	Medium shot	中景
+	Medium long shot	中远景
+	Long shot	远景
+	Extreme long shot	大远景
+	Static	固定
+	Dolly in	推轨前进
+	Dolly out	推轨后退
+	Truck	横移
+	Crane	摇臂
+	Handheld	手持
+	Characters	角色
+	Move up	上移
+	Move down	下移
+	No known problem found	未发现已知问题
+	Suspicious	可疑
+	Damaged or unreadable	已损坏或无法读取
+	Malicious	恶意
+	Verdict: {verdict}	结论：{verdict}
+	Tensors: {count}	张量：{count}
+	Parameters: {count}	参数：{count}
+	Data types: {types}	数据类型：{types}
+	Files: {count}	文件：{count}
+	Data sheet: {model}	数据表：{model}
+	Search tensors…	搜索张量…
+	Show tensors	显示张量
+	{shown} of {count} tensors shown	已显示 {shown} / {count} 个张量
+	Not readable: {names}	无法读取：{names}
+	Data sheet…	数据表…
+	No hard links here: a model of several files cannot be installed in this store.	此处不支持硬链接：无法将多文件模型安装到此存储库。
