@@ -119,7 +119,7 @@ fn telugu_text_to_audio() {
     synthesize("te-in-padmavathi-medium", r#"{"text":"డిసెంబర్ 5న 14:30కు ధర 3 యూరో, అంటే 25%."}"#, 2.0);
 }
 
-/// The shared test-model folder (AGENTS.md R9.1), if it holds this voice (`hu-hu-anna-medium` is
+/// The shared test-model folder, if it holds this voice (`hu-hu-anna-medium` is
 /// `hu_HU-anna-medium.onnx`).
 fn shared_dir_with(voice: &str) -> Option<PathBuf> {
     let dir = PathBuf::from("/opt/AI-modells/CFA4/piper");

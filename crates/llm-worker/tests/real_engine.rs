@@ -12,7 +12,7 @@ use serde_json::json;
 
 #[test]
 fn the_confined_engine_loads_a_model_and_generates() {
-    let shared = std::path::Path::new("/opt/AI-modells/CFA4/llm"); // AGENTS.md R9.1
+    let shared = std::path::Path::new("/opt/AI-modells/CFA4/llm");
     let models = std::env::var_os("CFA4_TEST_LLM_MODEL_DIR").or_else(|| shared.is_dir().then(|| shared.into()));
     let (Some(binary), Some(models)) = (std::env::var_os("CFA4_TEST_LLAMA_SERVER"), models) else {
         eprintln!("SKIPPED: set CFA4_TEST_LLAMA_SERVER, and put one .gguf in {} or set CFA4_TEST_LLM_MODEL_DIR", shared.display());

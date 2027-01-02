@@ -10,7 +10,7 @@ use std::time::Instant;
 
 #[test]
 fn synthesizes_hungarian() {
-    let shared = PathBuf::from("/opt/AI-modells/CFA4/piper/hu_HU-anna-medium.onnx"); // AGENTS.md R9.1
+    let shared = PathBuf::from("/opt/AI-modells/CFA4/piper/hu_HU-anna-medium.onnx");
     let Some(model) = std::env::var_os("CFA4_PIPER_MODEL").map(PathBuf::from).or_else(|| shared.is_file().then_some(shared)) else {
         eprintln!("CFA4_PIPER_MODEL not set and no voice in /opt/AI-modells/CFA4/piper, skipping");
         return;
