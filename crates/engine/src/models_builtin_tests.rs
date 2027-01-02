@@ -50,3 +50,52 @@ fn a_look_alike_of_a_built_in_record_with_a_clear_licence_is_not_accepted() {
     rec["family"] = json!("Other");
     assert!(s.execute_human("models.license.accept", json!({"record": rec})).is_err());
 }
+
+fn approve(s: &mut Session, module: &str) -> Value {
+    let e = entries(s).into_iter().find(|e| e["module"] == module).unwrap();
+    let params = json!({"record": e["record"], "module": module});
+    s.execute_human("models.license.accept", json!({"record": e["record"]})).unwrap();
+    s.execute_human("models.run.approve", params.clone()).unwrap();
+    params
+}
+
+/// AC-59: no model is loaded without the approval; other weights and a revoked approval refuse.
+#[test]
+fn a_model_runs_only_while_its_weights_are_approved() {
+    use crate::models_builtin::{TRANSCRIBE, VAD, VOICES, require_run, whisper_record};
+    let mut s = Session::default();
+    let records = [
+        (TRANSCRIBE, whisper_record(&cfa4_speech::models::catalogue()[0]).unwrap()),
+        (VAD, crate::silence::vad_record().unwrap()),
+        (VOICES, crate::narration::package_record().unwrap()),
+    ];
+    for (module, rec) in &records {
+        let err = require_run(&s, rec, module, "x").unwrap_err().to_string();
+        assert!(err.contains("MODEL_NOT_APPROVED"), "{err}");
+    }
+    let err = s.execute("audio.detectSpeech", json!({"detector": "silero"})).unwrap_err().to_string();
+    assert!(err.contains("MODEL_NOT_APPROVED") || !cfg!(feature = "silero"), "{err}");
+    let params = approve(&mut s, VAD);
+    require_run(&s, &records[1].1, VAD, "x").unwrap();
+    // the approval is per module and per weights
+    assert!(require_run(&s, &records[1].1, VOICES, "x").is_err());
+    let mut other = records[1].1.clone();
+    other.artifacts[0].sha256 = cfa4_ai_models::Sha256Hex::parse(&"0".repeat(64)).unwrap();
+    assert!(require_run(&s, &other, VAD, "x").is_err());
+    s.execute_human("models.run.revoke", params).unwrap();
+    assert!(require_run(&s, &records[1].1, VAD, "x").is_err());
+}
+
+/// AC-62: a built-in formant voice needs no approval; a natural voice does.
+#[test]
+fn a_built_in_voice_needs_no_approval() {
+    let mut s = Session::default();
+    s.execute("tts.render", json!({"text": "Hello.", "voice": "basic-female", "wait": true})).unwrap();
+    let err = s.execute("tts.render", json!({"text": "Hello.", "voice": "kokoro-heart", "wait": true})).unwrap_err().to_string();
+    assert!(err.contains("MODEL_NOT_APPROVED"), "{err}");
+    approve(&mut s, crate::models_builtin::VOICES);
+    // allowed now: what is left is the engine's own answer about the package or the build
+    if let Err(e) = s.execute("tts.render", json!({"text": "Hello again.", "voice": "kokoro-heart", "wait": true})) {
+        assert!(!e.to_string().contains("MODEL_NOT_APPROVED"), "{e}");
+    }
+}

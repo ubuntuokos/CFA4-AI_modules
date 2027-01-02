@@ -9,6 +9,8 @@ Layer L3. F2 of `CFA4-AUDIO-LAYER-MASTER-PLAN-001` (ADR 0022, ADR 0023).
 - Hardware floor: default 12 GB VRAM / 16 GB RAM (`cfa4-runtime-supervisor` is the single source). Override with `CFA4_AI_VRAM_FLOOR_BYTES` / `CFA4_AI_RAM_FLOOR_BYTES`. Below the live floor `admit_ai` rejects.
 - JobPhase mapping: `job_state_to_phase_name`.
 - Crash isolation: the worker is a child process; a worker abort is `EngineCrashed`.
+- Cancel (token, `cancel_job`), `deadline_ms` and a dropped call end the worker: the engine has no cancel call. The next call starts a new one and reloads the resident models.
+- `register_directory_path` registers a speech model that is a directory.
 
 The native library is optional and is opened only inside the worker (`CFA4_AUDIOCPP_LIB` / `--lib`). Tests use `--backend mock`.
 

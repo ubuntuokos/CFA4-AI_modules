@@ -1,6 +1,6 @@
 //! JSON-lines serve loop with a persistent session and cooperative cancel.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashSet;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -9,16 +9,12 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
-use cfa4_audiocpp_adapter::protocol::{PROTOCOL, ToWorker, WorkerEvent};
+use cfa4_audiocpp_adapter::protocol::{MAX_LINE, PROTOCOL, ToWorker, WorkerEvent};
 use cfa4_audiocpp_adapter::{read_pcm, write_pcm};
 
 use crate::mock::{MockError, run_mock};
 use crate::native::NativeBackend;
-
-struct Loaded {
-    _path: PathBuf,
-    _task: String,
-}
+use crate::sys::{NativeInput, NativeResult};
 
 /// Serve until shutdown or EOF. Returns a process exit code.
 pub fn serve<R: BufRead + Send + 'static, W: Write>(reader: R, writer: &mut W, backend: &str, shm_dir: &Path, lib: Option<&Path>, allow_crash: bool) -> i32 {
@@ -44,7 +40,7 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
             match reader.read_line(&mut line) {
                 Ok(0) => break,
                 Ok(_) => {
-                    if line.len() > cfa4_audiocpp_adapter::protocol::MAX_LINE {
+                    if line.len() > MAX_LINE {
                         let _ = tx.send(Err("line too large".into()));
                         break;
                     }
@@ -68,7 +64,7 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
     });
 
     let mut next_id = 1u64;
-    let mut loaded: HashMap<String, Loaded> = HashMap::new();
+    let mut loaded: HashSet<String> = HashSet::new();
     let mut native: Option<NativeBackend> = None;
     if backend == "native" {
         let Some(path) = lib else {
@@ -117,35 +113,40 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
             }
             ToWorker::Load { id, model_id, path, task } => {
                 let p = PathBuf::from(&path);
-                if !p.is_absolute() || !(p.is_file() || task == "gen" && p.is_dir()) {
+                if !p.is_absolute() || !(p.is_file() || matches!(task.as_str(), "gen" | "dir") && p.is_dir()) {
                     write_event(writer, &error(nid(&mut next_id), Some(id), None, "model_missing", "model path must be an existing absolute file"))?;
                     continue;
                 }
                 if let Some(n) = native.as_mut()
-                    && let Err(e) = n.load(&p, &task)
+                    && let Err(e) = n.load(&model_id, &p)
                 {
                     write_event(writer, &error(nid(&mut next_id), Some(id), None, "model_missing", e.to_string()))?;
                     continue;
                 }
-                loaded.insert(model_id.clone(), Loaded { _path: p, _task: task });
+                loaded.insert(model_id.clone());
                 write_event(writer, &WorkerEvent::Loaded { id: nid(&mut next_id), reply_to: id, model_id })?;
             }
             ToWorker::Unload { id, model_id } => {
                 loaded.remove(&model_id);
                 if let Some(n) = native.as_mut() {
-                    n.unload();
+                    n.unload(&model_id);
                 }
                 write_event(writer, &WorkerEvent::Unloaded { id: nid(&mut next_id), reply_to: id, model_id })?;
             }
             ToWorker::Run { id, job_id, model_id, task, text, language, shm_in, shm_out, sample_rate, channels, options } => {
-                if !loaded.contains_key(&model_id) {
+                if !loaded.contains(&model_id) {
                     write_event(writer, &error(nid(&mut next_id), Some(id), Some(job_id), "invalid", "model is not loaded"))?;
                     continue;
                 }
                 cancel.store(false, Ordering::SeqCst);
+                // The segment's own metadata describes the input, not the message fields.
+                let mut in_format = (sample_rate, channels);
                 let pcm_in = if let Some(name) = shm_in.as_deref() {
                     match read_pcm(shm_dir, name) {
-                        Ok((s, _)) => Some(s),
+                        Ok((s, meta)) => {
+                            in_format = (meta.sample_rate, meta.channels);
+                            Some(s)
+                        }
                         Err(e) => {
                             write_event(writer, &error(nid(&mut next_id), Some(id), Some(job_id), "invalid", e.to_string()))?;
                             continue;
@@ -156,15 +157,16 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
                 };
                 // A native engine decides the output format itself; the mock echoes the request.
                 let mut out_format = (sample_rate, channels);
+                let (in_rate, in_channels) = in_format;
                 let outcome = if let Some(n) = native.as_mut() {
-                    run_native(n, &task, text.as_deref(), language.as_deref(), &options, pcm_in.as_deref(), sample_rate, channels).map(
-                        |(pcm, out_text, format)| {
-                            out_format = format.unwrap_or(out_format);
-                            (pcm, out_text, None)
-                        },
-                    )
+                    let audio = pcm_in.as_deref().map(|p| (p, in_rate as i32, i32::from(in_channels)));
+                    let input = NativeInput { text: text.as_deref(), language: language.as_deref(), audio, options: Some(&options) };
+                    run_native(n, &model_id, &task, input).map(|(pcm, out_text, format, json)| {
+                        out_format = format.unwrap_or(out_format);
+                        (pcm, out_text, json)
+                    })
                 } else if delay_ms == 0 {
-                    match run_mock(&task, text.as_deref(), language.as_deref(), pcm_in.as_deref(), sample_rate, channels, &cancel, 0) {
+                    match run_mock(&task, text.as_deref(), language.as_deref(), pcm_in.as_deref(), in_rate, in_channels, &cancel, 0) {
                         Ok(v) => Ok(v),
                         Err(MockError::Cancelled) => Err(RunFail::Cancelled),
                         Err(MockError::Invalid(m)) => Err(RunFail::Msg("invalid", m)),
@@ -180,8 +182,8 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
                         text.as_deref(),
                         language.as_deref(),
                         pcm_in.as_deref(),
-                        sample_rate,
-                        channels,
+                        in_rate,
+                        in_channels,
                         delay_ms,
                     )
                 };
@@ -207,20 +209,23 @@ fn serve_inner<R: BufRead + Send + 'static, W: Write>(
                                 }
                             }
                         }
-                        write_event(
-                            writer,
-                            &WorkerEvent::Result {
-                                id: nid(&mut next_id),
-                                reply_to: id,
-                                job_id,
-                                shm_out: out_name,
-                                frames,
-                                sample_rate,
-                                channels,
-                                text: out_text,
-                                json,
-                            },
-                        )?;
+                        let event = WorkerEvent::Result {
+                            id: nid(&mut next_id),
+                            reply_to: id,
+                            job_id: job_id.clone(),
+                            shm_out: out_name,
+                            frames,
+                            sample_rate,
+                            channels,
+                            text: out_text,
+                            json,
+                        };
+                        // A long transcript must not break the line limit of the protocol.
+                        if serde_json::to_vec(&event).map_err(|e| e.to_string())?.len() >= MAX_LINE {
+                            write_event(writer, &error(nid(&mut next_id), Some(id), Some(job_id), "resource", "result is too large for one message"))?;
+                        } else {
+                            write_event(writer, &event)?;
+                        }
                     }
                     Err(RunFail::Cancelled) => {
                         write_event(writer, &WorkerEvent::Cancelled { id: nid(&mut next_id), reply_to: id, job_id })?;
@@ -255,32 +260,40 @@ enum RunFail {
     Shutdown,
 }
 
-/// Text, and the sample rate and channel count the engine produced (none without audio).
-type NativeOutput = (Vec<f32>, Option<String>, Option<(u32, u16)>);
+/// Audio, text, the audio's sample rate and channel count (none without audio), and the
+/// structured result.
+type NativeOutput = (Vec<f32>, Option<String>, Option<(u32, u16)>, Option<serde_json::Value>);
 
-fn run_native(
-    native: &mut NativeBackend,
-    task: &str,
-    text: Option<&str>,
-    language: Option<&str>,
-    options: &BTreeMap<String, String>,
-    pcm: Option<&[f32]>,
-    sample_rate: u32,
-    channels: u16,
-) -> Result<NativeOutput, RunFail> {
-    let result = if matches!(task, "tts" | "vdes" | "gen") {
-        native.run_tts(text.unwrap_or(""), language, options)
+fn run_native(native: &mut NativeBackend, model_id: &str, task: &str, mut input: NativeInput<'_>) -> Result<NativeOutput, RunFail> {
+    if matches!(task, "tts" | "vdes" | "gen") {
+        input.audio = None;
     } else {
-        let samples = pcm.ok_or_else(|| RunFail::Msg("invalid", "native audio task needs PCM".into()))?;
-        native.run_audio(samples, sample_rate as i32, i32::from(channels))
-    };
-    match result {
-        Ok((out, rate, ch, out_text)) => {
-            let format = if out.is_empty() { None } else { u32::try_from(rate).ok().zip(u16::try_from(ch).ok()) };
-            Ok((out, out_text, format))
+        if input.audio.is_none() {
+            return Err(RunFail::Msg("invalid", "native audio task needs PCM".into()));
         }
-        Err(e) => Err(RunFail::Msg("unavailable", e.to_string())),
+        input.options = None;
+        if task != "align" {
+            input.text = None;
+        } else if input.text.is_none_or(str::is_empty) {
+            return Err(RunFail::Msg("invalid", "alignment needs a transcript".into()));
+        }
     }
+    let result = native.run(model_id, task, &input).map_err(|e| RunFail::Msg("unavailable", e.to_string()))?;
+    let format = if result.pcm.is_empty() { None } else { u32::try_from(result.sample_rate).ok().zip(u16::try_from(result.channels).ok()) };
+    let json = structured(task, &result);
+    Ok((result.pcm, result.text, format, json))
+}
+
+/// The same JSON shape the mock backend produces, which `audio-pipeline` reads.
+fn structured(task: &str, r: &NativeResult) -> Option<serde_json::Value> {
+    if matches!(task, "tts" | "vdes" | "gen") {
+        return None;
+    }
+    let mut json = serde_json::json!({ "segments": r.segments, "words": r.words, "speaker_turns": r.speaker_turns });
+    if let Some(language) = &r.language {
+        json["language"] = serde_json::json!(language);
+    }
+    Some(json)
 }
 
 fn run_mock_interruptible<W: Write>(

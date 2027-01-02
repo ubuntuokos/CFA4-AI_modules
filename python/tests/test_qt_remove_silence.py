@@ -69,7 +69,7 @@ class FakeEngine:
             result = {"error": self.fail} if done and self.fail else ({"path": "x"} if done else None)
             reply = [{"id": 7, "progress": 1.0 if done else 0.4, "finished": done, "result": result}]
         elif command == "speech.vadModel":
-            reply = dict(self.model)
+            reply = {**self.model, "approved": self.approved}
         elif command == "speech.downloadVadModel":
             if not self.model.get("accepted"):
                 if on_error:
@@ -254,7 +254,7 @@ def test_the_speech_model_is_set_up_in_the_model_window_by_the_user(app: Any, wi
     assert win.engine.human == ["models.license.accept", "models.run.approve"]
     assert not gate.action.isVisibleTo(gate)
     gate.reject()
-    assert d.model_installed() and not d.download.isVisibleTo(d)
+    assert d.model_ready() and not d.download.isVisibleTo(d)
     assert d.ui_state()["modelInstalled"] is True and d.ui_state()["licenceAccepted"] is True
     # installed: the analysis runs with the model detector
     analyze(d)
@@ -263,6 +263,19 @@ def test_the_speech_model_is_set_up_in_the_model_window_by_the_user(app: Any, wi
     assert len(d.ui_state()["regions"]) == 2
     d.set_ui_state({"detector": "energy"})
     assert d.auto_threshold.isEnabled() and not d.model_box.isVisibleTo(d)
+
+
+def test_a_downloaded_model_still_needs_permission_to_run(app: Any, win: FakeWindow) -> None:
+    win.engine.model.update({"installed": True, "accepted": True})
+    d = RemoveSilenceDialog(win, win)
+    d.set_ui_state({"detector": "silero"})
+    assert d.download.isVisibleTo(d) and d.download.text() == "Allow it to run"
+    d.run_analyze()
+    assert [c for c, _ in win.engine.calls if c == "audio.detectSpeech"] == []
+    assert d.gate.action.text() == "Allow it to run"
+    d.gate.action.click()
+    d.gate.reject()
+    assert d.model_ready() and not d.download.isVisibleTo(d)
 
 
 def test_the_ui_state_cannot_accept_the_licence(app: Any, win: FakeWindow) -> None:

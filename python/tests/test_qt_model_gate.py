@@ -123,6 +123,11 @@ def test_transcribe_opens_the_window_until_the_model_is_there(app: Any) -> None:
     assert sent == [] and panel.gate is not None and panel.gate.module == "transcript.generate"
     panel.gate.reject()
     engine.entry["installed"] = True
+    engine.entry["accepted"] = True
+    panel.transcribe()
+    assert sent == [], "downloaded but not yet allowed"
+    panel.gate.reject()
+    engine.entry["approved"] = True
     panel.transcribe()
     assert sent == ["transcript.generate"]
     panel.deleteLater()

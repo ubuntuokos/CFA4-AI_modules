@@ -545,6 +545,30 @@ pub enum OptimizationProfile {
     MemoryEfficient,
 }
 
+/// Estimated VRAM use by item, in bytes (CFA4-MODEL-RUNTIME-MANAGER-001 24B.2).
+/// `None` is unknown; `Some(0)` means the path has no such item.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VramBreakdown {
+    pub weights_bytes: Option<u64>,
+    pub kv_cache_bytes: Option<u64>,
+    pub expert_cache_bytes: Option<u64>,
+    pub scratch_bytes: Option<u64>,
+    pub context_bytes: Option<u64>,
+    pub driver_bytes: Option<u64>,
+}
+
+impl VramBreakdown {
+    /// The sum of the known items: a lower bound of the need, `None` if nothing is known.
+    #[must_use]
+    pub fn known_total(&self) -> Option<u64> {
+        [self.weights_bytes, self.kv_cache_bytes, self.expert_cache_bytes, self.scratch_bytes, self.context_bytes, self.driver_bytes]
+            .into_iter()
+            .flatten()
+            .reduce(u64::saturating_add)
+    }
+}
+
 /// Task requirements fed to the compatibility evaluator and planner (plan §6.2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskRequirements {
@@ -552,6 +576,9 @@ pub struct TaskRequirements {
     pub job_type: Option<String>,
     pub requires_gpu: bool,
     pub min_vram_bytes: Option<u64>,
+    /// What is known about the VRAM need by item; it can only raise the planned budget.
+    #[serde(default)]
+    pub vram_breakdown: Option<VramBreakdown>,
     pub min_ram_bytes: Option<u64>,
     pub min_shared_memory_bytes: Option<u64>,
     /// Required model format, e.g. "basalt"; `None` means no format constraint.
@@ -816,6 +843,9 @@ pub struct ExecutionPlan {
     pub execution_mode: ExecutionMode,
     pub kernel_selection: KernelSelection,
     pub vram_budget_bytes: Option<u64>,
+    /// The items behind the VRAM need, as the caller gave them.
+    #[serde(default)]
+    pub vram_breakdown: Option<VramBreakdown>,
     pub ram_budget_bytes: Option<u64>,
     pub pinned_ram_budget_bytes: Option<u64>,
     pub cache_policy: Option<String>,
@@ -1145,6 +1175,14 @@ mod tests {
     }
 
     #[test]
+    fn a_partial_vram_breakdown_reads_and_sums_without_overflow() {
+        let items = VramBreakdown { weights_bytes: Some(1), ..VramBreakdown::default() };
+        assert_eq!(serde_json::from_str::<VramBreakdown>(r#"{"weights_bytes":1}"#).unwrap(), items);
+        assert_eq!(VramBreakdown::default().known_total(), None);
+        assert_eq!(VramBreakdown { driver_bytes: Some(u64::MAX), ..items }.known_total(), Some(u64::MAX));
+    }
+
+    #[test]
     fn execution_plan_round_trips() {
         let plan = ExecutionPlan {
             schema_version: 1,
@@ -1163,6 +1201,7 @@ mod tests {
             execution_mode: ExecutionMode::SingleDevice,
             kernel_selection: KernelSelection { kernel: "amperite-cuda".into(), precision: "fp16".into(), quantization: Some("Q4".into()) },
             vram_budget_bytes: Some(12 << 30),
+            vram_breakdown: None,
             ram_budget_bytes: Some(16 << 30),
             pinned_ram_budget_bytes: Some(2 << 30),
             cache_policy: Some("lru".into()),
@@ -1196,5 +1235,8 @@ mod tests {
         let j = serde_json::to_string(&plan).unwrap();
         let back: ExecutionPlan = serde_json::from_str(&j).unwrap();
         assert_eq!(back, plan);
+        let mut old = serde_json::to_value(&plan).unwrap();
+        old.as_object_mut().unwrap().remove("vram_breakdown");
+        assert_eq!(serde_json::from_value::<ExecutionPlan>(old).unwrap(), plan);
     }
 }

@@ -29,6 +29,7 @@ enum Change {
     Verified(String, Vec<ModelCheck>),
     Copied(String, String),
     Removed(String, Vec<String>, String),
+    Used(Box<ModelRecord>, String),
     Converted(String, String, String),
     Attached(String, ModelLink),
     Lineage(String, Sender<Result<Vec<ModelLink>, String>>),
@@ -172,6 +173,13 @@ async fn apply(ai: &AiStore, change: Change) -> Result<(), String> {
         Change::Copied(sha256, to) => {
             let to = store_id(ai, &to).await?;
             ai.set_placement(&sha256, &to).await.map_err(db)?;
+        }
+        Change::Used(rec, module) => {
+            // a built-in model may have no row yet, and `ai.model_use` needs one; an existing row is kept
+            if ai.model_by_key(rec.id.as_str()).await.map_err(db)?.is_none() {
+                ai.put_model(&to_new_model(&rec)?).await.map_err(db)?;
+            }
+            ai.link_model_use(rec.id.as_str(), &module).await.map_err(db)?;
         }
         Change::Removed(key, deleted, root) => {
             let store = store_id(ai, &root).await?;
@@ -388,6 +396,9 @@ impl ModelJournal for ModelMirror {
     fn copied(&self, sha256: &str, root: &str) {
         self.write(Change::Copied(sha256.to_owned(), root.to_owned()));
     }
+    fn used(&self, record: &ModelRecord, module: &str) {
+        self.write(Change::Used(Box::new(record.clone()), module.to_owned()));
+    }
     fn removed(&self, key: &str, deleted: &[String], root: &str) {
         self.write(Change::Removed(key.to_owned(), deleted.to_vec(), root.to_owned()));
     }
@@ -528,8 +539,11 @@ mod tests {
                 verdict: Some("clean".to_owned()),
             }],
         );
+        mirror.used(&record(), "audio.vad");
         let ai = AiStore::new(store);
         let model = rt.block_on(ai.model_by_key("openai/whisper-tiny")).expect("query").expect("the model is stored");
+        mirror.list().expect("list waits for the queued writes");
+        assert_eq!(rt.block_on(ai.models_for("audio.vad")).expect("uses").len(), 1);
         assert_eq!(model.model.state, "installed");
         assert_eq!(rt.block_on(ai.verifications("openai/whisper-tiny")).expect("checks"), [("hash".to_owned(), "pass".to_owned())]);
         let stores = rt.block_on(ai.stores()).expect("stores");
