@@ -399,7 +399,7 @@ fn natural_voices_are_listed_and_explain_what_is_missing() {
     assert_eq!(v["package"]["available"], cfg!(feature = "neural-voices"));
     if !v["package"]["installed"].as_bool().unwrap() {
         let e = s.execute("tts.create", json!({"text": "Hi.", "voice": "kokoro-heart"})).unwrap_err().to_string();
-        assert!(e.contains("download") || e.contains("not available"), "{e}");
+        assert!(e.contains("MODEL_NOT_APPROVED") || e.contains("download") || e.contains("not available"), "{e}");
     }
     if !cfg!(feature = "neural-voices") && !v["package"]["installed"].as_bool().unwrap() {
         let e = s.execute("tts.downloadVoices", json!({})).unwrap_err().to_string();

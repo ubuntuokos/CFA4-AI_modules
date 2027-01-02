@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
 
 from .. import theme
 from ..i18n import N_, fmt, tr
-from ..model_gate_dialog import ModelGateDialog, find_entry
+from ..model_gate_dialog import ModelGateDialog, find_entry, ready
 from .tab_ids import IdTabBar
 
 TABS = (("Transcript", N_("Transcript")), ("Captions", N_("Captions")), ("Graphics", N_("Graphics")))
@@ -798,14 +798,14 @@ class TextPanel(QWidget):
         self.command.emit(command, params)
 
     def transcribe(self) -> None:
-        """Transcribe, or open the model window when the speech-to-text model is not downloaded."""
+        """Transcribe, or open the model window while the speech-to-text model is not downloaded and allowed."""
         if self.engine is None or not self.speech:
             self.send("transcript.generate", {})
             return
 
         def got(reply: Any, _b: bytes | None) -> None:
             entry = find_entry(reply, "transcript.generate")
-            if entry is None or entry.get("installed") is True:
+            if entry is None or ready(entry):
                 self.send("transcript.generate", {})
                 return
             self.gate = ModelGateDialog(self.engine, "transcript.generate", parent=self)
