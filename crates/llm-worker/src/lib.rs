@@ -29,6 +29,8 @@ pub mod http;
 /// The vLLM and SGLang providers behind `RuntimeProviderFactory` (CFA4-MODEL-RUNTIME-MANAGER-001 MR-07).
 pub mod openai;
 pub mod provider;
+/// Quantization with the user's own `llama-quantize` (CFA4-AGENTIC-INTELLIGENCE-001 E11).
+pub mod quantize;
 pub mod server;
 
 use std::collections::{BTreeMap, VecDeque};

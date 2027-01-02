@@ -5527,3 +5527,8 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Not readable: {names}	Оқылмайды: {names}
 	Data sheet…	Деректер парағы…
 	No hard links here: a model of several files cannot be installed in this store.	Мұнда қатты сілтемелер жоқ: бірнеше файлдан тұратын модельді бұл қоймаға орнату мүмкін емес.
+	Delete model…	Модельді жою…
+	Delete the model {model}? Files that other models use stay.	{model} моделі жойылсын ба? Басқа модельдер қолданатын файлдар қалады.
+	Model deleted.	Модель жойылды.
+	Permissions that will be withdrawn: {modules}	Қайтарып алынатын рұқсаттар: {modules}
+	Capability choices that will be cleared: {capabilities}	Тазартылатын мүмкіндік таңдаулары: {capabilities}

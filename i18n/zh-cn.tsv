@@ -5527,3 +5527,8 @@ skills.install	Removed the skill {name} from {target}.	已从 {target} 删除技
 	Not readable: {names}	无法读取：{names}
 	Data sheet…	数据表…
 	No hard links here: a model of several files cannot be installed in this store.	此处不支持硬链接：无法将多文件模型安装到此存储库。
+	Delete model…	删除模型…
+	Delete the model {model}? Files that other models use stay.	删除模型 {model}？其他模型使用的文件会保留。
+	Model deleted.	模型已删除。
+	Permissions that will be withdrawn: {modules}	将撤销的权限：{modules}
+	Capability choices that will be cleared: {capabilities}	将清除的功能选择：{capabilities}

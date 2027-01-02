@@ -24,13 +24,17 @@ pub use engine_cache::{
 };
 mod outcome;
 pub use outcome::{Confidence, DecisionContext, DecisionOutcome, DecisionState, OutcomeStatus, Reviewer};
+mod browse;
 mod experience;
 mod export;
 mod policy;
+pub use browse::{DecisionDetail, DecisionPage, DecisionSummary, ReviewEntry};
 pub use experience::Experience;
 pub use export::ExportSummary;
 pub use policy::{PolicyAction, PolicyCandidate, PolicyState};
+mod surface;
 mod technology;
+pub use surface::{MAX_SURFACE_BYTES, MAX_SURFACES, SurfaceKey, SurfaceRow};
 
 /// A route decision larger than this is refused (hostile input).
 const MAX_ROUTE_BYTES: usize = 64 * 1024;

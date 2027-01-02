@@ -1,0 +1,18 @@
+{
+  "source_repository": "https://github.com/ubuntuokos/CFA4-editor",
+  "source_commit": "4ff85fc10f57af6e650bc8b6c41a53661c9cdebe",
+  "original_crate_manifest_blob_sha1": "a1027e4e4fbce6641511a364328e926e39cfa9e7",
+  "note": "GPL-3.0-or-later approval core of CFA4-editor (crates/approval), the central cfa4-approval ledger (CFA4-CAMERA-INTELLIGENCE-001 15.2). README and src/*.rs are byte-identical copies from the pinned commit; the local Cargo.toml replaces workspace inheritance. tests/ is not vendored. Update only by re-vendoring a newer editor commit.",
+  "files": {
+    "README.md": "4bd555ae826452cea546c8d2cb2639eb5289590b",
+    "src/contact.rs": "eeadec8d942bd84c43d210f665f714a654a74074",
+    "src/error.rs": "297a3693ed3646884d59f1ad850e0ac2f58cfd6f",
+    "src/ledger.rs": "c1001eba2332ce23282cd6a3c7fd0a0184913e75",
+    "src/lib.rs": "def768e8a4fac28059be433ed1b535b69da0a3a3",
+    "src/plan.rs": "882cfcca4c225b9903be62382ac08bcf0ff4e4d3",
+    "src/review.rs": "038f7064b9163e49d0ccf2842bfad655e147c57b",
+    "src/session.rs": "ab76e4d1d646935aa68bf5b79397c6d05e3673d4",
+    "src/status.rs": "7a2b04ba22ab29622983f056bb4b463b2f39c344",
+    "src/timeline.rs": "16cd44c8e74193a853a79388af97f62869216ec8"
+  }
+}

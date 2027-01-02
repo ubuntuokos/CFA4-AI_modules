@@ -226,6 +226,15 @@ fn wrong_requests_start_nothing() {
         assert!(failure.kind == FailureKind::InvalidRequest && failure.detail.contains(why), "expected {why:?}, got {failure:?}");
         assert!(!job.work("engine").exists());
     }
+    // what the job runner adds must agree with the engine that would run
+    let mut job = Job::new();
+    job.input["modelSha256"] = json!("0".repeat(64));
+    let (kind, why) = job.fails(GOOD);
+    assert!(kind == FailureKind::ModelIntegrity && why.contains("changed after the job was recorded"), "{why}");
+    let mut job = Job::new();
+    job.input["licenseAccepted"] = json!(false);
+    assert_eq!(job.fails(GOOD).0, FailureKind::LicenseMissing);
+    assert!(!job.work("engine").exists());
     let mut job = Job::new();
     job.input["engine"] = json!("/usr/bin/true");
     let (kind, why) = job.fails(GOOD);
@@ -240,7 +249,10 @@ fn wrong_launcher_arguments_start_nothing() {
 }
 
 fn a_dataset_becomes_a_checked_splat_file() {
-    let job = Job::new();
+    let mut job = Job::new();
+    // as the job runner sends it
+    job.input["modelSha256"] = json!(cfa4_recon::prepare::hash(&std::env::current_exe().unwrap()).unwrap());
+    job.input["licenseAccepted"] = json!(true);
     let mut seen = Vec::new();
     let outcome = Job::start().run(&job.request(GOOD), Duration::from_secs(60), &AtomicBool::new(false), |p| seen.push(p)).unwrap();
     let RunOutcome::Done(out) = outcome else { panic!("{outcome:?}") };

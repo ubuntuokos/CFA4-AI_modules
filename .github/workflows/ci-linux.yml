@@ -334,6 +334,20 @@ jobs:
           export ORT_DYLIB_PATH="$dir/$CFA4_ONNXRUNTIME_LIB_PATH"
           cargo clippy --locked --release -p cfa4-ai-onnx-worker --all-targets --features onnxruntime -- -D warnings
           cargo test --locked --release -p cfa4-ai-onnx-worker --features onnxruntime
+      # MR-06: the native OpenVINO backend, on the CPU device, with the pinned runtime (ADR-0033).
+      - name: ONNX worker with OpenVINO (packaging/openvino-version.env)
+        run: |
+          . packaging/openvino-version.env
+          dir="$RUNNER_TEMP/openvino"
+          mkdir -p "$dir/x"
+          curl -sSfL --retry 3 -o "$dir/openvino.whl" "$CFA4_OPENVINO_URL"
+          echo "$CFA4_OPENVINO_ARCHIVE_SHA256  $dir/openvino.whl" | sha256sum -c
+          unzip -q "$dir/openvino.whl" 'openvino/libs/*' -d "$dir/x"
+          echo "$CFA4_OPENVINO_LIB_SHA256  $dir/x/$CFA4_OPENVINO_LIB_PATH" | sha256sum -c
+          export OPENVINO_LIB_PATH="$dir/x/$CFA4_OPENVINO_LIB_PATH"
+          export OPENVINO_LIB_SHA256="$CFA4_OPENVINO_LIB_SHA256"
+          cargo clippy --locked --release -p cfa4-ai-onnx-worker --all-targets --features openvino -- -D warnings
+          cargo test --locked --release -p cfa4-ai-onnx-worker --features openvino
 
   # P15 (https://github.com/ubuntuokos/CFA4-Plans/blob/main/CFA4-AI_modules/docs/plans/CFA4-DATA-PG-001-1.0.md §10, PG-1/PG-2): the store's tests need a real
   # PostgreSQL 18, the reference machine's major version (P11). Until this job existed every

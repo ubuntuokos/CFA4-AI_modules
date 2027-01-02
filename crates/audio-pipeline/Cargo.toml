@@ -17,6 +17,7 @@ cfa4-audit = { workspace = true }
 cfa4-conlang = { workspace = true }
 cfa4-voice-consent = { workspace = true }
 cfa4-ai-runtime-api = { workspace = true }
+cfa4-ai-workers = { workspace = true }
 cfa4-audiocpp-adapter = { workspace = true }
 cfa4-captions = { workspace = true }
 cfa4-mi = { workspace = true }

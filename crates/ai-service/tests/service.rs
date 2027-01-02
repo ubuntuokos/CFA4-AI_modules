@@ -63,6 +63,12 @@ fn start_with(script: StreamScript, no_hardware: bool) -> (SocketAddr, tokio::ru
         rt: rt.handle().clone(),
         jobs: Default::default(),
         onnx: Default::default(),
+        recon: Arc::new(cfa4_ai_service::recon_jobs::ReconJobs::new(
+            None,
+            std::path::PathBuf::from("/nonexistent"),
+            std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
+            std::path::PathBuf::from("/nonexistent"),
+        )),
     });
     let handler: Arc<Handler> = Arc::new(move |r| svc.handle(&r));
     let listener = server::bind_loopback(0).unwrap();

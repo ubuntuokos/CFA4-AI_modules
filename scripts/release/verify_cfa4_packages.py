@@ -214,6 +214,7 @@ def verify_tarball(path: Path, version: str) -> None:
         "bin/cfa4",
         "bin/cfa4-cli",
         "bin/cfa4-convert-launch",
+        "bin/cfa4-skillscan-launch",
         "bin/cfa4-qt",
         f"share/applications/{APP_ID}.desktop",
         f"share/mime/packages/{APP_ID}.xml",
@@ -240,7 +241,7 @@ def verify_tarball(path: Path, version: str) -> None:
         verify_ffmpeg(set(files), FFMPEG_DIR, "tarball")
         verify_docs({name: member.size for name, member in files.items()}, "share/doc/cfa4", "tarball")
         verify_skills({name: member.size for name, member in files.items()}, "", "tarball")
-        for name in ("install.sh", "bin/cfa4", "bin/cfa4-cli", "bin/cfa4-convert-launch", "bin/cfa4-qt"):
+        for name in ("install.sh", "bin/cfa4", "bin/cfa4-cli", "bin/cfa4-convert-launch", "bin/cfa4-skillscan-launch", "bin/cfa4-qt"):
             if not files[name].mode & 0o111 or files[name].size == 0:
                 raise AuditError(f"tarball executable invalid: {name}")
         def read(name: str) -> bytes:
@@ -288,7 +289,7 @@ def verify_deb(path: Path, version: str) -> None:
     files = dpkg("--contents", str(path))
     sizes = parse_listing(files, "./")
     for entry in (
-        "usr/bin/cfa4", "usr/bin/cfa4-cli", "usr/bin/cfa4-convert-launch", "usr/bin/cfa4-qt",
+        "usr/bin/cfa4", "usr/bin/cfa4-cli", "usr/bin/cfa4-convert-launch", "usr/bin/cfa4-skillscan-launch", "usr/bin/cfa4-qt",
         "usr/lib/udev/rules.d/70-cfa4-surfaces.rules",
         "usr/lib/cfa4/python/cfa4_qt/__main__.py",
         f"usr/share/applications/{APP_ID}.desktop",

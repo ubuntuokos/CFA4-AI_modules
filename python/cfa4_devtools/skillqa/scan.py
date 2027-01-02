@@ -87,6 +87,8 @@ def find_launcher() -> Path | None:
     if override:
         candidates.append(Path(override))
     candidates += [_ROOT / "bin" / LAUNCHER_NAME, _ROOT / "target" / "release" / LAUNCHER_NAME]
+    if _ROOT.name == "cfa4" and _ROOT.parent.name == "lib":  # installed: <prefix>/lib/cfa4 -> <prefix>/bin
+        candidates.append(_ROOT.parent.parent / "bin" / LAUNCHER_NAME)
     return next((c for c in candidates if c.is_file() and os.access(c, os.X_OK)), None)
 
 

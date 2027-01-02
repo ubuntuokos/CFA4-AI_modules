@@ -41,6 +41,8 @@ pub struct Component {
     pub kind: ComponentKind,
     /// The enforced properties (empty for an error card).
     pub properties: Map<String, Value>,
+    /// The component as it arrived, for snapshots: a restore checks it again.
+    wire: Value,
 }
 
 /// A reference from a component to other components.
@@ -147,6 +149,53 @@ impl Surface {
         out
     }
 
+    /// Whether the tree, as it is drawn now, shows component `id` in `scope`
+    /// (`""` outside templates).
+    pub fn has_instance(&self, id: &str, scope: &str, limits: &Limits) -> bool {
+        let mut budget = limits.expanded_components;
+        let mut stack = vec![("root", String::new())];
+        while let Some((current, at_scope)) = stack.pop() {
+            let Some(left) = budget.checked_sub(1) else { return false };
+            budget = left;
+            let Some(component) = self.component(current) else { continue };
+            if current == id && at_scope == scope {
+                return true;
+            }
+            for child in component.children() {
+                match child {
+                    ChildRef::One(child) => stack.push((child, at_scope.clone())),
+                    ChildRef::Template { component_id, path } => {
+                        let at = absolute(&at_scope, path);
+                        let items = match self.resolve(&at_scope, path) {
+                            Some(Value::Array(a)) => a.len(),
+                            _ => 0,
+                        };
+                        for i in 0..items.min(usize::try_from(budget).unwrap_or(usize::MAX)) {
+                            stack.push((component_id, format!("{at}/{i}")));
+                        }
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// The surface as one document, for `ai.surface`. The origin is not in it:
+    /// the store keeps it in its own columns.
+    pub fn snapshot(&self) -> Value {
+        let mut out = Map::new();
+        out.insert("surfaceId".into(), self.id.clone().into());
+        out.insert("version".into(), self.version.into());
+        out.insert("catalogVersion".into(), self.catalog_version.into());
+        if let Some(catalog) = &self.catalog_id {
+            out.insert("catalogId".into(), catalog.clone().into());
+        }
+        out.insert("sendDataModel".into(), self.send_data_model.into());
+        out.insert("components".into(), self.components.iter().map(|c| c.wire.clone()).collect::<Vec<_>>().into());
+        out.insert("dataModel".into(), self.data.clone());
+        Value::Object(out)
+    }
+
     /// Walk the tree as the renderer will instantiate it, refusing cycles,
     /// excessive depth and excessive expansion (shared children and templates
     /// multiply).
@@ -215,7 +264,7 @@ impl Surface {
     fn build(&self, id: &str, wire: &Value, warnings: &mut Vec<Warning>) -> Component {
         let card = |reason: String, warnings: &mut Vec<Warning>| {
             warnings.push(Warning(format!("component '{id}': {reason}")));
-            Component { id: id.into(), kind: ComponentKind::ErrorCard { reason }, properties: Map::new() }
+            Component { id: id.into(), kind: ComponentKind::ErrorCard { reason }, properties: Map::new(), wire: wire.clone() }
         };
         let Some(name) = wire.get("component").and_then(Value::as_str) else {
             return card("no component type".into(), warnings);
@@ -226,14 +275,11 @@ impl Surface {
             None if self.catalog_id.is_none() => return card("no known catalog".into(), warnings),
             _ => {}
         }
-        if catalog::DEFERRED.contains(&name.as_str()) {
-            return card(format!("{name} is not supported yet"), warnings);
-        }
         let Some(spec) = catalog::lookup(&name) else { return card(format!("unknown component {name}"), warnings) };
         let at = format!("/components/{id}");
         match shape::enforce(wire, &shape::Shape::Object(spec.properties), &at, warnings) {
             Ok(Some(Value::Object(properties))) => match catalog::check(spec, &properties) {
-                Ok(()) => Component { id: id.into(), kind: ComponentKind::Known(spec), properties },
+                Ok(()) => Component { id: id.into(), kind: ComponentKind::Known(spec), properties, wire: wire.clone() },
                 Err(reason) => card(reason.into(), warnings),
             },
             Ok(_) => card("unrecognised value".into(), warnings),
@@ -274,6 +320,27 @@ impl SurfaceStore {
 
     pub fn surfaces(&self) -> impl Iterator<Item = &Surface> {
         self.surfaces.values()
+    }
+
+    /// Bring a stored [`Surface::snapshot`] back. It is untrusted like any
+    /// message: every component is checked against today's catalog. The
+    /// version stays, so an action against an older one is still stale.
+    pub fn restore(&mut self, snapshot: &Value) -> Result<Applied, ProtocolError> {
+        let bad = |reason: &str| ProtocolError::malformed("/snapshot", reason);
+        let text = |name: &str| snapshot.get(name).and_then(Value::as_str).map(str::to_owned);
+        let version = snapshot.get("version").and_then(Value::as_u64).filter(|v| *v > 0).ok_or_else(|| bad("no version"))?;
+        let mut applied = self.apply(Command::Create {
+            surface_id: text("surfaceId").ok_or_else(|| bad("no surfaceId"))?,
+            catalog_id: text("catalogId"),
+            send_data_model: snapshot.get("sendDataModel").and_then(Value::as_bool).unwrap_or(false),
+            data: snapshot.get("dataModel").cloned(),
+            components: snapshot.get("components").and_then(Value::as_array).cloned().ok_or_else(|| bad("no components"))?,
+        })?;
+        if let Some(surface) = self.surfaces.get_mut(&applied.surface_id) {
+            surface.version = version;
+            applied.version = Some(version);
+        }
+        Ok(applied)
     }
 
     pub fn apply(&mut self, command: Command) -> Result<Applied, ProtocolError> {

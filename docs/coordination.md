@@ -73,8 +73,8 @@ Gazdát csak a tulajdonos jelölhet ki vagy válthat le. Fejlesztő munkamenet n
 
 11. **Terv csak a repóba kerülhet** (tulajdonosi döntés, 2026-11-15; a `CFA4-Plans` tárolóra módosítva 2026-12-18).
     - Minden CFA4-terv (terv, specifikáció, jelentés, felmérés, összevetés) Markdown-fájlként
-      az `ubuntuokos/CFA4-Plans` tárolóba kerül (a meglévő tervek a forrás tároló `docs/plans/`
-      mappájában másolatként megmaradnak). Nem kerülhet online dokumentumba
+      az `ubuntuokos/CFA4-Plans` tárolóba kerül (a duplikáció-rendezés kész, kanonikus: CFA4-Plans;
+      a forrás tároló `docs/plans/` maradékának megszüntetését a CFA4-PLANS-DUPLIKACIO-001 12. fejezete követi). Nem kerülhet online dokumentumba
       (Claude-dokumentum, artifact, Google Docs, Notion vagy más külső felület), és nem maradhat
       csak a munkamenet beszélgetésében.
     - Ez akkor is így van, ha a tulajdonos nem mondja külön: ha a munkamenet a saját munkájához

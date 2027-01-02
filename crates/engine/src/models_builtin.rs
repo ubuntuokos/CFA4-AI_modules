@@ -67,6 +67,8 @@ fn records() -> Result<Vec<ModelRecord>> {
     let mut out = cfa4_speech::models::catalogue().iter().map(whisper_record).collect::<Result<Vec<_>>>()?;
     out.push(crate::silence::vad_record()?);
     out.push(crate::narration::package_record()?);
+    // the stem separation packages have their own list (`models.stems.list`)
+    out.extend(crate::models_stems::records()?);
     Ok(out)
 }
 
@@ -81,6 +83,15 @@ pub(crate) fn require_acceptance(s: &Session, rec: &ModelRecord, cmd: &str) -> R
         return Ok(());
     }
     Err(bad(cmd, "MODEL_NOT_ACCEPTED: read and accept the model's licence first (`models.builtin.list`, then `models.license.accept` from the GUI)"))
+}
+
+/// Refuses to load a model until the user has allowed it for `module` (16.2/3). The approval is
+/// tied to the weights hash, so other weights need a new one.
+pub(crate) fn require_run(s: &Session, rec: &ModelRecord, module: &str, cmd: &str) -> Result<()> {
+    if s.prefs.model_run_approvals.is_approved(rec, module) {
+        return Ok(());
+    }
+    Err(bad(cmd, "MODEL_NOT_APPROVED: the model may not run until it is allowed in the app (`models.builtin.list`, then `models.run.approve` from the GUI)"))
 }
 
 fn present(dir: Option<&std::path::Path>, m: &ModelInfo) -> bool {

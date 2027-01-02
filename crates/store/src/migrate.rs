@@ -987,6 +987,24 @@ DROP TABLE ai.provider_consent;
     },
     Step {
         version: 18,
+        // CFA4-AG-UI-INTEGRATION-001 F3 (5.5): the latest snapshot of each agent surface, to restore
+        // it after a restart. No table of events: decisions are in the audit chain.
+        up: r#"
+CREATE TABLE ai.surface (
+    project_uuid uuid NOT NULL,
+    job_id text NOT NULL CHECK (length(job_id) BETWEEN 1 AND 256),
+    surface_id text NOT NULL CHECK (length(surface_id) BETWEEN 1 AND 256),
+    agent text NOT NULL CHECK (length(agent) BETWEEN 1 AND 256),
+    version bigint NOT NULL CHECK (version > 0),
+    snapshot jsonb NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (project_uuid, job_id, surface_id)
+);
+"#,
+        down: "DROP TABLE ai.surface;",
+    },
+    Step {
+        version: 19,
         // CFA4-AMPERITE-INTEGRATION-001 SZ4c: the model manager knows `basalt` packs.
         up: r#"
 ALTER TABLE ai.model_artifact DROP CONSTRAINT model_artifact_format_check;

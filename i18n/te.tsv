@@ -5532,3 +5532,8 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Not readable: {names}	చదవలేనివి: {names}
 	Data sheet…	డేటా పత్రం…
 	No hard links here: a model of several files cannot be installed in this store.	ఇక్కడ హార్డ్ లింకులు లేవు: అనేక ఫైళ్ల మోడల్‌ను ఈ నిల్వలో ఇన్‌స్టాల్ చేయలేరు.
+	Delete model…	మోడల్‌ను తొలగించు…
+	Delete the model {model}? Files that other models use stay.	{model} మోడల్‌ను తొలగించాలా? ఇతర మోడళ్లు వాడే ఫైళ్లు అలాగే ఉంటాయి.
+	Model deleted.	మోడల్ తొలగించబడింది.
+	Permissions that will be withdrawn: {modules}	ఉపసంహరించబడే అనుమతులు: {modules}
+	Capability choices that will be cleared: {capabilities}	తొలగించబడే సామర్థ్య ఎంపికలు: {capabilities}

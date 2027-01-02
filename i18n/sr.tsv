@@ -5525,3 +5525,8 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} укл�
 	Not readable: {names}	Нечитљиво: {names}
 	Data sheet…	Лист са подацима…
 	No hard links here: a model of several files cannot be installed in this store.	Овде нема тврдих веза: модел од више датотека не може се инсталирати у ово складиште.
+	Delete model…	Обриши модел…
+	Delete the model {model}? Files that other models use stay.	Обрисати модел {model}? Датотеке које користе други модели остају.
+	Model deleted.	Модел је обрисан.
+	Permissions that will be withdrawn: {modules}	Дозволе које ће бити повучене: {modules}
+	Capability choices that will be cleared: {capabilities}	Избори могућности који ће бити обрисани: {capabilities}

@@ -20,6 +20,32 @@ pub(crate) struct TensorFile {
     sha256: String,
 }
 
+impl TensorFile {
+    pub(crate) fn sha256(&self) -> &str {
+        &self.sha256
+    }
+}
+
+/// Reads a whole file of at most `max` bytes (the weights of an IR model) and checks its SHA-256.
+#[cfg(feature = "openvino")]
+pub(crate) fn read_bytes(file: &TensorFile, max: u64) -> Result<Vec<u8>, RunError> {
+    let path = Path::new(&file.path);
+    if !is_sha256(&file.sha256) || !path.is_absolute() {
+        return Err(refused("weights needs an absolute path and a 64 character lowercase SHA-256"));
+    }
+    let meta = std::fs::metadata(path).map_err(|e| refused(format!("weights file: {e}")))?;
+    if !meta.is_file() || meta.len() > max {
+        return Err(refused("the weights file is not a regular file or is too large"));
+    }
+    let mut bytes = Vec::new();
+    let open = std::fs::File::open(path).map_err(|e| refused(format!("weights file: {e}")))?;
+    open.take(max.saturating_add(1)).read_to_end(&mut bytes).map_err(|e| refused(format!("weights file: {e}")))?;
+    if bytes.len() as u64 > max || hex(&Sha256::digest(&bytes)) != file.sha256 {
+        return Err(err(FailureKind::ModelIntegrity, "the weights file does not match its SHA-256"));
+    }
+    Ok(bytes)
+}
+
 fn refused(message: impl Into<String>) -> RunError {
     err(FailureKind::InvalidRequest, message)
 }

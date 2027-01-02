@@ -17,7 +17,9 @@ use cfa4_ai_runtime_api::{
 };
 use cfa4_ai_service::{api::Service, hardware::system_provider, onnx_jobs::OnnxJobs, server::Request};
 use cfa4_ai_store::{AiStore, DecisionOutcome, OutcomeStatus};
+use cfa4_runtime_supervisor::AiHardwareFloor;
 use cfa4_store::testdb::setup;
+use cfa4_tasks::resources::Snapshot;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -37,6 +39,7 @@ fn main() {
     without_a_database_a_job_is_an_explicit_error();
     a_machine_without_a_cuda_gpu_is_refused();
     from_the_route_to_the_output_and_back_from_the_database();
+    without_room_no_worker_is_started();
     println!("onnx_jobs: ok");
 }
 
@@ -46,15 +49,47 @@ fn service(rt: &tokio::runtime::Runtime, registry: Arc<LocalModelRegistry>, onnx
         runtime: Arc::new(MockRuntime::new(StreamScript::Complete)),
         registry,
         accept_license: Arc::new(move |id: &str| accept.accept_license(id)),
-        hardware: system_provider(),
+        hardware: Arc::new(WithGpu),
         rt: rt.handle().clone(),
         jobs: Default::default(),
         onnx: Arc::new(onnx),
+        recon: Arc::new(cfa4_ai_service::recon_jobs::ReconJobs::new(
+            None,
+            PathBuf::from("/nonexistent"),
+            std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
+            PathBuf::from("/nonexistent"),
+        )),
     }
+}
+
+/// This computer plus an idle 16 GiB GPU, so that the AI floor (MR-28) is met everywhere the test runs.
+struct WithGpu;
+
+#[async_trait::async_trait]
+impl HardwareProvider for WithGpu {
+    async fn probe(&self) -> Result<HardwareProbeResult, HardwareDiscoveryError> {
+        let mut found = system_provider().probe().await?;
+        found.devices.retain(|d| d.kind == DeviceKind::Cpu);
+        let mut gpu = DeviceProfile::empty("gpu:test".into(), DeviceKind::Gpu, Vendor::Unknown, "test".into());
+        gpu.memory.dedicated_vram_total_bytes = Some(16 << 30);
+        gpu.topology.display_attached_known = true;
+        found.devices.push(gpu);
+        Ok(found)
+    }
+}
+
+/// The floor of the tests: the RAM of the test machine does not matter.
+fn jobs_of(database: Option<cfa4_store::StoreConfig>, env: Vec<(String, String)>) -> OnnxJobs {
+    OnnxJobs::new(database, std::env::current_exe().unwrap(), env).with_floor(AiHardwareFloor { vram_bytes: 12 << 30, ram_bytes: 1 })
 }
 
 fn post(svc: &Service, path: &str, body: &Value) -> (u16, Value) {
     let (status, text) = svc.handle(&Request { method: "POST".into(), path: path.into(), body: body.to_string().into_bytes(), authorised: true });
+    (status, serde_json::from_str(&text).unwrap())
+}
+
+fn get(svc: &Service, path: &str) -> (u16, Value) {
+    let (status, text) = svc.handle(&Request { method: "GET".into(), path: path.into(), body: Vec::new(), authorised: true });
     (status, serde_json::from_str(&text).unwrap())
 }
 
@@ -108,9 +143,11 @@ fn without_a_database_a_job_is_an_explicit_error() {
     let registry = Arc::new(LocalModelRegistry::new());
     rt.block_on(registry.register_local(manifest("relu", path, model.len()))).unwrap();
     registry.accept_license("relu").unwrap();
-    let jobs = OnnxJobs::new(None, std::env::current_exe().unwrap(), Vec::new());
+    let jobs = jobs_of(None, Vec::new());
     let svc = service(&rt, registry, jobs);
     refused(&svc, &request("j", "relu", "cpu", true), "startup_failed", "database is not available");
+    let (status, reply) = get(&svc, "/v1/gpu/decisions");
+    assert_eq!((status, reply["error"]["kind"].as_str()), (503, Some("database_unavailable")), "{reply}");
 }
 
 /// A computer with a processor and no graphics card.
@@ -135,7 +172,7 @@ fn a_machine_without_a_cuda_gpu_is_refused() {
     rt.block_on(registry.register_local(manifest("relu", path, model.len()))).unwrap();
     registry.accept_license("relu").unwrap();
     let env = vec![("ORT_DYLIB_PATH".to_owned(), "/nonexistent".to_owned())];
-    let mut svc = service(&rt, registry, OnnxJobs::new(None, std::env::current_exe().unwrap(), env));
+    let mut svc = service(&rt, registry, jobs_of(None, env));
     svc.hardware = Arc::new(CpuOnly);
     refused(&svc, &request("j", "relu", "cuda", true), "device_unavailable", "no CUDA GPU");
     refused(&svc, &request("j", "relu", "tensorrt", true), "device_unavailable", "no CUDA GPU");
@@ -154,8 +191,10 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     std::fs::write(&path, &model).unwrap();
     let registry = Arc::new(LocalModelRegistry::new());
     rt.block_on(registry.register_local(manifest("relu", path.clone(), model.len()))).unwrap();
-    let jobs = OnnxJobs::new(Some(db.config()), std::env::current_exe().unwrap(), vec![(AS_WORKER.into(), "slow".into())]);
+    let jobs = jobs_of(Some(db.config()), vec![(AS_WORKER.into(), "slow".into())]);
     let svc = service(&rt, registry.clone(), jobs);
+    // every way out gives the reservation back
+    let nothing_reserved = |svc: &Service| assert_eq!(rt.block_on(svc.onnx.active_reservations()), 0);
 
     refused(&svc, &request("j0", "nope", "cpu", true), "invalid_request", "unknown model id");
     refused(&svc, &request("j0", "relu", "cpu", true), "license_required", "relu");
@@ -163,6 +202,11 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     // no ONNX Runtime library configured: CUDA is a missing dependency, never a run on the CPU
     refused(&svc, &request("j0", "relu", "cuda", true), "startup_failed", "ORT_DYLIB_PATH");
     refused(&svc, &request("j0", "relu", "tensorrt", true), "startup_failed", "ORT_DYLIB_PATH");
+    // below the AI floor nothing starts, not even on the processor
+    let high = AiHardwareFloor { vram_bytes: 17 << 30, ram_bytes: 1 };
+    let below = service(&rt, registry.clone(), jobs_of(Some(db.config()), Vec::new()).with_floor(high));
+    refused(&below, &request("j0", "relu", "cpu", true), "resource_rejected", "AI hardware floor");
+    assert_eq!(post(&below, "/v1/jobs/status", &json!({"job_id": "j0"})).0, 400);
     // nothing validated this path: it runs only on the user's choice
     refused(&svc, &request("j0", "relu", "cpu", false), "resource_rejected", "allow_experimental");
 
@@ -171,6 +215,7 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     let done = wait(&svc, "j1");
     assert_eq!(done["phase"], "succeeded", "{done}");
     assert_eq!(done["output"], json!({"shape": [1, 4], "data": [1.0, 0.0, 3.0, 0.0]}));
+    nothing_reserved(&svc);
     let report = &done["report"];
     assert_eq!((&report["backend"], &report["device_used"], &report["compatibility"]), (&json!("tract"), &json!("cpu:0"), &json!("Experimental")));
     assert_eq!(report["error_code"], Value::Null);
@@ -206,6 +251,7 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!(failed["phase"], "failed", "{failed}");
     assert_eq!(failed["report"]["error_code"], "invalid_request", "{failed}");
     assert_eq!(failed["output"], Value::Null);
+    nothing_reserved(&svc);
     let outcome = outcome_of(&failed);
     assert_eq!((outcome.status, outcome.failure_class.as_deref()), (OutcomeStatus::Failed, Some("invalid_request")));
 
@@ -249,6 +295,7 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!((cancelled["phase"].as_str(), cancelled["report"]["error_code"].as_str()), (Some("cancelled"), Some("cancelled")), "{cancelled}");
     let outcome = outcome_of(&cancelled);
     assert_eq!((outcome.status, outcome.failure_class), (OutcomeStatus::Cancelled, None));
+    nothing_reserved(&svc);
     assert_eq!(post(&svc, "/v1/jobs/start", &request("j5", "relu", "cpu", true)).0, 200);
     while post(&svc, "/v1/jobs/status", &json!({"job_id": "j5"})).1["phase"] != "running" {
         std::thread::sleep(Duration::from_millis(5));
@@ -257,15 +304,102 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     let cancelled = wait(&svc, "j5");
     // the worker reads a cancel only between runs: a short run may already have its result
     assert!(matches!(cancelled["phase"].as_str(), Some("cancelled" | "succeeded")), "{cancelled}");
+    nothing_reserved(&svc);
+
+    gpu_routes(&rt, &svc, &ai);
 
     // a worker that dies is a failed job, and the service goes on
-    let jobs = OnnxJobs::new(Some(db.config()), std::env::current_exe().unwrap(), vec![(AS_WORKER.into(), "crash".into())]);
+    let jobs = jobs_of(Some(db.config()), vec![(AS_WORKER.into(), "crash".into())]);
     let crashing = service(&rt, registry, jobs);
     assert_eq!(post(&crashing, "/v1/jobs/start", &request("c1", "relu", "cpu", true)).0, 200);
     let failed = wait(&crashing, "c1");
     assert_eq!((failed["phase"].as_str(), failed["report"]["error_code"].as_str()), (Some("failed"), Some("engine_crashed")), "{failed}");
+    assert_eq!(rt.block_on(crashing.onnx.active_reservations()), 0);
     let all = rt.block_on(ai.decision_outcomes(failed["decision_id"].as_str().unwrap())).unwrap();
     assert_eq!(all.len(), 1);
     assert_eq!((all[0].status, all[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("engine_crashed")));
     assert_eq!(rt.block_on(ai.reconcile_decision_outcomes()).unwrap(), 0, "every started job already has its outcome");
+}
+
+/// The registry as the editor reads it (9.1): pages, one decision, experience, the verdict on a
+/// proposed rule and the export.
+fn gpu_routes(rt: &tokio::runtime::Runtime, svc: &Service, ai: &AiStore) {
+    // newest first, page by page, every decision exactly once
+    let (status, all) = get(svc, "/v1/gpu/decisions?limit=100");
+    assert_eq!((status, &all["next"]), (200, &Value::Null), "{all}");
+    let all = all["decisions"].as_array().unwrap().clone();
+    assert!(all.len() >= 4, "{all:?}");
+    let (mut paged, mut path) = (Vec::new(), "/v1/gpu/decisions?limit=2".to_owned());
+    loop {
+        let (status, page) = get(svc, &path);
+        assert_eq!(status, 200, "{page}");
+        paged.extend(page["decisions"].as_array().unwrap().clone());
+        let Some(next) = page["next"].as_str() else { break };
+        path = format!("/v1/gpu/decisions?limit=2&before={next}");
+    }
+    assert_eq!(paged, all);
+
+    let id = all[0]["decision_id"].as_str().unwrap();
+    let (status, detail) = get(svc, &format!("/v1/gpu/decisions?id={id}"));
+    assert_eq!((status, &detail["record"]["decision_id"]), (200, &json!(id)), "{detail}");
+    assert_eq!(detail["state"], "closed", "{detail}");
+    assert_eq!(detail["outcomes"][0]["status"], all[0]["outcome"]);
+    assert!(!detail["record"]["rationale"].as_str().unwrap().is_empty());
+    assert_eq!(get(svc, "/v1/gpu/decisions?id=nope").0, 400);
+    assert_eq!(get(svc, "/v1/gpu/decisions?id=a%20b").0, 400);
+    assert_eq!(get(svc, "/v1/gpu/decisions?nope=1").0, 400);
+    assert_eq!(get(svc, "/v1/gpu/experience?x=1").0, 404);
+    assert_eq!(post(svc, "/v1/gpu/decisions", &json!({})).0, 405);
+
+    let (status, experience) = get(svc, "/v1/gpu/experience");
+    assert!(status == 200 && !experience["rows"].as_array().unwrap().is_empty(), "{experience}");
+
+    let rule = GpuRuleContent::Exclude { technology: "onnxruntime-cuda".into(), device_fingerprint: "test-card".into(), model_id: None };
+    rt.block_on(ai.propose_policy("rule-1", &rule, &[id.to_owned()], "analysis")).unwrap();
+    let (status, policies) = get(svc, "/v1/gpu/policies");
+    assert_eq!((status, &policies["version"], &policies["candidates"][0]["state"]), (200, &json!(0), &json!("proposed")), "{policies}");
+    // the verdict names no actor: a request that tries to is refused
+    let forged = json!({"candidate_id": "rule-1", "action": "approve", "reason": "seen", "decided_by": "agent"});
+    assert_eq!(post(svc, "/v1/gpu/policies/decide", &forged).0, 400);
+    let approve = json!({"candidate_id": "rule-1", "action": "approve", "reason": "seen"});
+    let (status, decided) = post(svc, "/v1/gpu/policies/decide", &approve);
+    assert_eq!(status, 200, "{decided}");
+    assert_eq!(post(svc, "/v1/gpu/policies/decide", &approve).0, 400, "a second verdict");
+    let (_, policies) = get(svc, "/v1/gpu/policies");
+    assert_eq!((&policies["version"], &policies["candidates"][0]["decided_by"]), (&decided["version"], &json!("user")), "{policies}");
+
+    let dir = tempfile::tempdir().unwrap();
+    let (status, exported) = post(svc, "/v1/gpu/export", &json!({"folder": dir.path()}));
+    assert_eq!((status, exported["decisions"].as_u64()), (200, Some(all.len() as u64)), "{exported}");
+    assert!(dir.path().join("GPU-AGENT-DECISIONS/reports/summary.json").is_file());
+    assert_eq!(post(svc, "/v1/gpu/export", &json!({"folder": dir.path()})).0, 400, "never overwrites");
+    assert_eq!(post(svc, "/v1/gpu/export", &json!({"folder": "relative"})).0, 400);
+}
+
+/// A job that does not fit fails with its reason, and the worker (which would crash here) never runs.
+fn without_room_no_worker_is_started() {
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let Some((db, store)) = rt.block_on(setup()) else {
+        return;
+    };
+    let ai = AiStore::new(store);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("relu.onnx");
+    let model = common::relu_model();
+    std::fs::write(&path, &model).unwrap();
+    let registry = Arc::new(LocalModelRegistry::new());
+    rt.block_on(registry.register_local(manifest("relu", path, model.len()))).unwrap();
+    registry.accept_license("relu").unwrap();
+    let jobs = jobs_of(Some(db.config()), vec![(AS_WORKER.into(), "crash".into())])
+        // a machine of which nothing is known: nothing is enough
+        .with_sampler(Arc::new(Snapshot::default));
+    let svc = service(&rt, registry, jobs);
+    assert_eq!(post(&svc, "/v1/jobs/start", &request("r1", "relu", "cpu", true)).0, 200);
+    let failed = wait(&svc, "r1");
+    assert_eq!((failed["phase"].as_str(), failed["report"]["error_code"].as_str()), (Some("failed"), Some("resource_rejected")), "{failed}");
+    assert_eq!(rt.block_on(svc.onnx.active_reservations()), 0);
+    let all = rt.block_on(ai.decision_outcomes(failed["decision_id"].as_str().unwrap())).unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!((all[0].status, all[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("resource_rejected")));
+    assert_eq!(rt.block_on(ai.reconcile_decision_outcomes()).unwrap(), 0);
 }

@@ -1,4 +1,4 @@
-//! `cfa4-ai-service --data-dir <dir> [--provider llm-llamacpp|magnitude] [--port N] [--onnx-worker <file>]`
+//! `cfa4-ai-service --data-dir <dir> [--provider llm-llamacpp|magnitude] [--port N] [--onnx-worker <file>] [--recon-worker <file>]`
 //! llm-llamacpp: `[--llm-worker <file>] [--llama-server <file>]`, default the files of the `cfa4-llm` package.
 //! magnitude: `--installation <installation.json> --revision <git>`; the default provider when
 //! `--installation` is given.
@@ -17,6 +17,7 @@ use cfa4_ai_service::{
     api::{Service, ready_line},
     local::RegistryRuntime,
     onnx_jobs::{ONNX_WORKER, OnnxJobs},
+    recon_jobs::{RECON_WORKER, ReconJobs},
     server::{self, Handler},
 };
 use cfa4_llm_worker::provider::{LlamaCppConfig, LlamaCppRuntime};
@@ -56,6 +57,7 @@ fn run() -> Result<(), String> {
     let data_dir = PathBuf::from(arg(&args, "--data-dir").ok_or("--data-dir is required")?);
     let port: u16 = arg(&args, "--port").map_or(Ok(0), |p| p.parse().map_err(|_| "bad --port"))?;
     let registry = Arc::new(LocalModelRegistry::new());
+    let job_locks = data_dir.join("job-locks");
     let default = if arg(&args, "--installation").is_some() { "magnitude" } else { "llm-llamacpp" };
     let runtime: Arc<dyn InferenceRuntime> = match arg(&args, "--provider").as_deref().unwrap_or(default) {
         #[cfg(feature = "magnitude")]
@@ -81,10 +83,28 @@ fn run() -> Result<(), String> {
     let hardware = cfa4_ai_service::hardware::system_provider();
     tokio_rt.spawn(cfa4_ai_service::database::record_at_start(hardware.clone()));
     // ONNX jobs: the existing database, the packaged worker and, if set, the ONNX Runtime library.
-    let worker_env = ["ORT_DYLIB_PATH", "ORT_DYLIB_SHA256"].iter().filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v))).collect();
+    let worker_env =
+        ["ORT_DYLIB_PATH", "ORT_DYLIB_SHA256", "HOME", "XDG_CACHE_HOME"].iter().filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v))).collect();
     let worker = PathBuf::from(arg(&args, "--onnx-worker").unwrap_or_else(|| ONNX_WORKER.to_owned()));
     let onnx = Arc::new(OnnxJobs::new(cfa4_store::StoreConfig::load().ok(), worker, worker_env));
-    let service = Arc::new(Service { runtime, registry, accept_license: accept, hardware, rt: tokio_rt.handle().clone(), jobs: Default::default(), onnx });
+    let recon_worker = PathBuf::from(arg(&args, "--recon-worker").unwrap_or_else(|| RECON_WORKER.to_owned()));
+    let recon = Arc::new(ReconJobs::new(cfa4_store::StoreConfig::load().ok(), recon_worker, onnx.turn(), job_locks));
+    let recovering = recon.clone();
+    tokio_rt.spawn(async move {
+        if let Err(e) = recovering.recover().await {
+            eprintln!("cfa4-ai-service: interrupted reconstructions were not closed: {e}");
+        }
+    });
+    let service = Arc::new(Service {
+        runtime,
+        registry,
+        accept_license: accept,
+        hardware,
+        rt: tokio_rt.handle().clone(),
+        jobs: Default::default(),
+        onnx,
+        recon: recon.clone(),
+    });
     let handler: Arc<Handler> = Arc::new(move |req| service.handle(&req));
     let listener = server::bind_loopback(port).map_err(|e| e.to_string())?;
     let bound = listener.local_addr().map_err(|e| e.to_string())?.port();
@@ -96,6 +116,11 @@ fn run() -> Result<(), String> {
     let mut stdin = std::io::stdin();
     while stdin.read(&mut sink).is_ok_and(|n| n > 0) {}
     drop(serving);
+    // A reconstruction may run for hours, and dropping the runtime would wait for it. Leaving the
+    // process closes the worker's input, which stops the engine; the next start closes the job.
+    if recon.busy() {
+        std::process::exit(0);
+    }
     Ok(())
 }
 

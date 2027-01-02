@@ -29,6 +29,8 @@ cfa4-llm-worker = { workspace = true }
 # AHTO hardware discovery with the NVML reader wired in (CFA4-AMPERITE-INTEGRATION-001 SZ1).
 cfa4-tasks = { workspace = true }
 cfa4-platform = { workspace = true }
+# The AI hardware floor on the ONNX path (MR-28).
+cfa4-runtime-supervisor = { workspace = true }
 # The existing CFA4 database (CFA4-MODEL-RUNTIME-MANAGER-001 MR-25.3).
 cfa4-store = { workspace = true }
 cfa4-ai-store = { workspace = true }
@@ -37,6 +39,11 @@ cfa4-ai-jobs = { workspace = true }
 cfa4-ai-runner = { workspace = true }
 cfa4-ai-workers = { workspace = true }
 cfa4-ctx = { workspace = true }
+# 3D reconstruction jobs (CFA4-AI-JOBS-001 WP9a): the known engines; the worker is its own process.
+cfa4-recon = { workspace = true }
+# The human gate of a GPU rule verdict (CFA4-DONOR-UPSTASH-WORKFLOW-001 9.1).
+cfa4-workforce = { workspace = true }
+chrono = { workspace = true, features = ["clock"] }
 sha2 = { workspace = true }
 async-trait = "0.1.92"
 serde = { workspace = true }
@@ -55,4 +62,8 @@ cfa4-store = { workspace = true, features = ["test-support"] }
 
 [[test]]
 name = "onnx_jobs"
+harness = false
+
+[[test]]
+name = "recon_jobs"
 harness = false

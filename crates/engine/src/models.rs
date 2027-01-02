@@ -170,8 +170,13 @@ pub trait ModelJournal: Send + Sync {
     fn adapters_of(&self, _key: &str) -> std::result::Result<Vec<String>, String> {
         Err("this model journal cannot list adapters".to_owned())
     }
+    /// The user allowed `module` to run this model (16.2/6). Default: nothing keeps it.
+    fn used(&self, _record: &ModelRecord, _module: &str) {}
     /// The model `key` was deleted from the store at `root`, together with these files.
     fn removed(&self, _key: &str, _deleted: &[String], _root: &str) {}
+    /// The model `key` was deleted and had no file in a store (a built-in model, or a record
+    /// without files): it is no longer installed.
+    fn retired(&self, _key: &str) {}
     /// The source and the stored file inspections of the model `key`. Default: the database cannot
     /// answer.
     fn details(&self, _key: &str) -> std::result::Result<ModelDetails, String> {
@@ -484,6 +489,7 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
         *res.lock().unwrap_or_else(|x| x.into_inner()) = Some(r);
     });
     s.jobs.push(job);
+    s.model_jobs.push((id, model.clone()));
     crate::background::start(s, id, crate::background::Need::background(512, 1), "cfa4-model-download", run)?;
     Ok(json!({"model": model, "job": id, "files": count, "poll": "jobs.list", "cancel": "jobs.cancel"}))
 }
@@ -597,7 +603,8 @@ pub fn commands() -> Vec<CommandSpec> {
         q("models.history", "Model State History", r#"{"key":string}"#, history),
         q("models.settings", "Model Manager Settings", "{}", settings),
         q("models.chooseStore", "Choose Model Store", r#"{"path":string,"neededBytes":int?}"#, choose),
-        q("models.remove", "Remove Installed Model", r#"{"key":string}"#, crate::models_package::remove),
+        q("models.usage", "Model Permissions and Choices", r#"{"key":string}"#, crate::models_remove::usage),
+        q("models.remove", "Remove Installed Model (human only)", r#"{"key":string}"#, crate::models_remove::remove),
         q("models.package.view", "Open Model Folder for a Runner", r#"{"package":sha256,"store":int}"#, crate::models_package::package_view),
         q("models.moveModel", "Move Model Between Stores", r#"{"hash":sha256,"from":int,"to":int}"#, move_cmd),
         q("models.download", "Download Model", r#"{"record":ModelRecord,"store":int,"project":string?,"wait":bool=false}"#, download),

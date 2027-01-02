@@ -1,0 +1,7 @@
+{
+  "CheckpointLoaderSimple": {"input": {"required": {"ckpt_name": [["base.safetensors"], {}]}}, "output": ["MODEL", "CLIP", "VAE"]},
+  "LoraLoader": {"input": {"required": {"model": ["MODEL"], "clip": ["CLIP"], "lora_name": ["COMBO", {"options": ["style/soft.safetensors"]}]}}, "output": ["MODEL", "CLIP"]},
+  "CLIPTextEncode": {"input": {"required": {"text": ["STRING", {}], "clip": ["CLIP"]}}, "output": ["CONDITIONING"]},
+  "EmptyImage": {"input": {"required": {"width": ["INT"], "height": ["INT"]}}, "output": ["IMAGE"]},
+  "SaveImage": {"input": {"required": {"images": ["IMAGE"], "filename_prefix": ["STRING"]}}, "output": []}
+}

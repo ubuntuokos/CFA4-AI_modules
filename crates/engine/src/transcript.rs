@@ -134,12 +134,14 @@ fn transcriber(s: &Session, p: &Value) -> Result<Arc<dyn Transcriber>> {
     }
     // Settings ▸ Media Analysis & Transcription ▸ Speech model
     let model = str_p(p, "model").unwrap_or(&s.prefs.media_analysis.whisper_model);
-    if cfa4_speech::models::find(model).is_none() {
+    let Some(info) = cfa4_speech::models::find(model) else {
         return Err(speech_err(SpeechError::UnknownModel(model.into())));
-    }
+    };
     if !cfa4_speech::available() {
         return Err(EngineError::Other(NO_SPEECH.into()));
     }
+    let record = crate::models_builtin::whisper_record(info)?;
+    crate::models_builtin::require_run(s, &record, crate::models_builtin::TRANSCRIBE, "transcript.generate")?;
     let dir = models_dir().ok_or_else(|| EngineError::Other("no data directory for speech models".into()))?;
     cfa4_speech::load(&dir, model).map_err(speech_err)
 }
@@ -168,6 +170,9 @@ fn generate(s: &mut Session, p: &Value) -> Result<Value> {
     };
     if !matches!(filter, "off" | "energy" | "silero") {
         return Err(bad("transcript.generate", format!("`vadFilter` must be \"off\", \"energy\" or \"silero\", not `{filter}`")));
+    }
+    if filter == "silero" {
+        crate::silence::require_vad_run(s, "transcript.generate")?;
     }
     let mut done: Vec<(ItemId, Transcript)> = Vec::new();
     let mut skipped = Vec::new();
@@ -450,6 +455,8 @@ fn download_job(s: &mut Session, m: &'static cfa4_speech::models::ModelInfo, dir
     let (prog, res) = (job.progress.clone(), job.result.clone());
     let target = cfa4_speech::models::model_dir(&dir, m);
     let shown = target.to_string_lossy().into_owned();
+    let key = crate::models_builtin::whisper_record(m)?.id.as_str().to_owned();
+    s.model_jobs.push((job.id, key));
     let id = crate::narration::spawn(s, job, wait, "cfa4-speech-download", move || {
         let t0 = web_time::Instant::now();
         let files = m.files.iter().map(|f| (f.name.to_string(), f.url.to_string(), f.sha256.to_string(), f.size));

@@ -112,11 +112,20 @@ fn render(n: &Narration, models_dir: Option<&std::path::Path>) -> std::result::R
     voice.synthesize(&n.text, &tts::Params { semitones: n.pitch.semitones(), pace: n.pace })
 }
 
+/// A natural voice runs a model: the user must have allowed it (16.2/3). Built-in voices do not.
+fn require_voice_run(s: &Session, cmd: &str, n: &Narration) -> Result<()> {
+    if tts::catalog::find(&n.voice).is_none() {
+        return Ok(());
+    }
+    crate::models_builtin::require_run(s, &package_record()?, crate::models_builtin::VOICES, cmd)
+}
+
 fn synthesize(s: &Session, cmd: &str, n: &Narration) -> Result<Arc<tts::Audio>> {
     let key = cache_key(n);
     if let Some(a) = s.tts_cache.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|(k, _)| *k == key).map(|(_, a)| a.clone()) {
         return Ok(a);
     }
+    require_voice_run(s, cmd, n)?;
     let a = Arc::new(render(n, crate::transcript::models_dir().as_deref()).map_err(|e| tts_err(cmd, e))?);
     cache_put(&s.tts_cache, key, a.clone());
     Ok(a)
@@ -174,10 +183,11 @@ pub(crate) fn package_record() -> Result<ModelRecord> {
     })
 }
 
-fn package_json(accepted: bool) -> Value {
+fn package_json(accepted: bool, approved: bool) -> Value {
     let dir = crate::transcript::models_dir();
     json!({
         "accepted": accepted,
+        "approved": approved,
         "id": tts::catalog::PACKAGE_ID,
         "name": tts::catalog::PACKAGE_NAME,
         "installed": dir.as_deref().is_some_and(tts::catalog::installed),
@@ -191,9 +201,11 @@ fn package_json(accepted: bool) -> Value {
 
 fn voices(s: &mut Session, _p: &Value) -> Result<Value> {
     let dir = crate::transcript::models_dir();
-    let accepted = s.prefs.model_acceptances.is_accepted(&package_record()?, None);
+    let record = package_record()?;
+    let accepted = s.prefs.model_acceptances.is_accepted(&record, None);
+    let approved = s.prefs.model_run_approvals.is_approved(&record, crate::models_builtin::VOICES);
     Ok(json!({
-        "package": package_json(accepted),
+        "package": package_json(accepted, approved),
         "languages": tts::LANGUAGES.iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>(),
         "voices": tts::voices_in(dir.as_deref()),
         "defaultVoice": tts::default_voice_id(),
@@ -479,9 +491,13 @@ fn render_job(s: &mut Session, p: &Value) -> Result<Value> {
     if s.tts_cache.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|(k, _)| *k == key) {
         return Ok(json!({"job": null, "cached": true}));
     }
+    require_voice_run(s, cmd, &n)?;
     let job = new_job(s, "Synthesizing narration".into());
     let (prog, res, cache) = (job.progress.clone(), job.result.clone(), s.tts_cache.clone());
     let wait = p.get("wait").and_then(Value::as_bool).unwrap_or(false);
+    if tts::catalog::find(&n.voice).is_some() {
+        s.model_jobs.push((job.id, package_record()?.id.as_str().to_owned()));
+    }
     let id = spawn(s, job, wait, "cfa4-tts", move || {
         let t0 = web_time::Instant::now();
         *prog.status.lock().unwrap_or_else(PoisonError::into_inner) = "Synthesizing…".into();
@@ -517,6 +533,7 @@ fn download_voices(s: &mut Session, p: &Value) -> Result<Value> {
     let job = new_job(s, format!("Downloading {}", tts::catalog::PACKAGE_NAME));
     job.progress.total.store(tts::catalog::missing_bytes(&dir), std::sync::atomic::Ordering::Relaxed);
     let (prog, res) = (job.progress.clone(), job.result.clone());
+    s.model_jobs.push((job.id, package_record()?.id.as_str().to_owned()));
     let id = spawn(s, job, wait, "cfa4-tts-download", move || {
         let t0 = web_time::Instant::now();
         let r = download_package(&dir, &prog);
