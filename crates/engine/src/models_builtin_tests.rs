@@ -99,3 +99,22 @@ fn a_built_in_voice_needs_no_approval() {
         assert!(!e.to_string().contains("MODEL_NOT_APPROVED"), "{e}");
     }
 }
+
+/// AC-63: deleting a model takes its approval with it, and never follows a link out of the folder.
+#[test]
+fn deleting_a_built_in_model_stays_inside_its_folder() {
+    let root = std::env::temp_dir().join(format!("cfa4-remove-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (dir, outside) = (root.join("m"), root.join("outside"));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&outside, b"keep").unwrap();
+    std::fs::write(dir.join("a"), b"x").unwrap();
+    std::fs::write(dir.join("mine.txt"), b"x").unwrap();
+    std::os::unix::fs::symlink(&outside, dir.join("b")).unwrap();
+    assert_eq!(crate::models_builtin::delete_files(&root, "m", &["a", "b", "missing"], "t").unwrap(), 2);
+    assert!(outside.is_file() && dir.join("mine.txt").is_file() && !dir.join("a").exists());
+    std::os::unix::fs::symlink(&dir, root.join("linked")).unwrap();
+    assert!(crate::models_builtin::delete_files(&root, "linked", &["mine.txt"], "t").is_err());
+    assert!(dir.join("mine.txt").is_file());
+    let _ = std::fs::remove_dir_all(&root);
+}

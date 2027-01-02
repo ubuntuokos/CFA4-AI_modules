@@ -64,6 +64,19 @@ impl RunApprovals {
         }
     }
 
+    /// The modules approved for the model id, whatever the weights.
+    pub fn modules_of(&self, model: &str) -> Vec<String> {
+        let mut out: Vec<String> = self.entries.iter().filter(|e| e.model == model).map(|e| e.module.clone()).collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// Takes back every approval of the model id (the model is deleted).
+    pub fn forget_model(&mut self, model: &str) {
+        self.entries.retain(|e| e.model != model);
+    }
+
     /// Takes the approval back. `false` if there was none.
     pub fn revoke(&mut self, rec: &ModelRecord, module: &str) -> bool {
         let Some(h) = weight_hash(rec) else { return false };

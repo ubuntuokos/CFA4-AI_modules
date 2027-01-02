@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::commands::{bad, str_p};
 use crate::models::{InstalledModel, index_p, model_err, open_store};
-use crate::{Result, Session};
+use crate::{EngineError, Result, Session};
 
 fn hash_p(p: &Value, key: &str, cmd: &str) -> Result<Sha256Hex> {
     Sha256Hex::parse(str_p(p, key).unwrap_or("")).map_err(|e| model_err(cmd, e))
@@ -40,11 +40,54 @@ pub(crate) fn package_of(store: &StoreLocation, model: &InstalledModel) -> Optio
     })
 }
 
-/// `models.remove`: the user deletes a recorded model. A file another model or package uses stays.
-/// Without the database nothing is known about other models, so nothing is deleted.
+/// What deleting the model takes with it: its run approvals and the capabilities it was chosen for.
+fn uses(s: &Session, key: &str) -> (Vec<String>, Vec<String>) {
+    let choices = s.prefs.model_choices.iter().filter(|(_, c)| c.model == key).map(|(k, _)| k.clone()).collect();
+    (s.prefs.model_run_approvals.modules_of(key), choices)
+}
+
+/// `models.removePlan`: shown to the user before `models.remove`. Reads only.
+pub(crate) fn remove_plan(s: &mut Session, p: &Value) -> Result<Value> {
+    let key = str_p(p, "key").ok_or_else(|| bad("models.removePlan", "`key` is required"))?;
+    let (approvals, choices) = uses(s, key);
+    Ok(json!({"key": key, "approvals": approvals, "choices": choices}))
+}
+
+fn forget(s: &mut Session, key: &str) -> Result<()> {
+    let mut prefs = s.prefs.clone();
+    prefs.model_run_approvals.forget_model(key);
+    prefs.model_choices.retain(|_, c| c.model != key);
+    s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))
+}
+
+/// A task that has not finished may be reading the model's files.
+fn running(s: &Session) -> bool {
+    s.jobs.iter().any(|j| j.result.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_none())
+}
+
+/// `models.remove` (`human_only`): the user deletes a model. A file another model or package uses
+/// stays, and the model's run approvals and capability choices go with it. A recorded model needs
+/// the database (without it nothing is known about other models); the engine's own models are
+/// deleted from the models folder.
 pub(crate) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "models.remove";
     let key = str_p(p, "key").ok_or_else(|| bad(C, "`key` is required"))?.to_owned();
+    if running(s) {
+        return Err(bad(C, "a task is running and may use the model: try again when it has finished"));
+    }
+    if let Some((sub, names)) = crate::models_builtin::files_of(&key)? {
+        let listed = match &s.model_journal {
+            Some(j) => j.list().map_err(|e| bad(C, e))?,
+            None => Vec::new(),
+        };
+        // a copy the user imported under the same id is deleted as a recorded model below
+        if !listed.iter().any(|m| m.id == key && m.files.iter().any(|f| !f.stores.is_empty())) {
+            let root = crate::transcript::models_dir().ok_or_else(|| bad(C, "there is no models folder"))?;
+            let gone = crate::models_builtin::delete_files(&root, sub, &names, C)?;
+            forget(s, &key)?;
+            return Ok(json!({"key": key, "deletedFiles": gone}));
+        }
+    }
     let journal = s.model_journal.clone().ok_or_else(|| bad(C, "the list of installed models needs the database"))?;
     let models = journal.list().map_err(|e| bad(C, e))?;
     let model = models.iter().find(|m| m.id == key && m.state != "removed").ok_or_else(|| bad(C, "no such model"))?;
@@ -71,6 +114,7 @@ pub(crate) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
         journal.removed(&key, &deleted, root);
         gone.extend(deleted);
     }
+    forget(s, &key)?;
     Ok(json!({"key": key, "deletedFiles": gone.len()}))
 }
 

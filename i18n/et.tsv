@@ -5527,3 +5527,5 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Not readable: {names}	Ei saa lugeda: {names}
 	Data sheet…	Andmeleht…
 	No hard links here: a model of several files cannot be installed in this store.	Siin pole püsilinke: mitmest failist mudelit ei saa sellesse hoidlasse paigaldada.
+	Permissions to run that will be withdrawn: {list}	Käitamisload, mis võetakse tagasi: {list}
+	Capability choices that will be cleared: {list}	Võimekuste valikud, mis tühjendatakse: {list}

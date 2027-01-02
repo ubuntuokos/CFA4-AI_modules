@@ -70,6 +70,46 @@ fn records() -> Result<Vec<ModelRecord>> {
     Ok(out)
 }
 
+/// The folder (under the models folder) and the file names of the built-in model with this record id.
+pub(crate) fn files_of(id: &str) -> Result<Option<(&'static str, Vec<&'static str>)>> {
+    for m in cfa4_speech::models::catalogue() {
+        if whisper_record(m)?.id.as_str() == id {
+            return Ok(Some((m.id, m.files.iter().map(|f| f.name).collect())));
+        }
+    }
+    let v = &cfa4_speech::vad::silero::MODEL;
+    if crate::silence::vad_record()?.id.as_str() == id {
+        return Ok(Some((v.id, v.files.iter().map(|f| f.name).collect())));
+    }
+    if crate::narration::package_record()?.id.as_str() == id {
+        return Ok(Some((tts::catalog::PACKAGE_ID, tts::catalog::FILES.iter().map(|f| f.name).collect())));
+    }
+    Ok(None)
+}
+
+/// Deletes the named files of the model folder `root/sub`, then the folder if nothing else is in it.
+/// A link is deleted as a link, never followed; a model folder that is itself a link is refused.
+pub(crate) fn delete_files(root: &std::path::Path, sub: &str, names: &[&str], cmd: &str) -> Result<usize> {
+    let dir = root.join(sub);
+    match std::fs::symlink_metadata(&dir) {
+        Ok(m) if m.is_dir() => {}
+        Ok(_) => return Err(bad(cmd, "the model folder is a link or a file: nothing was deleted")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(e) => return Err(bad(cmd, format!("the model folder: {e}"))),
+    }
+    let mut gone = 0usize;
+    for name in names {
+        match std::fs::remove_file(dir.join(name)) {
+            Ok(()) => gone = gone.saturating_add(1),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(bad(cmd, format!("deleting `{name}`: {e}"))),
+        }
+    }
+    // only an empty folder goes; other files in it are not ours
+    let _ = std::fs::remove_dir(&dir);
+    Ok(gone)
+}
+
 /// Whether `rec` is exactly one of the built-in records (a look-alike is not).
 pub(crate) fn is_builtin(rec: &ModelRecord) -> bool {
     records().is_ok_and(|all| all.contains(rec))

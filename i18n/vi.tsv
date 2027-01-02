@@ -5525,3 +5525,5 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Not readable: {names}	Không đọc được: {names}
 	Data sheet…	Bảng dữ liệu…
 	No hard links here: a model of several files cannot be installed in this store.	Ở đây không có liên kết cứng: không thể cài mô hình gồm nhiều tệp vào kho này.
+	Permissions to run that will be withdrawn: {list}	Quyền chạy sẽ bị thu hồi: {list}
+	Capability choices that will be cleared: {list}	Lựa chọn chức năng sẽ bị xóa: {list}

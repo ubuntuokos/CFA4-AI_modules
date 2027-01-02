@@ -5527,3 +5527,5 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Not readable: {names}	Μη αναγνώσιμα: {names}
 	Data sheet…	Φύλλο δεδομένων…
 	No hard links here: a model of several files cannot be installed in this store.	Εδώ δεν υπάρχουν σκληροί σύνδεσμοι: μοντέλο με πολλά αρχεία δεν μπορεί να εγκατασταθεί σε αυτόν τον χώρο.
+	Permissions to run that will be withdrawn: {list}	Άδειες εκτέλεσης που θα ανακληθούν: {list}
+	Capability choices that will be cleared: {list}	Επιλογές δυνατοτήτων που θα απαλειφθούν: {list}

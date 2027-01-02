@@ -5533,3 +5533,5 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} supprimé de
 	Not readable: {names}	Illisible : {names}
 	Data sheet…	Fiche…
 	No hard links here: a model of several files cannot be installed in this store.	Pas de liens physiques ici : un modèle de plusieurs fichiers ne peut pas être installé dans ce dépôt.
+	Permissions to run that will be withdrawn: {list}	Autorisations d’exécution qui seront retirées : {list}
+	Capability choices that will be cleared: {list}	Choix de fonctions qui seront effacés : {list}

@@ -542,12 +542,31 @@ def test_delete_asks_first(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     d = ModelManagerDialog(w, w)
     d._got_installed({"database": True, "models": [{"id": "test/a", "files": [{"sha256": "a" * 64}]}]}, None)
     d.installed_list.setCurrentRow(0)
-    monkeypatch.setattr(d, "_confirm_delete", lambda _m: False)
+    assert d.installed_delete.property(HUMAN_ONLY) and not d.installed_delete.objectName()
+    asked: list[tuple[str, list[str], list[str]]] = []
+    answer = [False]
+
+    def confirm(model: str, approvals: list[str], choices: list[str]) -> bool:
+        asked.append((model, approvals, choices))
+        return answer[0]
+
+    monkeypatch.setattr(d, "_confirm_delete", confirm)
+    inner = w.engine.execute
+
+    def execute(command: str, params: Any = None, on_reply: Any = None, on_error: Any = None) -> int:
+        if command == "models.removePlan":
+            on_reply({"approvals": ["transcript.generate"], "choices": ["audio.transcribe"]}, None)
+            return 0
+        return inner(command, params, on_reply, on_error)
+
+    w.engine.execute = execute  # type: ignore[method-assign]
     d.run_delete()
+    assert asked == [("test/a", ["transcript.generate"], ["audio.transcribe"])]
+    assert not any(c[0] == "models.remove" for c in w.engine.human)
+    answer[0] = True
+    d.run_delete()
+    assert ("models.remove", {"key": "test/a"}) in w.engine.human
     assert not any(c[0] == "models.remove" for c in w.engine.calls)
-    monkeypatch.setattr(d, "_confirm_delete", lambda _m: True)
-    d.run_delete()
-    assert ("models.remove", {"key": "test/a"}) in w.engine.calls
 
 
 def _installed(behaviour: str, source: str | None = "publisher") -> dict[str, Any]:

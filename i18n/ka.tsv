@@ -5528,3 +5528,5 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Not readable: {names}	არ იკითხება: {names}
 	Data sheet…	მონაცემთა ფურცელი…
 	No hard links here: a model of several files cannot be installed in this store.	აქ მყარი ბმულები არ არის: რამდენიმე ფაილისგან შემდგარი მოდელი ამ საცავში ვერ დაყენდება.
+	Permissions to run that will be withdrawn: {list}	გაშვების ნებართვები, რომლებიც გაუქმდება: {list}
+	Capability choices that will be cleared: {list}	შესაძლებლობების არჩევანი, რომელიც გასუფთავდება: {list}

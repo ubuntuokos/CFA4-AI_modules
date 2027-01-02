@@ -5511,3 +5511,5 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Not readable: {names}	Не читається: {names}
 	Data sheet…	Паспорт…
 	No hard links here: a model of several files cannot be installed in this store.	Тут немає жорстких посилань: модель із кількох файлів не можна встановити в це сховище.
+	Permissions to run that will be withdrawn: {list}	Дозволи на запуск, які буде відкликано: {list}
+	Capability choices that will be cleared: {list}	Вибір для функцій, який буде скинуто: {list}

@@ -38,6 +38,7 @@ pub const HUMAN_ONLY: &[&str] = &[
     "models.license.revoke",
     "models.run.approve",
     "models.run.revoke",
+    "models.remove",
     "models.behaviour.set",
     "models.convert.approve",
     "models.adapter.attach",

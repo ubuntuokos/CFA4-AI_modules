@@ -5532,3 +5532,5 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Not readable: {names}	చదవలేనివి: {names}
 	Data sheet…	డేటా పత్రం…
 	No hard links here: a model of several files cannot be installed in this store.	ఇక్కడ హార్డ్ లింకులు లేవు: అనేక ఫైళ్ల మోడల్‌ను ఈ నిల్వలో ఇన్‌స్టాల్ చేయలేరు.
+	Permissions to run that will be withdrawn: {list}	ఉపసంహరించబడే అమలు అనుమతులు: {list}
+	Capability choices that will be cleared: {list}	తొలగించబడే సామర్థ్య ఎంపికలు: {list}
