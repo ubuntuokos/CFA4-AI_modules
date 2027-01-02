@@ -18,6 +18,31 @@ ne kérdezze meg újra a tulajdonostól. Ha a gép változik, ezt a fájlt kell 
 | Qt | 6.10.2 |
 | Rendszermag | 7.0.0-43-generic (64 bit) |
 
+## Tesztmodellek helye (tulajdonosi döntés, István, 2027-01-02)
+
+A tesztekhez és mérésekhez szükséges **minden AI-modellt** ezen a gépen kizárólag a
+`/opt/AI-modells/CFA4` mappába szabad letölteni vagy átalakítani (az írásmód `AI-modells`, ne javítsd).
+Máshova nem kerülhet modell: sem a `~/.cache`, sem a `~/.local/share`, sem a munkafa `target/models`
+mappájába, sem a home-ban nyitott új mappába. Ez minden fejlesztői szálra vonatkozik, a segédletöltésekre
+(Hugging Face, PyTorch) is.
+
+A letöltés vagy a teszt futtatása **előtt**, ugyanabban a shellben:
+
+```sh
+export CFA4_MODELS_DIR=/opt/AI-modells/CFA4
+export HF_HOME=/opt/AI-modells/CFA4/huggingface
+export TORCH_HOME=/opt/AI-modells/CFA4/torch
+```
+
+- A `CFA4_MODELS_DIR` alatt modellenként egy almappa van (`<modell-azonosító>/`). A többi tesztváltozó
+  (`CFA4_PIPER_MODELS_DIR`, `CFA4_PIPER_MODEL`, `CFA4_YUNET_MODEL`, `CFA4_KOKORO_DIR`,
+  `CFA4_TEST_LLM_MODEL_DIR`) is ezen a mappán belülre mutat.
+- A tesztalkalmazás modelltáraként (Beállítások) ugyanezt a mappát kell választani. A beépített beszéd-,
+  hang- és arcmodellek letöltője ma még az adatkönyvtárba (`<adatkönyvtár>/models`) ír, ezért a
+  tesztalkalmazásban ne indíts ilyen letöltést, amíg ez nincs átállítva.
+- Ha a mappa nem írható vagy nincs elég hely, ne tölts máshova: jelezd a tulajdonosnak.
+- A már máshol lévő, korábban letöltött modelleket a tulajdonos kérése nélkül nem töröljük és nem mozgatjuk.
+
 ## Mérési következmények
 
 - **Minimumgép-mérés:** a gép sokszorosa a minimális kliensgépnek, ezért minimumra vonatkozó
