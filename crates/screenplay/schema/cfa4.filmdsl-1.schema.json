@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cfa4.filmdsl/1",
+  "title": "FilmDSL",
+  "type": "object",
+  "required": [
+    "schema",
+    "project",
+    "revision"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cfa4.filmdsl/1"
+    },
+    "project": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "scenes": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "heading": {
+            "type": "object",
+            "properties": {
+              "interior": {
+                "type": "string"
+              },
+              "location": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              }
+            }
+          },
+          "characters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "facts": {
+            "type": "array"
+          },
+          "shots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "framing": {
+                  "enum": [
+                    "",
+                    "ECU",
+                    "CU",
+                    "MCU",
+                    "MS",
+                    "MLS",
+                    "LS",
+                    "ELS"
+                  ]
+                },
+                "lens_mm": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2000
+                },
+                "movement": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "STATIC",
+                        "PAN",
+                        "TILT",
+                        "DOLLY_IN",
+                        "DOLLY_OUT",
+                        "TRUCK",
+                        "CRANE",
+                        "HANDHELD",
+                        "ZOOM"
+                      ]
+                    },
+                    "duration_ticks": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "characters": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "location": {
+                  "type": "string"
+                },
+                "dialogue": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "references": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "frames": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "image": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

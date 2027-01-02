@@ -12,6 +12,7 @@
 pub mod development;
 pub mod edit;
 pub mod fdx;
+pub mod filmdsl;
 pub mod fountain;
 pub mod index;
 pub mod json;
