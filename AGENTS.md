@@ -98,7 +98,7 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R5.5** Kizárt vagy nem preferált technológia csak mért bizonyítékkal használható, hogy nem rontja a működést (teljesítménykapu, CFA4-RULE-PERF-GATE-001). [kézi]
   - Ez NEM jelenti, hogy a teljesítménykapu feloldja a licenc-, biztonsági vagy gyártósemlegességi tilalmat.
 - **R5.6** Conda és rokonai (Anaconda, Miniconda, Mamba…) soha, sehol. [CI: a repó fájljaiban a `rules_guard` fogja; máshol kézi]
-- **R5.7** Minden új felület a Qt6 GUI-ba (`python/cfa4_qt/`) kerül, PySide6 (Qt 6) API-val; az egui csak hiba- és biztonsági javítást kap. [kézi]
+- **R5.7** Minden új felület a Qt6 GUI-ba (`python/cfa4_qt/`) kerül, PySide6 (Qt 6) API-val; új egui-felület nem készül. Az egui-szerkesztőt a CFA4-editorból a tulajdonos utasítására 2026-12-24-én eltávolítottuk; ahol egy másik tárolóban még van egui-kód, az csak hiba- és biztonsági javítást kap. [kézi]
   - Ez NEM jelenti, hogy PyQt5, PyQt6, PySide2 szintaxis vagy Qt5-ös hívás (`exec_()`, `QDesktopWidget`, régi signal/slot) használható: a Qt6-os megfelelő kell (`exec()`, `QScreen`).
 - **R5.8** Minden fordítás az `i18n/<nyelv>.tsv`-be kerül; máshol nincs fordítási könyvtár. [kézi]
 - **R5.9** Rétegezés: L5 alatt nincs egui/eframe/winit/rfd/cpal függőség. [CI: `cargo xtask layers`]
