@@ -1,6 +1,6 @@
 //! The runtime against the real, locally built service and a real model (SZ4c smoke). Skipped
-//! unless `CFA4_AMPERITE_BIN`, `CFA4_AMPERITE_MODEL`, `CFA4_AMPERITE_GPU` and
-//! `CFA4_AMPERITE_VERSION` are set (D15: CFA4 ships neither).
+//! unless `CFA4_AMPERITE_BIN`, `CFA4_AMPERITE_GPU` and `CFA4_AMPERITE_VERSION` are set and there
+//! is a model: `CFA4_AMPERITE_MODEL` or a pack in `/opt/AI-modells/CFA4` (D15: CFA4 ships neither).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -10,6 +10,24 @@ use async_trait::async_trait;
 use cfa4_ai_runtime_api::*;
 use cfa4_amperite_adapter::{AmperiteConfig, AmperiteRuntime};
 use tokio_util::sync::CancellationToken;
+
+/// Where test models live on the owner's machine (owner decision, 2027-01-02): nothing is
+/// downloaded or kept anywhere else.
+const TEST_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
+
+/// `CFA4_AMPERITE_MODEL`, else the first pack in [`TEST_MODELS_DIR`] (part 1 of a multi-part one).
+fn test_model() -> Option<std::path::PathBuf> {
+    if let Some(path) = std::env::var_os("CFA4_AMPERITE_MODEL") {
+        return Some(path.into());
+    }
+    let later_part = |stem: &str| stem.rsplit_once('-').is_some_and(|(_, n)| n.len() == 2 && n != "01" && n.bytes().all(|b| b.is_ascii_digit()));
+    std::fs::read_dir(TEST_MODELS_DIR)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "basalt") && p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| !later_part(s)))
+        .min()
+}
 
 struct Registry(PathBuf);
 
@@ -71,10 +89,9 @@ fn request(job: &str, prompt: &str, max: u32) -> InferenceRequest {
 #[test]
 fn real_service_smoke() {
     let var = |n: &str| std::env::var(n).ok();
-    let (Some(bin), Some(model), Some(gpu), Some(version)) =
-        (var("CFA4_AMPERITE_BIN"), var("CFA4_AMPERITE_MODEL"), var("CFA4_AMPERITE_GPU"), var("CFA4_AMPERITE_VERSION"))
+    let (Some(bin), Some(model), Some(gpu), Some(version)) = (var("CFA4_AMPERITE_BIN"), test_model(), var("CFA4_AMPERITE_GPU"), var("CFA4_AMPERITE_VERSION"))
     else {
-        println!("skipped: the CFA4_AMPERITE_* variables are not set");
+        println!("skipped: the CFA4_AMPERITE_* variables are not set or there is no model");
         return;
     };
     let data_dir = std::env::temp_dir().join(format!("cfa4-amperite-real-{}", std::process::id()));
@@ -88,7 +105,7 @@ fn real_service_smoke() {
         startup_timeout: long,
         shutdown_timeout: Duration::from_secs(60),
     };
-    let runtime = AmperiteRuntime::new(config, "real".into(), Arc::new(Registry(model.into())));
+    let runtime = AmperiteRuntime::new(config, "real".into(), Arc::new(Registry(model)));
     let runtime_config = RuntimeConfig {
         enabled: true,
         allowed_backends: vec![BackendKind::Cuda],
