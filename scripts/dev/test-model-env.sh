@@ -22,5 +22,4 @@ export HF_HUB_CACHE="$_cfa4_models/huggingface/hub"
 export TORCH_HOME="$_cfa4_models/torch"
 export XDG_CACHE_HOME="$_cfa4_models/.cache"
 export OLLAMA_MODELS="$_cfa4_models/ollama"
-export LIGHTCRAFT_FACE_MODELS="$_cfa4_models/lightcraft-faces"
 unset _cfa4_models
