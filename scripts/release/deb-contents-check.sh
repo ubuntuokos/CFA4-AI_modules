@@ -36,6 +36,9 @@ chmod 755 "$STAGE/usr/bin/cfa4-cli"
 # ST-6: nfpm.yaml also ships the pickle-converter launcher (package.sh stages it next to cfa4-cli)
 printf '#!/bin/sh\necho "cfa4-convert-launch %s (deb-contents-check stand-in)"\n' "$VERSION" >"$STAGE/usr/bin/cfa4-convert-launch"
 chmod 755 "$STAGE/usr/bin/cfa4-convert-launch"
+# SKILLS-S3-2: nfpm.yaml also ships the skill scanner's confining launcher
+printf '#!/bin/sh\necho "cfa4-skillscan-launch %s (deb-contents-check stand-in)"\n' "$VERSION" >"$STAGE/usr/bin/cfa4-skillscan-launch"
+chmod 755 "$STAGE/usr/bin/cfa4-skillscan-launch"
 # shellcheck source=packaging/ffmpeg-version.env
 . "$ROOT/packaging/ffmpeg-version.env"
 ffmpeg="$FFMPEG_DEB/opt/cfa4/ffmpeg-$CFA4_FFMPEG_VERSION"

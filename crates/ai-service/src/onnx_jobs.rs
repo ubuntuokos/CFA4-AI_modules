@@ -17,6 +17,7 @@ use cfa4_ai_runner::{Finished, JobRun, Runner, failure_name};
 use cfa4_ai_runtime_api::*;
 use cfa4_ai_store::{AiStore, Confidence, DecisionContext, DecisionOutcome, NewAiJob, OutcomeStatus};
 use cfa4_ai_workers::{Timeouts, WorkerCommand};
+use cfa4_runtime_supervisor::AiHardwareFloor;
 use cfa4_store::StoreConfig;
 use cfa4_tasks::compatibility::DefaultExecutionPlanner;
 use serde::{Deserialize, Serialize};
@@ -136,6 +137,8 @@ pub struct OnnxJobs {
     one_at_a_time: Arc<Semaphore>,
     admission: Admission,
     counter: AtomicU64,
+    /// A floor of the caller's own; `None` reads [`AiHardwareFloor::current`] at every start.
+    floor: Option<AiHardwareFloor>,
 }
 
 impl Default for OnnxJobs {
@@ -218,6 +221,22 @@ fn onnx_vram(model_bytes: u64) -> VramBreakdown {
     }
 }
 
+/// The machine meets the floor if its RAM does and one GPU the job may use has enough VRAM.
+/// A GPU may be used if it is known to drive no display, or the user allowed the display GPU.
+/// Unknown values do not meet the floor.
+fn check_floor(floor: AiHardwareFloor, profiles: &[DeviceProfile], allow_display_gpu: bool) -> Result<(), RuntimeError> {
+    let ram = profiles.iter().filter_map(|d| d.memory.total_ram_bytes).max();
+    let usable = |d: &&DeviceProfile| allow_display_gpu || (d.topology.display_attached_known && !d.topology.display_attached);
+    let vram = profiles.iter().filter(|d| d.kind == DeviceKind::Gpu).filter(usable).filter_map(|d| d.memory.dedicated_vram_total_bytes).max();
+    let Some(ram) = ram else {
+        return Err(RuntimeError::ResourceRejected("AI hardware floor: RAM is not measurable".into()));
+    };
+    floor.check(ram, vram).map_err(|e| {
+        let hint = if allow_display_gpu { "" } else { " (a GPU that drives a display counts only with allow_display_gpu)" };
+        RuntimeError::ResourceRejected(format!("{e}{hint}"))
+    })
+}
+
 fn can_run(device: &DeviceProfile, wanted: OnnxDevice) -> bool {
     match wanted {
         OnnxDevice::Cpu => device.kind == DeviceKind::Cpu,
@@ -266,6 +285,7 @@ impl OnnxJobs {
             one_at_a_time: Arc::new(Semaphore::new(1)),
             admission: Admission::new(Arc::new(cfa4_tasks::resources::sample)),
             counter: AtomicU64::new(0),
+            floor: None,
         }
     }
 
@@ -274,6 +294,22 @@ impl OnnxJobs {
     pub fn with_sampler(mut self, sampler: Sampler) -> Self {
         self.admission = Admission::new(sampler);
         self
+    }
+
+    /// Replaces the AI hardware floor (tests give their own thresholds).
+    #[must_use]
+    pub fn with_floor(mut self, floor: AiHardwareFloor) -> Self {
+        self.floor = Some(floor);
+        self
+    }
+
+    /// MR-28: below the floor there is no AI path, not even on the processor.
+    fn check_floor(&self, profiles: &[DeviceProfile], allow_display_gpu: bool) -> Result<(), RuntimeError> {
+        let floor = match self.floor {
+            Some(floor) => floor,
+            None => AiHardwareFloor::current().map_err(|e| RuntimeError::ResourceRejected(e.to_string()))?,
+        };
+        check_floor(floor, profiles, allow_display_gpu)
     }
 
     /// Reservations held now.
@@ -335,6 +371,7 @@ impl OnnxJobs {
                 OnnxDevice::Cuda | OnnxDevice::Tensorrt => "no CUDA GPU was found".into(),
             }));
         }
+        self.check_floor(&profiles, request.allow_display_gpu)?;
 
         let ai = self.store().await?;
         let mut candidate = technology(request.device)?;
@@ -643,5 +680,43 @@ mod tests {
         assert_eq!((items.weights_bytes, items.kv_cache_bytes, items.expert_cache_bytes, items.context_bytes), (Some(7), Some(0), Some(0), Some(0)));
         assert_eq!((items.scratch_bytes, items.driver_bytes), (None, None));
         assert_eq!(items.known_total(), Some(7));
+    }
+}
+
+#[cfg(test)]
+mod floor_tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    const GIB: u64 = 1 << 30;
+
+    fn machine(ram: Option<u64>, vram: Option<u64>, display: Option<bool>) -> Vec<DeviceProfile> {
+        let mut cpu = DeviceProfile::empty("cpu:0".into(), DeviceKind::Cpu, Vendor::Unknown, "cpu".into());
+        cpu.memory.total_ram_bytes = ram;
+        let mut gpu = DeviceProfile::empty("gpu:0".into(), DeviceKind::Gpu, Vendor::Unknown, "gpu".into());
+        gpu.memory.dedicated_vram_total_bytes = vram;
+        gpu.topology.display_attached = display.unwrap_or(false);
+        gpu.topology.display_attached_known = display.is_some();
+        vec![cpu, gpu]
+    }
+
+    #[test]
+    fn the_floor_needs_ram_and_a_usable_gpu() {
+        let floor = AiHardwareFloor::default();
+        let (ram, vram) = (Some(15 * GIB), Some(12 * GIB));
+        assert!(check_floor(floor, &machine(ram, vram, Some(false)), false).is_ok());
+        assert!(check_floor(floor, &machine(ram, vram, Some(true)), true).is_ok());
+        assert!(check_floor(floor, &machine(ram, vram, None), true).is_ok());
+        for (profiles, allow) in [
+            (machine(Some(15 * GIB - 1), vram, Some(false)), true),
+            (machine(None, vram, Some(false)), true),
+            (machine(ram, Some(12 * GIB - 1), Some(false)), true),
+            (machine(ram, None, Some(false)), true),
+            (machine(ram, vram, Some(true)), false),
+            (machine(ram, vram, None), false),
+            (machine(ram, vram, Some(false))[..1].to_vec(), true),
+        ] {
+            assert!(matches!(check_floor(floor, &profiles, allow), Err(RuntimeError::ResourceRejected(_))), "{profiles:?} {allow}");
+        }
     }
 }

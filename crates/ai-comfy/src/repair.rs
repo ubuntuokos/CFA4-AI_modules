@@ -13,6 +13,7 @@ use crate::config;
 use crate::error::{ComfyError, io};
 use crate::extract::for_each_file;
 use crate::install::{Layout, sha256_file};
+use crate::nodes::NodeList;
 use crate::pin::Pin;
 use crate::state::InstallState;
 
@@ -151,8 +152,13 @@ fn check_sources(layout: &Layout, pin: &Pin, report: &mut RepairReport) -> Resul
     Ok(())
 }
 
-/// Checks and repairs the install recorded in `layout`.
+/// Checks and repairs the install recorded in `layout`, with the shipped custom node list.
 pub fn repair(layout: &Layout) -> Result<RepairReport, ComfyError> {
+    repair_with(layout, &NodeList::shipped()?)
+}
+
+/// [`repair`] with a given custom node list.
+pub fn repair_with(layout: &Layout, list: &NodeList) -> Result<RepairReport, ComfyError> {
     let record = Record::load(layout)?;
     let approvals = Approvals::from_json(&read_small(&layout.approvals())?)?;
     if !approvals.is_approved(&record.pin) {
@@ -160,12 +166,13 @@ pub fn repair(layout: &Layout) -> Result<RepairReport, ComfyError> {
     }
     let mut report = RepairReport { restored: Vec::new(), quarantined: Vec::new(), problems: Vec::new(), state: InstallState::Ready };
     check_sources(layout, &record.pin, &mut report)?;
-    // Only the token node may be a custom node.
+    // Besides the token node only unchanged nodes of the list stay.
     let nodes = layout.custom_nodes();
     if nodes.is_dir() {
         let own = Path::new(config::TOKEN_NODE_NAME).join("__init__.py");
+        let verified = list.verified(layout);
         for rel in walk(&nodes)? {
-            if rel != own {
+            if rel != own && !verified.iter().any(|n| rel.starts_with(&n.name)) {
                 quarantine(layout, &nodes.join(&rel), &Path::new("custom_nodes").join(&rel), &mut report)?;
             }
         }

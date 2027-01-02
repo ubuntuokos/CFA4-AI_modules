@@ -21,7 +21,7 @@ class NoEguiInPackagesTests(unittest.TestCase):
         self.assertTrue(builds)
         for build in builds:
             # the engine, the headless ONNX worker or the converter's launcher (no GUI crate either way)
-            self.assertRegex(build, r"-p (cfa4-cli|cfa4-ai-onnx-worker|cfa4-sandbox --bin cfa4-convert-launch)\b")
+            self.assertRegex(build, r"-p (cfa4-cli|cfa4-ai-onnx-worker|cfa4-sandbox --bin cfa4-(convert|skillscan)-launch)\b")
             self.assertNotRegex(build, r"-p cfa4(\s|$)", build)
             self.assertNotIn("cfa4/", build.replace("cfa4-cli/", ""), build)
         self.assertNotIn('"$BIN/cfa4"', script)

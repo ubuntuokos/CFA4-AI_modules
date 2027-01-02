@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use crate::config;
 use crate::error::{ComfyError, io};
 use crate::install::Layout;
+use crate::nodes::NodeList;
 
 const POLL: Duration = Duration::from_millis(100);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(5);
@@ -142,9 +143,12 @@ fn launch(spec: &StartSpec) -> Result<(Child, Endpoint), ComfyError> {
     let token = new_token()?;
     let port = free_port()?;
     let log = fs::File::create(spec.layout.log_file()).map_err(io)?;
+    // Checked at every start: a changed custom node is not loaded.
+    let list = NodeList::shipped()?;
+    let nodes: Vec<&str> = list.verified(&spec.layout).iter().map(|n| n.name.as_str()).collect();
     let mut command = Command::new(&spec.python);
     command
-        .args(config::start_args(&spec.layout, &spec.tag, port, spec.reserve_vram_gb))
+        .args(config::start_args(&spec.layout, &spec.tag, port, spec.reserve_vram_gb, &nodes))
         // Nothing of CFA4's environment (secrets, proxies) reaches ComfyUI.
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
