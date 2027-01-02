@@ -5495,3 +5495,19 @@ skills.install	Removed the skill {name} from {target}.	Скіл {name} вида�
 	Characters	Персонажі
 	Move up	Перемістити вгору
 	Move down	Перемістити вниз
+	No known problem found	Відомих проблем не виявлено
+	Suspicious	Підозріло
+	Damaged or unreadable	Пошкоджено або не читається
+	Malicious	Шкідливо
+	Verdict: {verdict}	Висновок: {verdict}
+	Tensors: {count}	Тензори: {count}
+	Parameters: {count}	Параметри: {count}
+	Data types: {types}	Типи даних: {types}
+	Files: {count}	Файли: {count}
+	Data sheet: {model}	Паспорт: {model}
+	Search tensors…	Пошук тензорів…
+	Show tensors	Показати тензори
+	{shown} of {count} tensors shown	Показано тензорів: {shown} з {count}
+	Not readable: {names}	Не читається: {names}
+	Data sheet…	Паспорт…
+	No hard links here: a model of several files cannot be installed in this store.	Тут немає жорстких посилань: модель із кількох файлів не можна встановити в це сховище.

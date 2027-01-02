@@ -5521,3 +5521,19 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Characters	登場人物
 	Move up	上へ移動
 	Move down	下へ移動
+	No known problem found	既知の問題は見つかりませんでした
+	Suspicious	不審
+	Damaged or unreadable	破損または読み取り不可
+	Malicious	悪意あり
+	Verdict: {verdict}	判定: {verdict}
+	Tensors: {count}	テンソル数: {count}
+	Parameters: {count}	パラメーター数: {count}
+	Data types: {types}	データ型: {types}
+	Files: {count}	ファイル数: {count}
+	Data sheet: {model}	データシート: {model}
+	Search tensors…	テンソルを検索…
+	Show tensors	テンソルを表示
+	{shown} of {count} tensors shown	{count} 件中 {shown} 件のテンソルを表示
+	Not readable: {names}	読み取り不可: {names}
+	Data sheet…	データシート…
+	No hard links here: a model of several files cannot be installed in this store.	ここではハードリンクを使えないため、複数ファイルのモデルはこの保存先にインストールできません。

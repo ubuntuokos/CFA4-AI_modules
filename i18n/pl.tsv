@@ -5509,3 +5509,19 @@ skills.install	Removed the skill {name} from {target}.	Usunięto skill {name} z 
 	Characters	Postacie
 	Move up	Przenieś w górę
 	Move down	Przenieś w dół
+	No known problem found	Nie znaleziono znanych problemów
+	Suspicious	Podejrzany
+	Damaged or unreadable	Uszkodzony lub nieczytelny
+	Malicious	Złośliwy
+	Verdict: {verdict}	Werdykt: {verdict}
+	Tensors: {count}	Tensory: {count}
+	Parameters: {count}	Parametry: {count}
+	Data types: {types}	Typy danych: {types}
+	Files: {count}	Pliki: {count}
+	Data sheet: {model}	Karta danych: {model}
+	Search tensors…	Szukaj tensorów…
+	Show tensors	Pokaż tensory
+	{shown} of {count} tensors shown	Pokazano {shown} z {count} tensorów
+	Not readable: {names}	Nie można odczytać: {names}
+	Data sheet…	Karta danych…
+	No hard links here: a model of several files cannot be installed in this store.	Brak twardych dowiązań: modelu z wielu plików nie można zainstalować w tym magazynie.

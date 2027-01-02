@@ -5517,3 +5517,19 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} supprimé de
 	Characters	Personnages
 	Move up	Monter
 	Move down	Descendre
+	No known problem found	Aucun problème connu détecté
+	Suspicious	Suspect
+	Damaged or unreadable	Endommagé ou illisible
+	Malicious	Malveillant
+	Verdict: {verdict}	Résultat : {verdict}
+	Tensors: {count}	Tenseurs : {count}
+	Parameters: {count}	Paramètres : {count}
+	Data types: {types}	Types de données : {types}
+	Files: {count}	Fichiers : {count}
+	Data sheet: {model}	Fiche : {model}
+	Search tensors…	Rechercher des tenseurs…
+	Show tensors	Afficher les tenseurs
+	{shown} of {count} tensors shown	{shown} tenseurs affichés sur {count}
+	Not readable: {names}	Illisible : {names}
+	Data sheet…	Fiche…
+	No hard links here: a model of several files cannot be installed in this store.	Pas de liens physiques ici : un modèle de plusieurs fichiers ne peut pas être installé dans ce dépôt.

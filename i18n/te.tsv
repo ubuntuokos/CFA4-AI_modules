@@ -5516,3 +5516,19 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Characters	పాత్రలు
 	Move up	పైకి జరుపు
 	Move down	కిందికి జరుపు
+	No known problem found	తెలిసిన సమస్య ఏదీ కనబడలేదు
+	Suspicious	అనుమానాస్పదం
+	Damaged or unreadable	పాడైంది లేదా చదవలేనిది
+	Malicious	హానికరం
+	Verdict: {verdict}	తీర్పు: {verdict}
+	Tensors: {count}	టెన్సర్లు: {count}
+	Parameters: {count}	పారామితులు: {count}
+	Data types: {types}	డేటా రకాలు: {types}
+	Files: {count}	ఫైళ్లు: {count}
+	Data sheet: {model}	డేటా పత్రం: {model}
+	Search tensors…	టెన్సర్లను వెతకండి…
+	Show tensors	టెన్సర్లను చూపు
+	{shown} of {count} tensors shown	{count} టెన్సర్లలో {shown} చూపబడుతున్నాయి
+	Not readable: {names}	చదవలేనివి: {names}
+	Data sheet…	డేటా పత్రం…
+	No hard links here: a model of several files cannot be installed in this store.	ఇక్కడ హార్డ్ లింకులు లేవు: అనేక ఫైళ్ల మోడల్‌ను ఈ నిల్వలో ఇన్‌స్టాల్ చేయలేరు.

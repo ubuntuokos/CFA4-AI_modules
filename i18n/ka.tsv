@@ -5512,3 +5512,19 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Characters	პერსონაჟები
 	Move up	ზემოთ გადატანა
 	Move down	ქვემოთ გადატანა
+	No known problem found	ცნობილი პრობლემა ვერ მოიძებნა
+	Suspicious	საეჭვო
+	Damaged or unreadable	დაზიანებული ან წაუკითხავი
+	Malicious	მავნე
+	Verdict: {verdict}	დასკვნა: {verdict}
+	Tensors: {count}	ტენზორები: {count}
+	Parameters: {count}	პარამეტრები: {count}
+	Data types: {types}	მონაცემთა ტიპები: {types}
+	Files: {count}	ფაილები: {count}
+	Data sheet: {model}	მონაცემთა ფურცელი: {model}
+	Search tensors…	ტენზორების ძიება…
+	Show tensors	ტენზორების ჩვენება
+	{shown} of {count} tensors shown	ნაჩვენებია {shown} / {count} ტენზორი
+	Not readable: {names}	არ იკითხება: {names}
+	Data sheet…	მონაცემთა ფურცელი…
+	No hard links here: a model of several files cannot be installed in this store.	აქ მყარი ბმულები არ არის: რამდენიმე ფაილისგან შემდგარი მოდელი ამ საცავში ვერ დაყენდება.

@@ -5510,3 +5510,19 @@ skills.install	Removed the skill {name} from {target}.	{name} skill {target} kon
 	Characters	Karakterler
 	Move up	Yukarı taşı
 	Move down	Aşağı taşı
+	No known problem found	Bilinen bir sorun bulunmadı
+	Suspicious	Şüpheli
+	Damaged or unreadable	Hasarlı veya okunamıyor
+	Malicious	Kötü amaçlı
+	Verdict: {verdict}	Sonuç: {verdict}
+	Tensors: {count}	Tensörler: {count}
+	Parameters: {count}	Parametreler: {count}
+	Data types: {types}	Veri türleri: {types}
+	Files: {count}	Dosyalar: {count}
+	Data sheet: {model}	Veri sayfası: {model}
+	Search tensors…	Tensör ara…
+	Show tensors	Tensörleri göster
+	{shown} of {count} tensors shown	{count} tensörden {shown} tanesi gösteriliyor
+	Not readable: {names}	Okunamıyor: {names}
+	Data sheet…	Veri sayfası…
+	No hard links here: a model of several files cannot be installed in this store.	Burada sabit bağlantı yok: birden çok dosyalı bir model bu depoya kurulamaz.

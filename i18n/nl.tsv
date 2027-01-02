@@ -5509,3 +5509,19 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Characters	Personages
 	Move up	Omhoog
 	Move down	Omlaag
+	No known problem found	Geen bekend probleem gevonden
+	Suspicious	Verdacht
+	Damaged or unreadable	Beschadigd of onleesbaar
+	Malicious	Kwaadaardig
+	Verdict: {verdict}	Oordeel: {verdict}
+	Tensors: {count}	Tensoren: {count}
+	Parameters: {count}	Parameters: {count}
+	Data types: {types}	Gegevenstypen: {types}
+	Files: {count}	Bestanden: {count}
+	Data sheet: {model}	Gegevensblad: {model}
+	Search tensors…	Tensoren zoeken…
+	Show tensors	Tensoren tonen
+	{shown} of {count} tensors shown	{shown} van {count} tensoren getoond
+	Not readable: {names}	Niet leesbaar: {names}
+	Data sheet…	Gegevensblad…
+	No hard links here: a model of several files cannot be installed in this store.	Hier zijn geen harde koppelingen: een model van meerdere bestanden kan niet in deze opslag worden geïnstalleerd.

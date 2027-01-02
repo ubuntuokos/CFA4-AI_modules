@@ -5509,3 +5509,19 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Characters	Nhân vật
 	Move up	Chuyển lên
 	Move down	Chuyển xuống
+	No known problem found	Không phát hiện vấn đề đã biết
+	Suspicious	Đáng ngờ
+	Damaged or unreadable	Bị hỏng hoặc không đọc được
+	Malicious	Độc hại
+	Verdict: {verdict}	Kết luận: {verdict}
+	Tensors: {count}	Tensor: {count}
+	Parameters: {count}	Tham số: {count}
+	Data types: {types}	Kiểu dữ liệu: {types}
+	Files: {count}	Tệp: {count}
+	Data sheet: {model}	Bảng dữ liệu: {model}
+	Search tensors…	Tìm tensor…
+	Show tensors	Hiện tensor
+	{shown} of {count} tensors shown	Đang hiện {shown} / {count} tensor
+	Not readable: {names}	Không đọc được: {names}
+	Data sheet…	Bảng dữ liệu…
+	No hard links here: a model of several files cannot be installed in this store.	Ở đây không có liên kết cứng: không thể cài mô hình gồm nhiều tệp vào kho này.
