@@ -24,9 +24,11 @@ pub use engine_cache::{
 };
 mod outcome;
 pub use outcome::{Confidence, DecisionContext, DecisionOutcome, DecisionState, OutcomeStatus, Reviewer};
+mod browse;
 mod experience;
 mod export;
 mod policy;
+pub use browse::{DecisionDetail, DecisionPage, DecisionSummary, ReviewEntry};
 pub use experience::Experience;
 pub use export::ExportSummary;
 pub use policy::{PolicyAction, PolicyCandidate, PolicyState};

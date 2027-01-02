@@ -88,6 +88,11 @@ fn post(svc: &Service, path: &str, body: &Value) -> (u16, Value) {
     (status, serde_json::from_str(&text).unwrap())
 }
 
+fn get(svc: &Service, path: &str) -> (u16, Value) {
+    let (status, text) = svc.handle(&Request { method: "GET".into(), path: path.into(), body: Vec::new(), authorised: true });
+    (status, serde_json::from_str(&text).unwrap())
+}
+
 fn refused(svc: &Service, body: &Value, kind: &str, part: &str) {
     let (status, reply) = post(svc, "/v1/jobs/start", body);
     assert_ne!(status, 200, "{reply}");
@@ -141,6 +146,8 @@ fn without_a_database_a_job_is_an_explicit_error() {
     let jobs = jobs_of(None, Vec::new());
     let svc = service(&rt, registry, jobs);
     refused(&svc, &request("j", "relu", "cpu", true), "startup_failed", "database is not available");
+    let (status, reply) = get(&svc, "/v1/gpu/decisions");
+    assert_eq!((status, reply["error"]["kind"].as_str()), (503, Some("database_unavailable")), "{reply}");
 }
 
 /// A computer with a processor and no graphics card.
@@ -299,6 +306,8 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert!(matches!(cancelled["phase"].as_str(), Some("cancelled" | "succeeded")), "{cancelled}");
     nothing_reserved(&svc);
 
+    gpu_routes(&rt, &svc, &ai);
+
     // a worker that dies is a failed job, and the service goes on
     let jobs = jobs_of(Some(db.config()), vec![(AS_WORKER.into(), "crash".into())]);
     let crashing = service(&rt, registry, jobs);
@@ -310,6 +319,61 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!(all.len(), 1);
     assert_eq!((all[0].status, all[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("engine_crashed")));
     assert_eq!(rt.block_on(ai.reconcile_decision_outcomes()).unwrap(), 0, "every started job already has its outcome");
+}
+
+/// The registry as the editor reads it (9.1): pages, one decision, experience, the verdict on a
+/// proposed rule and the export.
+fn gpu_routes(rt: &tokio::runtime::Runtime, svc: &Service, ai: &AiStore) {
+    // newest first, page by page, every decision exactly once
+    let (status, all) = get(svc, "/v1/gpu/decisions?limit=100");
+    assert_eq!((status, &all["next"]), (200, &Value::Null), "{all}");
+    let all = all["decisions"].as_array().unwrap().clone();
+    assert!(all.len() >= 4, "{all:?}");
+    let (mut paged, mut path) = (Vec::new(), "/v1/gpu/decisions?limit=2".to_owned());
+    loop {
+        let (status, page) = get(svc, &path);
+        assert_eq!(status, 200, "{page}");
+        paged.extend(page["decisions"].as_array().unwrap().clone());
+        let Some(next) = page["next"].as_str() else { break };
+        path = format!("/v1/gpu/decisions?limit=2&before={next}");
+    }
+    assert_eq!(paged, all);
+
+    let id = all[0]["decision_id"].as_str().unwrap();
+    let (status, detail) = get(svc, &format!("/v1/gpu/decisions?id={id}"));
+    assert_eq!((status, &detail["record"]["decision_id"]), (200, &json!(id)), "{detail}");
+    assert_eq!(detail["state"], "closed", "{detail}");
+    assert_eq!(detail["outcomes"][0]["status"], all[0]["outcome"]);
+    assert!(!detail["record"]["rationale"].as_str().unwrap().is_empty());
+    assert_eq!(get(svc, "/v1/gpu/decisions?id=nope").0, 400);
+    assert_eq!(get(svc, "/v1/gpu/decisions?id=a%20b").0, 400);
+    assert_eq!(get(svc, "/v1/gpu/decisions?nope=1").0, 400);
+    assert_eq!(get(svc, "/v1/gpu/experience?x=1").0, 404);
+    assert_eq!(post(svc, "/v1/gpu/decisions", &json!({})).0, 405);
+
+    let (status, experience) = get(svc, "/v1/gpu/experience");
+    assert!(status == 200 && !experience["rows"].as_array().unwrap().is_empty(), "{experience}");
+
+    let rule = GpuRuleContent::Exclude { technology: "onnxruntime-cuda".into(), device_fingerprint: "test-card".into(), model_id: None };
+    rt.block_on(ai.propose_policy("rule-1", &rule, &[id.to_owned()], "analysis")).unwrap();
+    let (status, policies) = get(svc, "/v1/gpu/policies");
+    assert_eq!((status, &policies["version"], &policies["candidates"][0]["state"]), (200, &json!(0), &json!("proposed")), "{policies}");
+    // the verdict names no actor: a request that tries to is refused
+    let forged = json!({"candidate_id": "rule-1", "action": "approve", "reason": "seen", "decided_by": "agent"});
+    assert_eq!(post(svc, "/v1/gpu/policies/decide", &forged).0, 400);
+    let approve = json!({"candidate_id": "rule-1", "action": "approve", "reason": "seen"});
+    let (status, decided) = post(svc, "/v1/gpu/policies/decide", &approve);
+    assert_eq!(status, 200, "{decided}");
+    assert_eq!(post(svc, "/v1/gpu/policies/decide", &approve).0, 400, "a second verdict");
+    let (_, policies) = get(svc, "/v1/gpu/policies");
+    assert_eq!((&policies["version"], &policies["candidates"][0]["decided_by"]), (&decided["version"], &json!("user")), "{policies}");
+
+    let dir = tempfile::tempdir().unwrap();
+    let (status, exported) = post(svc, "/v1/gpu/export", &json!({"folder": dir.path()}));
+    assert_eq!((status, exported["decisions"].as_u64()), (200, Some(all.len() as u64)), "{exported}");
+    assert!(dir.path().join("GPU-AGENT-DECISIONS/reports/summary.json").is_file());
+    assert_eq!(post(svc, "/v1/gpu/export", &json!({"folder": dir.path()})).0, 400, "never overwrites");
+    assert_eq!(post(svc, "/v1/gpu/export", &json!({"folder": "relative"})).0, 400);
 }
 
 /// A job that does not fit fails with its reason, and the worker (which would crash here) never runs.

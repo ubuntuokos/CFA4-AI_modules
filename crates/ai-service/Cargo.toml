@@ -41,6 +41,9 @@ cfa4-ai-workers = { workspace = true }
 cfa4-ctx = { workspace = true }
 # 3D reconstruction jobs (CFA4-AI-JOBS-001 WP9a): the known engines; the worker is its own process.
 cfa4-recon = { workspace = true }
+# The human gate of a GPU rule verdict (CFA4-DONOR-UPSTASH-WORKFLOW-001 9.1).
+cfa4-workforce = { workspace = true }
+chrono = { workspace = true, features = ["clock"] }
 sha2 = { workspace = true }
 async-trait = "0.1.92"
 serde = { workspace = true }

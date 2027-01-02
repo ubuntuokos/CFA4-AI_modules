@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use cfa4_ai_runtime_api::{DecisionRecord, ExecutionPlan, ExecutionReport};
 use cfa4_store::StoreError;
 use cfa4_store::ext::{check_text, postgres_error};
+use serde::Serialize;
 
 use super::{AiStore, MAX_ROWS, corrupt};
 
@@ -81,7 +82,8 @@ impl DecisionContext {
 }
 
 /// How an execution ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum OutcomeStatus {
     Succeeded,
     Failed,
@@ -108,7 +110,7 @@ impl OutcomeStatus {
 }
 
 /// The result of one attempt at carrying out a decision.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct DecisionOutcome {
     pub decision_id: String,
     pub attempt: u32,
@@ -174,7 +176,8 @@ pub enum Reviewer {
 }
 
 /// Where a decision is in its life (plan 8.2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum DecisionState {
     /// Planned, not started.
     Preliminary,

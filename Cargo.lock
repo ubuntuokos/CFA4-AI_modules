@@ -1109,6 +1109,8 @@ dependencies = [
  "cfa4-runtime-supervisor",
  "cfa4-store",
  "cfa4-tasks",
+ "cfa4-workforce",
+ "chrono",
  "serde",
  "serde_json",
  "sha2",
