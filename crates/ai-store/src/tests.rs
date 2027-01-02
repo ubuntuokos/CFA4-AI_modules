@@ -1600,3 +1600,20 @@ async fn a_surface_is_kept_at_its_newest_version_per_project() {
     assert!(ai.put_surface(key, "agent", 0, &json!({})).await.is_err());
     assert!(ai.put_surface(key, "agent", 4, &json!({"big": "x".repeat(MAX_SURFACE_BYTES)})).await.is_err());
 }
+
+/// R8.5 of CFA4-DONOR-UPSTASH-WORKFLOW-001: what recording a decision costs the caller.
+#[tokio::test]
+#[ignore = "R8.5 measurement, run with CFA4_PG_DURABLE=1"]
+async fn measure_the_time_to_record_a_decision() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store);
+    let plan = execution_plan(1, "plan");
+    let mut times = Vec::new();
+    for i in 0..200_u64 {
+        let started = std::time::Instant::now();
+        ai.record_decision(&plan, decision(&format!("m-{i}"), "plan-1", i, "why"), &context("t-1")).await.expect("record");
+        times.push(started.elapsed().as_secs_f64() * 1000.0);
+    }
+    times.sort_by(f64::total_cmp);
+    println!("MEASURE decisions={} record_decision_p50_ms={:.3} p95_ms={:.3}", times.len(), times[times.len() / 2], times[times.len() * 95 / 100]);
+}
