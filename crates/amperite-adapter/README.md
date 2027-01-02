@@ -18,8 +18,5 @@ A failed load is `ModelIncompatible`, `ResourceRejected`, `ModelIntegrity` or `S
 the service's own words; an answer that holds only thinking text is an error. The registry checks
 the pack (all parts and `pack_id`) with `cfa4_ai_models::basalt`. Nothing depends on a model name.
 
-`src/factory.rs` offers the provider only on an `sm_86` card (SZ4d). Tested against a fake
+Not here yet: the `sm_86` device gate and provider registration (SZ4d). Tested against a fake
 service that follows what the real one did on the reference machine.
-
-F6 gates for one model (SZ5): `scripts/amperite/f6-gates.sh` on the machine with the card. PPL/KLD
-and the expert-cache effect are not automated yet and are reported as `NOT_RUN`.
