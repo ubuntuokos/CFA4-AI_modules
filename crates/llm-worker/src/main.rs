@@ -16,7 +16,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use cfa4_ai_protocol::SOCKET_ENV;
-use cfa4_llm_worker::{LlamaServerBackend, LlamaServerConfig, SHM_DIR, confine, cpu_path, serve};
+use cfa4_llm_worker::{LlamaServerBackend, LlamaServerConfig, SHM_DIR, confine, cpu_path, quantize, serve};
 
 fn env_number(name: &str, default: u32, range: std::ops::RangeInclusive<u32>) -> u32 {
     std::env::var(name).ok().and_then(|v| v.parse().ok()).filter(|n| range.contains(n)).unwrap_or(default)
@@ -27,8 +27,10 @@ const VULKAN_ENGINE: &str = "/usr/lib/cfa4/llm-engine-vulkan/llama-server";
 
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
-    if args.next().is_some_and(|a| a == confine::CONFINE_ARG) {
-        return confine::run(args);
+    match args.next() {
+        Some(a) if a == confine::CONFINE_ARG => return confine::run(args),
+        Some(a) if a == quantize::CONFINE_QUANTIZE_ARG => return quantize::run_confined(args),
+        _ => {}
     }
     let launcher = match std::env::current_exe() {
         Ok(p) => p,
