@@ -77,6 +77,7 @@ mod models_gguf;
 mod models_import;
 pub mod models_license;
 mod models_package;
+mod models_remove;
 pub mod models_resources;
 pub mod models_route;
 pub mod models_run;
@@ -619,6 +620,8 @@ pub struct Session {
     /// The database copy of the model stores, acceptances and installed models (plan §12.3); `None`
     /// without PostgreSQL, then only the preferences keep them.
     pub model_journal: Option<std::sync::Arc<dyn models::ModelJournal>>,
+    /// The background jobs that work with a model: (job id, model key). Such a model is not deleted.
+    pub(crate) model_jobs: Vec<(u64, String)>,
     /// Downloads refused until the user accepts the model licence (`models.license.pending`).
     pub license_pending: models_license::PendingList,
     /// Dynamic (J/K/L) trimming and trim-mode loop playback in progress.
@@ -755,6 +758,7 @@ impl Session {
             tts_cache: Default::default(),
             model_catalog: Default::default(),
             model_journal: None,
+            model_jobs: Vec::new(),
             license_pending: Default::default(),
             trim_play: Default::default(),
             live: Default::default(),

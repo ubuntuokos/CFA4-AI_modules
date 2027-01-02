@@ -68,7 +68,8 @@ the user's acceptance of the model's licence: the Transcribe button opens the mo
 Model Manager ▸ Installed ▸ Built-in models lists it (`models.builtin.list`). Running it needs the
 user's permission too (`models.run.approve`, human only, per module and weights hash): until then
 `transcript.generate` answers `MODEL_NOT_APPROVED`; the same holds for the speech-detection model
-(`audio.vad`) and the natural voices (`tts.voices`). Transcripts can
+(`audio.vad`) and the natural voices (`tts.voices`). A downloaded package is deleted with Delete
+model… (`models.remove`, human only): its files and its run approval go together. Transcripts can
 still be imported with `transcript.set` and edited with every other command. Hosts and tests can
 install any recogniser in `Session::transcriber`, which enables transcription in any build.
 

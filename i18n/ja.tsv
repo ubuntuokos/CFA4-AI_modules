@@ -5537,3 +5537,8 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Not readable: {names}	読み取り不可: {names}
 	Data sheet…	データシート…
 	No hard links here: a model of several files cannot be installed in this store.	ここではハードリンクを使えないため、複数ファイルのモデルはこの保存先にインストールできません。
+	Delete model…	モデルを削除…
+	Delete the model {model}? Files that other models use stay.	モデル {model} を削除しますか？ 他のモデルが使うファイルは残ります。
+	Model deleted.	モデルを削除しました。
+	Permissions that will be withdrawn: {modules}	取り消される権限: {modules}
+	Capability choices that will be cleared: {capabilities}	解除される機能の選択: {capabilities}

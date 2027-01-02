@@ -5525,3 +5525,8 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Not readable: {names}	Nelze přečíst: {names}
 	Data sheet…	Datový list…
 	No hard links here: a model of several files cannot be installed in this store.	Zde nejsou pevné odkazy: model z více souborů nelze do tohoto úložiště nainstalovat.
+	Delete model…	Smazat model…
+	Delete the model {model}? Files that other models use stay.	Smazat model {model}? Soubory používané jinými modely zůstanou.
+	Model deleted.	Model smazán.
+	Permissions that will be withdrawn: {modules}	Oprávnění, která budou odvolána: {modules}
+	Capability choices that will be cleared: {capabilities}	Volby schopností, které budou zrušeny: {capabilities}

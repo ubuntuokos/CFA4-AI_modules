@@ -5528,3 +5528,8 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Not readable: {names}	Neįskaitoma: {names}
 	Data sheet…	Duomenų lapas…
 	No hard links here: a model of several files cannot be installed in this store.	Čia nėra kietųjų nuorodų: kelių failų modelio šioje saugykloje įdiegti negalima.
+	Delete model…	Šalinti modelį…
+	Delete the model {model}? Files that other models use stay.	Šalinti modelį {model}? Kitų modelių naudojami failai lieka.
+	Model deleted.	Modelis pašalintas.
+	Permissions that will be withdrawn: {modules}	Bus atšaukti leidimai: {modules}
+	Capability choices that will be cleared: {capabilities}	Bus išvalyti galimybių pasirinkimai: {capabilities}

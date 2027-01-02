@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 from datetime import UTC, datetime
+from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
@@ -526,7 +527,8 @@ class ModelManagerDialog(QDialog):
         self.installed_card.clicked.connect(self.run_card)
         v.addWidget(self.installed_card)
         self.installed_delete = QPushButton(tr("Delete model…"))
-        self.installed_delete.setObjectName("modelManager.installed.delete")
+        # deleting is a human decision (R5.12): no automation id
+        self.installed_delete.setProperty(HUMAN_ONLY, True)
         self.installed_delete.clicked.connect(self.run_delete)
         v.addWidget(self.installed_delete)
         self._installed: list[dict[str, Any]] = []
@@ -613,6 +615,10 @@ class ModelManagerDialog(QDialog):
         self.builtin_revoke.setProperty(HUMAN_ONLY, True)
         self.builtin_revoke.clicked.connect(self.revoke_builtin)
         bv.addWidget(self.builtin_revoke)
+        self.builtin_delete = QPushButton(tr("Delete model…"))
+        self.builtin_delete.setProperty(HUMAN_ONLY, True)
+        self.builtin_delete.clicked.connect(self.delete_builtin)
+        bv.addWidget(self.builtin_delete)
         v.addWidget(box)
         self._builtin: list[dict[str, Any]] = []
         self._builtin_buttons()
@@ -643,6 +649,7 @@ class ModelManagerDialog(QDialog):
         entry = self._builtin_entry()
         self.builtin_manage.setEnabled(entry is not None)
         self.builtin_revoke.setEnabled(entry is not None and entry.get("approved") is True)
+        self.builtin_delete.setEnabled(entry is not None and entry.get("installed") is True)
 
     def manage_builtin(self) -> None:
         entry = self._builtin_entry()
@@ -1041,28 +1048,53 @@ class ModelManagerDialog(QDialog):
         self.card = ModelCardDialog(self.engine, str(m.get("id", "")), self)
         self.card.show()
 
-    def _confirm_delete(self, model: str) -> bool:
+    def _confirm_delete(self, model: str, usage: dict[str, Any]) -> bool:
+        lines = [fmt("Delete the model {model}? Files that other models use stay.", model=model)]
+        modules = ", ".join(str(m) for m in usage.get("modules", []))
+        if modules:
+            lines.append(fmt("Permissions that will be withdrawn: {modules}", modules=modules))
+        capabilities = ", ".join(str(c) for c in usage.get("capabilities", []))
+        if capabilities:
+            lines.append(fmt("Capability choices that will be cleared: {capabilities}", capabilities=capabilities))
         box = QMessageBox(self)
+        box.setProperty(HUMAN_ONLY, True)
         box.setIcon(QMessageBox.Icon.Warning)
-        box.setText(fmt("Delete the model {model}? Files that other models use stay.", model=model))
+        box.setText("\n".join(lines))
         box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         box.setDefaultButton(QMessageBox.StandardButton.No)
         return box.exec() == QMessageBox.StandardButton.Yes
+
+    def _delete(self, key: str, deleted: Callable[[], None]) -> None:
+        """Shows what goes with the model, then deletes it on the user's confirmation."""
+
+        def done(_r: Any, _b: bytes | None) -> None:
+            self.status.setText(tr("Model deleted."))
+            deleted()
+
+        def known(reply: Any, _b: bytes | None) -> None:
+            if self._confirm_delete(key, reply if isinstance(reply, dict) else {}):
+                self.engine.execute_human("models.remove", {"key": key}, on_reply=done, on_error=self._failed)
+
+        self.engine.execute("models.usage", {"key": key}, on_reply=known, on_error=self._failed)
 
     def run_delete(self) -> None:
         row = self.installed_list.currentRow()
         if not 0 <= row < len(self._installed):
             self.status.setText(tr("Choose an installed model first."))
             return
-        key = str(self._installed[row]["model"].get("id", ""))
-        if not self._confirm_delete(key):
+        self._delete(str(self._installed[row]["model"].get("id", "")), self.run_installed)
+
+    def delete_builtin(self) -> None:
+        entry = self._builtin_entry()
+        record = entry.get("record") if entry is not None else None
+        if not isinstance(record, dict):
             return
 
-        def done(_r: Any, _b: bytes | None) -> None:
-            self.status.setText(tr("Model deleted."))
+        def deleted() -> None:
+            self.run_builtin()
             self.run_installed()
 
-        self.engine.execute("models.remove", {"key": key}, on_reply=done, on_error=self._failed)
+        self._delete(str(record.get("id", "")), deleted)
 
     def _pick_installed(self, row: int) -> None:
         if not 0 <= row < len(self._installed):

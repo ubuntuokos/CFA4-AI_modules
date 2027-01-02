@@ -455,6 +455,8 @@ fn download_job(s: &mut Session, m: &'static cfa4_speech::models::ModelInfo, dir
     let (prog, res) = (job.progress.clone(), job.result.clone());
     let target = cfa4_speech::models::model_dir(&dir, m);
     let shown = target.to_string_lossy().into_owned();
+    let key = crate::models_builtin::whisper_record(m)?.id.as_str().to_owned();
+    s.model_jobs.push((job.id, key));
     let id = crate::narration::spawn(s, job, wait, "cfa4-speech-download", move || {
         let t0 = web_time::Instant::now();
         let files = m.files.iter().map(|f| (f.name.to_string(), f.url.to_string(), f.sha256.to_string(), f.size));
