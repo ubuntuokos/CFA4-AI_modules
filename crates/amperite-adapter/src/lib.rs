@@ -4,9 +4,11 @@
 //! The user builds Amperite locally (D15). This crate only starts that executable under the
 //! generic [`BackendSupervisor`] and talks to it on `127.0.0.1` with a private API key.
 
+mod factory;
 mod http;
 mod runtime;
 
+pub use factory::{AmperiteFactory, eligible, pin};
 pub use runtime::{AmperiteRuntime, PROVIDER_ID};
 
 use std::collections::BTreeMap;

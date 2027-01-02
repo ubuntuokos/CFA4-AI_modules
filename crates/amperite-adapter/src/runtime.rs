@@ -233,7 +233,7 @@ impl AmperiteRuntime {
         })
     }
 
-    /// The GPUs the service is limited to; the `sm_86` gate is the provider's job (SZ4d).
+    /// The GPUs the service is limited to; the factory's `sm_86` gate chose them.
     fn devices(&self) -> Vec<DeviceDescriptor> {
         self.config
             .gpu_ids

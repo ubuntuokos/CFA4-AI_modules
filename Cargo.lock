@@ -1101,6 +1101,7 @@ dependencies = [
  "cfa4-ai-runtime-api",
  "cfa4-ai-store",
  "cfa4-ai-workers",
+ "cfa4-amperite-adapter",
  "cfa4-ctx",
  "cfa4-llm-worker",
  "cfa4-magnitude-adapter",
