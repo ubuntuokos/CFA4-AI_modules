@@ -60,9 +60,10 @@ def _panel_literals() -> list[str]:
     """Every text the Skill Manager window marks for translation: ``tr("…")`` and ``N_("…")``."""
     import ast
 
-    tree = ast.parse((ROOT / "python" / "cfa4_qt" / "panels" / "skills.py").read_text(encoding="utf-8"))
     found: set[str] = set()
-    for node in ast.walk(tree):
+    panels = ROOT / "python" / "cfa4_qt" / "panels"
+    nodes = [n for name in ("skills.py", "skill_draft.py") for n in ast.walk(ast.parse((panels / name).read_text(encoding="utf-8")))]
+    for node in nodes:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("tr", "N_") and node.args:
             arg = node.args[0]
             if isinstance(arg, ast.Constant) and isinstance(arg.value, str):

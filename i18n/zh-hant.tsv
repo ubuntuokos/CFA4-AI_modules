@@ -5549,3 +5549,27 @@ skills.install	Removed the skill {name} from {target}.	已從 {target} 移除技
 	Note (required)	備註（必填）
 	Review…	審閱…
 	Where does it come from? (optional)	它來自哪裡？（選填）
+	Skill draft	技能草稿
+	Allowed tools (comma separated)	允許的工具（以逗號分隔）
+	Add file…	新增檔案…
+	Remove file	移除檔案
+	There are hidden or direction-changing characters in the text.	文字中有隱藏字元或改變書寫方向的字元。
+	Remove them	移除
+	Discard draft	捨棄草稿
+	Save as skill	儲存為技能
+	Close (keep draft)	關閉（保留草稿）
+	File name inside the skill, for example references/notes.md:	技能內的檔案名稱，例如 references/notes.md：
+	This file name cannot be used.	無法使用此檔案名稱。
+	Give a name and a description.	請填寫名稱與說明。
+	Discard this draft? This cannot be undone.	要捨棄這份草稿嗎？此操作無法復原。
+	This source is quarantined or blocked. The draft is checked again from the start.	此來源已隔離或封鎖。草稿會從頭重新檢查。
+	Remove this file from the draft?	要從草稿中移除這個檔案嗎？
+	New skill…	新增技能…
+	Modify…	修改…
+	Merge…	合併…
+	Drafts…	草稿…
+	Continue a draft:	繼續編輯草稿：
+	There are no drafts.	沒有草稿。
+	The draft is kept: press Drafts to continue.	草稿已保留：按「草稿」繼續。
+	Draft Skill	建立技能草稿
+	List Skill Drafts	列出技能草稿

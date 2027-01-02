@@ -17,6 +17,7 @@ from PySide6 import QtWidgets  # noqa: E402
 from cfa4_qt.control import ControlError, refuse_human_only  # noqa: E402
 from cfa4_qt.i18n import TR, tr  # noqa: E402
 from cfa4_qt.human_only import HUMAN_ONLY  # noqa: E402
+from cfa4_qt.panels.skill_draft import DraftDialog
 from cfa4_qt.panels.skills import HUMAN_WARNING, ReviewDialog, SkillsDialog, clean, error_text, isolated, visible  # noqa: E402
 
 ID = "ab" * 32
@@ -308,3 +309,45 @@ def test_a_blocked_skill_the_rules_cannot_override_is_not_offered(app: Any, monk
 
     monkeypatch.setattr(engine, "_answer", strict)
     assert not opened(engine).activate_button.isEnabled()
+
+
+def test_one_chosen_skill_can_be_modified_and_two_merged(app: Any) -> None:
+    window = opened(FakeEngine())
+    assert window.new_button.isEnabled() and not window.merge_button.isEnabled()
+    window.table.selectAll()
+    assert window.merge_button.isEnabled() is (len(window._chosen) >= 2)
+    assert not window.modify_button.isEnabled() or len(window._chosen) == 1
+
+
+def _draft_folder(tmp_path: Any, body: str) -> dict[str, Any]:
+    folder = tmp_path / "skill-drafts" / "0123456789abcdef" / "skill"
+    (folder / "scripts").mkdir(parents=True)
+    (folder / "SKILL.md").write_text(f"---\nname: a\nlicense: MIT\ndescription: old\n---\n{body}\n", encoding="utf-8")
+    (folder / "scripts" / "run.py").write_bytes(b"print(1)\r\n")
+    return {"draft": "0123456789abcdef", "path": str(folder), "name": "a", "description": "old", "allowed_tools": [], "body_start": 5, "sources": []}
+
+
+def test_the_draft_editor_writes_only_what_was_changed(app: Any, tmp_path: Any) -> None:
+    info = _draft_folder(tmp_path, "<b>plain</b>")
+    folder = tmp_path / "skill-drafts" / "0123456789abcdef" / "skill"
+    before = (folder / "SKILL.md").read_bytes()
+    dialog = DraftDialog(info)
+    assert dialog.body.toPlainText() == "<b>plain</b>"
+    assert dialog.store() and (folder / "SKILL.md").read_bytes() == before
+    dialog.description.setText("it's: new")
+    dialog.tools.setText("Read, Bash(git add:*, x)")
+    dialog.add_file("../out.md")
+    dialog.add_file("references/new.md")
+    assert dialog.store()
+    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    assert "license: MIT" in text and "description: 'it''s: new'" in text and "  - 'Bash(git add:*, x)'" in text
+    assert (folder / "scripts" / "run.py").read_bytes() == b"print(1)\r\n"
+    assert (folder / "references" / "new.md").is_file() and not (folder.parent / "out.md").exists()
+
+
+def test_hidden_characters_are_flagged_and_removed_only_on_request(app: Any, tmp_path: Any) -> None:
+    info = _draft_folder(tmp_path, "a\u202eb")
+    dialog = DraftDialog(info)
+    assert dialog.clean_button.isVisibleTo(dialog) and "\u202e" in dialog.body.toPlainText()
+    dialog.clean_button.click()
+    assert dialog.body.toPlainText() == "ab" and not dialog.clean_button.isVisibleTo(dialog)

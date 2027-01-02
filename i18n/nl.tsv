@@ -5550,3 +5550,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Note (required)	Notitie (verplicht)
 	Review…	Beoordelen…
 	Where does it come from? (optional)	Waar komt het vandaan? (optioneel)
+	Skill draft	Concept van vaardigheid
+	Allowed tools (comma separated)	Toegestane hulpmiddelen (gescheiden door komma’s)
+	Add file…	Bestand toevoegen…
+	Remove file	Bestand verwijderen
+	There are hidden or direction-changing characters in the text.	De tekst bevat verborgen of richtingveranderende tekens.
+	Remove them	Verwijder ze
+	Discard draft	Concept weggooien
+	Save as skill	Opslaan als vaardigheid
+	Close (keep draft)	Sluiten (concept bewaren)
+	File name inside the skill, for example references/notes.md:	Bestandsnaam binnen de vaardigheid, bijvoorbeeld references/notes.md:
+	This file name cannot be used.	Deze bestandsnaam kan niet worden gebruikt.
+	Give a name and a description.	Geef een naam en een beschrijving op.
+	Discard this draft? This cannot be undone.	Dit concept weggooien? Dit kan niet ongedaan worden gemaakt.
+	This source is quarantined or blocked. The draft is checked again from the start.	Deze bron staat in quarantaine of is geblokkeerd. Het concept wordt opnieuw van voren af gecontroleerd.
+	Remove this file from the draft?	Dit bestand uit het concept verwijderen?
+	New skill…	Nieuwe vaardigheid…
+	Modify…	Wijzigen…
+	Merge…	Samenvoegen…
+	Drafts…	Concepten…
+	Continue a draft:	Doorgaan met een concept:
+	There are no drafts.	Er zijn geen concepten.
+	The draft is kept: press Drafts to continue.	Het concept is bewaard: druk op Concepten om door te gaan.
+	Draft Skill	Concept van vaardigheid maken
+	List Skill Drafts	Concepten van vaardigheden tonen

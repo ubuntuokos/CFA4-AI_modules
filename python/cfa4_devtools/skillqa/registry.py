@@ -65,15 +65,16 @@ def read_states(directory: Path) -> list[dict[str, Any]]:
     return states
 
 
-def manifest_of(source: SkillSource, origin: str | None) -> dict[str, Any]:
+def manifest_of(source: SkillSource, origin: str | None, kind: str = "local", derived_from: list[str] | None = None) -> dict[str, Any]:
     return {
+        **({"derived_from": derived_from} if derived_from else {}),
         "schema": MANIFEST_SCHEMA,
         "input_sha256": source.input_sha256,
         "name": source.frontmatter.get("name"),
         "description": source.frontmatter.get("description"),
         "license_declared": source.frontmatter.get("license"),
         "license_files": source.license_files,
-        "origin": {"kind": "local", "label": origin, "path": str(source.root), "git_commit": source.git_commit},
+        "origin": {"kind": kind, "label": origin, "path": str(source.root), "git_commit": source.git_commit},
         "imported_at": _now(),
         "total_bytes": source.total_bytes,
         "files": [
@@ -85,7 +86,7 @@ def manifest_of(source: SkillSource, origin: str | None) -> dict[str, Any]:
     }
 
 
-def import_skill(source: SkillSource, root: Path, origin: str | None = None) -> tuple[Path, bool]:
+def import_skill(source: SkillSource, root: Path, origin: str | None = None, kind: str = "local", derived_from: list[str] | None = None) -> tuple[Path, bool]:
     """Store ``source``; return (directory, already_present). Idempotent: the same content is stored once."""
     target = root / source.input_sha256
     try:
@@ -103,7 +104,7 @@ def import_skill(source: SkillSource, root: Path, origin: str | None = None) -> 
                 if directory.is_dir():
                     directory.chmod(0o700)
             (staging / "manifest.json").write_text(
-                json.dumps(manifest_of(source, origin), indent=2, sort_keys=True, ensure_ascii=True) + "\n",
+                json.dumps(manifest_of(source, origin, kind, derived_from), indent=2, sort_keys=True, ensure_ascii=True) + "\n",
                 encoding="ascii",
             )
             (staging / "manifest.json").chmod(0o600)

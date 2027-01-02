@@ -5550,3 +5550,27 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Note (required)	Ghi chú (bắt buộc)
 	Review…	Duyệt…
 	Where does it come from? (optional)	Nó đến từ đâu? (không bắt buộc)
+	Skill draft	Bản nháp kỹ năng
+	Allowed tools (comma separated)	Công cụ được phép (phân tách bằng dấu phẩy)
+	Add file…	Thêm tệp…
+	Remove file	Xóa tệp
+	There are hidden or direction-changing characters in the text.	Văn bản có ký tự ẩn hoặc ký tự đổi hướng.
+	Remove them	Loại bỏ
+	Discard draft	Bỏ bản nháp
+	Save as skill	Lưu thành kỹ năng
+	Close (keep draft)	Đóng (giữ bản nháp)
+	File name inside the skill, for example references/notes.md:	Tên tệp bên trong kỹ năng, ví dụ references/notes.md:
+	This file name cannot be used.	Không thể dùng tên tệp này.
+	Give a name and a description.	Hãy nhập tên và mô tả.
+	Discard this draft? This cannot be undone.	Bỏ bản nháp này? Không thể hoàn tác.
+	This source is quarantined or blocked. The draft is checked again from the start.	Nguồn này đang bị cách ly hoặc bị chặn. Bản nháp được kiểm tra lại từ đầu.
+	Remove this file from the draft?	Xóa tệp này khỏi bản nháp?
+	New skill…	Kỹ năng mới…
+	Modify…	Sửa đổi…
+	Merge…	Gộp…
+	Drafts…	Bản nháp…
+	Continue a draft:	Tiếp tục một bản nháp:
+	There are no drafts.	Không có bản nháp nào.
+	The draft is kept: press Drafts to continue.	Bản nháp được giữ lại: nhấn Bản nháp để tiếp tục.
+	Draft Skill	Tạo bản nháp kỹ năng
+	List Skill Drafts	Liệt kê bản nháp kỹ năng

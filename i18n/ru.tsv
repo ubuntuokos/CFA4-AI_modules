@@ -5536,3 +5536,27 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Note (required)	Примечание (обязательно)
 	Review…	Проверить…
 	Where does it come from? (optional)	Откуда он получен? (необязательно)
+	Skill draft	Черновик навыка
+	Allowed tools (comma separated)	Разрешённые инструменты (через запятую)
+	Add file…	Добавить файл…
+	Remove file	Удалить файл
+	There are hidden or direction-changing characters in the text.	В тексте есть скрытые или меняющие направление символы.
+	Remove them	Удалить их
+	Discard draft	Отбросить черновик
+	Save as skill	Сохранить как навык
+	Close (keep draft)	Закрыть (черновик сохранится)
+	File name inside the skill, for example references/notes.md:	Имя файла внутри навыка, например references/notes.md:
+	This file name cannot be used.	Это имя файла использовать нельзя.
+	Give a name and a description.	Укажите название и описание.
+	Discard this draft? This cannot be undone.	Отбросить этот черновик? Это необратимо.
+	This source is quarantined or blocked. The draft is checked again from the start.	Этот источник в карантине или заблокирован. Черновик проверяется заново с самого начала.
+	Remove this file from the draft?	Удалить этот файл из черновика?
+	New skill…	Новый навык…
+	Modify…	Изменить…
+	Merge…	Объединить…
+	Drafts…	Черновики…
+	Continue a draft:	Продолжить черновик:
+	There are no drafts.	Черновиков нет.
+	The draft is kept: press Drafts to continue.	Черновик сохранён: нажмите «Черновики», чтобы продолжить.
+	Draft Skill	Создать черновик навыка
+	List Skill Drafts	Список черновиков навыков

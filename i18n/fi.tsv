@@ -5552,3 +5552,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Note (required)	Huomautus (pakollinen)
 	Review…	Tarkasta…
 	Where does it come from? (optional)	Mistä se on peräisin? (valinnainen)
+	Skill draft	Taitoluonnos
+	Allowed tools (comma separated)	Sallitut työkalut (pilkulla erotettuina)
+	Add file…	Lisää tiedosto…
+	Remove file	Poista tiedosto
+	There are hidden or direction-changing characters in the text.	Tekstissä on piilomerkkejä tai suuntaa muuttavia merkkejä.
+	Remove them	Poista ne
+	Discard draft	Hylkää luonnos
+	Save as skill	Tallenna taidoksi
+	Close (keep draft)	Sulje (säilytä luonnos)
+	File name inside the skill, for example references/notes.md:	Tiedoston nimi taidon sisällä, esimerkiksi references/notes.md:
+	This file name cannot be used.	Tätä tiedostonimeä ei voi käyttää.
+	Give a name and a description.	Anna nimi ja kuvaus.
+	Discard this draft? This cannot be undone.	Hylätäänkö tämä luonnos? Sitä ei voi perua.
+	This source is quarantined or blocked. The draft is checked again from the start.	Tämä lähde on karanteenissa tai estetty. Luonnos tarkastetaan alusta alkaen.
+	Remove this file from the draft?	Poistetaanko tämä tiedosto luonnoksesta?
+	New skill…	Uusi taito…
+	Modify…	Muokkaa…
+	Merge…	Yhdistä…
+	Drafts…	Luonnokset…
+	Continue a draft:	Jatka luonnosta:
+	There are no drafts.	Luonnoksia ei ole.
+	The draft is kept: press Drafts to continue.	Luonnos säilytettiin: jatka painamalla Luonnokset.
+	Draft Skill	Luo taitoluonnos
+	List Skill Drafts	Luettele taitoluonnokset

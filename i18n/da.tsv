@@ -5552,3 +5552,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} fjernet fra 
 	Note (required)	Note (påkrævet)
 	Review…	Gennemgå…
 	Where does it come from? (optional)	Hvor kommer den fra? (valgfrit)
+	Skill draft	Færdighedskladde
+	Allowed tools (comma separated)	Tilladte værktøjer (adskilt med komma)
+	Add file…	Tilføj fil…
+	Remove file	Fjern fil
+	There are hidden or direction-changing characters in the text.	Der er skjulte tegn eller retningsskiftende tegn i teksten.
+	Remove them	Fjern dem
+	Discard draft	Kassér kladde
+	Save as skill	Gem som færdighed
+	Close (keep draft)	Luk (behold kladden)
+	File name inside the skill, for example references/notes.md:	Filnavn i færdigheden, f.eks. references/notes.md:
+	This file name cannot be used.	Dette filnavn kan ikke bruges.
+	Give a name and a description.	Angiv et navn og en beskrivelse.
+	Discard this draft? This cannot be undone.	Kassér denne kladde? Det kan ikke fortrydes.
+	This source is quarantined or blocked. The draft is checked again from the start.	Denne kilde er i karantæne eller blokeret. Kladden kontrolleres forfra.
+	Remove this file from the draft?	Fjern denne fil fra kladden?
+	New skill…	Ny færdighed…
+	Modify…	Rediger…
+	Merge…	Flet…
+	Drafts…	Kladder…
+	Continue a draft:	Fortsæt en kladde:
+	There are no drafts.	Der er ingen kladder.
+	The draft is kept: press Drafts to continue.	Kladden er gemt: tryk på Kladder for at fortsætte.
+	Draft Skill	Opret færdighedskladde
+	List Skill Drafts	Vis færdighedskladder

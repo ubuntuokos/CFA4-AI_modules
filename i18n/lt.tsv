@@ -5553,3 +5553,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} pašalintas 
 	Note (required)	Pastaba (privaloma)
 	Review…	Peržiūrėti…
 	Where does it come from? (optional)	Iš kur jis? (neprivaloma)
+	Skill draft	Įgūdžio juodraštis
+	Allowed tools (comma separated)	Leidžiami įrankiai (atskirti kableliais)
+	Add file…	Pridėti failą…
+	Remove file	Pašalinti failą
+	There are hidden or direction-changing characters in the text.	Tekste yra paslėptų arba kryptį keičiančių ženklų.
+	Remove them	Pašalinti juos
+	Discard draft	Atmesti juodraštį
+	Save as skill	Įrašyti kaip įgūdį
+	Close (keep draft)	Užverti (juodraštį palikti)
+	File name inside the skill, for example references/notes.md:	Failo pavadinimas įgūdyje, pavyzdžiui references/notes.md:
+	This file name cannot be used.	Šio failo pavadinimo naudoti negalima.
+	Give a name and a description.	Nurodykite pavadinimą ir aprašą.
+	Discard this draft? This cannot be undone.	Atmesti šį juodraštį? Atšaukti nebus galima.
+	This source is quarantined or blocked. The draft is checked again from the start.	Šis šaltinis yra karantine arba užblokuotas. Juodraštis tikrinamas iš naujo.
+	Remove this file from the draft?	Pašalinti šį failą iš juodraščio?
+	New skill…	Naujas įgūdis…
+	Modify…	Keisti…
+	Merge…	Sulieti…
+	Drafts…	Juodraščiai…
+	Continue a draft:	Tęsti juodraštį:
+	There are no drafts.	Juodraščių nėra.
+	The draft is kept: press Drafts to continue.	Juodraštis išsaugotas: norėdami tęsti, paspauskite „Juodraščiai“.
+	Draft Skill	Sukurti įgūdžio juodraštį
+	List Skill Drafts	Įgūdžių juodraščių sąrašas

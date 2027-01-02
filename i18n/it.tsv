@@ -5553,3 +5553,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} rimossa da {
 	Note (required)	Nota (obbligatoria)
 	Review…	Rivedi…
 	Where does it come from? (optional)	Da dove proviene? (facoltativo)
+	Skill draft	Bozza di competenza
+	Allowed tools (comma separated)	Strumenti consentiti (separati da virgole)
+	Add file…	Aggiungi file…
+	Remove file	Rimuovi file
+	There are hidden or direction-changing characters in the text.	Il testo contiene caratteri nascosti o che cambiano direzione.
+	Remove them	Rimuovili
+	Discard draft	Elimina bozza
+	Save as skill	Salva come competenza
+	Close (keep draft)	Chiudi (conserva la bozza)
+	File name inside the skill, for example references/notes.md:	Nome del file nella competenza, per esempio references/notes.md:
+	This file name cannot be used.	Questo nome di file non può essere usato.
+	Give a name and a description.	Indica un nome e una descrizione.
+	Discard this draft? This cannot be undone.	Eliminare questa bozza? L’operazione è irreversibile.
+	This source is quarantined or blocked. The draft is checked again from the start.	Questa fonte è in quarantena o bloccata. La bozza viene ricontrollata dall’inizio.
+	Remove this file from the draft?	Rimuovere questo file dalla bozza?
+	New skill…	Nuova competenza…
+	Modify…	Modifica…
+	Merge…	Unisci…
+	Drafts…	Bozze…
+	Continue a draft:	Continua una bozza:
+	There are no drafts.	Non ci sono bozze.
+	The draft is kept: press Drafts to continue.	La bozza è conservata: premi Bozze per continuare.
+	Draft Skill	Crea bozza di competenza
+	List Skill Drafts	Elenca le bozze di competenze

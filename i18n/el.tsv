@@ -5552,3 +5552,27 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Note (required)	Σημείωση (υποχρεωτική)
 	Review…	Έλεγχος…
 	Where does it come from? (optional)	Από πού προέρχεται; (προαιρετικό)
+	Skill draft	Πρόχειρο δεξιότητας
+	Allowed tools (comma separated)	Επιτρεπόμενα εργαλεία (χωρισμένα με κόμμα)
+	Add file…	Προσθήκη αρχείου…
+	Remove file	Αφαίρεση αρχείου
+	There are hidden or direction-changing characters in the text.	Το κείμενο περιέχει κρυφούς χαρακτήρες ή χαρακτήρες αλλαγής κατεύθυνσης.
+	Remove them	Αφαίρεσέ τους
+	Discard draft	Απόρριψη προχείρου
+	Save as skill	Αποθήκευση ως δεξιότητα
+	Close (keep draft)	Κλείσιμο (διατήρηση προχείρου)
+	File name inside the skill, for example references/notes.md:	Όνομα αρχείου μέσα στη δεξιότητα, π.χ. references/notes.md:
+	This file name cannot be used.	Αυτό το όνομα αρχείου δεν μπορεί να χρησιμοποιηθεί.
+	Give a name and a description.	Δώστε όνομα και περιγραφή.
+	Discard this draft? This cannot be undone.	Απόρριψη αυτού του προχείρου; Δεν αναιρείται.
+	This source is quarantined or blocked. The draft is checked again from the start.	Αυτή η πηγή είναι σε καραντίνα ή αποκλεισμένη. Το πρόχειρο ελέγχεται από την αρχή.
+	Remove this file from the draft?	Αφαίρεση του αρχείου από το πρόχειρο;
+	New skill…	Νέα δεξιότητα…
+	Modify…	Τροποποίηση…
+	Merge…	Συγχώνευση…
+	Drafts…	Πρόχειρα…
+	Continue a draft:	Συνέχιση προχείρου:
+	There are no drafts.	Δεν υπάρχουν πρόχειρα.
+	The draft is kept: press Drafts to continue.	Το πρόχειρο διατηρήθηκε: πατήστε «Πρόχειρα» για συνέχεια.
+	Draft Skill	Δημιουργία προχείρου δεξιότητας
+	List Skill Drafts	Λίστα προχείρων δεξιοτήτων

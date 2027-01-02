@@ -5552,3 +5552,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Note (required)	Napomena (obavezna)
 	Review…	Pregledaj…
 	Where does it come from? (optional)	Odakle dolazi? (neobavezno)
+	Skill draft	Skica vještine
+	Allowed tools (comma separated)	Dopušteni alati (odvojeni zarezom)
+	Add file…	Dodaj datoteku…
+	Remove file	Ukloni datoteku
+	There are hidden or direction-changing characters in the text.	U tekstu postoje skriveni znakovi ili znakovi koji mijenjaju smjer.
+	Remove them	Ukloni ih
+	Discard draft	Odbaci skicu
+	Save as skill	Spremi kao vještinu
+	Close (keep draft)	Zatvori (zadrži skicu)
+	File name inside the skill, for example references/notes.md:	Naziv datoteke unutar vještine, na primjer references/notes.md:
+	This file name cannot be used.	Taj se naziv datoteke ne može koristiti.
+	Give a name and a description.	Upišite naziv i opis.
+	Discard this draft? This cannot be undone.	Odbaciti ovu skicu? To se ne može poništiti.
+	This source is quarantined or blocked. The draft is checked again from the start.	Ovaj je izvor u karanteni ili blokiran. Skica se provjerava ispočetka.
+	Remove this file from the draft?	Ukloniti ovu datoteku iz skice?
+	New skill…	Nova vještina…
+	Modify…	Izmijeni…
+	Merge…	Spoji…
+	Drafts…	Skice…
+	Continue a draft:	Nastavi skicu:
+	There are no drafts.	Nema skica.
+	The draft is kept: press Drafts to continue.	Skica je zadržana: za nastavak pritisnite „Skice“.
+	Draft Skill	Izradi skicu vještine
+	List Skill Drafts	Popis skica vještina

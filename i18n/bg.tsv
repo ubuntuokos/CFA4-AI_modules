@@ -5553,3 +5553,27 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Note (required)	Бележка (задължителна)
 	Review…	Преглед…
 	Where does it come from? (optional)	Откъде идва? (по избор)
+	Skill draft	Чернова на умение
+	Allowed tools (comma separated)	Разрешени инструменти (разделени със запетая)
+	Add file…	Добавяне на файл…
+	Remove file	Премахване на файл
+	There are hidden or direction-changing characters in the text.	В текста има скрити или сменящи посоката знаци.
+	Remove them	Премахни ги
+	Discard draft	Отхвърляне на черновата
+	Save as skill	Запазване като умение
+	Close (keep draft)	Затваряне (черновата се пази)
+	File name inside the skill, for example references/notes.md:	Име на файл в умението, например references/notes.md:
+	This file name cannot be used.	Това име на файл не може да се използва.
+	Give a name and a description.	Въведете име и описание.
+	Discard this draft? This cannot be undone.	Да се отхвърли ли черновата? Това е необратимо.
+	This source is quarantined or blocked. The draft is checked again from the start.	Този източник е под карантина или блокиран. Черновата се проверява отначало.
+	Remove this file from the draft?	Да се премахне ли този файл от черновата?
+	New skill…	Ново умение…
+	Modify…	Промяна…
+	Merge…	Обединяване…
+	Drafts…	Чернови…
+	Continue a draft:	Продължаване на чернова:
+	There are no drafts.	Няма чернови.
+	The draft is kept: press Drafts to continue.	Черновата е запазена: натиснете „Чернови“, за да продължите.
+	Draft Skill	Чернова на умение
+	List Skill Drafts	Списък с чернови на умения
