@@ -36,6 +36,8 @@ cfa4-text = { workspace = true }
 cfa4-audio-dsp = { workspace = true }
 cfa4-audio-pipeline = { workspace = true }
 cfa4-export = { workspace = true }
+# The confined run of the user's `llama-quantize` (CFA4-AGENTIC-INTELLIGENCE-001 E11).
+cfa4-llm-worker = { workspace = true }
 cfa4-atracenc = { workspace = true }
 cfa4-ai-models = { workspace = true }
 cfa4-ai-comfy = { workspace = true }

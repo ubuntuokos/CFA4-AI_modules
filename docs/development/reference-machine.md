@@ -17,6 +17,7 @@ ne kérdezze meg újra a tulajdonostól. Ha a gép változik, ezt a fájlt kell 
 | Grafikai platform | Wayland |
 | Qt | 6.10.2 |
 | Rendszermag | 7.0.0-43-generic (64 bit) |
+| AI-modellek mappája (fejlesztés, teszt) | `/opt/AI-modells/CFA4`; modell máshova nem tölthető le (`AGENTS.md` R4.8; tulajdonosi döntés, 2027-01-02) |
 
 ## Mérési következmények
 

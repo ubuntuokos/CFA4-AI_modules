@@ -71,6 +71,22 @@ pub enum SupervisorError {
     RestartBudgetExhausted,
 }
 
+/// The GPUs the child may use (CFA4-VRAMSHARE-001 26.4). Empty lists mean no GPU at all.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GpuAllowance {
+    /// NVML UUIDs, given to CUDA as `CUDA_VISIBLE_DEVICES`.
+    pub cuda_uuids: Vec<String>,
+    /// Vulkan device indices, given to ggml as `GGML_VK_VISIBLE_DEVICES`.
+    pub vulkan_devices: Vec<u32>,
+}
+
+impl GpuAllowance {
+    fn env(&self) -> [(&'static str, String); 2] {
+        let vulkan: Vec<String> = self.vulkan_devices.iter().map(u32::to_string).collect();
+        [("CUDA_VISIBLE_DEVICES", self.cuda_uuids.join(",")), ("GGML_VK_VISIBLE_DEVICES", vulkan.join(","))]
+    }
+}
+
 /// What to start. Every path must be absolute.
 #[derive(Debug, Clone)]
 pub struct SupervisorConfig {
@@ -82,6 +98,8 @@ pub struct SupervisorConfig {
     pub instance_id: String,
     pub startup_timeout: Duration,
     pub shutdown_timeout: Duration,
+    /// `None` leaves the GPU choice to the service, as before the allowance existed.
+    pub gpus: Option<GpuAllowance>,
 }
 
 impl SupervisorConfig {
@@ -209,7 +227,8 @@ pub fn start(binary: &std::path::Path, config: &SupervisorConfig) -> Result<Runn
     let port = free_loopback_port()?;
     let expected_origin = format!("http://127.0.0.1:{port}");
 
-    let mut child = Command::new(binary)
+    let mut command = Command::new(binary);
+    command
         .arg("serve")
         .args(["--bind", &format!("127.0.0.1:{port}")])
         .args(["--instance-id", &config.instance_id])
@@ -226,13 +245,13 @@ pub fn start(binary: &std::path::Path, config: &SupervisorConfig) -> Result<Runn
         .env("HOME", &config.data_dir)
         .env("LD_LIBRARY_PATH", "")
         .env("RUST_BACKTRACE", "0")
+        .envs(config.gpus.iter().flat_map(GpuAllowance::env))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         // The service requires to lead its own process group.
-        .process_group(0)
-        .spawn()
-        .map_err(|e| SupervisorError::Spawn(format!("{}: {e}", binary.display())))?;
+        .process_group(0);
+    let mut child = command.spawn().map_err(|e| SupervisorError::Spawn(format!("{}: {e}", binary.display())))?;
 
     let stdin = child.stdin.take();
     let Some(stdout) = child.stdout.take() else {

@@ -44,6 +44,15 @@ CFA4_REQUIRE_ORACLES=1 cargo test --workspace   # CI: missing ffmpeg fails inste
 
 Commit `*.proptest-regressions` files so failing cases are re-run.
 
+### AI model root
+
+Tests and the test application keep downloaded AI models in **`/opt/AI-modells/CFA4`** (owner
+decision, 2027-01-02; the directory name is spelled exactly so). `CFA4_MODELS_DIR` overrides it; the
+layout is `<root>/<model id>/` (`silero-vad`, `whisper-*`), `<root>/kokoro/` and `<root>/llm/`. The
+model-store suggestion in the app points there when `CFA4_MODELS_DIR` is set or the directory exists.
+Never download a model anywhere else (`~/.cache`, `target/`, `/tmp`). CI does not use it: it has no
+models and the model tests print SKIPPED.
+
 ## 2. ffmpeg oracle tests
 
 In tests, ffmpeg and ffprobe are **external processes** used to generate fixtures and to check

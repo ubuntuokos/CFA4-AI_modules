@@ -34,6 +34,7 @@ fn config(d: &std::path::Path) -> SupervisorConfig {
         instance_id: "cfa4-test".into(),
         startup_timeout: Duration::from_secs(5),
         shutdown_timeout: Duration::from_secs(5),
+        gpus: None,
     }
 }
 
@@ -48,6 +49,25 @@ fn starts_checks_the_ready_record_and_shuts_down() {
     assert!(s.is_alive().unwrap());
     assert!(s.shutdown(), "the fake exits on stdin EOF by itself");
     assert!(!s.is_alive().unwrap());
+}
+
+#[test]
+fn the_child_sees_only_the_allowed_gpus() {
+    for (name, uuids, vulkan, cuda_value, vulkan_value) in
+        [("gpus", vec!["GPU-a", "GPU-b"], vec![0, 2], "GPU-a,GPU-b", "0,2"), ("nogpu", vec![], vec![], "", "")]
+    {
+        let d = dir(name);
+        let bin = fake(&d, GOOD);
+        let mut cfg = config(&d);
+        cfg.gpus = Some(GpuAllowance { cuda_uuids: uuids.into_iter().map(str::to_owned).collect(), vulkan_devices: vulkan });
+        let mut s = start(&bin, &cfg).unwrap();
+        let env = fs::read_to_string(cfg.data_dir.join("env.txt")).unwrap();
+        s.shutdown();
+        for (variable, value) in [("CUDA_VISIBLE_DEVICES", cuda_value), ("GGML_VK_VISIBLE_DEVICES", vulkan_value)] {
+            let quoted = [format!("export {variable}='{value}'"), format!("export {variable}=\"{value}\"")];
+            assert!(env.lines().any(|l| quoted.iter().any(|q| l == q)), "{variable} is not {value:?}: {env}");
+        }
+    }
 }
 
 #[test]

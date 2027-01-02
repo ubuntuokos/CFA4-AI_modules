@@ -87,6 +87,8 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R4.6** Adobe-alkalmazáscsomag tartalmát nem olvasod, nem bontod szét, nem másolod; kodeket nyilvános specifikációból valósítasz meg. [kézi]
 - **R4.7** (tulajdonosi döntés, 2026-12-20) A CFA4 a modelleket nem terjeszti, csak az azokat használó alkalmazásokat. Az alkalmazást használó felelőssége, hogy az adott modellre vonatkozó felhasználói feltételeket megismerje, és az első alkalommal magának töltse le. [kézi]
   - Ez NEM jelenti, hogy modell (súlyfájl, ellenőrzőpont) a csomagba, a kiadásba vagy a repóba kerülhet, vagy hogy a CFA4 a felhasználó helyett elfogadhatja a modell feltételeit: a letöltés a felhasználó jóváhagyásával, rögzített SHA-256-tal történik (CFA4-FINAL-PLAN L-6).
+- **R4.8** (tulajdonosi döntés, István, 2027-01-02) A fejlesztői és tesztmunkamenetek a tulajdonos gépén AI-modellt (súlyfájl, ellenőrzőpont, tokenizer és kísérőfájljaik) **kizárólag** az `/opt/AI-modells/CFA4` mappába és almappáiba töltenek le, konvertálnak vagy másolnak. Letöltés előtt minden alapértelmezett modellhelyet ide irányítanak (`HF_HOME`, `HF_HUB_CACHE`, `TORCH_HOME`, `XDG_CACHE_HOME`, `OLLAMA_MODELS`, a CFA4 modelltára és `<adatmappa>/models`). Ha a mappa hiányzik vagy nem írható, a lépés hibával megáll. [kézi]
+  - Ez NEM jelenti, hogy más mappa (`~/.cache`, `~/.local/share`, `/tmp`, a munkafa) tartalék lehet, hogy a gépen meglévő modellt törölni vagy áthelyezni szabad, vagy hogy ez új letöltésre ad engedélyt (az R4.7 és a tervek engedélyei érvényesek). A termékben a felhasználó modelltár-választását nem módosítja.
 
 ## 5. Platform és architektúra (részletek: [`docs/rules/platform.md`](https://github.com/ubuntuokos/CFA4-editor/blob/main/docs/rules/platform.md))
 
@@ -98,7 +100,7 @@ Ez minden fejlesztési szabály előtt áll: összeomlás javítása előbb jön
 - **R5.5** Kizárt vagy nem preferált technológia csak mért bizonyítékkal használható, hogy nem rontja a működést (teljesítménykapu, CFA4-RULE-PERF-GATE-001). [kézi]
   - Ez NEM jelenti, hogy a teljesítménykapu feloldja a licenc-, biztonsági vagy gyártósemlegességi tilalmat.
 - **R5.6** Conda és rokonai (Anaconda, Miniconda, Mamba…) soha, sehol. [CI: a repó fájljaiban a `rules_guard` fogja; máshol kézi]
-- **R5.7** Minden új felület a Qt6 GUI-ba (`python/cfa4_qt/`) kerül, PySide6 (Qt 6) API-val; az egui csak hiba- és biztonsági javítást kap. [kézi]
+- **R5.7** Minden új felület a Qt6 GUI-ba (`python/cfa4_qt/`) kerül, PySide6 (Qt 6) API-val; új egui-felület nem készül. Az egui-szerkesztőt a CFA4-editorból a tulajdonos utasítására 2026-12-24-én eltávolítottuk; ahol egy másik tárolóban még van egui-kód, az csak hiba- és biztonsági javítást kap. [kézi]
   - Ez NEM jelenti, hogy PyQt5, PyQt6, PySide2 szintaxis vagy Qt5-ös hívás (`exec_()`, `QDesktopWidget`, régi signal/slot) használható: a Qt6-os megfelelő kell (`exec()`, `QScreen`).
 - **R5.8** Minden fordítás az `i18n/<nyelv>.tsv`-be kerül; máshol nincs fordítási könyvtár. [kézi]
 - **R5.9** Rétegezés: L5 alatt nincs egui/eframe/winit/rfd/cpal függőség. [CI: `cargo xtask layers`]
@@ -140,3 +142,4 @@ Ez a szabály a CFA4 tervezési folyamatának kötelező része: **minden felhas
 ## Repó-specifikus kiegészítés (R0.7; tulajdonosi döntés, 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1)
 
 - **R5.12** paritástesztje (`human_only`) csak a CFA4-editorban fut; itt a szabály kézi. [kézi]
+- **Modell-gyökér (István, 2027-01-02):** a tesztek és a tesztalkalmazás AI-modelljei a gépen az `/opt/AI-modells/CFA4` könyvtárba kerülnek (a név így, pontosan; `CFA4_MODELS_DIR` felülírja); máshová (`~/.cache`, `target/`, `/tmp`) modellt nem töltesz. A CI ettől független (nincs modell, a modell-tesztek SKIPPED). [kézi]

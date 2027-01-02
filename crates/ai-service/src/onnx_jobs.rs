@@ -20,6 +20,7 @@ use cfa4_ai_workers::{Timeouts, WorkerCommand};
 use cfa4_runtime_supervisor::AiHardwareFloor;
 use cfa4_store::StoreConfig;
 use cfa4_tasks::compatibility::DefaultExecutionPlanner;
+use cfa4_tasks::gpumem::PciAddress;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -133,6 +134,8 @@ pub struct OnnxJobs {
     worker: PathBuf,
     /// The only environment the worker gets (the ONNX Runtime library and its hash).
     worker_env: Vec<(String, String)>,
+    /// GPU jobs run only on these cards; without a list there are none (CFA4-VRAMSHARE-001 26.4).
+    allowed_gpus: Vec<PciAddress>,
     entries: Arc<Mutex<VecDeque<Entry>>>,
     one_at_a_time: Arc<Semaphore>,
     admission: Admission,
@@ -166,7 +169,7 @@ fn update(entries: &Mutex<VecDeque<Entry>>, job: &str, change: impl FnOnce(&mut 
     }
 }
 
-fn database_error(e: impl std::fmt::Display) -> RuntimeError {
+pub(crate) fn database_error(e: impl std::fmt::Display) -> RuntimeError {
     RuntimeError::StartupFailed(format!("the CFA4 database is not available: {e}"))
 }
 
@@ -281,12 +284,20 @@ impl OnnxJobs {
             ai: OnceCell::new(),
             worker,
             worker_env,
+            allowed_gpus: Vec::new(),
             entries: Arc::default(),
             one_at_a_time: Arc::new(Semaphore::new(1)),
             admission: Admission::new(Arc::new(cfa4_tasks::resources::sample)),
             counter: AtomicU64::new(0),
             floor: None,
         }
+    }
+
+    /// The cards the editor reserved for this service.
+    #[must_use]
+    pub fn with_allowed_gpus(mut self, gpus: Vec<PciAddress>) -> Self {
+        self.allowed_gpus = gpus;
+        self
     }
 
     /// Replaces the source of resource samples (tests give a machine of their own).
@@ -370,11 +381,12 @@ impl OnnxJobs {
 
         let probe = hardware.probe().await.map_err(RuntimeError::from)?;
         let profiles = probe.devices;
-        let devices: Vec<DeviceProfile> = profiles.iter().filter(|d| can_run(d, request.device)).cloned().collect();
+        let devices: Vec<DeviceProfile> =
+            profiles.iter().filter(|d| can_run(d, request.device) && (!request.device.gpu() || crate::gpus::listed(d, &self.allowed_gpus))).cloned().collect();
         if devices.is_empty() {
             return Err(RuntimeError::DeviceUnavailable(match request.device {
                 OnnxDevice::Cpu => "no CPU was found".into(),
-                OnnxDevice::Cuda | OnnxDevice::Tensorrt => "no CUDA GPU was found".into(),
+                OnnxDevice::Cuda | OnnxDevice::Tensorrt => "no CUDA GPU that the editor allowed was found".into(),
             }));
         }
         self.check_floor(&profiles, request.allow_display_gpu)?;

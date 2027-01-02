@@ -166,4 +166,14 @@ impl AiStore {
             .map_err(postgres_error)?;
         rows.iter().map(stored_record).collect()
     }
+
+    /// The newest decisions of every plan, latest first (at most `limit`, never more than 1000).
+    pub async fn recent_decision_records(&self, limit: u32) -> Result<Vec<DecisionRecord>, StoreError> {
+        let client = cfa4_store::ext::client(&self.store).await?;
+        let rows = client
+            .query("SELECT record FROM ai.decision_record ORDER BY decided_at_ms DESC, decision_id LIMIT $1", &[&i64::from(limit).min(MAX_ROWS)])
+            .await
+            .map_err(postgres_error)?;
+        rows.iter().map(stored_record).collect()
+    }
 }

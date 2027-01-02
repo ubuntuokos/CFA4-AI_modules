@@ -72,14 +72,20 @@ impl Kokoro {
     }
 }
 
-/// Tests with the real model run when `CFA4_KOKORO_DIR` names a directory holding
-/// `config.json`, `kokoro-v1_0.pth` and `af_heart.pt` (the downloaded package); they skip otherwise.
+/// Tests with the real model run when `CFA4_KOKORO_DIR` (else `$CFA4_MODELS_DIR/kokoro`, else
+/// `/opt/AI-modells/CFA4/kokoro`) is a directory holding `config.json`, `kokoro-v1_0.pth` and
+/// `af_heart.pt` (the downloaded package); they skip otherwise.
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn model() -> Option<(Kokoro, VoicePack)> {
-        let dir = std::path::PathBuf::from(std::env::var_os("CFA4_KOKORO_DIR")?);
+        let dir = std::env::var_os("CFA4_KOKORO_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("CFA4_MODELS_DIR").unwrap_or_else(|| "/opt/AI-modells/CFA4".into())).join("kokoro"));
+        if !dir.is_dir() {
+            return None;
+        }
         let voice = [dir.join("af_heart.pt"), dir.join("voices/af_heart.pt")].into_iter().find(|p| p.exists())?;
         Some((Kokoro::load(&dir).unwrap(), VoicePack::load(&voice).unwrap()))
     }

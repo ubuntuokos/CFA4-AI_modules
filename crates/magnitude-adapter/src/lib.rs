@@ -63,6 +63,7 @@ use std::{
 
 use async_trait::async_trait;
 use cfa4_ai_runtime_api::*;
+pub use cfa4_runtime_supervisor::GpuAllowance;
 use cfa4_runtime_supervisor::{RunningService, SupervisorConfig, SupervisorError, start};
 use tokio_util::sync::CancellationToken;
 
@@ -226,6 +227,8 @@ pub struct MagnitudeRuntime {
     /// Model admission gate; `None` until [`MagnitudeRuntime::with_registry`] (then model
     /// load/unload stay `AdapterIncompatible` and submit is not gated).
     gate: Option<Arc<gate::Gate>>,
+    /// `None` leaves the GPU choice to the service.
+    gpus: Option<GpuAllowance>,
 }
 
 /// Default overall deadline when the request names none.
@@ -276,7 +279,15 @@ impl MagnitudeRuntime {
             inner: Arc::new(Mutex::new(Inner { state, service: None, version: None, scoped: false, project: None })),
             jobs: Arc::new(Mutex::new(HashMap::new())),
             gate: None,
+            gpus: None,
         }
+    }
+
+    /// Limits the service to these GPUs (CFA4-VRAMSHARE-001 26.4).
+    #[must_use]
+    pub fn with_gpus(mut self, gpus: GpuAllowance) -> Self {
+        self.gpus = Some(gpus);
+        self
     }
 
     /// Same runtime with the model gate on: `load_model` admits only models the registry says are
@@ -393,6 +404,7 @@ impl InferenceRuntime for MagnitudeRuntime {
         }
         let inner = self.inner.clone();
         let install = self.install.clone();
+        let gpus = self.gpus.clone();
         tokio::task::spawn_blocking(move || {
             let bin = install.binary().ok_or(RuntimeError::RuntimeUnavailable)?;
             let data_dir = {
@@ -411,6 +423,7 @@ impl InferenceRuntime for MagnitudeRuntime {
                 instance_id: "cfa4".into(),
                 startup_timeout: config.startup_timeout,
                 shutdown_timeout: config.shutdown_timeout,
+                gpus,
             };
             match start(&bin, &cfg) {
                 Ok(service) => {

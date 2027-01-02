@@ -340,3 +340,16 @@ fn a_failed_hardware_probe_is_an_error_not_a_supported_card() {
     let (status, v) = call(a, "GET", "/v1/hardware", Some(TOKEN), "");
     assert!(status >= 400 && v["error"]["message"].is_string(), "{status} {v}");
 }
+
+#[test]
+fn the_runtime_views_need_the_database_and_say_so() {
+    let (addr, _rt) = start_server();
+    for (method, path, body) in
+        [("GET", "/v1/overview", ""), ("POST", "/v1/cache/delete", r#"{"key":"x"}"#), ("POST", "/v1/cache/limit", r#"{"limit_bytes":0}"#)]
+    {
+        let (status, reply) = call(addr, method, path, Some(TOKEN), body);
+        assert_eq!((status, reply["error"]["kind"].as_str()), (503, Some("startup_failed")), "{path}: {reply}");
+    }
+    assert_eq!(call(addr, "POST", "/v1/overview", Some(TOKEN), "").0, 405);
+    assert_eq!(call(addr, "GET", "/v1/overview", None, "").0, 401);
+}
