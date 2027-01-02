@@ -1835,6 +1835,7 @@ dependencies = [
  "cfa4-interchange",
  "cfa4-isobmff",
  "cfa4-live",
+ "cfa4-llm-worker",
  "cfa4-media",
  "cfa4-mpeg2v",
  "cfa4-mpegts",
