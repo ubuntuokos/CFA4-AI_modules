@@ -1,6 +1,6 @@
 [package]
 name = "cfa4-ai-comfy"
-description = "CFA4 managed ComfyUI (CU-F1): pin, one-time approval, verified install into a managed directory; no network of its own"
+description = "CFA4 managed ComfyUI (CU-F1, CU-F2): pin, one-time approval, verified install, supervised process and repair; loopback only"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,3 +15,5 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 sha2 = "0.11"
 toml = "1"
+flate2 = "1"
+tar = { version = "0.4", default-features = false }

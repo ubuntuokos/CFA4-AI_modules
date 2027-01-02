@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ComfyError;
+use crate::install::Layout;
 use crate::pin::Pin;
 
 /// Proof that the call comes from the GUI's own user-gesture path. Only that path creates one;
@@ -63,6 +64,11 @@ impl Approvals {
 
     pub fn to_json(&self) -> Result<String, ComfyError> {
         serde_json::to_string_pretty(self).map_err(|e| ComfyError::BadRecord(e.to_string()))
+    }
+
+    /// Writes the approvals into the managed directory.
+    pub fn save(&self, layout: &Layout) -> Result<(), ComfyError> {
+        crate::config::write_managed(&layout.approvals(), self.to_json()?.as_bytes())
     }
 
     pub fn from_json(text: &str) -> Result<Self, ComfyError> {
