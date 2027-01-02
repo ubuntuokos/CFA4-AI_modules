@@ -595,6 +595,7 @@ mod tests {
             execution_mode: ExecutionMode::SingleDevice,
             kernel_selection: KernelSelection { kernel: "amperite-fp16".into(), precision: "fp16".into(), quantization: None },
             vram_budget_bytes: Some(vram_gib * GIB),
+            vram_breakdown: None,
             ram_budget_bytes: Some(4 * GIB),
             pinned_ram_budget_bytes: Some(512 * (1 << 20)),
             cache_policy: Some("lru".into()),

@@ -335,6 +335,7 @@ fn execution_plan(version: u32, rationale: &str) -> ExecutionPlan {
         execution_mode: ExecutionMode::SingleDevice,
         kernel_selection: KernelSelection { kernel: "amperite-fp16".into(), precision: "fp16".into(), quantization: None },
         vram_budget_bytes: Some(8 << 30),
+        vram_breakdown: None,
         ram_budget_bytes: Some(16 << 30),
         pinned_ram_budget_bytes: Some(2 << 30),
         cache_policy: None,

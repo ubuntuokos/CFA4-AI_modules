@@ -664,6 +664,20 @@ fn decision_inputs(requirements: &TaskRequirements, technology: &TechnologyDescr
     inputs.insert("requires_gpu".to_owned(), requirements.requires_gpu.to_string());
     inputs.insert("min_vram_bytes".to_owned(), opt_number(requirements.min_vram_bytes));
     inputs.insert("min_ram_bytes".to_owned(), opt_number(requirements.min_ram_bytes));
+    if let Some(b) = requirements.vram_breakdown {
+        inputs.insert(
+            "vram_breakdown".to_owned(),
+            format!(
+                "weights={},kv_cache={},expert_cache={},scratch={},context={},driver={}",
+                opt_number(b.weights_bytes),
+                opt_number(b.kv_cache_bytes),
+                opt_number(b.expert_cache_bytes),
+                opt_number(b.scratch_bytes),
+                opt_number(b.context_bytes),
+                opt_number(b.driver_bytes)
+            ),
+        );
+    }
     inputs.insert("min_shared_memory_bytes".to_owned(), opt_number(requirements.min_shared_memory_bytes));
     inputs.insert("model_format".to_owned(), requirements.model_format.clone().unwrap_or_else(|| "none".to_owned()));
     inputs.insert("model_id".to_owned(), requirements.model_id.clone().unwrap_or_else(|| "none".to_owned()));
@@ -867,6 +881,7 @@ fn build_plan(requirements: &TaskRequirements, outcome: &PlannedDecision<'_>, de
             quantization: requirements.model_quantization.clone(),
         },
         vram_budget_bytes: outcome.choice.vram_budget_bytes,
+        vram_breakdown: requirements.vram_breakdown,
         ram_budget_bytes: requirements.min_ram_bytes,
         pinned_ram_budget_bytes: device.memory.pinned_ram_limit_bytes,
         cache_policy: None,
@@ -935,8 +950,12 @@ impl DefaultExecutionPlanner {
                     GpuRuleContent::VramMargin { margin_bytes, .. } => Some(margin_bytes),
                     _ => None,
                 });
-                // A margin only adds to a declared need; an unknown need stays unknown.
-                if let (Some(margin), Some(need)) = (margin.max(), requirements.min_vram_bytes) {
+                // The known items never lower the declared need.
+                let items = requirements.vram_breakdown.and_then(|b| b.known_total()).filter(|total| *total > 0);
+                let need = requirements.min_vram_bytes.max(items);
+                candidate_requirements.min_vram_bytes = need;
+                // A margin only adds to a known need; an unknown need stays unknown.
+                if let (Some(margin), Some(need)) = (margin.max(), need) {
                     candidate_requirements.min_vram_bytes = Some(need.saturating_add(margin));
                 }
                 let by_rule = applied.iter().any(|r| matches!(r.content, GpuRuleContent::Prefer { .. }));
@@ -1172,6 +1191,7 @@ pub(crate) mod tests {
             job_type: Some("llm".into()),
             requires_gpu: true,
             min_vram_bytes,
+            vram_breakdown: None,
             min_ram_bytes: None,
             min_shared_memory_bytes: None,
             model_format: Some("basalt".into()),
@@ -1848,7 +1868,7 @@ pub(crate) mod tests {
 mod rule_tests {
     use super::tests::{descriptor, evidence, gpu, requirements, sm86};
     use super::*;
-    use cfa4_ai_runtime_api::Vendor;
+    use cfa4_ai_runtime_api::{Vendor, VramBreakdown};
 
     fn set(version: u64, contents: Vec<GpuRuleContent>) -> GpuRuleSet {
         GpuRuleSet { version, rules: contents.into_iter().enumerate().map(|(i, content)| GpuRule { id: format!("r{i}"), content }).collect() }
@@ -1896,6 +1916,24 @@ mod rule_tests {
         assert_eq!(plan(4 << 30, &devices[..1], &technology, &margin).await.expect("fits").0.vram_budget_bytes, Some(6 << 30));
         assert!(plan(11 << 30, &devices[..1], &technology, &margin).await.is_err());
         assert!(plan(11 << 30, &devices[..1], &technology, &GpuRuleSet::default()).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn the_vram_breakdown_only_raises_the_budget_and_unknown_is_not_zero() {
+        let (devices, technology) = validated();
+        let one = &devices[..1];
+        let planned = async |min: Option<u64>, items: Option<VramBreakdown>| {
+            let mut req = requirements(min);
+            req.vram_breakdown = items;
+            DefaultExecutionPlanner.plan_with_decision(&req, std::slice::from_ref(&technology), one, "d", 1).await
+        };
+        let budget = |result: Result<(ExecutionPlan, DecisionRecord), RuntimeError>| result.expect("plan").0.vram_budget_bytes;
+        let items = |weights, scratch| Some(VramBreakdown { weights_bytes: weights, scratch_bytes: scratch, ..VramBreakdown::default() });
+
+        assert_eq!(budget(planned(Some(4 << 30), items(Some(1 << 30), None)).await), Some(4 << 30));
+        assert_eq!(budget(planned(Some(4 << 30), items(Some(5 << 30), Some(1 << 30))).await), Some(6 << 30));
+        assert_eq!(budget(planned(None, items(None, None)).await), None, "unknown stays unknown");
+        assert!(planned(Some(1 << 30), items(Some(u64::MAX), Some(u64::MAX))).await.is_err(), "no wrap around");
     }
 
     #[tokio::test]
