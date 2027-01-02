@@ -133,9 +133,9 @@ fn structure_ok(path: &Path, format: ModelFormat, size: u64) -> Result<bool, Mod
         // Inspected as a whole by [`safetensors::inspect`] and [`gguf::inspect`], each with its own verdict.
         ModelFormat::Safetensors => Ok(true),
         ModelFormat::Gguf => Ok(true),
-        // Magic and extension were checked by detection; the pack's own sections are checked by the
-        // engine that loads it.
-        ModelFormat::Basalt => Ok(head(path, 8)?.starts_with(b"BASALTMF")),
+        // One staged file is installed, so a pack of several parts is refused here; the user
+        // registers such a pack in place.
+        ModelFormat::Basalt => Ok(crate::basalt::check_pack(path) == Ok(1)),
         ModelFormat::Ggml => {
             let h = head(path, 4)?;
             Ok(size >= 4 && (h.starts_with(b"ggml") || h.starts_with(b"lmgg") || h.starts_with(b"ggjt") || h.starts_with(b"fmgg")))

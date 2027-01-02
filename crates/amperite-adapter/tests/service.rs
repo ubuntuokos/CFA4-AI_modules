@@ -28,6 +28,11 @@ args = dict(zip(sys.argv[2::2], sys.argv[3::2]))
 assert sys.argv[1] == 'serve' and args['--host'] == '127.0.0.1'
 key = open(args['--api-key-file']).readline().strip()
 mode = open(args['--model']).read().strip()
+if mode.startswith('fail:'):
+    print('[server] ready on 127.0.0.1', flush=True)
+    time.sleep(0.5)
+    print('[server] error: ' + mode[5:], file=sys.stderr, flush=True)
+    sys.exit(2)
 open(os.path.join(os.environ['HOME'], 'argv'), 'w').write(' '.join(sys.argv) + '\n' + os.environ['CUDA_VISIBLE_DEVICES'])
 def stop(*_):
     open(os.path.join(os.environ['HOME'], 'stopped'), 'w').write('term')
@@ -68,6 +73,8 @@ class H(BaseHTTPRequestHandler):
         if not body['stream']:
             if prompt == 'die':
                 os._exit(3)
+            if prompt == 'think':
+                return self.reply(200, {'choices': [{'message': {'content': '', 'reasoning_content': 'hm'}, 'finish_reason': 'length'}]})
             return self.reply(200, {'choices': [{'message': {'content': 'hello'}, 'finish_reason': 'stop'}], 'usage': {'prompt_tokens': 3, 'completion_tokens': 1}})
         # as the real service: no length, the body ends with the connection
         self.send_response(200)
@@ -80,6 +87,10 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(b': keep-alive\n\n')
             event({'choices': [{'delta': {'role': 'assistant', 'content': ''}}]})
             event({'choices': [{'delta': {'reasoning_content': 'hm'}}]})
+            if prompt == 'think':
+                event({'choices': [{'delta': {}, 'finish_reason': 'length'}]})
+                self.wfile.write(b'data: [DONE]\n\n')
+                return
             event({'choices': [{'delta': {'content': 'hel'}}]})
             while prompt == 'endless':
                 time.sleep(0.02)
@@ -312,6 +323,11 @@ fn the_runtime_loads_answers_streams_and_unloads() {
         let stream = runtime.submit_stream(request("cut", "cut"), no()).await.unwrap();
         assert!(collect_stream("cut".into(), stream, 1024).await.is_err());
 
+        // a model that cannot switch thinking off must not answer with an empty success
+        assert!(matches!(runtime.submit(request("t", "think"), no()).await, Err(RuntimeError::AdapterIncompatible(_))));
+        let stream = runtime.submit_stream(request("ts", "think"), no()).await.unwrap();
+        assert!(collect_stream("ts".into(), stream, 1024).await.is_err());
+
         // the consumer does not read: the full channel must not block the cancel
         let stream = runtime.submit_stream(request("e", "endless"), no()).await.unwrap();
         tokio::time::sleep(Duration::from_millis(2500)).await;
@@ -351,4 +367,29 @@ fn a_load_can_be_cancelled() {
         assert_eq!(runtime.health().await.unwrap().resident_models, 0);
     });
     let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_failed_load_says_why() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    for (said, kind) in [
+        ("--model: architecture is 'x', no model adapter is registered for it", "incompatible"),
+        ("x did not load: no VRAM is left for the expert cache", "resources"),
+        ("something new", "startup"),
+    ] {
+        let (root, runtime) = runtime(&format!("rt-{kind}"), &format!("fail:{said}"));
+        run(async {
+            runtime.start(runtime_config()).await.unwrap();
+            let e = runtime.load_model(&"m".into(), None, CancellationToken::new()).await.unwrap_err();
+            let text = match (&e, kind) {
+                (RuntimeError::ModelIncompatible(t), "incompatible")
+                | (RuntimeError::ResourceRejected(t), "resources")
+                | (RuntimeError::StartupFailed(t), "startup") => t,
+                _ => panic!("{kind}: {e:?}"),
+            };
+            assert!(text.contains(said), "{text}");
+            assert_eq!(runtime.health().await.unwrap().resident_models, 0);
+        });
+        let _ = fs::remove_dir_all(root);
+    }
 }

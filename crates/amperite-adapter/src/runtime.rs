@@ -77,8 +77,33 @@ fn map_error(e: AmperiteError) -> RuntimeError {
         AmperiteError::Refused(400 | 422) => RuntimeError::InvalidRequest("the service refused the request".into()),
         AmperiteError::Refused(429 | 503) => RuntimeError::ResourceRejected("the service is busy".into()),
         AmperiteError::Supervisor(e) => RuntimeError::StartupFailed(e.to_string()),
+        AmperiteError::LoadFailed(said) => load_error(said),
         other => RuntimeError::AdapterIncompatible(other.to_string()),
     }
+}
+
+/// Sorts the service's own words; no model or family name is looked at. What is not recognised
+/// stays a plain startup failure with the text.
+fn load_error(said: String) -> RuntimeError {
+    let has = |any: &[&str]| any.iter().any(|s| said.contains(s));
+    if has(&["no model adapter is registered", "this build left out", "missing general.architecture", "bad magic"]) {
+        RuntimeError::ModelIncompatible(said)
+    } else if has(&["no VRAM is left", "cannot allocate"]) {
+        RuntimeError::ResourceRejected(said)
+    } else if has(&[": missing", ": not this pack", ": truncated", ": not part 1", "(too short)"]) {
+        RuntimeError::ModelIntegrity(said)
+    } else {
+        RuntimeError::StartupFailed(said)
+    }
+}
+
+/// Thinking is off; a model that thinks anyway must not look like an empty success.
+fn only_thinking() -> RuntimeError {
+    RuntimeError::AdapterIncompatible("the answer holds only thinking text; this model does not switch thinking off".into())
+}
+
+fn thought(message: Option<&Value>) -> bool {
+    message.is_some_and(|m| ["reasoning_content", "reasoning"].iter().any(|k| m[*k].as_str().is_some_and(|t| !t.is_empty())))
 }
 
 fn build_body(r: &InferenceRequest, stream: bool) -> Result<Vec<u8>, RuntimeError> {
@@ -365,6 +390,9 @@ impl InferenceRuntime for AmperiteRuntime {
             let v: Value = serde_json::from_slice(&reply.body).map_err(|e| RuntimeError::AdapterIncompatible(format!("completion body: {e}")))?;
             let choice = v.pointer("/choices/0").ok_or_else(|| RuntimeError::AdapterIncompatible("completion has no choices".into()))?;
             let content = choice.pointer("/message/content").and_then(Value::as_str).unwrap_or_default().to_string();
+            if content.is_empty() && thought(choice.get("message")) {
+                return Err(only_thinking());
+            }
             Ok(InferenceResponse {
                 job_id: job.id.clone(),
                 output: InferenceOutput::Text { content },
@@ -390,6 +418,7 @@ impl InferenceRuntime for AmperiteRuntime {
             let deadline = started.checked_add(timeout);
             let stop = || job.token.is_cancelled() || tx.is_closed() || deadline.is_some_and(|d| Instant::now() >= d);
             let (mut reason, mut used, mut done) = (None, None, false);
+            let (mut answered, mut thinking) = (false, false);
             let result = http::lines(job.port, COMPLETIONS, &job.key, &body, timeout, &stop, &mut |line| {
                 // Comments (keep-alive), blank lines and thinking deltas carry nothing for us.
                 let Some(data) = line.strip_prefix("data:").map(str::trim) else { return Ok(true) };
@@ -400,11 +429,15 @@ impl InferenceRuntime for AmperiteRuntime {
                 let v: Value = serde_json::from_str(data).map_err(|e| AmperiteError::Protocol(format!("stream event: {e}")))?;
                 used = usage(&v, started).or(used.take());
                 let choice = v.pointer("/choices/0");
+                thinking |= thought(choice.and_then(|c| c.get("delta")));
                 if let Some(f) = choice.and_then(|c| c["finish_reason"].as_str()) {
                     reason = Some(finish(Some(f)));
                 }
                 Ok(match choice.and_then(|c| c.pointer("/delta/content")).and_then(Value::as_str) {
-                    Some(t) if !t.is_empty() => push(&tx, Ok(InferenceChunk::Text { delta: t.into() }), &stop),
+                    Some(t) if !t.is_empty() => {
+                        answered = true;
+                        push(&tx, Ok(InferenceChunk::Text { delta: t.into() }), &stop)
+                    }
                     _ => true,
                 })
             });
@@ -413,6 +446,7 @@ impl InferenceRuntime for AmperiteRuntime {
                 _ if job.token.is_cancelled() => Ok(end(FinishReason::Cancelled, None)),
                 Err(AmperiteError::Cancelled) if deadline.is_some_and(|d| Instant::now() >= d) => Err(RuntimeError::Timeout),
                 Err(e) => Err(job.error(e)),
+                Ok(()) if done && thinking && !answered => Err(only_thinking()),
                 Ok(()) if done => Ok(end(reason.unwrap_or(FinishReason::Completed), used)),
                 Ok(()) => return,
             };

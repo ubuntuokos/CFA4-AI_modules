@@ -44,6 +44,8 @@ pub enum AmperiteError {
     Cancelled,
     #[error("the Amperite service is not running (status {0})")]
     Exited(String),
+    #[error("the Amperite service could not load the model: {0}")]
+    LoadFailed(String),
 }
 
 /// What to start. Every path must be absolute.
@@ -155,7 +157,9 @@ impl Amperite {
         let mut service = Self { backend, token, key_file, port };
         let deadline = Instant::now().checked_add(config.startup_timeout).ok_or_else(|| SupervisorError::Config("startup_timeout is too large".into()))?;
         loop {
-            service.check_alive()?;
+            if let Err(e) = service.check_alive() {
+                return Err(service.load_error().unwrap_or(e));
+            }
             match service.health(Duration::from_secs(2), cancel) {
                 Ok(h) if h["loaded"] == true && h["loading"] != true => return Ok(service),
                 Ok(_) => {}
@@ -168,6 +172,14 @@ impl Amperite {
             }
             thread::sleep(Duration::from_millis(100));
         }
+    }
+
+    /// What the service itself said about a failed load (on stdout or stderr), if anything.
+    fn load_error(&self) -> Option<AmperiteError> {
+        // the log readers may still be draining the pipes of the process that just ended
+        thread::sleep(Duration::from_millis(200));
+        let said: Vec<String> = self.backend.logs().into_iter().filter(|l| l.text.starts_with("[server] error:")).map(|l| l.text).collect();
+        (!said.is_empty()).then(|| AmperiteError::LoadFailed(said.join("\n")))
     }
 
     fn check_alive(&mut self) -> Result<(), AmperiteError> {
