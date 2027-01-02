@@ -29,7 +29,7 @@ Design principles:
  L6  apps/cfa4-cli · apps/cfa4-studio-host · apps/cfa4-fetch
  L5  automation · store (cfa4-store) · tcsync-io · surface · surface-adapters · platform · gstreamer (cfa4-gstreamer, optional) · ffmpeg (cfa4-ffmpeg, optional) · obs (cfa4-obs)
  L4  engine · audio-runtime-worker · recon
- L3  render · gpu · export · speech-worker · piper-worker · llm-worker · audiocpp-adapter · audio-pipeline · golden (test-only)
+ L3  render · gpu · export · speech-worker · piper-worker · comfy-adapter · llm-worker · audiocpp-adapter · audio-pipeline · golden (test-only)
  L2  edit · objtrack · codecs · interchange · captions · credits · speech · tts · tts-text · piper · conlang · workforce · spatial-model · pmem · spatial · agent-ui
  L1  frame · media · project · audio-dsp · text · accel
  L0  foundation: time · geom · color · bitstream · testkit (dev-dependency only)
@@ -200,6 +200,7 @@ Crates are named `cfa4-<dir>` (`crates/time` is `cfa4-time`); new CFA4 crates ar
 | `music-generate` | L6 | `cfa4-music-generate`: one ACE-Step job (E7) through `audiocpp-adapter` into a new version of a `.cfamusic` project; hardware floor from `tasks` + `platform` NVML; no download |
 | `agent-ui` | L2 | Agent UI core (CFA4-AG-UI-INTEGRATION-001, F1): AG-UI 1.0 events, chunk expansion, verification and state reducer, A2UI 1.0 adapter into the surface model the Qt6 GUI will draw, component catalog; no I/O, bounded input, `serde`/`serde_json`/`thiserror` only ([description](agent-ui.md)) |
 | `ai-comfy` | L2 | Managed ComfyUI (CU-F1): pinned release, one-time human approval (R5.12), verified install into the managed directory; no network of its own ([README](../crates/ai-comfy/README.md)) |
+| `comfy-adapter` | L3 | `cfa4-comfy-adapter` (CU-F3, in `workers/`): the worker binary that serves the managed ComfyUI over the AI worker protocol; loopback HTTP and WebSocket only, data by file reference ([ComfyUI](ai/comfyui.md)) |
 | `ai-llmfit` | L2 | Model manager llmfit verdict (MM-F3c, D10): `llmfit-core` (MIT, pinned) as a library for the fit of language models only, over CFA4's own hardware values; unknown model = unknown, other model kinds = not applicable; for a local GGUF the header facts come from the `ai-models` inspector (`models.fit` adds its security report); the network modules of llmfit are never called ([README](../crates/ai-llmfit/README.md)) |
 | `ai-provider-nvidia` | L2 | NVIDIA Build catalogue adapter (CFA4-NVIDIA-BUILD-MODEL-MANAGER-001, F1): parser of a user-imported, versioned catalogue snapshot into metadata-only entries with source provenance (snapshot SHA-256, check time, stale marker); no network, no download, no scraping ([README](../crates/ai-provider-nvidia/README.md)) |
 | `runtime-supervisor` | L2 | Starts the pinned Magnitude inference service as a private child process (loopback, private token, own process group, ready-record check, bounded shutdown); F3 also supervises `cfa4-audio-runtime-worker` (adjustable U5 floor, default 12 GB / 16 GB, cancel, crash restart); no network, no download ([README](../crates/runtime-supervisor/README.md)) |

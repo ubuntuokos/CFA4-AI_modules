@@ -169,6 +169,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("speech", 2),
     ("speech-worker", 3),
     ("piper-worker", 3),
+    ("comfy-adapter", 3),
     ("llm-worker", 3),
     ("provider", 2),
     ("provider-host", 4),
