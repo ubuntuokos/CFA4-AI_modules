@@ -393,6 +393,8 @@ async fn execution_plans_and_decision_records_are_versioned_append_only_and_neve
     assert!(ai.put_decision_record(&earlier).await.expect("earlier"));
     assert!(!ai.put_decision_record(&earlier).await.expect("same decision again"));
     assert!(ai.put_decision_record(&decision("decision-1", "plan-1", 10, "changed")).await.is_err(), "a decision is never rewritten");
+    let newest: Vec<_> = ai.recent_decision_records(1).await.expect("recent").into_iter().map(|d| d.decision_id).collect();
+    assert_eq!(newest, vec!["decision-2".to_owned()], "newest first, limited");
     assert_eq!(ai.decision_record("decision-1").await.expect("read"), Some(earlier.clone()));
     assert_eq!(ai.decision_record("nope").await.expect("missing"), None);
     assert_eq!(ai.decision_records("plan-1").await.expect("log"), vec![earlier, later], "decision-time order, not insertion order");

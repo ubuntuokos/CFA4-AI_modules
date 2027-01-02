@@ -16,9 +16,10 @@ use crate::{
     onnx_jobs::{OnnxJobs, OnnxStart},
     recon_jobs::{ReconJobs, ReconStart},
     server::Request,
+    views,
 };
 
-const KNOWN: [&str; 24] = [
+const KNOWN: [&str; 27] = [
     "/health",
     "/v1/status",
     "/v1/runtime/start",
@@ -43,6 +44,9 @@ const KNOWN: [&str; 24] = [
     "/v1/gpu/policies",
     "/v1/gpu/policies/decide",
     "/v1/gpu/export",
+    "/v1/overview",
+    "/v1/cache/delete",
+    "/v1/cache/limit",
 ];
 
 /// Records the user's acceptance of one model's licence. Reachable only through the service token,
@@ -85,6 +89,16 @@ struct JobBody {
 #[serde(deny_unknown_fields)]
 struct EngineBody {
     sha256: String,
+}
+
+#[derive(Deserialize)]
+struct CacheKeyBody {
+    key: String,
+}
+
+#[derive(Deserialize)]
+struct CacheLimitBody {
+    limit_bytes: u64,
 }
 
 #[derive(Deserialize)]
@@ -238,6 +252,24 @@ impl Service {
             // The editor calls this only from a `human_only` command (R5.12), as for model licences.
             ("POST", "/v1/jobs/accept-engine") => match parse::<EngineBody>(&req.body) {
                 Ok(b) => self.recon.accept_engine(&b.sha256).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
+                Err(r) => r,
+            },
+            ("GET", "/v1/overview") => match self.onnx.store().await {
+                Ok(ai) => views::overview(ai).await.map_or_else(|e| fail(&e), |v| ok(&v)),
+                Err(e) => fail(&e),
+            },
+            ("POST", "/v1/cache/delete") => match parse::<CacheKeyBody>(&req.body) {
+                Ok(b) => match self.onnx.store().await {
+                    Ok(ai) => views::delete_cache_entry(ai, &b.key).await.map_or_else(|e| fail(&e), |v| ok(&v)),
+                    Err(e) => fail(&e),
+                },
+                Err(r) => r,
+            },
+            ("POST", "/v1/cache/limit") => match parse::<CacheLimitBody>(&req.body) {
+                Ok(b) => match self.onnx.store().await {
+                    Ok(ai) => views::limit_cache(ai, b.limit_bytes).await.map_or_else(|e| fail(&e), |v| ok(&v)),
+                    Err(e) => fail(&e),
+                },
                 Err(r) => r,
             },
             (_, p) if KNOWN.contains(&p) => (405, json!({"error": {"kind": "method_not_allowed", "message": "method not allowed"}}).to_string()),

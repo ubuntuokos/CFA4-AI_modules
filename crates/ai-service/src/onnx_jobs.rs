@@ -166,7 +166,7 @@ fn update(entries: &Mutex<VecDeque<Entry>>, job: &str, change: impl FnOnce(&mut 
     }
 }
 
-fn database_error(e: impl std::fmt::Display) -> RuntimeError {
+pub(crate) fn database_error(e: impl std::fmt::Display) -> RuntimeError {
     RuntimeError::StartupFailed(format!("the CFA4 database is not available: {e}"))
 }
 
