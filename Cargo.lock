@@ -1058,6 +1058,7 @@ dependencies = [
  "cfa4-llm-worker",
  "cfa4-magnitude-adapter",
  "cfa4-platform",
+ "cfa4-runtime-supervisor",
  "cfa4-store",
  "cfa4-tasks",
  "serde",
