@@ -1,24 +1,29 @@
 //! The CFA4 component catalog, version [`VERSION`]: static, not extensible at
-//! run time. Round 1 is the A2UI Basic subset of the plan (section 5.2); the
-//! Qt6 widgets and their tests come with the renderer (F2).
+//! run time. Round 1 is the A2UI Basic subset of the plan (section 5.2), round 2
+//! (F3) the CFA4 table, chart, job views and project media. The Qt6 widgets and
+//! their tests come with the renderer in the editor.
 
 use serde_json::{Map, Value};
 
 use crate::shape::{Field, Object, Shape, opt, req};
 
 /// The catalog version every surface records.
-pub const VERSION: &str = "1";
+pub const VERSION: &str = "2";
 
 /// Catalog identifiers a surface may name.
-pub const CATALOG_IDS: &[&str] = &["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json", "cfa4:catalog/1"];
+pub const CATALOG_IDS: &[&str] = &["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json", "cfa4:catalog/1", "cfa4:catalog/2"];
 
 /// Function calls a surface may bind (`openUrl` is refused).
 pub const FUNCTIONS: &[&str] =
     &["required", "regex", "length", "numeric", "email", "formatString", "formatNumber", "formatCurrency", "formatDate", "pluralize", "and", "or", "not"];
 
-/// Components of the Basic catalog that wait for a later round: images and
-/// players take project asset identifiers only.
-pub const DEFERRED: &[&str] = &["Image", "Video", "AudioPlayer"];
+/// The only address a picture or a player may carry: a project asset.
+pub const ASSET_SCHEME: &str = "cfa4-asset:";
+
+/// Whether `url` names a project asset: never a file path or a network address.
+pub fn is_asset_url(url: &str) -> bool {
+    url.strip_prefix(ASSET_SCHEME).is_some_and(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+}
 
 /// Where a component refers to other components.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,13 +187,33 @@ component!(
 );
 component!(P_SLIDER, opt("label", &TEXT), opt("min", &NUMBER), req("max", &NUMBER), req("value", &DYN_NUMBER), opt("steps", &STEPS), opt("@checks", &CHECKS),);
 
+const ROWS: Shape = Shape::Array(&OPEN);
+const DYN_ROWS: Shape = Shape::Dynamic(&ROWS);
+const COLUMN: Object = Object { fields: &[req("key", &STR), req("title", &TEXT)], open: false };
+const COLUMN_SHAPE: Shape = Shape::Object(&COLUMN);
+const COLUMNS: Shape = Shape::Array(&COLUMN_SHAPE);
+const NUMBERS: Shape = Shape::Array(&NUMBER);
+const DYN_NUMBERS: Shape = Shape::Dynamic(&NUMBERS);
+const SERIES: Object = Object { fields: &[req("label", &TEXT), req("values", &DYN_NUMBERS)], open: false };
+const SERIES_SHAPE: Shape = Shape::Object(&SERIES);
+const SERIES_LIST: Shape = Shape::Array(&SERIES_SHAPE);
+const CHART_KIND: Shape = Shape::Enum(&["bar", "line", "pie"]);
+
+component!(P_TABLE, req("columns", &COLUMNS), req("rows", &DYN_ROWS));
+component!(P_CHART, req("kind", &CHART_KIND), req("series", &SERIES_LIST), opt("labels", &DYN_STRINGS), opt("title", &TEXT));
+// The job views carry only an identifier: state, progress and results come from
+// the host, so an agent cannot draw a job as something it is not.
+component!(P_JOB, req("jobId", &STR), opt("label", &TEXT));
+component!(P_TOOL_CALL, req("toolCallId", &STR), opt("label", &TEXT));
+component!(P_MEDIA, req("url", &TEXT), opt("description", &TEXT), opt("fit", &STR), opt("variant", &STR));
+
 macro_rules! spec {
     ($name:literal, $props:ident, $slots:expr, $events:expr) => {
         ComponentSpec { name: $name, properties: &$props, slots: $slots, events: $events }
     };
 }
 
-/// Round 1 of the catalog.
+/// Rounds 1 and 2 of the catalog.
 pub const COMPONENTS: &[ComponentSpec] = &[
     spec!("Text", P_TEXT, &[], &[]),
     spec!("Icon", P_ICON, &[], &[]),
@@ -205,6 +230,14 @@ pub const COMPONENTS: &[ComponentSpec] = &[
     spec!("DateTimeInput", P_DATE_TIME, &[], &["change"]),
     spec!("ChoicePicker", P_CHOICE, &[], &["change"]),
     spec!("Slider", P_SLIDER, &[], &["change"]),
+    spec!("Table", P_TABLE, &[], &[]),
+    spec!("Chart", P_CHART, &[], &[]),
+    spec!("JobStatus", P_JOB, &[], &[]),
+    spec!("ToolCall", P_TOOL_CALL, &[], &[]),
+    spec!("AgentTree", P_JOB, &[], &[]),
+    spec!("Image", P_MEDIA, &[], &[]),
+    spec!("Video", P_MEDIA, &[], &[]),
+    spec!("AudioPlayer", P_MEDIA, &[], &[]),
 ];
 
 pub fn lookup(name: &str) -> Option<&'static ComponentSpec> {
@@ -216,6 +249,9 @@ pub(crate) fn check(spec: &ComponentSpec, properties: &Map<String, Value>) -> Re
     match spec.name {
         "TextField" if properties.get("variant").and_then(Value::as_str) == Some("obscured") => Err("generated forms have no password, key or secret field"),
         "Tabs" if properties.get("tabs").and_then(Value::as_array).is_none_or(Vec::is_empty) => Err("tabs need at least one tab"),
+        "Image" | "Video" | "AudioPlayer" if !properties.get("url").and_then(Value::as_str).is_some_and(is_asset_url) => {
+            Err("pictures and players show project assets only")
+        }
         _ => Ok(()),
     }
 }
