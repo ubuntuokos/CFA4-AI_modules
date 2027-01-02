@@ -703,12 +703,12 @@ mod floor_tests {
     #[test]
     fn the_floor_needs_ram_and_a_usable_gpu() {
         let floor = AiHardwareFloor::default();
-        let (ram, vram) = (Some(16 * GIB), Some(12 * GIB));
+        let (ram, vram) = (Some(15 * GIB), Some(12 * GIB));
         assert!(check_floor(floor, &machine(ram, vram, Some(false)), false).is_ok());
         assert!(check_floor(floor, &machine(ram, vram, Some(true)), true).is_ok());
         assert!(check_floor(floor, &machine(ram, vram, None), true).is_ok());
         for (profiles, allow) in [
-            (machine(Some(16 * GIB - 1), vram, Some(false)), true),
+            (machine(Some(15 * GIB - 1), vram, Some(false)), true),
             (machine(None, vram, Some(false)), true),
             (machine(ram, Some(12 * GIB - 1), Some(false)), true),
             (machine(ram, None, Some(false)), true),

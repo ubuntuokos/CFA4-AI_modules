@@ -1,6 +1,8 @@
 //! Adjustable AI hardware floor (AUDIO-LAYER K4 / U5).
 //!
-//! Default: 12 GiB VRAM and 16 GiB RAM, until the Fermion FD-4 decision closes.
+//! Default: 12 GiB VRAM and 15 GiB RAM, until the Fermion FD-4 decision closes.
+//! The RAM floor is the plans' "16 GB" as the system reports it: a machine with 16 GB installed
+//! shows less than 16 GiB of `MemTotal` (firmware and kernel keep a part), so 15 GiB lets it in.
 //! The live threshold is [`AiHardwareFloor::current`]: the defaults, overridden by
 //! `CFA4_AI_VRAM_FLOOR_BYTES` and `CFA4_AI_RAM_FLOOR_BYTES` when those are set.
 //! Below the floor there is no independent CPU AI path. Unmeasurable VRAM fails closed.
@@ -9,12 +11,12 @@ use crate::SupervisorError;
 
 /// Default 12 GiB VRAM floor. Admission uses [`AiHardwareFloor::current`], not this constant alone.
 pub const DEFAULT_AI_VRAM_FLOOR_BYTES: u64 = 12 * 1024 * 1024 * 1024;
-/// Default 16 GiB RAM floor. Admission uses [`AiHardwareFloor::current`], not this constant alone.
-pub const DEFAULT_AI_RAM_FLOOR_BYTES: u64 = 16 * 1024 * 1024 * 1024;
+/// Default 15 GiB RAM floor (a machine with 16 GB installed). Admission uses [`AiHardwareFloor::current`], not this constant alone.
+pub const DEFAULT_AI_RAM_FLOOR_BYTES: u64 = 15 * 1024 * 1024 * 1024;
 
 /// Default VRAM floor in bytes (12 GiB). Kept for callers that size a snapshot at the default floor.
 pub const AI_VRAM_FLOOR_BYTES: u64 = DEFAULT_AI_VRAM_FLOOR_BYTES;
-/// Default RAM floor in bytes (16 GiB). Kept for callers that size a snapshot at the default floor.
+/// Default RAM floor in bytes (15 GiB). Kept for callers that size a snapshot at the default floor.
 pub const AI_RAM_FLOOR_BYTES: u64 = DEFAULT_AI_RAM_FLOOR_BYTES;
 
 /// Environment override for the VRAM floor, in bytes.
@@ -84,10 +86,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_floor_is_12_gib_vram_and_16_gib_ram() {
+    fn default_floor_is_12_gib_vram_and_15_gib_ram() {
         let floor = AiHardwareFloor::default();
         assert_eq!(floor.vram_bytes, 12 * 1024 * 1024 * 1024);
-        assert_eq!(floor.ram_bytes, 16 * 1024 * 1024 * 1024);
+        assert_eq!(floor.ram_bytes, 15 * 1024 * 1024 * 1024);
+        // 16 GB installed, as Linux reports it
+        assert!(floor.check(16_303_000 * 1024, Some(floor.vram_bytes)).is_ok());
         assert!(floor.check(floor.ram_bytes, Some(floor.vram_bytes)).is_ok());
         assert!(floor.check(floor.ram_bytes - 1, Some(floor.vram_bytes)).is_err());
         assert!(floor.check(floor.ram_bytes, Some(floor.vram_bytes - 1)).is_err());
