@@ -29,9 +29,30 @@ fn spec(id: &'static str, label: &'static str, menu: &'static [&'static str], pa
     CommandSpec { id, label, menu, shortcut: None, params, enabled, run, journal }
 }
 
-/// Where downloaded speech models live (`<data dir>/models`).
+/// Where downloaded models live: `CFA4_MODELS_DIR` when it is an absolute path (a test machine
+/// keeps every model in one folder), else `<data dir>/models`.
 pub fn models_dir() -> Option<std::path::PathBuf> {
-    crate::autosave::default_data_dir().map(|d| d.join("models"))
+    models_dir_from(std::env::var_os("CFA4_MODELS_DIR"), crate::autosave::default_data_dir())
+}
+
+fn models_dir_from(set: Option<std::ffi::OsString>, data_dir: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
+    set.map(std::path::PathBuf::from).filter(|p| p.is_absolute()).or_else(|| data_dir.map(|d| d.join("models")))
+}
+
+#[cfg(test)]
+mod models_dir_tests {
+    use super::models_dir_from;
+    use std::path::PathBuf;
+
+    #[test]
+    fn an_absolute_cfa4_models_dir_wins_over_the_data_dir() {
+        let data = Some(PathBuf::from("/data"));
+        let default = Some(PathBuf::from("/data/models"));
+        assert_eq!(models_dir_from(Some("/opt/m".into()), data.clone()), Some(PathBuf::from("/opt/m")));
+        assert_eq!(models_dir_from(Some("relative".into()), data.clone()), default);
+        assert_eq!(models_dir_from(Some("".into()), data.clone()), default);
+        assert_eq!(models_dir_from(None, data), default);
+    }
 }
 
 /// Whether this build can transcribe with Whisper (feature `whisper`).
