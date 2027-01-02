@@ -1,8 +1,8 @@
 //! Whisper end-to-end on real speech, when the weights are on this machine.
 //!
-//! Never downloads. Looks for the model in `$CFA4_MODELS_DIR/<id>/`, then
-//! `<repo>/target/models/<id>/` (put a model there by hand, or let the app download it into the
-//! data directory and point `CFA4_MODELS_DIR` at `<data dir>/models`). Speech samples are
+//! Never downloads. Looks for the model only in `$CFA4_MODELS_DIR/<id>/`, by default
+//! `/opt/AI-modells/CFA4/<id>/` (the owner's one model folder; put a model there by hand, or let
+//! the app download it there). Speech samples are
 //! `<repo>/target/fixtures/speech/**/<name>.f32` (mono 16 kHz little-endian f32) with the
 //! reference text in `<name>.txt`; without either the test prints SKIPPED.
 #![cfg(feature = "whisper")]
@@ -17,15 +17,8 @@ fn repo() -> PathBuf {
 
 fn model_dir(id: &str) -> Option<PathBuf> {
     let m = models::find(id)?;
-    let mut roots: Vec<PathBuf> = std::env::var_os("CFA4_MODELS_DIR").map(PathBuf::from).into_iter().collect();
-    roots.push(repo().join("target/models"));
-    // worktrees: the main checkout's target
-    if let Ok(main) = std::fs::canonicalize(repo())
-        && let Some(p) = main.ancestors().find(|p| p.join(".git").is_dir())
-    {
-        roots.push(p.join("target/models"));
-    }
-    roots.into_iter().find(|r| models::installed(r, m)).map(|r| models::model_dir(&r, m))
+    let root = models::test_models_dir();
+    models::installed(&root, m).then(|| models::model_dir(&root, m))
 }
 
 fn samples() -> Vec<(PathBuf, String)> {

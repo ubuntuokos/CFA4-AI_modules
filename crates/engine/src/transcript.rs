@@ -29,8 +29,12 @@ fn spec(id: &'static str, label: &'static str, menu: &'static [&'static str], pa
     CommandSpec { id, label, menu, shortcut: None, params, enabled, run, journal }
 }
 
-/// Where downloaded speech models live (`<data dir>/models`).
+/// Where downloaded speech models live: `$CFA4_MODELS_DIR` when set (the development machine uses
+/// `/opt/AI-modells/CFA4`), else `<data dir>/models`.
 pub fn models_dir() -> Option<std::path::PathBuf> {
+    if let Some(v) = std::env::var_os(cfa4_speech::models::MODELS_DIR_ENV).filter(|v| !v.is_empty()) {
+        return Some(v.into());
+    }
     crate::autosave::default_data_dir().map(|d| d.join("models"))
 }
 

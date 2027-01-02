@@ -8,7 +8,7 @@ Lépések (alparancsonként):
   accuracy szóhatárok és feliratsorok pontossága kézzel jelölt klipeken
 
 A modellt a felhasználó tölti le (a CFA4 nem terjeszti), például:
-  git clone https://huggingface.co/facebook/wav2vec2-base-960h && git -C wav2vec2-base-960h \
+  git clone https://huggingface.co/facebook/wav2vec2-base-960h /opt/AI-modells/CFA4/wav2vec2-base-960h && git -C /opt/AI-modells/CFA4/wav2vec2-base-960h \
       checkout 22aad52d435eb6dbaf354bdad9b0da84ce7d6156
 A minimumgépen így fut:  scripts/dev/run-minspec.sh uv run --project scripts/dev/f3-align \
       python scripts/dev/f3-align/measure.py speed --model ... --audio ...

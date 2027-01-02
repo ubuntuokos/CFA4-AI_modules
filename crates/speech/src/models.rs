@@ -191,6 +191,23 @@ pub fn find(id: &str) -> Option<&'static ModelInfo> {
     CATALOGUE.iter().find(|m| m.id == id)
 }
 
+/// The development machine's one folder for test models (owner's rule, 2027-01-02): tests and the
+/// test application keep AI models only here, never in scattered downloads or caches.
+pub const DEFAULT_TEST_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
+
+/// The environment variable that overrides [`DEFAULT_TEST_MODELS_DIR`].
+pub const MODELS_DIR_ENV: &str = "CFA4_MODELS_DIR";
+
+/// The model folder tests and the test application use: `$CFA4_MODELS_DIR` when it is set and
+/// not empty, else [`DEFAULT_TEST_MODELS_DIR`]. Only this one folder is used; nothing is downloaded
+/// into `target/`, `~/.cache` or any other place.
+pub fn test_models_dir() -> PathBuf {
+    match std::env::var_os(MODELS_DIR_ENV) {
+        Some(v) if !v.is_empty() => PathBuf::from(v),
+        _ => PathBuf::from(DEFAULT_TEST_MODELS_DIR),
+    }
+}
+
 /// Where model `m` lives under `models_dir`.
 pub fn model_dir(models_dir: &Path, m: &ModelInfo) -> PathBuf {
     models_dir.join(m.id)
