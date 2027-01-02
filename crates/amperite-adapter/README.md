@@ -10,6 +10,13 @@ builds locally (CFA4-AMPERITE-INTEGRATION-001, D15). CFA4 ships no Amperite bina
 - Start and requests are bounded by a timeout and can be cancelled.
 - Stop is SIGTERM, a bounded wait (default 60 s), then kill.
 
-Not here yet: model load/unload and inference through the runtime traits (SZ4c), the `sm_86`
-device gate and provider registration (SZ4d). Tested against a fake service that follows what the real one
-did on the reference machine.
+`AmperiteRuntime` implements the runtime traits (SZ4c): `load_model` starts the service for a
+registered `.basalt` file and `unload_model` stops it; text and chat only, thinking off
+(`reasoning_effort: none`); cancelling closes the connection, which stops the generation.
+
+A failed load is `ModelIncompatible`, `ResourceRejected`, `ModelIntegrity` or `StartupFailed` from
+the service's own words; an answer that holds only thinking text is an error. The registry checks
+the pack (all parts and `pack_id`) with `cfa4_ai_models::basalt`. Nothing depends on a model name.
+
+Not here yet: the `sm_86` device gate and provider registration (SZ4d). Tested against a fake
+service that follows what the real one did on the reference machine.

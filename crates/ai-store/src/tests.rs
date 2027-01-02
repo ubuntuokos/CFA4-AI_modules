@@ -197,6 +197,8 @@ async fn the_ai_schema_migrates_back_and_forth() {
     // 26 tables of v13, plus policy_candidate, policy_event and the experience view of v15, plus
     // provider_consent and provider_usage_record of v16, plus surface of v18
     assert_eq!(count(&store, tables).await, 32);
+    // SZ4c (v19) only widens a check.
+    assert_eq!(store.rollback("ai").await.expect("down to v18"), Some(19));
     // AGUI-F3 (v18) only adds a table.
     assert_eq!(store.rollback("ai").await.expect("down to v17"), Some(18));
     // MR-26 (v17) only adds a column.
@@ -255,7 +257,8 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 15),
             ("ai".to_owned(), 16),
             ("ai".to_owned(), 17),
-            ("ai".to_owned(), 18)
+            ("ai".to_owned(), 18),
+            ("ai".to_owned(), 19)
         ]
     );
     assert_eq!(count(&store, tables).await, 32);
@@ -1412,6 +1415,7 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     assert_eq!(ai.adapters_of(&adapter.parent_key).await.expect("read"), ["test/sharded"]);
 
     // v15 (G2) and v14 (LU-1) roll back cleanly; v13 (ST-3) cannot: the old key cannot hold two files with one hash.
+    assert_eq!(store.rollback("ai").await.expect("SZ4c down"), Some(19));
     assert_eq!(store.rollback("ai").await.expect("AGUI-F3 down"), Some(18));
     assert_eq!(store.rollback("ai").await.expect("MR-26 down"), Some(17));
     assert_eq!(store.rollback("ai").await.expect("F6 down"), Some(16));
@@ -1422,7 +1426,7 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     // the code reads the LU-1 columns: bring v14 and v15 back before reading
     assert_eq!(
         store.migrate().await.expect("up again"),
-        vec![("ai".to_owned(), 14), ("ai".to_owned(), 15), ("ai".to_owned(), 16), ("ai".to_owned(), 17), ("ai".to_owned(), 18)]
+        vec![("ai".to_owned(), 14), ("ai".to_owned(), 15), ("ai".to_owned(), 16), ("ai".to_owned(), 17), ("ai".to_owned(), 18), ("ai".to_owned(), 19)]
     );
     assert_eq!(ai.model_by_key("test/sharded").await.expect("read").expect("there").model.artifacts.len(), 2);
 }
