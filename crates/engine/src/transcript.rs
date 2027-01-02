@@ -29,8 +29,18 @@ fn spec(id: &'static str, label: &'static str, menu: &'static [&'static str], pa
     CommandSpec { id, label, menu, shortcut: None, params, enabled, run, journal }
 }
 
-/// Where downloaded speech models live (`<data dir>/models`).
+/// Where downloaded speech models live: `$CFA4_MODELS_DIR` when set; else the owner's fixed test
+/// model directory ([`cfa4_speech::models::TEST_MODELS_DIR`], `/opt/AI-modells/CFA4`) when it exists
+/// (owner decision, 2027-01-02: the test application downloads models nowhere else); else
+/// `<data dir>/models`.
 pub fn models_dir() -> Option<std::path::PathBuf> {
+    if let Some(d) = std::env::var_os("CFA4_MODELS_DIR").filter(|v| !v.is_empty()) {
+        return Some(d.into());
+    }
+    let fixed = std::path::PathBuf::from(cfa4_speech::models::TEST_MODELS_DIR);
+    if fixed.is_dir() {
+        return Some(fixed);
+    }
     crate::autosave::default_data_dir().map(|d| d.join("models"))
 }
 

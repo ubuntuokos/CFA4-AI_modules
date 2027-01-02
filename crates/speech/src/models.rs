@@ -191,6 +191,16 @@ pub fn find(id: &str) -> Option<&'static ModelInfo> {
     CATALOGUE.iter().find(|m| m.id == id)
 }
 
+/// The one directory the owner's machine keeps test models in (owner decision, 2027-01-02):
+/// tests and the test application never download a model anywhere else.
+pub const TEST_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
+
+/// The model directory tests and the test application use: `$CFA4_MODELS_DIR` when it is set and
+/// not empty, else [`TEST_MODELS_DIR`].
+pub fn test_models_dir() -> PathBuf {
+    std::env::var_os("CFA4_MODELS_DIR").filter(|v| !v.is_empty()).map_or_else(|| PathBuf::from(TEST_MODELS_DIR), PathBuf::from)
+}
+
 /// Where model `m` lives under `models_dir`.
 pub fn model_dir(models_dir: &Path, m: &ModelInfo) -> PathBuf {
     models_dir.join(m.id)
@@ -247,6 +257,12 @@ pub fn shared_tokenizer_sha() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_models_are_kept_in_the_one_fixed_directory() {
+        assert_eq!(TEST_MODELS_DIR, "/opt/AI-modells/CFA4");
+        assert!(Path::new(TEST_MODELS_DIR).is_absolute());
+    }
 
     #[test]
     fn catalogue_is_pinned_and_checksummed() {

@@ -443,3 +443,19 @@ real-time second (≈160 ms CPU per frame at 170 Mbit/s); the demo project's pro
 `perf_24_tracks_3_effects_realtime_factor` (24 tracks, 72 inserts and a compressed submix on one
 core) must run at least 4x realtime in release builds (1x in debug). It times the test thread's
 CPU time, so it runs with the rest of the suite.
+
+## AI models in tests
+
+Owner decision (István, 2027-01-02): tests and the test application keep every AI model in **one**
+directory, `/opt/AI-modells/CFA4` (`cfa4_speech::models::TEST_MODELS_DIR`), and download nowhere
+else (not `target/models`, not the repository, not a per-thread cache).
+
+- Model tests look in `$CFA4_MODELS_DIR` if set, otherwise in `/opt/AI-modells/CFA4/<id>/`
+  (`cfa4_speech::models::test_models_dir()`). They never download; without the model they print
+  SKIPPED.
+- The application's default model directory (`cfa4_engine::transcript::models_dir()`) is
+  `$CFA4_MODELS_DIR`, else `/opt/AI-modells/CFA4` when that directory exists, else
+  `<data dir>/models`. On the owner's machine the directory exists, so downloads from the test
+  application land there.
+- A new model test uses `test_models_dir()` and does not invent its own location. Model files are
+  never committed (R4.7, R6.4).
