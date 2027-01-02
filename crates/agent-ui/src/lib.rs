@@ -4,6 +4,7 @@
 //!   the message / state reducer.
 //! * [`a2ui`]: A2UI 1.0 `agent_to_renderer` messages into the CFA4 surface model.
 //! * [`surface`] and [`catalog`]: the model the Qt6 renderer (F2) draws.
+//! * [`action`]: what a person's interaction with a surface is allowed to do (F3).
 //!
 //! The crate does no I/O. Every input is untrusted: sizes, depth and counts are
 //! bounded ([`Limits`]), and nothing here executes an agent's text.
@@ -11,6 +12,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
 
 pub mod a2ui;
+pub mod action;
 pub mod agui;
 pub mod bridge;
 pub mod catalog;

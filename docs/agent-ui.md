@@ -42,8 +42,7 @@ schema; change them together when the pin moves, and rerun the conformance tests
   implemented (four `era-*` conformance fixtures are not run). An unknown value of
   a closed set (for example a message role) is fatal, as the conformance corpus
   requires. `AgentCapabilities` comes with the gateway (F4).
-* A2UI: custom SVG icon paths, `Image`, `Video` and `AudioPlayer` are shown as
-  error cards until the renderer and the media rules exist. Client functions
+* A2UI: custom SVG icon paths are shown as error cards. Client functions
   (`required`, `regex`, `formatString`, …) are only checked by name; the renderer
   evaluates them (F2). `callRendererFunction` and `agentFunctionResponse` give a
   warning.
@@ -55,3 +54,27 @@ schema; change them together when the pin moves, and rerun the conformance tests
 `cargo test -p cfa4-agent-ui --release`: the pinned donor vectors in `tests/data/`
 and hostile-input cases. Fuzz targets `agent_agui` and `agent_a2ui` are in
 [`fuzz/`](../fuzz/README.md).
+
+## Actions, restore and catalog 2 (F3, this repository's part)
+
+* `action::handle` takes an interaction (component, template scope, the
+  surface version the person saw) and reads its meaning from the stored
+  surface. The outcomes are local state, a message to the agent, a renderer
+  function, or a **request** for an engine command. None of them approves
+  anything.
+* A button asks for a command with the event `cfa4.command` and the context
+  `{"command": "<literal name>", "input": {…}}`. The name must be in the
+  agent's manifest; the host still runs it through `ToolHost` and
+  `cfa4-approval`.
+* Refused: an older surface version, another project's surface, a component
+  that is not drawn, a value of the wrong kind.
+* `Surface::snapshot` / `SurfaceStore::restore` and the `ai.surface` table
+  (`cfa4-ai-store`, schema v18) keep the latest version per project, job and
+  surface. A restore checks every component again.
+* Catalog 2 adds `Table`, `Chart`, `JobStatus`, `ToolCall`, `AgentTree`,
+  `Image`, `Video`, `AudioPlayer`. Media take only `cfa4-asset:<id>` written
+  out; the job views take only an identifier, their content comes from the host.
+
+Not in this repository: the host wiring (`serve`, `ToolHost`, approval), the
+native approval widgets, the "made by AI" frame and the Qt6 widgets of
+catalog 2.

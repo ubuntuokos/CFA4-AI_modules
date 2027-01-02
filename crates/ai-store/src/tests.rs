@@ -195,8 +195,10 @@ async fn the_ai_schema_migrates_back_and_forth() {
     let Some((_db, store)) = setup().await else { return };
     let tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ai'";
     // 26 tables of v13, plus policy_candidate, policy_event and the experience view of v15, plus
-    // provider_consent and provider_usage_record of v16
-    assert_eq!(count(&store, tables).await, 31);
+    // provider_consent and provider_usage_record of v16, plus surface of v18
+    assert_eq!(count(&store, tables).await, 32);
+    // AGUI-F3 (v18) only adds a table.
+    assert_eq!(store.rollback("ai").await.expect("down to v17"), Some(18));
     // MR-26 (v17) only adds a column.
     assert_eq!(store.rollback("ai").await.expect("down to v16"), Some(17));
     assert_eq!(count(&store, tables).await, 31);
@@ -252,10 +254,11 @@ async fn the_ai_schema_migrates_back_and_forth() {
             ("ai".to_owned(), 14),
             ("ai".to_owned(), 15),
             ("ai".to_owned(), 16),
-            ("ai".to_owned(), 17)
+            ("ai".to_owned(), 17),
+            ("ai".to_owned(), 18)
         ]
     );
-    assert_eq!(count(&store, tables).await, 31);
+    assert_eq!(count(&store, tables).await, 32);
 }
 
 #[tokio::test]
@@ -1409,6 +1412,7 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     assert_eq!(ai.adapters_of(&adapter.parent_key).await.expect("read"), ["test/sharded"]);
 
     // v15 (G2) and v14 (LU-1) roll back cleanly; v13 (ST-3) cannot: the old key cannot hold two files with one hash.
+    assert_eq!(store.rollback("ai").await.expect("AGUI-F3 down"), Some(18));
     assert_eq!(store.rollback("ai").await.expect("MR-26 down"), Some(17));
     assert_eq!(store.rollback("ai").await.expect("F6 down"), Some(16));
     assert_eq!(store.rollback("ai").await.expect("G2 down"), Some(15));
@@ -1416,7 +1420,10 @@ async fn a_package_keeps_identical_files_in_two_folders_and_its_lineage() {
     let err = store.rollback("ai").await;
     assert!(err.is_err(), "the old key cannot hold two files with one hash");
     // the code reads the LU-1 columns: bring v14 and v15 back before reading
-    assert_eq!(store.migrate().await.expect("up again"), vec![("ai".to_owned(), 14), ("ai".to_owned(), 15), ("ai".to_owned(), 16), ("ai".to_owned(), 17)]);
+    assert_eq!(
+        store.migrate().await.expect("up again"),
+        vec![("ai".to_owned(), 14), ("ai".to_owned(), 15), ("ai".to_owned(), 16), ("ai".to_owned(), 17), ("ai".to_owned(), 18)]
+    );
     assert_eq!(ai.model_by_key("test/sharded").await.expect("read").expect("there").model.artifacts.len(), 2);
 }
 
@@ -1566,4 +1573,24 @@ async fn a_consent_is_revoked_not_deleted_and_usage_is_summed_with_unknowns_left
             estimated_cost_micros: 3
         }]
     );
+}
+
+#[tokio::test]
+async fn a_surface_is_kept_at_its_newest_version_per_project() {
+    let Some((_db, store)) = setup().await else { return };
+    let ai = AiStore::new(store);
+    let (mine, theirs) = (uuid(1), uuid(2));
+    let key = SurfaceKey { project_uuid: &mine, job_id: "t-1", surface_id: "s" };
+    assert!(ai.put_surface(key, "agent", 2, &json!({"v": 2})).await.expect("put"));
+    assert!(!ai.put_surface(key, "agent", 1, &json!({"v": 1})).await.expect("stale"));
+    assert!(!ai.put_surface(key, "agent", 2, &json!({"v": "again"})).await.expect("same version"));
+    assert!(ai.put_surface(key, "agent", 3, &json!({"v": 3})).await.expect("newer"));
+    let rows = ai.surfaces(&mine, "t-1").await.expect("read");
+    assert_eq!(rows, vec![SurfaceRow { surface_id: "s".into(), agent: "agent".into(), version: 3, snapshot: json!({"v": 3}) }]);
+    assert!(ai.surfaces(&theirs, "t-1").await.expect("other project").is_empty());
+    assert!(!ai.delete_surface(SurfaceKey { project_uuid: &theirs, ..key }).await.expect("not theirs"));
+    assert!(ai.delete_surface(key).await.expect("delete"));
+    assert!(ai.surfaces(&mine, "t-1").await.expect("gone").is_empty());
+    assert!(ai.put_surface(key, "agent", 0, &json!({})).await.is_err());
+    assert!(ai.put_surface(key, "agent", 4, &json!({"big": "x".repeat(MAX_SURFACE_BYTES)})).await.is_err());
 }
