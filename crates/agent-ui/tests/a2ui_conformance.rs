@@ -3,7 +3,6 @@
 
 use cfa4_agent_ui::Limits;
 use cfa4_agent_ui::a2ui;
-use cfa4_agent_ui::catalog::DEFERRED;
 use cfa4_agent_ui::surface::{ComponentKind, Origin, SurfaceStore};
 use serde_json::{Map, Value, json};
 
@@ -22,7 +21,7 @@ fn cards(store: &SurfaceStore) -> Vec<String> {
         .collect()
 }
 
-/// Every official example converts; only what CFA4 defers or refuses becomes
+/// Every official example converts; only what CFA4 refuses becomes
 /// an error card.
 #[test]
 fn basic_catalog_examples() {
@@ -38,10 +37,10 @@ fn basic_catalog_examples() {
             }
         }
         for card in cards(&store) {
-            let deferred = DEFERRED.iter().any(|d| card.contains(&format!("{d} is not supported yet")));
+            let media = card.contains("project assets only");
             let secret = card.contains("password, key or secret");
             let url = card.contains("openUrl");
-            if !(deferred || secret || url) {
+            if !(media || secret || url) {
                 unexpected.push(format!("{name}: {card}"));
             }
         }

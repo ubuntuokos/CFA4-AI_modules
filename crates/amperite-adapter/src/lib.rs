@@ -5,6 +5,9 @@
 //! generic [`BackendSupervisor`] and talks to it on `127.0.0.1` with a private API key.
 
 mod http;
+mod runtime;
+
+pub use runtime::{AmperiteRuntime, PROVIDER_ID};
 
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
@@ -41,6 +44,8 @@ pub enum AmperiteError {
     Cancelled,
     #[error("the Amperite service is not running (status {0})")]
     Exited(String),
+    #[error("the Amperite service could not load the model: {0}")]
+    LoadFailed(String),
 }
 
 /// What to start. Every path must be absolute.
@@ -152,7 +157,9 @@ impl Amperite {
         let mut service = Self { backend, token, key_file, port };
         let deadline = Instant::now().checked_add(config.startup_timeout).ok_or_else(|| SupervisorError::Config("startup_timeout is too large".into()))?;
         loop {
-            service.check_alive()?;
+            if let Err(e) = service.check_alive() {
+                return Err(service.load_error().unwrap_or(e));
+            }
             match service.health(Duration::from_secs(2), cancel) {
                 Ok(h) if h["loaded"] == true && h["loading"] != true => return Ok(service),
                 Ok(_) => {}
@@ -167,6 +174,14 @@ impl Amperite {
         }
     }
 
+    /// What the service itself said about a failed load (on stdout or stderr), if anything.
+    fn load_error(&self) -> Option<AmperiteError> {
+        // the log readers may still be draining the pipes of the process that just ended
+        thread::sleep(Duration::from_millis(200));
+        let said: Vec<String> = self.backend.logs().into_iter().filter(|l| l.text.starts_with("[server] error:")).map(|l| l.text).collect();
+        (!said.is_empty()).then(|| AmperiteError::LoadFailed(said.join("\n")))
+    }
+
     fn check_alive(&mut self) -> Result<(), AmperiteError> {
         match self.backend.health()? {
             HealthState::Healthy => Ok(()),
@@ -178,7 +193,7 @@ impl Amperite {
         self.check_alive()?;
         let body = body.map(|b| b.to_string().into_bytes());
         let bearer = key.then(|| self.token.expose());
-        let response = match http::request(self.port, method, path, bearer, body.as_deref(), timeout, cancel) {
+        let response = match http::request(self.port, method, path, bearer, body.as_deref(), timeout, &|| cancel.load(Ordering::SeqCst)) {
             // a crash during the request is reported as such
             Err(e @ (AmperiteError::Transport(_) | AmperiteError::Protocol(_))) => {
                 self.backend.wait_for_exit(Duration::from_millis(200))?.map_or(Err(e), |s| Err(AmperiteError::Exited(s)))?
@@ -204,6 +219,11 @@ impl Amperite {
     /// `POST` of a JSON body to an authenticated endpoint such as `/v1/load`.
     pub fn post(&mut self, path: &str, body: &Value, timeout: Duration, cancel: &AtomicBool) -> Result<Value, AmperiteError> {
         self.json("POST", path, Some(body), true, timeout, cancel)
+    }
+
+    /// Port and API key, for requests that must not hold `&mut self` while they run.
+    fn endpoint(&self) -> (u16, String) {
+        (self.port, self.token.expose().to_string())
     }
 
     /// The loopback port of this session.

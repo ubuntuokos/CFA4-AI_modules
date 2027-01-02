@@ -6,8 +6,10 @@
 pub mod admission;
 pub mod api;
 pub mod database;
+mod gpu;
 pub mod hardware;
 pub mod jobs;
 pub mod local;
 pub mod onnx_jobs;
+pub mod recon_jobs;
 pub mod server;

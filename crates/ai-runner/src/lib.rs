@@ -115,6 +115,15 @@ pub struct JobRun {
     pub cancel: Arc<AtomicBool>,
 }
 
+/// Hears what a running worker says beside its result: how far it is, and the text of a failure
+/// (the database keeps only the failure's kind).
+pub trait RunWatch: Send + Sync {
+    /// Thousandths done.
+    fn progress(&self, permille: u32);
+    /// The worker or its supervisor failed, with this explanation.
+    fn failed(&self, detail: &str);
+}
+
 /// How a run ended.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Finished {
@@ -211,6 +220,11 @@ impl Runner {
 
     /// Run one attempt of a job from `pending` to an end phase.
     pub async fn run(&self, job: JobRun) -> Result<Finished, RunnerError> {
+        self.run_watched(job, None).await
+    }
+
+    /// [`Runner::run`], telling `watch` the progress and the text of a failure.
+    pub async fn run_watched(&self, job: JobRun, watch: Option<Arc<dyn RunWatch>>) -> Result<Finished, RunnerError> {
         let key = job.profile.cache_key()?;
         let Value::Object(input) = &job.input else {
             return Err(RunnerError::Invalid("the worker input must be a JSON object".into()));
@@ -235,7 +249,12 @@ impl Runner {
         let started = tokio::task::spawn_blocking(move || Worker::start(&cmd, timeouts)).await;
         let mut worker = match started {
             Ok(Ok(w)) => w,
-            Ok(Err(f)) => return self.fail(task, JobPhase::Loading, f.kind).await,
+            Ok(Err(f)) => {
+                if let Some(watch) = &watch {
+                    watch.failed(&f.detail);
+                }
+                return self.fail(task, JobPhase::Loading, f.kind).await;
+            }
             Err(_) => return self.fail(task, JobPhase::Loading, FailureKind::WorkerCrash).await,
         };
         self.hit(Step::Run)?;
@@ -245,8 +264,13 @@ impl Runner {
         input.insert("licenseAccepted".into(), Value::Bool(true));
         let request = RunRequest { job_id: job.task_id.clone(), seed: job.profile.seed, params: job.profile.params.clone(), input: Value::Object(input) };
         let (cancel, deadline) = (job.cancel.clone(), job.deadline);
+        let heard = watch.clone();
         let ran = tokio::task::spawn_blocking(move || {
-            let outcome = worker.run(&request, deadline, &cancel, |_| {});
+            let outcome = worker.run(&request, deadline, &cancel, |permille| {
+                if let Some(watch) = &heard {
+                    watch.progress(permille);
+                }
+            });
             worker.shutdown();
             outcome
         })
@@ -266,7 +290,12 @@ impl Runner {
                 self.step(task, JobPhase::Running, JobPhase::Cancelled, None).await?;
                 Ok(Finished::Cancelled)
             }
-            Err(f) => self.fail(task, JobPhase::Running, f.kind).await,
+            Err(f) => {
+                if let Some(watch) = &watch {
+                    watch.failed(&f.detail);
+                }
+                self.fail(task, JobPhase::Running, f.kind).await
+            }
         }
     }
 

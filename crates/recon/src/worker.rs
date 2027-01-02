@@ -82,6 +82,10 @@ struct Input {
     vulkan_driver: Option<PathBuf>,
     /// Where the images came from, when the caller knows more than their file names.
     sources: Option<Vec<Source>>,
+    /// Added by the job runner: the engine file's SHA-256 the job was recorded with.
+    model_sha256: Option<String>,
+    /// Added by the job runner: the user's acceptance of the engine's licence is on record.
+    license_accepted: Option<bool>,
 }
 
 /// `run.json`: a restart is only allowed with exactly the same values.
@@ -225,6 +229,13 @@ fn job(host: &Host<'_>, job_id: &str, seed: u64, params: Value, input: Value, st
     let Some(spec) = host.engines.iter().find(|e| e.sha256 == sha256) else {
         return Err((FailureKind::ModelIntegrity, format!("the engine is not a version CFA4 knows (SHA-256 {sha256}); it was not started")));
     };
+    // what the job runner recorded and checked must be what runs here
+    if input.model_sha256.as_ref().is_some_and(|recorded| *recorded != sha256) {
+        return Err((FailureKind::ModelIntegrity, "the engine file changed after the job was recorded; it was not started".into()));
+    }
+    if input.license_accepted == Some(false) {
+        return Err((FailureKind::LicenseMissing, "the engine's licence is not accepted".into()));
+    }
 
     let at = Folders {
         run: work.join("run.json"),

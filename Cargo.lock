@@ -1105,9 +1105,12 @@ dependencies = [
  "cfa4-llm-worker",
  "cfa4-magnitude-adapter",
  "cfa4-platform",
+ "cfa4-recon",
  "cfa4-runtime-supervisor",
  "cfa4-store",
  "cfa4-tasks",
+ "cfa4-workforce",
+ "chrono",
  "serde",
  "serde_json",
  "sha2",
@@ -1169,9 +1172,13 @@ dependencies = [
 name = "cfa4-amperite-adapter"
 version = "0.10.0"
 dependencies = [
+ "async-trait",
+ "cfa4-ai-runtime-api",
  "cfa4-runtime-supervisor",
  "serde_json",
  "thiserror 2.0.27",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]
