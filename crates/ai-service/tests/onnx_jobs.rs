@@ -52,6 +52,12 @@ fn service(rt: &tokio::runtime::Runtime, registry: Arc<LocalModelRegistry>, onnx
         rt: rt.handle().clone(),
         jobs: Default::default(),
         onnx: Arc::new(onnx),
+        recon: Arc::new(cfa4_ai_service::recon_jobs::ReconJobs::new(
+            None,
+            PathBuf::from("/nonexistent"),
+            std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
+            PathBuf::from("/nonexistent"),
+        )),
     }
 }
 

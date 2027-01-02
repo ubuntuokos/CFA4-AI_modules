@@ -37,6 +37,8 @@ cfa4-ai-jobs = { workspace = true }
 cfa4-ai-runner = { workspace = true }
 cfa4-ai-workers = { workspace = true }
 cfa4-ctx = { workspace = true }
+# 3D reconstruction jobs (CFA4-AI-JOBS-001 WP9a): the known engines; the worker is its own process.
+cfa4-recon = { workspace = true }
 sha2 = { workspace = true }
 async-trait = "0.1.92"
 serde = { workspace = true }
@@ -55,4 +57,8 @@ cfa4-store = { workspace = true, features = ["test-support"] }
 
 [[test]]
 name = "onnx_jobs"
+harness = false
+
+[[test]]
+name = "recon_jobs"
 harness = false
