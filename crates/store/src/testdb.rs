@@ -91,7 +91,10 @@ impl TestDb {
         if !initdb.status.success() {
             return Start::Skip(format!("cfa4-store tests: initdb failed: {}", String::from_utf8_lossy(&initdb.stderr)));
         }
-        let opts = format!("-k {} -c listen_addresses='' -c fsync=off -c full_page_writes=off", db.dir.display());
+        // `CFA4_PG_DURABLE=1` keeps the server's durability settings, for time measurements.
+        let durable = std::env::var("CFA4_PG_DURABLE").ok().as_deref() == Some("1");
+        let unsafe_writes = if durable { "" } else { " -c fsync=off -c full_page_writes=off" };
+        let opts = format!("-k {} -c listen_addresses=''{unsafe_writes}", db.dir.display());
         let Some(start) = db.command("pg_ctl").arg("-D").arg(&data).args(["-w", "-o", &opts, "-l"]).arg(db.dir.join("log")).arg("start").output().ok() else {
             return Start::Skip("cfa4-store tests: cannot run pg_ctl".into());
         };
