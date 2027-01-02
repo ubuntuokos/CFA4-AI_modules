@@ -22,6 +22,8 @@ magnitude = ["dep:cfa4-magnitude-adapter"]
 [dependencies]
 cfa4-ai-runtime-api = { workspace = true }
 cfa4-ai-model-registry = { workspace = true }
+# SHA-256 of the engine cache bundle (MR-29 c).
+cfa4-ai-models = { workspace = true }
 # Optional engine (CFA4-MAGNITUDE-RUNTIME-ADOPTION-001 AC-13): `--no-default-features` builds a service without it.
 cfa4-magnitude-adapter = { workspace = true, optional = true }
 # The local language model provider (CFA4-DEV-OPENSET-LLM-002 H6).
