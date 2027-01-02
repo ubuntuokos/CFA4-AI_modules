@@ -26,6 +26,8 @@ cfa4-ai-model-registry = { workspace = true }
 cfa4-magnitude-adapter = { workspace = true, optional = true }
 # The local language model provider (CFA4-DEV-OPENSET-LLM-002 H6).
 cfa4-llm-worker = { workspace = true }
+# The optional sm_86 provider (CFA4-AMPERITE-INTEGRATION-001 SZ4d); the engine is not linked.
+cfa4-amperite-adapter = { workspace = true }
 # AHTO hardware discovery with the NVML reader wired in (CFA4-AMPERITE-INTEGRATION-001 SZ1).
 cfa4-tasks = { workspace = true }
 cfa4-platform = { workspace = true }

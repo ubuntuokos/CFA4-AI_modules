@@ -132,3 +132,10 @@ fn a_removed_installation_leaves_the_service_up_and_the_engine_off() {
     assert!(call(addr, "POST", "/v1/models/load", r#"{"model_id":"m"}"#).0 >= 400);
     stop(child);
 }
+
+#[test]
+fn amperite_needs_its_local_build_and_is_never_replaced() {
+    let out = base().args(["--data-dir", "/tmp/cfa4-sz4d", "--provider", "amperite"]).output().unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--amperite is required"));
+}
