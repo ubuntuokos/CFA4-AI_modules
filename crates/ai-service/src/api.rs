@@ -14,10 +14,11 @@ use crate::{
     hardware::{CardSwitches, apply_switches},
     jobs::{Jobs, Poll},
     onnx_jobs::{OnnxJobs, OnnxStart},
+    recon_jobs::{ReconJobs, ReconStart},
     server::Request,
 };
 
-const KNOWN: [&str; 18] = [
+const KNOWN: [&str; 19] = [
     "/health",
     "/v1/status",
     "/v1/runtime/start",
@@ -36,6 +37,7 @@ const KNOWN: [&str; 18] = [
     "/v1/jobs/start",
     "/v1/jobs/status",
     "/v1/jobs/cancel",
+    "/v1/jobs/accept-engine",
 ];
 
 /// Records the user's acceptance of one model's licence. Reachable only through the service token,
@@ -53,6 +55,8 @@ pub struct Service {
     pub jobs: Jobs,
     /// ONNX jobs run by the job runner and the ONNX worker.
     pub onnx: Arc<OnnxJobs>,
+    /// 3D reconstructions run by the job runner and the reconstruction worker.
+    pub recon: Arc<ReconJobs>,
 }
 
 #[derive(Deserialize)]
@@ -70,6 +74,12 @@ struct ModelBody {
 #[derive(Deserialize)]
 struct JobBody {
     job_id: JobId,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EngineBody {
+    sha256: String,
 }
 
 #[derive(Deserialize)]
@@ -197,20 +207,49 @@ impl Service {
                 }
                 Err(r) => r,
             },
-            ("POST", "/v1/jobs/start") => match parse::<OnnxStart>(&req.body) {
-                Ok(r) => self.onnx.start(r, self.registry.as_ref(), self.hardware.as_ref()).await.map_or_else(|e| fail(&e), |s| ok(&s)),
-                Err(r) => r,
-            },
+            ("POST", "/v1/jobs/start") => self.start_background_job(&req.body).await,
             ("POST", "/v1/jobs/status") => match parse::<JobBody>(&req.body) {
+                Ok(b) if self.recon.has(&b.job_id) => self.recon.status(&b.job_id).map_or_else(|e| fail(&e), |s| ok(&s)),
                 Ok(b) => self.onnx.status(&b.job_id).map_or_else(|e| fail(&e), |s| ok(&s)),
                 Err(r) => r,
             },
             ("POST", "/v1/jobs/cancel") => match parse::<JobBody>(&req.body) {
-                Ok(b) => self.onnx.cancel(&b.job_id).map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
+                Ok(b) => {
+                    let done = if self.recon.has(&b.job_id) { self.recon.cancel(&b.job_id) } else { self.onnx.cancel(&b.job_id) };
+                    done.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string()))
+                }
+                Err(r) => r,
+            },
+            // The editor calls this only from a `human_only` command (R5.12), as for model licences.
+            ("POST", "/v1/jobs/accept-engine") => match parse::<EngineBody>(&req.body) {
+                Ok(b) => self.recon.accept_engine(&b.sha256).await.map_or_else(|e| fail(&e), |()| (200, json!({"ok": true}).to_string())),
                 Err(r) => r,
             },
             (_, p) if KNOWN.contains(&p) => (405, json!({"error": {"kind": "method_not_allowed", "message": "method not allowed"}}).to_string()),
             _ => (404, json!({"error": {"kind": "not_found", "message": "no such route"}}).to_string()),
+        }
+    }
+
+    /// `/v1/jobs/start`: `kind` is `onnx` (also when absent) or `reconstruction`.
+    async fn start_background_job(&self, body: &[u8]) -> (u16, String) {
+        let mut body: serde_json::Value = match parse(body) {
+            Ok(b) => b,
+            Err(r) => return r,
+        };
+        let kind = body.as_object_mut().and_then(|o| o.remove("kind"));
+        let taken = |id: &str| fail(&RuntimeError::InvalidRequest(format!("job id already used: {id}")));
+        match kind.as_ref().map(|k| k.as_str()) {
+            None | Some(Some("onnx")) => match serde_json::from_value::<OnnxStart>(body) {
+                Ok(r) if self.recon.has(&r.job_id) => taken(&r.job_id),
+                Ok(r) => self.onnx.start(r, self.registry.as_ref(), self.hardware.as_ref()).await.map_or_else(|e| fail(&e), |s| ok(&s)),
+                Err(e) => bad(&format!("bad JSON body: {e}")),
+            },
+            Some(Some("reconstruction")) => match serde_json::from_value::<ReconStart>(body) {
+                Ok(r) if self.onnx.status(&r.job_id).is_ok() => taken(&r.job_id),
+                Ok(r) => self.recon.start(r).await.map_or_else(|e| fail(&e), |s| ok(&s)),
+                Err(e) => bad(&format!("bad JSON body: {e}")),
+            },
+            Some(_) => bad("`kind` must be `onnx` or `reconstruction`"),
         }
     }
 
