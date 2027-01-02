@@ -192,6 +192,16 @@ pub fn find(id: &str) -> Option<&'static ModelInfo> {
 }
 
 /// Where model `m` lives under `models_dir`.
+/// The fixed dev/test model root on the owner's machine (owner decision, 2027-01-02): tests and the
+/// test application keep every downloaded AI model here, never scattered around the machine.
+pub const DEV_MODELS_ROOT: &str = "/opt/AI-modells/CFA4";
+
+/// The model root for tests: `$CFA4_MODELS_DIR`, else [`DEV_MODELS_ROOT`]. CI does not use it (it
+/// has no models; model tests print SKIPPED).
+pub fn dev_models_root() -> PathBuf {
+    std::env::var_os("CFA4_MODELS_DIR").filter(|v| !v.is_empty()).map_or_else(|| PathBuf::from(DEV_MODELS_ROOT), PathBuf::from)
+}
+
 pub fn model_dir(models_dir: &Path, m: &ModelInfo) -> PathBuf {
     models_dir.join(m.id)
 }

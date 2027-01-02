@@ -1,6 +1,7 @@
 //! The real `llama-server` under the real launcher and sandbox. Needs the engine built by
 //! `scripts/llm-engine/build.sh` and a GGUF model; without them it prints `SKIPPED`:
-//! `CFA4_TEST_LLAMA_SERVER=<llama-server> CFA4_TEST_LLM_MODEL_DIR=<folder with one .gguf>`.
+//! `CFA4_TEST_LLAMA_SERVER=<llama-server>` and a folder with one .gguf: `CFA4_TEST_LLM_MODEL_DIR`,
+//! else `$CFA4_MODELS_DIR/llm`, else `/opt/AI-modells/CFA4/llm`.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -11,8 +12,12 @@ use serde_json::json;
 
 #[test]
 fn the_confined_engine_loads_a_model_and_generates() {
-    let (Some(binary), Some(models)) = (std::env::var_os("CFA4_TEST_LLAMA_SERVER"), std::env::var_os("CFA4_TEST_LLM_MODEL_DIR")) else {
-        eprintln!("SKIPPED: CFA4_TEST_LLAMA_SERVER and CFA4_TEST_LLM_MODEL_DIR are not set");
+    // The model folder defaults to `$CFA4_MODELS_DIR/llm` (else `/opt/AI-modells/CFA4/llm`).
+    let models = std::env::var_os("CFA4_TEST_LLM_MODEL_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(std::env::var_os("CFA4_MODELS_DIR").unwrap_or_else(|| "/opt/AI-modells/CFA4".into())).join("llm"));
+    let (Some(binary), true) = (std::env::var_os("CFA4_TEST_LLAMA_SERVER"), models.is_dir()) else {
+        eprintln!("SKIPPED: CFA4_TEST_LLAMA_SERVER is not set or the model folder {} does not exist", models.display());
         return;
     };
     let runtime = tempfile::tempdir().unwrap();
@@ -28,7 +33,7 @@ fn the_confined_engine_loads_a_model_and_generates() {
         load_timeout: Duration::from_secs(120),
     });
     let device = if backend.config.gpu_binary.is_some() { Device::Gpu(0) } else { Device::Cpu };
-    let mut model = backend.load(&PathBuf::from(models), device, &|| false).unwrap_or_else(|e| panic!("load: {e:?}"));
+    let mut model = backend.load(&models, device, &|| false).unwrap_or_else(|e| panic!("load: {e:?}"));
     let body = json!({"messages": [{"role": "user", "content": "Árvíztűrő tükörfúrógép"}], "max_tokens": 8, "stream": true,
                       "temperature": 0, "logit_bias": [[97, 100]], "stream_options": {"include_usage": true}});
     let mut answer = String::new();

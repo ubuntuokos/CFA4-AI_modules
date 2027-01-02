@@ -140,3 +140,4 @@ Ez a szabály a CFA4 tervezési folyamatának kötelező része: **minden felhas
 ## Repó-specifikus kiegészítés (R0.7; tulajdonosi döntés, 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1)
 
 - **R5.12** paritástesztje (`human_only`) csak a CFA4-editorban fut; itt a szabály kézi. [kézi]
+- **Modell-gyökér (István, 2027-01-02):** a tesztek és a tesztalkalmazás AI-modelljei a gépen az `/opt/AI-modells/CFA4` könyvtárba kerülnek (a név így, pontosan; `CFA4_MODELS_DIR` felülírja); máshová (`~/.cache`, `target/`, `/tmp`) modellt nem töltesz. A CI ettől független (nincs modell, a modell-tesztek SKIPPED). [kézi]
