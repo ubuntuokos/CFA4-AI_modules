@@ -18,6 +18,7 @@ use cfa4_ai_runtime_api::{
 use cfa4_ai_service::{api::Service, hardware::system_provider, onnx_jobs::OnnxJobs, server::Request};
 use cfa4_ai_store::{AiStore, DecisionOutcome, OutcomeStatus};
 use cfa4_store::testdb::setup;
+use cfa4_tasks::resources::Snapshot;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -37,6 +38,7 @@ fn main() {
     without_a_database_a_job_is_an_explicit_error();
     a_machine_without_a_cuda_gpu_is_refused();
     from_the_route_to_the_output_and_back_from_the_database();
+    without_room_no_worker_is_started();
     println!("onnx_jobs: ok");
 }
 
@@ -156,6 +158,8 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     rt.block_on(registry.register_local(manifest("relu", path.clone(), model.len()))).unwrap();
     let jobs = OnnxJobs::new(Some(db.config()), std::env::current_exe().unwrap(), vec![(AS_WORKER.into(), "slow".into())]);
     let svc = service(&rt, registry.clone(), jobs);
+    // every way out gives the reservation back
+    let nothing_reserved = |svc: &Service| assert_eq!(rt.block_on(svc.onnx.active_reservations()), 0);
 
     refused(&svc, &request("j0", "nope", "cpu", true), "invalid_request", "unknown model id");
     refused(&svc, &request("j0", "relu", "cpu", true), "license_required", "relu");
@@ -171,6 +175,7 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     let done = wait(&svc, "j1");
     assert_eq!(done["phase"], "succeeded", "{done}");
     assert_eq!(done["output"], json!({"shape": [1, 4], "data": [1.0, 0.0, 3.0, 0.0]}));
+    nothing_reserved(&svc);
     let report = &done["report"];
     assert_eq!((&report["backend"], &report["device_used"], &report["compatibility"]), (&json!("tract"), &json!("cpu:0"), &json!("Experimental")));
     assert_eq!(report["error_code"], Value::Null);
@@ -206,6 +211,7 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!(failed["phase"], "failed", "{failed}");
     assert_eq!(failed["report"]["error_code"], "invalid_request", "{failed}");
     assert_eq!(failed["output"], Value::Null);
+    nothing_reserved(&svc);
     let outcome = outcome_of(&failed);
     assert_eq!((outcome.status, outcome.failure_class.as_deref()), (OutcomeStatus::Failed, Some("invalid_request")));
 
@@ -249,6 +255,7 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!((cancelled["phase"].as_str(), cancelled["report"]["error_code"].as_str()), (Some("cancelled"), Some("cancelled")), "{cancelled}");
     let outcome = outcome_of(&cancelled);
     assert_eq!((outcome.status, outcome.failure_class), (OutcomeStatus::Cancelled, None));
+    nothing_reserved(&svc);
     assert_eq!(post(&svc, "/v1/jobs/start", &request("j5", "relu", "cpu", true)).0, 200);
     while post(&svc, "/v1/jobs/status", &json!({"job_id": "j5"})).1["phase"] != "running" {
         std::thread::sleep(Duration::from_millis(5));
@@ -257,6 +264,7 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     let cancelled = wait(&svc, "j5");
     // the worker reads a cancel only between runs: a short run may already have its result
     assert!(matches!(cancelled["phase"].as_str(), Some("cancelled" | "succeeded")), "{cancelled}");
+    nothing_reserved(&svc);
 
     // a worker that dies is a failed job, and the service goes on
     let jobs = OnnxJobs::new(Some(db.config()), std::env::current_exe().unwrap(), vec![(AS_WORKER.into(), "crash".into())]);
@@ -264,8 +272,37 @@ fn from_the_route_to_the_output_and_back_from_the_database() {
     assert_eq!(post(&crashing, "/v1/jobs/start", &request("c1", "relu", "cpu", true)).0, 200);
     let failed = wait(&crashing, "c1");
     assert_eq!((failed["phase"].as_str(), failed["report"]["error_code"].as_str()), (Some("failed"), Some("engine_crashed")), "{failed}");
+    assert_eq!(rt.block_on(crashing.onnx.active_reservations()), 0);
     let all = rt.block_on(ai.decision_outcomes(failed["decision_id"].as_str().unwrap())).unwrap();
     assert_eq!(all.len(), 1);
     assert_eq!((all[0].status, all[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("engine_crashed")));
     assert_eq!(rt.block_on(ai.reconcile_decision_outcomes()).unwrap(), 0, "every started job already has its outcome");
+}
+
+/// A job that does not fit fails with its reason, and the worker (which would crash here) never runs.
+fn without_room_no_worker_is_started() {
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let Some((db, store)) = rt.block_on(setup()) else {
+        return;
+    };
+    let ai = AiStore::new(store);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("relu.onnx");
+    let model = common::relu_model();
+    std::fs::write(&path, &model).unwrap();
+    let registry = Arc::new(LocalModelRegistry::new());
+    rt.block_on(registry.register_local(manifest("relu", path, model.len()))).unwrap();
+    registry.accept_license("relu").unwrap();
+    let jobs = OnnxJobs::new(Some(db.config()), std::env::current_exe().unwrap(), vec![(AS_WORKER.into(), "crash".into())])
+        // a machine of which nothing is known: nothing is enough
+        .with_sampler(Arc::new(Snapshot::default));
+    let svc = service(&rt, registry, jobs);
+    assert_eq!(post(&svc, "/v1/jobs/start", &request("r1", "relu", "cpu", true)).0, 200);
+    let failed = wait(&svc, "r1");
+    assert_eq!((failed["phase"].as_str(), failed["report"]["error_code"].as_str()), (Some("failed"), Some("resource_rejected")), "{failed}");
+    assert_eq!(rt.block_on(svc.onnx.active_reservations()), 0);
+    let all = rt.block_on(ai.decision_outcomes(failed["decision_id"].as_str().unwrap())).unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!((all[0].status, all[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("resource_rejected")));
+    assert_eq!(rt.block_on(ai.reconcile_decision_outcomes()).unwrap(), 0);
 }

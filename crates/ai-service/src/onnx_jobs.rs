@@ -2,8 +2,9 @@
 //! planner, decision record, job runner, ONNX worker, execution report; with cancel. How a started
 //! job ended is recorded next to its decision (`CFA4-DONOR-UPSTASH-WORKFLOW-001` 8.2).
 //!
-//! One job runs at a time. Nothing falls back silently: the device that was asked for runs, or the
-//! start or the job ends with an explicit error.
+//! One job runs at a time, and only with a reservation from the resource scheduler
+//! (`CFA4-AMPERITE-INTEGRATION-001` SZ3b). Nothing falls back silently: the device that was asked
+//! for runs, or the start or the job ends with an explicit error.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -22,6 +23,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::{OnceCell, Semaphore};
+
+use crate::admission::{Admission, Sampler};
 
 /// Where the `cfa4-onnx-worker` package puts the worker.
 pub const ONNX_WORKER: &str = "/usr/lib/cfa4/ai/cfa4-ai-onnx-worker";
@@ -131,6 +134,7 @@ pub struct OnnxJobs {
     worker_env: Vec<(String, String)>,
     entries: Arc<Mutex<VecDeque<Entry>>>,
     one_at_a_time: Arc<Semaphore>,
+    admission: Admission,
     counter: AtomicU64,
 }
 
@@ -260,8 +264,21 @@ impl OnnxJobs {
             worker_env,
             entries: Arc::default(),
             one_at_a_time: Arc::new(Semaphore::new(1)),
+            admission: Admission::new(Arc::new(cfa4_tasks::resources::sample)),
             counter: AtomicU64::new(0),
         }
+    }
+
+    /// Replaces the source of resource samples (tests give a machine of their own).
+    #[must_use]
+    pub fn with_sampler(mut self, sampler: Sampler) -> Self {
+        self.admission = Admission::new(sampler);
+        self
+    }
+
+    /// Reservations held now.
+    pub async fn active_reservations(&self) -> usize {
+        self.admission.active().await
     }
 
     async fn store(&self) -> Result<&AiStore, RuntimeError> {
@@ -310,7 +327,8 @@ impl OnnxJobs {
         }
 
         let probe = hardware.probe().await.map_err(RuntimeError::from)?;
-        let devices: Vec<DeviceProfile> = probe.devices.into_iter().filter(|d| can_run(d, request.device)).collect();
+        let profiles = probe.devices;
+        let devices: Vec<DeviceProfile> = profiles.iter().filter(|d| can_run(d, request.device)).cloned().collect();
         if devices.is_empty() {
             return Err(RuntimeError::DeviceUnavailable(match request.device {
                 OnnxDevice::Cpu => "no CPU was found".into(),
@@ -469,6 +487,10 @@ impl OnnxJobs {
 
         self.remember(Entry { status: status.clone(), cancel: cancel.clone() })?;
         let run = Run {
+            admission: self.admission.clone(),
+            plan,
+            profiles,
+            allow_display_gpu: request.allow_display_gpu,
             ai: ai.clone(),
             entries: self.entries.clone(),
             job_id: request.job_id,
@@ -522,6 +544,10 @@ impl OnnxJobs {
 
 /// The background half of one job.
 struct Run {
+    admission: Admission,
+    plan: ExecutionPlan,
+    profiles: Vec<DeviceProfile>,
+    allow_display_gpu: bool,
     ai: AiStore,
     entries: Arc<Mutex<VecDeque<Entry>>>,
     job_id: JobId,
@@ -535,16 +561,33 @@ struct Run {
 impl Run {
     async fn watch(self, job: JobRun, one_at_a_time: Arc<Semaphore>) {
         let _turn = one_at_a_time.acquire_owned().await;
-        let Run { ai, entries, job_id, task_id, decision_id, estimated_vram_bytes, device, mut report } = self;
+        let Run { admission, plan, profiles, allow_display_gpu, ai, entries, job_id, task_id, decision_id, estimated_vram_bytes, device, mut report } = self;
+        // Why the job got no reservation; the worker is not started then.
+        let mut refused = None;
         let ended: Result<Finished, String> = if job.cancel.load(Ordering::SeqCst) {
             ai.advance_phase(&task_id, "pending", "cancelled", None).await.map(|_| Finished::Cancelled).map_err(|e| e.to_string())
         } else {
-            update(&entries, &job_id, |s| s.phase = "running");
-            let runner = Runner::new(ai.clone());
-            // A panic of the run is caught by its task and reported like any other failure.
-            match tokio::spawn(async move { runner.run(job).await }).await {
-                Ok(result) => result.map_err(|e| format!("{e:?}")),
-                Err(e) => Err(e.to_string()),
+            match admission.reserve(&plan, &profiles, allow_display_gpu).await {
+                Err(e) => {
+                    refused = Some(e);
+                    // The fixed list of job failures has no own kind for "no room".
+                    ai.advance_phase(&task_id, "pending", "failed", Some(failure_name(FailureKind::OutOfMemory)))
+                        .await
+                        .map(|_| Finished::Failed(FailureKind::OutOfMemory))
+                        .map_err(|e| e.to_string())
+                }
+                Ok(lease) => {
+                    update(&entries, &job_id, |s| s.phase = "running");
+                    let runner = Runner::new(ai.clone());
+                    // A panic of the run is caught by its task and reported like any other failure.
+                    let ran = match tokio::spawn(async move { runner.run(job).await }).await {
+                        Ok(result) => result.map_err(|e| format!("{e:?}")),
+                        Err(e) => Err(e.to_string()),
+                    };
+                    // Given back before anyone can see the job finished.
+                    lease.release().await;
+                    ran
+                }
             }
         };
         let (phase, output, error) = match ended {
@@ -565,7 +608,7 @@ impl Run {
                 None => ("failed", None, Some(RuntimeError::EngineCrashed("the worker sent no report".into()))),
             },
             Ok(Finished::Cancelled) => ("cancelled", None, Some(RuntimeError::Cancelled)),
-            Ok(Finished::Failed(kind)) => ("failed", None, Some(runtime_error(kind))),
+            Ok(Finished::Failed(kind)) => ("failed", None, Some(refused.unwrap_or_else(|| runtime_error(kind)))),
             Ok(Finished::AlreadyClaimed { phase }) => ("failed", None, Some(RuntimeError::Internal(format!("the job was already claimed ({phase})")))),
             Err(e) => ("failed", None, Some(RuntimeError::Internal(e))),
         };
