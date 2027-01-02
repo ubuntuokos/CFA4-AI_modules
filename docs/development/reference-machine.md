@@ -35,3 +35,7 @@ ne kérdezze meg újra a tulajdonostól. Ha a gép változik, ezt a fájlt kell 
   ([`VISION.md`](../../VISION.md) 2.5, [`docs/performance.md`](../performance.md)).
 - A tulajdonos döntésével kihagyott fizikai teszteket a
   [`deferred-physical-tests.md`](deferred-physical-tests.md) lista tartja számon (2026-11-22).
+
+## Teszt-AI-modellek helye (tulajdonosi döntés, 2027-01-02)
+
+A fejlesztői és tesztelő munkamenetek a tesztek AI-modelljeit kizárólag a `/opt/AI-modells/CFA4` mappába töltik le (az `AI-modells` írásmód a tulajdonosé, nem javítandó). Más letöltési hely nincs. Részletek: [`docs/testing.md`](../testing.md) §6.

@@ -443,3 +443,17 @@ real-time second (≈160 ms CPU per frame at 170 Mbit/s); the demo project's pro
 `perf_24_tracks_3_effects_realtime_factor` (24 tracks, 72 inserts and a compressed submix on one
 core) must run at least 4x realtime in release builds (1x in debug). It times the test thread's
 CPU time, so it runs with the rest of the suite.
+
+## 6. Test model directory (owner rule, 2027-01-02)
+
+Development and test sessions download AI models for tests **only** into `/opt/AI-modells/CFA4` on the
+owner's machine (the spelling `AI-modells` is the owner's; do not correct it). No other download place:
+not `target/models`, not the user data directory, not `$HOME`, not a temporary directory.
+
+- The model tests (`crates/speech/tests/{silero,whisper}_model.rs`, `crates/speech-worker/tests/silero_equivalence.rs`)
+  look in `$CFA4_MODELS_DIR/<id>/` first, then `/opt/AI-modells/CFA4/<id>/`, then `<repo>/target/models/<id>/`
+  (an older copy, read only; do not download there any more). Without a model they print SKIPPED.
+- `CFA4_MODELS_DIR` overrides the directory for one run; it does not change where a download goes by default.
+- This is a development rule. The product still lets the user choose the model store (`ai-models`
+  `StoreLocation`, AC-25) and never downloads without the user's approval (R4.7).
+- Models are never committed or packaged (R4.7, R6.4).
