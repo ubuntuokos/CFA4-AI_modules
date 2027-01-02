@@ -5562,3 +5562,27 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Note (required)	メモ（必須）
 	Review…	レビュー…
 	Where does it come from? (optional)	どこから入手しましたか？（任意）
+	Skill draft	スキルの下書き
+	Allowed tools (comma separated)	使用を許可するツール（カンマ区切り）
+	Add file…	ファイルを追加…
+	Remove file	ファイルを削除
+	There are hidden or direction-changing characters in the text.	テキストに隠し文字または方向を変える文字があります。
+	Remove them	取り除く
+	Discard draft	下書きを破棄
+	Save as skill	スキルとして保存
+	Close (keep draft)	閉じる（下書きは残す）
+	File name inside the skill, for example references/notes.md:	スキル内のファイル名（例: references/notes.md）:
+	This file name cannot be used.	このファイル名は使用できません。
+	Give a name and a description.	名前と説明を入力してください。
+	Discard this draft? This cannot be undone.	この下書きを破棄しますか？元に戻せません。
+	This source is quarantined or blocked. The draft is checked again from the start.	この元データは隔離中かブロックされています。下書きは最初から検査されます。
+	Remove this file from the draft?	このファイルを下書きから削除しますか？
+	New skill…	新しいスキル…
+	Modify…	変更…
+	Merge…	結合…
+	Drafts…	下書き…
+	Continue a draft:	下書きを続ける:
+	There are no drafts.	下書きはありません。
+	The draft is kept: press Drafts to continue.	下書きは保存されています。続けるには「下書き」を押してください。
+	Draft Skill	スキルの下書きを作成
+	List Skill Drafts	スキルの下書き一覧

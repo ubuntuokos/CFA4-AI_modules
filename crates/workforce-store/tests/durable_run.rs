@@ -1151,3 +1151,56 @@ mod w2 {
         assert!(wf.create_run(&new).await.is_err());
     }
 }
+
+// R8.5 of the plan: time measurements, run by `scripts/dev/validate-workflow.sh`.
+
+#[tokio::test]
+#[ignore = "R8.5 measurement, run with CFA4_PG_DURABLE=1"]
+async fn measure_write_and_reconcile_time_for_1000_steps() {
+    const RUNS: usize = 32;
+    // 32 steps is the limit of a plan from the Director; 32 runs make 1024 steps.
+    const STEPS: usize = 32;
+    let Some((_db, store)) = setup().await else { return };
+    let files = Files::new("measure");
+    let wf = workforce(&store);
+    let specs: Vec<Spec> = (0..STEPS).map(|i| (&*Box::leak(format!("s{i}").into_boxed_str()), &[][..], None, false)).collect();
+    let bundle = plan_of(&specs);
+    let ids: Vec<String> = (0..RUNS).map(|i| format!("0190a000-0000-7000-8000-0000000001{i:02}")).collect();
+    for id in &ids {
+        wf.create_run(&NewRun {
+            run_id: id,
+            bundle: &bundle,
+            profile: &RunProfile::default(),
+            project_id: "proj-1",
+            created_by: "tester",
+            correlation_id: "corr-1",
+        })
+        .await
+        .expect("create");
+    }
+    let mut submitted = 0;
+    let dispatch = std::time::Instant::now();
+    for id in &ids {
+        submitted += wf.advance(id, &SAFE, &files.verifier(), NOW).await.expect("dispatch").submitted.len();
+    }
+    let dispatch = dispatch.elapsed();
+    let unchanged = std::time::Instant::now();
+    for id in &ids {
+        wf.advance(id, &SAFE, &files.verifier(), NOW).await.expect("reconcile");
+    }
+    let unchanged = unchanged.elapsed();
+    let mut done = 0;
+    for id in &ids {
+        done += execute(&wf, &store, &files, id).await.len();
+    }
+    let finish = std::time::Instant::now();
+    for id in &ids {
+        wf.advance(id, &SAFE, &files.verifier(), NOW).await.expect("finish");
+    }
+    let finish = finish.elapsed();
+    let per_step = |d: std::time::Duration, n: usize| d.as_secs_f64() * 1000.0 / n.max(1) as f64;
+    println!("MEASURE steps={} submitted={submitted} finished={done}", RUNS * STEPS);
+    println!("MEASURE submit_ms_per_step={:.3}", per_step(dispatch, submitted));
+    println!("MEASURE reconcile_unchanged_ms={:.1}", unchanged.as_secs_f64() * 1000.0);
+    println!("MEASURE record_result_ms_per_step={:.3}", per_step(finish, done));
+}

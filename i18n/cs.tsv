@@ -5550,3 +5550,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Note (required)	Poznámka (povinná)
 	Review…	Zkontrolovat…
 	Where does it come from? (optional)	Odkud pochází? (nepovinné)
+	Skill draft	Koncept dovednosti
+	Allowed tools (comma separated)	Povolené nástroje (oddělené čárkou)
+	Add file…	Přidat soubor…
+	Remove file	Odebrat soubor
+	There are hidden or direction-changing characters in the text.	V textu jsou skryté znaky nebo znaky měnící směr.
+	Remove them	Odstranit je
+	Discard draft	Zahodit koncept
+	Save as skill	Uložit jako dovednost
+	Close (keep draft)	Zavřít (koncept zůstane)
+	File name inside the skill, for example references/notes.md:	Název souboru v dovednosti, například references/notes.md:
+	This file name cannot be used.	Tento název souboru nelze použít.
+	Give a name and a description.	Zadejte název a popis.
+	Discard this draft? This cannot be undone.	Zahodit tento koncept? Akci nelze vrátit.
+	This source is quarantined or blocked. The draft is checked again from the start.	Tento zdroj je v karanténě nebo zablokovaný. Koncept se kontroluje znovu od začátku.
+	Remove this file from the draft?	Odebrat tento soubor z konceptu?
+	New skill…	Nová dovednost…
+	Modify…	Upravit…
+	Merge…	Sloučit…
+	Drafts…	Koncepty…
+	Continue a draft:	Pokračovat v konceptu:
+	There are no drafts.	Žádné koncepty nejsou.
+	The draft is kept: press Drafts to continue.	Koncept zůstal uložen: pokračujte tlačítkem Koncepty.
+	Draft Skill	Vytvořit koncept dovednosti
+	List Skill Drafts	Seznam konceptů dovedností

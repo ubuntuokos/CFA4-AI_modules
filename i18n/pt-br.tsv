@@ -5563,3 +5563,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} removida de 
 	Note (required)	Nota (obrigatória)
 	Review…	Revisar…
 	Where does it come from? (optional)	De onde ela vem? (opcional)
+	Skill draft	Rascunho de habilidade
+	Allowed tools (comma separated)	Ferramentas permitidas (separadas por vírgula)
+	Add file…	Adicionar arquivo…
+	Remove file	Remover arquivo
+	There are hidden or direction-changing characters in the text.	Há caracteres ocultos ou que mudam a direção no texto.
+	Remove them	Removê-los
+	Discard draft	Descartar rascunho
+	Save as skill	Salvar como habilidade
+	Close (keep draft)	Fechar (manter rascunho)
+	File name inside the skill, for example references/notes.md:	Nome do arquivo dentro da habilidade, por exemplo references/notes.md:
+	This file name cannot be used.	Este nome de arquivo não pode ser usado.
+	Give a name and a description.	Informe um nome e uma descrição.
+	Discard this draft? This cannot be undone.	Descartar este rascunho? Não é possível desfazer.
+	This source is quarantined or blocked. The draft is checked again from the start.	Esta fonte está em quarentena ou bloqueada. O rascunho é verificado novamente desde o início.
+	Remove this file from the draft?	Remover este arquivo do rascunho?
+	New skill…	Nova habilidade…
+	Modify…	Modificar…
+	Merge…	Mesclar…
+	Drafts…	Rascunhos…
+	Continue a draft:	Continuar um rascunho:
+	There are no drafts.	Não há rascunhos.
+	The draft is kept: press Drafts to continue.	O rascunho foi mantido: pressione Rascunhos para continuar.
+	Draft Skill	Criar rascunho de habilidade
+	List Skill Drafts	Listar rascunhos de habilidades

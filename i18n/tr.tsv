@@ -5551,3 +5551,27 @@ skills.install	Removed the skill {name} from {target}.	{name} skill {target} kon
 	Note (required)	Not (zorunlu)
 	Review…	İncele…
 	Where does it come from? (optional)	Nereden geliyor? (isteğe bağlı)
+	Skill draft	Beceri taslağı
+	Allowed tools (comma separated)	İzin verilen araçlar (virgülle ayrılmış)
+	Add file…	Dosya ekle…
+	Remove file	Dosyayı kaldır
+	There are hidden or direction-changing characters in the text.	Metinde gizli veya yön değiştiren karakterler var.
+	Remove them	Kaldır
+	Discard draft	Taslağı sil
+	Save as skill	Beceri olarak kaydet
+	Close (keep draft)	Kapat (taslak kalsın)
+	File name inside the skill, for example references/notes.md:	Beceri içindeki dosya adı, örneğin references/notes.md:
+	This file name cannot be used.	Bu dosya adı kullanılamaz.
+	Give a name and a description.	Bir ad ve açıklama girin.
+	Discard this draft? This cannot be undone.	Bu taslak silinsin mi? Geri alınamaz.
+	This source is quarantined or blocked. The draft is checked again from the start.	Bu kaynak karantinada veya engellenmiş. Taslak baştan denetlenir.
+	Remove this file from the draft?	Bu dosya taslaktan kaldırılsın mı?
+	New skill…	Yeni beceri…
+	Modify…	Değiştir…
+	Merge…	Birleştir…
+	Drafts…	Taslaklar…
+	Continue a draft:	Taslağa devam et:
+	There are no drafts.	Taslak yok.
+	The draft is kept: press Drafts to continue.	Taslak saklandı: devam etmek için Taslaklar’a basın.
+	Draft Skill	Beceri taslağı oluştur
+	List Skill Drafts	Beceri taslaklarını listele

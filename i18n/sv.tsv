@@ -5552,3 +5552,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Note (required)	Anteckning (krävs)
 	Review…	Granska…
 	Where does it come from? (optional)	Varifrån kommer den? (valfritt)
+	Skill draft	Färdighetsutkast
+	Allowed tools (comma separated)	Tillåtna verktyg (kommaseparerade)
+	Add file…	Lägg till fil…
+	Remove file	Ta bort fil
+	There are hidden or direction-changing characters in the text.	Texten innehåller dolda tecken eller tecken som byter skrivriktning.
+	Remove them	Ta bort dem
+	Discard draft	Kassera utkast
+	Save as skill	Spara som färdighet
+	Close (keep draft)	Stäng (behåll utkastet)
+	File name inside the skill, for example references/notes.md:	Filnamn i färdigheten, till exempel references/notes.md:
+	This file name cannot be used.	Det här filnamnet kan inte användas.
+	Give a name and a description.	Ange ett namn och en beskrivning.
+	Discard this draft? This cannot be undone.	Kassera det här utkastet? Det går inte att ångra.
+	This source is quarantined or blocked. The draft is checked again from the start.	Den här källan är i karantän eller blockerad. Utkastet kontrolleras om från början.
+	Remove this file from the draft?	Ta bort den här filen från utkastet?
+	New skill…	Ny färdighet…
+	Modify…	Ändra…
+	Merge…	Slå ihop…
+	Drafts…	Utkast…
+	Continue a draft:	Fortsätt med ett utkast:
+	There are no drafts.	Det finns inga utkast.
+	The draft is kept: press Drafts to continue.	Utkastet finns kvar: tryck på Utkast för att fortsätta.
+	Draft Skill	Skapa färdighetsutkast
+	List Skill Drafts	Lista färdighetsutkast

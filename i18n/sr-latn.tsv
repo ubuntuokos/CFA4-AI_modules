@@ -5552,3 +5552,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Note (required)	Napomena (obavezna)
 	Review…	Pregledaj…
 	Where does it come from? (optional)	Odakle dolazi? (opciono)
+	Skill draft	Nacrt veštine
+	Allowed tools (comma separated)	Dozvoljeni alati (odvojeni zarezom)
+	Add file…	Dodaj datoteku…
+	Remove file	Ukloni datoteku
+	There are hidden or direction-changing characters in the text.	U tekstu postoje skriveni znakovi ili znakovi koji menjaju smer.
+	Remove them	Ukloni ih
+	Discard draft	Odbaci nacrt
+	Save as skill	Sačuvaj kao veštinu
+	Close (keep draft)	Zatvori (zadrži nacrt)
+	File name inside the skill, for example references/notes.md:	Naziv datoteke unutar veštine, na primer references/notes.md:
+	This file name cannot be used.	Ovaj naziv datoteke ne može da se koristi.
+	Give a name and a description.	Unesite naziv i opis.
+	Discard this draft? This cannot be undone.	Odbaciti ovaj nacrt? Ovo se ne može opozvati.
+	This source is quarantined or blocked. The draft is checked again from the start.	Ovaj izvor je u karantinu ili blokiran. Nacrt se proverava ispočetka.
+	Remove this file from the draft?	Ukloniti ovu datoteku iz nacrta?
+	New skill…	Nova veština…
+	Modify…	Izmeni…
+	Merge…	Spoji…
+	Drafts…	Nacrti…
+	Continue a draft:	Nastavi nacrt:
+	There are no drafts.	Nema nacrta.
+	The draft is kept: press Drafts to continue.	Nacrt je zadržan: za nastavak pritisnite „Nacrti“.
+	Draft Skill	Napravi nacrt veštine
+	List Skill Drafts	Spisak nacrta veština

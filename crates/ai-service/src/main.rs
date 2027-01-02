@@ -1,7 +1,9 @@
-//! `cfa4-ai-service --data-dir <dir> [--provider llm-llamacpp|magnitude] [--port N] [--onnx-worker <file>] [--recon-worker <file>]`
+//! `cfa4-ai-service --data-dir <dir> [--provider llm-llamacpp|magnitude|amperite] [--port N] [--onnx-worker <file>] [--recon-worker <file>]`
 //! llm-llamacpp: `[--llm-worker <file>] [--llama-server <file>]`, default the files of the `cfa4-llm` package.
 //! magnitude: `--installation <installation.json> --revision <git>`; the default provider when
 //! `--installation` is given.
+//! amperite: `--amperite <basalt> --amperite-version <line>`, the user's local build; only with an
+//! NVIDIA `sm_86` card.
 //! `--allowed-gpus <PCI addresses>` and `--vulkan-devices <indices>` limit the GPUs (comma separated,
 //! empty for none); the editor reserves their memory first (CFA4-VRAMSHARE-001 26).
 //! Token: environment `CFA4_AI_SERVICE_TOKEN` (at least 32 characters), never argv. Exits when
@@ -11,10 +13,11 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 
 use cfa4_ai_model_registry::LocalModelRegistry;
-use cfa4_ai_runtime_api::InferenceRuntime;
+use cfa4_ai_runtime_api::{DeviceProfile, InferenceRuntime, RuntimeProviderFactory};
 use cfa4_ai_service::{
     api::{Service, ready_line},
     gpus,
@@ -24,9 +27,11 @@ use cfa4_ai_service::{
     recon_jobs::{RECON_WORKER, ReconJobs},
     server::{self, Handler},
 };
+use cfa4_amperite_adapter::{AmperiteConfig, AmperiteFactory};
 use cfa4_llm_worker::provider::{LlamaCppConfig, LlamaCppRuntime};
 #[cfg(feature = "magnitude")]
 use cfa4_magnitude_adapter::{GpuAllowance, MagnitudeInstall, MagnitudeRuntime};
+use cfa4_tasks::gpumem::PciAddress;
 
 /// Where the `cfa4-llm` package puts its worker and engine.
 const LLM_WORKER: &str = "/usr/lib/cfa4/ai/cfa4-llm-worker";
@@ -50,6 +55,32 @@ fn llama(args: &[String], data_dir: &Path, registry: Arc<LocalModelRegistry>) ->
     config.validate().map_err(|e| format!("the local language model is not installed: {e}"))?;
     let inner = LlamaCppRuntime::new(config, RegistryRuntime::start_config());
     Ok(RegistryRuntime::new(Box::new(inner), registry, data_dir.join("llm-models")))
+}
+
+/// The Amperite factory for the cards the editor allows; an error when there is no `sm_86` card
+/// (D17: nothing offers the provider then, and it is never replaced by another one).
+fn amperite(
+    args: &[String],
+    data_dir: &Path,
+    registry: Arc<LocalModelRegistry>,
+    devices: &[DeviceProfile],
+    allowed: Option<&[PciAddress]>,
+) -> Result<(AmperiteFactory, PathBuf), String> {
+    let need = |name: &str| arg(args, name).ok_or_else(|| format!("{name} is required"));
+    let executable = PathBuf::from(need("--amperite")?);
+    let config = AmperiteConfig {
+        executable: executable.clone(),
+        allowed_versions: vec![need("--amperite-version")?],
+        model: PathBuf::new(),
+        data_dir: std::path::absolute(data_dir.join("amperite")).map_err(|e| e.to_string())?,
+        gpu_ids: Vec::new(),
+        // a large model takes long to load; the load can be cancelled
+        startup_timeout: Duration::from_secs(1800),
+        shutdown_timeout: Duration::from_secs(60),
+    };
+    let cards: Vec<DeviceProfile> = devices.iter().filter(|d| allowed.is_none_or(|a| gpus::listed(d, a))).cloned().collect();
+    let factory = AmperiteFactory::new(config, registry, &cards).ok_or("no usable NVIDIA sm_86 card: the amperite provider is not offered")?;
+    Ok((factory, executable))
 }
 
 fn run() -> Result<(), String> {
@@ -90,6 +121,14 @@ fn run() -> Result<(), String> {
         #[cfg(not(feature = "magnitude"))]
         "magnitude" => return Err("this build has no Magnitude provider (built without the `magnitude` feature)".into()),
         "llm-llamacpp" => Arc::new(llama(&args, &data_dir, registry.clone())?),
+        "amperite" => {
+            // A failed probe finds no card: less, never a guess.
+            let devices = tokio_rt.block_on(hardware.probe()).map(|p| p.devices).unwrap_or_default();
+            let (factory, executable) = amperite(&args, &data_dir, registry.clone(), &devices, allowed.as_deref())?;
+            let runtime = tokio_rt.block_on(factory.create(RegistryRuntime::start_config())).map_err(|e| e.to_string())?;
+            tokio_rt.spawn(cfa4_ai_service::database::record_amperite_at_start(hardware.clone(), executable, factory.supported_tasks()));
+            Arc::from(runtime)
+        }
         other => return Err(format!("unknown provider: {other}")),
     };
     let accept: Arc<cfa4_ai_service::api::AcceptLicense> = {

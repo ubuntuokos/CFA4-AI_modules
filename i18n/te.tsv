@@ -5557,3 +5557,27 @@ skills.install	Removed the skill {name} from {target}.	స్కిల్ {name}
 	Note (required)	గమనిక (తప్పనిసరి)
 	Review…	సమీక్షించు…
 	Where does it come from? (optional)	ఇది ఎక్కడి నుండి వచ్చింది? (ఐచ్ఛికం)
+	Skill draft	నైపుణ్య ముసాయిదా
+	Allowed tools (comma separated)	అనుమతించిన సాధనాలు (కామాలతో వేరు చేయండి)
+	Add file…	ఫైల్ జోడించు…
+	Remove file	ఫైల్ తొలగించు
+	There are hidden or direction-changing characters in the text.	పాఠ్యంలో దాగిన లేదా దిశ మార్చే అక్షరాలు ఉన్నాయి.
+	Remove them	వాటిని తొలగించు
+	Discard draft	ముసాయిదాను విస్మరించు
+	Save as skill	నైపుణ్యంగా సేవ్ చేయి
+	Close (keep draft)	మూసివేయి (ముసాయిదా ఉంచు)
+	File name inside the skill, for example references/notes.md:	నైపుణ్యంలోని ఫైల్ పేరు, ఉదాహరణకు references/notes.md:
+	This file name cannot be used.	ఈ ఫైల్ పేరు వాడలేరు.
+	Give a name and a description.	పేరు మరియు వివరణ ఇవ్వండి.
+	Discard this draft? This cannot be undone.	ఈ ముసాయిదాను విస్మరించాలా? దీన్ని రద్దు చేయలేరు.
+	This source is quarantined or blocked. The draft is checked again from the start.	ఈ మూలం క్వారంటైన్‌లో ఉంది లేదా నిరోధించబడింది. ముసాయిదా మొదటి నుండి తనిఖీ అవుతుంది.
+	Remove this file from the draft?	ఈ ఫైల్‌ను ముసాయిదా నుండి తొలగించాలా?
+	New skill…	కొత్త నైపుణ్యం…
+	Modify…	మార్చు…
+	Merge…	విలీనం చేయి…
+	Drafts…	ముసాయిదాలు…
+	Continue a draft:	ముసాయిదాను కొనసాగించు:
+	There are no drafts.	ముసాయిదాలు లేవు.
+	The draft is kept: press Drafts to continue.	ముసాయిదా భద్రంగా ఉంది: కొనసాగించడానికి ముసాయిదాలు నొక్కండి.
+	Draft Skill	నైపుణ్య ముసాయిదా సృష్టించు
+	List Skill Drafts	నైపుణ్య ముసాయిదాల జాబితా

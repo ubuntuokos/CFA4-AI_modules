@@ -18,5 +18,8 @@ A failed load is `ModelIncompatible`, `ResourceRejected`, `ModelIntegrity` or `S
 the service's own words; an answer that holds only thinking text is an error. The registry checks
 the pack (all parts and `pack_id`) with `cfa4_ai_models::basalt`. Nothing depends on a model name.
 
-Not here yet: the `sm_86` device gate and provider registration (SZ4d). Tested against a fake
+`AmperiteFactory` exists only with an available, not excluded NVIDIA `sm_86` card (one card, the
+display card last). The service offers it with `--provider amperite --amperite <basalt>
+--amperite-version <line>`, registers it as `validation_pending` (never chosen automatically) and
+records `discovered` (L0) evidence per card; validation is SZ5. Tested against a fake
 service that follows what the real one did on the reference machine.

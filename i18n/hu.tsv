@@ -5631,3 +5631,27 @@ skills.install	Removed the skill {name} from {target}.	A(z) {name} skill eltávo
 	Note (required)	Megjegyzés (kötelező)
 	Review…	Átnézés…
 	Where does it come from? (optional)	Honnan származik? (nem kötelező)
+	Skill draft	Skill-vázlat
+	Allowed tools (comma separated)	Engedélyezett eszközök (vesszővel elválasztva)
+	Add file…	Fájl hozzáadása…
+	Remove file	Fájl eltávolítása
+	There are hidden or direction-changing characters in the text.	A szövegben rejtett vagy irányváltó karakterek vannak.
+	Remove them	Eltávolítás
+	Discard draft	Vázlat eldobása
+	Save as skill	Mentés skillként
+	Close (keep draft)	Bezárás (a vázlat megmarad)
+	File name inside the skill, for example references/notes.md:	Fájlnév a skillen belül, például references/notes.md:
+	This file name cannot be used.	Ez a fájlnév nem használható.
+	Give a name and a description.	Adj meg nevet és leírást.
+	Discard this draft? This cannot be undone.	Eldobod ezt a vázlatot? Ez nem vonható vissza.
+	This source is quarantined or blocked. The draft is checked again from the start.	Ez a forrás karanténban van vagy blokkolt. A vázlat ellenőrzése elölről indul.
+	Remove this file from the draft?	Eltávolítod ezt a fájlt a vázlatból?
+	New skill…	Új skill…
+	Modify…	Módosítás…
+	Merge…	Összevonás…
+	Drafts…	Vázlatok…
+	Continue a draft:	Vázlat folytatása:
+	There are no drafts.	Nincs vázlat.
+	The draft is kept: press Drafts to continue.	A vázlat megmaradt: a folytatáshoz nyomd meg a Vázlatok gombot.
+	Draft Skill	Skill-vázlat készítése
+	List Skill Drafts	Skill-vázlatok listája

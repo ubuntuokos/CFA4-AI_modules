@@ -5547,3 +5547,27 @@ skills.install	Removed the skill {name} from {target}.	스킬 {name}을(를) {ta
 	Note (required)	메모(필수)
 	Review…	검토…
 	Where does it come from? (optional)	어디에서 가져왔습니까? (선택 사항)
+	Skill draft	스킬 초안
+	Allowed tools (comma separated)	허용 도구(쉼표로 구분)
+	Add file…	파일 추가…
+	Remove file	파일 제거
+	There are hidden or direction-changing characters in the text.	텍스트에 숨겨진 문자나 방향 변경 문자가 있습니다.
+	Remove them	제거
+	Discard draft	초안 버리기
+	Save as skill	스킬로 저장
+	Close (keep draft)	닫기(초안 유지)
+	File name inside the skill, for example references/notes.md:	스킬 안의 파일 이름(예: references/notes.md):
+	This file name cannot be used.	이 파일 이름은 사용할 수 없습니다.
+	Give a name and a description.	이름과 설명을 입력하세요.
+	Discard this draft? This cannot be undone.	이 초안을 버릴까요? 되돌릴 수 없습니다.
+	This source is quarantined or blocked. The draft is checked again from the start.	이 원본은 격리되었거나 차단되었습니다. 초안은 처음부터 다시 검사됩니다.
+	Remove this file from the draft?	이 파일을 초안에서 제거할까요?
+	New skill…	새 스킬…
+	Modify…	수정…
+	Merge…	병합…
+	Drafts…	초안…
+	Continue a draft:	초안 이어서 작성:
+	There are no drafts.	초안이 없습니다.
+	The draft is kept: press Drafts to continue.	초안이 보관되었습니다. 계속하려면 ‘초안’을 누르세요.
+	Draft Skill	스킬 초안 만들기
+	List Skill Drafts	스킬 초안 목록

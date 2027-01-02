@@ -5552,3 +5552,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Note (required)	Märkus (kohustuslik)
 	Review…	Vaata üle…
 	Where does it come from? (optional)	Kust see pärineb? (valikuline)
+	Skill draft	Oskuse mustand
+	Allowed tools (comma separated)	Lubatud tööriistad (komadega eraldatud)
+	Add file…	Lisa fail…
+	Remove file	Eemalda fail
+	There are hidden or direction-changing characters in the text.	Tekstis on peidetud või suunda muutvaid märke.
+	Remove them	Eemalda need
+	Discard draft	Hülga mustand
+	Save as skill	Salvesta oskusena
+	Close (keep draft)	Sulge (jäta mustand alles)
+	File name inside the skill, for example references/notes.md:	Faili nimi oskuse sees, näiteks references/notes.md:
+	This file name cannot be used.	Seda failinime ei saa kasutada.
+	Give a name and a description.	Sisestage nimi ja kirjeldus.
+	Discard this draft? This cannot be undone.	Kas hüljata see mustand? Seda ei saa tagasi võtta.
+	This source is quarantined or blocked. The draft is checked again from the start.	See allikas on karantiinis või blokeeritud. Mustandit kontrollitakse algusest peale.
+	Remove this file from the draft?	Kas eemaldada see fail mustandist?
+	New skill…	Uus oskus…
+	Modify…	Muuda…
+	Merge…	Liida…
+	Drafts…	Mustandid…
+	Continue a draft:	Jätka mustandit:
+	There are no drafts.	Mustandeid pole.
+	The draft is kept: press Drafts to continue.	Mustand jäi alles: jätkamiseks vajutage „Mustandid“.
+	Draft Skill	Loo oskuse mustand
+	List Skill Drafts	Loetle oskuste mustandid

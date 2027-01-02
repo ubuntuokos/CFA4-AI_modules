@@ -5553,3 +5553,27 @@ skills.install	Removed the skill {name} from {target}.	სქილი {name} �
 	Note (required)	შენიშვნა (სავალდებულო)
 	Review…	მიმოხილვა…
 	Where does it come from? (optional)	საიდან არის? (არასავალდებულო)
+	Skill draft	უნარის მონახაზი
+	Allowed tools (comma separated)	ნებადართული ხელსაწყოები (მძიმით გამოყოფილი)
+	Add file…	ფაილის დამატება…
+	Remove file	ფაილის მოცილება
+	There are hidden or direction-changing characters in the text.	ტექსტში დამალული ან მიმართულების შემცვლელი სიმბოლოებია.
+	Remove them	მოაცილე
+	Discard draft	მონახაზის გაუქმება
+	Save as skill	უნარად შენახვა
+	Close (keep draft)	დახურვა (მონახაზი რჩება)
+	File name inside the skill, for example references/notes.md:	ფაილის სახელი უნარში, მაგალითად references/notes.md:
+	This file name cannot be used.	ეს ფაილის სახელი ვერ გამოიყენება.
+	Give a name and a description.	მიუთითეთ სახელი და აღწერა.
+	Discard this draft? This cannot be undone.	გაუქმდეს ეს მონახაზი? ამის დაბრუნება შეუძლებელია.
+	This source is quarantined or blocked. The draft is checked again from the start.	ეს წყარო კარანტინშია ან დაბლოკილია. მონახაზი თავიდან შემოწმდება.
+	Remove this file from the draft?	მოცილდეს ეს ფაილი მონახაზიდან?
+	New skill…	ახალი უნარი…
+	Modify…	შეცვლა…
+	Merge…	გაერთიანება…
+	Drafts…	მონახაზები…
+	Continue a draft:	მონახაზის გაგრძელება:
+	There are no drafts.	მონახაზები არ არის.
+	The draft is kept: press Drafts to continue.	მონახაზი შენახულია: გასაგრძელებლად დააჭირეთ „მონახაზებს“.
+	Draft Skill	უნარის მონახაზის შექმნა
+	List Skill Drafts	უნარის მონახაზების სია

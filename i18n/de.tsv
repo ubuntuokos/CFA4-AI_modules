@@ -5560,3 +5560,27 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} aus {target}
 	Note (required)	Anmerkung (erforderlich)
 	Review…	Prüfen…
 	Where does it come from? (optional)	Woher stammt er? (optional)
+	Skill draft	Skill-Entwurf
+	Allowed tools (comma separated)	Erlaubte Werkzeuge (durch Kommas getrennt)
+	Add file…	Datei hinzufügen…
+	Remove file	Datei entfernen
+	There are hidden or direction-changing characters in the text.	Der Text enthält verborgene oder richtungsändernde Zeichen.
+	Remove them	Entfernen
+	Discard draft	Entwurf verwerfen
+	Save as skill	Als Skill speichern
+	Close (keep draft)	Schließen (Entwurf behalten)
+	File name inside the skill, for example references/notes.md:	Dateiname innerhalb des Skills, zum Beispiel references/notes.md:
+	This file name cannot be used.	Dieser Dateiname kann nicht verwendet werden.
+	Give a name and a description.	Geben Sie Name und Beschreibung an.
+	Discard this draft? This cannot be undone.	Diesen Entwurf verwerfen? Das kann nicht rückgängig gemacht werden.
+	This source is quarantined or blocked. The draft is checked again from the start.	Diese Quelle ist in Quarantäne oder blockiert. Der Entwurf wird von Anfang an neu geprüft.
+	Remove this file from the draft?	Diese Datei aus dem Entwurf entfernen?
+	New skill…	Neuer Skill…
+	Modify…	Ändern…
+	Merge…	Zusammenführen…
+	Drafts…	Entwürfe…
+	Continue a draft:	Entwurf fortsetzen:
+	There are no drafts.	Es gibt keine Entwürfe.
+	The draft is kept: press Drafts to continue.	Der Entwurf bleibt erhalten: Zum Fortfahren „Entwürfe“ drücken.
+	Draft Skill	Skill-Entwurf erstellen
+	List Skill Drafts	Skill-Entwürfe auflisten

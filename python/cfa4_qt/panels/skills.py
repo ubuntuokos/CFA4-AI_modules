@@ -19,7 +19,7 @@ import unicodedata
 from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import QDir, Qt, QTextBoundaryFinder
+from PySide6.QtCore import QDir, QItemSelectionModel, Qt, QTextBoundaryFinder
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
 from ..engine import EngineClient
 from ..human_only import HUMAN_ONLY
 from ..i18n import N_, TR, tr
+from .skill_draft import DraftDialog
 
 MAX_LINE_GRAPHEMES = 200
 MAX_DOCUMENT = 200_000
@@ -241,7 +242,8 @@ class SkillsDialog(QDialog):
         self.setWindowTitle(tr("Skill Manager"))
         self.resize(1000, 640)
         self._skills: list[dict[str, Any]] = []
-        self._selected = ""  # the full input_sha256
+        self._selected = ""  # the full input_sha256, only while exactly one skill is chosen
+        self._chosen: list[str] = []  # every chosen skill, in the order of the list
         self._report: dict[str, Any] = {}
         self._installs: list[dict[str, Any]] = []
         self._busy = 0
@@ -271,8 +273,17 @@ class SkillsDialog(QDialog):
         self._button(bar, tr("Refresh"), "skills.refresh", self.refresh)
         root.addLayout(bar)
 
+        make = QHBoxLayout()
+        self.new_button = self._button(make, tr("New skill…"), "skills.new", lambda: self._draft({}))
+        self.modify_button = self._button(make, tr("Modify…"), "skills.modify", lambda: self._draft({"from": [self._selected]}))
+        self.merge_button = self._button(make, tr("Merge…"), "skills.merge", lambda: self._draft({"from": list(self._chosen)}))
+        self.drafts_button = self._button(make, tr("Drafts…"), "skills.drafts", self._drafts)
+        make.addStretch(1)
+        root.addLayout(make)
+
         split = QSplitter(Qt.Orientation.Horizontal)
         self.table = _table([tr("Name"), "ID", tr("State"), tr("Imported")], "skills.list")
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.table.itemSelectionChanged.connect(self._selection_changed)
         split.addWidget(self.table)
 
@@ -378,7 +389,7 @@ class SkillsDialog(QDialog):
         self._call("skill.list", params, self._got_list)
 
     def _got_list(self, result: dict[str, Any]) -> None:
-        keep = self._selected
+        keep = list(self._chosen)
         self._skills = _rows(result.get("skills"))
         self.table.blockSignals(True)
         self.table.clearSelection()
@@ -389,9 +400,12 @@ class SkillsDialog(QDialog):
                 for s in self._skills
             ],
         )
-        row = next((i for i, s in enumerate(self._skills) if s.get("input_sha256") == keep), -1)
-        if row >= 0:
-            self.table.selectRow(row)
+        model = self.table.selectionModel()
+        for i, s in enumerate(self._skills):
+            if s.get("input_sha256") in keep:
+                model.select(self.table.model().index(i, 0), QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
+                if len(keep) == 1:
+                    self.table.setCurrentIndex(self.table.model().index(i, 0))
         self.table.blockSignals(False)
         if not self._skills:
             self.status.setText(tr("No skills. Import a skill file or folder."))
@@ -401,8 +415,9 @@ class SkillsDialog(QDialog):
         return next((tr(label) for value, label in STATES if value and value == state), clean(state, 40))
 
     def _selection_changed(self) -> None:
-        row = self.table.currentRow() if self.table.selectionModel().hasSelection() else -1
-        self._selected = str(self._skills[row].get("input_sha256") or "") if 0 <= row < len(self._skills) else ""
+        rows = sorted(i.row() for i in self.table.selectionModel().selectedRows())
+        self._chosen = [str(self._skills[r].get("input_sha256") or "") for r in rows if 0 <= r < len(self._skills)]
+        self._selected = self._chosen[0] if len(self._chosen) == 1 else ""
         self._report, self._installs = {}, []
         self._show()
         self._enable()
@@ -503,7 +518,9 @@ class SkillsDialog(QDialog):
         idle = self._busy == 0
         chosen = idle and bool(self._selected)
         state = self._skill().get("state")
-        for button in (self.import_file, self.import_folder):
+        self.modify_button.setEnabled(chosen)
+        self.merge_button.setEnabled(idle and 2 <= len(self._chosen) <= 20)
+        for button in (self.new_button, self.drafts_button, self.import_file, self.import_folder):
             button.setEnabled(idle)
         for button in (self.validate_button, self.scan_button, self.gate_button, self.quarantine_button, self.delete_button, self.install_button, self.review_button):
             button.setEnabled(chosen)
@@ -531,6 +548,47 @@ class SkillsDialog(QDialog):
         if origin.strip():
             params["origin"] = origin.strip()[:2000]
         self._call("skill.import", params, lambda _r: self.refresh())
+
+    # ----- drafts -----
+    def _draft(self, params: dict[str, Any]) -> None:
+        """Make or reopen a draft and edit it; saving imports it like any other skill."""
+
+        def opened(info: dict[str, Any]) -> None:
+            dialog = self._edit_draft(info)
+            if dialog.save:
+                self._save_draft(str(info.get("draft") or ""), str(info.get("path") or ""))
+            elif not dialog.discarded:
+                self.status.setText(tr("The draft is kept: press Drafts to continue."))
+
+        self._call("skill.draft", params, opened)
+
+    def _edit_draft(self, info: dict[str, Any]) -> DraftDialog:
+        dialog = DraftDialog(info, self)
+        dialog.exec()
+        return dialog
+
+    def _save_draft(self, draft: str, path: str) -> None:
+        def imported(result: dict[str, Any]) -> None:
+            self._chosen = [str(result.get("input_sha256") or "")]
+            self.refresh()
+
+        def failed(message: str) -> None:
+            self.status.setText(f"{error_text(message)}. {tr('The draft is kept: press Drafts to continue.')}")
+
+        self._call("skill.import", {"path": path}, imported, or_else=failed)
+
+    def _drafts(self) -> None:
+        def listed(result: dict[str, Any]) -> None:
+            rows = _rows(result.get("drafts"))
+            if not rows:
+                self.status.setText(tr("There are no drafts."))
+                return
+            labels = [f"{i + 1}. {isolated(r.get('name'), 80)} ({clean(r.get('draft'), 16)})" for i, r in enumerate(rows)]
+            picked, ok = QInputDialog.getItem(self, tr("Skill Manager"), tr("Continue a draft:"), labels, 0, False)
+            if ok and picked in labels:
+                self._draft({"draft": str(rows[labels.index(picked)].get("draft") or "")})
+
+        self._call("skill.drafts", {}, listed)
 
     def _run(self, command: str, extra: dict[str, Any] | None = None) -> None:
         if self._selected:

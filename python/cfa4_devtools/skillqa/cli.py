@@ -9,11 +9,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
 
-from . import audit, harness_install, lifecycle, registry, report
+from . import audit, draft, harness_install, lifecycle, registry, report
 from .errors import SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
 from .gate import Policy, acknowledgeable, load_policy
 from .intake import read_skill
@@ -41,6 +42,14 @@ def _build_parser() -> _Parser:
     imp.add_argument("--origin", default=None)
     imp.add_argument("--registry", default=None)
     imp.add_argument("--json", action="store_true")
+    drf = verbs.add_parser("draft", add_help=False)
+    drf.add_argument("--from", dest="sources", action="append", default=[])
+    drf.add_argument("--draft", default=None)
+    drf.add_argument("--registry", default=None)
+    drf.add_argument("--json", action="store_true")
+    dfs = verbs.add_parser("drafts", add_help=False)
+    dfs.add_argument("--registry", default=None)
+    dfs.add_argument("--json", action="store_true")
     val = verbs.add_parser("validate", add_help=False)
     val.add_argument("target")
     val.add_argument("--mode", choices=MODES, default="full")
@@ -229,8 +238,13 @@ def run(argv: list[str]) -> dict[str, Any]:
         args = _build_parser().parse_args(argv)
         root = Path(args.registry) if args.registry else registry.default_root()
         if args.verb == "import":
+            made = draft.for_path(root, args.path)  # a draft of ours: record what it came from
             source = read_skill(args.path)
-            directory, existing = registry.import_skill(source, root, args.origin)
+            if made is None:
+                directory, existing = registry.import_skill(source, root, args.origin)
+            else:
+                directory, existing = registry.import_skill(source, root, args.origin or draft.ORIGIN_LABEL, draft.ORIGIN_KIND, made.derived_from)
+                shutil.rmtree(made.directory, ignore_errors=True)
             return _envelope(
                 True,
                 {
@@ -244,6 +258,11 @@ def run(argv: list[str]) -> dict[str, Any]:
                     "registry_path": str(directory),
                 },
             )
+        if args.verb == "draft":
+            chosen = draft.open_draft(root, args.draft) if args.draft else draft.create(root, args.sources)
+            return _envelope(True, draft.describe(root, chosen))
+        if args.verb == "drafts":
+            return _envelope(True, {"drafts": draft.listing(root)})
         if args.verb == "scan":
             return _scan(args, root)
         if args.verb == "validate":
