@@ -23,6 +23,8 @@ const SCRIPT: &str = include_str!("../../../workers/pytorch/cfa4_pytorch_worker/
 /// Largest report read from the converter (131 072 tensors fit).
 const MAX_REPORT: u64 = 64 * 1024 * 1024;
 const OUTPUT: &str = "model.safetensors";
+/// How much of the converter's error output is kept for the message of a run without a report.
+const MAX_STDERR_TAIL: usize = 2000;
 
 #[derive(Debug, Deserialize)]
 struct Read1 {
@@ -110,7 +112,7 @@ impl Converter {
         let mut command = Command::new(&self.launcher);
         command.arg("--read").arg(venv).arg("--read").arg(source).arg("--work").arg(work).arg("--");
         command.arg(&self.python).arg("-I").arg(script).arg(source).arg(output);
-        command.env_clear().env("PATH", "/usr/bin:/bin").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        command.env_clear().env("PATH", "/usr/bin:/bin").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = command.spawn().map_err(|e| refused(format!("cannot start the converter: {e}")))?;
         let Some(out) = child.stdout.take() else {
             let _ = child.kill();
@@ -122,10 +124,12 @@ impl Converter {
             let _ = out.take(MAX_REPORT).read_to_string(&mut text);
             text
         });
+        // drained while the child runs, so a chatty library cannot block it
+        let errors = child.stderr.take().map(|err| std::thread::spawn(move || tail(err)));
         let start = Instant::now();
-        loop {
+        let status = loop {
             match child.try_wait() {
-                Ok(Some(_)) => break,
+                Ok(Some(status)) => break status,
                 Ok(None) if start.elapsed() < self.timeout => std::thread::sleep(Duration::from_millis(20)),
                 done => {
                     let _ = child.kill();
@@ -136,11 +140,28 @@ impl Converter {
                     }));
                 }
             }
-        }
+        };
         let text = reader.join().unwrap_or_default();
         let last = text.lines().next_back().unwrap_or("");
-        serde_json::from_str(last).map_err(|_| refused("the converter gave no report"))
+        serde_json::from_str(last).map_err(|_| {
+            let said = errors.and_then(|t| t.join().ok()).unwrap_or_default();
+            refused(format!("the converter gave no report ({status}): {}", said.trim()))
+        })
     }
+}
+
+/// The last [`MAX_STDERR_TAIL`] bytes of `from`, read to its end.
+fn tail(mut from: impl Read) -> String {
+    let mut kept = Vec::new();
+    let mut chunk = [0_u8; 4096];
+    while let Ok(n) = from.read(&mut chunk) {
+        if n == 0 {
+            break;
+        }
+        kept.extend_from_slice(chunk.get(..n).unwrap_or_default());
+        kept.drain(..kept.len().saturating_sub(MAX_STDERR_TAIL));
+    }
+    String::from_utf8_lossy(&kept).into_owned()
 }
 
 /// Checks the written file against what the converter read.
