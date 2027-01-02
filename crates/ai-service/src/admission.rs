@@ -142,6 +142,7 @@ mod tests {
             execution_mode: ExecutionMode::SingleDevice,
             kernel_selection: KernelSelection { kernel: "k".into(), precision: "fp32".into(), quantization: None },
             vram_budget_bytes: None,
+            vram_breakdown: None,
             ram_budget_bytes: Some(ram_bytes),
             pinned_ram_budget_bytes: Some(GIB),
             cache_policy: None,
