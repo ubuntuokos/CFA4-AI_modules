@@ -116,7 +116,7 @@ graph LR
 | `cfa4-cli/catalog_mirror.rs` | `cfa4-engine` | `models_catalog` |
 | `cfa4-cli/codecs_cmd.rs` | `cfa4-export` | `Format`, `available` |
 | `cfa4-cli/codecs_cmd.rs` | `cfa4-gstreamer` | `compiled_in`, `probe` |
-| `cfa4-cli/main.rs` | `cfa4-engine` | `Session`, `autosave`, `media_pool`, `models`, `render` |
+| `cfa4-cli/main.rs` | `cfa4-engine` | `Session`, `autosave`, `media_pool`, `models`, `models_root`, `render` |
 | `cfa4-cli/main.rs` | `cfa4-export` | `FrameRenderer`, `register_frame_renderer` |
 | `cfa4-cli/main.rs` | `cfa4-ffmpeg` | `register`, `register_status` |
 | `cfa4-cli/main.rs` | `cfa4-gpu` | `ExportRenderer` |
