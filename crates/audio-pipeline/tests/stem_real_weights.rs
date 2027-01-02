@@ -3,8 +3,9 @@
 //! has downloaded, and running it is the user's decision (the weights are MIT).
 //!
 //! Test models live in one place on the reference machine (owner decision 2027-01-02):
-//! `/opt/AI-modells/CFA4`. The weights are read from its `stem-fission` folder and the work files
-//! (15 GB free) go to its `work` folder; `CFA4_STEM_WEIGHTS` and `CFA4_STEM_WORK` override.
+//! `/opt/AI-modells/CFA4`, and only model files go there. The weights are read from its
+//! `stem-fission` folder (`CFA4_STEM_WEIGHTS` overrides). Everything the run writes (15 GB free,
+//! removed per model) goes under the cargo target folder (`CFA4_STEM_WORK` overrides).
 //!
 //! Skipped unless the weights folder is there and these are set (absolute paths):
 //! `CFA4_PYTORCH_PYTHON` (`<venv>/bin/python` of `workers/pytorch`) and `CFA4_CONVERT_LAUNCHER`
@@ -25,7 +26,7 @@ use cfa4_audio_pipeline::{
 use cfa4_audiocpp_adapter::HardwareSnapshot;
 
 const GIB: u64 = 1024 * 1024 * 1024;
-/// Where test models are kept; nothing else on the machine gets model files.
+/// Where test models are kept; only model files go there.
 const MODELS_HOME: &str = "/opt/AI-modells/CFA4";
 /// The reference machine's compute card (RTX A4000).
 const HARDWARE: HardwareSnapshot = HardwareSnapshot { ram_bytes: 64 * GIB, vram_bytes: Some(16 * GIB) };
@@ -90,9 +91,8 @@ fn the_requests_of_the_real_run_are_valid() {
 #[test]
 fn the_downloaded_weights_convert_install_and_run() {
     let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
-    let home = Path::new(MODELS_HOME);
-    let weights = var("CFA4_STEM_WEIGHTS").unwrap_or_else(|| home.join("stem-fission"));
-    let work = var("CFA4_STEM_WORK").unwrap_or_else(|| home.join("work"));
+    let weights = var("CFA4_STEM_WEIGHTS").unwrap_or_else(|| Path::new(MODELS_HOME).join("stem-fission"));
+    let work = var("CFA4_STEM_WORK").unwrap_or_else(|| Path::new(env!("CARGO_TARGET_TMPDIR")).join("stem-real-weights"));
     let (true, Some(python), Some(launcher)) = (weights.is_dir(), var("CFA4_PYTORCH_PYTHON"), var("CFA4_CONVERT_LAUNCHER")) else {
         eprintln!("skipped: no weights in {} or the environment is not given", weights.display());
         return;
