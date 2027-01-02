@@ -87,7 +87,10 @@ fn start_with(with_library: bool, hash: Option<&str>) -> Worker {
     let env = match (with_library, std::env::var("ORT_DYLIB_PATH")) {
         (true, Ok(p)) => {
             let h = hash.map_or_else(library_sha, str::to_owned);
-            vec![("ORT_DYLIB_PATH".to_owned(), p), ("ORT_DYLIB_SHA256".to_owned(), h)]
+            let mut env = vec![("ORT_DYLIB_PATH".to_owned(), p), ("ORT_DYLIB_SHA256".to_owned(), h)];
+            // the GPU package is loaded from a checked copy in the user's cache (the host passes these on)
+            env.extend(["HOME", "XDG_CACHE_HOME"].iter().filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v))));
+            env
         }
         _ => vec![],
     };

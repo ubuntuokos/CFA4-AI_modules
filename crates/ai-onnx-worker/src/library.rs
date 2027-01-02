@@ -8,7 +8,7 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 /// Largest library accepted, in bytes.
-const MAX_LIB_BYTES: u64 = 512 * 1024 * 1024;
+pub(crate) const MAX_LIB_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Opens the library and checks its size and SHA-256 through the same handle.
 /// `what` names the library and `variable` the setting that holds the wanted hash, for the messages.
