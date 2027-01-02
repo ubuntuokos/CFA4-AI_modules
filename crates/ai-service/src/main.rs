@@ -18,6 +18,7 @@ use std::{
 
 use cfa4_ai_model_registry::LocalModelRegistry;
 use cfa4_ai_runtime_api::{DeviceProfile, InferenceRuntime, RuntimeProviderFactory};
+use cfa4_ai_service::engine_files;
 use cfa4_ai_service::{
     api::{Service, ready_line},
     gpus,
@@ -140,7 +141,11 @@ fn run() -> Result<(), String> {
     let worker_env =
         ["ORT_DYLIB_PATH", "ORT_DYLIB_SHA256", "HOME", "XDG_CACHE_HOME"].iter().filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v))).collect();
     let worker = PathBuf::from(arg(&args, "--onnx-worker").unwrap_or_else(|| ONNX_WORKER.to_owned()));
-    let onnx = Arc::new(OnnxJobs::new(cfa4_store::StoreConfig::load().ok(), worker, worker_env).with_allowed_gpus(allowed.unwrap_or_default()));
+    let mut onnx = OnnxJobs::new(cfa4_store::StoreConfig::load().ok(), worker, worker_env).with_allowed_gpus(allowed.unwrap_or_default());
+    if let Some(root) = engine_files::default_root() {
+        onnx = onnx.with_engine_cache(root, engine_files::tensorrt_version());
+    }
+    let onnx = Arc::new(onnx);
     let recon_worker = PathBuf::from(arg(&args, "--recon-worker").unwrap_or_else(|| RECON_WORKER.to_owned()));
     let recon = Arc::new(ReconJobs::new(cfa4_store::StoreConfig::load().ok(), recon_worker, onnx.turn(), job_locks));
     let recovering = recon.clone();

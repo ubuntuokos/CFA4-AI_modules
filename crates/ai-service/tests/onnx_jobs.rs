@@ -19,7 +19,7 @@ use cfa4_ai_service::{api::Service, hardware::system_provider, onnx_jobs::OnnxJo
 use cfa4_ai_store::{AiStore, DecisionOutcome, OutcomeStatus};
 use cfa4_runtime_supervisor::AiHardwareFloor;
 use cfa4_store::testdb::setup;
-use cfa4_tasks::resources::Snapshot;
+use cfa4_tasks::resources::{Current, GpuCurrent, GpuNominal, Nominal, Snapshot};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -29,6 +29,9 @@ fn main() {
     if let Ok(behaviour) = std::env::var(AS_WORKER) {
         if behaviour == "crash" {
             std::process::exit(3);
+        }
+        if behaviour == "engine" {
+            std::process::exit(engine_worker());
         }
         // Slow to start, so that a job is surely still in progress when it is cancelled.
         std::thread::sleep(Duration::from_millis(500));
@@ -41,6 +44,7 @@ fn main() {
     a_cuda_gpu_is_used_only_when_listed();
     from_the_route_to_the_output_and_back_from_the_database();
     without_room_no_worker_is_started();
+    a_built_engine_is_stored_verified_and_built_again_when_damaged();
     println!("onnx_jobs: ok");
 }
 
@@ -441,4 +445,109 @@ fn without_room_no_worker_is_started() {
     assert_eq!(all.len(), 1);
     assert_eq!((all[0].status, all[0].failure_class.as_deref()), (OutcomeStatus::Failed, Some("resource_rejected")));
     assert_eq!(rt.block_on(ai.reconcile_decision_outcomes()).unwrap(), 0);
+}
+
+/// Stands in for the worker with TensorRT: it builds `trt.engine` in `engineCacheDir` unless one is there,
+/// and answers which of the two happened.
+fn engine_worker() -> i32 {
+    use std::io::{BufRead, Write};
+    let mut out = std::io::stdout().lock();
+    let mut say = |line: Value| writeln!(out, "{line}").and_then(|()| out.flush()).is_ok();
+    if !say(json!({"type": "ready", "protocol": 1})) {
+        return 1;
+    }
+    for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+        let message: Value = serde_json::from_str(&line).unwrap();
+        if message["type"] != "run" {
+            return 0;
+        }
+        let engine = PathBuf::from(message["input"]["engineCacheDir"].as_str().unwrap()).join("trt.engine");
+        let found = std::fs::read(&engine).ok();
+        if found.is_none() {
+            std::fs::write(&engine, b"compiled engine").unwrap();
+        }
+        let mut report = ExecutionReport::new("onnxruntime-tensorrt", "relu");
+        report.diagnostics = vec![format!("fake worker: {}", if found.is_some() { "loaded" } else { "compiled" })];
+        say(json!({"type": "result", "output": {"report": report}}));
+    }
+    0
+}
+
+/// This computer plus a CUDA GPU with a known driver.
+struct WithCuda;
+
+#[async_trait::async_trait]
+impl HardwareProvider for WithCuda {
+    async fn probe(&self) -> Result<HardwareProbeResult, HardwareDiscoveryError> {
+        let mut found = WithGpu.probe().await?;
+        for gpu in found.devices.iter_mut().filter(|d| d.kind == DeviceKind::Gpu) {
+            gpu.supported_backends = vec![BackendKind::Cuda];
+            gpu.driver_version = Some("620.1".into());
+        }
+        Ok(found)
+    }
+}
+
+/// MR-29 c: cold, then warm in a new service, then a damaged file.
+fn a_built_engine_is_stored_verified_and_built_again_when_damaged() {
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let Some((db, store)) = rt.block_on(setup()) else {
+        println!("onnx_jobs: no PostgreSQL, the engine cache part is skipped");
+        return;
+    };
+    let ai = AiStore::new(store);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("relu.onnx");
+    let model = common::relu_model();
+    std::fs::write(&path, &model).unwrap();
+    let registry = Arc::new(LocalModelRegistry::new());
+    rt.block_on(registry.register_local(manifest("relu", path, model.len()))).unwrap();
+    registry.accept_license("relu").unwrap();
+    let root = dir.path().join("engines");
+
+    // every call is a new service, as after a restart
+    let run = |job: &str| -> String {
+        let env = vec![(AS_WORKER.into(), "engine".into()), ("ORT_DYLIB_PATH".into(), "unused".into())];
+        // RAM enough for the model; the fake GPU reports no VRAM use
+        let sample: cfa4_ai_service::admission::Sampler = Arc::new(|| Snapshot {
+            nominal: Nominal {
+                ram_physical_bytes: Some(32 << 30),
+                cpus_online: Some(4),
+                // matched to the probed GPU by its name
+                gpus: vec![
+                    serde_json::from_value::<GpuNominal>(
+                        json!({"node": "gpu:test", "vendor": "nvidia", "driver": "nvidia", "vramTotalBytes": 16_u64 << 30, "drivesDisplay": false}),
+                    )
+                    .unwrap(),
+                ],
+                ..Nominal::default()
+            },
+            current: Current {
+                ram_available_bytes: Some(28 << 30),
+                gpus: vec![GpuCurrent { node: "gpu:test".into(), vram_used_bytes: Some(0), busy_percent: Some(0) }],
+                ..Current::default()
+            },
+            ..Snapshot::default()
+        });
+        let jobs = jobs_of(Some(db.config()), env).with_sampler(sample).with_engine_cache(root.clone(), Some("11.4.0".into()));
+        let mut svc = service(&rt, registry.clone(), jobs);
+        svc.hardware = Arc::new(WithCuda);
+        let (status, reply) = post(&svc, "/v1/jobs/start", &request(job, "relu", "tensorrt", true));
+        assert_eq!(status, 200, "{reply}");
+        let done = wait(&svc, job);
+        assert_eq!(done["phase"], "succeeded", "{done}");
+        done["report"]["diagnostics"].to_string()
+    };
+    let cold = run("cold");
+    assert!(cold.contains("fake worker: compiled") && cold.contains("was stored"), "{cold}");
+    let warm = run("warm");
+    assert!(warm.contains("fake worker: loaded") && warm.contains("verified and loaded"), "{warm}");
+    let entries = rt.block_on(ai.engine_cache_entries()).unwrap();
+    assert_eq!(entries.len(), 1);
+    std::fs::write(&entries[0].artifact_path, b"damaged").unwrap();
+    let again = run("damaged");
+    assert!(again.contains("fake worker: compiled") && again.contains("not usable") && again.contains("was stored"), "{again}");
+    // only the bundle stays: the run directories are gone
+    let entry_dir = PathBuf::from(&entries[0].artifact_path).parent().unwrap().to_path_buf();
+    assert_eq!(std::fs::read_dir(entry_dir).unwrap().count(), 1);
 }

@@ -1096,6 +1096,7 @@ dependencies = [
  "async-trait",
  "cfa4-ai-jobs",
  "cfa4-ai-model-registry",
+ "cfa4-ai-models",
  "cfa4-ai-onnx-worker",
  "cfa4-ai-runner",
  "cfa4-ai-runtime-api",
@@ -2584,6 +2585,7 @@ version = "0.10.0"
 dependencies = [
  "cfa4-ai-protocol",
  "cfa4-piper",
+ "cfa4-testkit",
  "cfa4-tts-text",
  "serde_json",
  "tempfile",
