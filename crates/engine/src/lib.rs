@@ -77,6 +77,7 @@ mod models_gguf;
 mod models_import;
 pub mod models_license;
 mod models_package;
+mod models_quantize;
 mod models_remove;
 pub mod models_resources;
 pub mod models_route;

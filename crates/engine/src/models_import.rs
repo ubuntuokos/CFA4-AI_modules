@@ -296,11 +296,26 @@ pub(crate) fn start(
     wait: bool,
     work: impl FnOnce(Option<&cfa4_export::Progress>) -> std::result::Result<Value, String> + Send + 'static,
 ) -> Result<Value> {
+    let mut answer = start_job(s, C, format!("Import model {model}"), wait, work)?;
+    if let Some(map) = answer.as_object_mut().filter(|_| !wait) {
+        map.insert("model".to_owned(), json!(model));
+    }
+    Ok(answer)
+}
+
+/// A background job of the model manager: `command` names it in errors, `label` in the job list.
+pub(crate) fn start_job(
+    s: &mut Session,
+    command: &'static str,
+    label: String,
+    wait: bool,
+    work: impl FnOnce(Option<&cfa4_export::Progress>) -> std::result::Result<Value, String> + Send + 'static,
+) -> Result<Value> {
     if wait {
-        return work(None).map_err(|e| bad(C, e));
+        return work(None).map_err(|e| bad(command, e));
     }
     let id = s.jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;
-    let job = crate::Job { id, label: format!("Import model {model}"), progress: Default::default(), result: Default::default() };
+    let job = crate::Job { id, label, progress: Default::default(), result: Default::default() };
     let (progress, outcome) = (job.progress.clone(), job.result.clone());
     let (prog, res) = (progress.clone(), outcome.clone());
     let body = crate::export_tools::guard_job(progress, outcome, move || {
@@ -331,7 +346,7 @@ pub(crate) fn start(
     });
     s.jobs.push(job);
     crate::background::start(s, id, crate::background::Need::background(512, 1), "cfa4-model-import", body)?;
-    Ok(json!({"model": model, "job": id, "poll": "jobs.list", "cancel": "jobs.cancel"}))
+    Ok(json!({"job": id, "poll": "jobs.list", "cancel": "jobs.cancel"}))
 }
 
 /// The same command for a model folder (CFA4-MODEL-MANAGER-001 15.3/E): all of it is installed, or
