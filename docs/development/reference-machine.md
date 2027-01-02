@@ -26,6 +26,9 @@ Máshova nem kerülhet modell: sem a `~/.cache`, sem a `~/.local/share`, sem a m
 mappájába, sem a home-ban nyitott új mappába. Ez minden fejlesztői szálra vonatkozik, a segédletöltésekre
 (Hugging Face, PyTorch) is.
 
+**Csak azt a modellt töltsd le, amely a saját terved tesztjéhez kell** (István, 2027-01-02); mást ne.
+A mappa a gépen már létezik.
+
 A letöltés vagy a teszt futtatása **előtt**, ugyanabban a shellben:
 
 ```sh
