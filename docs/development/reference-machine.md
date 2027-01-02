@@ -18,6 +18,20 @@ ne kérdezze meg újra a tulajdonostól. Ha a gép változik, ezt a fájlt kell 
 | Qt | 6.10.2 |
 | Rendszermag | 7.0.0-43-generic (64 bit) |
 
+## AI-modellek a tesztekhez
+
+Tulajdonosi döntés (István, 2027-01-02): a tesztek AI-modelljei ezen a gépen **kizárólag** az
+`/opt/AI-modells/CFA4` mappába tölthetők le (az írásmód „AI-modells”). Ez minden fejlesztői
+munkamenetre (Claude, Codex, ember) és a tesztelt alkalmazásra is vonatkozik.
+
+- Letöltés előtt: `export CFA4_MODELS_DIR=/opt/AI-modells/CFA4 HF_HOME=/opt/AI-modells/CFA4/huggingface
+  TORCH_HOME=/opt/AI-modells/CFA4/torch OLLAMA_MODELS=/opt/AI-modells/CFA4/ollama` (Claude Code-ban
+  a `.claude/settings.json` állítja be).
+- Más eszköz (llama.cpp, LM Studio, `git clone`) célmappáját is ez alá kell megadni.
+- Az alkalmazás, ha a mappa létezik, a beszéd-, hang- és arcmodelleket ide tölti és innen olvassa.
+- Ha a mappa nem írható, ne válassz másikat: jelezd a tulajdonosnak.
+- Ez NEM jelenti, hogy modell a repóba kerülhet, vagy hogy az alkalmazás magától letölthet (R4.7).
+
 ## Mérési következmények
 
 - **Minimumgép-mérés:** a gép sokszorosa a minimális kliensgépnek, ezért minimumra vonatkozó

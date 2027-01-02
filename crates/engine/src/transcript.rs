@@ -29,9 +29,11 @@ fn spec(id: &'static str, label: &'static str, menu: &'static [&'static str], pa
     CommandSpec { id, label, menu, shortcut: None, params, enabled, run, journal }
 }
 
-/// Where downloaded speech models live (`<data dir>/models`).
+/// Where downloaded speech models live: the test machine's folder when it exists
+/// (`cfa4_speech::models::TEST_MODELS_DIR`), else `<data dir>/models`.
 pub fn models_dir() -> Option<std::path::PathBuf> {
-    crate::autosave::default_data_dir().map(|d| d.join("models"))
+    use cfa4_speech::models::{TEST_MODELS_DIR, models_root};
+    models_root(std::path::Path::new(TEST_MODELS_DIR), crate::autosave::default_data_dir())
 }
 
 /// Whether this build can transcribe with Whisper (feature `whisper`).

@@ -459,14 +459,16 @@ fn voice_and_silence() -> (Arc<[u8]>, i64) {
 
 /// V1-B acceptance (plan CFA4-V1-SILENCE-REMOVAL-001, 12.4): the same checks (a), (b), (c) with
 /// the Silero detector on the built-in voice. The model is never downloaded by a test: it runs
-/// when the model is in `<data dir>/models` (`CFA4_DATA_DIR=<dir>`, see `docs/testing.md`) and
+/// when the model is in `transcript::models_dir()` (`/opt/AI-modells/CFA4`, else `CFA4_DATA_DIR=<dir>`, see `docs/testing.md`) and
 /// prints SKIPPED otherwise.
 #[cfg(feature = "silero")]
 #[test]
 fn v1_silence_removal_acceptance_with_the_speech_model() {
     let installed = crate::transcript::models_dir().is_some_and(|d| cfa4_speech::vad::silero::installed(&d));
     if !installed {
-        eprintln!("SKIPPED: the Silero VAD model is not in the model store (set CFA4_DATA_DIR to a directory with models/silero-vad/)");
+        eprintln!(
+            "SKIPPED: the Silero VAD model is not in the model store (put it in /opt/AI-modells/CFA4/silero-vad/, or set CFA4_DATA_DIR to a directory with models/silero-vad/)"
+        );
         return;
     }
     let (bytes, seconds) = voice_and_silence();

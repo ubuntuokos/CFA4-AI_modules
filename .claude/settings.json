@@ -1,6 +1,12 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "model": "opusplan",
+  "env": {
+    "CFA4_MODELS_DIR": "/opt/AI-modells/CFA4",
+    "HF_HOME": "/opt/AI-modells/CFA4/huggingface",
+    "TORCH_HOME": "/opt/AI-modells/CFA4/torch",
+    "OLLAMA_MODELS": "/opt/AI-modells/CFA4/ollama"
+  },
   "hooks": {
     "PreToolUse": [
       {

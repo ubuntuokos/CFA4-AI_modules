@@ -180,6 +180,15 @@ static CATALOGUE: &[ModelInfo] = &[
     },
 ];
 
+/// The model folder of the owner's test machine (owner decision, 2027-01-02): when it exists,
+/// every speech, voice and face model is downloaded into it and read from it, nowhere else.
+pub const TEST_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
+
+/// `fixed` when it is a directory, else `<data dir>/models`.
+pub fn models_root(fixed: &Path, data_dir: Option<PathBuf>) -> Option<PathBuf> {
+    if fixed.is_dir() { Some(fixed.to_path_buf()) } else { data_dir.map(|d| d.join("models")) }
+}
+
 /// The default model.
 pub const DEFAULT_MODEL: &str = "whisper-base";
 
@@ -247,6 +256,15 @@ pub fn shared_tokenizer_sha() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_test_machine_folder_wins_over_the_data_directory() {
+        let dir = std::env::temp_dir();
+        let data = Some(PathBuf::from("/data"));
+        assert_eq!(models_root(&dir, data.clone()), Some(dir.clone()));
+        assert_eq!(models_root(Path::new("/nonexistent/cfa4"), data), Some(PathBuf::from("/data/models")));
+        assert_eq!(models_root(Path::new("/nonexistent/cfa4"), None), None);
+    }
 
     #[test]
     fn catalogue_is_pinned_and_checksummed() {

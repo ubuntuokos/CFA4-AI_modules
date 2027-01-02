@@ -288,7 +288,13 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
                    "hardlinks": if available { hardlinks(p) } else { None }})
         })
         .collect();
-    let suggested = location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref());
+    // the owner's test machine has one folder for models (2027-01-02); elsewhere the XDG location
+    let fixed = Path::new(cfa4_speech::models::TEST_MODELS_DIR);
+    let suggested = if fixed.is_dir() {
+        Some(fixed.to_path_buf())
+    } else {
+        location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref())
+    };
     Ok(json!({"stores": rows, "chosen": !rows.is_empty(), "suggested": suggested.map(|p| p.to_string_lossy().to_string())}))
 }
 
