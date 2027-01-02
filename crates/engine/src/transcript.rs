@@ -29,9 +29,29 @@ fn spec(id: &'static str, label: &'static str, menu: &'static [&'static str], pa
     CommandSpec { id, label, menu, shortcut: None, params, enabled, run, journal }
 }
 
-/// Where downloaded speech models live (`<data dir>/models`).
+/// The parent of the owner's shared model folder (owner decision 2027-01-02): while it exists,
+/// every model goes to `/opt/AI-modells/CFA4`, not into per-user caches.
+pub const SHARED_MODELS_PARENT: &str = "/opt/AI-modells";
+
+/// The shared model folder, if this machine has one. Unit tests never see it.
+pub fn shared_models_dir() -> Option<std::path::PathBuf> {
+    if cfg!(test) {
+        return None;
+    }
+    shared_models_dir_in(std::path::Path::new(SHARED_MODELS_PARENT))
+}
+
+fn shared_models_dir_in(parent: &std::path::Path) -> Option<std::path::PathBuf> {
+    parent.is_dir().then(|| parent.join("CFA4"))
+}
+
+/// Where downloaded models live: `CFA4_MODELS_DIR`, else the shared folder, else `<data dir>/models`.
 pub fn models_dir() -> Option<std::path::PathBuf> {
-    crate::autosave::default_data_dir().map(|d| d.join("models"))
+    pick_models_dir(std::env::var_os("CFA4_MODELS_DIR").map(std::path::PathBuf::from), shared_models_dir(), crate::autosave::default_data_dir())
+}
+
+fn pick_models_dir(chosen: Option<std::path::PathBuf>, shared: Option<std::path::PathBuf>, data_dir: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
+    chosen.filter(|p| p.is_absolute()).or(shared).or_else(|| data_dir.map(|d| d.join("models")))
 }
 
 /// Whether this build can transcribe with Whisper (feature `whisper`).
@@ -534,4 +554,26 @@ pub fn commands() -> Vec<CommandSpec> {
             true,
         ),
     ]
+}
+
+#[cfg(test)]
+mod models_dir_tests {
+    use super::{pick_models_dir, shared_models_dir_in};
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn order_is_variable_then_shared_then_data_dir() {
+        let p = |s: &str| Some(PathBuf::from(s));
+        assert_eq!(pick_models_dir(p("/a"), p("/s"), p("/d")), p("/a"));
+        assert_eq!(pick_models_dir(p("relative"), p("/s"), p("/d")), p("/s"));
+        assert_eq!(pick_models_dir(None, None, p("/d")), p("/d/models"));
+        assert_eq!(pick_models_dir(None, None, None), None);
+    }
+
+    #[test]
+    fn shared_folder_needs_its_parent() {
+        assert_eq!(shared_models_dir_in(Path::new("/nonexistent/AI-modells")), None);
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert_eq!(shared_models_dir_in(here), Some(here.join("CFA4")));
+    }
 }

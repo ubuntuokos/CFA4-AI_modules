@@ -18,6 +18,16 @@ ne kérdezze meg újra a tulajdonostól. Ha a gép változik, ezt a fájlt kell 
 | Qt | 6.10.2 |
 | Rendszermag | 7.0.0-43-generic (64 bit) |
 
+## AI-modellek helye (tulajdonosi döntés, 2027-01-02)
+
+Ezen a gépen a tesztek és a fejlesztői munkamenetek minden AI-modellt a `/opt/AI-modells/CFA4`
+mappába töltenek, máshova nem (`~/.cache`, `~/.local/share`, munkakönyvtár sem).
+
+- A CFA4 magától ide tölt, ha a `/opt/AI-modells` mappa létezik; a `CFA4_MODELS_DIR` felülírja.
+- Kézi vagy szkriptes letöltés előtt: `source scripts/dev/model-env.sh` (a Hugging Face, PyTorch és
+  Ollama gyorsítótárát is ide irányítja).
+- A korábban máshova letöltött modelleket a munkamenet nem törli és nem mozgatja.
+
 ## Mérési következmények
 
 - **Minimumgép-mérés:** a gép sokszorosa a minimális kliensgépnek, ezért minimumra vonatkozó

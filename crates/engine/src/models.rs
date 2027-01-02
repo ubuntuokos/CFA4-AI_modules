@@ -278,7 +278,25 @@ fn hardlinks(root: &Path) -> Option<bool> {
     StoreLocation::choose(root, 0).ok().map(|store| cfa4_ai_models::view::can_link(&store))
 }
 
+/// With no store chosen yet, records the shared model folder as the store, if it exists and is
+/// writable (owner decision 2027-01-02). Elsewhere the user still chooses (AC-15).
+pub(crate) fn record_shared_store(s: &mut Session, shared: Option<std::path::PathBuf>) -> Result<()> {
+    if !s.prefs.model_stores.is_empty() {
+        return Ok(());
+    }
+    let Some(store) = shared.and_then(|dir| StoreLocation::choose(&dir, 0).ok()) else { return Ok(()) };
+    let root = store.root().to_string_lossy().into_owned();
+    let mut prefs = s.prefs.clone();
+    prefs.model_stores.push(root.clone());
+    s.set_prefs(prefs).map_err(|e| EngineError::Other(format!("saving preferences: {e}")))?;
+    if let Some(j) = &s.model_journal {
+        j.store_chosen(&root);
+    }
+    Ok(())
+}
+
 fn list(s: &mut Session, _: &Value) -> Result<Value> {
+    record_shared_store(s, crate::transcript::shared_models_dir())?;
     let rows: Vec<Value> = s
         .prefs
         .model_stores
@@ -291,7 +309,8 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
                    "hardlinks": if available { hardlinks(p) } else { None }})
         })
         .collect();
-    let suggested = location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref());
+    let suggested = crate::transcript::shared_models_dir()
+        .or_else(|| location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref()));
     Ok(json!({"stores": rows, "chosen": !rows.is_empty(), "suggested": suggested.map(|p| p.to_string_lossy().to_string())}))
 }
 

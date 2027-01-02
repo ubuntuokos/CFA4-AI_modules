@@ -308,3 +308,17 @@ fn a_local_gguf_gets_a_report_and_a_refused_file_no_fit_verdict() {
     let r = s.execute("models.fit", json!({"file": dir, "ramGb": 16, "cpuCores": 8})).unwrap();
     assert_eq!(r["gguf"]["load"], json!("refused"));
 }
+
+#[test]
+fn the_shared_folder_becomes_the_store_only_when_none_is_chosen() {
+    let (shared, other) = (tmp("shared"), tmp("other"));
+    let mut s = Session { prefs_path: Some(tmp("shared-prefs").join("preferences.json")), ..Session::default() };
+    crate::models::record_shared_store(&mut s, None).unwrap();
+    crate::models::record_shared_store(&mut s, Some(shared.join("missing"))).unwrap();
+    assert!(s.prefs.model_stores.is_empty());
+    crate::models::record_shared_store(&mut s, Some(shared)).unwrap();
+    assert_eq!(s.prefs.model_stores.len(), 1);
+    let first = s.prefs.model_stores.clone();
+    crate::models::record_shared_store(&mut s, Some(other)).unwrap();
+    assert_eq!(s.prefs.model_stores, first);
+}
