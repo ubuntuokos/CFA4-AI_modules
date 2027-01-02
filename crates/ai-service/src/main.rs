@@ -2,6 +2,8 @@
 //! llm-llamacpp: `[--llm-worker <file>] [--llama-server <file>]`, default the files of the `cfa4-llm` package.
 //! magnitude: `--installation <installation.json> --revision <git>`; the default provider when
 //! `--installation` is given.
+//! `--allowed-gpus <PCI addresses>` and `--vulkan-devices <indices>` limit the GPUs (comma separated,
+//! empty for none); the editor reserves their memory first (CFA4-VRAMSHARE-001 26).
 //! Token: environment `CFA4_AI_SERVICE_TOKEN` (at least 32 characters), never argv. Exits when
 //! stdin closes (the editor that started it is gone).
 
@@ -15,13 +17,15 @@ use cfa4_ai_model_registry::LocalModelRegistry;
 use cfa4_ai_runtime_api::InferenceRuntime;
 use cfa4_ai_service::{
     api::{Service, ready_line},
+    gpus,
+    hardware::system_provider,
     local::RegistryRuntime,
     onnx_jobs::{ONNX_WORKER, OnnxJobs},
     server::{self, Handler},
 };
 use cfa4_llm_worker::provider::{LlamaCppConfig, LlamaCppRuntime};
 #[cfg(feature = "magnitude")]
-use cfa4_magnitude_adapter::{MagnitudeInstall, MagnitudeRuntime};
+use cfa4_magnitude_adapter::{GpuAllowance, MagnitudeInstall, MagnitudeRuntime};
 
 /// Where the `cfa4-llm` package puts its worker and engine.
 const LLM_WORKER: &str = "/usr/lib/cfa4/ai/cfa4-llm-worker";
@@ -55,7 +59,14 @@ fn run() -> Result<(), String> {
     }
     let data_dir = PathBuf::from(arg(&args, "--data-dir").ok_or("--data-dir is required")?);
     let port: u16 = arg(&args, "--port").map_or(Ok(0), |p| p.parse().map_err(|_| "bad --port"))?;
+    // The cards the editor reserved (CFA4-VRAMSHARE-001 26.4); without the switch nothing is limited.
+    let allowed = arg(&args, "--allowed-gpus").map(|t| gpus::parse_pci_list(&t)).transpose()?;
+    let vulkan = gpus::parse_index_list(&arg(&args, "--vulkan-devices").unwrap_or_default())?;
+    #[cfg(not(feature = "magnitude"))]
+    let _ = vulkan;
     let registry = Arc::new(LocalModelRegistry::new());
+    let tokio_rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
+    let hardware = system_provider();
     let default = if arg(&args, "--installation").is_some() { "magnitude" } else { "llm-llamacpp" };
     let runtime: Arc<dyn InferenceRuntime> = match arg(&args, "--provider").as_deref().unwrap_or(default) {
         #[cfg(feature = "magnitude")]
@@ -65,7 +76,13 @@ fn run() -> Result<(), String> {
                 data_dir,
                 upstream_revision: arg(&args, "--revision").ok_or("--revision is required")?,
             };
-            Arc::new(MagnitudeRuntime::new(install).with_registry(registry.clone()))
+            let mut magnitude = MagnitudeRuntime::new(install).with_registry(registry.clone());
+            if let Some(allowed) = &allowed {
+                // A failed probe leaves the CUDA list empty: less, never every card.
+                let devices = tokio_rt.block_on(hardware.probe()).map(|p| p.devices).unwrap_or_default();
+                magnitude = magnitude.with_gpus(GpuAllowance { cuda_uuids: gpus::uuids(&devices, allowed), vulkan_devices: vulkan.clone() });
+            }
+            Arc::new(magnitude)
         }
         // No silent fallback (plan 10.1): a build without Magnitude refuses it, it does not pick another provider.
         #[cfg(not(feature = "magnitude"))]
@@ -73,17 +90,15 @@ fn run() -> Result<(), String> {
         "llm-llamacpp" => Arc::new(llama(&args, &data_dir, registry.clone())?),
         other => return Err(format!("unknown provider: {other}")),
     };
-    let tokio_rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
     let accept: Arc<cfa4_ai_service::api::AcceptLicense> = {
         let reg = registry.clone();
         Arc::new(move |id: &str| reg.accept_license(id))
     };
-    let hardware = cfa4_ai_service::hardware::system_provider();
     tokio_rt.spawn(cfa4_ai_service::database::record_at_start(hardware.clone()));
     // ONNX jobs: the existing database, the packaged worker and, if set, the ONNX Runtime library.
     let worker_env = ["ORT_DYLIB_PATH", "ORT_DYLIB_SHA256"].iter().filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v))).collect();
     let worker = PathBuf::from(arg(&args, "--onnx-worker").unwrap_or_else(|| ONNX_WORKER.to_owned()));
-    let onnx = Arc::new(OnnxJobs::new(cfa4_store::StoreConfig::load().ok(), worker, worker_env));
+    let onnx = Arc::new(OnnxJobs::new(cfa4_store::StoreConfig::load().ok(), worker, worker_env).with_allowed_gpus(allowed.unwrap_or_default()));
     let service = Arc::new(Service { runtime, registry, accept_license: accept, hardware, rt: tokio_rt.handle().clone(), jobs: Default::default(), onnx });
     let handler: Arc<Handler> = Arc::new(move |req| service.handle(&req));
     let listener = server::bind_loopback(port).map_err(|e| e.to_string())?;

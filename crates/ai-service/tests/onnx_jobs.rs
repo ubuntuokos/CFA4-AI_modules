@@ -38,6 +38,7 @@ fn main() {
     }
     without_a_database_a_job_is_an_explicit_error();
     a_machine_without_a_cuda_gpu_is_refused();
+    a_cuda_gpu_is_used_only_when_listed();
     from_the_route_to_the_output_and_back_from_the_database();
     without_room_no_worker_is_started();
     println!("onnx_jobs: ok");
@@ -163,6 +164,44 @@ fn a_machine_without_a_cuda_gpu_is_refused() {
     svc.hardware = Arc::new(CpuOnly);
     refused(&svc, &request("j", "relu", "cuda", true), "device_unavailable", "no CUDA GPU");
     refused(&svc, &request("j", "relu", "tensorrt", true), "device_unavailable", "no CUDA GPU");
+}
+
+/// A computer with one CUDA card.
+struct OneCard;
+
+#[async_trait::async_trait]
+impl HardwareProvider for OneCard {
+    async fn probe(&self) -> Result<HardwareProbeResult, HardwareDiscoveryError> {
+        let mut card = DeviceProfile::empty("gpu-0".into(), DeviceKind::Gpu, Vendor::Nvidia, "card".into());
+        card.supported_backends = vec![BackendKind::Cuda];
+        card.topology.pci_bus_id = Some("0000:01:00.0".into());
+        card.memory.dedicated_vram_total_bytes = Some(24 << 30);
+        card.memory.available_ram_bytes = Some(32 << 30);
+        card.memory.total_ram_bytes = Some(32 << 30);
+        card.topology.display_attached_known = true;
+        Ok(HardwareProbeResult { devices: vec![card], partial: false, errors: Vec::new() })
+    }
+}
+
+fn a_cuda_gpu_is_used_only_when_listed() {
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("relu.onnx");
+    let model = common::relu_model();
+    std::fs::write(&path, &model).unwrap();
+    let registry = Arc::new(LocalModelRegistry::new());
+    rt.block_on(registry.register_local(manifest("relu", path, model.len()))).unwrap();
+    registry.accept_license("relu").unwrap();
+    let env = vec![("ORT_DYLIB_PATH".to_owned(), "/nonexistent".to_owned())];
+    let jobs = || jobs_of(None, env.clone());
+    for (allowed, kind, part) in
+        [("", "device_unavailable", "allowed"), ("0000:02:00.0", "device_unavailable", "allowed"), ("0000:01:00.0", "startup_failed", "database")]
+    {
+        let onnx = jobs().with_allowed_gpus(cfa4_ai_service::gpus::parse_pci_list(allowed).unwrap());
+        let mut svc = service(&rt, registry.clone(), onnx);
+        svc.hardware = Arc::new(OneCard);
+        refused(&svc, &request("j", "relu", "cuda", true), kind, part);
+    }
 }
 
 fn from_the_route_to_the_output_and_back_from_the_database() {
