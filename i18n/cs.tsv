@@ -5530,3 +5530,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} odstraněn z
 	Model deleted.	Model smazán.
 	Permissions that will be withdrawn: {modules}	Oprávnění, která budou odvolána: {modules}
 	Capability choices that will be cleared: {capabilities}	Volby schopností, které budou zrušeny: {capabilities}
+	Review Skill	Zkontrolovat dovednost
+	Show Skill Files	Zobrazit soubory dovednosti
+	Caution	Upozornění
+	Next step: press Review.	Další krok: stiskněte „Zkontrolovat“.
+	Next step: press Evaluate gate.	Další krok: stiskněte „Vyhodnotit bránu kvality“.
+	Next step: a review is needed, press Review.	Další krok: je nutná kontrola, stiskněte „Zkontrolovat“.
+	Next step: press Activate.	Další krok: stiskněte „Aktivovat“.
+	The skill is active.	Dovednost je aktivní.
+	Next step: press Release.	Další krok: stiskněte „Uvolnit“.
+	The gate blocked this skill.	Brána tuto dovednost zablokovala.
+	The current rules do not allow activating a blocked skill.	Současná pravidla neumožňují aktivovat zablokovanou dovednost.
+	The origin of the skill is unknown	Původ dovednosti není znám
+	High severity finding	Závažný nález
+	Review skill	Kontrola dovednosti
+	(not a text file)	(není textový soubor)
+	(cut: the file is longer than shown)	(zkráceno: soubor je delší, než je zobrazeno)
+	Choose a verdict	Vyberte verdikt
+	Note (required)	Poznámka (povinná)
+	Review…	Zkontrolovat…
+	Where does it come from? (optional)	Odkud pochází? (nepovinné)

@@ -5532,3 +5532,23 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Model deleted.	Το μοντέλο διαγράφηκε.
 	Permissions that will be withdrawn: {modules}	Άδειες που θα ανακληθούν: {modules}
 	Capability choices that will be cleared: {capabilities}	Επιλογές δυνατοτήτων που θα διαγραφούν: {capabilities}
+	Review Skill	Έλεγχος δεξιότητας
+	Show Skill Files	Εμφάνιση αρχείων δεξιότητας
+	Caution	Προσοχή
+	Next step: press Review.	Επόμενο βήμα: πατήστε «Έλεγχος».
+	Next step: press Evaluate gate.	Επόμενο βήμα: πατήστε «Αξιολόγηση πύλης ποιότητας».
+	Next step: a review is needed, press Review.	Επόμενο βήμα: χρειάζεται έλεγχος, πατήστε «Έλεγχος».
+	Next step: press Activate.	Επόμενο βήμα: πατήστε «Ενεργοποίηση».
+	The skill is active.	Η δεξιότητα είναι ενεργή.
+	Next step: press Release.	Επόμενο βήμα: πατήστε «Αποδέσμευση».
+	The gate blocked this skill.	Η πύλη απέκλεισε αυτή τη δεξιότητα.
+	The current rules do not allow activating a blocked skill.	Οι τρέχοντες κανόνες δεν επιτρέπουν την ενεργοποίηση αποκλεισμένης δεξιότητας.
+	The origin of the skill is unknown	Η προέλευση της δεξιότητας είναι άγνωστη
+	High severity finding	Εύρημα υψηλής σοβαρότητας
+	Review skill	Έλεγχος δεξιότητας
+	(not a text file)	(δεν είναι αρχείο κειμένου)
+	(cut: the file is longer than shown)	(περικομμένο: το αρχείο είναι μεγαλύτερο από όσο εμφανίζεται)
+	Choose a verdict	Επιλέξτε ετυμηγορία
+	Note (required)	Σημείωση (υποχρεωτική)
+	Review…	Έλεγχος…
+	Where does it come from? (optional)	Από πού προέρχεται; (προαιρετικό)

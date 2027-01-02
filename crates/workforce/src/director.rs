@@ -23,6 +23,7 @@ use crate::router::{CompetencyRouter, POLICY_VERSION, RoutingRequest};
 use crate::scan::{is_id, is_sha256_hex, reject_injection, scan_json};
 use crate::snapshot::{QualityProfile, RoutingCandidate};
 use crate::state::{SubtaskState, WaitReason, WorkPlanInstance, WorkPlanState};
+use crate::validation::{Executor, ValidationReport, ValidationVerdict};
 use crate::workplan::{
     ApprovalNeed, FrozenWorkPlan, NodeType, OutputContract, ResourceNeed, Subtask, WORKPLAN_KIND, WorkPlan, WorkPlanLimits, WorkPlanPolicy, WorkPlanRequest,
 };
@@ -161,6 +162,31 @@ pub struct DirectorRunState {
     /// Action steps whose required approval a person has given.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub approved: BTreeSet<String>,
+    /// Assessed validation reports, by the step that produced them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub validations: BTreeMap<String, ValidationOutcome>,
+    /// Steps skipped because a condition chose the other branch; they do not fail the run.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub branch_skipped: BTreeSet<String>,
+}
+
+/// What the Director keeps of an assessed report; the report itself is step output.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ValidationOutcome {
+    pub verdict: ValidationVerdict,
+    pub report_sha256: String,
+    pub output_sha256: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unverified: Vec<String>,
+}
+
+impl DirectorRunState {
+    /// Forgets what is known about a step that has to run again.
+    pub fn forget_step(&mut self, step_id: &str) {
+        self.validations.remove(step_id);
+        self.branch_skipped.remove(step_id);
+    }
 }
 
 /// Result of dispatching currently ready steps.
@@ -361,6 +387,8 @@ impl OrchestrationDirector {
             events: Vec::new(),
             last_causation_id: correlation_id.to_owned(),
             approved: BTreeSet::new(),
+            validations: BTreeMap::new(),
+            branch_skipped: BTreeSet::new(),
         })
     }
 
@@ -414,7 +442,11 @@ impl OrchestrationDirector {
                         emit_event(&mut run_state, frozen, Some(&step_id), "workforce.human_gate.registered", json!({ "gate_id": gate.gate_id }))?;
                         continue;
                     }
-                    NodeType::WaitEvent | NodeType::Condition | NodeType::Decision => {
+                    NodeType::Condition => {
+                        evaluate_condition(frozen, &mut run_state, subtask)?;
+                        continue;
+                    }
+                    NodeType::WaitEvent | NodeType::Decision => {
                         mark(&mut run_state, &step_id, SubtaskState::Waiting { reason: WaitReason::ExternalEvent })?;
                         continue;
                     }
@@ -622,6 +654,42 @@ impl OrchestrationDirector {
         }
         let next_ready = ready_steps(frozen, &run_state);
         Ok(ResumeOutcome::Resumed { state: run_state, next_ready })
+    }
+
+    /// Records the assessed validation report of a step. The report is checked against the
+    /// results the run has actually received, so a report about another file is refused.
+    /// `producer` is what produced the checked result.
+    pub fn record_validation(
+        &self,
+        mut run_state: DirectorRunState,
+        plan_bundle: &DirectorPlanBundle,
+        step_id: &str,
+        report: &[u8],
+        producer: Option<&Executor>,
+    ) -> Result<DirectorRunState, WorkforceError> {
+        let frozen = plan_bundle.frozen.as_ref().ok_or(WorkforceError::Field("frozen"))?;
+        find_subtask(frozen, step_id)?;
+        let parsed = ValidationReport::parse_json(report)?;
+        let reference = format!("sha256:{}", parsed.output.sha256);
+        if !run_state.evidence_refs.contains(&reference) {
+            return Err(WorkforceError::DigestMismatch("validation.output"));
+        }
+        let assessment = parsed.assess(producer);
+        let outcome = ValidationOutcome {
+            verdict: assessment.verdict,
+            report_sha256: sha256_hex(report),
+            output_sha256: parsed.output.sha256,
+            unverified: assessment.unverified,
+        };
+        emit_event(
+            &mut run_state,
+            frozen,
+            Some(step_id),
+            "workforce.step.validated",
+            json!({ "verdict": outcome.verdict, "report_sha256": outcome.report_sha256 }),
+        )?;
+        run_state.validations.insert(step_id.to_owned(), outcome);
+        Ok(run_state)
     }
 
     /// Applies a person's decision to a step that waits for approval (R5.12: humans only).
@@ -1061,31 +1129,64 @@ fn satisfied(frozen: &FrozenWorkPlan, run: &DirectorRunState, id: &str) -> bool 
     matches!(effective_state(frozen, run, id), Some(SubtaskState::Succeeded))
 }
 
+/// Evaluates a condition over the verdicts of its direct dependencies. Without a usable verdict
+/// from each of them (missing, `ASK` or `SKIP`) a person has to look; nothing is assumed.
+fn evaluate_condition(frozen: &FrozenWorkPlan, run: &mut DirectorRunState, subtask: &Subtask) -> Result<(), WorkforceError> {
+    let condition = subtask.condition.as_ref().ok_or(WorkforceError::Field("condition"))?;
+    let mut steps = serde_json::Map::new();
+    let mut worst = None;
+    for dep in &subtask.depends_on {
+        let verdict = run.validations.get(dep).map(|o| o.verdict);
+        let Some(verdict @ (ValidationVerdict::Pass | ValidationVerdict::Warn | ValidationVerdict::Fail)) = verdict else {
+            worst = None;
+            break;
+        };
+        steps.insert(dep.clone(), json!({ "verdict": verdict }));
+        if worst.is_none_or(|w: ValidationVerdict| verdict.rank() > w.rank()) {
+            worst = Some(verdict);
+        }
+    }
+    let result = worst.and_then(|verdict| condition.evaluate(&json!({ "verdict": verdict, "steps": steps })).ok());
+    match result {
+        Some(true) => mark(run, &subtask.id, SubtaskState::Succeeded)?,
+        Some(false) => {
+            mark(run, &subtask.id, SubtaskState::Skipped)?;
+            run.branch_skipped.insert(subtask.id.clone());
+        }
+        None => mark(run, &subtask.id, SubtaskState::Waiting { reason: WaitReason::UserInput })?,
+    }
+    emit_event(run, frozen, Some(&subtask.id), "workforce.condition.evaluated", json!({ "result": result }))
+}
+
 /// Skips what can no longer run: dependents of a final failure and reserves nobody needs.
 /// Independent branches are left alone (plan 7.2).
 fn settle(frozen: &FrozenWorkPlan, run: &mut DirectorRunState) {
     loop {
-        let skip: Vec<String> = frozen
+        let skip: Vec<(String, bool)> = frozen
             .plan()
             .subtasks
             .iter()
             .filter(|s| matches!(run.subtasks.get(&s.id), Some(SubtaskState::Pending | SubtaskState::Ready)))
-            .filter(|s| {
-                let dead = s
-                    .depends_on
-                    .iter()
-                    .any(|d| matches!(effective_state(frozen, run, d), Some(SubtaskState::Failed | SubtaskState::Skipped | SubtaskState::Cancelled)));
+            .filter_map(|s| {
+                let failed = s.depends_on.iter().any(|d| match effective_state(frozen, run, d) {
+                    Some(SubtaskState::Failed | SubtaskState::Cancelled) => true,
+                    Some(SubtaskState::Skipped) => !run.branch_skipped.contains(d),
+                    _ => false,
+                });
+                let not_taken = s.depends_on.iter().any(|d| run.branch_skipped.contains(d));
                 let mut reserved_for = primaries(frozen, &s.id).peekable();
                 let unused = reserved_for.peek().is_some()
                     && reserved_for.all(|p| matches!(run.subtasks.get(&p.id), Some(SubtaskState::Succeeded | SubtaskState::Skipped | SubtaskState::Cancelled)));
-                dead || unused
+                (failed || not_taken || unused).then(|| (s.id.clone(), !failed && not_taken))
             })
-            .map(|s| s.id.clone())
             .collect();
         if skip.is_empty() {
             return;
         }
-        for id in skip {
+        for (id, branch) in skip {
+            if branch {
+                run.branch_skipped.insert(id.clone());
+            }
             run.subtasks.insert(id, SubtaskState::Skipped);
         }
     }
@@ -1102,9 +1203,10 @@ fn conclude(frozen: &FrozenWorkPlan, run: &mut DirectorRunState) -> Result<bool,
     }
     let succeeded = frozen.plan().subtasks.iter().all(|s| {
         satisfied(frozen, run, &s.id)
+            || run.branch_skipped.contains(&s.id)
             || (matches!(run.subtasks.get(&s.id), Some(SubtaskState::Skipped))
                 && primaries(frozen, &s.id).next().is_some()
-                && primaries(frozen, &s.id).all(|p| matches!(run.subtasks.get(&p.id), Some(SubtaskState::Succeeded))))
+                && primaries(frozen, &s.id).all(|p| run.branch_skipped.contains(&p.id) || matches!(run.subtasks.get(&p.id), Some(SubtaskState::Succeeded))))
     });
     run.instance.transition(if succeeded { WorkPlanState::Succeeded } else { WorkPlanState::Failed })?;
     Ok(true)

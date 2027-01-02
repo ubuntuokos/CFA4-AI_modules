@@ -5532,3 +5532,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Model deleted.	Modellen har tagits bort.
 	Permissions that will be withdrawn: {modules}	Behörigheter som dras tillbaka: {modules}
 	Capability choices that will be cleared: {capabilities}	Funktionsval som rensas: {capabilities}
+	Review Skill	Granska färdighet
+	Show Skill Files	Visa färdighetens filer
+	Caution	Varning
+	Next step: press Review.	Nästa steg: tryck på Granska.
+	Next step: press Evaluate gate.	Nästa steg: tryck på Utvärdera kvalitetsspärren.
+	Next step: a review is needed, press Review.	Nästa steg: en granskning krävs, tryck på Granska.
+	Next step: press Activate.	Nästa steg: tryck på Aktivera.
+	The skill is active.	Färdigheten är aktiv.
+	Next step: press Release.	Nästa steg: tryck på Släpp fri.
+	The gate blocked this skill.	Spärren blockerade den här färdigheten.
+	The current rules do not allow activating a blocked skill.	De nuvarande reglerna tillåter inte att en blockerad färdighet aktiveras.
+	The origin of the skill is unknown	Färdighetens ursprung är okänt
+	High severity finding	Fynd med hög allvarlighetsgrad
+	Review skill	Granska färdighet
+	(not a text file)	(inte en textfil)
+	(cut: the file is longer than shown)	(avkortad: filen är längre än det som visas)
+	Choose a verdict	Välj ett utslag
+	Note (required)	Anteckning (krävs)
+	Review…	Granska…
+	Where does it come from? (optional)	Varifrån kommer den? (valfritt)

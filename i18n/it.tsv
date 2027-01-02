@@ -5533,3 +5533,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} rimossa da {
 	Model deleted.	Modello eliminato.
 	Permissions that will be withdrawn: {modules}	Autorizzazioni che verranno revocate: {modules}
 	Capability choices that will be cleared: {capabilities}	Scelte di capacità che verranno cancellate: {capabilities}
+	Review Skill	Rivedi competenza
+	Show Skill Files	Mostra file della competenza
+	Caution	Attenzione
+	Next step: press Review.	Passo successivo: premi «Rivedi».
+	Next step: press Evaluate gate.	Passo successivo: premi «Valuta il controllo qualità».
+	Next step: a review is needed, press Review.	Passo successivo: serve una revisione, premi «Rivedi».
+	Next step: press Activate.	Passo successivo: premi «Attiva».
+	The skill is active.	La competenza è attiva.
+	Next step: press Release.	Passo successivo: premi «Rilascia».
+	The gate blocked this skill.	Il controllo ha bloccato questa competenza.
+	The current rules do not allow activating a blocked skill.	Le regole attuali non consentono di attivare una competenza bloccata.
+	The origin of the skill is unknown	L’origine della competenza è sconosciuta
+	High severity finding	Rilievo di gravità alta
+	Review skill	Revisione della competenza
+	(not a text file)	(non è un file di testo)
+	(cut: the file is longer than shown)	(troncato: il file è più lungo di quanto mostrato)
+	Choose a verdict	Scegli un verdetto
+	Note (required)	Nota (obbligatoria)
+	Review…	Rivedi…
+	Where does it come from? (optional)	Da dove proviene? (facoltativo)

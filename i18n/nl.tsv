@@ -5530,3 +5530,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Model deleted.	Model verwijderd.
 	Permissions that will be withdrawn: {modules}	Toestemmingen die worden ingetrokken: {modules}
 	Capability choices that will be cleared: {capabilities}	Functiekeuzes die worden gewist: {capabilities}
+	Review Skill	Vaardigheid beoordelen
+	Show Skill Files	Bestanden van vaardigheid tonen
+	Caution	Let op
+	Next step: press Review.	Volgende stap: druk op Beoordelen.
+	Next step: press Evaluate gate.	Volgende stap: druk op Kwaliteitspoort beoordelen.
+	Next step: a review is needed, press Review.	Volgende stap: een beoordeling is nodig, druk op Beoordelen.
+	Next step: press Activate.	Volgende stap: druk op Activeren.
+	The skill is active.	De vaardigheid is actief.
+	Next step: press Release.	Volgende stap: druk op Vrijgeven.
+	The gate blocked this skill.	De poort heeft deze vaardigheid geblokkeerd.
+	The current rules do not allow activating a blocked skill.	De huidige regels staan niet toe een geblokkeerde vaardigheid te activeren.
+	The origin of the skill is unknown	De herkomst van de vaardigheid is onbekend
+	High severity finding	Bevinding met hoge ernst
+	Review skill	Vaardigheid beoordelen
+	(not a text file)	(geen tekstbestand)
+	(cut: the file is longer than shown)	(afgekapt: het bestand is langer dan getoond)
+	Choose a verdict	Kies een oordeel
+	Note (required)	Notitie (verplicht)
+	Review…	Beoordelen…
+	Where does it come from? (optional)	Waar komt het vandaan? (optioneel)

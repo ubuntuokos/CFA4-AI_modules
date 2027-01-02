@@ -5540,3 +5540,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} aus {target}
 	Model deleted.	Modell gelöscht.
 	Permissions that will be withdrawn: {modules}	Berechtigungen, die entzogen werden: {modules}
 	Capability choices that will be cleared: {capabilities}	Fähigkeitszuordnungen, die aufgehoben werden: {capabilities}
+	Review Skill	Skill prüfen
+	Show Skill Files	Skill-Dateien anzeigen
+	Caution	Vorsicht
+	Next step: press Review.	Nächster Schritt: „Prüfen“ drücken.
+	Next step: press Evaluate gate.	Nächster Schritt: „Prüfschranke auswerten“ drücken.
+	Next step: a review is needed, press Review.	Nächster Schritt: Eine Prüfung ist nötig, „Prüfen“ drücken.
+	Next step: press Activate.	Nächster Schritt: „Aktivieren“ drücken.
+	The skill is active.	Der Skill ist aktiv.
+	Next step: press Release.	Nächster Schritt: „Freigeben“ drücken.
+	The gate blocked this skill.	Die Schranke hat diesen Skill blockiert.
+	The current rules do not allow activating a blocked skill.	Die aktuellen Regeln erlauben nicht, einen blockierten Skill zu aktivieren.
+	The origin of the skill is unknown	Die Herkunft des Skills ist unbekannt
+	High severity finding	Befund mit hohem Schweregrad
+	Review skill	Skill prüfen
+	(not a text file)	(keine Textdatei)
+	(cut: the file is longer than shown)	(gekürzt: die Datei ist länger als angezeigt)
+	Choose a verdict	Urteil wählen
+	Note (required)	Anmerkung (erforderlich)
+	Review…	Prüfen…
+	Where does it come from? (optional)	Woher stammt er? (optional)

@@ -5530,3 +5530,23 @@ skills.install	Removed the skill {name} from {target}.	Usunięto skill {name} z 
 	Model deleted.	Model usunięty.
 	Permissions that will be withdrawn: {modules}	Uprawnienia, które zostaną cofnięte: {modules}
 	Capability choices that will be cleared: {capabilities}	Wybory funkcji, które zostaną usunięte: {capabilities}
+	Review Skill	Przejrzyj umiejętność
+	Show Skill Files	Pokaż pliki umiejętności
+	Caution	Ostrożnie
+	Next step: press Review.	Następny krok: naciśnij „Przejrzyj”.
+	Next step: press Evaluate gate.	Następny krok: naciśnij „Oceń bramkę jakości”.
+	Next step: a review is needed, press Review.	Następny krok: potrzebny jest przegląd, naciśnij „Przejrzyj”.
+	Next step: press Activate.	Następny krok: naciśnij „Aktywuj”.
+	The skill is active.	Umiejętność jest aktywna.
+	Next step: press Release.	Następny krok: naciśnij „Zwolnij”.
+	The gate blocked this skill.	Bramka zablokowała tę umiejętność.
+	The current rules do not allow activating a blocked skill.	Obecne zasady nie pozwalają aktywować zablokowanej umiejętności.
+	The origin of the skill is unknown	Pochodzenie umiejętności jest nieznane
+	High severity finding	Ustalenie o wysokiej wadze
+	Review skill	Przegląd umiejętności
+	(not a text file)	(to nie jest plik tekstowy)
+	(cut: the file is longer than shown)	(przycięto: plik jest dłuższy, niż pokazano)
+	Choose a verdict	Wybierz werdykt
+	Note (required)	Uwaga (wymagana)
+	Review…	Przejrzyj…
+	Where does it come from? (optional)	Skąd pochodzi? (opcjonalnie)

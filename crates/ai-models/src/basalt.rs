@@ -184,12 +184,28 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// Against a real pack: `CFA4_AMPERITE_MODEL=/path cargo test -p cfa4-ai-models real_pack`.
+    /// Against a real pack: `CFA4_AMPERITE_MODEL`, or the packs in the test model folder of the
+    /// owner's machine (`/opt/AI-modells/CFA4`, owner decision 2027-01-02).
     #[test]
     fn real_pack() {
-        if let Some(path) = std::env::var_os("CFA4_AMPERITE_MODEL") {
-            let parts = check_pack(Path::new(&path)).unwrap();
-            println!("real pack: {parts} file(s)");
+        let found = match std::env::var_os("CFA4_AMPERITE_MODEL") {
+            Some(path) => vec![PathBuf::from(path)],
+            None => std::fs::read_dir("/opt/AI-modells/CFA4")
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|e| e == "basalt"))
+                // later parts of a pack are checked with its first one
+                .filter(|p| {
+                    p.file_stem()
+                        .and_then(|s| s.to_str())
+                        .is_some_and(|s| !s.rsplit_once('-').is_some_and(|(_, n)| n.len() == 2 && n != "01" && n.parse::<u8>().is_ok()))
+                })
+                .collect(),
+        };
+        for path in found {
+            println!("real pack {}: {} file(s)", path.display(), check_pack(&path).unwrap());
         }
     }
 }

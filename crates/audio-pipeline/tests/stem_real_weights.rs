@@ -2,10 +2,14 @@
 //! into a throw-away store, run one job each. Nothing is downloaded: it reads the files the user
 //! has downloaded, and running it is the user's decision (the weights are MIT).
 //!
-//! Skipped unless these are set (absolute paths):
-//! `CFA4_STEM_WEIGHTS` (the folder of the `.pt` files), `CFA4_PYTORCH_PYTHON` (`<venv>/bin/python`
-//! of `workers/pytorch`), `CFA4_CONVERT_LAUNCHER` (`cfa4-convert-launch`), `CFA4_STEM_WORK`
-//! (a folder with 15 GB free). `CFA4_STEM_DEVICE` defaults to `cuda:0`.
+//! Test models live in one place on the reference machine (owner decision 2027-01-02):
+//! `/opt/AI-modells/CFA4`, and only model files go there. The weights are read from its
+//! `stem-fission` folder (`CFA4_STEM_WEIGHTS` overrides). Everything the run writes (15 GB free,
+//! removed per model) goes under the cargo target folder (`CFA4_STEM_WORK` overrides).
+//!
+//! Skipped unless the weights folder is there and these are set (absolute paths):
+//! `CFA4_PYTORCH_PYTHON` (`<venv>/bin/python` of `workers/pytorch`) and `CFA4_CONVERT_LAUNCHER`
+//! (`cfa4-convert-launch`). `CFA4_STEM_DEVICE` defaults to `cuda:0`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,6 +26,8 @@ use cfa4_audio_pipeline::{
 use cfa4_audiocpp_adapter::HardwareSnapshot;
 
 const GIB: u64 = 1024 * 1024 * 1024;
+/// Where test models are kept; only model files go there.
+const MODELS_HOME: &str = "/opt/AI-modells/CFA4";
 /// The reference machine's compute card (RTX A4000).
 const HARDWARE: HardwareSnapshot = HardwareSnapshot { ram_bytes: 64 * GIB, vram_bytes: Some(16 * GIB) };
 const MODELS: [StemModel; 3] = [StemModel::V1Small, StemModel::V1Large, StemModel::DereverbV1Large];
@@ -85,10 +91,10 @@ fn the_requests_of_the_real_run_are_valid() {
 #[test]
 fn the_downloaded_weights_convert_install_and_run() {
     let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
-    let (Some(weights), Some(python), Some(launcher), Some(work)) =
-        (var("CFA4_STEM_WEIGHTS"), var("CFA4_PYTORCH_PYTHON"), var("CFA4_CONVERT_LAUNCHER"), var("CFA4_STEM_WORK"))
-    else {
-        eprintln!("skipped: the real weights are not given");
+    let weights = var("CFA4_STEM_WEIGHTS").unwrap_or_else(|| Path::new(MODELS_HOME).join("stem-fission"));
+    let work = var("CFA4_STEM_WORK").unwrap_or_else(|| Path::new(env!("CARGO_TARGET_TMPDIR")).join("stem-real-weights"));
+    let (true, Some(python), Some(launcher)) = (weights.is_dir(), var("CFA4_PYTORCH_PYTHON"), var("CFA4_CONVERT_LAUNCHER")) else {
+        eprintln!("skipped: no weights in {} or the environment is not given", weights.display());
         return;
     };
     let device = std::env::var("CFA4_STEM_DEVICE").unwrap_or_else(|_| "cuda:0".into());

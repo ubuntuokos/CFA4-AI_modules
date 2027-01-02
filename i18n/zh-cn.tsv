@@ -5532,3 +5532,23 @@ skills.install	Removed the skill {name} from {target}.	已从 {target} 删除技
 	Model deleted.	模型已删除。
 	Permissions that will be withdrawn: {modules}	将撤销的权限：{modules}
 	Capability choices that will be cleared: {capabilities}	将清除的功能选择：{capabilities}
+	Review Skill	审阅技能
+	Show Skill Files	显示技能文件
+	Caution	注意
+	Next step: press Review.	下一步：按“审阅”。
+	Next step: press Evaluate gate.	下一步：按“评估质量门禁”。
+	Next step: a review is needed, press Review.	下一步：需要审阅，按“审阅”。
+	Next step: press Activate.	下一步：按“启用”。
+	The skill is active.	该技能已启用。
+	Next step: press Release.	下一步：按“解除隔离”。
+	The gate blocked this skill.	门禁已阻止此技能。
+	The current rules do not allow activating a blocked skill.	当前规则不允许启用被阻止的技能。
+	The origin of the skill is unknown	该技能来源未知
+	High severity finding	高严重性发现
+	Review skill	审阅技能
+	(not a text file)	（不是文本文件）
+	(cut: the file is longer than shown)	（已截断：文件比显示的更长）
+	Choose a verdict	选择结论
+	Note (required)	备注（必填）
+	Review…	审阅…
+	Where does it come from? (optional)	它来自哪里？（可选）

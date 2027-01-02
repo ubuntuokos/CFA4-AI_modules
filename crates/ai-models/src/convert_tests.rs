@@ -66,6 +66,20 @@ fn any_difference_is_no_result() {
     }
 }
 
+#[test]
+fn a_converter_that_dies_says_how() {
+    let dir = tmp("dies");
+    let (source, work, launcher) = (dir.join("m.pt"), dir.join("work"), dir.join("launch"));
+    fs::write(&source, b"pickle").unwrap();
+    fs::create_dir_all(&work).unwrap();
+    fs::write(&launcher, "#!/bin/sh\nhead -c 100000 /dev/zero | tr '\\0' x >&2\necho ' last words' >&2\nexit 3\n").unwrap();
+    fs::set_permissions(&launcher, fs::Permissions::from_mode(0o755)).unwrap();
+    let converter = Converter { launcher, python: PathBuf::from("/venv/bin/python"), timeout: Duration::from_secs(20) };
+    let said = converter.convert(&source, &work).unwrap_err().to_string();
+    assert!(said.contains("exit status: 3") && said.contains("last words"), "{said}");
+    assert!(said.len() < 3000, "only the end is kept");
+}
+
 /// The real chain (sandbox, pinned torch), when the environment is there:
 /// `CFA4_CONVERT_LAUNCHER`, `CFA4_CONVERT_PYTHON`, `CFA4_CONVERT_SAMPLE` (a clean pickle file).
 #[test]

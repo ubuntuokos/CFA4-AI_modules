@@ -37,6 +37,7 @@ pub mod run;
 pub mod scan;
 pub mod snapshot;
 pub mod state;
+pub mod validation;
 pub mod workplan;
 
 pub use capability::{CAPABILITY_MAP, canonical_capability_id, is_mapped_capability};
@@ -49,7 +50,7 @@ pub use digest::{digest_of, idempotency_key, sha256_hex, verify_digest};
 pub use director::{
     CompletionEvent, DOMAIN_CREATIVE, DelegationClass, DirectorBlocker, DirectorIntent, DirectorPlanBundle, DirectorRunState, DirectorRuntime,
     DirectorSnapshots, DirectorSummary, DispatchReport, KNOWN_DOMAINS, OrchestrationDirector, ResumeOutcome, StepBinding, TARGET_CREATIVE_ENGINE,
-    TARGET_ENGINE_MANUAL,
+    TARGET_ENGINE_MANUAL, ValidationOutcome,
 };
 pub use error::WorkforceError;
 pub use event::{EVENT_SCHEMA_ID, EVENT_VERSION, TraceRecord, WorkforceEventEnvelope};
@@ -73,6 +74,10 @@ pub use snapshot::{
     SkillProjection, SkillState, SoftMetrics,
 };
 pub use state::{SubtaskState, WaitReason, WorkPlanInstance, WorkPlanState, WorkPlanStateKind};
+pub use validation::{
+    Assessment, CheckType, Executor, ExecutorKind, MAX_CHECKS, MAX_REPORT_BYTES, VALIDATION_SCHEMA, ValidatedOutput, ValidationCheck, ValidationReport,
+    ValidationVerdict,
+};
 pub use workplan::{
     ApprovalNeed, AssetRef, FrozenWorkPlan, NodeType, OutputContract, ResourceNeed, Subtask, WORKPLAN_KIND, WorkPlan, WorkPlanLimits, WorkPlanPolicy,
     WorkPlanRequest,
