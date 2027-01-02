@@ -7,10 +7,15 @@
 //! (`packaging/onnxruntime-version.env`, `CFA4_ONNXRUNTIME_LIB_SHA256`). The file is opened once, hashed
 //! through that handle and loaded through `/proc/self/fd/N` of the same handle, so the checked file is
 //! the loaded file (no check-then-use gap on the path).
+//!
+//! ONNX Runtime looks for its provider libraries (CUDA, TensorRT) next to the path it was loaded from, so
+//! the pinned GPU package cannot be loaded that way: its library and providers are copied into the user's
+//! private cache, checked there and loaded by path ([`crate::gpu_package`], MR-29 a).
 
 use std::os::fd::AsRawFd;
 use std::sync::OnceLock;
 
+use crate::gpu_package;
 use crate::library::open_checked;
 
 use ort::environment::Environment;
@@ -26,14 +31,21 @@ fn init() -> Result<&'static Environment, String> {
         .get_or_init(|| {
             let path = std::env::var_os("ORT_DYLIB_PATH").ok_or("ORT_DYLIB_PATH is not set")?;
             let want = std::env::var("ORT_DYLIB_SHA256").map_err(|_| "ORT_DYLIB_SHA256 is not set (the pinned hash of the library)".to_string())?;
-            let lib = open_checked(std::path::Path::new(&path), &want, "ONNX Runtime library", "ORT_DYLIB_SHA256")?;
-            let handle = format!("/proc/self/fd/{}", lib.as_raw_fd());
-            let env = ort::init_from(handle).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string());
+            let path = std::path::Path::new(&path);
+            if let Some(package) = gpu_package::pinned().filter(|p| p.is_library(&want)) {
+                return load(&package.stage(path, &gpu_package::cache_root()?)?.to_string_lossy());
+            }
+            let lib = open_checked(path, &want, "ONNX Runtime library", "ORT_DYLIB_SHA256")?;
+            let env = load(&format!("/proc/self/fd/{}", lib.as_raw_fd()));
             drop(lib);
             env
         })
         .as_ref()
         .map_err(Clone::clone)
+}
+
+fn load(path: &str) -> Result<Environment, String> {
+    ort::init_from(path).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())
 }
 
 /// A loaded model on ONNX Runtime.

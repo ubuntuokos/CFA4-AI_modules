@@ -81,7 +81,8 @@ fn run() -> Result<(), String> {
     let hardware = cfa4_ai_service::hardware::system_provider();
     tokio_rt.spawn(cfa4_ai_service::database::record_at_start(hardware.clone()));
     // ONNX jobs: the existing database, the packaged worker and, if set, the ONNX Runtime library.
-    let worker_env = ["ORT_DYLIB_PATH", "ORT_DYLIB_SHA256"].iter().filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v))).collect();
+    let worker_env =
+        ["ORT_DYLIB_PATH", "ORT_DYLIB_SHA256", "HOME", "XDG_CACHE_HOME"].iter().filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v))).collect();
     let worker = PathBuf::from(arg(&args, "--onnx-worker").unwrap_or_else(|| ONNX_WORKER.to_owned()));
     let onnx = Arc::new(OnnxJobs::new(cfa4_store::StoreConfig::load().ok(), worker, worker_env));
     let service = Arc::new(Service { runtime, registry, accept_license: accept, hardware, rt: tokio_rt.handle().clone(), jobs: Default::default(), onnx });

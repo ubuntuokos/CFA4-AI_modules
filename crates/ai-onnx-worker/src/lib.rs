@@ -54,6 +54,8 @@ use sha2::{Digest, Sha256};
 use tract_onnx::prelude::*;
 
 mod files;
+#[cfg(feature = "onnxruntime")]
+mod gpu_package;
 #[cfg(any(feature = "onnxruntime", feature = "openvino"))]
 mod library;
 #[cfg(feature = "openvino")]
