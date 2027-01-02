@@ -673,6 +673,8 @@ pub struct Session {
     pub media_scan: Option<media_watch::MediaScan>,
     /// Camera AI Intelligence suggestions, approved records and the approval log (F8).
     pub camera_ai: camera_ai::CameraAiSession,
+    /// The central `cfa4-approval` ledger of the session; Camera AI decisions are recorded here.
+    pub approvals: cfa4_approval::ApprovalLedger,
     /// Set only while [`Session::execute_human`] runs a `human_only` command.
     human_gesture: bool,
 }
@@ -780,6 +782,7 @@ impl Session {
             media_stamps: Default::default(),
             media_scan: None,
             camera_ai: Default::default(),
+            approvals: cfa4_approval::ApprovalLedger::new(),
             human_gesture: false,
         }
     }

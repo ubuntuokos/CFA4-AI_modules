@@ -4,8 +4,10 @@ use std::path::Path;
 
 use cfa4_ai_model_registry::route::canonical_capability;
 use cfa4_ai_models::{LicenseText, Scope, Sha256Hex, StoreLocation, acceptance::Acceptance};
-use cfa4_camera_ai::{AnalyzeOptions, Capability, HumanGesture, Observation, Store, job_spec, suggest};
+use cfa4_approval::{Actor, ApprovalStatus};
+use cfa4_camera_ai::{AnalyzeOptions, Capability, HumanGesture, Observation, Store, Suggestion, job_spec, suggest};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::commands::{CommandSpec, always, bad, str_p};
 use crate::models::InstalledModel;
@@ -249,6 +251,69 @@ fn unix_now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs()).unwrap_or(0)
 }
 
+/// The prefix of every Camera AI artifact on the approval ledger.
+const LEDGER_PREFIX: &str = "camera-ai/";
+
+fn sha256_hex(data: &[u8]) -> String {
+    Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The ledger id of one suggestion. Camera, capability and caller id are hashed, so a long or
+/// reused suggestion id cannot break the ledger's limits or supersede another camera's approval.
+fn ledger_artifact(suggestion: &Suggestion) -> String {
+    let key = format!("{}\0{}\0{}", suggestion.camera_id, suggestion.capability, suggestion.id);
+    format!("{LEDGER_PREFIX}{}", sha256_hex(key.as_bytes()))
+}
+
+/// The newest version of an artifact on the ledger and its status.
+fn latest_version(s: &Session, artifact: &str) -> Option<(u32, ApprovalStatus)> {
+    (1..=u32::MAX).map_while(|v| s.approvals.status(artifact, v).map(|status| (v, status))).last()
+}
+
+fn ledger_entry(s: &Session, artifact: &str) -> Value {
+    match latest_version(s, artifact) {
+        Some((version, status)) => json!({"artifact": artifact, "version": version, "status": status.name()}),
+        None => Value::Null,
+    }
+}
+
+/// Registers the suggestion as a new version and sends it to review. An older version still waiting
+/// for a decision is closed, so only the content a person sees can be approved.
+fn submit_for_review(s: &mut Session, cmd: &str, suggestion: &Suggestion) -> Result<String> {
+    let artifact = ledger_artifact(suggestion);
+    let run = || Actor::Run("camera-ai".into());
+    let content = serde_json::to_vec(suggestion).map_err(|e| err(cmd, e))?;
+    let latest = latest_version(s, &artifact);
+    if let Some((version, ApprovalStatus::PendingReview)) = latest {
+        s.approvals.transition(&artifact, version, ApprovalStatus::Rejected, run(), false, false, "replaced by a new analysis").map_err(|e| err(cmd, e))?;
+    }
+    let version = latest.map_or(0, |(v, _)| v).checked_add(1).ok_or_else(|| bad(cmd, "no more versions"))?;
+    s.approvals.register(&artifact, version, &sha256_hex(&content)).map_err(|e| err(cmd, e))?;
+    s.approvals.transition(&artifact, version, ApprovalStatus::PendingReview, run(), false, false, "camera AI suggestion").map_err(|e| err(cmd, e))?;
+    Ok(artifact)
+}
+
+/// A person's decision: the central ledger first, then the suggestion store.
+fn decide(s: &mut Session, cmd: &str, p: &Value, to: ApprovalStatus) -> Result<Value> {
+    if !s.human_gesture {
+        return Err(EngineError::HumanOnly(cmd.into()));
+    }
+    let id = str_p(p, "suggestionId").ok_or_else(|| bad(cmd, "missing `suggestionId`"))?;
+    let utc_ms = p.get("utcMs").and_then(Value::as_i64).unwrap_or(0);
+    let pending = s.camera_ai.pending().iter().find(|x| x.id == id).ok_or_else(|| bad(cmd, format!("suggestion `{id}` was not found")))?;
+    let approve = to == ApprovalStatus::Approved;
+    // Checked before the ledger changes, so the ledger and the store cannot disagree.
+    if approve && s.camera_ai.approved().iter().any(|a| a.camera_id == pending.camera_id && a.capability == pending.capability) {
+        return Err(bad(cmd, cfa4_camera_ai::CameraAiError::ApprovedLocked.to_string()));
+    }
+    let artifact = ledger_artifact(pending);
+    let (version, _) = latest_version(s, &artifact).ok_or_else(|| bad(cmd, format!("suggestion `{id}` is not on the approval ledger")))?;
+    s.approvals.transition(&artifact, version, to, Actor::User("person".into()), false, false, "camera AI decision").map_err(|e| err(cmd, e))?;
+    let gesture = HumanGesture::from_engine();
+    let suggestion = if approve { s.camera_ai.approve(gesture, id, utc_ms) } else { s.camera_ai.reject(gesture, id, utc_ms) }.map_err(|e| err(cmd, e))?;
+    Ok(json!({ "suggestion": suggestion, "log": s.camera_ai.log(), "ledger": ledger_entry(s, &artifact) }))
+}
+
 fn analyze(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "cameraAi.analyze";
     let cap_id = str_p(p, "capability").ok_or_else(|| bad(C, "missing `capability`"))?;
@@ -259,8 +324,19 @@ fn analyze(s: &mut Session, p: &Value) -> Result<Value> {
     let suggestion = suggest(cap, &obs, &opts, id).map_err(|e| err(C, e))?;
     let task = cfa4_ai_jobs::AiJobSpec::make_task_id("ai-job", "0190a000-0000-7000-8000-000000000001", 1).map_err(|e| err(C, e))?;
     let spec = job_spec(cap, &task, &opts).map_err(|e| err(C, e))?;
+    let replaced = s.camera_ai.pending().iter().find(|x| x.id == suggestion.id).map(ledger_artifact);
     s.camera_ai.insert_pending(suggestion.clone()).map_err(|e| err(C, e))?;
+    // The store keeps one pending suggestion per id: close the ledger entry it dropped.
+    if let Some(old) = replaced.filter(|old| *old != ledger_artifact(&suggestion))
+        && let Some((version, ApprovalStatus::PendingReview)) = latest_version(s, &old)
+    {
+        s.approvals
+            .transition(&old, version, ApprovalStatus::Rejected, Actor::Run("camera-ai".into()), false, false, "replaced by a new analysis")
+            .map_err(|e| err(C, e))?;
+    }
+    let artifact = submit_for_review(s, C, &suggestion)?;
     Ok(json!({
+        "ledger": ledger_entry(s, &artifact),
         "suggestion": suggestion,
         "job": spec,
         "approvedUnchanged": true
@@ -287,29 +363,16 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 fn approval_log(s: &mut Session, _: &Value) -> Result<Value> {
-    Ok(json!({ "entries": s.camera_ai.log(), "audit": s.camera_ai.audit_events() }))
+    let ledger: Vec<_> = s.approvals.log().iter().filter(|r| r.artifact.starts_with(LEDGER_PREFIX)).collect();
+    Ok(json!({ "entries": s.camera_ai.log(), "audit": s.camera_ai.audit_events(), "ledger": ledger }))
 }
 
 fn approve(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "cameraAi.approve";
-    if !s.human_gesture {
-        return Err(EngineError::HumanOnly(C.into()));
-    }
-    let id = str_p(p, "suggestionId").ok_or_else(|| bad(C, "missing `suggestionId`"))?;
-    let utc_ms = p.get("utcMs").and_then(Value::as_i64).unwrap_or(0);
-    let suggestion = s.camera_ai.approve(HumanGesture::from_engine(), id, utc_ms).map_err(|e| err(C, e))?;
-    Ok(json!({ "suggestion": suggestion, "log": s.camera_ai.log() }))
+    decide(s, "cameraAi.approve", p, ApprovalStatus::Approved)
 }
 
 fn reject(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "cameraAi.reject";
-    if !s.human_gesture {
-        return Err(EngineError::HumanOnly(C.into()));
-    }
-    let id = str_p(p, "suggestionId").ok_or_else(|| bad(C, "missing `suggestionId`"))?;
-    let utc_ms = p.get("utcMs").and_then(Value::as_i64).unwrap_or(0);
-    let suggestion = s.camera_ai.reject(HumanGesture::from_engine(), id, utc_ms).map_err(|e| err(C, e))?;
-    Ok(json!({ "suggestion": suggestion, "log": s.camera_ai.log() }))
+    decide(s, "cameraAi.reject", p, ApprovalStatus::Rejected)
 }
 
 fn overwrite_attempt(s: &mut Session, p: &Value) -> Result<Value> {
@@ -554,6 +617,33 @@ mod tests {
         let err = unaccepted.execute("cameraAi.analyze", claim("c2")).unwrap_err();
         assert!(err.to_string().contains("NeedsAcceptance"), "{err}");
         assert!(unaccepted.camera_ai.pending().is_empty());
+    }
+
+    #[test]
+    fn decisions_go_through_the_central_approval_ledger() {
+        let analyze = |s: &mut Session, id: &str| {
+            s.execute("cameraAi.analyze", json!({"capability": "camera.motion", "observation": observation(), "suggestionId": id, "aiEnabled": false})).unwrap()
+        };
+        let mut s = Session::default();
+        assert_eq!(analyze(&mut s, "a")["ledger"]["status"], json!("PENDING_REVIEW"));
+        // The same id again: the older version is closed and a new one waits.
+        let again = analyze(&mut s, "a");
+        assert_eq!(again["ledger"]["version"], json!(2));
+        let artifact = again["ledger"]["artifact"].as_str().unwrap().to_owned();
+        assert_eq!(s.approvals.status(&artifact, 1), Some(ApprovalStatus::Rejected));
+        analyze(&mut s, "b");
+        let refused = s.execute("cameraAi.approve", json!({"suggestionId": "a"})).unwrap_err();
+        assert!(matches!(refused, EngineError::HumanOnly(_)));
+        assert_eq!(s.approvals.status(&artifact, 2), Some(ApprovalStatus::PendingReview));
+        let approved = s.execute_human("cameraAi.approve", json!({"suggestionId": "a", "utcMs": 10})).unwrap();
+        assert_eq!(approved["ledger"]["status"], json!("APPROVED"));
+        // The second suggestion of a locked camera stays pending in both places, and can be rejected.
+        assert!(s.execute_human("cameraAi.approve", json!({"suggestionId": "b"})).is_err());
+        assert_eq!(s.camera_ai.pending().len(), 1);
+        let rejected = s.execute_human("cameraAi.reject", json!({"suggestionId": "b", "utcMs": 11})).unwrap();
+        assert_eq!(rejected["ledger"]["status"], json!("REJECTED"));
+        let log = s.execute("cameraAi.approvalLog", json!({})).unwrap();
+        assert!(log["ledger"].as_array().is_some_and(|l| l.iter().any(|r| r["to"] == json!("APPROVED"))));
     }
 
     #[test]
