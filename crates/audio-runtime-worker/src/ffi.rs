@@ -59,6 +59,12 @@ pub type FnRequestSetAudio = unsafe extern "C" fn(*mut audiocpp_request, *const 
 pub type FnResultFree = unsafe extern "C" fn(*mut audiocpp_result);
 pub type FnResultAudio = unsafe extern "C" fn(*const audiocpp_result, *mut *const f32, *mut usize, *mut c_int, *mut c_int) -> c_int;
 pub type FnResultText = unsafe extern "C" fn(*const audiocpp_result, *mut *const c_char, *mut *const c_char) -> c_int;
+pub type FnRequestSetTextLanguage = unsafe extern "C" fn(*mut audiocpp_request, *const c_char) -> c_int;
+pub type FnResultCount = unsafe extern "C" fn(*const audiocpp_result) -> usize;
+pub type FnResultSegment = unsafe extern "C" fn(*const audiocpp_result, usize, *mut i64, *mut i64, *mut f32, *mut *const c_char) -> c_int;
+pub type FnResultSpeakerTurn =
+    unsafe extern "C" fn(*const audiocpp_result, usize, *mut i64, *mut i64, *mut *const c_char, *mut f32, *mut *const c_char) -> c_int;
+pub type FnResultWord = unsafe extern "C" fn(*const audiocpp_result, usize, *mut *const c_char, *mut i64, *mut i64, *mut f32) -> c_int;
 
 /// Packed ABI: `(major << 16) | (minor << 8) | patch`.
 pub fn abi_major(packed: u32) -> u32 {
