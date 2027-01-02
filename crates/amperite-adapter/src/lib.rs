@@ -5,6 +5,9 @@
 //! generic [`BackendSupervisor`] and talks to it on `127.0.0.1` with a private API key.
 
 mod http;
+mod runtime;
+
+pub use runtime::{AmperiteRuntime, PROVIDER_ID};
 
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
@@ -178,7 +181,7 @@ impl Amperite {
         self.check_alive()?;
         let body = body.map(|b| b.to_string().into_bytes());
         let bearer = key.then(|| self.token.expose());
-        let response = match http::request(self.port, method, path, bearer, body.as_deref(), timeout, cancel) {
+        let response = match http::request(self.port, method, path, bearer, body.as_deref(), timeout, &|| cancel.load(Ordering::SeqCst)) {
             // a crash during the request is reported as such
             Err(e @ (AmperiteError::Transport(_) | AmperiteError::Protocol(_))) => {
                 self.backend.wait_for_exit(Duration::from_millis(200))?.map_or(Err(e), |s| Err(AmperiteError::Exited(s)))?
@@ -204,6 +207,11 @@ impl Amperite {
     /// `POST` of a JSON body to an authenticated endpoint such as `/v1/load`.
     pub fn post(&mut self, path: &str, body: &Value, timeout: Duration, cancel: &AtomicBool) -> Result<Value, AmperiteError> {
         self.json("POST", path, Some(body), true, timeout, cancel)
+    }
+
+    /// Port and API key, for requests that must not hold `&mut self` while they run.
+    fn endpoint(&self) -> (u16, String) {
+        (self.port, self.token.expose().to_string())
     }
 
     /// The loopback port of this session.

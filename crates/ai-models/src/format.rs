@@ -15,6 +15,8 @@ pub enum ModelFormat {
     Gguf,
     /// whisper.cpp / ggml weights (`ggml`, `lmgg`, `ggjt`, `fmgg` magic).
     Ggml,
+    /// Amperite/Basalt pack (`BASALTMF` magic); served by the external Amperite service only.
+    Basalt,
     /// Pickle stream or the ZIP container of `torch.save`: can run code on load.
     Pickle,
     /// Keras HDF5.
@@ -31,7 +33,7 @@ impl ModelFormat {
 
     /// Formats CFA4 checks structurally itself instead of with modelscan.
     pub fn structural_check(self) -> bool {
-        matches!(self, Self::Onnx | Self::Safetensors | Self::Gguf | Self::Ggml)
+        matches!(self, Self::Onnx | Self::Safetensors | Self::Gguf | Self::Ggml | Self::Basalt)
     }
 
     /// Detects the format from the first bytes (at least 16 are useful) and the file extension.
@@ -44,6 +46,10 @@ impl ModelFormat {
         }
         if header.starts_with(b"ggml") || header.starts_with(b"lmgg") || header.starts_with(b"ggjt") || header.starts_with(b"fmgg") {
             return Self::Ggml;
+        }
+        // The magic and the name must agree; the file is never renamed.
+        if header.starts_with(b"BASALTMF") && extension.is_some_and(|e| e.eq_ignore_ascii_case("basalt")) {
+            return Self::Basalt;
         }
         if header.starts_with(b"\x89HDF\r\n\x1a\n") {
             return Self::Hdf5;
@@ -89,6 +95,13 @@ mod tests {
         assert_eq!(ModelFormat::detect(&safetensors(), Some("bin")), ModelFormat::Safetensors);
         assert_eq!(ModelFormat::detect(&[0x08, 0x07, 0x12], Some("onnx")), ModelFormat::Onnx);
         assert_eq!(ModelFormat::detect(b"\x89HDF\r\n\x1a\n..", None), ModelFormat::Hdf5);
+    }
+
+    #[test]
+    fn basalt_needs_the_magic_and_the_name() {
+        assert_eq!(ModelFormat::detect(b"BASALTMF\x02\0\0\0", Some("basalt")), ModelFormat::Basalt);
+        assert_eq!(ModelFormat::detect(b"BASALTMF\x02\0\0\0", Some("bin")), ModelFormat::Unknown);
+        assert_eq!(ModelFormat::detect(b"BASALT", Some("basalt")), ModelFormat::Unknown);
     }
 
     #[test]

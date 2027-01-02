@@ -44,6 +44,7 @@ pub fn classify(path: &str) -> Disposition {
         "safetensors" => FileKind::Weights(ModelFormat::Safetensors),
         "gguf" => FileKind::Weights(ModelFormat::Gguf),
         "onnx" => FileKind::Weights(ModelFormat::Onnx),
+        "basalt" => FileKind::Weights(ModelFormat::Basalt),
         "json" | "txt" | "model" | "jinja" | "md" | "spm" => FileKind::Data,
         "py" | "pyc" | "so" | "ipynb" => return Disposition::LeftOut(LeftOut::Code),
         "zip" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "zst" | "7z" => return Disposition::LeftOut(LeftOut::Archive),

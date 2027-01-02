@@ -10,9 +10,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use cfa4_amperite_adapter::{Amperite, AmperiteConfig, AmperiteError};
+use async_trait::async_trait;
+use cfa4_ai_runtime_api::*;
+use cfa4_amperite_adapter::{Amperite, AmperiteConfig, AmperiteError, AmperiteRuntime};
 use cfa4_runtime_supervisor::SupervisorError;
 use serde_json::json;
+use tokio_util::sync::CancellationToken;
 
 static SERIAL: Mutex<()> = Mutex::new(());
 
@@ -52,11 +55,43 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get('Authorization') != 'Bearer ' + key or self.headers['Content-Type'] != 'application/json':
             return self.reply(401, {})
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        if self.path == '/v1/chat/completions':
+            return self.chat(body)
         if self.path == '/v1/slow':
             time.sleep(30)
         if self.path == '/v1/crash':
             os._exit(3)
         self.reply(200, body)
+    def chat(self, body):
+        assert body['reasoning_effort'] == 'none'
+        prompt = body['messages'][0]['content']
+        if not body['stream']:
+            if prompt == 'die':
+                os._exit(3)
+            return self.reply(200, {'choices': [{'message': {'content': 'hello'}, 'finish_reason': 'stop'}], 'usage': {'prompt_tokens': 3, 'completion_tokens': 1}})
+        # as the real service: no length, the body ends with the connection
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.end_headers()
+        def event(v):
+            self.wfile.write(('data: ' + json.dumps(v) + '\n\n').encode())
+            self.wfile.flush()
+        try:
+            self.wfile.write(b': keep-alive\n\n')
+            event({'choices': [{'delta': {'role': 'assistant', 'content': ''}}]})
+            event({'choices': [{'delta': {'reasoning_content': 'hm'}}]})
+            event({'choices': [{'delta': {'content': 'hel'}}]})
+            while prompt == 'endless':
+                time.sleep(0.02)
+                event({'choices': [{'delta': {'content': 'x'}}]})
+            if prompt == 'cut':
+                return
+            event({'choices': [{'delta': {'content': 'lo'}}]})
+            event({'choices': [{'delta': {}, 'finish_reason': 'length'}]})
+            event({'choices': [], 'usage': {'prompt_tokens': 3, 'completion_tokens': 2}})
+            self.wfile.write(b'data: [DONE]\n\n')
+        except OSError:
+            open(os.path.join(os.environ['HOME'], 'aborted'), 'w').write('y')
     def log_message(self, *a):
         pass
 server = ThreadingHTTPServer(('127.0.0.1', int(args['--port'])), H)
@@ -167,5 +202,153 @@ fn cancel_and_a_missing_gpu_start_nothing() {
     config.gpu_ids.clear();
     assert!(Amperite::start(&config, &AtomicBool::new(false)).is_err());
     assert!(!config.data_dir.exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// One model file, ready to load.
+struct Registry(ModelManifest);
+
+#[async_trait]
+impl ModelRegistry for Registry {
+    async fn register_local(&self, m: ModelManifest) -> Result<ModelId, RuntimeError> {
+        Ok(m.id)
+    }
+    async fn inspect(&self, _: &ModelId) -> Result<ModelStatus, RuntimeError> {
+        Ok(ModelStatus { manifest: self.0.clone(), state: ModelState::Ready, estimate: None, resident_devices: Vec::new(), last_error: None })
+    }
+    async fn assess(&self, _: &ModelId, _: Option<DeviceId>) -> Result<ResourceEstimate, RuntimeError> {
+        Err(RuntimeError::RuntimeUnavailable)
+    }
+    async fn list(&self) -> Result<Vec<ModelStatus>, RuntimeError> {
+        Ok(Vec::new())
+    }
+    async fn unregister(&self, _: &ModelId) -> Result<(), RuntimeError> {
+        Ok(())
+    }
+}
+
+fn runtime(name: &str, mode: &str) -> (PathBuf, AmperiteRuntime) {
+    let (root, config) = setup(name, mode);
+    let manifest = ModelManifest {
+        id: "m".into(),
+        display_name: "m".into(),
+        local_path: config.model.clone(),
+        format: "basalt".into(),
+        file_size_bytes: 1,
+        sha256: None,
+        source_uri: None,
+        model_license: None,
+        accepted_license: true,
+        user_installed: true,
+        runtime_compatibility: Vec::new(),
+        task_capabilities: Vec::new(),
+    };
+    (root, AmperiteRuntime::new(config, "test".into(), Arc::new(Registry(manifest))))
+}
+
+fn runtime_config() -> RuntimeConfig {
+    RuntimeConfig {
+        enabled: true,
+        allowed_backends: vec![BackendKind::Cuda],
+        default_device: None,
+        max_parallel_jobs: 1,
+        max_resident_models: 1,
+        memory_reserve_percent: 10,
+        allow_cpu_fallback: false,
+        local_only: true,
+        startup_timeout: LONG,
+        shutdown_timeout: LONG,
+    }
+}
+
+fn request(job: &str, prompt: &str) -> InferenceRequest {
+    InferenceRequest {
+        job_id: job.into(),
+        model_id: "m".into(),
+        task: InferenceTask::ChatCompletion,
+        input: InferenceInput::Text { prompt: prompt.into() },
+        options: InferenceOptions {
+            max_output_tokens: Some(8),
+            temperature: None,
+            top_p: None,
+            seed: None,
+            stop_sequences: Vec::new(),
+            stream: false,
+            structured_output_schema: None,
+        },
+        device_preference: DevicePreference::Auto,
+        resource_policy: ResourcePolicy::Interactive,
+        deadline_ms: None,
+        trace_id: "t".into(),
+    }
+}
+
+fn run<F: std::future::Future>(future: F) -> F::Output {
+    tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap().block_on(future)
+}
+
+#[test]
+fn the_runtime_loads_answers_streams_and_unloads() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let (root, runtime) = runtime("rt", "ok");
+    run(async {
+        let id: ModelId = "m".into();
+        let no = CancellationToken::new;
+        assert!(matches!(runtime.load_model(&id, None, no()).await, Err(RuntimeError::RuntimeUnavailable)));
+        runtime.start(runtime_config()).await.unwrap();
+        assert!(matches!(runtime.submit(request("j", "hi"), no()).await, Err(RuntimeError::InvalidRequest(_))));
+        assert_eq!(runtime.load_model(&id, None, no()).await.unwrap().state, ModelState::Resident);
+        assert!(runtime.load_model(&id, None, no()).await.is_err());
+
+        let reply = runtime.submit(request("j", "hi"), no()).await.unwrap();
+        assert!(matches!(&reply.output, InferenceOutput::Text { content } if content == "hello"));
+        assert_eq!(reply.usage.unwrap().output_tokens, Some(1));
+
+        let stream = runtime.submit_stream(request("s", "hi"), no()).await.unwrap();
+        let all = collect_stream("s".into(), stream, 1024).await.unwrap();
+        assert!(matches!(&all.output, InferenceOutput::Text { content } if content == "hello"));
+        assert_eq!((all.finish_reason, all.usage.unwrap().output_tokens), (FinishReason::LengthLimit, Some(2)));
+
+        let stream = runtime.submit_stream(request("cut", "cut"), no()).await.unwrap();
+        assert!(collect_stream("cut".into(), stream, 1024).await.is_err());
+
+        // the consumer does not read: the full channel must not block the cancel
+        let stream = runtime.submit_stream(request("e", "endless"), no()).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        runtime.cancel_job(&"e".into()).await.unwrap();
+        assert!(matches!(collect_stream("e".into(), stream, 1 << 20).await, Err(RuntimeError::Cancelled)));
+        assert!(runtime.cancel_job(&"e".into()).await.is_err());
+        assert_eq!(runtime.health().await.unwrap().resident_models, 1);
+        // the connection was closed, which is what stops the real generation
+        tokio::time::sleep(Duration::from_millis(300)).await;
+
+        runtime.unload_model(&id).await.unwrap();
+        assert_eq!(runtime.health().await.unwrap().resident_models, 0);
+        runtime.load_model(&id, None, no()).await.unwrap();
+        assert!(matches!(runtime.submit(request("d", "die"), no()).await, Err(RuntimeError::EngineCrashed(_))));
+        assert!(matches!(runtime.health().await.unwrap().state, RuntimeState::Failed { .. }));
+        runtime.shutdown().await.unwrap();
+    });
+    assert_eq!(read(&root.join("data/aborted")), "y");
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_load_can_be_cancelled() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let (root, runtime) = runtime("rt-cancel", "never-loaded");
+    run(async {
+        runtime.start(runtime_config()).await.unwrap();
+        let cancel = CancellationToken::new();
+        let setter = cancel.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(500));
+            setter.cancel();
+        });
+        let begun = Instant::now();
+        assert!(matches!(runtime.load_model(&"m".into(), None, cancel).await, Err(RuntimeError::Cancelled)));
+        assert!(begun.elapsed() < Duration::from_secs(8));
+        assert_eq!(runtime.health().await.unwrap().resident_models, 0);
+    });
     let _ = fs::remove_dir_all(root);
 }

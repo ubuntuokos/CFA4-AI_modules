@@ -128,6 +128,7 @@ fn record_of(m: &ModelManifest) -> Result<ModelRecord, RuntimeError> {
     let format = match m.format.to_ascii_lowercase().as_str() {
         "gguf" => ModelFormat::Gguf,
         "ggml" => ModelFormat::Ggml,
+        "basalt" => ModelFormat::Basalt,
         "onnx" => ModelFormat::Onnx,
         "safetensors" => ModelFormat::Safetensors,
         other => return Err(RuntimeError::InvalidRequest(format!("model format not supported: {other}"))),
