@@ -1,5 +1,6 @@
 //! End to end with a real voice; skipped unless `CFA4_PIPER_MODELS_DIR` (holding
 //! `hu_HU-anna-medium.onnx` + `.onnx.json`) and `ORT_DYLIB_PATH` are set. Needs `espeak-ng`.
+//! Without the variable the voices are looked for in `/opt/AI-modells/CFA4/piper/`.
 #![cfg(feature = "ort")]
 
 use std::io::Cursor;
@@ -118,9 +119,18 @@ fn telugu_text_to_audio() {
     synthesize("te-in-padmavathi-medium", r#"{"text":"డిసెంబర్ 5న 14:30కు ధర 3 యూరో, అంటే 25%."}"#, 2.0);
 }
 
+/// The shared test-model folder (AGENTS.md R9.1), if it holds this voice (`hu-hu-anna-medium` is
+/// `hu_HU-anna-medium.onnx`).
+fn shared_dir_with(voice: &str) -> Option<PathBuf> {
+    let dir = PathBuf::from("/opt/AI-modells/CFA4/piper");
+    let wanted = format!("{voice}.onnx");
+    let found = std::fs::read_dir(&dir).ok()?.flatten().any(|f| f.file_name().to_string_lossy().to_lowercase().replace('_', "-") == wanted);
+    found.then_some(dir)
+}
+
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
-    let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from) else {
-        eprintln!("CFA4_PIPER_MODELS_DIR not set, skipping");
+    let Some(models) = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from).or_else(|| shared_dir_with(voice)) else {
+        eprintln!("CFA4_PIPER_MODELS_DIR not set and {voice} not in /opt/AI-modells/CFA4/piper, skipping");
         return;
     };
     let dir = tempfile::tempdir().unwrap();

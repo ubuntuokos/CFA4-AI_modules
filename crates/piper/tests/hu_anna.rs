@@ -1,6 +1,7 @@
 //! End-to-end check with a real voice; skipped unless the user-installed files are given:
 //! `CFA4_PIPER_MODEL=/path/hu_HU-anna-medium.onnx` (+ `.onnx.json` next to it) and
-//! `ORT_DYLIB_PATH=/path/libonnxruntime.so`. Needs the `ort` feature and `espeak-ng`.
+//! `ORT_DYLIB_PATH=/path/libonnxruntime.so`. Without `CFA4_PIPER_MODEL` the voice is looked for in
+//! `/opt/AI-modells/CFA4/piper/`. Needs the `ort` feature and `espeak-ng`.
 #![cfg(feature = "ort")]
 
 use cfa4_piper::{VoiceConfig, ort_runner::OrtVoice, phonemes_to_ids};
@@ -9,8 +10,9 @@ use std::time::Instant;
 
 #[test]
 fn synthesizes_hungarian() {
-    let Some(model) = std::env::var_os("CFA4_PIPER_MODEL").map(PathBuf::from) else {
-        eprintln!("CFA4_PIPER_MODEL not set, skipping");
+    let shared = PathBuf::from("/opt/AI-modells/CFA4/piper/hu_HU-anna-medium.onnx"); // AGENTS.md R9.1
+    let Some(model) = std::env::var_os("CFA4_PIPER_MODEL").map(PathBuf::from).or_else(|| shared.is_file().then_some(shared)) else {
+        eprintln!("CFA4_PIPER_MODEL not set and no voice in /opt/AI-modells/CFA4/piper, skipping");
         return;
     };
     let json_path = PathBuf::from(format!("{}.json", model.display()));

@@ -18,6 +18,7 @@ fn repo() -> PathBuf {
 fn model_dir(id: &str) -> Option<PathBuf> {
     let m = models::find(id)?;
     let mut roots: Vec<PathBuf> = std::env::var_os("CFA4_MODELS_DIR").map(PathBuf::from).into_iter().collect();
+    roots.push(PathBuf::from("/opt/AI-modells/CFA4")); // shared test-model folder, AGENTS.md R9.1
     roots.push(repo().join("target/models"));
     // worktrees: the main checkout's target
     if let Ok(main) = std::fs::canonicalize(repo())

@@ -140,3 +140,6 @@ Ez a szabály a CFA4 tervezési folyamatának kötelező része: **minden felhas
 ## Repó-specifikus kiegészítés (R0.7; tulajdonosi döntés, 2026-12-08, CFA4-DEV-RULES-SYNC-001 FINAL 1.1)
 
 - **R5.12** paritástesztje (`human_only`) csak a CFA4-editorban fut; itt a szabály kézi. [kézi]
+- **R9.1** (tulajdonosi döntés, 2027-01-02) Teszthez, méréshez vagy kipróbáláshoz szükséges MI-modell a tulajdonos gépén kizárólag a `/opt/AI-modells/CFA4/<modell-azonosító>/` mappába tölthető le. Letöltés előtt megnézed, nincs-e már ott. A letöltő eszközök gyorsítótára is ide mutat: `HF_HOME=/opt/AI-modells/CFA4/hf`, `TORCH_HOME=/opt/AI-modells/CFA4/torch`, `OLLAMA_MODELS=/opt/AI-modells/CFA4/ollama`. [kézi]
+  - Ez NEM jelenti, hogy `~/models`, `~/.cache`, `target/models`, `/tmp` vagy más hely megengedett új letöltésre.
+  - Ez NEM jelenti, hogy a program magától letölthet modellt, vagy hogy ez az útvonal a felhasználói programba beégethető: csak a tesztek és a fejlesztői eszközök használják.
