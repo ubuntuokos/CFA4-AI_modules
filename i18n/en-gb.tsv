@@ -221,3 +221,8 @@
 
 # AS-02 versions
 	Three-Way Color Corrector	Three-Way Colour Corrector
+	Delete model…	Delete model…
+	Delete the model {model}? Files that other models use stay.	Delete the model {model}? Files that other models use stay.
+	Model deleted.	Model deleted.
+	Permissions that will be withdrawn: {modules}	Permissions that will be withdrawn: {modules}
+	Capability choices that will be cleared: {capabilities}	Capability choices that will be cleared: {capabilities}

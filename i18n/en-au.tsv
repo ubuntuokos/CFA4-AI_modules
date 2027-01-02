@@ -8,3 +8,8 @@
 # or copied; add entries the same way.
 
 # AS-02 versions
+	Delete model…	Delete model…
+	Delete the model {model}? Files that other models use stay.	Delete the model {model}? Files that other models use stay.
+	Model deleted.	Model deleted.
+	Permissions that will be withdrawn: {modules}	Permissions that will be withdrawn: {modules}
+	Capability choices that will be cleared: {capabilities}	Capability choices that will be cleared: {capabilities}

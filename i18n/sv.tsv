@@ -5527,3 +5527,8 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} borttagen fr
 	Not readable: {names}	Kan inte läsas: {names}
 	Data sheet…	Datablad…
 	No hard links here: a model of several files cannot be installed in this store.	Inga hårda länkar här: en modell med flera filer kan inte installeras i detta förråd.
+	Delete model…	Ta bort modell…
+	Delete the model {model}? Files that other models use stay.	Ta bort modellen {model}? Filer som andra modeller använder finns kvar.
+	Model deleted.	Modellen har tagits bort.
+	Permissions that will be withdrawn: {modules}	Behörigheter som dras tillbaka: {modules}
+	Capability choices that will be cleared: {capabilities}	Funktionsval som rensas: {capabilities}

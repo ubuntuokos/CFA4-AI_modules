@@ -5527,3 +5527,8 @@ skills.install	Removed the skill {name} from {target}.	Το skill {name} αφα�
 	Not readable: {names}	Μη αναγνώσιμα: {names}
 	Data sheet…	Φύλλο δεδομένων…
 	No hard links here: a model of several files cannot be installed in this store.	Εδώ δεν υπάρχουν σκληροί σύνδεσμοι: μοντέλο με πολλά αρχεία δεν μπορεί να εγκατασταθεί σε αυτόν τον χώρο.
+	Delete model…	Διαγραφή μοντέλου…
+	Delete the model {model}? Files that other models use stay.	Διαγραφή του μοντέλου {model}; Τα αρχεία που χρησιμοποιούν άλλα μοντέλα παραμένουν.
+	Model deleted.	Το μοντέλο διαγράφηκε.
+	Permissions that will be withdrawn: {modules}	Άδειες που θα ανακληθούν: {modules}
+	Capability choices that will be cleared: {capabilities}	Επιλογές δυνατοτήτων που θα διαγραφούν: {capabilities}

@@ -5528,3 +5528,8 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Not readable: {names}	Не се чете: {names}
 	Data sheet…	Информационен лист…
 	No hard links here: a model of several files cannot be installed in this store.	Тук няма твърди връзки: модел от няколко файла не може да се инсталира в това хранилище.
+	Delete model…	Изтриване на модел…
+	Delete the model {model}? Files that other models use stay.	Да се изтрие ли моделът {model}? Файловете, ползвани от други модели, остават.
+	Model deleted.	Моделът е изтрит.
+	Permissions that will be withdrawn: {modules}	Разрешения, които ще бъдат оттеглени: {modules}
+	Capability choices that will be cleared: {capabilities}	Избори за способности, които ще бъдат изчистени: {capabilities}

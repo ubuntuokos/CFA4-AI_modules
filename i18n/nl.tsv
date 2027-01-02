@@ -5525,3 +5525,8 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} verwijderd u
 	Not readable: {names}	Niet leesbaar: {names}
 	Data sheet…	Gegevensblad…
 	No hard links here: a model of several files cannot be installed in this store.	Hier zijn geen harde koppelingen: een model van meerdere bestanden kan niet in deze opslag worden geïnstalleerd.
+	Delete model…	Model verwijderen…
+	Delete the model {model}? Files that other models use stay.	Het model {model} verwijderen? Bestanden die andere modellen gebruiken, blijven.
+	Model deleted.	Model verwijderd.
+	Permissions that will be withdrawn: {modules}	Toestemmingen die worden ingetrokken: {modules}
+	Capability choices that will be cleared: {capabilities}	Functiekeuzes die worden gewist: {capabilities}

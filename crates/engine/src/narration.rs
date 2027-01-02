@@ -495,6 +495,9 @@ fn render_job(s: &mut Session, p: &Value) -> Result<Value> {
     let job = new_job(s, "Synthesizing narration".into());
     let (prog, res, cache) = (job.progress.clone(), job.result.clone(), s.tts_cache.clone());
     let wait = p.get("wait").and_then(Value::as_bool).unwrap_or(false);
+    if tts::catalog::find(&n.voice).is_some() {
+        s.model_jobs.push((job.id, package_record()?.id.as_str().to_owned()));
+    }
     let id = spawn(s, job, wait, "cfa4-tts", move || {
         let t0 = web_time::Instant::now();
         *prog.status.lock().unwrap_or_else(PoisonError::into_inner) = "Synthesizing…".into();
@@ -530,6 +533,7 @@ fn download_voices(s: &mut Session, p: &Value) -> Result<Value> {
     let job = new_job(s, format!("Downloading {}", tts::catalog::PACKAGE_NAME));
     job.progress.total.store(tts::catalog::missing_bytes(&dir), std::sync::atomic::Ordering::Relaxed);
     let (prog, res) = (job.progress.clone(), job.result.clone());
+    s.model_jobs.push((job.id, package_record()?.id.as_str().to_owned()));
     let id = spawn(s, job, wait, "cfa4-tts-download", move || {
         let t0 = web_time::Instant::now();
         let r = download_package(&dir, &prog);

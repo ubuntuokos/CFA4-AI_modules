@@ -5536,3 +5536,8 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Not readable: {names}	Tidak terbaca: {names}
 	Data sheet…	Lembar data…
 	No hard links here: a model of several files cannot be installed in this store.	Tidak ada hard link di sini: model berisi beberapa berkas tidak dapat dipasang di penyimpanan ini.
+	Delete model…	Hapus model…
+	Delete the model {model}? Files that other models use stay.	Hapus model {model}? Berkas yang dipakai model lain tetap ada.
+	Model deleted.	Model dihapus.
+	Permissions that will be withdrawn: {modules}	Izin yang akan dicabut: {modules}
+	Capability choices that will be cleared: {capabilities}	Pilihan kemampuan yang akan dihapus: {capabilities}

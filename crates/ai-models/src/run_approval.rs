@@ -76,6 +76,16 @@ impl RunApprovals {
         }
     }
 
+    /// Takes back every approval of the model `model`, whatever its weights: the model is deleted.
+    /// Returns the modules that lost their approval.
+    pub fn remove_model(&mut self, model: &str) -> Vec<String> {
+        let mut modules: Vec<String> = self.entries.iter().filter(|e| e.model == model).map(|e| e.module.clone()).collect();
+        self.entries.retain(|e| e.model != model);
+        modules.sort();
+        modules.dedup();
+        modules
+    }
+
     /// Whether this model, with these weights, may run for the module. Another hash is not approved.
     pub fn is_approved(&self, rec: &ModelRecord, module: &str) -> bool {
         weight_hash(rec).is_some_and(|h| self.position(rec.id.as_str(), h.as_str(), module).is_ok())
