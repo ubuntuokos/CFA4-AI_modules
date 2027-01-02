@@ -6,6 +6,7 @@
 pub mod admission;
 pub mod api;
 pub mod database;
+pub mod engine_files;
 mod gpu;
 pub mod gpus;
 pub mod hardware;

@@ -27,6 +27,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::{OnceCell, Semaphore};
 
 use crate::admission::{Admission, Sampler};
+use crate::engine_files;
 
 /// Where the `cfa4-onnx-worker` package puts the worker.
 pub const ONNX_WORKER: &str = "/usr/lib/cfa4/ai/cfa4-ai-onnx-worker";
@@ -142,6 +143,14 @@ pub struct OnnxJobs {
     counter: AtomicU64,
     /// A floor of the caller's own; `None` reads [`AiHardwareFloor::current`] at every start.
     floor: Option<AiHardwareFloor>,
+    /// Where TensorRT engines are kept and which TensorRT builds them (MR-29 c).
+    engines: Option<EngineCache>,
+}
+
+#[derive(Clone)]
+struct EngineCache {
+    root: PathBuf,
+    tensorrt_version: Option<String>,
 }
 
 impl Default for OnnxJobs {
@@ -290,6 +299,7 @@ impl OnnxJobs {
             admission: Admission::new(Arc::new(cfa4_tasks::resources::sample)),
             counter: AtomicU64::new(0),
             floor: None,
+            engines: None,
         }
     }
 
@@ -297,6 +307,13 @@ impl OnnxJobs {
     #[must_use]
     pub fn with_allowed_gpus(mut self, gpus: Vec<PciAddress>) -> Self {
         self.allowed_gpus = gpus;
+        self
+    }
+
+    /// Turns the TensorRT engine cache on. Without a known TensorRT version nothing is cached.
+    #[must_use]
+    pub fn with_engine_cache(mut self, root: PathBuf, tensorrt_version: Option<String>) -> Self {
+        self.engines = Some(EngineCache { root, tensorrt_version });
         self
     }
 
@@ -491,7 +508,7 @@ impl OnnxJobs {
         for value in request.data.iter().flatten() {
             input_hash.update(value.to_le_bytes());
         }
-        let mut input = json!({"modelPath": model.manifest.local_path, "modelId": request.model_id, "shape": request.shape});
+        let mut input = json!({"modelPath": model.manifest.local_path, "modelId": request.model_id, "shape": &request.shape});
         if let Some(data) = request.data {
             input["data"] = json!(data);
         }
@@ -506,6 +523,9 @@ impl OnnxJobs {
         if let Some(provider) = request.device.provider() {
             input["provider"] = json!(provider);
         }
+        // TensorRT only (MR-29 c): what decides the built engine, or why it is not cached.
+        let engine = (request.device == OnnxDevice::Tensorrt)
+            .then(|| self.engine_target(&request.model_id, &sha256, &candidate.version, &request.shape, devices.iter().find(|d| d.id == chosen)));
         let cancel = Arc::new(AtomicBool::new(false));
         let estimated_vram_bytes = request.device.gpu().then_some(model.manifest.file_size_bytes);
         let job = JobRun {
@@ -554,9 +574,34 @@ impl OnnxJobs {
             estimated_vram_bytes,
             device: chosen,
             report,
+            engine,
         };
         tokio::spawn(run.watch(job, self.one_at_a_time.clone()));
         Ok(status)
+    }
+
+    fn engine_target(
+        &self,
+        model_id: &str,
+        model_sha256: &str,
+        runtime_version: &str,
+        shape: &[usize],
+        device: Option<&DeviceProfile>,
+    ) -> Result<(PathBuf, engine_files::Target), &'static str> {
+        let cache = self.engines.as_ref().ok_or("no cache directory is configured")?;
+        let tensorrt = cache.tensorrt_version.clone().ok_or("the installed TensorRT version cannot be told")?;
+        let device = device.ok_or("the planned GPU is unknown")?;
+        let driver = device.driver_version.clone().ok_or("the driver version is unknown")?;
+        let target = engine_files::Target {
+            model_id: model_id.to_owned(),
+            model_sha256: model_sha256.to_owned(),
+            runtime_version: runtime_version.to_owned(),
+            compiler_version: tensorrt,
+            driver_version: driver,
+            device_arch: device.model.chars().take(128).collect(),
+            shape: shape.to_vec(),
+        };
+        Ok((cache.root.clone(), target))
     }
 
     fn remember(&self, entry: Entry) -> Result<(), RuntimeError> {
@@ -611,12 +656,17 @@ struct Run {
     estimated_vram_bytes: Option<u64>,
     device: DeviceId,
     report: ExecutionReport,
+    engine: Option<Result<(PathBuf, engine_files::Target), &'static str>>,
 }
 
 impl Run {
-    async fn watch(self, job: JobRun, one_at_a_time: Arc<Semaphore>) {
+    async fn watch(self, mut job: JobRun, one_at_a_time: Arc<Semaphore>) {
         let _turn = one_at_a_time.acquire_owned().await;
-        let Run { admission, plan, profiles, allow_display_gpu, ai, entries, job_id, task_id, decision_id, estimated_vram_bytes, device, mut report } = self;
+        let Run { admission, plan, profiles, allow_display_gpu, ai, entries, job_id, task_id, decision_id, estimated_vram_bytes, device, mut report, engine } =
+            self;
+        // What happened with the engine cache; it goes into the report.
+        let mut notes = Vec::new();
+        let mut cached = None;
         // Why the job got no reservation; the worker is not started then.
         let mut refused = None;
         let ended: Result<Finished, String> = if job.cancel.load(Ordering::SeqCst) {
@@ -633,6 +683,18 @@ impl Run {
                 }
                 Ok(lease) => {
                     update(&entries, &job_id, |s| s.phase = "running");
+                    // Looked up in the job's own turn, so that an earlier job's engine is found.
+                    match engine {
+                        Some(Ok((root, target))) => match engine_files::open(&ai, &root, target, &mut notes).await {
+                            Ok(used) => {
+                                job.input["engineCacheDir"] = json!(used.dir);
+                                cached = Some(used);
+                            }
+                            Err(why) => notes.push(format!("engine cache: off ({why})")),
+                        },
+                        Some(Err(why)) => notes.push(format!("engine cache: off ({why})")),
+                        None => {}
+                    }
                     let runner = Runner::new(ai.clone());
                     // A panic of the run is caught by its task and reported like any other failure.
                     let ran = match tokio::spawn(async move { runner.run(job).await }).await {
@@ -667,6 +729,10 @@ impl Run {
             Ok(Finished::AlreadyClaimed { phase }) => ("failed", None, Some(RuntimeError::Internal(format!("the job was already claimed ({phase})")))),
             Err(e) => ("failed", None, Some(RuntimeError::Internal(e))),
         };
+        if let Some(used) = cached {
+            used.finish(&ai, phase == "succeeded", report.compile_ms, &mut notes).await;
+        }
+        report.diagnostics.extend(notes);
         report.error_code = error.as_ref().map(|e| e.code().to_owned());
         // Written before the status changes: whoever sees the job finished can read its outcome.
         let mut outcome = DecisionOutcome::from_report(decision_id, 1, &report);
