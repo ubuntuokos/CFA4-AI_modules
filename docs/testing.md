@@ -443,3 +443,13 @@ real-time second (≈160 ms CPU per frame at 170 Mbit/s); the demo project's pro
 `perf_24_tracks_3_effects_realtime_factor` (24 tracks, 72 inserts and a compressed submix on one
 core) must run at least 4x realtime in release builds (1x in debug). It times the test thread's
 CPU time, so it runs with the rest of the suite.
+
+## 6. AI test models: one fixed folder
+
+Tests that need real AI model weights (Whisper, Silero VAD, and any later one) read them from
+**`/opt/AI-modells/CFA4/<model id>/`** on the owner's machine (owner decision, 2027-01-02). Every
+developer session downloads test models only there, never into `target/`, the home folder, a
+temporary directory or any other scattered place. `$CFA4_MODELS_DIR` overrides the folder (for
+another machine or CI); the tests never download, and print SKIPPED when the model is missing.
+A new test that needs a model uses the same order: `$CFA4_MODELS_DIR`, then `/opt/AI-modells/CFA4`.
+The app's own model store is chosen by the user in the GUI and is not this folder.
