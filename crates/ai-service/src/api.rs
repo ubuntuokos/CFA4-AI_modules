@@ -17,7 +17,7 @@ use crate::{
     server::Request,
 };
 
-const KNOWN: [&str; 18] = [
+const KNOWN: [&str; 23] = [
     "/health",
     "/v1/status",
     "/v1/runtime/start",
@@ -36,6 +36,11 @@ const KNOWN: [&str; 18] = [
     "/v1/jobs/start",
     "/v1/jobs/status",
     "/v1/jobs/cancel",
+    "/v1/gpu/decisions",
+    "/v1/gpu/experience",
+    "/v1/gpu/policies",
+    "/v1/gpu/policies/decide",
+    "/v1/gpu/export",
 ];
 
 /// Records the user's acceptance of one model's licence. Reachable only through the service token,
@@ -99,23 +104,23 @@ fn error_kind(e: &RuntimeError) -> (&'static str, u16) {
     }
 }
 
-fn fail(e: &RuntimeError) -> (u16, String) {
+pub(crate) fn fail(e: &RuntimeError) -> (u16, String) {
     let (kind, status) = error_kind(e);
     (status, json!({"error": {"kind": kind, "message": e.to_string()}}).to_string())
 }
 
-fn bad(msg: &str) -> (u16, String) {
+pub(crate) fn bad(msg: &str) -> (u16, String) {
     (400, json!({"error": {"kind": "invalid_request", "message": msg}}).to_string())
 }
 
-fn ok<T: serde::Serialize>(v: &T) -> (u16, String) {
+pub(crate) fn ok<T: serde::Serialize>(v: &T) -> (u16, String) {
     match serde_json::to_string(v) {
         Ok(s) => (200, s),
         Err(e) => fail(&RuntimeError::Internal(e.to_string())),
     }
 }
 
-fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, (u16, String)> {
+pub(crate) fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, (u16, String)> {
     serde_json::from_slice(body).map_err(|e| bad(&format!("bad JSON body: {e}")))
 }
 
@@ -144,7 +149,17 @@ impl Service {
 
     async fn route(&self, req: &Request) -> (u16, String) {
         let none = CancellationToken::new;
-        match (req.method.as_str(), req.path.as_str()) {
+        // Only the decision list takes a query; every other route is matched as sent.
+        let (path, query) = match req.path.split_once('?') {
+            Some((path, query)) if path == "/v1/gpu/decisions" => (path, query),
+            _ => (req.path.as_str(), ""),
+        };
+        match (req.method.as_str(), path) {
+            ("GET", "/v1/gpu/decisions") => self.gpu_decisions(query).await,
+            ("GET", "/v1/gpu/experience") => self.gpu_experience().await,
+            ("GET", "/v1/gpu/policies") => self.gpu_policies().await,
+            ("POST", "/v1/gpu/policies/decide") => self.gpu_decide_policy(&req.body).await,
+            ("POST", "/v1/gpu/export") => self.gpu_export(&req.body).await,
             ("GET", "/v1/status") => match self.runtime.health().await {
                 Ok(h) => ok(&h),
                 Err(RuntimeError::RuntimeUnavailable) => (200, json!({"state": "not_running"}).to_string()),

@@ -37,6 +37,9 @@ cfa4-ai-jobs = { workspace = true }
 cfa4-ai-runner = { workspace = true }
 cfa4-ai-workers = { workspace = true }
 cfa4-ctx = { workspace = true }
+# The human gate of a GPU rule verdict (CFA4-DONOR-UPSTASH-WORKFLOW-001 9.1).
+cfa4-workforce = { workspace = true }
+chrono = { workspace = true, features = ["clock"] }
 sha2 = { workspace = true }
 async-trait = "0.1.92"
 serde = { workspace = true }
