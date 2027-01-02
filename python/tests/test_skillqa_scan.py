@@ -212,3 +212,16 @@ def test_the_real_launcher_confines_a_venv_style_scanner(tmp_path: Path) -> None
     assert os.access(scanner, os.X_OK)
     result = scanmod.run_scan(skill(tmp_path), scanner=scanner, launcher=launcher)
     assert result.coverage == "complete" and result.findings == [], result.notes
+
+
+def test_an_installed_tree_finds_the_launcher_in_the_prefix_bin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    prefix = tmp_path / "usr"
+    (prefix / "bin").mkdir(parents=True)
+    launcher = prefix / "bin" / scanmod.LAUNCHER_NAME
+    launcher.write_text("#!/bin/sh\n")
+    launcher.chmod(0o755)
+    monkeypatch.delenv("CFA4_SKILLSCAN_LAUNCHER", raising=False)
+    monkeypatch.setattr(scanmod, "_ROOT", prefix / "lib" / "cfa4")
+    assert scanmod.find_launcher() == launcher
+    monkeypatch.setattr(scanmod, "_ROOT", tmp_path / "checkout")  # a checkout never looks in a sibling bin
+    assert scanmod.find_launcher() is None
