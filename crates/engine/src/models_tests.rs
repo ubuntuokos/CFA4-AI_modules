@@ -63,7 +63,10 @@ fn fit_is_unknown_for_an_unknown_model_and_not_applicable_for_other_kinds() {
 fn nothing_is_chosen_by_default_in_a_new_session_listing_suggests_only() {
     let mut s = Session::default();
     let r = s.execute("models.stores", json!({})).unwrap();
-    assert!(r["suggested"].is_null() || r["suggested"].as_str().unwrap().ends_with("cfa4"));
+    assert_eq!(r["chosen"], json!(false));
+    // the owner's test folder (`/opt/AI-modells/CFA4`) when it exists here, else the XDG suggestion
+    assert!(r["suggested"].is_null() || r["suggested"].as_str().unwrap().ends_with("cfa4") || r["suggested"] == r["testRoot"]);
+    assert!(r["testRoot"].as_str().unwrap().starts_with('/'));
 }
 
 #[test]

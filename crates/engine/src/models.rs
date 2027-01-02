@@ -288,8 +288,13 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
                    "hardlinks": if available { hardlinks(p) } else { None }})
         })
         .collect();
-    let suggested = location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref());
-    Ok(json!({"stores": rows, "chosen": !rows.is_empty(), "suggested": suggested.map(|p| p.to_string_lossy().to_string())}))
+    // The owner's test/development folder comes first when it exists on this machine; it is still only
+    // a suggestion, the user accepts it (AC-25).
+    let test_root = location::test_models_root(std::env::var("CFA4_MODELS_DIR").ok().as_deref());
+    let xdg = location::suggest_root(std::env::var("XDG_DATA_HOME").ok().as_deref(), std::env::var("HOME").ok().as_deref());
+    let suggested = if test_root.is_dir() { Some(test_root.clone()) } else { xdg };
+    Ok(json!({"stores": rows, "chosen": !rows.is_empty(), "suggested": suggested.map(|p| p.to_string_lossy().to_string()),
+              "testRoot": test_root.to_string_lossy()}))
 }
 
 /// The recorded models (plan §12.3). Only the database keeps the records, so without it the list is

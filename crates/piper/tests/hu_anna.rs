@@ -1,5 +1,6 @@
 //! End-to-end check with a real voice; skipped unless the user-installed files are given:
-//! `CFA4_PIPER_MODEL=/path/hu_HU-anna-medium.onnx` (+ `.onnx.json` next to it) and
+//! `CFA4_PIPER_MODEL=/path/hu_HU-anna-medium.onnx` (+ `.onnx.json` next to it; default
+//! `/opt/AI-modells/CFA4/piper/hu_HU-anna-medium.onnx`) and
 //! `ORT_DYLIB_PATH=/path/libonnxruntime.so`. Needs the `ort` feature and `espeak-ng`.
 #![cfg(feature = "ort")]
 
@@ -9,10 +10,12 @@ use std::time::Instant;
 
 #[test]
 fn synthesizes_hungarian() {
-    let Some(model) = std::env::var_os("CFA4_PIPER_MODEL").map(PathBuf::from) else {
-        eprintln!("CFA4_PIPER_MODEL not set, skipping");
+    // `CFA4_PIPER_MODEL`, else the owner's one model folder `/opt/AI-modells/CFA4/piper/hu_HU-anna-medium.onnx`
+    let model = std::env::var_os("CFA4_PIPER_MODEL").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/opt/AI-modells/CFA4/piper/hu_HU-anna-medium.onnx"));
+    if !model.is_file() {
+        eprintln!("{} not found (set CFA4_PIPER_MODEL), skipping", model.display());
         return;
-    };
+    }
     let json_path = PathBuf::from(format!("{}.json", model.display()));
     let config = VoiceConfig::parse(&std::fs::read_to_string(&json_path).expect("config file")).expect("config");
     let voice_code = config.espeak_voice.clone().expect("espeak voice");

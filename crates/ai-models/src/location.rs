@@ -33,6 +33,20 @@ pub fn free_space(path: &Path) -> Result<u64, ModelError> {
     Ok(s.f_bavail.saturating_mul(s.f_frsize))
 }
 
+/// The owner's one folder for the AI models of tests and development (owner decision 2027-01-02: developer
+/// sessions put every model they download here, nowhere else on the machine).
+/// Layout: `<root>/<model id>/...`. `CFA4_MODELS_DIR` overrides it.
+pub const TEST_MODELS_DIR: &str = "/opt/AI-modells/CFA4";
+
+/// The test/development model folder: `CFA4_MODELS_DIR` when it is an absolute path, else
+/// [`TEST_MODELS_DIR`].
+pub fn test_models_root(env_override: Option<&str>) -> PathBuf {
+    match env_override {
+        Some(x) if Path::new(x).is_absolute() => PathBuf::from(x),
+        _ => PathBuf::from(TEST_MODELS_DIR),
+    }
+}
+
 /// The XDG location offered as a suggestion; the user must accept or replace it.
 pub fn suggest_root(xdg_data_home: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
     let base = match (xdg_data_home, home) {
@@ -214,6 +228,9 @@ mod tests {
         assert_eq!(suggest_root(Some("/data"), None), Some(PathBuf::from("/data/cfa4")));
         assert_eq!(suggest_root(None, Some("/home/u")), Some(PathBuf::from("/home/u/.local/share/cfa4")));
         assert_eq!(suggest_root(Some("relative"), None), None);
+        assert_eq!(test_models_root(None), PathBuf::from("/opt/AI-modells/CFA4"));
+        assert_eq!(test_models_root(Some("/data/m")), PathBuf::from("/data/m"));
+        assert_eq!(test_models_root(Some("relative")), PathBuf::from("/opt/AI-modells/CFA4"));
         assert_eq!(cache_dir(None, Some("/home/u")), Some(PathBuf::from("/home/u/.cache/cfa4/models")));
     }
 

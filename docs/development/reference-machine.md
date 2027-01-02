@@ -18,6 +18,12 @@ ne kérdezze meg újra a tulajdonostól. Ha a gép változik, ezt a fájlt kell 
 | Qt | 6.10.2 |
 | Rendszermag | 7.0.0-43-generic (64 bit) |
 
+## AI-modellek mappája
+
+A tesztekhez és a fejlesztéshez letöltött AI-modellek egyetlen helye a gépen: `/opt/AI-modells/CFA4/<modell-azonosító>/`
+(tulajdonosi döntés, 2027-01-02). Felülírás: `CFA4_MODELS_DIR`. Máshová modellt nem töltesz
+([`docs/testing.md`](../testing.md) „AI-model folder”).
+
 ## Mérési következmények
 
 - **Minimumgép-mérés:** a gép sokszorosa a minimális kliensgépnek, ezért minimumra vonatkozó

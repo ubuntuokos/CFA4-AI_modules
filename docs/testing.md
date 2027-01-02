@@ -44,6 +44,26 @@ CFA4_REQUIRE_ORACLES=1 cargo test --workspace   # CI: missing ffmpeg fails inste
 
 Commit `*.proptest-regressions` files so failing cases are re-run.
 
+### AI-model folder
+
+Every AI model that tests or development download lives in **one** folder on the owner's machine:
+`/opt/AI-modells/CFA4/<model id>/` (owner decision, 2027-01-02). Override with the absolute path in
+`CFA4_MODELS_DIR`. Nothing else is used: no `target/models`, `~/.cache`, `~/Downloads`, `/tmp` or
+Hugging Face/Torch cache (set `HF_HOME`/`TORCH_HOME` under the folder if a tool insists on a cache).
+Model files never enter the repository (R4.7). Tests only read from the folder and print SKIPPED
+when a model is missing; they never download. Known ids and files:
+
+| Test | Path below the folder (or the variable that overrides it) |
+|---|---|
+| Whisper (`crates/speech/tests/whisper_model.rs`) | `<id>/` (`CFA4_MODELS_DIR`) |
+| Silero VAD (`silero_model.rs`, `silero_equivalence.rs`) | `silero-vad/` (`CFA4_MODELS_DIR`) |
+| Piper (`crates/piper`, `crates/piper-worker`) | `piper/` (`CFA4_PIPER_MODEL`, `CFA4_PIPER_MODELS_DIR`) |
+| llama.cpp (`crates/llm-worker/tests/real_engine.rs`) | `llm/` (`CFA4_TEST_LLM_MODEL_DIR`) |
+| YuNet face (editor, `crates/face`) | `yunet/yunet_n_dynamic.onnx` (`CFA4_YUNET_MODEL`) |
+
+In the app, `models.stores` reports this folder as `testRoot` and suggests it when it exists; the user
+still has to accept it (AC-25).
+
 ## 2. ffmpeg oracle tests
 
 In tests, ffmpeg and ffprobe are **external processes** used to generate fixtures and to check

@@ -1,9 +1,8 @@
 //! Silero VAD on real model weights, when the model is on this machine.
 //!
-//! Never downloads. Looks for the model in `$CFA4_MODELS_DIR/silero-vad/`, then
-//! `<repo>/target/models/silero-vad/` (put `silero_vad_op18_ifless.onnx` of Silero VAD 6.2.3 there by hand, or
-//! let the app download it into the data directory and point `CFA4_MODELS_DIR` at
-//! `<data dir>/models`). Without it every test prints SKIPPED. Speech is CFA4's built-in formant
+//! Never downloads. Looks for the model in `$CFA4_MODELS_DIR/silero-vad/`, then in the owner's one model
+//! folder `/opt/AI-modells/CFA4/silero-vad/` (put `silero_vad_op18_ifless.onnx` of Silero VAD 6.2.3 there;
+//! models are kept nowhere else on the machine). Without it every test prints SKIPPED. Speech is CFA4's built-in formant
 //! voice (generated, nothing is committed); the VAD bounds must agree with the generated layout
 //! within one 32 ms window plus the model's own smoothing.
 #![cfg(feature = "silero")]
@@ -17,7 +16,7 @@ use cfa4_tts::Params;
 
 fn models_dir() -> Option<PathBuf> {
     let mut roots: Vec<PathBuf> = std::env::var_os("CFA4_MODELS_DIR").map(PathBuf::from).into_iter().collect();
-    roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/models"));
+    roots.push(PathBuf::from("/opt/AI-modells/CFA4")); // the owner's one model folder (AGENTS.md, testing.md)
     roots.into_iter().find(|r| silero::installed(r))
 }
 
