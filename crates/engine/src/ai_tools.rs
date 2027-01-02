@@ -45,6 +45,7 @@ pub const HUMAN_ONLY: &[&str] = &[
     "models.adapter.attach",
     // editor ADR 0026, amendment 1: what widens, or erases the record of, the skills an agent may load
     "skill.activate",
+    "skill.review",
     "skill.release",
     "skill.delete",
     "skill.harness.install",

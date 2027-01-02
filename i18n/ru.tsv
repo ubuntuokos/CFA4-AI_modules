@@ -5516,3 +5516,23 @@ skills.install	Removed the skill {name} from {target}.	Скилл {name} уда�
 	Model deleted.	Модель удалена.
 	Permissions that will be withdrawn: {modules}	Будут отозваны разрешения: {modules}
 	Capability choices that will be cleared: {capabilities}	Будет сброшен выбор для возможностей: {capabilities}
+	Review Skill	Проверить навык
+	Show Skill Files	Показать файлы навыка
+	Caution	Осторожно
+	Next step: press Review.	Следующий шаг: нажмите «Проверить».
+	Next step: press Evaluate gate.	Следующий шаг: нажмите «Оценить контроль качества».
+	Next step: a review is needed, press Review.	Следующий шаг: нужна проверка, нажмите «Проверить».
+	Next step: press Activate.	Следующий шаг: нажмите «Активировать».
+	The skill is active.	Навык активен.
+	Next step: press Release.	Следующий шаг: нажмите «Выпустить».
+	The gate blocked this skill.	Контроль заблокировал этот навык.
+	The current rules do not allow activating a blocked skill.	Действующие правила не позволяют активировать заблокированный навык.
+	The origin of the skill is unknown	Происхождение навыка неизвестно
+	High severity finding	Замечание высокой важности
+	Review skill	Проверка навыка
+	(not a text file)	(не текстовый файл)
+	(cut: the file is longer than shown)	(обрезано: файл длиннее показанного)
+	Choose a verdict	Выберите решение
+	Note (required)	Примечание (обязательно)
+	Review…	Проверить…
+	Where does it come from? (optional)	Откуда он получен? (необязательно)

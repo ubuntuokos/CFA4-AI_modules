@@ -5530,3 +5530,23 @@ skills.install	Removed the skill {name} from {target}.	Đã gỡ skill {name} kh
 	Model deleted.	Đã xóa mô hình.
 	Permissions that will be withdrawn: {modules}	Các quyền sẽ bị thu hồi: {modules}
 	Capability choices that will be cleared: {capabilities}	Các lựa chọn khả năng sẽ bị xóa: {capabilities}
+	Review Skill	Duyệt kỹ năng
+	Show Skill Files	Hiện các tệp của kỹ năng
+	Caution	Thận trọng
+	Next step: press Review.	Bước tiếp theo: nhấn Duyệt.
+	Next step: press Evaluate gate.	Bước tiếp theo: nhấn Đánh giá cổng chất lượng.
+	Next step: a review is needed, press Review.	Bước tiếp theo: cần duyệt, nhấn Duyệt.
+	Next step: press Activate.	Bước tiếp theo: nhấn Kích hoạt.
+	The skill is active.	Kỹ năng đang hoạt động.
+	Next step: press Release.	Bước tiếp theo: nhấn Giải phóng.
+	The gate blocked this skill.	Cổng đã chặn kỹ năng này.
+	The current rules do not allow activating a blocked skill.	Quy tắc hiện tại không cho phép kích hoạt kỹ năng bị chặn.
+	The origin of the skill is unknown	Không rõ nguồn gốc của kỹ năng
+	High severity finding	Phát hiện mức nghiêm trọng cao
+	Review skill	Duyệt kỹ năng
+	(not a text file)	(không phải tệp văn bản)
+	(cut: the file is longer than shown)	(đã cắt: tệp dài hơn phần hiển thị)
+	Choose a verdict	Chọn kết luận
+	Note (required)	Ghi chú (bắt buộc)
+	Review…	Duyệt…
+	Where does it come from? (optional)	Nó đến từ đâu? (không bắt buộc)

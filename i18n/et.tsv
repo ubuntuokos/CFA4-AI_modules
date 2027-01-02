@@ -5532,3 +5532,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} eemaldati as
 	Model deleted.	Mudel kustutatud.
 	Permissions that will be withdrawn: {modules}	Tagasi võetavad load: {modules}
 	Capability choices that will be cleared: {capabilities}	Tühistatavad võimekuse valikud: {capabilities}
+	Review Skill	Vaata oskus üle
+	Show Skill Files	Näita oskuse faile
+	Caution	Ettevaatust
+	Next step: press Review.	Järgmine samm: vajutage „Vaata üle“.
+	Next step: press Evaluate gate.	Järgmine samm: vajutage „Hinda kvaliteediväravat“.
+	Next step: a review is needed, press Review.	Järgmine samm: vajalik on ülevaatus, vajutage „Vaata üle“.
+	Next step: press Activate.	Järgmine samm: vajutage „Aktiveeri“.
+	The skill is active.	Oskus on aktiivne.
+	Next step: press Release.	Järgmine samm: vajutage „Vabasta“.
+	The gate blocked this skill.	Värav blokeeris selle oskuse.
+	The current rules do not allow activating a blocked skill.	Praegused reeglid ei luba blokeeritud oskust aktiveerida.
+	The origin of the skill is unknown	Oskuse päritolu on teadmata
+	High severity finding	Kõrge raskusastmega leid
+	Review skill	Oskuse ülevaatus
+	(not a text file)	(pole tekstifail)
+	(cut: the file is longer than shown)	(kärbitud: fail on näidatust pikem)
+	Choose a verdict	Valige otsus
+	Note (required)	Märkus (kohustuslik)
+	Review…	Vaata üle…
+	Where does it come from? (optional)	Kust see pärineb? (valikuline)

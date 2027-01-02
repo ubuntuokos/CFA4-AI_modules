@@ -243,8 +243,8 @@ def last_review(directory: Path) -> dict[str, Any] | None:
     return None
 
 
-def record_review(directory: Path, reviewer: str, verdict: str, note: str) -> dict[str, Any]:
-    """Append a review attestation (D3b, mandatory check ``review`` of the gate). Append-only, owner-only file."""
+def check_review(reviewer: str, verdict: str, note: str) -> tuple[str, str]:
+    """The cleaned reviewer and note, or ``SKILLQA_REVIEW_INVALID``. Writes nothing."""
     from .errors import SKILLQA_REVIEW_INVALID
 
     reviewer = _clean(reviewer).strip()
@@ -255,7 +255,14 @@ def record_review(directory: Path, reviewer: str, verdict: str, note: str) -> di
         raise SkillQaError(SKILLQA_REVIEW_INVALID, f"reviewer is required, at most {MAX_REVIEWER_CHARS} characters")
     if not note or len(note) > MAX_NOTE_CHARS:
         raise SkillQaError(SKILLQA_REVIEW_INVALID, f"note is required, at most {MAX_NOTE_CHARS} characters")
-    entry = {"input_sha256": directory.name, "reviewer": reviewer, "verdict": verdict, "note": note, "at": _now()}
+    return reviewer, note
+
+
+def record_review(directory: Path, reviewer: str, verdict: str, note: str, actor_kind: str = "os_user", acknowledged: list[str] | None = None) -> dict[str, Any]:
+    """Append a review attestation (D3b, mandatory check ``review`` of the gate). Append-only, owner-only file."""
+    reviewer, note = check_review(reviewer, verdict, note)
+    entry = {"input_sha256": directory.name, "reviewer": reviewer, "verdict": verdict, "note": note, "at": _now(),
+             "actor_kind": actor_kind, "acknowledged": acknowledged or []}
     line = json.dumps(entry, sort_keys=True, ensure_ascii=True) + "\n"
     try:
         fd = os.open(directory / REVIEWS_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_CLOEXEC, 0o600)
@@ -265,7 +272,7 @@ def record_review(directory: Path, reviewer: str, verdict: str, note: str) -> di
         finally:
             os.close(fd)
         seq = len(read_states(directory)) + 1
-        _append_state(directory, {"seq": seq, "state": STATE_REVIEWED, "at": entry["at"], "actor_kind": "os_user",
+        _append_state(directory, {"seq": seq, "state": STATE_REVIEWED, "at": entry["at"], "actor_kind": actor_kind,
                                   "verdict": verdict})
     except OSError as exc:
         raise SkillQaError(SKILL_IO_ERROR, f"cannot record the review: {exc.strerror}") from exc

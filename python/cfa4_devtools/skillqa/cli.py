@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
 from . import audit, harness_install, lifecycle, registry, report
 from .errors import SKILLQA_BAD_ARGUMENTS, SKILLQA_INTERNAL, SkillQaError
-from .gate import Policy, load_policy
+from .gate import Policy, acknowledgeable, load_policy
 from .intake import read_skill
 from .scan import run_scan
 from .harness import HARNESSES
@@ -55,9 +56,12 @@ def _build_parser() -> _Parser:
     scn.add_argument("--json", action="store_true")
     rev = verbs.add_parser("review", add_help=False)
     rev.add_argument("target")
-    rev.add_argument("--reviewer", required=True)
+    rev.add_argument("--reviewer", default=None)
     rev.add_argument("--verdict", required=True)
     rev.add_argument("--note", required=True)
+    rev.add_argument("--actor", choices=lifecycle.ACTORS, default="os_user")
+    rev.add_argument("--acknowledge", action="append", default=[])
+    rev.add_argument("--policy", default=None)
     rev.add_argument("--registry", default=None)
     rev.add_argument("--json", action="store_true")
     for name in ("gate", "activate", "deactivate", "quarantine", "release", "delete"):
@@ -82,6 +86,11 @@ def _build_parser() -> _Parser:
         hin.add_argument("--confirm", action="store_true")
         hin.add_argument("--overwrite", action="store_true")
         hin.add_argument("--json", action="store_true")
+    fil = verbs.add_parser("files", add_help=False)
+    fil.add_argument("target")
+    fil.add_argument("--policy", default=None)
+    fil.add_argument("--registry", default=None)
+    fil.add_argument("--json", action="store_true")
     ins = verbs.add_parser("installs", add_help=False)
     ins.add_argument("target")
     ins.add_argument("--registry", default=None)
@@ -192,6 +201,29 @@ def _harness(args: argparse.Namespace, root: Path) -> dict[str, Any]:
     return _envelope(True, harness_install.uninstall(directory, sink, args.actor, **common))
 
 
+MAX_SHOWN_FILE = 40_000
+MAX_SHOWN_TOTAL = 200_000
+
+
+def _files(directory: Path) -> dict[str, Any]:
+    """The skill's files as text, for the person's review. Bounded; a cut or a binary file is said, never hidden."""
+    source = read_skill(directory / "source")
+    if source.input_sha256 != directory.name:
+        raise SkillQaError(SKILLQA_INTERNAL, "registry copy does not match its id")
+    rows: list[dict[str, Any]] = []
+    left = MAX_SHOWN_TOTAL
+    for entry in source.files:
+        data = source.contents[entry.path]
+        try:
+            text: str | None = data.decode("utf-8")
+        except UnicodeDecodeError:
+            text = None
+        shown = None if text is None or "\0" in text else text[: min(MAX_SHOWN_FILE, left)]
+        left -= len(shown or "")
+        rows.append({"path": entry.path, "size": entry.size, "text": shown, "cut": shown is not None and len(shown) < len(text or "")})
+    return {"files": rows}
+
+
 def run(argv: list[str]) -> dict[str, Any]:
     try:
         args = _build_parser().parse_args(argv)
@@ -222,8 +254,17 @@ def run(argv: list[str]) -> dict[str, Any]:
             return _harness(args, root)
         if args.verb == "review":
             directory = registry.resolve_id(root, args.target)
-            entry = registry.record_review(directory, args.reviewer, args.verdict, args.note)
+            policy = load_policy(Path(args.policy) if args.policy else None)
+            reviewer = args.reviewer if args.reviewer is not None else os.environ.get("USER") or "unknown"
+            sink = audit.default_sink()  # fail closed: no audit log, no review
+            entry = lifecycle.review(directory, policy, sink, args.actor, reviewer, args.verdict, args.note, args.acknowledge)
             return _envelope(True, {"review": entry, "registry_path": str(directory)})
+        if args.verb == "files":
+            directory = registry.resolve_id(root, args.target)
+            policy = load_policy(Path(args.policy) if args.policy else None)
+            doc = report.build_report(directory, policy)
+            doc["acknowledgeable"] = acknowledgeable(policy, lifecycle.gather(directory))[:200]
+            return _envelope(True, {**_files(directory), "report": doc})
         if args.verb == "installs":
             directory = registry.resolve_id(root, args.target)
             return _envelope(True, {"installs": harness_install.install_status(directory)})

@@ -40,7 +40,7 @@ DEFAULT_POLICY = _default_policy()
 _SCHEMA: dict[str, dict[str, type]] = {
     "blocking": {"min_severity": str, "id_contains": list},
     "pass": {"allow_severities": list, "optional_missing_gives_warn": bool},
-    "review": {"unknown_origin": bool, "reviewer_caution": bool, "high_finding": bool},
+    "review": {"unknown_origin": bool, "reviewer_caution": bool, "high_finding": bool, "human_acknowledge": bool},
     "override": {"allow_block": bool, "allow_critical": bool},
 }
 
@@ -57,6 +57,7 @@ class Policy:
     review_high: bool
     allow_override_block: bool
     allow_override_critical: bool
+    human_acknowledge: bool
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,8 @@ class GateInput:
     review_verdict: str | None  # APPROVE | CAUTION | REJECT | None (no attestation)
     waived_ids: frozenset[str] = frozenset()  # finding ids with a recorded waiver (explained MEDIUM)
     optional_missing: tuple[str, ...] = field(default_factory=tuple)
+    # D61: review reasons a person acknowledged, item by item, with an APPROVE of exactly this content
+    acknowledged: frozenset[str] = frozenset()
 
 
 def _bad(detail: str) -> SkillQaError:
@@ -114,12 +117,31 @@ def load_policy(path: Path | None = None) -> Policy:
         review_high=review["high_finding"],
         allow_override_block=override["allow_block"],
         allow_override_critical=override["allow_critical"],
+        human_acknowledge=review["human_acknowledge"],
     )
 
 
 def _severity(finding: dict[str, Any]) -> str:
     value = finding.get("severity")
     return value if isinstance(value, str) and value in RANK else "HIGH"  # unknown severity is never lowered
+
+
+def _is_blocker(policy: Policy, severity: str, finding_id: str) -> bool:
+    return severity == "CRITICAL" or (RANK[severity] <= RANK[policy.min_blocking] and any(w in finding_id.upper() for w in policy.block_words))
+
+
+def acknowledgeable(policy: Policy, data: GateInput) -> list[str]:
+    """The review reasons a person may lift by acknowledging them (D61). Blocking and critical findings,
+    a REJECT and missing mandatory checks are never in this list."""
+    if not policy.human_acknowledge:
+        return []
+    items = ["ORIGIN_UNKNOWN"] if not data.origin_known and policy.review_unknown_origin else []
+    if policy.review_high:
+        for finding in data.findings:
+            severity, fid = _severity(finding), str(finding.get("id", ""))
+            if severity == "HIGH" and not _is_blocker(policy, severity, fid):
+                items.append(f"HIGH_FINDING:{fid}")
+    return sorted(set(items))
 
 
 def evaluate(policy: Policy, data: GateInput) -> dict[str, Any]:
@@ -129,11 +151,7 @@ def evaluate(policy: Policy, data: GateInput) -> dict[str, Any]:
     incomplete = bool(missing)
     sevs = [(_severity(f), str(f.get("id", ""))) for f in data.findings]
 
-    blockers = [
-        fid
-        for sev, fid in sevs
-        if sev == "CRITICAL" or (RANK[sev] <= RANK[policy.min_blocking] and any(w in fid.upper() for w in policy.block_words))
-    ]
+    blockers = [fid for sev, fid in sevs if _is_blocker(policy, sev, fid)]
     if blockers:
         reasons += [f"BLOCKING_FINDING:{fid}" for fid in sorted(set(blockers))]
     if data.review_verdict == "REJECT":
@@ -151,10 +169,13 @@ def evaluate(policy: Policy, data: GateInput) -> dict[str, Any]:
         reasons.append("REVIEW_CAUTION")
     if policy.review_high:
         reasons += [f"HIGH_FINDING:{fid}" for sev, fid in sevs if sev == "HIGH"]
+    lifted = data.acknowledged & set(acknowledgeable(policy, data)) if data.review_verdict == "APPROVE" else frozenset()
+    reasons = [r for r in reasons if r not in lifted]
     if reasons:
         return _result(policy, "REVIEW", reasons, incomplete, mandatory, data)
 
     unexplained = [fid for sev, fid in sevs if sev == "MEDIUM" and fid not in data.waived_ids]
+    reasons += [f"ACKNOWLEDGED:{item}" for item in sorted(lifted)]
     reasons += [f"MEDIUM_FINDING:{fid}" for fid in unexplained]
     reasons += [f"SEVERITY_NOT_ALLOWED:{fid}" for sev, fid in sevs if sev in ("LOW", "INFO") and sev not in policy.pass_severities]
     if policy.optional_missing_gives_warn:

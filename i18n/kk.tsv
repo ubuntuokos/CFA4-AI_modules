@@ -5532,3 +5532,23 @@ skills.install	Removed the skill {name} from {target}.	{name} скиллі {targ
 	Model deleted.	Модель жойылды.
 	Permissions that will be withdrawn: {modules}	Қайтарып алынатын рұқсаттар: {modules}
 	Capability choices that will be cleared: {capabilities}	Тазартылатын мүмкіндік таңдаулары: {capabilities}
+	Review Skill	Дағдыны шолу
+	Show Skill Files	Дағды файлдарын көрсету
+	Caution	Абайлаңыз
+	Next step: press Review.	Келесі қадам: «Шолу» түймесін басыңыз.
+	Next step: press Evaluate gate.	Келесі қадам: «Сапа шлюзін бағалау» түймесін басыңыз.
+	Next step: a review is needed, press Review.	Келесі қадам: шолу қажет, «Шолу» түймесін басыңыз.
+	Next step: press Activate.	Келесі қадам: «Белсендіру» түймесін басыңыз.
+	The skill is active.	Дағды белсенді.
+	Next step: press Release.	Келесі қадам: «Босату» түймесін басыңыз.
+	The gate blocked this skill.	Шлюз бұл дағдыны бұғаттады.
+	The current rules do not allow activating a blocked skill.	Қазіргі ережелер бұғатталған дағдыны белсендіруге рұқсат етпейді.
+	The origin of the skill is unknown	Дағдының шығу тегі белгісіз
+	High severity finding	Маңыздылығы жоғары анықтама
+	Review skill	Дағдыны шолу
+	(not a text file)	(мәтіндік файл емес)
+	(cut: the file is longer than shown)	(қысқартылды: файл көрсетілгеннен ұзын)
+	Choose a verdict	Шешімді таңдаңыз
+	Note (required)	Ескертпе (міндетті)
+	Review…	Шолу…
+	Where does it come from? (optional)	Ол қайдан алынды? (міндетті емес)

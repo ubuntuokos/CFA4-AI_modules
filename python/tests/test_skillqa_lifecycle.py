@@ -199,3 +199,68 @@ def test_a_symlinked_registry_entry_is_never_followed(tmp_path: Path, sink: Sink
     directory.symlink_to(moved)
     r = run("delete", sha, reg, "--confirm")
     assert r["ok"] is False and (outside / "keep.txt").is_file() and moved.is_dir()
+
+
+def checked(directory: Path, findings: list[dict[str, Any]] | None = None) -> None:
+    registry.record_validation(directory, {"mode": "full", "rules_version": "x", "findings": findings or []})
+    registry.record_scan(directory, {"coverage": "complete", "incomplete": False, "findings": []})
+
+
+def approve(sha: str, reg: str, *extra: str) -> dict[str, Any]:
+    return cli.run(["review", sha, "--registry", reg, "--verdict", "APPROVE", "--note", "read it", *extra, "--json"])
+
+
+HIGH = {"id": "NET_ACCESS", "severity": "HIGH"}
+
+
+def test_a_panel_import_without_origin_can_reach_active(tmp_path: Path, sink: Sink) -> None:
+    """F3/F4: with every check done and an approval it stayed in review for ever; the acknowledgement ends that."""
+    d = tmp_path / "demo"
+    d.mkdir()
+    (d / "SKILL.md").write_text(GOOD)
+    reg = str(tmp_path / "reg")
+    sha = cli.run(["import", str(d), "--registry", reg, "--json"])["data"]["input_sha256"]
+    checked(Path(reg) / sha, [HIGH])
+    assert approve(sha, reg)["ok"]
+    r = run("gate", sha, reg)
+    assert r["data"]["gate"] == "REVIEW" and set(r["data"]["reasons"]) == {"ORIGIN_UNKNOWN", "HIGH_FINDING:NET_ACCESS"}
+    assert approve(sha, reg, "--acknowledge", "ORIGIN_UNKNOWN", "--acknowledge", "HIGH_FINDING:NET_ACCESS")["ok"]
+    r = run("gate", sha, reg)
+    assert r["data"]["gate"] == "WARN" and "ACKNOWLEDGED:ORIGIN_UNKNOWN" in r["data"]["reasons"]
+    assert run("activate", sha, reg, "--confirm")["data"]["state"] == "active"
+    assert [e[0] for e in sink.events].count("skill.reviewed") == 2
+
+
+@pytest.mark.parametrize(
+    ("finding", "extra"),
+    [
+        ({"id": "DATA_EXFIL", "severity": "HIGH"}, ["--acknowledge", "HIGH_FINDING:DATA_EXFIL"]),
+        ({"id": "X", "severity": "CRITICAL"}, ["--acknowledge", "HIGH_FINDING:X"]),
+        (HIGH, ["--acknowledge", "HIGH_FINDING:NET_ACCESS", "--actor", "agent"]),
+    ],
+)
+def test_blockers_and_agents_cannot_acknowledge(tmp_path: Path, sink: Sink, finding: dict[str, Any], extra: list[str]) -> None:
+    sha, reg, directory = make(tmp_path)
+    checked(directory, [finding])
+    r = approve(sha, reg, *extra)
+    assert not r["ok"] and r["code"] == "SKILLQA_REVIEW_INVALID"
+    assert registry.last_review(directory) is None and not sink.events
+
+
+def test_an_agents_forged_acknowledgement_is_ignored_by_the_gate(tmp_path: Path, sink: Sink) -> None:
+    sha, reg, directory = make(tmp_path)
+    checked(directory, [HIGH])
+    registry.record_review(directory, "bot", "APPROVE", "ok", actor_kind="agent", acknowledged=["HIGH_FINDING:NET_ACCESS"])
+    assert run("gate", sha, reg)["data"]["gate"] == "REVIEW"
+
+
+def test_the_files_verb_shows_text_and_marks_binary(tmp_path: Path, sink: Sink) -> None:
+    d = tmp_path / "demo"
+    d.mkdir()
+    (d / "SKILL.md").write_text(GOOD)
+    (d / "blob.bin").write_bytes(b"\xff\xfe\x00")
+    reg = str(tmp_path / "reg")
+    sha = cli.run(["import", str(d), "--registry", reg, "--json"])["data"]["input_sha256"]
+    r = cli.run(["files", sha, "--registry", reg, "--json"])
+    assert r["ok"] and {f["path"]: f["text"] for f in r["data"]["files"]} == {"SKILL.md": GOOD, "blob.bin": None}
+    assert r["data"]["report"]["acknowledgeable"] == ["ORIGIN_UNKNOWN"] and not sink.events

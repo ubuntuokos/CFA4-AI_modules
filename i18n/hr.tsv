@@ -5532,3 +5532,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} uklonjen iz 
 	Model deleted.	Model je izbrisan.
 	Permissions that will be withdrawn: {modules}	Dopuštenja koja će se povući: {modules}
 	Capability choices that will be cleared: {capabilities}	Odabiri mogućnosti koji će se izbrisati: {capabilities}
+	Review Skill	Pregledaj vještinu
+	Show Skill Files	Prikaži datoteke vještine
+	Caution	Oprez
+	Next step: press Review.	Sljedeći korak: pritisnite „Pregledaj“.
+	Next step: press Evaluate gate.	Sljedeći korak: pritisnite „Ocijeni vrata kvalitete“.
+	Next step: a review is needed, press Review.	Sljedeći korak: potreban je pregled, pritisnite „Pregledaj“.
+	Next step: press Activate.	Sljedeći korak: pritisnite „Aktiviraj“.
+	The skill is active.	Vještina je aktivna.
+	Next step: press Release.	Sljedeći korak: pritisnite „Pusti“.
+	The gate blocked this skill.	Vrata su blokirala ovu vještinu.
+	The current rules do not allow activating a blocked skill.	Trenutačna pravila ne dopuštaju aktiviranje blokirane vještine.
+	The origin of the skill is unknown	Podrijetlo vještine nije poznato
+	High severity finding	Nalaz visoke ozbiljnosti
+	Review skill	Pregled vještine
+	(not a text file)	(nije tekstna datoteka)
+	(cut: the file is longer than shown)	(skraćeno: datoteka je dulja od prikazanog)
+	Choose a verdict	Odaberite ocjenu
+	Note (required)	Napomena (obavezna)
+	Review…	Pregledaj…
+	Where does it come from? (optional)	Odakle dolazi? (neobavezno)

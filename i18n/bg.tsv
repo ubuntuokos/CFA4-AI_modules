@@ -5533,3 +5533,23 @@ skills.install	Removed the skill {name} from {target}.	Скилът {name} е п
 	Model deleted.	Моделът е изтрит.
 	Permissions that will be withdrawn: {modules}	Разрешения, които ще бъдат оттеглени: {modules}
 	Capability choices that will be cleared: {capabilities}	Избори за способности, които ще бъдат изчистени: {capabilities}
+	Review Skill	Преглед на умение
+	Show Skill Files	Показване на файловете на умението
+	Caution	Внимание
+	Next step: press Review.	Следваща стъпка: натиснете „Преглед“.
+	Next step: press Evaluate gate.	Следваща стъпка: натиснете „Оценяване на качествената бариера“.
+	Next step: a review is needed, press Review.	Следваща стъпка: необходим е преглед, натиснете „Преглед“.
+	Next step: press Activate.	Следваща стъпка: натиснете „Активиране“.
+	The skill is active.	Умението е активно.
+	Next step: press Release.	Следваща стъпка: натиснете „Освобождаване“.
+	The gate blocked this skill.	Бариерата блокира това умение.
+	The current rules do not allow activating a blocked skill.	Текущите правила не позволяват активиране на блокирано умение.
+	The origin of the skill is unknown	Произходът на умението е неизвестен
+	High severity finding	Находка с висока сериозност
+	Review skill	Преглед на умението
+	(not a text file)	(не е текстов файл)
+	(cut: the file is longer than shown)	(отрязано: файлът е по-дълъг от показаното)
+	Choose a verdict	Изберете решение
+	Note (required)	Бележка (задължителна)
+	Review…	Преглед…
+	Where does it come from? (optional)	Откъде идва? (по избор)

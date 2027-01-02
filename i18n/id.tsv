@@ -5541,3 +5541,23 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} dihapus dari
 	Model deleted.	Model dihapus.
 	Permissions that will be withdrawn: {modules}	Izin yang akan dicabut: {modules}
 	Capability choices that will be cleared: {capabilities}	Pilihan kemampuan yang akan dihapus: {capabilities}
+	Review Skill	Tinjau skill
+	Show Skill Files	Tampilkan berkas skill
+	Caution	Perhatian
+	Next step: press Review.	Langkah berikutnya: tekan Tinjau.
+	Next step: press Evaluate gate.	Langkah berikutnya: tekan Nilai gerbang mutu.
+	Next step: a review is needed, press Review.	Langkah berikutnya: perlu tinjauan, tekan Tinjau.
+	Next step: press Activate.	Langkah berikutnya: tekan Aktifkan.
+	The skill is active.	Skill sudah aktif.
+	Next step: press Release.	Langkah berikutnya: tekan Lepaskan.
+	The gate blocked this skill.	Gerbang memblokir skill ini.
+	The current rules do not allow activating a blocked skill.	Aturan saat ini tidak mengizinkan pengaktifan skill yang diblokir.
+	The origin of the skill is unknown	Asal skill tidak diketahui
+	High severity finding	Temuan dengan tingkat keparahan tinggi
+	Review skill	Tinjau skill
+	(not a text file)	(bukan berkas teks)
+	(cut: the file is longer than shown)	(dipotong: berkas lebih panjang dari yang ditampilkan)
+	Choose a verdict	Pilih putusan
+	Note (required)	Catatan (wajib)
+	Review…	Tinjau…
+	Where does it come from? (optional)	Dari mana asalnya? (opsional)

@@ -5540,3 +5540,23 @@ export.summary	Medium	Media
 	Model deleted.	Modelo eliminado.
 	Permissions that will be withdrawn: {modules}	Permisos que se retirarán: {modules}
 	Capability choices that will be cleared: {capabilities}	Elecciones de capacidad que se borrarán: {capabilities}
+	Review Skill	Revisar la skill
+	Show Skill Files	Mostrar archivos de la skill
+	Caution	Precaución
+	Next step: press Review.	Siguiente paso: pulse Revisar.
+	Next step: press Evaluate gate.	Siguiente paso: pulse Evaluar puerta.
+	Next step: a review is needed, press Review.	Siguiente paso: se necesita una revisión, pulse Revisar.
+	Next step: press Activate.	Siguiente paso: pulse Activar.
+	The skill is active.	La skill está activa.
+	Next step: press Release.	Siguiente paso: pulse Liberar.
+	The gate blocked this skill.	La puerta bloqueó esta skill.
+	The current rules do not allow activating a blocked skill.	Las reglas actuales no permiten activar una skill bloqueada.
+	The origin of the skill is unknown	Se desconoce el origen de la skill
+	High severity finding	Hallazgo de gravedad alta
+	Review skill	Revisar skill
+	(not a text file)	(no es un archivo de texto)
+	(cut: the file is longer than shown)	(cortado: el archivo es más largo de lo mostrado)
+	Choose a verdict	Elija un veredicto
+	Note (required)	Nota (obligatoria)
+	Review…	Revisar…
+	Where does it come from? (optional)	¿De dónde procede? (opcional)

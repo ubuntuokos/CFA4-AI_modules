@@ -9,7 +9,17 @@ from typing import Any
 
 import pytest
 
-from cfa4_devtools.skillqa import cli, registry
+from cfa4_devtools.skillqa import audit, cli, registry
+
+
+class Sink:
+    def record(self, *a: Any) -> None:
+        pass
+
+
+@pytest.fixture(autouse=True)
+def sink(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(audit, "default_sink", Sink)
 
 GOOD = "---\nname: demo\ndescription: Use when the user asks for a demo skill\nlicense: MIT\n---\n# Demo\n"
 
@@ -75,3 +85,12 @@ def test_unknown_id_is_an_error_envelope(tmp_path: Path) -> None:
     _, reg = imported(tmp_path)
     r = review("deadbeef", reg)
     assert not r["ok"] and r["code"] == "SKILL_UNKNOWN_ID"
+
+
+def test_no_audit_log_no_review(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sha, reg = imported(tmp_path)
+    monkeypatch.undo()
+    monkeypatch.delenv("CFA4_DB_CONNINFO", raising=False)
+    r = review(sha, reg)
+    assert not r["ok"] and r["code"] == "AUDIT_UNAVAILABLE"
+    assert registry.last_review(Path(reg) / sha) is None

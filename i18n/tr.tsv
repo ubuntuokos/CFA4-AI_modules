@@ -5531,3 +5531,23 @@ skills.install	Removed the skill {name} from {target}.	{name} skill {target} kon
 	Model deleted.	Model silindi.
 	Permissions that will be withdrawn: {modules}	Geri alınacak izinler: {modules}
 	Capability choices that will be cleared: {capabilities}	Temizlenecek yetenek seçimleri: {capabilities}
+	Review Skill	Beceriyi incele
+	Show Skill Files	Beceri dosyalarını göster
+	Caution	Dikkat
+	Next step: press Review.	Sonraki adım: İncele düğmesine basın.
+	Next step: press Evaluate gate.	Sonraki adım: Kalite kapısını değerlendir düğmesine basın.
+	Next step: a review is needed, press Review.	Sonraki adım: inceleme gerekiyor, İncele düğmesine basın.
+	Next step: press Activate.	Sonraki adım: Etkinleştir düğmesine basın.
+	The skill is active.	Beceri etkin.
+	Next step: press Release.	Sonraki adım: Serbest bırak düğmesine basın.
+	The gate blocked this skill.	Kapı bu beceriyi engelledi.
+	The current rules do not allow activating a blocked skill.	Geçerli kurallar engellenen bir becerinin etkinleştirilmesine izin vermiyor.
+	The origin of the skill is unknown	Becerinin kaynağı bilinmiyor
+	High severity finding	Yüksek önemde bulgu
+	Review skill	Beceri incelemesi
+	(not a text file)	(metin dosyası değil)
+	(cut: the file is longer than shown)	(kesildi: dosya gösterilenden uzun)
+	Choose a verdict	Bir karar seçin
+	Note (required)	Not (zorunlu)
+	Review…	İncele…
+	Where does it come from? (optional)	Nereden geliyor? (isteğe bağlı)

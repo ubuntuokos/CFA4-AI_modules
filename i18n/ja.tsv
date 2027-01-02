@@ -5542,3 +5542,23 @@ skills.install	Removed the skill {name} from {target}.	スキル {name} を {tar
 	Model deleted.	モデルを削除しました。
 	Permissions that will be withdrawn: {modules}	取り消される権限: {modules}
 	Capability choices that will be cleared: {capabilities}	解除される機能の選択: {capabilities}
+	Review Skill	スキルをレビュー
+	Show Skill Files	スキルのファイルを表示
+	Caution	注意
+	Next step: press Review.	次の手順: 「レビュー」を押してください。
+	Next step: press Evaluate gate.	次の手順: 「品質ゲートを評価」を押してください。
+	Next step: a review is needed, press Review.	次の手順: レビューが必要です。「レビュー」を押してください。
+	Next step: press Activate.	次の手順: 「有効化」を押してください。
+	The skill is active.	スキルは有効です。
+	Next step: press Release.	次の手順: 「解放」を押してください。
+	The gate blocked this skill.	ゲートがこのスキルをブロックしました。
+	The current rules do not allow activating a blocked skill.	現在の規則では、ブロックされたスキルを有効化できません。
+	The origin of the skill is unknown	スキルの出所が不明です
+	High severity finding	重大度の高い指摘
+	Review skill	スキルのレビュー
+	(not a text file)	（テキストファイルではありません）
+	(cut: the file is longer than shown)	（省略: ファイルは表示より長いです）
+	Choose a verdict	判定を選択
+	Note (required)	メモ（必須）
+	Review…	レビュー…
+	Where does it come from? (optional)	どこから入手しましたか？（任意）
