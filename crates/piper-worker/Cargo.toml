@@ -26,4 +26,5 @@ name = "cfa4-piper-worker"
 path = "src/main.rs"
 
 [dev-dependencies]
+cfa4-testkit = { workspace = true }
 tempfile = "3.27"

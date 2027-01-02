@@ -3,7 +3,6 @@
 #![cfg(feature = "ort")]
 
 use std::io::Cursor;
-use std::path::PathBuf;
 
 use cfa4_ai_protocol::{Message, MessageReader};
 use cfa4_piper_worker::{engine::load, serve};
@@ -119,18 +118,9 @@ fn telugu_text_to_audio() {
 }
 
 fn synthesize(voice: &str, text: &str, min_secs: f64) {
-    // `CFA4_PIPER_MODELS_DIR`, else the owner's one model folder `/opt/AI-modells/CFA4/piper`
-    let models = std::env::var_os("CFA4_PIPER_MODELS_DIR").map(PathBuf::from).unwrap_or_else(|| {
-        std::env::var_os("CFA4_MODELS_DIR")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .unwrap_or_else(|| PathBuf::from("/opt/AI-modells/CFA4"))
-            .join("piper")
-    });
-    if !models.is_dir() {
-        eprintln!("{} not found (set CFA4_PIPER_MODELS_DIR), skipping", models.display());
-        return;
-    }
+    // `CFA4_PIPER_MODELS_DIR`, else `<test model root>/piper` (`/opt/AI-modells/CFA4`, `CFA4_MODELS_DIR` overrides)
+    let models = cfa4_testkit::models::dir_from_env_or("CFA4_PIPER_MODELS_DIR", "piper");
+    let Some(models) = cfa4_testkit::models::dir_or_skip("piper voice", &models) else { return };
     let dir = tempfile::tempdir().unwrap();
     let padded = text.as_bytes().to_vec();
     let text_len = padded.len();
