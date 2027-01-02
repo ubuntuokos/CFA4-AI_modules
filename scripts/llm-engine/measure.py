@@ -6,8 +6,9 @@ Starts the engine built by build.sh the way the worker does (CPU only, private s
 runs a few Hungarian tasks and one long input, and writes result.json and answers.md. Nothing is downloaded and
 nothing leaves the machine. Run it under scripts/dev/run-minspec.sh to get the 16 or 32 GB profile:
 
-  CFA4_REF_GPU=0 CFA4_PROFILE=minimum scripts/dev/run-minspec.sh python3 scripts/llm-engine/measure.py \\
-      --model Ternary-Bonsai-2-9B-PTQ1_0.gguf
+  CFA4_REF_GPU=0 CFA4_PROFILE=minimum scripts/dev/run-minspec.sh python3 scripts/llm-engine/measure.py
+
+Without --model it reads /opt/AI-modells/CFA4/llm/Ternary-Bonsai-2-9B-PTQ1_0.gguf (or under $CFA4_MODELS_DIR/llm).
 
 Python standard library only.
 """
@@ -34,6 +35,10 @@ from typing import Any
 # The default model of the plan (4.3); the digest is the one the donor's installer pins.
 MODEL_SHA256 = "3561df7ac7d26a71ffa991ac2db740b10841c3a350aa2676ccd3ff5d428b4e8b"
 DEFAULT_ENGINE = Path("target/llm-engine-package/usr/lib/cfa4/llm-engine/llama-server")
+# The owner's machine keeps test models in one folder only (AGENTS.md R4.8); CFA4_MODELS_DIR overrides it.
+DEFAULT_MODEL = (
+    Path(os.environ.get("CFA4_MODELS_DIR") or "/opt/AI-modells/CFA4") / "llm" / "Ternary-Bonsai-2-9B-PTQ1_0.gguf"
+)
 
 # A small preliminary set. The judged set shared with the Media Intelligence plan replaces it with --prompts.
 TASKS: list[dict[str, str]] = [
@@ -429,7 +434,7 @@ def measure(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--model", type=Path, required=True, help="the GGUF file you downloaded")
+    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL, help="the GGUF file you downloaded")
     parser.add_argument("--engine", type=Path, default=DEFAULT_ENGINE, help="llama-server built by build.sh")
     parser.add_argument("--out", type=Path, default=Path("target/llm-measure"), help="where the results go")
     parser.add_argument("--threads", default="8", help="comma-separated thread counts, e.g. 4,8")
