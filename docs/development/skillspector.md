@@ -42,7 +42,7 @@ A parancs a rögzített, elkülönített venv binárisát használja; nem esik v
 
 Az online OSV.dev ellenőrzés a függőségi neveket és verziókat továbbíthatja. Offline vagy részleges elemzés nem tekinthető teljes ellenőrzésnek. A szkenner nem futtatja a vizsgált skillt; ez nem bizonyítja, hogy a skill futtatáskor biztonságos.
 
-**Elszigetelés (S3-2).** A `skillqa` a szkennert csak a `cfa4-skillscan-launch` indítóval futtatja (`ProcessKind::SkillScanner`, Landlock + seccomp): csak a vizsgált skill-mappát és a saját programfájljait olvashatja, csak a saját munkamappájába írhat, hálózata nincs, és csak a megadott interpretert indíthatja. Az indító helye: `CFA4_SKILLSCAN_LAUNCHER`, a csomagban `lib/cfa4/bin/` (a csomagolás ezt még nem szállítja: külön lépés), fejlesztői fán `target/release/`. Indító nélkül, vagy ha a kernel nem tud szigetelni, a szkenner el sem indul: az eredmény `SCAN_UNCONFINED`, nem teljes, soha nem PASS. Mivel nincs hálózat, az OSV.dev-ellenőrzés nem fut, a vizsgálat `partial` lehet.
+**Elszigetelés (S3-2).** A `skillqa` a szkennert csak a `cfa4-skillscan-launch` indítóval futtatja (`ProcessKind::SkillScanner`, Landlock + seccomp): csak a vizsgált skill-mappát és a saját programfájljait olvashatja, csak a saját munkamappájába írhat, hálózata nincs, és csak a megadott interpretert indíthatja. Az indító helye: `CFA4_SKILLSCAN_LAUNCHER`, a csomagban `<prefix>/bin/` (a `.deb` és a tarball is szállítja), fejlesztői fán `target/release/`. Indító nélkül, vagy ha a kernel nem tud szigetelni, a szkenner el sem indul: az eredmény `SCAN_UNCONFINED`, nem teljes, soha nem PASS. Mivel nincs hálózat, az OSV.dev-ellenőrzés nem fut, a vizsgálat `partial` lehet.
 
 ## Adatkezelés
 

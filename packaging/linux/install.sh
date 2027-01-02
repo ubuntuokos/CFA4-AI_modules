@@ -42,7 +42,7 @@ prefix="$(realpath -m -- "$prefix")"
 source_dir="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)"
 case "$prefix/" in "$source_dir/"*) fail 'choose an installation prefix outside the extracted tarball' ;; esac
 app_id=io.github.ubuntuokos.cfa4
-for binary in cfa4 cfa4-cli cfa4-convert-launch cfa4-qt; do
+for binary in cfa4 cfa4-cli cfa4-convert-launch cfa4-skillscan-launch cfa4-qt; do
   [ -f "$source_dir/bin/$binary" ] || fail "missing bin/$binary; extract the complete tarball first"
 done
 [ -f "$source_dir/share/applications/$app_id.desktop" ] || fail 'missing desktop entry; extract the complete tarball first'
@@ -61,6 +61,8 @@ install -m755 -- "$source_dir/bin/cfa4" "$prefix/bin/cfa4"
 install -m755 -- "$source_dir/bin/cfa4-cli" "$prefix/bin/cfa4-cli"
 # The pickle converter's sandbox launcher; the engine looks for it beside itself.
 install -m755 -- "$source_dir/bin/cfa4-convert-launch" "$prefix/bin/cfa4-convert-launch"
+# The skill scanner's confining launcher; skillqa looks for it in <prefix>/bin.
+install -m755 -- "$source_dir/bin/cfa4-skillscan-launch" "$prefix/bin/cfa4-skillscan-launch"
 cp -R -- "$source_dir/share/." "$prefix/share/"
 # The Qt 6 GUI: its launcher finds the Python package in ../lib/cfa4/python.
 install -m755 -- "$source_dir/bin/cfa4-qt" "$prefix/bin/cfa4-qt"
