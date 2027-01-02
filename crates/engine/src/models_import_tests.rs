@@ -273,9 +273,9 @@ fn a_model_folder_is_handed_over_and_deleted_without_touching_shared_files() {
     let facts = crate::models_route::package_facts(&roots, &digest).unwrap();
     assert!(facts.present && facts.format == "safetensors", "{facts:?}");
 
-    let done = s.execute("models.remove", json!({"key": "test/one"})).unwrap();
+    let done = s.execute_human("models.remove", json!({"key": "test/one"})).unwrap();
     // the weights are shared with the other model
     assert_eq!(done["deletedFiles"], 1);
     assert_eq!(installed(&files(&store)), 1);
-    assert!(s.execute("models.remove", json!({"key": "test/one"})).is_err());
+    assert!(s.execute_human("models.remove", json!({"key": "test/one"})).is_err());
 }

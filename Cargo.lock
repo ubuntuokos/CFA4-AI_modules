@@ -1191,6 +1191,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfa4-approval"
+version = "0.10.0"
+dependencies = [
+ "cfa4-time",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "cfa4-apv"
 version = "0.10.0"
 dependencies = [
@@ -1810,8 +1820,10 @@ dependencies = [
  "cfa4-ai-models",
  "cfa4-ai-provider-nvidia",
  "cfa4-ai-runtime-api",
+ "cfa4-approval",
  "cfa4-atracenc",
  "cfa4-audio-dsp",
+ "cfa4-audio-pipeline",
  "cfa4-auro",
  "cfa4-camera-ai",
  "cfa4-captions",
@@ -1864,6 +1876,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.27",
  "tokio",
  "web-time",

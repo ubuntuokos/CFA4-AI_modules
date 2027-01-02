@@ -34,7 +34,7 @@ fn converter() -> Result<Converter> {
 }
 
 /// The folder of a conversion; the id is one of its own plain names.
-fn folder(store: &StoreLocation, id: &str, cmd: &str) -> Result<PathBuf> {
+pub(crate) fn folder(store: &StoreLocation, id: &str, cmd: &str) -> Result<PathBuf> {
     let plain = id.starts_with(PREFIX) && id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
     let dir = store.staging_dir().join(id);
     if !plain || !dir.is_dir() {
@@ -43,7 +43,7 @@ fn folder(store: &StoreLocation, id: &str, cmd: &str) -> Result<PathBuf> {
     Ok(dir)
 }
 
-fn read_record(dir: &Path, cmd: &str) -> Result<Converted> {
+pub(crate) fn read_record(dir: &Path, cmd: &str) -> Result<Converted> {
     let mut text = String::new();
     fs::File::open(dir.join(RECORD)).and_then(|f| f.take(1 << 20).read_to_string(&mut text)).map_err(|_| bad(cmd, "the conversion did not finish"))?;
     serde_json::from_str(&text).map_err(|e| bad(cmd, e.to_string()))

@@ -77,9 +77,11 @@ mod models_gguf;
 mod models_import;
 pub mod models_license;
 mod models_package;
+mod models_remove;
 pub mod models_resources;
 pub mod models_route;
 pub mod models_run;
+mod models_stems;
 pub mod multicam;
 pub mod narration;
 pub mod objects_track;
@@ -618,6 +620,8 @@ pub struct Session {
     /// The database copy of the model stores, acceptances and installed models (plan §12.3); `None`
     /// without PostgreSQL, then only the preferences keep them.
     pub model_journal: Option<std::sync::Arc<dyn models::ModelJournal>>,
+    /// The background jobs that work with a model: (job id, model key). Such a model is not deleted.
+    pub(crate) model_jobs: Vec<(u64, String)>,
     /// Downloads refused until the user accepts the model licence (`models.license.pending`).
     pub license_pending: models_license::PendingList,
     /// Dynamic (J/K/L) trimming and trim-mode loop playback in progress.
@@ -673,6 +677,8 @@ pub struct Session {
     pub media_scan: Option<media_watch::MediaScan>,
     /// Camera AI Intelligence suggestions, approved records and the approval log (F8).
     pub camera_ai: camera_ai::CameraAiSession,
+    /// The central `cfa4-approval` ledger of the session; Camera AI decisions are recorded here.
+    pub approvals: cfa4_approval::ApprovalLedger,
     /// Set only while [`Session::execute_human`] runs a `human_only` command.
     human_gesture: bool,
 }
@@ -754,6 +760,7 @@ impl Session {
             tts_cache: Default::default(),
             model_catalog: Default::default(),
             model_journal: None,
+            model_jobs: Vec::new(),
             license_pending: Default::default(),
             trim_play: Default::default(),
             live: Default::default(),
@@ -780,6 +787,7 @@ impl Session {
             media_stamps: Default::default(),
             media_scan: None,
             camera_ai: Default::default(),
+            approvals: cfa4_approval::ApprovalLedger::new(),
             human_gesture: false,
         }
     }
@@ -1642,6 +1650,8 @@ mod models_journal_tests;
 mod models_route_tests;
 #[cfg(test)]
 mod models_run_tests;
+#[cfg(test)]
+mod models_stems_tests;
 #[cfg(test)]
 mod models_tests;
 #[cfg(test)]

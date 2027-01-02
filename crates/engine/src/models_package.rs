@@ -1,5 +1,5 @@
 //! Installed model folders (CFA4-MODEL-MANAGER-001 15.3/E.5–7, ST-5): handing one to a runner,
-//! deleting a model and moving a folder as a whole. The files are handled by `cfa4_ai_models::view`;
+//! and moving a folder as a whole (deleting is in `models_remove`). The files are handled by `cfa4_ai_models::view`;
 //! here the models the database records decide what else still uses a file.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,7 +27,7 @@ pub(crate) fn package_view(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The files used by the recorded models other than `except`.
-fn used_by(models: &[InstalledModel], except: &dyn Fn(&InstalledModel) -> bool) -> BTreeSet<String> {
+pub(crate) fn used_by(models: &[InstalledModel], except: &dyn Fn(&InstalledModel) -> bool) -> BTreeSet<String> {
     models.iter().filter(|m| m.state != "removed" && !except(m)).flat_map(|m| m.files.iter().map(|f| f.sha256.clone())).collect()
 }
 
@@ -38,40 +38,6 @@ pub(crate) fn package_of(store: &StoreLocation, model: &InstalledModel) -> Optio
         view::read_package(store, d)
             .is_ok_and(|m| m.files().len() == want.len() && m.files().iter().all(|f| want.get(f.file_name.as_str()) == Some(&f.sha256.as_str())))
     })
-}
-
-/// `models.remove`: the user deletes a recorded model. A file another model or package uses stays.
-/// Without the database nothing is known about other models, so nothing is deleted.
-pub(crate) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "models.remove";
-    let key = str_p(p, "key").ok_or_else(|| bad(C, "`key` is required"))?.to_owned();
-    let journal = s.model_journal.clone().ok_or_else(|| bad(C, "the list of installed models needs the database"))?;
-    let models = journal.list().map_err(|e| bad(C, e))?;
-    let model = models.iter().find(|m| m.id == key && m.state != "removed").ok_or_else(|| bad(C, "no such model"))?;
-    let others = used_by(&models, &|m| m.id == key);
-    let keep = |h: &Sha256Hex| others.contains(h.as_str());
-    let roots: BTreeSet<&String> = model.files.iter().flat_map(|f| f.stores.iter()).collect();
-    let mut gone = Vec::new();
-    for root in roots {
-        let index = s.prefs.model_stores.iter().position(|r| r == root).ok_or_else(|| bad(C, format!("store `{root}` is not one of yours")))?;
-        let store = open_store(s, index, C)?;
-        let deleted = if let Some(digest) = package_of(&store, model) {
-            view::remove_package(&store, &digest, &keep).map_err(|e| model_err(C, e))?
-        } else {
-            let mut deleted = Vec::new();
-            for f in &model.files {
-                let hash = Sha256Hex::parse(&f.sha256).map_err(|e| model_err(C, e))?;
-                if view::remove_file(&store, &hash, &keep).map_err(|e| model_err(C, e))? {
-                    deleted.push(hash);
-                }
-            }
-            deleted
-        };
-        let deleted: Vec<String> = deleted.iter().map(|h| h.as_str().to_owned()).collect();
-        journal.removed(&key, &deleted, root);
-        gone.extend(deleted);
-    }
-    Ok(json!({"key": key, "deletedFiles": gone.len()}))
 }
 
 /// The package part of `models.moveModel`: `None` when `hash` is neither a package of the source

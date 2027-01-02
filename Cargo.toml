@@ -7,6 +7,8 @@ default-members = ["crates/*", "apps/*", "workers/comfy-adapter", "xtask"]
 exclude = [
     # CFA4-SECURITY-001 B2: cargo-fuzz targets, their own workspace (nightly + libFuzzer; fuzz/README.md)
     "fuzz",
+    # CFA4-editor approval ledger, vendored snapshot (CFA4-CAMERA-INTELLIGENCE-001 15.2)
+    "vendor/cfa4-editor/cfa4-approval",
     "vendor/cfa4-libs/docpath",
     "vendor/cfa4-sdk/cfa4-ai-protocol",
     "vendor/ffmpeg-bindings/rsmedia",
@@ -232,6 +234,8 @@ base64 = "0.23"
 cfa4-docpath = { version = "0.1.0", path = "vendor/cfa4-libs/docpath" }
 # CFA4-sdk worker protocol, vendored snapshot (vendor/cfa4-sdk/cfa4-ai-protocol/SOURCE_MANIFEST.json)
 cfa4-ai-protocol = { version = "0.2.0", path = "vendor/cfa4-sdk/cfa4-ai-protocol" }
+# CFA4-editor approval ledger, vendored snapshot (vendor/cfa4-editor/cfa4-approval/SOURCE_MANIFEST.json)
+cfa4-approval = { version = "0.10.0", path = "vendor/cfa4-editor/cfa4-approval" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

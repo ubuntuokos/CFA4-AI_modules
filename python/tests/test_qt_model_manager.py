@@ -537,17 +537,29 @@ def test_a_model_folder_shows_what_would_be_imported(app: Any, tmp_path: Any) ->
     d.close()
 
 
-def test_delete_asks_first(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_delete_shows_what_goes_and_is_a_human_gesture(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     w = FakeWindow()
     d = ModelManagerDialog(w, w)
+    for button in (d.installed_delete, d.builtin_delete):
+        assert button.property(HUMAN_ONLY) and not button.objectName()
     d._got_installed({"database": True, "models": [{"id": "test/a", "files": [{"sha256": "a" * 64}]}]}, None)
     d.installed_list.setCurrentRow(0)
-    monkeypatch.setattr(d, "_confirm_delete", lambda _m: False)
+    usage: dict[str, Any] = {"modules": ["audio.vad"], "capabilities": ["llm"]}
+    seen: list[dict[str, Any]] = []
+
+    def execute(command: str, params: dict[str, Any], on_reply: Any = None, **_kw: Any) -> None:
+        w.engine.calls.append((command, params))
+        if command == "models.usage" and on_reply:
+            on_reply(usage, None)
+
+    monkeypatch.setattr(w.engine, "execute", execute)
+    monkeypatch.setattr(d, "_confirm_delete", lambda _m, u: bool(seen.append(u)))  # type: ignore[func-returns-value]
     d.run_delete()
+    assert seen == [usage] and not w.engine.human
+    monkeypatch.setattr(d, "_confirm_delete", lambda _m, _u: True)
+    d.run_delete()
+    assert w.engine.human == [("models.remove", {"key": "test/a"})]
     assert not any(c[0] == "models.remove" for c in w.engine.calls)
-    monkeypatch.setattr(d, "_confirm_delete", lambda _m: True)
-    d.run_delete()
-    assert ("models.remove", {"key": "test/a"}) in w.engine.calls
 
 
 def _installed(behaviour: str, source: str | None = "publisher") -> dict[str, Any]:

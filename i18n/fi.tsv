@@ -5527,3 +5527,8 @@ skills.install	Removed the skill {name} from {target}.	Skill {name} poistettu ko
 	Not readable: {names}	Ei luettavissa: {names}
 	Data sheet…	Tietolehti…
 	No hard links here: a model of several files cannot be installed in this store.	Kovia linkkejä ei ole: usean tiedoston mallia ei voi asentaa tähän säilöön.
+	Delete model…	Poista malli…
+	Delete the model {model}? Files that other models use stay.	Poistetaanko malli {model}? Muiden mallien käyttämät tiedostot säilyvät.
+	Model deleted.	Malli poistettu.
+	Permissions that will be withdrawn: {modules}	Peruttavat käyttöluvat: {modules}
+	Capability choices that will be cleared: {capabilities}	Tyhjennettävät ominaisuusvalinnat: {capabilities}
